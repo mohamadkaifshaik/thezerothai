@@ -32,6 +32,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
+	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/fsclient"
 )
@@ -103,6 +104,8 @@ type backends struct {
 	beaconStats beacons.Stats
 	// beaconAreas clears a plan's area (`opsctl beacon clear-area`, Location P2); the same repo as beacons.
 	beaconAreas beacons.AreaClearer
+	// stories is the Full Story operator lever (`opsctl story ...`).
+	stories storyOperator
 	// communities serves `community suspend|restore|archive` and removals is the recentRemovals append of takedown-post and suspend-user.
 	communities communities.Platform
 	removals    communities.PlatformRemovals
@@ -233,6 +236,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		beacons:          beaconRepo,
 		beaconStats:      beaconRepo,
 		beaconAreas:      beaconRepo,
+		stories:          stories.NewOperator(client).WithLinks(postsRepo),
 		communities:      communitiesRepo,
 		removals:         communitiesRepo,
 		hidden:           communitiesRepo,
@@ -279,7 +283,7 @@ const usage = `usage:
   opsctl media-orphan-sweep --project P --profile-retire off|all [--dry-run]   (drains the daily orphan sweep's
                           backlog in delete mode whatever MEDIA_ORPHAN_SWEEP says; --profile-retire has no default and the
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -293,6 +297,11 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		// `opsctl identity sessions clear-cut --project P --user U` and `opsctl identity brand-verify|brand-unverify ...`:
 		// their own flags, validated before anything is opened.
 		return identityCommand(ctx, rest, in, out, errOut, open, now)
+	}
+	if cmd == "story" {
+		// `opsctl story <queue|counts|review|scam|clear-scam|misleading|title|unlink|mute-voter> ...`: its own flags,
+		// validated before anything is opened.
+		return storyCommand(ctx, rest, in, out, errOut, open, now)
 	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(errOut)

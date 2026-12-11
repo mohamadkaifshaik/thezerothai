@@ -21,7 +21,7 @@ func vote(n *nodeDoc, s *storyDoc, v string, times int) transition {
 	var last transition
 	for range times {
 		voteClock = voteClock.Add(time.Minute)
-		if t := applyVote(n, s, voteNone, 1, v, 1, voteClock); t != transitionNone {
+		if t := applyVote(n, s, voteNone, 1, v, 1, true, voteClock); t != transitionNone {
 			last = t
 		}
 	}
@@ -102,11 +102,11 @@ func TestDismissalAtThreeNoContext(t *testing.T) {
 
 func TestVoteChangeMovesCounters(t *testing.T) {
 	n, s := pendingNode(phaseBefore), newStory()
-	applyVote(n, s, voteNone, 1, voteHelpful, 1, t0)
-	if got := applyVote(n, s, voteHelpful, 1, voteHelpful, 1, t0); got != transitionNone || n.Helpful != 1 {
+	applyVote(n, s, voteNone, 1, voteHelpful, 1, true, t0)
+	if got := applyVote(n, s, voteHelpful, 1, voteHelpful, 1, true, t0); got != transitionNone || n.Helpful != 1 {
 		t.Fatalf("same vote twice: helpful %d", n.Helpful)
 	}
-	applyVote(n, s, voteHelpful, 1, voteUnhelpful, 1, t0)
+	applyVote(n, s, voteHelpful, 1, voteUnhelpful, 1, true, t0)
 	if n.Helpful != 0 || n.Unhelpful != 1 {
 		t.Fatalf("after change: helpful %d unhelpful %d, want 0 1", n.Helpful, n.Unhelpful)
 	}
@@ -130,9 +130,39 @@ func TestReportsFreezePublishedNode(t *testing.T) {
 	if got := vote(n, s, voteHelpful, 10); got == transitionPromoted || n.Status != nodePending {
 		t.Fatalf("frozen node promoted: %q %q", got, n.Status)
 	}
-	// It can still be dismissed.
-	if got := vote(n, s, voteNoContext, 3); got != transitionDismissed {
+	// Three no-context votes do not outweigh fifteen helpful ones (the dismissal ratio).
+	if got := vote(n, s, voteNoContext, 3); got == transitionDismissed {
+		t.Fatal("a few no-context votes dismissed a node the community rated helpful")
+	}
+	// It can still be dismissed once no-context votes are two thirds of the two; the dispute is then settled.
+	if got := vote(n, s, voteNoContext, 27); got != transitionDismissed {
 		t.Fatalf("frozen node not dismissed: %q", got)
+	}
+	if n.Frozen || s.FrozenCount != 0 || s.Status == storyDisputed {
+		t.Fatalf("dismissal left the dispute: frozen %v count %d status %q", n.Frozen, s.FrozenCount, s.Status)
+	}
+}
+
+// A story stays DISPUTED while any frozen node waits, even when another node is promoted meanwhile; an operator's
+// decision on the last frozen node settles it.
+func TestDisputedUntilEveryFrozenNodeSettles(t *testing.T) {
+	a, b, s := pendingNode(phaseAfter), pendingNode(phaseBefore), newStory()
+	b.ID = "n-b"
+	vote(a, s, voteHelpful, 5)
+	for range FreezeMinReports {
+		applyReport(a, s, t0)
+	}
+	if s.Status != storyDisputed || s.FrozenCount != 1 {
+		t.Fatalf("after freeze: %q %d", s.Status, s.FrozenCount)
+	}
+	if got := vote(b, s, voteHelpful, 5); got != transitionPromoted || s.Status != storyDisputed {
+		t.Fatalf("a promotion hid the dispute: %q %q", got, s.Status)
+	}
+	if _, err := applyReview(a, s, ReviewPublish, t0); err != nil {
+		t.Fatal(err)
+	}
+	if s.FrozenCount != 0 || s.Status != storyVerified || a.Frozen {
+		t.Fatalf("after review: count %d status %q frozen %v", s.FrozenCount, s.Status, a.Frozen)
 	}
 }
 
@@ -174,14 +204,14 @@ func TestUncountedVoteMovesNothing(t *testing.T) {
 	n, s := pendingNode(phaseBefore), newStory()
 	for range 20 {
 		voteClock = voteClock.Add(time.Minute)
-		applyVote(n, s, voteNone, 0, voteHelpful, 0, voteClock)
+		applyVote(n, s, voteNone, 0, voteHelpful, 0, true, voteClock)
 	}
 	if n.Helpful != 0 || n.Status != nodePending {
 		t.Fatalf("uncounted votes moved the node: %d %q", n.Helpful, n.Status)
 	}
 	// A counted vote changed to another kind takes its weight with it; an uncounted one takes nothing.
-	applyVote(n, s, voteNone, 0, voteUnhelpful, 1, voteClock)
-	applyVote(n, s, voteUnhelpful, 1, voteNoContext, 0, voteClock)
+	applyVote(n, s, voteNone, 0, voteUnhelpful, 1, true, voteClock)
+	applyVote(n, s, voteUnhelpful, 1, voteNoContext, 0, true, voteClock)
 	if n.Unhelpful != 0 || n.NoContext != 0 {
 		t.Fatalf("weights: unhelpful %d no-context %d", n.Unhelpful, n.NoContext)
 	}
@@ -193,14 +223,14 @@ func TestVelocityBreakerHoldsNode(t *testing.T) {
 	// 14 uncounted helpful votes within the window: still pending.
 	for range VelocityMaxHelpful - 1 {
 		at = at.Add(5 * time.Second)
-		if got := applyVote(n, s, voteNone, 0, voteHelpful, 0, at); got != transitionNone {
+		if got := applyVote(n, s, voteNone, 0, voteHelpful, 0, true, at); got != transitionNone {
 			t.Fatalf("early transition %q", got)
 		}
 	}
 	// The 15th within 2 minutes holds it, even though it would also promote.
 	n.Helpful = PromoteMinHelpful - 1
 	at = at.Add(5 * time.Second)
-	if got := applyVote(n, s, voteNone, 1, voteHelpful, 1, at); got != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
+	if got := applyVote(n, s, voteNone, 1, voteHelpful, 1, true, at); got != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
 		t.Fatalf("breaker: %q %q published %d", got, n.Status, s.PublishedNodeCount)
 	}
 	// Held: more votes neither promote nor dismiss it.
@@ -216,7 +246,7 @@ func TestVelocityWindowSlides(t *testing.T) {
 	at := t0
 	for range 40 {
 		at = at.Add(10 * time.Second) // 12 per 2 minutes
-		applyVote(n, s, voteNone, 0, voteHelpful, 0, at)
+		applyVote(n, s, voteNone, 0, voteHelpful, 0, true, at)
 	}
 	if n.Status != nodePending || len(n.RecentHelpfulAt) > VelocityMaxHelpful {
 		t.Fatalf("slow steady votes tripped the breaker: %q window %d", n.Status, len(n.RecentHelpfulAt))

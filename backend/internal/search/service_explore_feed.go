@@ -501,8 +501,8 @@ func warnSource(ctx context.Context, source string, err error) {
 	logger.L(ctx, slog.Default()).WarnContext(ctx, "search: explore feed source unavailable", "source", source, "err", err)
 }
 
-// dropMisleading leaves posts of a Full Story an operator marked misleading (a scam warning always is) out of Explore's
-// two non-follower sources; the Following source keeps them (followers still see them). One batch read of the stories
+// dropMisleading leaves posts of a Full Story an operator marked misleading (a scam warning always is), and reposts and
+// quotes of them, out of Explore's two non-follower sources; the Following source keeps them (followers still see them). One batch read of the stories
 // of both lists, none when no post has a story. A failed read keeps the lists as they are (logged without ids): ranking
 // never fails on it.
 func (r *postsRuntime) dropMisleading(ctx context.Context, viral, rec []exploreCand) ([]exploreCand, []exploreCand) {
@@ -523,7 +523,7 @@ func (r *postsRuntime) dropMisleading(ctx context.Context, viral, rec []exploreC
 	drop := func(in []exploreCand) []exploreCand {
 		out := in[:0:0]
 		for _, c := range in {
-			if !bad[c.Post.StoryID] {
+			if !bad[c.Post.StoryID] && (c.Post.Embedded == nil || !bad[c.Post.Embedded.StoryID]) {
 				out = append(out, c)
 			}
 		}

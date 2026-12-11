@@ -96,6 +96,9 @@ func registerStories(routes *routeTable, cfg config.Config, d storiesDeps, produ
 		stories.WithDomainAges(stories.NewRDAP(&http.Client{Timeout: 3 * time.Second}, "")),
 		// Source links are followed through their redirects (3 at most, 3 s) by a resolver that dials public addresses only.
 		stories.WithRedirects(stories.NewRedirectResolver()),
+		// A scam-listed link is never evidence; adding context takes the same verified identity as posting.
+		stories.WithScamLinks(stories.NewScamLinks(d.fsClient)),
+		stories.WithVerifiedEmail(cfg.AuthEmulator),
 	)
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return storiesv1connect.NewStoryServiceHandler(server, o...)

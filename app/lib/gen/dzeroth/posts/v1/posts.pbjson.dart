@@ -301,6 +301,14 @@ const EmbeddedPost$json = {
       '6': '.dzeroth.posts.v1.ArticlePreview',
       '10': 'article'
     },
+    {
+      '1': 'story',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.stories.v1.StorySummary',
+      '10': 'story'
+    },
   ],
 };
 
@@ -315,7 +323,8 @@ final $typed_data.Uint8List embeddedPostDescriptor = $convert.base64Decode(
     'V2l0aEFpEkAKDHJlcGx5X3BvbGljeRgJIAEoDjIdLmR6ZXJvdGgucG9zdHMudjEuUmVwbHlQb2'
     'xpY3lSC3JlcGx5UG9saWN5EioKBHBvbGwYCiABKAsyFi5kemVyb3RoLnBvc3RzLnYxLlBvbGxS'
     'BHBvbGwSOgoHYXJ0aWNsZRgLIAEoCzIgLmR6ZXJvdGgucG9zdHMudjEuQXJ0aWNsZVByZXZpZX'
-    'dSB2FydGljbGU=');
+    'dSB2FydGljbGUSNgoFc3RvcnkYDCABKAsyIC5kemVyb3RoLnN0b3JpZXMudjEuU3RvcnlTdW1t'
+    'YXJ5UgVzdG9yeQ==');
 
 @$core.Deprecated('Use postDescriptor instead')
 const Post$json = {
@@ -1324,10 +1333,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.Poll': Poll$json,
   '.dzeroth.posts.v1.PollChoice': PollChoice$json,
   '.dzeroth.posts.v1.ArticlePreview': ArticlePreview$json,
+  '.dzeroth.stories.v1.StorySummary': $2.StorySummary$json,
   '.dzeroth.posts.v1.Mention': Mention$json,
   '.dzeroth.posts.v1.CommunityRef': CommunityRef$json,
   '.dzeroth.posts.v1.BeaconPreview': BeaconPreview$json,
-  '.dzeroth.stories.v1.StorySummary': $2.StorySummary$json,
   '.dzeroth.posts.v1.DeletePostRequest': DeletePostRequest$json,
   '.dzeroth.posts.v1.DeletePostResponse': DeletePostResponse$json,
   '.dzeroth.posts.v1.GetPostRequest': GetPostRequest$json,

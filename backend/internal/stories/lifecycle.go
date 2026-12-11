@@ -67,8 +67,9 @@ func (l *Lifecycle) Run(ctx context.Context, uid string, _ []byte) ([]byte, bool
 	if len(nodes) > 0 {
 		return nil, false, nil
 	}
-	// The account's dedup claims (keyed hashes on nodes it voted on) and its voter standing.
-	claims, err := l.client.Collection(claimsCollection).Where("userId", "==", uid).Limit(eraseVotePage).Documents(ctx).GetAll()
+	// The account's dedup claims (keyed hashes on nodes it voted on) and its voter standing. A network claim it shares
+	// with other accounts goes too: claims only cap counted votes, and those votes stay counted on their nodes.
+	claims, err := l.client.Collection(claimsCollection).Where("userIds", "array-contains", uid).Limit(eraseVotePage).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, false, fmt.Errorf("stories: erase list claims %s: %w", logger.HashUID(uid), err)
 	}

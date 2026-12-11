@@ -591,8 +591,10 @@ func (x *Story) GetUpdatedAt() *timestamppb.Timestamp {
 }
 
 type GetStoryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StoryId       string                 `protobuf:"bytes,1,opt,name=story_id,json=storyId,proto3" json:"story_id,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	StoryId string                 `protobuf:"bytes,1,opt,name=story_id,json=storyId,proto3" json:"story_id,omitempty"`
+	// The post the reader opened the story from (19-digit Snowflake; for a REPOST row, the original's id). Required.
+	PostId        string `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -630,6 +632,13 @@ func (*GetStoryRequest) Descriptor() ([]byte, []int) {
 func (x *GetStoryRequest) GetStoryId() string {
 	if x != nil {
 		return x.StoryId
+	}
+	return ""
+}
+
+func (x *GetStoryRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
 	}
 	return ""
 }
@@ -858,7 +867,9 @@ type VoteStoryNodeRequest struct {
 	IdempotencyKey string                 `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// device_token is the app's random per-install token (at most 128 bytes, optional). The server keeps only a keyed hash
 	// of it per node, to count at most one vote per device on a node; it is never stored or logged as sent.
-	DeviceToken   string `protobuf:"bytes,4,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	DeviceToken string `protobuf:"bytes,4,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	// The post the reader opened the story from (as GetStoryRequest.post_id). Required.
+	PostId        string `protobuf:"bytes,5,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -921,6 +932,13 @@ func (x *VoteStoryNodeRequest) GetDeviceToken() string {
 	return ""
 }
 
+func (x *VoteStoryNodeRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
 type VoteStoryNodeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Node          *StoryNode             `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
@@ -978,7 +996,9 @@ type ReportStoryNodeRequest struct {
 	NodeId         string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// device_token is the same per-install token as VoteStoryNodeRequest.device_token (optional, hashed per node).
-	DeviceToken   string `protobuf:"bytes,3,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	DeviceToken string `protobuf:"bytes,3,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	// The post the reader opened the story from (as GetStoryRequest.post_id). Required.
+	PostId        string `protobuf:"bytes,4,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1030,6 +1050,13 @@ func (x *ReportStoryNodeRequest) GetIdempotencyKey() string {
 func (x *ReportStoryNodeRequest) GetDeviceToken() string {
 	if x != nil {
 		return x.DeviceToken
+	}
+	return ""
+}
+
+func (x *ReportStoryNodeRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
 	}
 	return ""
 }
@@ -1106,9 +1133,10 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\",\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"E\n" +
 	"\x0fGetStoryRequest\x12\x19\n" +
-	"\bstory_id\x18\x01 \x01(\tR\astoryId\"\xb9\x01\n" +
+	"\bstory_id\x18\x01 \x01(\tR\astoryId\x12\x17\n" +
+	"\apost_id\x18\x02 \x01(\tR\x06postId\"\xb9\x01\n" +
 	"\x10GetStoryResponse\x12/\n" +
 	"\x05story\x18\x01 \x01(\v2\x19.dzeroth.stories.v1.StoryR\x05story\x12;\n" +
 	"\tpublished\x18\x02 \x03(\v2\x1d.dzeroth.stories.v1.StoryNodeR\tpublished\x127\n" +
@@ -1126,19 +1154,21 @@ const file_dzeroth_stories_v1_stories_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\b \x01(\tR\x0eidempotencyKey\"\x81\x01\n" +
 	"\x14AddStoryNodeResponse\x126\n" +
 	"\x05story\x18\x01 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\x121\n" +
-	"\x04node\x18\x02 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\"\xae\x01\n" +
+	"\x04node\x18\x02 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\"\xc7\x01\n" +
 	"\x14VoteStoryNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x121\n" +
 	"\x04vote\x18\x02 \x01(\x0e2\x1d.dzeroth.stories.v1.StoryVoteR\x04vote\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12!\n" +
-	"\fdevice_token\x18\x04 \x01(\tR\vdeviceToken\"\x82\x01\n" +
+	"\fdevice_token\x18\x04 \x01(\tR\vdeviceToken\x12\x17\n" +
+	"\apost_id\x18\x05 \x01(\tR\x06postId\"\x82\x01\n" +
 	"\x15VoteStoryNodeResponse\x121\n" +
 	"\x04node\x18\x01 \x01(\v2\x1d.dzeroth.stories.v1.StoryNodeR\x04node\x126\n" +
-	"\x05story\x18\x02 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\"}\n" +
+	"\x05story\x18\x02 \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\"\x96\x01\n" +
 	"\x16ReportStoryNodeRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12!\n" +
-	"\fdevice_token\x18\x03 \x01(\tR\vdeviceToken\"\x19\n" +
+	"\fdevice_token\x18\x03 \x01(\tR\vdeviceToken\x12\x17\n" +
+	"\apost_id\x18\x04 \x01(\tR\x06postId\"\x19\n" +
 	"\x17ReportStoryNodeResponse*S\n" +
 	"\tStoryType\x12\x1a\n" +
 	"\x16STORY_TYPE_UNSPECIFIED\x10\x00\x12\x14\n" +

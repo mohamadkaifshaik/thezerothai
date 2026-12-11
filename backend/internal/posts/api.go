@@ -234,6 +234,10 @@ type Embedded struct {
 	// Poll is the frozen poll definition of the copied post: labels and closing time, no counts. Nil when the
 	// copied post has no poll.
 	Poll *EmbeddedPoll
+	// StoryID is the Full Story the copied post belonged to when it was copied, "" for none: the embed's pill and the
+	// scam guard on a REPOST or QUOTE row read it (EmbeddedPost.story). Context linked to the original later shows on
+	// the original, not on copies made before.
+	StoryID string
 }
 
 // MediaRef is one image of a post (common.v1.MediaRef): the URLs are the published public-bucket objects, copied

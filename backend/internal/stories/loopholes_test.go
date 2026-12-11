@@ -84,10 +84,9 @@ func TestSourceIsStoredAsItsFinalPage(t *testing.T) {
 			t.Errorf("%s: got %v, want %s", c.src, err, c.reason)
 		}
 	}
-	// The site cannot be reached: the typed link is kept and still judged.
-	got, err = addSource(s, "u2", "https://news.example.org/r/down", 20)
-	if err != nil || got.GetNode().GetSourceUrl() != "https://news.example.org/r/down" {
-		t.Fatalf("unreachable source: %v %v", got, err)
+	// The site cannot be reached: the source is refused (a redirector that stalls on purpose cannot hide its target).
+	if _, err = addSource(s, "u2", "https://news.example.org/r/down", 20); !hasReason(err, reasonSourceUnreachable) {
+		t.Fatalf("unreachable source: %v", err)
 	}
 }
 
@@ -171,7 +170,7 @@ func TestPublicAddr(t *testing.T) {
 }
 
 func reportFrom(s *Server, ctx context.Context, nodeID string, k int, device, ip string) error {
-	req := connect.NewRequest(&sv.ReportStoryNodeRequest{NodeId: nodeID, IdempotencyKey: key(k), DeviceToken: device})
+	req := connect.NewRequest(&sv.ReportStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, IdempotencyKey: key(k), DeviceToken: device})
 	if ip != "" {
 		req.Header().Set("X-Forwarded-For", ip)
 	}

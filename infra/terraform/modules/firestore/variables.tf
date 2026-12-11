@@ -130,6 +130,14 @@ variable "ttl_fields" {
       collection = "keyDeviceRemovals"
       field      = "expireAt"
     }
+    # A Full Story vote-dedup claim (storyVoteClaims/{d_|s_}{hash}, keyed hashes of a device or network on one node);
+    # expireAt = the claim's first write + 90 days (stories.ClaimTTL). The code never reads expireAt: an expired claim only
+    # lets that device or network count again on a node that has long settled. The account erasure deletes an
+    # account's claims outright. Edited only, not applied: apply it before the full_story flag turns on in a project.
+    story_vote_claims_expire_at = {
+      collection = "storyVoteClaims"
+      field      = "expireAt"
+    }
     rankings_events_expire_at = {
       collection = "rankingsEvents"
       field      = "expireAt"

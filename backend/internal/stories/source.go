@@ -57,8 +57,8 @@ type Redirects interface {
 	Resolve(ctx context.Context, raw string) (string, error)
 }
 
-// Errors of Resolve that refuse the source (a network failure or a timeout is any other error: the caller keeps the
-// typed URL).
+// Errors of Resolve that refuse the source as unsafe. A network failure or a timeout is any other error: the source is
+// refused as unreachable ("source_unreachable"), since a link that cannot be followed cannot be judged.
 var (
 	ErrTooManyRedirects = errors.New("stories: source link redirects too many times")
 	ErrUnsafeSource     = errors.New("stories: source link leads to an address that is not a public website")
@@ -183,6 +183,8 @@ var blockedPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("2001:db8::/32"),   // documentation
 	netip.MustParsePrefix("100::/64"),        // discard
 	netip.MustParsePrefix("2002::/16"),       // 6to4 (can embed an internal IPv4 address)
+	netip.MustParsePrefix("2001::/32"),       // Teredo (can embed an internal IPv4 address)
+	netip.MustParsePrefix("::/96"),           // IPv4-compatible (deprecated; can embed an internal IPv4 address)
 }
 
 // PublicAddr reports whether a is a public unicast address a server may fetch from. The metadata server
@@ -245,8 +247,9 @@ func (r *RedirectResolver) do(ctx context.Context, method, raw string) (string, 
 
 // resolveSource is AddStoryNode's source-link rule, run before the circular-source and domain-age checks: a
 // shortener is refused; the link is followed to its final page, which must itself pass the URL rule and not be a
-// shortener. A redirect chain that is too long or leaves the public web is refused. A network failure or timeout
-// keeps the typed link (logged without it): the remaining rules still judge it.
+// shortener. A redirect chain that is too long or leaves the public web is refused, and so is a link that cannot be
+// followed (a network failure or a timeout, logged without the link): keeping the typed link would let a redirector
+// that stalls on purpose hide where it leads.
 func (s *Server) resolveSource(ctx context.Context, sourceURL string) (string, error) {
 	if IsShortener(sourceURL) {
 		return "", precondition(reasonShortener, "link shorteners hide where a link goes: paste the full link instead")
@@ -262,7 +265,7 @@ func (s *Server) resolveSource(ctx context.Context, sourceURL string) (string, e
 		return "", precondition(reasonSourceRedirects, "this link doesn't lead to a public website")
 	case err != nil:
 		logger.SetRequestField(ctx, "source_resolve_failed", true)
-		return sourceURL, nil
+		return "", precondition(reasonSourceUnreachable, "we couldn't open this link: check it, or try a different source")
 	}
 	if final == sourceURL {
 		return sourceURL, nil

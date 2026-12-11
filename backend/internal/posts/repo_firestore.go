@@ -250,6 +250,8 @@ type embeddedDoc struct {
 	ReplyPolicy string `firestore:"replyPolicy,omitempty"`
 	// The embedded post's poll definition, copied by snapshotOf; absent = none.
 	Poll *embeddedPollDoc `firestore:"poll,omitempty"`
+	// The embedded post's Full Story, copied by snapshotOf; absent = none.
+	StoryID string `firestore:"storyId,omitempty"`
 }
 
 // beaconDoc is the frozen plan snapshot of postDoc.Beacon.
@@ -327,6 +329,7 @@ func toDoc(p *Post) postDoc {
 			ed.Article = cloneArticle(e.Article)
 			ed.PaidPartnership, ed.MadeWithAI = e.PaidPartnership, e.MadeWithAI
 			ed.ReplyPolicy = string(e.ReplyPolicy)
+			ed.StoryID = e.StoryID
 			if e.Poll != nil {
 				ed.Poll = &embeddedPollDoc{Options: e.Poll.Options, ClosesAt: e.Poll.ClosesAt}
 			}
@@ -388,6 +391,7 @@ func (d postDoc) toPost(id string) *Post {
 			PaidPartnership: e.PaidPartnership, MadeWithAI: e.MadeWithAI, ReplyPolicy: ReplyPolicy(e.ReplyPolicy)}
 		if !e.Unavailable {
 			pe.Article = cloneArticle(e.Article)
+			pe.StoryID = e.StoryID
 		}
 		if e.Author != nil {
 			pe.Author = AuthorSnapshot{UserID: e.Author.UserID, Handle: e.Author.Handle, DisplayName: e.Author.DisplayName, AvatarURL: e.Author.AvatarURL, Verified: e.Author.Verified}

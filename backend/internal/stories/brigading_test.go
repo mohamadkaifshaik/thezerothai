@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func brigadeServer(t *testing.T) (*Server, *memRepo, string) {
 }
 
 func voteFrom(s *Server, ctx context.Context, nodeID string, v sv.StoryVote, k int, device, ip string) (*sv.VoteStoryNodeResponse, error) {
-	req := connect.NewRequest(&sv.VoteStoryNodeRequest{NodeId: nodeID, Vote: v, IdempotencyKey: key(k), DeviceToken: device})
+	req := connect.NewRequest(&sv.VoteStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, Vote: v, IdempotencyKey: key(k), DeviceToken: device})
 	if ip != "" {
 		req.Header().Set("X-Forwarded-For", ip)
 	}
@@ -69,7 +70,7 @@ func voteFrom(s *Server, ctx context.Context, nodeID string, v sv.StoryVote, k i
 
 func helpfulSeenBy(t *testing.T, s *Server, uid, storyID string) int32 {
 	t.Helper()
-	got, err := s.GetStory(as(uid), connect.NewRequest(&sv.GetStoryRequest{StoryId: storyID}))
+	got, err := s.GetStory(as(uid), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,22 +143,25 @@ func TestDeviceAndNetworkDedup(t *testing.T) {
 	if repo.byNode[nodeID].Helpful != 1 {
 		t.Fatalf("same device and network: helpful %d, want 1", repo.byNode[nodeID].Helpful)
 	}
-	// Another phone on the same /24: still one per network.
-	if _, err := voteFrom(s, as("u6"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 30, "install-def", "198.51.100.200"); err != nil {
-		t.Fatal(err)
+	// Other phones on the same /24: up to MaxCountedPerSubnet accounts per network count (a shared office network is
+	// not silenced), the next one does not.
+	for i, uid := range []string{"u6", "u8", "u9"} {
+		if _, err := voteFrom(s, as(uid), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 30+i, "install-n"+uid, "198.51.100."+strconv.Itoa(200+i)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if repo.byNode[nodeID].Helpful != 1 {
-		t.Fatalf("same /24: helpful %d, want 1", repo.byNode[nodeID].Helpful)
+	if repo.byNode[nodeID].Helpful != MaxCountedPerSubnet {
+		t.Fatalf("same /24: helpful %d, want %d", repo.byNode[nodeID].Helpful, MaxCountedPerSubnet)
 	}
 	// Another network, another device: counts.
-	if _, err := voteFrom(s, as("u7"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 31, "install-ghi", "203.0.113.9"); err != nil || repo.byNode[nodeID].Helpful != 2 {
+	if _, err := voteFrom(s, as("u7"), nodeID, sv.StoryVote_STORY_VOTE_HELPFUL, 35, "install-ghi", "203.0.113.9"); err != nil || repo.byNode[nodeID].Helpful != MaxCountedPerSubnet+1 {
 		t.Fatalf("other network: %v helpful %d", err, repo.byNode[nodeID].Helpful)
 	}
 	// The claim holder changing its vote keeps its weight.
-	if _, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_UNHELPFUL, 32, "install-abc", "198.51.100.7"); err != nil {
+	if _, err := voteFrom(s, as("u4"), nodeID, sv.StoryVote_STORY_VOTE_UNHELPFUL, 36, "install-abc", "198.51.100.7"); err != nil {
 		t.Fatal(err)
 	}
-	if n := repo.byNode[nodeID]; n.Helpful != 1 || n.Unhelpful != 1 {
+	if n := repo.byNode[nodeID]; n.Helpful != MaxCountedPerSubnet || n.Unhelpful != 1 {
 		t.Fatalf("after change: %d/%d", n.Helpful, n.Unhelpful)
 	}
 	// Only hashes are stored, never the token or the address.

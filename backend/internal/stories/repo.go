@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -61,6 +62,9 @@ type repository interface {
 	nodes(ctx context.Context, storyID string) ([]*nodeDoc, error)
 	votes(ctx context.Context, uid string, nodeIDs []string) (map[string]*voteDoc, error)
 	add(ctx context.Context, in addInput) (addResult, error)
+	// replayed answers a retried AddStoryNode from its idempotency record (ok false when there is none); a different
+	// request under the same key is IDEMPOTENCY_KEY_REUSED.
+	replayed(ctx context.Context, in addInput) (res addResult, ok bool, err error)
 	// node reads one node (ErrNodeNotFound when unknown), outside any transaction: its authors never change.
 	node(ctx context.Context, id string) (*nodeDoc, error)
 	vote(ctx context.Context, in voteInput) (voteResult, error)
@@ -265,6 +269,24 @@ func (r *firestoreRepo) add(ctx context.Context, in addInput) (addResult, error)
 	return out, err
 }
 
+func (r *firestoreRepo) replayed(ctx context.Context, in addInput) (addResult, bool, error) {
+	var out addResult
+	found := false
+	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		found = false
+		rec, err := r.idem.Get(ctx, tx, in.IdemKey)
+		switch {
+		case errors.Is(err, idempotency.ErrNotFound):
+			return nil
+		case err != nil:
+			return err
+		}
+		found = true
+		return r.replayAdd(tx, in, rec, &out)
+	}, firestore.ReadOnly)
+	return out, found, err
+}
+
 // replayAdd answers a replayed AddStoryNode from its record: the same request gets the node it created, a different
 // one is IDEMPOTENCY_KEY_REUSED.
 func (r *firestoreRepo) replayAdd(tx *firestore.Transaction, in addInput, rec idempotency.Record, out *addResult) error {
@@ -393,15 +415,28 @@ func (r *firestoreRepo) readVoteState(tx *firestore.Transaction, in voteInput) (
 	return st, nil
 }
 
-// stageClaims creates the device and network claims a counted vote or report takes (an existing claim is the
-// caller's own: voteWeight refused every other).
+// stageClaims takes the device and network claims a counted vote or report needs: it creates a missing claim and adds
+// the caller to a network claim with room (voteWeight refused a taken device and a full network). The claims were read
+// in the same transaction, so two concurrent votes cannot both take the last place.
 func (r *firestoreRepo) stageClaims(b *store.FirestoreTxBatch, in voteInput, st voteState) {
-	claim := claimDoc{NodeID: in.NodeID, UserID: in.UID, CreatedAt: in.Now}
+	fresh := claimDoc{NodeID: in.NodeID, UserID: in.UID, UserIDs: []string{in.UID}, CreatedAt: in.Now, ExpireAt: in.Now.Add(ClaimTTL)}
 	if in.DeviceHash != "" && st.DeviceClaim == nil {
-		b.Create(r.claimRef("d", in.DeviceHash), claim)
+		b.Create(r.claimRef("d", in.DeviceHash), fresh)
 	}
-	if in.SubnetHash != "" && st.Subnet == nil {
-		b.Create(r.claimRef("s", in.SubnetHash), claim)
+	if in.SubnetHash == "" {
+		return
+	}
+	switch c := st.Subnet; {
+	case c == nil:
+		b.Create(r.claimRef("s", in.SubnetHash), fresh)
+	case !c.holds(in.UID):
+		next := *c
+		next.UserIDs = append(slices.Clone(c.UserIDs), in.UID)
+		if len(c.UserIDs) == 0 && c.UserID != "" {
+			next.UserIDs = []string{c.UserID, in.UID}
+		}
+		next.ExpireAt = in.Now.Add(ClaimTTL)
+		b.Set(r.claimRef("s", in.SubnetHash), next)
 	}
 }
 
@@ -409,21 +444,21 @@ func (r *firestoreRepo) stageClaims(b *store.FirestoreTxBatch, in voteInput, st 
 // dismissal, atomically, so two concurrent votes can never both promote a node or both claim one device or network
 // (Firestore retries the loser on the fresh state).
 func (r *firestoreRepo) vote(ctx context.Context, in voteInput) (voteResult, error) {
-	return r.earnedTx(ctx, in, decideVote, transitionPromoted, func(m *voteDoc) int64 { return m.Weight })
+	return r.earnedTx(ctx, in, decideVote, func(m *voteDoc) int64 { return m.Weight })
 }
 
 // report is ReportStoryNode's one transaction: the earned-vote rule and the freeze rule, atomically.
 func (r *firestoreRepo) report(ctx context.Context, in voteInput) (voteResult, error) {
-	return r.earnedTx(ctx, in, decideReport, transitionFrozen, func(m *voteDoc) int64 { return m.ReportWeight })
+	return r.earnedTx(ctx, in, decideReport, func(m *voteDoc) int64 { return m.ReportWeight })
 }
 
 // earnedTx runs one earned vote or report: read the state, decide, then write the viewer's vote, the node, the story
-// when the decision moved it ([storyMove]) and the device and network claims when the act counted ([weight] > 0).
+// when the decision moved the node (a promotion, a freeze, a dismissal that may settle a frozen node) and the device and
+// network claims when the act counted ([weight] > 0).
 func (r *firestoreRepo) earnedTx(
 	ctx context.Context,
 	in voteInput,
 	decide func(voteInput, voteState) (voteResult, bool, error),
-	storyMove transition,
 	weight func(*voteDoc) int64,
 ) (voteResult, error) {
 	var out voteResult
@@ -443,7 +478,7 @@ func (r *firestoreRepo) earnedTx(
 		b := store.NewFirestoreTxBatch(tx)
 		b.Set(r.voteRef(in.NodeID, in.UID), res.Mine)
 		b.Set(r.nodeRef(in.NodeID), res.Node)
-		if res.Transition == storyMove {
+		if res.Transition != transitionNone {
 			b.Set(r.storyRef(st.Story.ID), res.Story)
 		}
 		if weight(res.Mine) > 0 {

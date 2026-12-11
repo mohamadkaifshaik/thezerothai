@@ -34,8 +34,11 @@ const (
 	PromoteMinHelpful = 5
 	PromoteRatioNum   = 3
 	PromoteRatioDen   = 4
-	// DismissMinNoContext: a PENDING node with at least 3 NO_CONTEXT_NEEDED votes is REJECTED.
+	// DismissMinNoContext and the ratio DismissRatioNum/DismissRatioDen: a PENDING node with at least 3
+	// NO_CONTEXT_NEEDED votes, and no-context / (helpful + no-context) >= 2/3, is REJECTED.
 	DismissMinNoContext = 3
+	DismissRatioNum     = 2
+	DismissRatioDen     = 3
 	// FreezeMinReports: a PUBLISHED node with at least 3 reports goes back to PENDING (frozen) and the story is DISPUTED.
 	FreezeMinReports = 3
 )
@@ -45,8 +48,8 @@ const (
 	// VotingMinAccountAge: only accounts older than this, with a verified email or a Google or Apple sign-in, earn a
 	// counted vote.
 	VotingMinAccountAge = 30 * 24 * time.Hour
-	// VelocityMaxHelpful helpful votes (counted or not) within VelocityWindow on a PENDING node hold it as
-	// FLAGGED_FOR_REVIEW instead of promoting it.
+	// VelocityMaxHelpful first-time helpful votes (one per account, counted or not) within VelocityWindow on a PENDING
+	// node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
 	VelocityMaxHelpful = 15
 	VelocityWindow     = 2 * time.Minute
 	// MuteAfterRejectedUpvotes: an account whose helpful votes went to this many nodes that operators rejected as fake is
@@ -56,6 +59,11 @@ const (
 	MinSourceDomainAge = 90 * 24 * time.Hour
 	// MaxDeviceTokenBytes bounds VoteStoryNodeRequest.device_token.
 	MaxDeviceTokenBytes = 128
+	// MaxCountedPerSubnet: at most this many accounts from one network (a /24 or /48) earn a counted vote or report on
+	// one node, so a shared office or campus network is not silenced while a farm behind one network stays capped.
+	MaxCountedPerSubnet = 3
+	// ClaimTTL: a device or network claim expires (expireAt, a Firestore TTL policy) this long after it was taken.
+	ClaimTTL = 90 * 24 * time.Hour
 )
 
 // Follows is the graph seam of follow-graph isolation: whether follower follows any of targets. An error fails the vote

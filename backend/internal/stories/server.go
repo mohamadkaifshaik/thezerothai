@@ -42,6 +42,10 @@ type Server struct {
 	follows Follows
 	domains DomainAges
 	hasher  *VoteHasher
+	// scam matches a source link against the operator scam list (WithScamLinks).
+	scam posts.ScamLinks
+	// identityGate requires a verified email (or a Google or Apple sign-in) to add context (WithVerifiedEmail).
+	identityGate, allowAnonymous bool
 	// redirects resolves source links to their final page (WithRedirects); nil keeps the typed link (the shortener
 	// denylist still applies).
 	redirects Redirects
@@ -61,6 +65,15 @@ func WithVoteHasher(h *VoteHasher) Option { return func(s *Server) { s.hasher = 
 
 // WithRedirects sets the source-link redirect resolver (NewRedirectResolver).
 func WithRedirects(r Redirects) Option { return func(s *Server) { s.redirects = r } }
+
+// WithScamLinks refuses source links on the operator scam list ("scam_source").
+func WithScamLinks(l posts.ScamLinks) Option { return func(s *Server) { s.scam = l } }
+
+// WithVerifiedEmail applies the identity gate posting uses (authn.RequireVerifiedEmail) to AddStoryNode;
+// allowAnonymous is true only against the emulator.
+func WithVerifiedEmail(allowAnonymous bool) Option {
+	return func(s *Server) { s.identityGate, s.allowAnonymous = true, allowAnonymous }
+}
 
 var _ storiesv1connect.StoryServiceHandler = (*Server)(nil)
 
@@ -108,6 +121,27 @@ func nodeIDValid(id string) error {
 	return nil
 }
 
+// authorizeStory is the read rule of every story RPC: the caller acts through postID, a post they may see
+// (posts.Service.GetForViewer) that belongs to storyID (for a repost row the client sends the original's id). Anything
+// else is the one NOT_FOUND, so a story id alone never reveals a story, and a story reached through a post the caller
+// may not see (a blocked author, a private account, a hidden post) stays hidden.
+func (s *Server) authorizeStory(ctx context.Context, uid, postID, storyID string) error {
+	if !ids.ValidPostID(postID) {
+		return apierr.Validation("post_id", "post_id must be a 19-digit id")
+	}
+	p, err := s.audience.GetForViewer(ctx, uid, postID)
+	if err != nil {
+		if errors.Is(err, posts.ErrNotFound) || apierr.ToConnect(err).Code() == connect.CodeNotFound {
+			return errStoryNotFound()
+		}
+		return fmt.Errorf("stories: authorize story post: %w", err)
+	}
+	if p.StoryID == "" || p.StoryID != storyID {
+		return errStoryNotFound()
+	}
+	return nil
+}
+
 // GetStory implements StoryService.GetStory.
 func (s *Server) GetStory(ctx context.Context, req *connect.Request[sv.GetStoryRequest]) (*connect.Response[sv.GetStoryResponse], error) {
 	uid, err := s.guard(ctx)
@@ -117,6 +151,9 @@ func (s *Server) GetStory(ctx context.Context, req *connect.Request[sv.GetStoryR
 	id := req.Msg.GetStoryId()
 	if !ids.ValidPostID(id) {
 		return nil, apierr.Validation("story_id", "story_id must be a 19-digit id")
+	}
+	if err = s.authorizeStory(ctx, uid, req.Msg.GetPostId(), id); err != nil {
+		return nil, err
 	}
 	st, err := s.repo.story(ctx, id)
 	if errors.Is(err, ErrStoryNotFound) {
@@ -201,6 +238,19 @@ func (s *Server) AddStoryNode(ctx context.Context, req *connect.Request[sv.AddSt
 		return nil, err
 	}
 	in.UID = uid
+	if s.identityGate {
+		if err = authn.RequireVerifiedEmail(ctx, s.allowAnonymous, "adding context"); err != nil {
+			return nil, err
+		}
+	}
+	in.IdemKey = idempotency.Key(uid, rpcAddStoryNode, m.GetIdempotencyKey())
+	// A retry is answered from its record before any network check: the source may have changed since (a redirect
+	// added, a lookup failing) and must not turn a node that was created into an error.
+	if res, ok, err := s.repo.replayed(ctx, in); err != nil {
+		return nil, err
+	} else if ok {
+		return connect.NewResponse(&sv.AddStoryNodeResponse{Story: summaryToWire(res.Story), Node: nodeToWire(res.Node, nil, uid)}), nil
+	}
 	if err = s.gate(ctx, uid); err != nil {
 		return nil, err
 	}
@@ -224,7 +274,6 @@ func (s *Server) AddStoryNode(ctx context.Context, req *connect.Request[sv.AddSt
 	in.PostAuthorID = p.AuthorID
 	in.Now = s.now().UTC()
 	in.NewStoryID, in.NewNodeID = s.ids.Generate(), s.ids.Generate()
-	in.IdemKey = idempotency.Key(uid, rpcAddStoryNode, m.GetIdempotencyKey())
 	res, err := s.repo.add(ctx, in)
 	if err != nil {
 		return nil, err
@@ -323,7 +372,7 @@ func (s *Server) VoteStoryNode(ctx context.Context, req *connect.Request[sv.Vote
 	if err != nil {
 		return nil, err
 	}
-	in, err := s.earnedInput(ctx, uid, m.GetNodeId(), m.GetDeviceToken(), req.Header(), "you cannot rate your own context")
+	in, err := s.earnedInput(ctx, uid, m.GetPostId(), m.GetNodeId(), m.GetDeviceToken(), req.Header(), "you cannot rate your own context")
 	if err != nil {
 		return nil, err
 	}
@@ -345,18 +394,28 @@ func (s *Server) VoteStoryNode(ctx context.Context, req *connect.Request[sv.Vote
 }
 
 // earnedInput is the part VoteStoryNode and ReportStoryNode share: the device token rule, the node (NOT_FOUND), the
-// caller's own node refused before any other read, the earned-vote eligibility and the per-node device and network
+// story read rule through postID (authorizeStory, NOT_FOUND as for an unknown node), the caller's own node refused
+// before any other read, the earned-vote eligibility and the per-node device and network
 // hashes. Every vote type and every report is weighed this way, so dismissal (no_context_needed) and the report freeze
 // cannot be brigaded either.
-func (s *Server) earnedInput(ctx context.Context, uid, nodeID, deviceToken string, h http.Header, ownMsg string) (voteInput, error) {
+func (s *Server) earnedInput(ctx context.Context, uid, postID, nodeID, deviceToken string, h http.Header, ownMsg string) (voteInput, error) {
 	if err := validateDeviceToken(deviceToken); err != nil {
 		return voteInput{}, err
+	}
+	if !ids.ValidPostID(postID) {
+		return voteInput{}, apierr.Validation("post_id", "post_id must be a 19-digit id")
 	}
 	n, err := s.repo.node(ctx, nodeID)
 	if errors.Is(err, ErrNodeNotFound) {
 		return voteInput{}, errNodeNotFound()
 	}
 	if err != nil {
+		return voteInput{}, err
+	}
+	if err = s.authorizeStory(ctx, uid, postID, n.StoryID); err != nil {
+		if apierr.ToConnect(err).Code() == connect.CodeNotFound {
+			return voteInput{}, errNodeNotFound()
+		}
 		return voteInput{}, err
 	}
 	if n.AuthorID == uid {
@@ -385,7 +444,7 @@ func (s *Server) ReportStoryNode(ctx context.Context, req *connect.Request[sv.Re
 	if err = nodeIDValid(m.GetNodeId()); err != nil {
 		return nil, err
 	}
-	in, err := s.earnedInput(ctx, uid, m.GetNodeId(), m.GetDeviceToken(), req.Header(), "you cannot report your own context")
+	in, err := s.earnedInput(ctx, uid, m.GetPostId(), m.GetNodeId(), m.GetDeviceToken(), req.Header(), "you cannot report your own context")
 	if err != nil {
 		return nil, err
 	}

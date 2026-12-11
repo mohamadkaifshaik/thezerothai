@@ -456,9 +456,11 @@ class Story extends $pb.GeneratedMessage {
 class GetStoryRequest extends $pb.GeneratedMessage {
   factory GetStoryRequest({
     $core.String? storyId,
+    $core.String? postId,
   }) {
     final result = GetStoryRequest._();
     if (storyId != null) result.storyId = storyId;
+    if (postId != null) result.postId = postId;
     return result;
   }
 
@@ -477,6 +479,7 @@ class GetStoryRequest extends $pb.GeneratedMessage {
           const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.stories.v1'),
       createEmptyInstance: GetStoryRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'storyId')
+    ..aOS(2, _omitFieldNames ? '' : 'postId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -509,6 +512,16 @@ class GetStoryRequest extends $pb.GeneratedMessage {
   $core.bool hasStoryId() => $_has(0);
   @$pb.TagNumber(1)
   void clearStoryId() => $_clearField(1);
+
+  /// The post the reader opened the story from (19-digit Snowflake; for a REPOST row, the original's id). Required.
+  @$pb.TagNumber(2)
+  $core.String get postId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set postId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPostId() => $_clearField(2);
 }
 
 class GetStoryResponse extends $pb.GeneratedMessage {
@@ -819,12 +832,14 @@ class VoteStoryNodeRequest extends $pb.GeneratedMessage {
     StoryVote? vote,
     $core.String? idempotencyKey,
     $core.String? deviceToken,
+    $core.String? postId,
   }) {
     final result = VoteStoryNodeRequest._();
     if (nodeId != null) result.nodeId = nodeId;
     if (vote != null) result.vote = vote;
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (deviceToken != null) result.deviceToken = deviceToken;
+    if (postId != null) result.postId = postId;
     return result;
   }
 
@@ -847,6 +862,7 @@ class VoteStoryNodeRequest extends $pb.GeneratedMessage {
         enumValues: StoryVote.values)
     ..aOS(3, _omitFieldNames ? '' : 'idempotencyKey')
     ..aOS(4, _omitFieldNames ? '' : 'deviceToken')
+    ..aOS(5, _omitFieldNames ? '' : 'postId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -909,6 +925,16 @@ class VoteStoryNodeRequest extends $pb.GeneratedMessage {
   $core.bool hasDeviceToken() => $_has(3);
   @$pb.TagNumber(4)
   void clearDeviceToken() => $_clearField(4);
+
+  /// The post the reader opened the story from (as GetStoryRequest.post_id). Required.
+  @$pb.TagNumber(5)
+  $core.String get postId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set postId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPostId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPostId() => $_clearField(5);
 }
 
 class VoteStoryNodeResponse extends $pb.GeneratedMessage {
@@ -994,11 +1020,13 @@ class ReportStoryNodeRequest extends $pb.GeneratedMessage {
     $core.String? nodeId,
     $core.String? idempotencyKey,
     $core.String? deviceToken,
+    $core.String? postId,
   }) {
     final result = ReportStoryNodeRequest._();
     if (nodeId != null) result.nodeId = nodeId;
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (deviceToken != null) result.deviceToken = deviceToken;
+    if (postId != null) result.postId = postId;
     return result;
   }
 
@@ -1019,6 +1047,7 @@ class ReportStoryNodeRequest extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'nodeId')
     ..aOS(2, _omitFieldNames ? '' : 'idempotencyKey')
     ..aOS(3, _omitFieldNames ? '' : 'deviceToken')
+    ..aOS(4, _omitFieldNames ? '' : 'postId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1072,6 +1101,16 @@ class ReportStoryNodeRequest extends $pb.GeneratedMessage {
   $core.bool hasDeviceToken() => $_has(2);
   @$pb.TagNumber(3)
   void clearDeviceToken() => $_clearField(3);
+
+  /// The post the reader opened the story from (as GetStoryRequest.post_id). Required.
+  @$pb.TagNumber(4)
+  $core.String get postId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set postId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPostId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPostId() => $_clearField(4);
 }
 
 class ReportStoryNodeResponse extends $pb.GeneratedMessage {
@@ -1121,10 +1160,15 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
 /// Full Story: a shared, sourced three-act timeline (Before -> this post -> After) attached to posts that need context.
 /// Many posts of the same incident (re-uploads, cropped clips) point at one story, so the context is written once.
 ///
-/// Invisible by default. A post carries no story until someone adds context to it, and even then
-/// dzeroth.posts.v1.Post.story is set only once the story has at least one PUBLISHED node (published_node_count > 0).
-/// Feeds never read nodes: Post.story is the StorySummary, read for a whole page in one batch. Nodes are read only by
-/// GetStory, when the reader opens the Full Story sheet.
+/// Invisible by default. A post carries no story until someone adds context to it. Once it does,
+/// dzeroth.posts.v1.Post.story carries the StorySummary, but clients draw the pill only once the story has at least one
+/// PUBLISHED node (published_node_count > 0) or is SCAM_WARNING; until then the title is sent empty and the story is
+/// reached from the post's menu, so the community can rate its pending context. Feeds never read nodes: Post.story is
+/// read for a whole page in one batch. Nodes are read only by GetStory, when the reader opens the Full Story sheet.
+///
+/// Every RPC acts on a story through a post the caller can see (post_id): NOT_FOUND, the same bytes, when the post is
+/// not visible to the caller (missing, deleted, withheld, a block in either direction, followers-only, a community the
+/// caller may not read) or does not belong to the story.
 ///
 /// Feature flag: FEATURE_FULL_STORY (wire name "full_story"), off by default in every environment. Every RPC answers
 /// FEATURE_DISABLED (feature=full_story) while it is off for the caller, before any read; Post.story is stripped from every
@@ -1136,10 +1180,12 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
 /// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75 becomes PUBLISHED,
 ///   and the story's published_node_count goes up by one.
-/// - Dismissal: a PENDING node with no_context_needed_count >= 3 becomes REJECTED (trolls on harmless posts). REJECTED is
-///   final and is never returned by GetStory.
+/// - Dismissal: a PENDING node with no_context_needed_count >= 3, and no-context votes at least two thirds of the
+///   helpful and no-context votes together, becomes REJECTED (trolls on harmless posts). REJECTED is final and is never
+///   returned by GetStory.
 /// - Reports: one report per account per node. A PUBLISHED node with report_count >= 3 is frozen back to PENDING, the
-///   story's published_node_count goes down by one, and the story becomes DISPUTED.
+///   story's published_node_count goes down by one, and the story becomes DISPUTED. It stays DISPUTED while any frozen
+///   node waits for an operator.
 /// - Story status after a promotion: VERIFIED once it has a published AFTER node (the outcome is known), DEVELOPING
 ///   otherwise.
 ///
@@ -1153,29 +1199,31 @@ class StoryServiceApi {
   StoryServiceApi(this._client);
 
   /// The story, its PUBLISHED nodes (by phase, then helpful_count descending) and its PENDING nodes (the Pending Review
-  /// tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist. At most 100 nodes of
-  /// each status are returned.
+  /// tab, newest first), each with the caller's own vote. NOT_FOUND for a story that does not exist, or when post_id is
+  /// not visible to the caller or does not belong to the story. At most 100 nodes of each status are returned.
   $async.Future<GetStoryResponse> getStory(
           $pb.ClientContext? ctx, GetStoryRequest request) =>
       _client.invoke<GetStoryResponse>(
           ctx, 'StoryService', 'GetStory', request, GetStoryResponse());
 
-  /// Adds one PENDING node to the story of post_id. When the post has no story yet, the call links it: to story_id when
-  /// set (an existing story of the same incident), else to a new story named title. The link and the node are written in
-  /// one transaction.
+  /// Adds one PENDING node to the story of post_id. When the post has no story yet, the call links it: to a new story
+  /// named title, or, for the post's own author only, to story_id (an existing story of the same incident; never a
+  /// SCAM_WARNING story, which only operators link). The link and the node are written in one transaction.
   ///
   /// Errors: VALIDATION for a bad field (field = "summary" (1-280 code points), "source_url" (an absolute http or https
   /// URL, at most 2048 bytes), "title" (1-160 code points, required when a new story is created), "phase", "story_id",
   /// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   /// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
-  /// "story_mismatch" (the post already belongs to another story), "post_kind" (a REPOST row: add context to the
+  /// "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
+  /// not write, or a SCAM_WARNING story), "post_kind" (a REPOST row: add context to the
   /// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
   /// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
   /// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),
   /// "url_shortener" (source_url, or the page it redirects to, is a known link shortener) or "source_redirects" (more
-  /// than 3 redirects, or a redirect that leaves the public web). The source is followed through its redirects (3 at
-  /// most, 3 seconds) and the node stores the final page, which the circular-source and domain-age rules judge; when the
-  /// check cannot reach the site, the typed link is kept.
+  /// than 3 redirects, or a redirect that leaves the public web), "source_unreachable" (the site could not be reached
+  /// within 3 seconds) or "scam_source" (the link, or the page it lands on, is flagged by a SCAM_WARNING story). The
+  /// source is followed through its redirects (3 at most, 3 seconds) and the node stores the final page, which the
+  /// circular-source, scam and domain-age rules judge.
   /// A replay of the same request with the same idempotency_key answers the node it created.
   $async.Future<AddStoryNodeResponse> addStoryNode(
           $pb.ClientContext? ctx, AddStoryNodeRequest request) =>
@@ -1184,13 +1232,18 @@ class StoryServiceApi {
 
   /// Records the caller's vote on a node (an upsert: a new vote replaces the caller's previous one) and applies the
   /// promotion and dismissal rules. FAILED_PRECONDITION reason "own_node" for the caller's own node, "node_closed" for a
-  /// REJECTED node; NOT_FOUND for an unknown node.
+  /// REJECTED node; NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the
+  /// node's story.
   ///
   /// Only earned votes move the counters: an account older than 30 days with a verified email or a Google or Apple sign-in,
-  /// not muted, not following the node's author or the post's author, and the first counted vote on the node from its
-  /// device and its network. Every other vote is recorded and answered the same way (the caller's own vote is reflected
-  /// in the counts the caller sees), so an excluded voter cannot tell. 15 or more helpful votes within 2 minutes on a
-  /// PENDING node hold it as FLAGGED_FOR_REVIEW instead of promoting it.
+  /// not muted, not following the node's author or the post's author, the first counted vote on the node from its
+  /// device, and one of the first 3 counted votes on the node from its network (/24 IPv4, /48 IPv6). Every other vote is
+  /// recorded and answered the same way (the caller's own vote is reflected in the counts the caller sees), so an
+  /// excluded voter cannot tell. 15 or more accounts voting helpful within 2 minutes on a PENDING node hold it as
+  /// FLAGGED_FOR_REVIEW instead of promoting it (an account switching its vote back and forth counts once).
+  ///
+  /// Dismissal needs no_context_needed_count >= 3 and at least two thirds of the helpful and no-context votes together,
+  /// so a few accounts cannot dismiss context the community finds helpful.
   $async.Future<VoteStoryNodeResponse> voteStoryNode(
           $pb.ClientContext? ctx, VoteStoryNodeRequest request) =>
       _client.invoke<VoteStoryNodeResponse>(ctx, 'StoryService',
@@ -1200,7 +1253,8 @@ class StoryServiceApi {
   /// REJECTED node). Applies the freeze rule: a node frozen by reports is not promoted again by votes. A report counts
   /// toward the freeze under the same earned-vote rule as a vote (so reports cannot mass-remove a debunk); every other
   /// report is recorded and answered the same way. FAILED_PRECONDITION reason "own_node" for the caller's own node;
-  /// NOT_FOUND for an unknown node.
+  /// NOT_FOUND for an unknown node, or when post_id is not visible to the caller or does not belong to the node's story.
+  /// Reported nodes are listed for operators (opsctl story queue).
   $async.Future<ReportStoryNodeResponse> reportStoryNode(
           $pb.ClientContext? ctx, ReportStoryNodeRequest request) =>
       _client.invoke<ReportStoryNodeResponse>(ctx, 'StoryService',

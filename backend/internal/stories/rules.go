@@ -1,6 +1,9 @@
 package stories
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Stored enum values (the docs keep lower-case strings; the wire enums are mapped in convert.go).
 const (
@@ -47,6 +50,9 @@ type storyDoc struct {
 	FlaggedURLs []string `firestore:"flaggedUrls,omitempty"`
 	// NodeCount is every node ever added (REJECTED ones included): the cap of MaxNodesPerStory.
 	NodeCount int64 `firestore:"nodeCount"`
+	// FrozenCount is the number of nodes reports froze that no operator or vote has settled yet: the story stays
+	// DISPUTED while it is above 0 (a later promotion never hides the dispute).
+	FrozenCount int64 `firestore:"frozenCount"`
 	// CreatorID is the account that named the story ("" once that account is erased). Never on the wire.
 	CreatorID string    `firestore:"creatorId"`
 	CreatedAt time.Time `firestore:"createdAt"`
@@ -73,8 +79,8 @@ type nodeDoc struct {
 	// author (or the node's author) do not count (follow-graph isolation). Never on the wire.
 	PostID       string `firestore:"postId"`
 	PostAuthorID string `firestore:"postAuthorId"`
-	// RecentHelpfulAt is the times of the latest helpful votes (every one, counted or not), at most VelocityMaxHelpful,
-	// newest last: the velocity circuit breaker's window.
+	// RecentHelpfulAt is the times of the latest first-time helpful votes (one per account, counted or not), at most
+	// VelocityMaxHelpful, newest last: the velocity circuit breaker's window.
 	RecentHelpfulAt []time.Time `firestore:"recentHelpfulAt,omitempty"`
 	CreatedAt       time.Time   `firestore:"createdAt"`
 	UpdatedAt       time.Time   `firestore:"updatedAt"`
@@ -98,10 +104,16 @@ type voteDoc struct {
 	ReportWeight int64 `firestore:"reportWeight"`
 	// DeviceHash and SubnetHash are keyed hashes of the app's install token and of the caller's network (/24 IPv4, /48
 	// IPv6), salted with the node id ("" when unknown). Never the raw values.
-	DeviceHash string    `firestore:"deviceHash,omitempty"`
-	SubnetHash string    `firestore:"subnetHash,omitempty"`
-	CreatedAt  time.Time `firestore:"createdAt"`
-	UpdatedAt  time.Time `firestore:"updatedAt"`
+	DeviceHash string `firestore:"deviceHash,omitempty"`
+	SubnetHash string `firestore:"subnetHash,omitempty"`
+	// EverHelpful is set once the account first voted helpful on the node: only that first helpful vote enters the
+	// velocity window, so one account switching its vote back and forth cannot trip the breaker.
+	EverHelpful bool `firestore:"everHelpful,omitempty"`
+	// RejectCounted is set once an operator's rejection of the node counted this helpful vote against the account
+	// (Operator.ReviewNode): a re-run of the rejection never counts it twice.
+	RejectCounted bool      `firestore:"rejectCounted,omitempty"`
+	CreatedAt     time.Time `firestore:"createdAt"`
+	UpdatedAt     time.Time `firestore:"updatedAt"`
 }
 
 // voterDoc is storyVoters/{uid}: an account's standing as a voter. Written by operators only (Operator.MuteVoter,
@@ -114,12 +126,34 @@ type voterDoc struct {
 	UpdatedAt       time.Time `firestore:"updatedAt"`
 }
 
-// claimDoc is storyVoteClaims/{d_|s_}{hash}: the first counted vote on a node from one device or one network. A later
-// vote from the same device or network, by another account, is recorded with weight 0.
+// claimDoc is storyVoteClaims/{d_|s_}{hash}: the counted votes on a node from one device (the first account only) or one
+// network (the first MaxCountedPerSubnet accounts). A later vote from the same device, or from a network whose claim is
+// full, by another account, is recorded with weight 0. ExpireAt drives the Firestore TTL policy (claims outlive any
+// review: a node settles within days).
 type claimDoc struct {
-	NodeID    string    `firestore:"nodeId"`
-	UserID    string    `firestore:"userId"`
+	NodeID string `firestore:"nodeId"`
+	// UserID is the first account (the device claim's only one).
+	UserID string `firestore:"userId"`
+	// UserIDs is every account the claim counts, UserID first (a network claim holds up to MaxCountedPerSubnet).
+	UserIDs   []string  `firestore:"userIds,omitempty"`
 	CreatedAt time.Time `firestore:"createdAt"`
+	ExpireAt  time.Time `firestore:"expireAt"`
+}
+
+// holds reports whether the claim already counts uid.
+func (c *claimDoc) holds(uid string) bool {
+	return c.UserID == uid || slices.Contains(c.UserIDs, uid)
+}
+
+// size is the number of accounts the claim counts.
+func (c *claimDoc) size() int {
+	if len(c.UserIDs) > 0 {
+		return len(c.UserIDs)
+	}
+	if c.UserID != "" {
+		return 1
+	}
+	return 0
 }
 
 func voteDocID(nodeID, uid string) string { return nodeID + "_" + uid }
@@ -134,6 +168,24 @@ const (
 	transitionFrozen    transition = "frozen"
 	transitionFlagged   transition = "flagged"
 )
+
+// dismissable is the dismissal rule: at least DismissMinNoContext NO_CONTEXT_NEEDED votes, and no-context votes at least
+// DismissRatioNum/DismissRatioDen of the helpful and no-context votes together (in integers), so a few accounts cannot
+// dismiss context the community rates helpful.
+func dismissable(n *nodeDoc) bool {
+	return n.NoContext >= DismissMinNoContext && n.NoContext*DismissRatioDen >= (n.NoContext+n.Helpful)*DismissRatioNum
+}
+
+// unfreeze settles a frozen node (an operator decided, or votes dismissed it): it leaves the story's frozen count, and
+// the story's status is recomputed.
+func unfreeze(n *nodeDoc, s *storyDoc) {
+	if !n.Frozen {
+		return
+	}
+	n.Frozen = false
+	s.FrozenCount = max(s.FrozenCount-1, 0)
+	s.Status = statusAfterPublish(s)
+}
 
 // promotable is the promotion rule: at least PromoteMinHelpful HELPFUL votes and helpful / (helpful + unhelpful) >= 3/4,
 // in integers (no float rounding at the boundary).
@@ -153,11 +205,14 @@ func (n *nodeDoc) adjust(v string, delta int64) {
 	}
 }
 
-// statusAfterPublish is the story status once its published set changed by a promotion: VERIFIED while a published
-// AFTER node says how it ended, DEVELOPING otherwise.
+// statusAfterPublish is the story status once its published or frozen set changed: SCAM_WARNING stays, DISPUTED while a
+// frozen node waits, VERIFIED while a published AFTER node says how it ended, DEVELOPING otherwise.
 func statusAfterPublish(s *storyDoc) string {
 	if s.Status == storyScam {
 		return storyScam
+	}
+	if s.FrozenCount > 0 {
+		return storyDisputed
 	}
 	if s.PublishedAfterCount > 0 {
 		return storyVerified
@@ -166,19 +221,20 @@ func statusAfterPublish(s *storyDoc) string {
 }
 
 // applyVote is the vote half of the state machine. It moves n's counters from the account's previous vote prev (which
-// counted prevWeight) to its new vote next (counting weight): an upsert, so the same vote twice changes nothing. A new
-// helpful vote, counted or not, enters the velocity window first: VelocityMaxHelpful of them within VelocityWindow on a
-// PENDING node hold it as FLAGGED_FOR_REVIEW (the circuit breaker wins over promotion). Then, for a PENDING node,
-// promotion (the community found it helpful) and dismissal apply. The caller has already refused a REJECTED node and
-// the author's own node. s is changed only by a promotion.
-func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next string, weight int64, now time.Time) transition {
+// counted prevWeight) to its new vote next (counting weight): an upsert, so the same vote twice changes nothing. An
+// account's first helpful vote on the node (firstHelpful), counted or not, enters the velocity window first:
+// VelocityMaxHelpful of them within VelocityWindow on a PENDING node hold it as FLAGGED_FOR_REVIEW (the circuit breaker
+// wins over promotion). Then, for a PENDING node, promotion (the community found it helpful) and dismissal apply. The
+// caller has already refused a REJECTED node and the author's own node. s is changed only by a promotion, or by the
+// dismissal of a frozen node.
+func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next string, weight int64, firstHelpful bool, now time.Time) transition {
 	if prev == next {
 		return transitionNone
 	}
 	n.adjust(prev, -prevWeight)
 	n.adjust(next, +weight)
 	n.UpdatedAt = now
-	if next == voteHelpful {
+	if next == voteHelpful && firstHelpful {
 		n.RecentHelpfulAt = recordHelpful(n.RecentHelpfulAt, now)
 	}
 	if n.Status != nodePending {
@@ -197,8 +253,12 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 		s.Status = statusAfterPublish(s)
 		s.UpdatedAt = now
 		return transitionPromoted
-	case n.NoContext >= DismissMinNoContext:
+	case dismissable(n):
 		n.Status = nodeRejected
+		if n.Frozen {
+			unfreeze(n, s)
+			s.UpdatedAt = now
+		}
 		return transitionDismissed
 	}
 	return transitionNone
@@ -232,13 +292,12 @@ func applyReport(n *nodeDoc, s *storyDoc, now time.Time) transition {
 	}
 	n.Status = nodePending
 	n.Frozen = true
+	s.FrozenCount++
 	s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
 	if n.Phase == phaseAfter {
 		s.PublishedAfterCount = max(s.PublishedAfterCount-1, 0)
 	}
-	if s.Status != storyScam {
-		s.Status = storyDisputed
-	}
+	s.Status = statusAfterPublish(s)
 	s.UpdatedAt = now
 	return transitionFrozen
 }
@@ -247,6 +306,9 @@ func applyReport(n *nodeDoc, s *storyDoc, now time.Time) transition {
 // published counts. The story status is left as it is, except that a story with no published AFTER node left cannot
 // stay VERIFIED.
 func removeNode(n *nodeDoc, s *storyDoc, now time.Time) {
+	if n.Frozen {
+		unfreeze(n, s)
+	}
 	if n.Status == nodePublished {
 		s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)
 		if n.Phase == phaseAfter {

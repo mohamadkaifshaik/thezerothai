@@ -448,6 +448,11 @@ message EmbeddedPost {
   // the original has no poll, in a tombstone, and when the embed is stripped (EMBED_VIEWER_STATE_PROTECTED).
   Poll poll = 10;
   ArticlePreview article = 11;
+  // The Full Story of the original, as on Post.story, from the story id frozen with the snapshot (a post linked to a
+  // story after it was copied keeps none here). Clients use it to show the original's pill on the embed and to confirm
+  // before opening a link of a SCAM_WARNING original. Unset in a tombstone and under the same rules as Post.story.
+  // Additive.
+  dzeroth.stories.v1.StorySummary story = 12;
 }
 
 message Post {
@@ -522,12 +527,13 @@ message Post {
   // For depth >= 2 replies under an external reply, the post_id of the top-level external reply; empty for root,
   // author-thread parts, and direct replies to the author thread.
   string top_reply_id = 30;
-  // The Full Story this post belongs to (dzeroth.stories.v1), as its lightweight summary: set only when the post has a
-  // story with at least one PUBLISHED node (published_node_count > 0) or a SCAM_WARNING story, so a post nobody added context to, or whose
-  // context is still in review, renders nothing. Read for a whole page in one batch; never carries nodes (open them with
-  // dzeroth.stories.v1.StoryService.GetStory). Unset on a REPOST row, on an embed, on a withheld row, and everywhere
-  // while FEATURE_FULL_STORY is globally off. Clients show the pill only when GetMe.enabled_features lists
-  // "full_story". Additive.
+  // The Full Story this post belongs to (dzeroth.stories.v1), as its lightweight summary, set whenever the post has a
+  // story. Clients draw the pill only when published_node_count > 0 or the story is SCAM_WARNING; a story whose context
+  // is all still in review carries an empty title (an unreviewed title never reaches a feed) and is offered from the
+  // post's menu ("Rate Full Story context") so the community can review it. Read for a whole page in one batch; never
+  // carries nodes (open them with dzeroth.stories.v1.StoryService.GetStory). Unset on a REPOST row (read
+  // embedded.story), on a withheld row, and everywhere while FEATURE_FULL_STORY is globally off. Clients use it only
+  // when GetMe.enabled_features lists "full_story". Additive.
   dzeroth.stories.v1.StorySummary story = 31;
 }
 

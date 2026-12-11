@@ -266,12 +266,14 @@ const GetStoryRequest$json = {
   '1': 'GetStoryRequest',
   '2': [
     {'1': 'story_id', '3': 1, '4': 1, '5': 9, '10': 'storyId'},
+    {'1': 'post_id', '3': 2, '4': 1, '5': 9, '10': 'postId'},
   ],
 };
 
 /// Descriptor for `GetStoryRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List getStoryRequestDescriptor = $convert.base64Decode(
-    'Cg9HZXRTdG9yeVJlcXVlc3QSGQoIc3RvcnlfaWQYASABKAlSB3N0b3J5SWQ=');
+    'Cg9HZXRTdG9yeVJlcXVlc3QSGQoIc3RvcnlfaWQYASABKAlSB3N0b3J5SWQSFwoHcG9zdF9pZB'
+    'gCIAEoCVIGcG9zdElk');
 
 @$core.Deprecated('Use getStoryResponseDescriptor instead')
 const GetStoryResponse$json = {
@@ -393,6 +395,7 @@ const VoteStoryNodeRequest$json = {
     },
     {'1': 'idempotency_key', '3': 3, '4': 1, '5': 9, '10': 'idempotencyKey'},
     {'1': 'device_token', '3': 4, '4': 1, '5': 9, '10': 'deviceToken'},
+    {'1': 'post_id', '3': 5, '4': 1, '5': 9, '10': 'postId'},
   ],
 };
 
@@ -401,7 +404,7 @@ final $typed_data.Uint8List voteStoryNodeRequestDescriptor = $convert.base64Deco
     'ChRWb3RlU3RvcnlOb2RlUmVxdWVzdBIXCgdub2RlX2lkGAEgASgJUgZub2RlSWQSMQoEdm90ZR'
     'gCIAEoDjIdLmR6ZXJvdGguc3Rvcmllcy52MS5TdG9yeVZvdGVSBHZvdGUSJwoPaWRlbXBvdGVu'
     'Y3lfa2V5GAMgASgJUg5pZGVtcG90ZW5jeUtleRIhCgxkZXZpY2VfdG9rZW4YBCABKAlSC2Rldm'
-    'ljZVRva2Vu');
+    'ljZVRva2VuEhcKB3Bvc3RfaWQYBSABKAlSBnBvc3RJZA==');
 
 @$core.Deprecated('Use voteStoryNodeResponseDescriptor instead')
 const VoteStoryNodeResponse$json = {
@@ -439,6 +442,7 @@ const ReportStoryNodeRequest$json = {
     {'1': 'node_id', '3': 1, '4': 1, '5': 9, '10': 'nodeId'},
     {'1': 'idempotency_key', '3': 2, '4': 1, '5': 9, '10': 'idempotencyKey'},
     {'1': 'device_token', '3': 3, '4': 1, '5': 9, '10': 'deviceToken'},
+    {'1': 'post_id', '3': 4, '4': 1, '5': 9, '10': 'postId'},
   ],
 };
 
@@ -446,7 +450,7 @@ const ReportStoryNodeRequest$json = {
 final $typed_data.Uint8List reportStoryNodeRequestDescriptor = $convert.base64Decode(
     'ChZSZXBvcnRTdG9yeU5vZGVSZXF1ZXN0EhcKB25vZGVfaWQYASABKAlSBm5vZGVJZBInCg9pZG'
     'VtcG90ZW5jeV9rZXkYAiABKAlSDmlkZW1wb3RlbmN5S2V5EiEKDGRldmljZV90b2tlbhgDIAEo'
-    'CVILZGV2aWNlVG9rZW4=');
+    'CVILZGV2aWNlVG9rZW4SFwoHcG9zdF9pZBgEIAEoCVIGcG9zdElk');
 
 @$core.Deprecated('Use reportStoryNodeResponseDescriptor instead')
 const ReportStoryNodeResponse$json = {

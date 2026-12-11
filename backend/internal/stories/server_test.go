@@ -131,6 +131,21 @@ func (m *memRepo) add(_ context.Context, in addInput) (addResult, error) {
 	return addResult{Story: &s, Node: &n}, nil
 }
 
+func (m *memRepo) replayed(_ context.Context, in addInput) (addResult, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rec, ok := m.idem[in.IdemKey]
+	if !ok {
+		return addResult{}, false, nil
+	}
+	if rec[0] != in.RequestHash {
+		return addResult{}, true, errKeyReused()
+	}
+	n := *m.byNode[rec[1]]
+	st := *m.stories[n.StoryID]
+	return addResult{Story: &st, Node: &n}, true, nil
+}
+
 func (m *memRepo) state(uid, nodeID string) (*nodeDoc, *storyDoc, *voteDoc, error) {
 	n, ok := m.byNode[nodeID]
 	if !ok {
@@ -172,12 +187,18 @@ func (m *memRepo) voteState(in voteInput) (voteState, error) {
 }
 
 func (m *memRepo) claim(in voteInput, st voteState) {
-	c := &claimDoc{NodeID: in.NodeID, UserID: in.UID, CreatedAt: in.Now}
+	c := &claimDoc{NodeID: in.NodeID, UserID: in.UID, UserIDs: []string{in.UID}, CreatedAt: in.Now}
 	if in.DeviceHash != "" && st.DeviceClaim == nil {
 		m.claims["d_"+in.DeviceHash] = c
 	}
-	if in.SubnetHash != "" && st.Subnet == nil {
-		m.claims["s_"+in.SubnetHash] = c
+	switch {
+	case in.SubnetHash == "":
+	case st.Subnet == nil:
+		m.claims["s_"+in.SubnetHash] = &claimDoc{NodeID: in.NodeID, UserID: in.UID, UserIDs: []string{in.UID}, CreatedAt: in.Now}
+	case !st.Subnet.holds(in.UID):
+		next := *st.Subnet
+		next.UserIDs = append(append([]string(nil), st.Subnet.UserIDs...), in.UID)
+		m.claims["s_"+in.SubnetHash] = &next
 	}
 }
 
@@ -273,6 +294,32 @@ func newTestServer(t *testing.T) (*Server, *memRepo) {
 	return s, repo
 }
 
+// postOfStory is a post linked to storyID in the in-memory repo ("" for none): the post every story RPC acts through.
+func postOfStory(s *Server, storyID string) string {
+	repo := s.repo.(*memRepo)
+	repo.mu.Lock()
+	defer repo.mu.Unlock()
+	var out string
+	for id, p := range repo.posts {
+		if p.storyID == storyID && p.storyID != "" && p.kind != posts.KindRepost && (out == "" || id < out) {
+			out = id
+		}
+	}
+	return out
+}
+
+// postOfNode is a post linked to the node's story.
+func postOfNode(s *Server, nodeID string) string {
+	repo := s.repo.(*memRepo)
+	repo.mu.Lock()
+	n, ok := repo.byNode[nodeID]
+	repo.mu.Unlock()
+	if !ok {
+		return postA
+	}
+	return postOfStory(s, n.StoryID)
+}
+
 func as(uid string) context.Context {
 	return authn.WithClaims(context.Background(), authn.Claims{UID: uid, SignInProvider: authn.SignInProviderGoogle})
 }
@@ -301,7 +348,7 @@ func addReq(post, title string, phase sv.StoryPhase, k int) *connect.Request[sv.
 func TestFlagOffRefusesEveryRPC(t *testing.T) {
 	s, _ := newTestServer(t)
 	s.flags = fakeFlags{}
-	_, err := s.GetStory(as("u1"), connect.NewRequest(&sv.GetStoryRequest{StoryId: postA}))
+	_, err := s.GetStory(as("u1"), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, postA), StoryId: postA}))
 	var ae *apierr.Error
 	if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED || ae.Metadata["feature"] != FlagName {
 		t.Fatalf("GetStory with the flag off: %v", err)
@@ -359,9 +406,21 @@ func TestAddStoryNodeRules(t *testing.T) {
 	if _, err = s.AddStoryNode(ctx, addReq(postA, "", sv.StoryPhase_STORY_PHASE_AFTER, 7)); err != nil {
 		t.Fatalf("AFTER: %v", err)
 	}
-	// Another post of the same incident joins the story; a third story id is a mismatch.
+	// Only the post's own author links it to an existing story.
 	join := addReq(postB, "", sv.StoryPhase_STORY_PHASE_BEFORE, 8)
 	join.Msg.StoryId = storyID
+	if _, err = s.AddStoryNode(as("u3"), join); !hasReason(err, reasonLinkNotAllowed) || repo.posts[postB].storyID != "" {
+		t.Fatalf("a stranger linked someone else's post: %v", err)
+	}
+	// Never into a scam warning, even for the author.
+	repo.posts[postB].author = "u2"
+	repo.stories[storyID].Status = storyScam
+	if _, err = s.AddStoryNode(as("u2"), join); !hasReason(err, reasonLinkNotAllowed) {
+		t.Fatalf("linked into a scam warning: %v", err)
+	}
+	repo.stories[storyID].Status = storyDeveloping
+	// The author's other post of the same incident joins the story; a third story id is a mismatch.
+	join.Msg.IdempotencyKey = key(18)
 	if _, err = s.AddStoryNode(as("u2"), join); err != nil || repo.posts[postB].storyID != storyID {
 		t.Fatalf("join: %v link %q", err, repo.posts[postB].storyID)
 	}
@@ -386,7 +445,7 @@ func TestFullFlow(t *testing.T) {
 	}
 	nodeID, storyID := res.Msg.GetNode().GetNodeId(), res.Msg.GetStory().GetStoryId()
 	voteAs := func(uid string, v sv.StoryVote, k int) (*sv.VoteStoryNodeResponse, error) {
-		r, err := s.VoteStoryNode(as(uid), connect.NewRequest(&sv.VoteStoryNodeRequest{NodeId: nodeID, Vote: v, IdempotencyKey: key(k)}))
+		r, err := s.VoteStoryNode(as(uid), connect.NewRequest(&sv.VoteStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, Vote: v, IdempotencyKey: key(k)}))
 		if err != nil {
 			return nil, err
 		}
@@ -399,7 +458,7 @@ func TestFullFlow(t *testing.T) {
 	if _, err = voteAs("u1", sv.StoryVote_STORY_VOTE_UNHELPFUL, 101); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.GetStory(as("u1"), connect.NewRequest(&sv.GetStoryRequest{StoryId: storyID}))
+	got, err := s.GetStory(as("u1"), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
 	if err != nil || len(got.Msg.GetPending()) != 1 || got.Msg.GetPending()[0].GetViewerVote() != sv.StoryVote_STORY_VOTE_UNHELPFUL || len(got.Msg.GetPublished()) != 0 {
 		t.Fatalf("pending view: %v %v", got, err)
 	}
@@ -416,7 +475,7 @@ func TestFullFlow(t *testing.T) {
 	if st := last.GetStory(); st.GetPublishedNodeCount() != 1 || st.GetStatus() != sv.StoryStatus_STORY_STATUS_VERIFIED {
 		t.Fatalf("story after promotion: %v", st)
 	}
-	got, _ = s.GetStory(as("u9"), connect.NewRequest(&sv.GetStoryRequest{StoryId: storyID}))
+	got, _ = s.GetStory(as("u9"), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
 	if len(got.Msg.GetPublished()) != 1 || got.Msg.GetPublished()[0].GetAuthoredByViewer() {
 		t.Fatalf("published view: %v", got.Msg)
 	}
@@ -427,19 +486,19 @@ func TestFullFlow(t *testing.T) {
 	}
 	// Three reports (a repeat counts once) freeze it.
 	report := func(uid string, k int) {
-		if _, err := s.ReportStoryNode(as(uid), connect.NewRequest(&sv.ReportStoryNodeRequest{NodeId: nodeID, IdempotencyKey: key(k)})); err != nil {
+		if _, err := s.ReportStoryNode(as(uid), connect.NewRequest(&sv.ReportStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, IdempotencyKey: key(k)})); err != nil {
 			t.Fatal(err)
 		}
 	}
 	report("u6", 300)
 	report("u6", 301)
 	report("u7", 302)
-	got, _ = s.GetStory(as("u9"), connect.NewRequest(&sv.GetStoryRequest{StoryId: storyID}))
+	got, _ = s.GetStory(as("u9"), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
 	if len(got.Msg.GetPublished()) != 1 {
 		t.Fatalf("froze after two distinct reports: %v", got.Msg)
 	}
 	report("u8", 303)
-	got, _ = s.GetStory(as("u6"), connect.NewRequest(&sv.GetStoryRequest{StoryId: storyID}))
+	got, _ = s.GetStory(as("u6"), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
 	if len(got.Msg.GetPublished()) != 0 || len(got.Msg.GetPending()) != 1 || !got.Msg.GetPending()[0].GetReportedByViewer() {
 		t.Fatalf("after freeze: %v", got.Msg)
 	}
@@ -456,14 +515,14 @@ func TestDismissedNodeIsClosedAndHidden(t *testing.T) {
 	}
 	nodeID := res.Msg.GetNode().GetNodeId()
 	for i, uid := range []string{"u1", "u2", "u3"} {
-		if _, err = s.VoteStoryNode(as(uid), connect.NewRequest(&sv.VoteStoryNodeRequest{NodeId: nodeID, Vote: sv.StoryVote_STORY_VOTE_NO_CONTEXT_NEEDED, IdempotencyKey: key(i + 10)})); err != nil {
+		if _, err = s.VoteStoryNode(as(uid), connect.NewRequest(&sv.VoteStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, Vote: sv.StoryVote_STORY_VOTE_NO_CONTEXT_NEEDED, IdempotencyKey: key(i + 10)})); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err = s.VoteStoryNode(as("u4"), connect.NewRequest(&sv.VoteStoryNodeRequest{NodeId: nodeID, Vote: sv.StoryVote_STORY_VOTE_HELPFUL, IdempotencyKey: key(20)})); !hasReason(err, reasonNodeClosed) {
+	if _, err = s.VoteStoryNode(as("u4"), connect.NewRequest(&sv.VoteStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, Vote: sv.StoryVote_STORY_VOTE_HELPFUL, IdempotencyKey: key(20)})); !hasReason(err, reasonNodeClosed) {
 		t.Fatalf("vote on rejected: %v", err)
 	}
-	got, err := s.GetStory(as("u4"), connect.NewRequest(&sv.GetStoryRequest{StoryId: res.Msg.GetStory().GetStoryId()}))
+	got, err := s.GetStory(as("u4"), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, res.Msg.GetStory().GetStoryId()), StoryId: res.Msg.GetStory().GetStoryId()}))
 	if err != nil || len(got.Msg.GetPending())+len(got.Msg.GetPublished()) != 0 {
 		t.Fatalf("rejected node returned: %v %v", got, err)
 	}
@@ -482,7 +541,7 @@ func TestConcurrentVotesPromoteOnce(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			_, _ = s.VoteStoryNode(as("u"+strconv.Itoa(i)), connect.NewRequest(&sv.VoteStoryNodeRequest{NodeId: nodeID, Vote: sv.StoryVote_STORY_VOTE_HELPFUL, IdempotencyKey: key(i + 50)}))
+			_, _ = s.VoteStoryNode(as("u"+strconv.Itoa(i)), connect.NewRequest(&sv.VoteStoryNodeRequest{PostId: postOfNode(s, nodeID), NodeId: nodeID, Vote: sv.StoryVote_STORY_VOTE_HELPFUL, IdempotencyKey: key(i + 50)}))
 		}(i)
 	}
 	wg.Wait()

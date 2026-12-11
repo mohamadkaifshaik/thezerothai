@@ -25,6 +25,12 @@ const (
 	reasonNodeClosed    = "node_closed"
 	reasonCircular      = "circular_source"
 	reasonSourceTooNew  = "source_too_new"
+	// reasonLinkNotAllowed: only the post's own author may link it to an existing story, and never to a SCAM_WARNING one.
+	reasonLinkNotAllowed = "link_not_allowed"
+	// reasonSourceUnreachable: the source_url could not be resolved (redirects, timeout or a refused address).
+	reasonSourceUnreachable = "source_unreachable"
+	// reasonScamSource: the source_url (or where it redirects) is on the operator scam list.
+	reasonScamSource = "scam_source"
 )
 
 func precondition(reason, message string) *apierr.Error {
@@ -83,10 +89,11 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 			CreatedAt: in.Now, UpdatedAt: in.Now,
 		}
 	case existing == nil:
-		if current != "" {
-			return addPlan{}, errStoryNotFound()
-		}
 		return addPlan{}, errStoryNotFound()
+	case current == "" && (in.UID != in.PostAuthorID || existing.Status == storyScam):
+		// Linking someone else's post into a story would let anyone attach any post to any story (including a scam
+		// warning, or a story that misrepresents the post): only the post's author links, and never into SCAM_WARNING.
+		return addPlan{}, precondition(reasonLinkNotAllowed, "only the post's author can add it to an existing story")
 	default:
 		if existing.NodeCount >= MaxNodesPerStory {
 			return addPlan{}, precondition(reasonStoryFull, "this story has reached its limit of 100 context notes")
@@ -131,13 +138,18 @@ type voteState struct {
 	DeviceClaim, Subnet *claimDoc
 }
 
-// claimedByOther is true when another account already holds the claim.
-func claimedByOther(c *claimDoc, uid string) bool { return c != nil && c.UserID != uid }
+// deviceTaken is true when another account already holds the device claim (a device counts one account per node).
+func deviceTaken(c *claimDoc, uid string) bool { return c != nil && !c.holds(uid) }
 
-// voteWeight is the earned-vote rule: 1 only for an eligible, unmuted account whose device and network have no other
-// account's counted vote on the node.
+// subnetFull is true when the network claim already counts MaxCountedPerSubnet other accounts.
+func subnetFull(c *claimDoc, uid string) bool {
+	return c != nil && !c.holds(uid) && c.size() >= MaxCountedPerSubnet
+}
+
+// voteWeight is the earned-vote rule: 1 only for an eligible, unmuted account whose device has no other account's
+// counted vote on the node and whose network has fewer than MaxCountedPerSubnet.
 func voteWeight(in voteInput, st voteState) int64 {
-	if !in.Eligible || (st.Voter != nil && st.Voter.Muted) || claimedByOther(st.DeviceClaim, in.UID) || claimedByOther(st.Subnet, in.UID) {
+	if !in.Eligible || (st.Voter != nil && st.Voter.Muted) || deviceTaken(st.DeviceClaim, in.UID) || subnetFull(st.Subnet, in.UID) {
 		return 0
 	}
 	return 1
@@ -164,8 +176,12 @@ func decideVote(in voteInput, st voteState) (voteResult, bool, error) {
 		return voteResult{Node: &nc, Story: &sc, Mine: &v}, false, nil
 	}
 	w := voteWeight(in, st)
-	t := applyVote(&nc, &sc, prev, prevWeight, next, w, now)
+	firstHelpful := next == voteHelpful && !v.EverHelpful
+	t := applyVote(&nc, &sc, prev, prevWeight, next, w, firstHelpful, now)
 	v.Vote, v.Weight, v.UpdatedAt = next, w, now
+	if next == voteHelpful {
+		v.EverHelpful = true
+	}
 	if in.DeviceHash != "" {
 		v.DeviceHash = in.DeviceHash
 	}

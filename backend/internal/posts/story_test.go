@@ -162,14 +162,14 @@ func TestHydrateStoriesAndStoryToProto(t *testing.T) {
 	const verified, inReview, scam = "s-verified", "s-review", "s-scam"
 	sums := &fakeSummaries{got: map[string]StorySummary{
 		verified: {StoryID: verified, Title: "Bridge", Status: storiesv1.StoryStatus_STORY_STATUS_VERIFIED, PublishedNodeCount: 2},
-		inReview: {StoryID: inReview, Status: storiesv1.StoryStatus_STORY_STATUS_DEVELOPING},
+		inReview: {StoryID: inReview, Title: "Unreviewed title", Status: storiesv1.StoryStatus_STORY_STATUS_DEVELOPING},
 		scam:     {StoryID: scam, Status: storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING, IsMisleading: true},
 	}}
 	pv := &Post{ID: "1", Kind: KindPost, StoryID: verified}
 	pv2 := &Post{ID: "2", Kind: KindPost, StoryID: verified}
 	pr := &Post{ID: "3", Kind: KindPost, StoryID: inReview}
 	ps := &Post{ID: "4", Kind: KindPost, StoryID: scam}
-	rp := &Post{ID: "5", Kind: KindRepost, StoryID: verified}
+	rp := &Post{ID: "5", Kind: KindRepost, StoryID: verified, Embedded: &Embedded{PostID: "4", StoryID: scam}}
 	plain := &Post{ID: "6", Kind: KindPost}
 	on := pvFlags{}
 
@@ -180,8 +180,13 @@ func TestHydrateStoriesAndStoryToProto(t *testing.T) {
 	if got := storyToProto(pv, vs); got.GetStatus() != storiesv1.StoryStatus_STORY_STATUS_VERIFIED || got.GetPublishedNodeCount() != 2 {
 		t.Fatalf("verified: %v", got)
 	}
-	if storyToProto(pr, vs) != nil {
-		t.Fatal("a story with nothing published yet must render no pill")
+	// A story with nothing published yet is sent (the menu offers it), without its unreviewed title.
+	if got := storyToProto(pr, vs); got.GetStoryId() != inReview || got.GetTitle() != "" || got.GetPublishedNodeCount() != 0 {
+		t.Fatalf("in review: %v", got)
+	}
+	// A repost row reads the original's story from its embed (frozen with the snapshot).
+	if got := summaryProto(rp.Embedded.StoryID, vs); got.GetStatus() != storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING {
+		t.Fatalf("embedded story: %v", got)
 	}
 	if got := storyToProto(ps, vs); got.GetStatus() != storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING || !got.GetIsMisleading() {
 		t.Fatalf("scam warning shows before any published node: %v", got)
@@ -191,7 +196,7 @@ func TestHydrateStoriesAndStoryToProto(t *testing.T) {
 	}
 
 	sums.calls = 0
-	HydrateStories(context.Background(), on, sums, ViewerSet{}, plain, rp)
+	HydrateStories(context.Background(), on, sums, ViewerSet{}, plain, &Post{ID: "7", Kind: KindRepost, StoryID: verified, Embedded: &Embedded{PostID: "6"}})
 	if sums.calls != 0 {
 		t.Fatal("a page without stories read the summaries")
 	}

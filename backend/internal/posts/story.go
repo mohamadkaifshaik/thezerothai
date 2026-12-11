@@ -84,32 +84,57 @@ func (v ViewerSet) WithStoriesGloballyOff() ViewerSet {
 	return v
 }
 
-// storyToProto is the one place a Post.story is built: only from this response's Summaries batch, only for a story with
-// at least one PUBLISHED node (a post whose context is still in review renders nothing) or a SCAM_WARNING story (the red
-// pill shows before any context is published), never on a REPOST row (the pill is on the original) and never while the
-// kill switch is on.
+// storyToProto is the one place a Post.story is built: only from this response's Summaries batch, never on a REPOST
+// row (the row reads EmbeddedPost.story) and never while the kill switch is on. It is set for any story the post
+// belongs to, so the client can offer the post's story from its menu; the client draws the pill only for a story with a
+// PUBLISHED node or a SCAM_WARNING one.
 func storyToProto(p *Post, vs ViewerSet) *storiesv1.StorySummary {
-	if p.StoryID == "" || vs.storiesOff || p.Kind == KindRepost {
+	if p.Kind == KindRepost {
 		return nil
 	}
-	s, ok := vs.stories[p.StoryID]
-	if !ok || (s.PublishedNodeCount <= 0 && s.Status != storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING) {
+	return summaryProto(p.StoryID, vs)
+}
+
+// summaryProto is the wire summary of storyID from this response's batch (nil for none, an unknown story or the kill
+// switch). An unpublished story (no PUBLISHED node, not SCAM_WARNING) goes without its title: a title is shown only once
+// the community has published context under it, so an unreviewed title can never ride on a post.
+func summaryProto(storyID string, vs ViewerSet) *storiesv1.StorySummary {
+	if storyID == "" || vs.storiesOff {
 		return nil
 	}
-	return &storiesv1.StorySummary{
+	s, ok := vs.stories[storyID]
+	if !ok {
+		return nil
+	}
+	out := &storiesv1.StorySummary{
 		StoryId: s.StoryID, Title: s.Title, Status: s.Status, StoryType: s.Type,
 		PublishedNodeCount: s.PublishedNodeCount, IsMisleading: s.IsMisleading,
 	}
+	if s.PublishedNodeCount <= 0 && s.Status != storiesv1.StoryStatus_STORY_STATUS_SCAM_WARNING {
+		out.Title = ""
+	}
+	return out
 }
 
-// storyIDsOf is the deduplicated story ids of the posts that can carry a pill (never a REPOST row).
+// storyIDsOf is the deduplicated story ids the posts carry: their own (never a REPOST row's own) and their embeds'.
 func storyIDsOf(ps []*Post) []string {
 	var ids []string
 	seen := map[string]bool{}
+	add := func(id string) {
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
 	for _, p := range ps {
-		if p != nil && p.StoryID != "" && p.Kind != KindRepost && !seen[p.StoryID] {
-			seen[p.StoryID] = true
-			ids = append(ids, p.StoryID)
+		if p == nil {
+			continue
+		}
+		if p.Kind != KindRepost {
+			add(p.StoryID)
+		}
+		if e := p.Embedded; e != nil && !e.Unavailable {
+			add(e.StoryID)
 		}
 	}
 	return ids
@@ -138,8 +163,8 @@ func HydrateStories(ctx context.Context, fc FlagChecker, summaries StorySummarie
 	return vs.WithStories(got)
 }
 
-// MisleadingStories answers which of the stories of ps an operator marked misleading (Explore leaves those posts out of
-// its non-follower sources). One batch read, nil without stories; the caller decides what a failed read means.
+// MisleadingStories answers which of the stories of ps (their own and their embeds') an operator marked misleading
+// (Explore leaves those posts, and copies of them, out of its non-follower sources). One batch read, nil without stories; the caller decides what a failed read means.
 func MisleadingStories(ctx context.Context, summaries StorySummaries, ps ...*Post) (map[string]bool, error) {
 	ids := storyIDsOf(ps)
 	if len(ids) == 0 || summaries == nil {

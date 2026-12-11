@@ -99,6 +99,8 @@ func FlagKeys(links []string) (keys, bad []string) {
 type Operator struct {
 	client *firestore.Client
 	now    func() time.Time
+	// links writes posts/{id}.storyId for Unlink (WithLinks); nil refuses Unlink.
+	links posts.StoryLinker
 }
 
 // NewOperator builds the operator lever on the shared Firestore client.

@@ -145,11 +145,22 @@ func RootDomain(raw string) string {
 	return strings.TrimPrefix(host, "www.")
 }
 
-// checkSource is AddStoryNode's source rules, after the post is authorized: the source may not share a root domain
-// with a link in the post itself (a post cannot be its own evidence), and its root domain must be at least
+// checkSource is AddStoryNode's source rules, after the post is authorized: the source may not be on the operator scam
+// list (WithScamLinks; a failed lookup fails closed, UNAVAILABLE), may not share a root domain with a link in the post
+// itself (a post cannot be its own evidence), and its root domain must be at least
 // MinSourceDomainAge old by its RDAP registration date. The age lookup fails open: an error or an unknown date allows
 // the source (logged without the domain).
 func (s *Server) checkSource(ctx context.Context, sourceURL, postText string) error {
+	if s.scam != nil {
+		// The source is the final page (resolveSource): a scam link cannot be cited as evidence, redirected or not.
+		id, err := s.scam.MatchScam(ctx, posts.LinkKeys(sourceURL))
+		if err != nil {
+			return unavailable(fmt.Errorf("stories: match scam source: %w", err))
+		}
+		if id != "" {
+			return precondition(reasonScamSource, "this link has been flagged as a scam and can't be used as a source")
+		}
+	}
 	root := RootDomain(sourceURL)
 	for _, l := range posts.ExtractLinks(postText) {
 		if root != "" && RootDomain(l) == root {
