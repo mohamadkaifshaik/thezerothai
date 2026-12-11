@@ -143,24 +143,32 @@ void main() {
     );
   });
 
-  testWidgets('a repost row carries no Full Story row', (tester) async {
-    await pumpCard(
-      tester,
-      pb.PostView(
-        post: pb.Post(
-          postId: '0000000000000000002',
-          kind: PostKind.POST_KIND_REPOST,
-          author: common.AuthorSnapshot(userId: 'u1', handle: 'alice'),
-          embedded: pb.EmbeddedPost(
-            postId: '0000000000000000001',
-            text: 'original',
-            author: common.AuthorSnapshot(userId: 'u2', handle: 'bob'),
-          ),
-          story: storySummary(),
+  testWidgets('a repost row shows its original\'s story, read through it', (
+    tester,
+  ) async {
+    pb.PostView repost({st.StorySummary? original}) => pb.PostView(
+      post: pb.Post(
+        postId: '0000000000000000002',
+        kind: PostKind.POST_KIND_REPOST,
+        author: common.AuthorSnapshot(userId: 'u1', handle: 'alice'),
+        embedded: pb.EmbeddedPost(
+          postId: '0000000000000000001',
+          text: 'original',
+          author: common.AuthorSnapshot(userId: 'u2', handle: 'bob'),
+          story: original,
         ),
       ),
     );
+    // The repost's own story field is never shown: only the original's.
+    await pumpCard(tester, repost());
     expect(find.byKey(const ValueKey('full-story-pill')), findsNothing);
+
+    await pumpCard(tester, repost(original: storySummary()));
+    expect(find.text('Full Story · Developing'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('full-story-pill')));
+    await tester.pumpAndSettle();
+    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+    expect(repo.postIds.toSet(), {'0000000000000000001'});
   });
 
   testWidgets('a scam post warns before its link opens', (tester) async {

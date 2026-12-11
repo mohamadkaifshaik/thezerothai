@@ -14,6 +14,7 @@ import '../../domain/story_labels.dart';
 import '../bloc/full_story_cubit.dart';
 import 'add_context_sheet.dart';
 import 'full_story_pill.dart';
+import 'story_guards.dart';
 
 /// Opens [postId]'s Full Story: the Timeline (BEFORE / this post / AFTER)
 /// and Pending Review, where people rate new notes, with "+ Add Missing
@@ -30,6 +31,7 @@ Future<void> showFullStorySheet(
   builder: (_) => BlocProvider(
     create: (_) => FullStoryCubit(
       repository: repository,
+      postId: postId,
       storyId: summary.storyId,
       initial: summary,
     )..load(),
@@ -436,10 +438,14 @@ class _NodeCard extends StatelessWidget {
                 const Spacer(),
                 if (canReport)
                   IconButton(
+                    key: ValueKey('story-report-${node.nodeId}'),
                     tooltip: 'Report this note',
-                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.outlined_flag, size: 18),
-                    onPressed: () => cubit.report(node.nodeId),
+                    onPressed: () async {
+                      if (await confirmReportNote(context)) {
+                        await cubit.report(node.nodeId);
+                      }
+                    },
                   )
                 else if (node.reportedByViewer)
                   Padding(
@@ -500,18 +506,25 @@ class _VoteRow extends StatelessWidget {
       final text = Text('$label · $count');
       final key = ValueKey('vote-${v.name}-${node.nodeId}');
       void tap() => cubit.vote(node.nodeId, v);
+      const minSize = Size(AppSpacing.minTapTarget, AppSpacing.minTapTarget);
+      final votes = count == 1 ? '1 vote' : '$count votes';
       return Semantics(
         selected: selected,
+        button: true,
+        label: 'Rate $label, $votes${selected ? ', your rating' : ''}',
+        excludeSemantics: true,
         child: selected
             ? FilledButton.tonalIcon(
                 key: key,
                 onPressed: tap,
+                style: FilledButton.styleFrom(minimumSize: minSize),
                 icon: Icon(icon, size: 16),
                 label: text,
               )
             : OutlinedButton.icon(
                 key: key,
                 onPressed: tap,
+                style: OutlinedButton.styleFrom(minimumSize: minSize),
                 icon: Icon(icon, size: 16),
                 label: text,
               ),

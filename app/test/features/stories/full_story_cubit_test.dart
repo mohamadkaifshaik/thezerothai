@@ -31,7 +31,7 @@ void main() {
         pending: [storyNode('n1', helpful: 2)],
       ),
     );
-    cubit = FullStoryCubit(repository: repo, storyId: 's1');
+    cubit = FullStoryCubit(repository: repo, postId: 'post1', storyId: 's1');
     await cubit.load();
   });
 
@@ -106,9 +106,16 @@ void main() {
     expect(cubit.state.pending, hasLength(2));
   });
 
+  test('every call names the post the sheet was opened from', () async {
+    await cubit.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+    await cubit.report('p1');
+    expect(repo.postIds, isNotEmpty);
+    expect(repo.postIds.toSet(), {'post1'});
+  });
+
   test('a story turned off for the account says so', () async {
     final off = _OffRepo(repo.detail);
-    final c = FullStoryCubit(repository: off, storyId: 's1');
+    final c = FullStoryCubit(repository: off, postId: 'post1', storyId: 's1');
     await c.load();
     expect(c.state.status, FullStoryStatus.failed);
     expect(c.state.featureOff, isTrue);
@@ -120,6 +127,8 @@ class _OffRepo extends FakeStoriesRepository {
   _OffRepo(StoryDetail d) : super(detail: d);
 
   @override
-  Future<StoryDetail> getStory(String storyId) async =>
-      throw const FeatureDisabledException('off');
+  Future<StoryDetail> getStory({
+    required String postId,
+    required String storyId,
+  }) async => throw const FeatureDisabledException('off');
 }

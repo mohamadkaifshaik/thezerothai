@@ -49,7 +49,12 @@ class _AddContextFormState extends State<AddContextForm> {
   StoryPhase _phase = StoryPhase.STORY_PHASE_BEFORE;
   StoryType _type = StoryType.STORY_TYPE_EVENT;
   bool _sending = false;
+
+  /// One key for this form: a retry after a lost answer replays the first
+  /// add instead of adding the note twice.
+  final String _idempotencyKey = StoriesRepository.newIdempotencyKey();
   String? _urlError;
+  String? _summaryError;
   String? _titleError;
   String? _error;
 
@@ -65,7 +70,7 @@ class _AddContextFormState extends State<AddContextForm> {
     _summary.addListener(_refresh);
   }
 
-  void _refresh() => setState(() {});
+  void _refresh() => setState(() => _summaryError = null);
 
   @override
   void dispose() {
@@ -89,6 +94,7 @@ class _AddContextFormState extends State<AddContextForm> {
     setState(() {
       _urlError = urlError;
       _titleError = titleError;
+      _summaryError = null;
       _error = null;
     });
     if (urlError != null || titleError != null) return;
@@ -102,8 +108,24 @@ class _AddContextFormState extends State<AddContextForm> {
         phase: _phase,
         summary: _summary.text,
         sourceUrl: _url.text,
+        idempotencyKey: _idempotencyKey,
       );
       if (mounted) Navigator.of(context).pop(r);
+    } on ValidationException catch (e) {
+      // A field the server refused shows under that field.
+      if (!mounted) return;
+      setState(() {
+        switch (e.field) {
+          case 'source_url':
+            _urlError = e.message;
+          case 'title':
+            _titleError = e.message;
+          case 'summary':
+            _summaryError = e.message;
+          default:
+            _error = e.message;
+        }
+      });
     } on AppException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -193,9 +215,10 @@ class _AddContextFormState extends State<AddContextForm> {
             maxLines: 6,
             maxLength: kStorySummaryMax,
             maxLengthEnforcement: MaxLengthEnforcement.enforced,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'What is missing?',
               alignLabelWithHint: true,
+              errorText: _summaryError,
             ),
           ),
           const SizedBox(height: AppSpacing.sm),

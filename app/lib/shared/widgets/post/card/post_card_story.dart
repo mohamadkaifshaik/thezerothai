@@ -3,7 +3,9 @@ part of 'post_card.dart';
 /// Full Story on a post card (behind the `full_story` flag): the pill under
 /// the text, "Add Missing Context" in the menu, the scam-link warning and
 /// the nudge before sharing a post whose story is still developing. A REPOST
-/// row carries none of these (its original's story is not in the feed row).
+/// row shows its original's story (from the embed), read through the
+/// original; it offers no "Add Missing Context" (context goes on the
+/// original itself).
 extension _PostCardStory on PostCard {
   /// Reactive: only from build.
   bool _fullStoryOn(BuildContext context) {
@@ -33,11 +35,26 @@ extension _PostCardStory on PostCard {
 
   bool get _isOwnRow => _post.kind != PostKind.POST_KIND_REPOST;
 
+  /// The post the row's story is read through: the row itself, or a
+  /// repost's original.
+  String get _storyPostId {
+    if (_isOwnRow) return _post.postId;
+    if (!_post.hasEmbedded() || _post.embedded.unavailable) return '';
+    return _post.embedded.postId;
+  }
+
+  /// The story of what the row shows: its own, or a repost's original's.
+  st.StorySummary? get _rowStory {
+    if (_isOwnRow) return _post.hasStory() ? _post.story : null;
+    if (_storyPostId.isEmpty || !_post.embedded.hasStory()) return null;
+    return _post.embedded.story;
+  }
+
   /// The row's story when it has one the reader may see.
-  st.StorySummary? get _visibleStory =>
-      _isOwnRow && _post.hasStory() && FullStoryPill.visibleFor(_post.story)
-      ? _post.story
-      : null;
+  st.StorySummary? get _visibleStory {
+    final s = _rowStory;
+    return s != null && FullStoryPill.visibleFor(s) ? s : null;
+  }
 
   Widget? _storyPill(BuildContext context) {
     final story = _visibleStory;
@@ -58,7 +75,7 @@ extension _PostCardStory on PostCard {
       showFullStorySheet(
         context,
         repository: repo,
-        postId: _post.postId,
+        postId: _storyPostId,
         summary: story,
       ),
     );
@@ -110,15 +127,15 @@ extension _PostCardStory on PostCard {
   /// False when the user stayed away from an outside link of a post that
   /// carries a scam warning.
   Future<bool> _passScamGuard(BuildContext context, Uri uri) async {
-    if (!_isOwnRow || !_post.hasStory() || !storyIsScam(_post.story)) {
-      return true;
-    }
+    final story = _rowStory;
+    if (story == null || !storyIsScam(story)) return true;
     if (!_fullStoryOnNow(context)) return true;
     if (!(uri.scheme == 'http' || uri.scheme == 'https')) return true;
     return confirmScamLink(
       context,
       repository: _storiesRepository(context),
-      summary: _post.story,
+      postId: _storyPostId,
+      summary: story,
       uri: uri,
     );
   }

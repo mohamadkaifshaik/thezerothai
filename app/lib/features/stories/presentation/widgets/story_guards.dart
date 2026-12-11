@@ -20,14 +20,19 @@ const kStoryStillDevelopingPrompt =
 Future<bool> confirmScamLink(
   BuildContext context, {
   required StoriesRepository? repository,
+  required String postId,
   required pb.StorySummary summary,
   required Uri uri,
 }) async {
   final open = await showAppDialog<bool>(
     context: context,
     destructive: true,
-    builder: (_) =>
-        ScamLinkDialog(repository: repository, summary: summary, uri: uri),
+    builder: (_) => ScamLinkDialog(
+      repository: repository,
+      postId: postId,
+      summary: summary,
+      uri: uri,
+    ),
   );
   return open ?? false;
 }
@@ -36,11 +41,15 @@ class ScamLinkDialog extends StatefulWidget {
   const ScamLinkDialog({
     super.key,
     required this.repository,
+    required this.postId,
     required this.summary,
     required this.uri,
   });
 
   final StoriesRepository? repository;
+
+  /// The post whose link is opening (the story is read through it).
+  final String postId;
   final pb.StorySummary summary;
   final Uri uri;
 
@@ -54,8 +63,12 @@ class _ScamLinkDialogState extends State<ScamLinkDialog> {
   Future<StoryDetail?> _load() async {
     final repo = widget.repository;
     if (repo == null || widget.summary.storyId.isEmpty) return null;
+    if (widget.postId.isEmpty) return null;
     try {
-      return await repo.getStory(widget.summary.storyId);
+      return await repo.getStory(
+        postId: widget.postId,
+        storyId: widget.summary.storyId,
+      );
     } on AppException {
       return null;
     }
@@ -121,6 +134,42 @@ class _ScamLinkDialogState extends State<ScamLinkDialog> {
       ],
     );
   }
+}
+
+/// Asks once before a context note is reported: reports from several people
+/// take a published note off the timeline until it is reviewed. Resolves to
+/// true only when the user confirms.
+Future<bool> confirmReportNote(BuildContext context) async {
+  final report = await showAppDialog<bool>(
+    context: context,
+    destructive: true,
+    builder: (c) {
+      final navigator = Navigator.of(c);
+      return AppDialog(
+        title: 'Report this note?',
+        body: const Text(
+          'Report a note that is false, misleading or links to a bad source. '
+          'Notes that several people report are reviewed by our team.',
+        ),
+        actions: [
+          AppPillButton(
+            key: const ValueKey('report-note-cancel'),
+            label: 'Cancel',
+            variant: AppButtonVariant.outline,
+            autofocus: true,
+            onPressed: () => navigator.pop(false),
+          ),
+          AppPillButton(
+            key: const ValueKey('report-note-confirm'),
+            label: 'Report',
+            variant: AppButtonVariant.primary,
+            onPressed: () => navigator.pop(true),
+          ),
+        ],
+      );
+    },
+  );
+  return report ?? false;
 }
 
 /// Offers to read the full story before a post whose story is still

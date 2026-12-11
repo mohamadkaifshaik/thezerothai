@@ -64,12 +64,16 @@ class FullStoryState {
 class FullStoryCubit extends Cubit<FullStoryState> {
   FullStoryCubit({
     required StoriesRepository repository,
+    required this.postId,
     required this.storyId,
     pb.StorySummary? initial,
   }) : _repository = repository,
        super(FullStoryState(summary: initial));
 
   final StoriesRepository _repository;
+
+  /// The post the sheet was opened from: every call goes through it.
+  final String postId;
 
   /// '' when the post has no story yet (the sheet only offers to add one).
   final String storyId;
@@ -85,7 +89,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
       emit(state.copyWith(status: FullStoryStatus.loading));
     }
     try {
-      final d = await _repository.getStory(storyId);
+      final d = await _repository.getStory(postId: postId, storyId: storyId);
       if (isClosed) return;
       emit(
         state.copyWith(
@@ -118,7 +122,11 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     }
     _replace(applyLocalVote(old, vote));
     try {
-      final r = await _repository.vote(nodeId, vote);
+      final r = await _repository.vote(
+        postId: postId,
+        nodeId: nodeId,
+        vote: vote,
+      );
       if (isClosed) return;
       _replace(r.node);
       if (r.hasStory()) emit(state.copyWith(summary: r.story));
@@ -140,7 +148,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     if (old == null || old.reportedByViewer) return;
     _replace(old.deepCopy()..reportedByViewer = true);
     try {
-      await _repository.report(nodeId);
+      await _repository.report(postId: postId, nodeId: nodeId);
       if (!isClosed) {
         emit(state.copyWith(message: "Thanks. We'll take a look."));
       }

@@ -160,6 +160,54 @@ void main() {
     expect(find.text('Your note. Others rate it.'), findsOneWidget);
   });
 
+  testWidgets('reporting a note asks first and buttons are full size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('story-report-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Report this note?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('report-note-cancel')));
+    await tester.pumpAndSettle();
+    expect(repo.reports, isEmpty);
+
+    await tester.tap(find.byKey(const ValueKey('story-report-p1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-note-confirm')));
+    await tester.pumpAndSettle();
+    expect(repo.reports, ['p1']);
+    expect(repo.postIds.last, 'post1');
+
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    final vote = find.text('Helpful · 0');
+    expect(
+      tester
+          .getSize(
+            find.ancestor(of: vote, matching: find.byType(OutlinedButton)),
+          )
+          .height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(find.bySemanticsLabel('Rate Helpful, 0 votes'), findsOneWidget);
+  });
+
   testWidgets('claim stories use the claim labels', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
@@ -246,6 +294,54 @@ void main() {
     expect(result, isNull);
   });
 
+  testWidgets('a retry reuses the key and a refused field shows under it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..addError = const NetworkException('Check your connection.');
+    await tester.pumpWidget(
+      _host(
+        (c) => showAddContextSheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          story: storySummary(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The clip is from 2019.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'https://news.example.com/bridge',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Check your connection.'), findsOneWidget);
+
+    repo.addError = const ValidationException(
+      "We couldn't open this link.",
+      field: 'source_url',
+    );
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(repo.adds, hasLength(2));
+    expect(repo.adds[0]['idempotencyKey'], isNotNull);
+    expect(repo.adds[1]['idempotencyKey'], repo.adds[0]['idempotencyKey']);
+    final url = tester.widget<TextField>(
+      find.byKey(const ValueKey('add-context-url')),
+    );
+    expect(url.decoration?.errorText, "We couldn't open this link.");
+  });
+
   testWidgets('a scam link asks first and shows the published context', (
     tester,
   ) async {
@@ -256,6 +352,7 @@ void main() {
         open = await confirmScamLink(
           c,
           repository: repo,
+          postId: 'post1',
           summary: storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING),
           uri: Uri.parse('https://free-prize.example.net/claim'),
         );
@@ -267,6 +364,7 @@ void main() {
     expect(find.textContaining('free-prize.example.net'), findsOneWidget);
     expect(find.text('The city repaired it in 2020.'), findsOneWidget);
     expect(find.text('Source: example.org'), findsOneWidget);
+    expect(repo.postIds, ['post1']);
     await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
     await tester.pumpAndSettle();
     expect(open, isFalse);

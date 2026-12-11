@@ -50,10 +50,17 @@ class FakeStoriesRepository implements StoriesRepository {
   final votes = <(String, StoryVote)>[];
   final reports = <String>[];
   final adds = <Map<String, Object>>[];
+
+  /// The post each call named (getStory, vote, report), in order.
+  final postIds = <String>[];
   int gets = 0;
 
   @override
-  Future<StoryDetail> getStory(String storyId) async {
+  Future<StoryDetail> getStory({
+    required String postId,
+    required String storyId,
+  }) async {
+    postIds.add(postId);
     gets++;
     return detail;
   }
@@ -67,8 +74,10 @@ class FakeStoriesRepository implements StoriesRepository {
     required StoryPhase phase,
     required String summary,
     required String sourceUrl,
+    String? idempotencyKey,
   }) async {
     adds.add({
+      'idempotencyKey': ?idempotencyKey,
       'postId': postId,
       'storyId': storyId,
       'title': title,
@@ -86,7 +95,12 @@ class FakeStoriesRepository implements StoriesRepository {
   }
 
   @override
-  Future<pb.VoteStoryNodeResponse> vote(String nodeId, StoryVote vote) async {
+  Future<pb.VoteStoryNodeResponse> vote({
+    required String postId,
+    required String nodeId,
+    required StoryVote vote,
+  }) async {
+    postIds.add(postId);
     votes.add((nodeId, vote));
     await voteGate?.future;
     final e = voteError;
@@ -101,7 +115,8 @@ class FakeStoriesRepository implements StoriesRepository {
   }
 
   @override
-  Future<void> report(String nodeId) async {
+  Future<void> report({required String postId, required String nodeId}) async {
+    postIds.add(postId);
     reports.add(nodeId);
     final e = reportError;
     if (e != null) throw e;
