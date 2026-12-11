@@ -241,7 +241,13 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 - [x] **P3-1** Plans error views use the same "Retry" pill as other screens; Messages hides the Groups strip's
   network error while the chat list already shows it.
 - [ ] **P3-2** Photos, profile pictures and article images don't load on the dev web app (videos do).
-- [ ] **P3-3** Deferred loading to shrink the first web load (about 7.2 MB gzipped).
+- [x] **P3-3** Deferred loading to shrink the first web load (about 7.2 MB gzipped).
+  - [x] Fonts: the web engine downloads every face in the font manifest before the first frame. Inter Italic,
+    Plus Jakarta Sans Italic and the photo editor's Courier Prime and Abril Fatface (about 650 KB gzipped) are now
+    plain assets loaded right after the first frame (`core/theme/deferred_fonts.dart`); exports wait for them.
+  - Code: a source-map breakdown of `main.dart.js` shows the app's own largest feature (Messages, with encryption)
+    at about 480 KB of 12.4 MB unminified; the rest is the Flutter framework and engine. Deferred Dart imports
+    per route would save little for the risk, so they are not done.
 - [ ] **P3-4** Bug sweep of every screen at phone, tablet and desktop sizes.
 - [ ] **P3-5** Remove the `FEATURE_UI_SHELL` and `FEATURE_UI_TABLET` server flags once the oldest supported app no
   longer reads them (owner: needs the minimum app version raised first).
@@ -279,4 +285,5 @@ the backend is touched, `make test-int`. Each item is checked in the running web
 | 2026-12-10 | P2-6 (part): client security pass, HSTS and Permissions-Policy headers, web bundle size report | #1237 |
 | 2026-12-10 | P2-6: layout tests of the top 10 screens run at every band, including tablet band A (744) | #1238 |
 | 2026-12-10 | P2-5: states and forms audit, no gaps found | #1239 |
-| 2026-12-11 | P2-4 owner check passed; P3-1: Plans "Retry", Messages shows the network error once | this PR |
+| 2026-12-11 | P2-4 owner check passed; P3-1: Plans "Retry", Messages shows the network error once | #1240 |
+| 2026-12-11 | P3-3: italic and photo editor fonts load after the first frame (about 650 KB gzipped off the start) | this PR |
