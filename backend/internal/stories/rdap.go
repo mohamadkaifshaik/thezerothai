@@ -10,9 +10,9 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"golang.org/x/sync/singleflight"
-	"time"
 )
 
 // RDAP is the DomainAges implementation: a domain's registration date from its registry's RDAP service (RFC 9083),
