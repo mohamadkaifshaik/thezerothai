@@ -276,11 +276,12 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 	return transitionNone
 }
 
-// helpfulWithin is the number of window entries within VelocityWindow of now.
+// helpfulWithin is the number of window entries in the VelocityWindow up to now (an entry stamped after now, from a
+// concurrent vote that committed first, is not counted against this one).
 func helpfulWithin(window []time.Time, now time.Time) int {
 	c := 0
 	for _, t := range window {
-		if now.Sub(t) < VelocityWindow {
+		if d := now.Sub(t); d >= 0 && d < VelocityWindow {
 			c++
 		}
 	}

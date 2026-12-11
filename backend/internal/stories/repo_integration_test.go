@@ -8,10 +8,14 @@ import (
 	"math/rand"
 	"os"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 )
@@ -77,6 +81,8 @@ func (e *itEnv) add(t *testing.T, uid, postID, storyID, phase string) addResult 
 
 func (e *itEnv) vote(t *testing.T, uid, nodeID, v, device, subnet string) voteResult {
 	t.Helper()
+	// Votes a minute apart, like real ones (all at one instant they would be one velocity-breaker burst).
+	e.now = e.now.Add(time.Minute)
 	res, err := e.repo.vote(context.Background(), voteInput{UID: uid, NodeID: nodeID, Vote: v, Eligible: true, DeviceHash: device, SubnetHash: subnet, Now: e.now})
 	if err != nil {
 		t.Fatalf("vote %s: %v", uid, err)
@@ -121,16 +127,20 @@ func TestFirestoreReviewCycle(t *testing.T) {
 
 	// A second node: at most MaxCountedPerSubnet accounts of one network count, and the claim expires.
 	other := e.add(t, "writer2", postID, "", phaseBefore).Node.ID
+	var lastCounted time.Time
 	for i := range MaxCountedPerSubnet + 1 {
-		e.vote(t, "w"+strconv.Itoa(i), other, voteUnhelpful, "dw"+strconv.Itoa(i), "office")
+		e.vote(t, "w"+strconv.Itoa(i), other, voteHelpful, "dw"+strconv.Itoa(i), "office")
+		if i < MaxCountedPerSubnet {
+			lastCounted = e.now
+		}
 	}
 	n, err := e.repo.node(ctx, other)
-	if err != nil || n.Unhelpful != MaxCountedPerSubnet {
-		t.Fatalf("network cap: %d %v", n.Unhelpful, err)
+	if err != nil || n.Helpful != MaxCountedPerSubnet {
+		t.Fatalf("network cap: %d %v", n.Helpful, err)
 	}
 	var claim claimDoc
 	cs, err := e.client.Collection(claimsCollection).Doc("s_office").Get(ctx)
-	if err != nil || cs.DataTo(&claim) != nil || len(claim.UserIDs) != MaxCountedPerSubnet || !claim.ExpireAt.Equal(e.now.Add(ClaimTTL)) {
+	if err != nil || cs.DataTo(&claim) != nil || len(claim.UserIDs) != MaxCountedPerSubnet || !claim.ExpireAt.Equal(lastCounted.Add(ClaimTTL)) {
 		t.Fatalf("network claim: %+v %v", claim, err)
 	}
 
@@ -227,5 +237,138 @@ func TestFirestoreLinkRuleAndClaimErasure(t *testing.T) {
 	}
 	if n, _ := e.repo.node(ctx, nodeID); n.Helpful != 1 {
 		t.Fatalf("erased vote still counted: %d", n.Helpful)
+	}
+}
+
+// Concurrent counted votes at the promotion threshold promote the node exactly once: the vote transaction reads the
+// node and its story, so Firestore serializes the commits and retries the losers on the fresh state.
+func TestFirestoreConcurrentVotesPromoteOnce(t *testing.T) {
+	e := newITEnv(t)
+	postID := e.seedPost(t, "author")
+	created := e.add(t, "writer", postID, "", phaseAfter)
+	storyID, nodeID := created.Story.ID, created.Node.ID
+	const voters = 12
+	var wg sync.WaitGroup
+	errs := make(chan error, voters)
+	for i := range voters {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			// Ten minutes apart: no velocity burst, whatever order the commits land in.
+			at := e.now.Add(time.Duration(i+1) * 10 * time.Minute)
+			in := voteInput{
+				UID: "cv" + strconv.Itoa(i), NodeID: nodeID, Vote: voteHelpful, Eligible: true,
+				DeviceHash: "cd" + strconv.Itoa(i), SubnetHash: "cs" + strconv.Itoa(i), Now: at,
+			}
+			// The emulator answers heavy lock contention with ABORTED (lock timeout) once the client's own retries
+			// are spent; the app retries a vote the same way (an upsert on a natural key, so a retry is safe).
+			var err error
+			for range 5 {
+				if _, err = e.repo.vote(context.Background(), in); status.Code(err) != codes.Aborted {
+					break
+				}
+			}
+			errs <- err
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("vote: %v", err)
+		}
+	}
+	n, err := e.repo.node(context.Background(), nodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := e.story(t, storyID)
+	if n.Helpful != voters || n.Status != nodePublished || s.PublishedNodeCount != 1 || s.PublishedAfterCount != 1 {
+		t.Fatalf("helpful %d status %q published %d/%d, want %d, published, 1/1", n.Helpful, n.Status, s.PublishedNodeCount, s.PublishedAfterCount, voters)
+	}
+}
+
+// Concurrent AddStoryNode calls by one author for one phase of one story add exactly one note: the rule is enforced in
+// the add transaction (the author's notes are queried and the story doc is written by every add), not only in code.
+func TestFirestoreConcurrentAddsOnePerPhase(t *testing.T) {
+	e := newITEnv(t)
+	postID := e.seedPost(t, "author")
+	storyID := e.add(t, "writer", postID, "", phaseBefore).Story.ID
+	const tries = 8
+	ids := make([]string, 0, tries*2)
+	for range tries * 2 {
+		ids = append(ids, e.id())
+	}
+	var wg sync.WaitGroup
+	var ok atomic.Int32
+	for i := range tries {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, err := e.repo.add(context.Background(), addInput{
+				UID: "racer", PostID: postID, PostAuthorID: "author", StoryID: storyID, Type: typeEvent,
+				Phase: phaseAfter, Summary: "Reopened on Friday.", SourceURL: "https://news.example.com/reopened",
+				NewStoryID: ids[2*i], NewNodeID: ids[2*i+1], IdemKey: "race-" + strconv.Itoa(i), RequestHash: "h" + strconv.Itoa(i), Now: e.now,
+			})
+			if err == nil {
+				ok.Add(1)
+			}
+		}(i)
+	}
+	wg.Wait()
+	docs, err := e.client.Collection(nodesCollection).Where("storyId", "==", storyID).Where("authorId", "==", "racer").Documents(context.Background()).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok.Load() != 1 || len(docs) != 1 {
+		t.Fatalf("%d adds succeeded and %d notes exist, want 1 and 1", ok.Load(), len(docs))
+	}
+	if s := e.story(t, storyID); s.NodeCount != 2 {
+		t.Fatalf("node count %d, want 2", s.NodeCount)
+	}
+}
+
+// A scam flag links the posts that already carry the flagged link (stored linkKeys); a post in another story and a
+// repost are left alone, and a re-run links nothing twice.
+func TestFirestoreBackfillScam(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	seed := func(kind posts.Kind, keys []string, storyID string) string {
+		id := e.id()
+		doc := map[string]any{"kind": string(kind), "authorId": "a", "linkKeys": keys}
+		if storyID != "" {
+			doc["storyId"] = storyID
+		}
+		if _, err := e.client.Collection("posts").Doc(id).Set(ctx, doc); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	keys := posts.PostLinkKeys("Free phone https://promo.scam.example/win?utm_source=dm")
+	free := seed(posts.KindPost, keys, "")
+	taken := seed(posts.KindPost, keys, "1999999999999999999")
+	seed(posts.KindRepost, keys, "")
+	clean := seed(posts.KindPost, posts.PostLinkKeys("https://park.example/photos"), "")
+
+	storyID := e.id()
+	if bad, err := e.op.MarkScam(ctx, storyID, "Fake phone giveaway", []string{"scam.example"}); err != nil || len(bad) > 0 {
+		t.Fatalf("mark scam: %v %v", bad, err)
+	}
+	linked, skipped, err := e.op.BackfillScam(ctx, storyID)
+	if err != nil || linked != 1 || skipped != 2 {
+		t.Fatalf("backfill: linked %d skipped %d err %v, want 1 and 2", linked, skipped, err)
+	}
+	read := func(id string) any {
+		snap, err := e.client.Collection("posts").Doc(id).Get(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snap.Data()["storyId"]
+	}
+	if read(free) != storyID || read(taken) != "1999999999999999999" || read(clean) != nil {
+		t.Fatalf("links: free %v taken %v clean %v", read(free), read(taken), read(clean))
+	}
+	if linked, _, err = e.op.BackfillScam(ctx, storyID); err != nil || linked != 0 {
+		t.Fatalf("re-run linked %d err %v", linked, err)
 	}
 }
