@@ -68,6 +68,14 @@ type PushRegistrations interface {
 	DropPushRegistrations(ctx context.Context, uid string) (int, error)
 }
 
+// GroupDevices is messaging's encrypted-group membership of key devices (messaging.FirestoreRepo.RemoveGroupDevice,
+// injected by the composition root; keys never imports messaging). RemoveGroupDevice takes the device out of every
+// encrypted group of uid and queues it for an MLS removal commit (audit P0, PR 1.2), answering how many groups changed.
+// It is idempotent: a retry after a partial failure finishes the rest and rewrites nothing.
+type GroupDevices interface {
+	RemoveGroupDevice(ctx context.Context, uid, deviceID string) (int, error)
+}
+
 // PushDropReasoner is implemented by a DropPushRegistrations error that names the stage that failed (notifications'
 // DropError: "query", "token_index", "commit" or "raced"). keys logs that fixed word, never the error text; an error
 // without it logs "unknown", and a drop that ran out of its deadline logs "deadline".
