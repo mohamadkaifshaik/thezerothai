@@ -118,8 +118,10 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
   }
 
   @override
-  Future<void> close() async {
-    await _areaSub?.cancel();
+  Future<void> close() {
+    // isClosed turns true at once (callers check it right after close()).
+    unawaited(_areaSub?.cancel());
+    _areaSub = null;
     return super.close();
   }
 

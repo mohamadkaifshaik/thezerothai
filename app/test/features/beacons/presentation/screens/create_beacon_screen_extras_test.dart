@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/helpers/ui_tooltip_finder.dart';
 import '../../../../support/rigs/beacons_rig.dart';
 import '../../../../support/fakes/fake_beacons_server.dart';
 import '../../../../support/fakes/fake_location_repository.dart';
@@ -53,9 +54,8 @@ void main() {
   final useMine = find.byKey(const ValueKey('plan-area-use-mine'));
 
   group('Use my area', () {
-    testWidgets('fills the saved area and Post plan sends its id', (
-      tester,
-    ) async {
+    testWidgets('pre-fills the saved area (audit P1-3), Clear then Use my '
+        'area restores it, and Post plan sends its id', (tester) async {
       await open(
         tester,
         location: FakeLocationRepository(
@@ -65,9 +65,15 @@ void main() {
           ),
         ),
       );
-      expect(useMine, findsOneWidget);
-      await tester.ensureVisible(useMine);
+      expect(find.text('Alpha Nagar, Testville'), findsOneWidget);
+      expect(useMine, findsNothing);
+      final clear = find.byKey(const ValueKey('plan-area-clear'));
+      await tester.ensureVisible(clear);
       await tester.pumpAndSettle();
+      await tester.tap(clear);
+      await tester.pump();
+      expect(find.text('Alpha Nagar, Testville'), findsNothing);
+      expect(useMine, findsOneWidget);
       await tester.tap(useMine);
       await tester.pump();
       expect(find.text('Alpha Nagar, Testville'), findsOneWidget);
@@ -81,6 +87,23 @@ void main() {
       await tester.tap(find.widgetWithText(AppPillButton, 'Post plan'));
       await tester.pumpAndSettle();
       expect(server.lastCreate!.areaId, fakeAreaOne.id);
+    });
+
+    testWidgets('a form only pre-filled with the saved area leaves without '
+        'asking to discard', (tester) async {
+      await open(
+        tester,
+        location: FakeLocationRepository(
+          settings: const LocationSettingsData(
+            area: fakeAreaOne,
+            consent: _consent,
+          ),
+        ),
+      );
+      expect(find.text('Alpha Nagar, Testville'), findsOneWidget);
+      await tester.tap(find.byUiTooltip('Discard plan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this plan?'), findsNothing);
     });
 
     testWidgets('is hidden without a valid consent', (tester) async {
