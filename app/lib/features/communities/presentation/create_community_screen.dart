@@ -186,9 +186,20 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
     );
   }
 
+  /// Leaves the Edit form: back to the page below with [saved] (null on
+  /// cancel), or to the community page when the form was opened by a link.
+  void _leaveEdit([pb.Community? saved]) {
+    final navigator = Navigator.of(context);
+    if (!navigator.canPop() && GoRouter.maybeOf(context) != null) {
+      context.go(AppRouter.communityPath(widget.existing!.communityId));
+    } else {
+      navigator.pop(saved);
+    }
+  }
+
   void _cancel() {
     if (_editing) {
-      Navigator.of(context).pop();
+      _leaveEdit();
     } else if (context.canPop()) {
       context.pop();
     } else {
@@ -278,7 +289,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
             bloc: _cubit,
             listenWhen: (a, b) => a.created != b.created && b.created != null,
             listener: (context, state) => _editing
-                ? Navigator.of(context).pop(state.created)
+                ? _leaveEdit(state.created)
                 : context.pushReplacement(
                     AppRouter.communityPath(state.created!.communityId),
                   ),

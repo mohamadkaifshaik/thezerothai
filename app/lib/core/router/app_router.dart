@@ -223,6 +223,8 @@ class AppRouter {
   static const communityNewPath = '/communities/new';
   static String communityPath(String communityId) =>
       '/communities/${Uri.encodeComponent(communityId)}';
+  static String communityEditPath(String communityId) =>
+      '${communityPath(communityId)}/edit';
   static String communityModerationLogPath(String communityId) =>
       '${communityPath(communityId)}/moderation-log';
   static String communityMembersPath(
@@ -635,7 +637,7 @@ class AppRouter {
   /// The four shell paths redirect Home unless `shells` is on for this caller.
   /// `/premium` also redirects Home when it was not pushed from inside
   /// the app (no [kShellPushExtra]): a typed URL, a reload or a cold start
-  /// never opens the dialog on its own. 
+  /// never opens the dialog on its own.
   String? _shellsFlagRedirect(String loc, Object? extra) {
     if (loc != creatorStudioPath &&
         loc != premiumPath &&

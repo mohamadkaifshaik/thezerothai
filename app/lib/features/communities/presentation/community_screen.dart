@@ -15,6 +15,7 @@ import '../../../core/share/share_links.dart';
 import '../../../shared/widgets/post/menus/post_moderation_control.dart';
 import '../../../shared/widgets/post/menus/post_share_menu.dart'
     show showPostShareMenu, targetRectOf;
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -50,10 +51,11 @@ import 'bloc/community_detail_cubit.dart';
 import 'bloc/community_detail_state.dart';
 import 'bloc/community_moderation_cubit.dart';
 import 'communities_error_messages.dart';
-import 'create_community_screen.dart';
+import 'edit_community_screen.dart';
 import 'widgets/community_about.dart';
 import 'widgets/community_header.dart';
 import 'widgets/community_join_control.dart' show CommunityJoinState;
+import '../domain/community_feed_rules.dart';
 import 'widgets/community_unavailable_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -207,6 +209,34 @@ class _CommunityScreenState extends State<CommunityScreen> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  /// The viewer role the feed was last read again for, so a server that
+  /// stamps rows differently than expected cannot cause a reload loop.
+  pb.CommunityRole? _reloadedForRole;
+
+  /// Reads the feed again from page one when its rows were stamped for
+  /// another standing than the viewer has now (joined or left since, here or
+  /// on another screen): otherwise "Only members can reply" would stay on a
+  /// member's feed, or a leaver could still try to reply.
+  void _checkReplyStamps() {
+    final community = _detail.state.community;
+    if (community == null || _detail.state.joinBusy) return;
+    if (_timeline.state.refreshing) return;
+    if (_reloadedForRole == community.viewerRole) return;
+    final views = [
+      for (final entry in _timeline.state.entries)
+        if (entry.postView != null) entry.postView!,
+    ];
+    if (!communityFeedRepliesStale(views, community)) return;
+    _reloadedForRole = community.viewerRole;
+    unawaited(_timeline.reloadFromServer());
+  }
+
+  /// Pull-to-refresh on About: a failure keeps what is shown and says so.
+  Future<void> _refreshAbout() async {
+    final error = await _detail.load();
+    if (error != null && mounted) _say(communitiesErrorMessage(error));
+  }
+
   Future<void> _join() async {
     final error = await _detail.join();
     if (error != null && mounted) _say(communitiesErrorMessage(error));
@@ -253,20 +283,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
     thankForReport(messenger, outcome);
   }
 
-  /// The owner's Edit community form (the create form, prefilled), over the
-  /// page. A saved edit reloads the header, rules and moderators.
+  /// The owner's Edit community form (`/communities/:id/edit`), handed the
+  /// header and rules it already has. A saved edit reloads the header, rules
+  /// and moderators.
   Future<void> _edit() async {
     final community = _detail.state.community;
     if (community == null) return;
-    final saved = await Navigator.of(context, rootNavigator: true)
-        .push<pb.Community>(
-          MaterialPageRoute(
-            builder: (_) => CreateCommunityScreen(
-              existing: community,
-              existingRules: _detail.state.rules,
-            ),
-          ),
-        );
+    final saved = await context.push<pb.Community>(
+      AppRouter.communityEditPath(widget.communityId),
+      extra: EditCommunityArgs(
+        community: community,
+        rules: _detail.state.rules,
+      ),
+    );
     if (saved != null && mounted) await _detail.load();
   }
 
@@ -327,9 +356,27 @@ class _CommunityScreenState extends State<CommunityScreen> {
         BlocProvider<TimelineCubit>.value(value: _timeline),
         BlocProvider<CommunityDetailCubit>.value(value: _detail),
       ],
-      child: BlocListener<TimelineCubit, TimelineState>(
-        listenWhen: (before, after) => after.unavailable && !before.unavailable,
-        listener: (context, _) => _detail.markUnavailable(),
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<TimelineCubit, TimelineState>(
+            listenWhen: (before, after) =>
+                after.unavailable && !before.unavailable,
+            listener: (context, _) => _detail.markUnavailable(),
+          ),
+          BlocListener<TimelineCubit, TimelineState>(
+            listenWhen: (before, after) =>
+                !identical(before.entries, after.entries) ||
+                before.refreshing != after.refreshing,
+            listener: (context, _) => _checkReplyStamps(),
+          ),
+          BlocListener<CommunityDetailCubit, CommunityDetailState>(
+            listenWhen: (before, after) =>
+                before.community?.viewerRole != after.community?.viewerRole ||
+                before.community?.status != after.community?.status ||
+                before.joinBusy != after.joinBusy,
+            listener: (context, _) => _checkReplyStamps(),
+          ),
+        ],
         // The phone's floating button posts into this community.
         child: BlocBuilder<CommunityDetailCubit, CommunityDetailState>(
           builder: (context, state) => ShellFab(
@@ -578,7 +625,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                     ),
                                   );
                             return RefreshIndicator(
-                              onRefresh: _detail.load,
+                              onRefresh: _refreshAbout,
                               child: CustomScrollView(
                                 slivers: [
                                   for (final sliver in [
@@ -594,12 +641,28 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         ),
                       );
                     } else {
+                      final empty = CommunityEmptyFeed.of(
+                        community,
+                        banned: banned,
+                        canCompose: _canCompose(context, state),
+                      );
                       page = TimelineFeedView(
                         viewerUserId: viewerUserId,
-                        emptyTitle: 'No posts yet',
-                        emptySubtitle:
-                            'Posts in this Community will show up here. Counts and '
-                            'posts update when you refresh.',
+                        emptyTitle: empty.title,
+                        emptySubtitle: empty.subtitle,
+                        emptyAction: switch (empty.action) {
+                          CommunityEmptyAction.join => AppPillButton(
+                            label: 'Join Community',
+                            compact: true,
+                            onPressed: state.joinBusy ? null : _join,
+                          ),
+                          CommunityEmptyAction.post => AppPillButton(
+                            label: 'Write the first post',
+                            compact: true,
+                            onPressed: _composeHere,
+                          ),
+                          CommunityEmptyAction.none => null,
+                        },
                         fillViewport: true,
                         showPending: false,
                         homeReferenceStyle: true,

@@ -154,6 +154,18 @@ class TimelineCubit extends Cubit<TimelineState> {
   /// Pull-to-refresh: new posts are shown directly.
   Future<void> refresh() => _refresh(userInitiated: true);
 
+  /// The viewer's standing in the feed's source changed (a community joined
+  /// or left): per-viewer fields of the saved rows, such as the reply
+  /// permission, are out of date and a since-refresh never re-sends them.
+  /// Drops the stored rows and tokens, then reads page one again. The rows
+  /// on screen stay until the new page lands, and stay if it fails.
+  Future<void> reloadFromServer() async {
+    if (isClosed) return;
+    await _timeline.forgetFeed(_feed);
+    if (isClosed) return;
+    await _refresh(userInitiated: true);
+  }
+
   /// Resume / foreground tick: throttled, and held behind the pill.
   Future<void> refreshIfStale() async {
     if (isClosed ||
