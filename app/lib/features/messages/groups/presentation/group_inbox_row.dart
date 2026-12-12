@@ -52,7 +52,7 @@ class GroupInboxRow extends StatelessWidget {
       spokenParts: ['group, ${group.memberCount} members'],
       now: now,
       time: groupActivityTime(group),
-      snippet: groupInboxSnippet(
+      subtitle: groupInboxSnippet(
         group,
         ownUserId: ownUserId,
         senderName: senderName,

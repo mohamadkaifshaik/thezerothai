@@ -46,7 +46,9 @@ pb.Group aGroup({
   lastEvent: GroupEventKind.GROUP_EVENT_KIND_TEXT,
   lastMessageAt: lastAt == null ? null : Timestamp.fromDateTime(lastAt),
   // A group always has a creation time: its row's time without messages.
-  createdAt: Timestamp.fromDateTime(DateTime.utc(2026)),
+  createdAt: Timestamp.fromDateTime(
+    DateTime.now().toUtc().subtract(const Duration(days: 30)),
+  ),
 );
 
 GroupThreadItem textItem(

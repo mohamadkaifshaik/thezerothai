@@ -157,7 +157,7 @@ class ConversationRow extends StatelessWidget {
       ],
       now: now,
       time: conversationActivityTime(conversation),
-      snippet: conversationSnippet(
+      subtitle: conversationSnippet(
         conversation,
         preview: preview,
         knownEncrypted: knownEncrypted,

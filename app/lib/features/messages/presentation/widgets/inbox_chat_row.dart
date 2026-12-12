@@ -26,7 +26,7 @@ const Color kInboxUnreadInk = AppPalette.navyDeep;
 ///   row is unread.
 /// - The subtitle is one line with an ellipsis; the unread pill and the
 ///   muted and pinned markers sit at its end.
-/// - One reader stop: "title, tick, spoken parts, snippet, time, N unread,
+/// - One reader stop: "title, tick, spoken parts, subtitle, time, N unread,
 ///   muted, pinned". With no [onTap] the row is drawn but is not a button.
 /// - [selected] marks the conversation open beside the list (band B).
 class InboxChatRow extends StatelessWidget {
@@ -36,7 +36,7 @@ class InboxChatRow extends StatelessWidget {
     required this.avatarUrl,
     required this.now,
     this.time,
-    this.snippet = '',
+    this.subtitle = '',
     this.unreadCount = 0,
     this.muted = false,
     this.pinned = false,
@@ -58,7 +58,7 @@ class InboxChatRow extends StatelessWidget {
 
   /// The last activity; null draws no time.
   final DateTime? time;
-  final String snippet;
+  final String subtitle;
   final int unreadCount;
   final bool muted;
   final bool pinned;
@@ -108,7 +108,7 @@ class InboxChatRow extends StatelessWidget {
       title,
       ?verified?.label,
       ...spokenParts,
-      if (snippet.isNotEmpty) snippet,
+      if (subtitle.isNotEmpty) subtitle,
       if (spokenTime.isNotEmpty) spokenTime,
       if (unread) '$unreadCount unread',
       if (muted) 'muted',
@@ -204,7 +204,7 @@ class InboxChatRow extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            snippet,
+                            subtitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
