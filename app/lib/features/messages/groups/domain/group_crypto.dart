@@ -97,6 +97,7 @@ class GroupSyncReport {
     this.epoch = 0,
     this.decrypted = 0,
     this.removed = false,
+    this.rejoining = false,
     this.complete = true,
     this.group,
   });
@@ -110,6 +111,13 @@ class GroupSyncReport {
 
   /// This device was removed from the group; its state is deleted.
   final bool removed;
+
+  /// This device lost its state for the group while its owner is still a
+  /// member (a gap past commit retention, a removal it did not ask for, a
+  /// reinstall) and asked the members to add it again (`RejoinGroup`). It
+  /// reads the group again once a member's commit welcomes it; what was sent
+  /// in between stays unreadable here.
+  final bool rejoining;
 
   /// False when something is left for the next pass (a gap, a message from an
   /// epoch whose commit is not listed yet).
@@ -384,6 +392,107 @@ class GroupCrypto {
         return packages.length;
       });
 
+  /// Asks the members to add this device to [groupId] again (audit P0-4, PR
+  /// 1.5) when [group] says its owner is a member and the device is not
+  /// listed for it yet. Answers whether a rejoin is pending for this device
+  /// (asked now or earlier). Offline, a revoked device and a group this user
+  /// left are not errors here: the next sync asks again.
+  Future<bool> _requestRejoin(String groupId, pb.Group group) async {
+    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return false;
+    final me = _ownUserId();
+    pb.GroupMember? mine;
+    for (final m in group.members) {
+      if (m.user.userId == me && me.isNotEmpty) mine = m;
+    }
+    if (mine == null) return false;
+    final String ownId;
+    try {
+      ownId = utf8.decode((await _device()).id, allowMalformed: true);
+    } on GroupCryptoException {
+      return false;
+    }
+    if (mine.rejoinDeviceIds.contains(ownId)) return true;
+    try {
+      await _api.rejoin(
+        pb.RejoinGroupRequest(
+          idempotencyKey: await _newKey(),
+          groupId: groupId,
+          deviceId: ownId,
+        ),
+      );
+      return true;
+    } on AppException {
+      return false;
+    }
+  }
+
+  /// Adds back the devices of members that asked to rejoin (audit P0-4, PR
+  /// 1.5): any member's device may, with one commit that adds their key
+  /// packages and welcomes them (`CommitGroup` clears the rejoin entries).
+  /// A listed device still in the tree is a pending removal and goes first
+  /// (as [_changeLocked] removes pending devices before any change).
+  ///
+  /// [group] is the group as just read, so nothing more is read when no one
+  /// waits. Answers how many devices were added.
+  Future<int> addRejoinDevices(String groupId, pb.Group group) =>
+      _locks.run(groupId, () async {
+        if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return 0;
+        final waiting = <String, Set<String>>{
+          for (final m in group.members)
+            if (m.user.userId.isNotEmpty && m.rejoinDeviceIds.isNotEmpty)
+              m.user.userId: {...m.rejoinDeviceIds},
+        };
+        if (waiting.isEmpty) return 0;
+        final local = await _store.group(groupId);
+        if (local == null) return 0;
+        final ownId = utf8.decode((await _device()).id, allowMalformed: true);
+        final packages = <_Claimed>[];
+        for (final MapEntry(key: uid, value: devices) in waiting.entries) {
+          devices.remove(ownId);
+          if (devices.isEmpty) continue;
+          for (final c in await _claim(uid, optional: true)) {
+            if (devices.contains(c.deviceId)) packages.add(c);
+          }
+        }
+        if (packages.isEmpty) return 0;
+        var added = 0;
+        await _changeLocked(groupId, (local, g, device) async {
+          // After the removals: only what is still waiting and not in the tree.
+          final tree = await _treeDevices(local.state);
+          final still = {for (final m in g.members) ...m.rejoinDeviceIds};
+          final add = [
+            for (final p in packages)
+              if (still.contains(p.deviceId) && !tree.contains(p.deviceId)) p,
+          ];
+          added = add.length;
+          if (add.isEmpty) {
+            throw const GroupCryptoException(GroupCryptoFailure.busy);
+          }
+          final built = await _engine().commitChange(
+            device.state,
+            local.state,
+            addKeyPackages: [for (final p in add) p.keyPackage],
+          );
+          return _Step(built, (change, key) async {
+            await _api.commit(
+              pb.CommitGroupRequest(
+                idempotencyKey: key,
+                groupId: groupId,
+                mlsGeneration: Int64(kGroupGeneration),
+                mlsEpoch: Int64(local.epoch),
+                change: change,
+              ),
+            );
+            return g;
+          }, welcomeIds: [for (final p in add) p.deviceId]);
+        }).onError<GroupCryptoException>((e, _) {
+          if (e.failure != GroupCryptoFailure.busy) throw e;
+          added = 0;
+          return group;
+        });
+        return added;
+      });
+
   /// Removes [userId] (an admin's call): a commit that removes every device
   /// of theirs in the tree.
   Future<pb.Group> removeMember(String groupId, String userId) =>
@@ -579,7 +688,16 @@ class GroupCrypto {
     if (local == null) {
       await joinFromWelcomes();
       local = await _store.group(groupId);
-      if (local == null) return const GroupSyncReport(joined: false);
+      if (local == null) {
+        // No state and no welcome: a member's device that lost it (a
+        // reinstall, or an earlier gap or removal) asks to be added again.
+        final group = await _api.getGroup(groupId);
+        return GroupSyncReport(
+          joined: false,
+          rejoining: await _requestRejoin(groupId, group),
+          group: group,
+        );
+      }
     }
     final group = await _api.getGroup(groupId);
     final me = _ownUserId();
@@ -626,7 +744,6 @@ class GroupCrypto {
     // 2. Commits after the last applied one, each epoch's messages first.
     var complete = true;
     var after = local.afterEpoch;
-    commits:
     for (var page = 0; page < kGroupCommitPagesMax; page++) {
       final resp = await _api.listCommits(
         pb.ListGroupCommitsRequest(
@@ -643,15 +760,35 @@ class GroupCrypto {
           continue;
         }
         if (epoch != current.epoch) {
-          complete = false; // a gap: the needed commit is gone
-          break commits;
+          // A gap: the commit this state needs is gone (past commit
+          // retention), so the state can never move on. It is dropped (the
+          // stored messages stay) and the device asks to be added again.
+          stored += await _openEpoch(
+            groupId,
+            group,
+            waiting,
+            upTo: current.epoch,
+          );
+          await _store.write(() => _store.deleteGroup(groupId));
+          return GroupSyncReport(
+            joined: false,
+            rejoining: await _requestRejoin(groupId, group),
+            decrypted: stored,
+            complete: false,
+            group: group,
+          );
         }
         stored += await _openEpoch(groupId, group, waiting, upTo: epoch);
         final removed = await _applyCommit(groupId, c, me);
         if (removed) {
+          // Removed from the tree while still a member (a commit that took
+          // this device out without its owner leaving): ask to be added
+          // again. A revoked device is refused by the server, and so is one
+          // whose owner was removed meanwhile.
           return GroupSyncReport(
             joined: false,
             removed: true,
+            rejoining: await _requestRejoin(groupId, group),
             decrypted: stored,
             group: group,
           );

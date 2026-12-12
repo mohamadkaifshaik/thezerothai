@@ -118,6 +118,7 @@ type Service interface {
 	ListGroupCommits(ctx context.Context, uid string, req *messagingv1.ListGroupCommitsRequest) (*messagingv1.ListGroupCommitsResponse, error)
 	ListGroupWelcomes(ctx context.Context, uid string, req *messagingv1.ListGroupWelcomesRequest) (*messagingv1.ListGroupWelcomesResponse, error)
 	AckGroupWelcomes(ctx context.Context, uid string, req *messagingv1.AckGroupWelcomesRequest) (*messagingv1.AckGroupWelcomesResponse, error)
+	RejoinGroup(ctx context.Context, uid string, req *messagingv1.RejoinGroupRequest) (*messagingv1.RejoinGroupResponse, error)
 }
 
 // Permission is the messaging send rules as a yes/no question for another module (the key directory,

@@ -1527,6 +1527,7 @@ const GroupMember$json = {
       '10': 'joinedAt'
     },
     {'1': 'device_ids', '3': 4, '4': 3, '5': 9, '10': 'deviceIds'},
+    {'1': 'rejoin_device_ids', '3': 5, '4': 3, '5': 9, '10': 'rejoinDeviceIds'},
   ],
 };
 
@@ -1535,7 +1536,7 @@ final $typed_data.Uint8List groupMemberDescriptor = $convert.base64Decode(
     'CgtHcm91cE1lbWJlchI1CgR1c2VyGAEgASgLMiEuZHplcm90aC5jb21tb24udjEuQXV0aG9yU2'
     '5hcHNob3RSBHVzZXISFAoFYWRtaW4YAiABKAhSBWFkbWluEjcKCWpvaW5lZF9hdBgDIAEoCzIa'
     'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCGpvaW5lZEF0Eh0KCmRldmljZV9pZHMYBCADKA'
-    'lSCWRldmljZUlkcw==');
+    'lSCWRldmljZUlkcxIqChFyZWpvaW5fZGV2aWNlX2lkcxgFIAMoCVIPcmVqb2luRGV2aWNlSWRz');
 
 @$core.Deprecated('Use groupDescriptor instead')
 const Group$json = {
@@ -2401,6 +2402,42 @@ const AckGroupWelcomesResponse$json = {
 final $typed_data.Uint8List ackGroupWelcomesResponseDescriptor =
     $convert.base64Decode('ChhBY2tHcm91cFdlbGNvbWVzUmVzcG9uc2U=');
 
+@$core.Deprecated('Use rejoinGroupRequestDescriptor instead')
+const RejoinGroupRequest$json = {
+  '1': 'RejoinGroupRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'device_id', '3': 3, '4': 1, '5': 9, '10': 'deviceId'},
+  ],
+};
+
+/// Descriptor for `RejoinGroupRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List rejoinGroupRequestDescriptor = $convert.base64Decode(
+    'ChJSZWpvaW5Hcm91cFJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG90ZW'
+    '5jeUtleRIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBIbCglkZXZpY2VfaWQYAyABKAlSCGRl'
+    'dmljZUlk');
+
+@$core.Deprecated('Use rejoinGroupResponseDescriptor instead')
+const RejoinGroupResponse$json = {
+  '1': 'RejoinGroupResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `RejoinGroupResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List rejoinGroupResponseDescriptor = $convert.base64Decode(
+    'ChNSZWpvaW5Hcm91cFJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZXNzYWdpbm'
+    'cudjEuR3JvdXBSBWdyb3Vw');
+
 const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
   '1': 'MessagingService',
   '2': [
@@ -2587,6 +2624,11 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '2': '.dzeroth.messaging.v1.AckGroupWelcomesRequest',
       '3': '.dzeroth.messaging.v1.AckGroupWelcomesResponse'
     },
+    {
+      '1': 'RejoinGroup',
+      '2': '.dzeroth.messaging.v1.RejoinGroupRequest',
+      '3': '.dzeroth.messaging.v1.RejoinGroupResponse'
+    },
   ],
 };
 
@@ -2717,6 +2759,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.messaging.v1.AckGroupWelcomesRequest': AckGroupWelcomesRequest$json,
   '.dzeroth.messaging.v1.AckGroupWelcomesResponse':
       AckGroupWelcomesResponse$json,
+  '.dzeroth.messaging.v1.RejoinGroupRequest': RejoinGroupRequest$json,
+  '.dzeroth.messaging.v1.RejoinGroupResponse': RejoinGroupResponse$json,
 };
 
 /// Descriptor for `MessagingService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -2792,4 +2836,5 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'Ly5kemVyb3RoLm1lc3NhZ2luZy52MS5MaXN0R3JvdXBXZWxjb21lc1Jlc3BvbnNlIgOQAgEScQ'
     'oQQWNrR3JvdXBXZWxjb21lcxItLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkFja0dyb3VwV2VsY29t'
     'ZXNSZXF1ZXN0Gi4uZHplcm90aC5tZXNzYWdpbmcudjEuQWNrR3JvdXBXZWxjb21lc1Jlc3Bvbn'
-    'Nl');
+    'NlEmIKC1Jlam9pbkdyb3VwEiguZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXF1'
+    'ZXN0GikuZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXNwb25zZQ==');

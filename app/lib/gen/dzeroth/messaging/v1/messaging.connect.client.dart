@@ -1004,4 +1004,27 @@ extension type MessagingServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Asks the other members to add one of the caller's devices to an encrypted group again, after it lost its group state
+  /// (a gap past commit retention, a removal, a reinstall). The device must be a registered device of the caller. If the
+  /// group still lists it, it becomes a pending removal (its stale leaf must go before anyone sends); either way it is
+  /// listed in GroupMember.rejoin_device_ids until a commit welcomes it. Already listed is a success that writes nothing.
+  /// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
+  /// out stay unreadable on it. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.RejoinGroupResponse> rejoinGroup(
+    dzerothmessagingv1messaging.RejoinGroupRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.rejoinGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

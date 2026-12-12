@@ -24,6 +24,10 @@ abstract interface class GroupApi {
   );
   Future<pb.ListGroupWelcomesResponse> listWelcomes(String deviceId);
   Future<void> ackWelcomes(pb.AckGroupWelcomesRequest request);
+
+  /// Asks the members to add one of the caller's devices again (it lost its
+  /// state for the group).
+  Future<pb.Group> rejoin(pb.RejoinGroupRequest request);
 }
 
 /// Key-package claims ([groupId] set: a co-member's devices in that group).

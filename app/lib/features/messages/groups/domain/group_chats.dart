@@ -210,13 +210,16 @@ class GroupChats {
       _remember(group);
       if (joined) {
         trust = await crypto.verify(group);
-        // Device upkeep (audit PR 1.4): the caller's devices the group does
-        // not have yet join it. Never holds the thread up; a failure (offline,
-        // a race) is tried again on the next open.
+        // Device upkeep (audit PRs 1.4 and 1.5): the caller's devices the
+        // group does not have yet join it, then members' devices that lost
+        // their state and asked to rejoin are added back. Never holds the
+        // thread up; a failure (offline, a race) is tried again on the next
+        // open.
         final current = group;
         unawaited(
           crypto
               .addOwnDevices(groupId, current)
+              .then((_) => crypto.addRejoinDevices(groupId, current))
               .then((_) {}, onError: (Object _) {}),
         );
       }

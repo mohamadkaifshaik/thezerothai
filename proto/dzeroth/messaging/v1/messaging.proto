@@ -801,6 +801,13 @@ service MessagingService {
   }
   // Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
   rpc AckGroupWelcomes(AckGroupWelcomesRequest) returns (AckGroupWelcomesResponse);
+  // Asks the other members to add one of the caller's devices to an encrypted group again, after it lost its group state
+  // (a gap past commit retention, a removal, a reinstall). The device must be a registered device of the caller. If the
+  // group still lists it, it becomes a pending removal (its stale leaf must go before anyone sends); either way it is
+  // listed in GroupMember.rejoin_device_ids until a commit welcomes it. Already listed is a success that writes nothing.
+  // Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
+  // out stay unreadable on it. Rate limit: "messages_mutation_daily".
+  rpc RejoinGroup(RejoinGroupRequest) returns (RejoinGroupResponse);
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -1521,6 +1528,11 @@ message GroupMember {
   // or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
   // member and is not pending removal means the group cannot be trusted.
   repeated string device_ids = 4;
+  // MLS only: the member's devices that lost their group state (a gap past commit retention, a removal they did not
+  // ask for, a reinstall) and asked to be added again (RejoinGroup). Any member's client adds them with a commit and a
+  // welcome (CommitGroup, welcome_device_ids); a welcome to one clears it here. A device listed here that is still in the
+  // tree is also in Group.pending_removal_device_ids, so its stale leaf is removed first.
+  repeated string rejoin_device_ids = 5;
 }
 
 message Group {
@@ -1806,3 +1818,14 @@ message AckGroupWelcomesRequest {
 }
 
 message AckGroupWelcomesResponse {}
+
+message RejoinGroupRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  // One of the caller's registered devices.
+  string device_id = 3;
+}
+
+message RejoinGroupResponse {
+  Group group = 1;
+}

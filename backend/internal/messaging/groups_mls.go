@@ -271,6 +271,7 @@ func applyGroupCommit(g *GroupDoc, uid string, m *groupMLS, needEach []string) e
 	addDevice(uid, m.SenderDevice)
 	for _, t := range m.Targets {
 		addDevice(t.Owner, t.DeviceID)
+		g.clearRejoin(t.Owner, t.DeviceID)
 	}
 	g.PendingDevices = slices.DeleteFunc(slices.Clone(g.PendingDevices), func(d string) bool { return slices.Contains(m.Removed, d) })
 	g.MlsEpoch++
