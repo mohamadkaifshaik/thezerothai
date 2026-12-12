@@ -31,7 +31,7 @@ class _Repository implements ArticlesRepository {
           title: title,
           blocks: blocks,
         ),
-        updatedAt: DateTime.utc(2026, 12, 1),
+        updatedAt: DateTime.now().toUtc().subtract(const Duration(days: 2)),
       );
 
   ArticleRecord record;
@@ -293,7 +293,7 @@ void main() {
           title: 'Server title',
           blocks: [_paragraph('Edited on another device')],
         ),
-        updatedAt: DateTime.utc(2026, 12, 2),
+        updatedAt: DateTime.now().toUtc().subtract(const Duration(days: 1)),
       );
       final local = InMemoryArticleLocalDrafts();
       await local.write(
