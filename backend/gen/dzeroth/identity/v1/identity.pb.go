@@ -1812,7 +1812,7 @@ func (x *GetCreatorInsightsRequest) GetWindowDays() int32 {
 	return 0
 }
 
-// CreatorInsightsTotals are sums over a window. Every value is >= 0: a day whose undos outweigh its gains counts 0.
+// CreatorInsightsTotals are sums over a window. Every value is >= 0: the window's days are summed net of undos, then clamped at 0.
 type CreatorInsightsTotals struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Views of the caller's posts (the view rollup's per-post delta, at most one per viewer, post and IST day).
@@ -2077,7 +2077,8 @@ type GetCreatorInsightsResponse struct {
 	// Up to 5 of the caller's posts, most viewed first (lifetime view count; posts with no views are left out). Empty
 	// when the caller has none or the top-posts index is not deployed yet.
 	TopPosts []*CreatorTopPost `protobuf:"bytes,5,rep,name=top_posts,json=topPosts,proto3" json:"top_posts,omitempty"`
-	// Percent change of current against previous, (current - previous) / previous x 100. Absent when previous is 0.
+	// Percent change of current against previous, (current - previous) / previous x 100. Absent when previous is 0, or
+	// when the previous window starts before stats collection began (an incomplete baseline).
 	ImpressionsChangePct *float64 `protobuf:"fixed64,6,opt,name=impressions_change_pct,json=impressionsChangePct,proto3,oneof" json:"impressions_change_pct,omitempty"`
 	EngagementsChangePct *float64 `protobuf:"fixed64,7,opt,name=engagements_change_pct,json=engagementsChangePct,proto3,oneof" json:"engagements_change_pct,omitempty"`
 	unknownFields        protoimpl.UnknownFields

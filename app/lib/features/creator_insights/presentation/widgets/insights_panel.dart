@@ -21,6 +21,11 @@ class InsightsPanel extends StatelessWidget {
 
   static const title = 'Insights';
   static const emptyTitle = 'Not enough data yet';
+
+  /// Top posts are ranked by lifetime views, not views in the selected window
+  /// (`CreatorTopPost.view_count`), so the heading says so.
+  static const topPostsTitle = 'TOP POSTS · ALL TIME';
+
   static const emptySubtitle =
       'Impressions, engagements and new followers show up here as they come '
       'in.';
@@ -243,7 +248,7 @@ class _Ready extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              'TOP POSTS',
+              InsightsPanel.topPostsTitle,
               style: TextStyle(
                 fontSize: 13,
                 letterSpacing: 1,

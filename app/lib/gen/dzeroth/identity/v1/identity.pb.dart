@@ -2100,7 +2100,7 @@ class GetCreatorInsightsRequest extends $pb.GeneratedMessage {
   void clearWindowDays() => $_clearField(1);
 }
 
-/// CreatorInsightsTotals are sums over a window. Every value is >= 0: a day whose undos outweigh its gains counts 0.
+/// CreatorInsightsTotals are sums over a window. Every value is >= 0: the window's days are summed net of undos, then clamped at 0.
 class CreatorInsightsTotals extends $pb.GeneratedMessage {
   factory CreatorInsightsTotals({
     $fixnum.Int64? impressions,
@@ -2575,7 +2575,8 @@ class GetCreatorInsightsResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   $pb.PbList<CreatorTopPost> get topPosts => $_getList(4);
 
-  /// Percent change of current against previous, (current - previous) / previous x 100. Absent when previous is 0.
+  /// Percent change of current against previous, (current - previous) / previous x 100. Absent when previous is 0, or
+  /// when the previous window starts before stats collection began (an incomplete baseline).
   @$pb.TagNumber(6)
   $core.double get impressionsChangePct => $_getN(5);
   @$pb.TagNumber(6)

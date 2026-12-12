@@ -44,3 +44,31 @@ func TestLoad_CreatorInsights(t *testing.T) {
 		})
 	}
 }
+
+// TestLoad_CreatorInsightsStatsSince: CREATOR_INSIGHTS_STATS_SINCE is empty by default, takes an IST day key
+// (yyyymmdd), and fails startup naming the key for anything that is not a real calendar day.
+func TestLoad_CreatorInsightsStatsSince(t *testing.T) {
+	const key = "CREATOR_INSIGHTS_STATS_SINCE"
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.CreatorInsightsStatsSince != "" {
+		t.Errorf("default = %q, want empty", cfg.CreatorInsightsStatsSince)
+	}
+	clearEnv(t)
+	t.Setenv(key, "20261201")
+	if cfg, err = Load(); err != nil || cfg.CreatorInsightsStatsSince != "20261201" {
+		t.Fatalf("Load() = %q, %v; want 20261201", cfg.CreatorInsightsStatsSince, err)
+	}
+	for _, val := range []string{"2026-12-01", "20261301", "20260230", "202612", "yesterday"} {
+		t.Run(key+"="+val, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv(key, val)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), key) {
+				t.Errorf("Load() error = %v, want one naming %s", err, key)
+			}
+		})
+	}
+}

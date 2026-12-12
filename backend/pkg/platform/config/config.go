@@ -313,6 +313,11 @@ type Config struct {
 	// off (globally off, no writer stages a stats increment). FEATURE_CREATOR_INSIGHTS[_ALLOWLIST|_PERCENT], default off in
 	// every environment.
 	FeatureCreatorInsights flags.Spec
+	// CreatorInsightsStatsSince is CREATOR_INSIGHTS_STATS_SINCE (default empty = not configured): the IST day key
+	// (yyyymmdd) from which users/{uid}/dailyStats is complete in this project, that is the day FEATURE_CREATOR_INSIGHTS
+	// left off, or last left off again after being globally off. GetCreatorInsights answers no % change while the
+	// previous window starts before it, so a partial baseline never reads as growth. Set it when the flag leaves off.
+	CreatorInsightsStatsSince string
 	// PostViewsPublicThreshold is POST_VIEWS_PUBLIC_THRESHOLD (default 1000, at least 1): the rolled-up view count a post
 	// needs before anyone but its author sees Post.view_count (owner decision 2026-11-14, the hybrid rule). A protected
 	// author's count is never shown to anyone else, whatever the count.
@@ -1331,6 +1336,12 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	creatorInsightsStatsSince := os.Getenv("CREATOR_INSIGHTS_STATS_SINCE")
+	if creatorInsightsStatsSince != "" {
+		if _, err := time.Parse("20060102", creatorInsightsStatsSince); err != nil || len(creatorInsightsStatsSince) != 8 {
+			return Config{}, fmt.Errorf("config: CREATOR_INSIGHTS_STATS_SINCE must be an IST day key yyyymmdd (got %q)", creatorInsightsStatsSince)
+		}
+	}
 	postViewsPublicThreshold, err := getInt("POST_VIEWS_PUBLIC_THRESHOLD", 1000)
 	if err != nil {
 		return Config{}, err
@@ -1586,6 +1597,7 @@ func Load() (Config, error) {
 		FeatureE2EEClaim:             featureE2EEClaim,
 		FeaturePostViews:             featurePostViews,
 		FeatureCreatorInsights:       featureCreatorInsights,
+		CreatorInsightsStatsSince:    creatorInsightsStatsSince,
 		PostViewsPublicThreshold:     int64(postViewsPublicThreshold),
 		HotCounterThreshold:          int64(hotCounterThreshold),
 		FeatureBeaconQuickJoin:       featureBeaconQuickJoin,

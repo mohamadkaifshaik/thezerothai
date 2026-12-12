@@ -127,8 +127,8 @@ func TestInsightsDays_ISTRollover(t *testing.T) {
 	}
 }
 
-// TestCreatorInsights_Aggregates: 28-day totals and the previous 28 days, % change, a negative day clamped to 0, empty
-// data all zeros with no % change.
+// TestCreatorInsights_Aggregates: 28-day totals and the previous 28 days, % change, an undo-heavy day netted into the
+// window total but clamped to 0 in Days, empty data all zeros with no % change.
 func TestCreatorInsights_Aggregates(t *testing.T) {
 	st := &fakeDailyStats{byDay: map[string]DailyStats{
 		// previous window (2026-09-21 .. 2026-10-18)
@@ -144,7 +144,8 @@ func TestCreatorInsights_Aggregates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (InsightsTotals{Impressions: 150, Engagements: 5, FollowersGained: 5, FollowersLost: 1}); got.Current != want {
+	// The window nets the undo day (3 - 2 + 2 = 3) instead of dropping it; the day itself still reads 0 in Days.
+	if want := (InsightsTotals{Impressions: 150, Engagements: 3, FollowersGained: 5, FollowersLost: 1}); got.Current != want {
 		t.Errorf("current = %+v, want %+v", got.Current, want)
 	}
 	if want := (InsightsTotals{Impressions: 100, Engagements: 10, FollowersGained: 1, FollowersLost: 1}); got.Previous != want {
@@ -153,8 +154,8 @@ func TestCreatorInsights_Aggregates(t *testing.T) {
 	if got.ImpressionsChangePct == nil || math.Abs(*got.ImpressionsChangePct-50) > 1e-9 {
 		t.Errorf("impressions change = %v, want 50", got.ImpressionsChangePct)
 	}
-	if got.EngagementsChangePct == nil || math.Abs(*got.EngagementsChangePct+50) > 1e-9 {
-		t.Errorf("engagements change = %v, want -50", got.EngagementsChangePct)
+	if got.EngagementsChangePct == nil || math.Abs(*got.EngagementsChangePct+70) > 1e-9 {
+		t.Errorf("engagements change = %v, want -70", got.EngagementsChangePct)
 	}
 	for _, d := range got.Days {
 		if d.Date == "20261101" && (d.Engagements != 0 || d.Impressions != 50) {
@@ -240,5 +241,65 @@ func TestServer_GetCreatorInsights_CallerOnly(t *testing.T) {
 	_ = wantAPIErr(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "feature", CreatorInsightsFlag)
 	if _, err := bare.GetCreatorInsights(ctx, connect.NewRequest(&identityv1.GetCreatorInsightsRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("not wired: %v, want Unimplemented", err)
+	}
+}
+
+// TestCreatorInsights_UndoOnLaterDayNets: a like on one day and its undo on a later day of the same window cancel out
+// in the window total (the per-day clamp used to count the like and drop the undo); a window whose days net below zero
+// totals 0, never a negative number; Days stay clamped per day for the chart.
+func TestCreatorInsights_UndoOnLaterDayNets(t *testing.T) {
+	st := &fakeDailyStats{byDay: map[string]DailyStats{
+		"20261110": {Engagements: 1, FollowersGained: 1},
+		"20261112": {Engagements: -1, FollowersGained: -1, FollowersLost: 1},
+		// previous window: only undos of gains made before it
+		"20261001": {Engagements: -3, Impressions: -5},
+	}}
+	got, err := newInsights(st, nil, "u").GetCreatorInsights(context.Background(), "u", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (InsightsTotals{FollowersLost: 1}); got.Current != want {
+		t.Errorf("current = %+v, want %+v", got.Current, want)
+	}
+	if got.Previous != (InsightsTotals{}) {
+		t.Errorf("previous = %+v, want all zero (clamped at the window)", got.Previous)
+	}
+	for _, d := range got.Days {
+		if d.Engagements < 0 || d.FollowersGained < 0 || d.Impressions < 0 {
+			t.Errorf("day %+v is below zero, want the chart clamped per day", d)
+		}
+	}
+}
+
+// TestCreatorInsights_PartialBaseline: when stats collection started (StatsSince) after the first day of the previous
+// window, the previous window is incomplete, so no % change is answered; from the first previous day on, it is.
+func TestCreatorInsights_PartialBaseline(t *testing.T) {
+	data := map[string]DailyStats{
+		"20261010": {Impressions: 10, Engagements: 1}, // previous window (20260921..20261018)
+		"20261020": {Impressions: 100, Engagements: 10},
+	}
+	for _, tc := range []struct {
+		since   string
+		wantPct bool
+	}{
+		{"", true},          // not configured: as before
+		{"20260921", true},  // the previous window is complete
+		{"20260901", true},  // collection started long before
+		{"20260922", false}, // one day short
+		{"20261001", false}, // started inside the previous window
+		{"20261101", false}, // started inside the current window
+	} {
+		st := &fakeDailyStats{byDay: data}
+		d := InsightsDeps{Flags: insightsFlags{"u": true}, Stats: st, Now: func() time.Time { return insightsNow }, StatsSince: tc.since}
+		got, err := NewCreatorInsights(d).GetCreatorInsights(context.Background(), "u", 0)
+		if err != nil {
+			t.Fatalf("since %q: %v", tc.since, err)
+		}
+		if has := got.ImpressionsChangePct != nil && got.EngagementsChangePct != nil; has != tc.wantPct {
+			t.Errorf("since %q: %% change present = %v, want %v", tc.since, has, tc.wantPct)
+		}
+		if got.Current.Impressions != 100 || got.Previous.Impressions != 10 {
+			t.Errorf("since %q: totals %+v / %+v, want the totals unchanged", tc.since, got.Current, got.Previous)
+		}
 	}
 }

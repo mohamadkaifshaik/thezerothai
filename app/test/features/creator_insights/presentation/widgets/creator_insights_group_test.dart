@@ -7,6 +7,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
 import 'package:dzeroth/features/creator_insights/domain/creator_insights_feature_flag.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_metric_tile.dart';
+import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_panel.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -112,7 +113,7 @@ void main() {
       expect(find.text('9'), findsOneWidget);
       expect(find.text('Profile visits'), findsOneWidget);
       expect(find.text('Unavailable'), findsOneWidget);
-      expect(find.text('TOP POSTS'), findsOneWidget);
+      expect(find.text(InsightsPanel.topPostsTitle), findsOneWidget);
       expect(find.text(CreatorStudioScreen.footnote), findsOneWidget);
       final impressions = tester.getRect(
         find.byKey(const ValueKey('insight-impressions')),

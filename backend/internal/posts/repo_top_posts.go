@@ -1,7 +1,7 @@
 // repo_top_posts.go is the top-posts read of F2 Creator Studio insights (identity's GetCreatorInsights, through the
 // consumer-side identity.TopPostsReader wired in apiserver):
 //
-//	Q-TP posts where authorId == uid ORDER BY viewCount DESC LIMIT n
+//	Q-TP posts where authorId == uid ORDER BY viewCount DESC LIMIT 3n (topPostsFetch)
 //	     -> composite index (authorId ASC, viewCount DESC) in firebase/firestore.indexes.json: until it is READY
 //	        Firestore answers FAILED_PRECONDITION, which is ErrTopPostsIndexMissing, and the RPC answers with no top
 //	        posts.
@@ -25,15 +25,24 @@ import (
 // TopPostsMax bounds TopPostsByViews.
 const TopPostsMax = 5
 
+// topPostsOverfetch is how many rows Q-TP reads per post returned: hidden posts, REPOSTs and posts without views are
+// dropped after the read, so reading exactly limit rows could leave the list short or empty.
+const topPostsOverfetch = 3
+
+// topPostsFetch is Q-TP's Limit for limit: the limit clamped to 1..TopPostsMax, times topPostsOverfetch (at most 15
+// reads). Pure.
+func topPostsFetch(limit int) int { return min(max(limit, 1), TopPostsMax) * topPostsOverfetch }
+
 // ErrTopPostsIndexMissing is Q-TP's FAILED_PRECONDITION: the composite index is not deployed.
 var ErrTopPostsIndexMissing = errors.New("posts: top posts index missing")
 
 // TopPostsByViews returns up to limit (at most TopPostsMax) of uid's visible, non-REPOST posts with at least one view,
-// most viewed first. One query with Limit(limit), so a hidden post among the top rows leaves the list shorter.
+// most viewed first. One query that overfetches (topPostsFetch), so hidden rows among the most viewed do not leave the
+// list short unless more than 2 in 3 of them are hidden.
 func (r *FirestoreRepo) TopPostsByViews(ctx context.Context, uid string, limit int) ([]*Post, error) {
 	limit = min(max(limit, 1), TopPostsMax)
 	docs, err := r.client.Collection(postsCollection).Where("authorId", "==", uid).
-		OrderBy("viewCount", firestore.Desc).Limit(limit).Documents(ctx).GetAll()
+		OrderBy("viewCount", firestore.Desc).Limit(topPostsFetch(limit)).Documents(ctx).GetAll()
 	if status.Code(err) == codes.FailedPrecondition {
 		return nil, ErrTopPostsIndexMissing
 	}
