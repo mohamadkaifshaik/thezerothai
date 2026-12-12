@@ -53,6 +53,10 @@ String _notificationVerb(NotificationType type) => switch (type) {
     'made you a moderator of a community',
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
     'removed you as a moderator of a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
+    'removed you from a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER =>
+    'made you the owner of a community',
   _ => 'interacted with you',
 };
 
@@ -81,6 +85,9 @@ IconData notificationIcon(NotificationType type) => switch (type) {
     Icons.shield_outlined,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
     Icons.remove_moderator_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
+    Icons.person_remove_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER => Icons.swap_horiz,
   _ => Icons.notifications_none,
 };
 
@@ -96,13 +103,15 @@ bool isPlanType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED ||
     type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED;
 
-/// Whether [type] is one of the community types (ban, unban, moderator
-/// added or removed): the row opens the community.
+/// Whether [type] is one of the community types (ban, unban, removal,
+/// moderator added or removed, owner): the row opens the community.
 bool isCommunityType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED ||
-    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED;
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER;
 
 /// Lines of "Name action" a row shows before it ends in an ellipsis.
 const kNotificationTextLines = 3;
@@ -481,5 +490,9 @@ String notificationTypeWire(NotificationType type) => switch (type) {
     kNotificationTypeCommunityModeratorAdded,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
     kNotificationTypeCommunityModeratorRemoved,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
+    kNotificationTypeCommunityRemoved,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER =>
+    kNotificationTypeCommunityOwner,
   _ => '',
 };

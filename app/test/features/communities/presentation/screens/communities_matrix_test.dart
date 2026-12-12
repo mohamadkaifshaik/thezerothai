@@ -571,6 +571,9 @@ void main() {
             await tester.longPress(
               find.widgetWithText(OutlinedButton, 'Make mod'),
             );
+            await tester.pumpAndSettle();
+            expectNoOverflow(tester);
+            await tester.tap(find.text('Ban from Community'));
           } else {
             await tester.tap(find.byTooltip('Moderate @member3'));
             await tester.pumpAndSettle();

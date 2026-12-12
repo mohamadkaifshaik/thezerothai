@@ -81,6 +81,7 @@ const (
 	ActionEdit          = "EDIT"
 	ActionModeratorLeft = "MODERATOR_LEFT"
 	ActionOwnerHandover = "OWNER_HANDOVER"
+	ActionRemoveMember  = "REMOVE_MEMBER"
 )
 
 // Rule is one community rule: title 1-60 code points on one line, text 0-300 (the bio rules).

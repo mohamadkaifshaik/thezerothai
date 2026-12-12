@@ -69,6 +69,8 @@ func (r *FirestoreRepo) stageModlogged(b store.Batch, uid, cid string, ms Member
 				doc.Joined = []string{cid}
 			case "banned":
 				doc.Banned = []string{cid}
+			case "owned":
+				doc.Owned = []string{cid}
 			}
 		}
 		b.Create(r.membershipsRef(uid), doc)
@@ -244,7 +246,7 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 			return ErrArchived
 		}
 		targetRole := c.RoleOf(p.Target)
-		if !ownerOnly { // BAN, UNBAN: the target is a plain member or a non-member
+		if !ownerOnly { // BAN, UNBAN, REMOVE_MEMBER: the target is a plain member or a non-member
 			switch {
 			case targetRole == RoleOwner && actor == RoleOwner:
 				return ErrBadTarget
@@ -253,8 +255,8 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 			case targetRole == RoleModerator:
 				return ErrModeratorTarget
 			}
-		} else if targetRole == RoleOwner {
-			return ErrBadTarget
+		} else if targetRole == RoleOwner || (p.Action == RoleActionTransferOwnership && targetRole != RoleModerator) {
+			return ErrBadTarget // ownership goes to a moderator only
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		unchanged := func(st MemberState) error {
@@ -278,9 +280,10 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 				return err
 			}
 			switch {
-			case p.Action == RoleActionBan && st == MemberBanned, p.Action == RoleActionUnban && st != MemberBanned:
+			case p.Action == RoleActionBan && st == MemberBanned, p.Action == RoleActionUnban && st != MemberBanned,
+				p.Action == RoleActionRemoveMember && st != MemberJoined:
 				return unchanged(st)
-			case p.Action == RoleActionMakeModerator && st != MemberJoined:
+			case (p.Action == RoleActionMakeModerator || p.Action == RoleActionTransferOwnership) && st != MemberJoined:
 				return ErrBadTarget
 			case p.Action == RoleActionMakeModerator && len(c.ModeratorIDs) >= p.MaxModerators:
 				return ErrModeratorCap
@@ -296,7 +299,7 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 		}
 		now := r.now().UTC()
 		next := c
-		var cups, tups []firestore.Update
+		var cups, tups, aups []firestore.Update
 		action := ActionBan
 		var after MemberState // every case below sets it; default returns
 		switch p.Action {
@@ -328,13 +331,32 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 			cups = append(cups, firestore.Update{Path: "moderatorIds", Value: firestore.ArrayRemove(p.Target)})
 			next.ModeratorIDs = slices.DeleteFunc(slices.Clone(c.ModeratorIDs), func(m string) bool { return m == p.Target })
 			after = MemberJoined
+		case RoleActionRemoveMember:
+			action = ActionRemoveMember
+			b.Delete(r.memberRef(p.ID, p.Target), firestore.Exists)
+			cups = append(cups, memberCountDelta(-1))
+			next.MemberCount--
+			tups = append(tups, firestore.Update{Path: "joined", Value: firestore.ArrayRemove(p.ID)})
+			after = MemberNone
+		case RoleActionTransferOwnership:
+			// The target leaves moderator_ids and the former owner joins them as the newest, so the count is unchanged
+			// (no cap check). One whole-array write: Firestore cannot remove and union one field in one Update.
+			action = ActionOwnerHandover
+			mods := slices.DeleteFunc(slices.Clone(c.ModeratorIDs), func(m string) bool { return m == p.Target })
+			mods = append(mods, p.UID)
+			cups = append(cups, firestore.Update{Path: "ownerId", Value: p.Target}, firestore.Update{Path: "moderatorIds", Value: mods})
+			next.OwnerID, next.ModeratorIDs = p.Target, mods
+			// I-M: the community moves from the former owner's owned to the new owner's.
+			tups = append(tups, firestore.Update{Path: "owned", Value: firestore.ArrayUnion(p.ID)})
+			aups = append(aups, firestore.Update{Path: "owned", Value: firestore.ArrayRemove(p.ID)})
+			after = MemberJoined
 		default:
 			return ErrBadTarget
 		}
 		log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, Target: p.Target}, p.ModlogMax)
 		b.Update(r.ref(p.ID), append(cups, logUpdates(&next, now, log, seq)...))
 		r.stageModlogged(b, p.Target, p.ID, tms, texists, now, tups...)
-		r.stageModlogged(b, p.UID, p.ID, ams, aexists, now)
+		r.stageModlogged(b, p.UID, p.ID, ams, aexists, now, aups...)
 		r.putIdem(b, p.UID, p.IdemKey, rpcSetMemberRole, p.RequestHash, p.ID)
 		if err := b.Err(); err != nil {
 			return err

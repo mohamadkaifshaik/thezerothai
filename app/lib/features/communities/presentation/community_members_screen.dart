@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../core/widgets/shell/shell_side_column.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -143,10 +145,12 @@ class _ModerationLogLink extends StatelessWidget {
 /// an inline Moderation log on phones. Wider layouts have Members / Moderators /
 /// Banned tabs (F24; the MODERATORS and BANNED pages are moderator-only,
 /// each loaded when first shown) and a "more" menu per row from
-/// [communityMemberActions]: Ban and Unban, and for the owner Make and Remove
-/// moderator, each after a confirm. Ban and Unban remove the row at once and
-/// put it back if the call fails; a role change waits for the answer and shows
-/// the role the server returned. The other loaded pages are refreshed after.
+/// [communityMemberActions]: Remove, Ban and Unban, and for the owner Make and
+/// Remove moderator and Make owner, each after a confirm. Remove, Ban and Unban
+/// take the row out at once and put it back if the call fails; a role change
+/// waits for the answer and shows the role the server returned. The other
+/// loaded pages are refreshed after. Make owner also reloads the viewer's own
+/// role (they are a moderator from then on).
 ///
 /// **Search (F36).** With `communities` and `community_member_search` on, a
 /// "Search members" field (above the tabs) searches the active tab by handle prefix ([CommunityMemberSearchCubit]):
@@ -387,6 +391,23 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
         pb.MemberRoleAction.MEMBER_ROLE_ACTION_REMOVE_MODERATOR,
         '@$handle is no longer a moderator.',
       ),
+      CommunityMemberAction.remove => (
+        'Remove @$handle?',
+        "They leave this Community but aren't banned: they can join again. "
+            'Their earlier posts stay.',
+        'Remove',
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_REMOVE_MEMBER,
+        'Removed @$handle.',
+      ),
+      CommunityMemberAction.makeOwner => (
+        'Make @$handle the owner?',
+        'They get full control of this Community, including editing it and '
+            'choosing moderators. You become a moderator and can leave. Only '
+            'the new owner can undo this.',
+        'Make owner',
+        pb.MemberRoleAction.MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP,
+        '@$handle is now the owner.',
+      ),
     };
     if (!await _confirm(title: title, body: body, action: button) ||
         _moderation.state.isBusy(userId)) {
@@ -394,7 +415,8 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     }
     final leavesList =
         action == CommunityMemberAction.ban ||
-        action == CommunityMemberAction.unban;
+        action == CommunityMemberAction.unban ||
+        action == CommunityMemberAction.remove;
     final removedRow = leavesList ? list?.removeUser(userId) : null;
     final removedResult = leavesList && list == null
         ? _search.removeUser(userId)
@@ -432,6 +454,12 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
       if (_phone) _joined.insertFirst(item);
     }
     if (_phone && leavesList && _search.state.active) _search.retry();
+    if (action == CommunityMemberAction.makeOwner) {
+      // The viewer is a moderator now: their menus shrink at once, then the
+      // server's answer confirms it.
+      setState(() => _viewerRole = CommunityRole.moderator);
+      unawaited(_loadViewerRole());
+    }
     _say(done);
   }
 

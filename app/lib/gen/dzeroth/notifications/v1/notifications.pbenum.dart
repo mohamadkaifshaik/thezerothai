@@ -110,6 +110,17 @@ class NotificationType extends $pb.ProtobufEnum {
               ? ''
               : 'NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED');
 
+  /// actor (the owner or a moderator) removed you from a community (community_id) without a ban; you may join again.
+  /// One row per removal.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_REMOVED =
+      NotificationType._(
+          18, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_REMOVED');
+
+  /// actor (the former owner) made you the owner of a community (community_id). One row per transfer.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_OWNER =
+      NotificationType._(
+          19, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_OWNER');
+
   static const $core.List<NotificationType> values = <NotificationType>[
     NOTIFICATION_TYPE_UNSPECIFIED,
     NOTIFICATION_TYPE_FOLLOW,
@@ -129,10 +140,12 @@ class NotificationType extends $pb.ProtobufEnum {
     NOTIFICATION_TYPE_COMMUNITY_UNBANNED,
     NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED,
     NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED,
+    NOTIFICATION_TYPE_COMMUNITY_REMOVED,
+    NOTIFICATION_TYPE_COMMUNITY_OWNER,
   ];
 
   static final $core.List<NotificationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 17);
+      $pb.ProtobufEnum.$_initByValueList(values, 19);
   static NotificationType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

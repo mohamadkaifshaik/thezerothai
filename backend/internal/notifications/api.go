@@ -92,13 +92,16 @@ const (
 	TypeBeaconUpdated   Type = "beacon_updated"
 	// TypeCommunityBanned and TypeCommunityUnbanned go to the member a moderator (or the owner) banned or unbanned;
 	// TypeCommunityModeratorAdded and TypeCommunityModeratorRemoved to the member the owner appointed or removed as a
-	// moderator. Each names a community (Event.CommunityID), never a post, writes one row per change and pushes; the
+	// moderator; TypeCommunityRemoved to the member a moderator removed without a ban; TypeCommunityOwner to the moderator
+	// the owner handed the community to. Each names a community (Event.CommunityID), never a post, writes one row per change and pushes; the
 	// recipient needs only `notifications` on. No preference group governs them (a change to your own standing in a
 	// community is always worth knowing).
 	TypeCommunityBanned           Type = "community_banned"
 	TypeCommunityUnbanned         Type = "community_unbanned"
 	TypeCommunityModeratorAdded   Type = "community_moderator_added"
 	TypeCommunityModeratorRemoved Type = "community_moderator_removed"
+	TypeCommunityRemoved          Type = "community_removed"
+	TypeCommunityOwner            Type = "community_owner"
 )
 
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName). notifications cannot import messaging,
@@ -113,6 +116,7 @@ var allTypes = []Type{
 	TypeMessage, TypeMessageSync, TypeMessageRead, TypeGroupMessage, TypeGroupSync,
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
+	TypeCommunityRemoved, TypeCommunityOwner,
 }
 
 // Valid reports whether t is a known type.
@@ -126,7 +130,8 @@ func (t Type) directSocial() bool {
 	switch t {
 	case TypeReply, TypeMention, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
 		TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
-		TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved:
+		TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
+		TypeCommunityRemoved, TypeCommunityOwner:
 		return true
 	}
 	return false
@@ -198,7 +203,7 @@ func (t Type) needsBeacon() bool {
 // needsCommunity reports whether events of type t must name a community (and never a post).
 func (t Type) needsCommunity() bool {
 	return t == TypeCommunityBanned || t == TypeCommunityUnbanned || t == TypeCommunityModeratorAdded ||
-		t == TypeCommunityModeratorRemoved
+		t == TypeCommunityModeratorRemoved || t == TypeCommunityRemoved || t == TypeCommunityOwner
 }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.

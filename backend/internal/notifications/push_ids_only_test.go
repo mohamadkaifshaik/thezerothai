@@ -48,7 +48,7 @@ func TestPush_CarriesIdsOnlyForEveryType(t *testing.T) {
 	}
 	// A community push names the community instead of a post: the same four-key shape with communityId, and never
 	// the community's name.
-	for _, ty := range []Type{TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved} {
+	for _, ty := range communityTypes {
 		msg := buildMessage("token", Push{Type: ty, NotificationID: "n1", CommunityID: communityA, ActorID: "a1"})
 		if _, has := msg.Data["postId"]; len(msg.Data) != 4 || has || msg.Data["communityId"] != communityA {
 			t.Errorf("%s: data keys = %v, want type, notificationId, communityId, actorId", ty, msg.Data)

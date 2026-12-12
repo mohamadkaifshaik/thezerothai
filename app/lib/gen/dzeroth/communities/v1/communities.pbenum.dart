@@ -249,16 +249,28 @@ class MemberRoleAction extends $pb.ProtobufEnum {
       MemberRoleAction._(
           4, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_REMOVE_MODERATOR');
 
+  /// Owner or moderator; a JOINED plain member leaves without a ban and may join again.
+  static const MemberRoleAction MEMBER_ROLE_ACTION_REMOVE_MEMBER =
+      MemberRoleAction._(
+          5, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_REMOVE_MEMBER');
+
+  /// Owner only; a moderator becomes the owner and the former owner becomes a moderator.
+  static const MemberRoleAction MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP =
+      MemberRoleAction._(
+          6, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP');
+
   static const $core.List<MemberRoleAction> values = <MemberRoleAction>[
     MEMBER_ROLE_ACTION_UNSPECIFIED,
     MEMBER_ROLE_ACTION_BAN,
     MEMBER_ROLE_ACTION_UNBAN,
     MEMBER_ROLE_ACTION_MAKE_MODERATOR,
     MEMBER_ROLE_ACTION_REMOVE_MODERATOR,
+    MEMBER_ROLE_ACTION_REMOVE_MEMBER,
+    MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP,
   ];
 
   static final $core.List<MemberRoleAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static MemberRoleAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -314,11 +326,16 @@ class ModerationLogAction extends $pb.ProtobufEnum {
       ModerationLogAction._(
           8, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_MODERATOR_LEFT');
 
-  /// Ownership moved to target after the owner deleted the account (actor_deleted), or the community was archived on
-  /// the owner's request with no new owner (target unset, target_deleted false).
+  /// Ownership moved to target: the owner (actor) transferred it, or the owner deleted the account (actor_deleted); or
+  /// the community was archived on the owner's request with no new owner (target unset, target_deleted false).
   static const ModerationLogAction MODERATION_LOG_ACTION_OWNER_HANDOVER =
       ModerationLogAction._(
           9, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_OWNER_HANDOVER');
+
+  /// target was removed from the community without a ban (they may join again).
+  static const ModerationLogAction MODERATION_LOG_ACTION_REMOVE_MEMBER =
+      ModerationLogAction._(
+          10, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_REMOVE_MEMBER');
 
   static const $core.List<ModerationLogAction> values = <ModerationLogAction>[
     MODERATION_LOG_ACTION_UNSPECIFIED,
@@ -331,10 +348,11 @@ class ModerationLogAction extends $pb.ProtobufEnum {
     MODERATION_LOG_ACTION_EDIT,
     MODERATION_LOG_ACTION_MODERATOR_LEFT,
     MODERATION_LOG_ACTION_OWNER_HANDOVER,
+    MODERATION_LOG_ACTION_REMOVE_MEMBER,
   ];
 
   static final $core.List<ModerationLogAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static ModerationLogAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -46,7 +46,8 @@
 //   (SetMemberRole); read the BANNED member page and the moderation log. A moderator never acts on the owner or on
 //   another moderator: not on their membership and not on their posts or replies (F16).
 // - Owner only: appoint and remove moderators (at most COMMUNITY_MAX_MODERATORS, 10), edit the name, description and
-//   rules (whether or not the owner is in COMMUNITY_CREATORS). The owner cannot leave (no transfer at Stage 0).
+//   rules (whether or not the owner is in COMMUNITY_CREATORS), and hand the community to a moderator
+//   (SetMemberRole TRANSFER_OWNERSHIP). The owner cannot leave while they own it: transfer first.
 // - Nobody in a community deletes posts, acts outside the community, sees reports, or suspends or archives it: those are
 //   platform (opsctl) levers. A hide never takes a post down: the post stays on the author's profile, in Home and in
 //   search, with its thread and counters. A ban never hides earlier posts.
@@ -106,7 +107,7 @@
 //     answers it: the owner may edit whether or not they are in the list (an owner by hand-over usually is not).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
-//   - "owner": the owner leaves (the owner cannot leave);
+//   - "owner": the owner leaves (the owner cannot leave; transfer ownership to a moderator first);
 //   - "moderator": the owner bans a moderator (remove the role first);
 //   - "community_archived": a write to an ARCHIVED community (Status above).
 //   Nothing is written.
@@ -507,6 +508,10 @@ const (
 	MemberRoleAction_MEMBER_ROLE_ACTION_MAKE_MODERATOR MemberRoleAction = 3
 	// Owner only; the moderator stays a member.
 	MemberRoleAction_MEMBER_ROLE_ACTION_REMOVE_MODERATOR MemberRoleAction = 4
+	// Owner or moderator; a JOINED plain member leaves without a ban and may join again.
+	MemberRoleAction_MEMBER_ROLE_ACTION_REMOVE_MEMBER MemberRoleAction = 5
+	// Owner only; a moderator becomes the owner and the former owner becomes a moderator.
+	MemberRoleAction_MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP MemberRoleAction = 6
 )
 
 // Enum value maps for MemberRoleAction.
@@ -517,13 +522,17 @@ var (
 		2: "MEMBER_ROLE_ACTION_UNBAN",
 		3: "MEMBER_ROLE_ACTION_MAKE_MODERATOR",
 		4: "MEMBER_ROLE_ACTION_REMOVE_MODERATOR",
+		5: "MEMBER_ROLE_ACTION_REMOVE_MEMBER",
+		6: "MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP",
 	}
 	MemberRoleAction_value = map[string]int32{
-		"MEMBER_ROLE_ACTION_UNSPECIFIED":      0,
-		"MEMBER_ROLE_ACTION_BAN":              1,
-		"MEMBER_ROLE_ACTION_UNBAN":            2,
-		"MEMBER_ROLE_ACTION_MAKE_MODERATOR":   3,
-		"MEMBER_ROLE_ACTION_REMOVE_MODERATOR": 4,
+		"MEMBER_ROLE_ACTION_UNSPECIFIED":        0,
+		"MEMBER_ROLE_ACTION_BAN":                1,
+		"MEMBER_ROLE_ACTION_UNBAN":              2,
+		"MEMBER_ROLE_ACTION_MAKE_MODERATOR":     3,
+		"MEMBER_ROLE_ACTION_REMOVE_MODERATOR":   4,
+		"MEMBER_ROLE_ACTION_REMOVE_MEMBER":      5,
+		"MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP": 6,
 	}
 )
 
@@ -578,24 +587,27 @@ const (
 	ModerationLogAction_MODERATION_LOG_ACTION_EDIT ModerationLogAction = 7
 	// The actor, a moderator, left the community.
 	ModerationLogAction_MODERATION_LOG_ACTION_MODERATOR_LEFT ModerationLogAction = 8
-	// Ownership moved to target after the owner deleted the account (actor_deleted), or the community was archived on
-	// the owner's request with no new owner (target unset, target_deleted false).
+	// Ownership moved to target: the owner (actor) transferred it, or the owner deleted the account (actor_deleted); or
+	// the community was archived on the owner's request with no new owner (target unset, target_deleted false).
 	ModerationLogAction_MODERATION_LOG_ACTION_OWNER_HANDOVER ModerationLogAction = 9
+	// target was removed from the community without a ban (they may join again).
+	ModerationLogAction_MODERATION_LOG_ACTION_REMOVE_MEMBER ModerationLogAction = 10
 )
 
 // Enum value maps for ModerationLogAction.
 var (
 	ModerationLogAction_name = map[int32]string{
-		0: "MODERATION_LOG_ACTION_UNSPECIFIED",
-		1: "MODERATION_LOG_ACTION_HIDE",
-		2: "MODERATION_LOG_ACTION_RESTORE",
-		3: "MODERATION_LOG_ACTION_BAN",
-		4: "MODERATION_LOG_ACTION_UNBAN",
-		5: "MODERATION_LOG_ACTION_MAKE_MODERATOR",
-		6: "MODERATION_LOG_ACTION_REMOVE_MODERATOR",
-		7: "MODERATION_LOG_ACTION_EDIT",
-		8: "MODERATION_LOG_ACTION_MODERATOR_LEFT",
-		9: "MODERATION_LOG_ACTION_OWNER_HANDOVER",
+		0:  "MODERATION_LOG_ACTION_UNSPECIFIED",
+		1:  "MODERATION_LOG_ACTION_HIDE",
+		2:  "MODERATION_LOG_ACTION_RESTORE",
+		3:  "MODERATION_LOG_ACTION_BAN",
+		4:  "MODERATION_LOG_ACTION_UNBAN",
+		5:  "MODERATION_LOG_ACTION_MAKE_MODERATOR",
+		6:  "MODERATION_LOG_ACTION_REMOVE_MODERATOR",
+		7:  "MODERATION_LOG_ACTION_EDIT",
+		8:  "MODERATION_LOG_ACTION_MODERATOR_LEFT",
+		9:  "MODERATION_LOG_ACTION_OWNER_HANDOVER",
+		10: "MODERATION_LOG_ACTION_REMOVE_MEMBER",
 	}
 	ModerationLogAction_value = map[string]int32{
 		"MODERATION_LOG_ACTION_UNSPECIFIED":      0,
@@ -608,6 +620,7 @@ var (
 		"MODERATION_LOG_ACTION_EDIT":             7,
 		"MODERATION_LOG_ACTION_MODERATOR_LEFT":   8,
 		"MODERATION_LOG_ACTION_OWNER_HANDOVER":   9,
+		"MODERATION_LOG_ACTION_REMOVE_MEMBER":    10,
 	}
 )
 
@@ -2690,13 +2703,15 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"#COMMUNITY_MEMBER_FILTER_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCOMMUNITY_MEMBER_FILTER_JOINED\x10\x01\x12\"\n" +
 	"\x1eCOMMUNITY_MEMBER_FILTER_BANNED\x10\x02\x12&\n" +
-	"\"COMMUNITY_MEMBER_FILTER_MODERATORS\x10\x03*\xc0\x01\n" +
+	"\"COMMUNITY_MEMBER_FILTER_MODERATORS\x10\x03*\x91\x02\n" +
 	"\x10MemberRoleAction\x12\"\n" +
 	"\x1eMEMBER_ROLE_ACTION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MEMBER_ROLE_ACTION_BAN\x10\x01\x12\x1c\n" +
 	"\x18MEMBER_ROLE_ACTION_UNBAN\x10\x02\x12%\n" +
 	"!MEMBER_ROLE_ACTION_MAKE_MODERATOR\x10\x03\x12'\n" +
-	"#MEMBER_ROLE_ACTION_REMOVE_MODERATOR\x10\x04*\x89\x03\n" +
+	"#MEMBER_ROLE_ACTION_REMOVE_MODERATOR\x10\x04\x12$\n" +
+	" MEMBER_ROLE_ACTION_REMOVE_MEMBER\x10\x05\x12)\n" +
+	"%MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP\x10\x06*\xb2\x03\n" +
 	"\x13ModerationLogAction\x12%\n" +
 	"!MODERATION_LOG_ACTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aMODERATION_LOG_ACTION_HIDE\x10\x01\x12!\n" +
@@ -2707,7 +2722,9 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"&MODERATION_LOG_ACTION_REMOVE_MODERATOR\x10\x06\x12\x1e\n" +
 	"\x1aMODERATION_LOG_ACTION_EDIT\x10\a\x12(\n" +
 	"$MODERATION_LOG_ACTION_MODERATOR_LEFT\x10\b\x12(\n" +
-	"$MODERATION_LOG_ACTION_OWNER_HANDOVER\x10\t2\xc4\f\n" +
+	"$MODERATION_LOG_ACTION_OWNER_HANDOVER\x10\t\x12'\n" +
+	"#MODERATION_LOG_ACTION_REMOVE_MEMBER\x10\n" +
+	"2\xc4\f\n" +
 	"\x10CommunityService\x12r\n" +
 	"\x0fCreateCommunity\x12..dzeroth.communities.v1.CreateCommunityRequest\x1a/.dzeroth.communities.v1.CreateCommunityResponse\x12r\n" +
 	"\x0fUpdateCommunity\x12..dzeroth.communities.v1.UpdateCommunityRequest\x1a/.dzeroth.communities.v1.UpdateCommunityResponse\x12n\n" +

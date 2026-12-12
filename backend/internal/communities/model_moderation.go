@@ -45,13 +45,17 @@ type PostActionInput struct {
 // RoleAction is what SetMemberRole does to its target.
 type RoleAction int
 
-// The four actions of communities.proto MemberRoleAction (UNSPECIFIED is a VALIDATION error before it gets here).
+// The six actions of communities.proto MemberRoleAction (UNSPECIFIED is a VALIDATION error before it gets here).
 const (
 	RoleActionNone RoleAction = iota
 	RoleActionBan
 	RoleActionUnban
 	RoleActionMakeModerator
 	RoleActionRemoveModerator
+	// RoleActionRemoveMember takes a JOINED plain member out without a ban (they may join again).
+	RoleActionRemoveMember
+	// RoleActionTransferOwnership makes a moderator the owner; the former owner becomes a moderator.
+	RoleActionTransferOwnership
 )
 
 func (a RoleAction) String() string {
@@ -64,6 +68,10 @@ func (a RoleAction) String() string {
 		return "make_moderator"
 	case RoleActionRemoveModerator:
 		return "remove_moderator"
+	case RoleActionRemoveMember:
+		return "remove_member"
+	case RoleActionTransferOwnership:
+		return "transfer_ownership"
 	}
 	return "none"
 }
@@ -153,7 +161,7 @@ type ModeratePostResult struct {
 
 // ownerOnly reports whether only the owner may take the action (MAKE_MODERATOR, REMOVE_MODERATOR); BAN and UNBAN are open to moderators.
 func (a RoleAction) ownerOnly() bool {
-	return a == RoleActionMakeModerator || a == RoleActionRemoveModerator
+	return a == RoleActionMakeModerator || a == RoleActionRemoveModerator || a == RoleActionTransferOwnership
 }
 
 // authorizeRole is the caller's right to take action a in c, decided from c alone (never from the target): ErrNotOwner when the
