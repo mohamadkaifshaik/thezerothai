@@ -71,7 +71,7 @@ func TestFirestoreRevisionPublicationAndLifecycle(t *testing.T) {
 	if err != nil || loaded.PendingKey != pending.PendingKey {
 		t.Fatalf("recovery roundtrip: %v", err)
 	}
-	rows, err := fresh.list(ctx, uid, false, 20, "")
+	rows, err := fresh.list(ctx, uid, false, 20, nil)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("draft query: %d %v", len(rows), err)
 	}
@@ -361,5 +361,54 @@ func TestFirestoreDraftCap(t *testing.T) {
 	}
 	if counted != maxDraftsPerAuthor+1 {
 		t.Fatalf("counted %d drafts, want the read bounded at %d", counted, maxDraftsPerAuthor+1)
+	}
+}
+
+// TestFirestoreListNewestFirst: the library query orders by updatedAt then id, both descending, and a cursor continues
+// after the last row (ties included) on the emulator.
+func TestFirestoreListNewestFirst(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires Firestore emulator")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	client, err := firestore.NewClient(ctx, "demo-articles-integration", option.WithoutAuthentication())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	prefix := fmt.Sprintf("list-order-%d", time.Now().UnixNano())
+	uid := prefix + "-owner"
+	repo := &firestoreRepo{client}
+	base := time.Now().UTC().Truncate(time.Microsecond)
+	// a is the newest; c and d share a timestamp (d sorts first by id).
+	stamps := map[string]time.Duration{"a": 4, "b": 1, "c": 2, "d": 2}
+	for suffix, offset := range stamps {
+		id := prefix + "-" + suffix
+		t.Cleanup(func() { _, _ = client.Collection("articles").Doc(id).Delete(context.Background()) })
+		if _, err = client.Collection("articles").Doc(id).Set(ctx, &record{AuthorID: uid, Revision: 1, Body: testBody, UpdatedAt: base.Add(offset * time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	var after *listCursor
+	for page := 0; page < 4; page++ {
+		rows, err := repo.list(ctx, uid, false, 3, after)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			got = append(got, strings.TrimPrefix(r.ID, prefix+"-"))
+		}
+		if len(rows) < 3 {
+			break
+		}
+		after, _, err = decodeListCursor(encodeListCursor(rows[len(rows)-1]))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if strings.Join(got, "") != "adcb" {
+		t.Fatalf("order = %v, want a d c b", got)
 	}
 }
