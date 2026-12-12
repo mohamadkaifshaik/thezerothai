@@ -10,20 +10,29 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
-// ListCommunities is gated by FEATURE_COMMUNITIES. The directory is one response of at most 50 ACTIVE communities, most members first;
-// page_size is ignored and a non-empty page_token is VALIDATION "page_token" before any lookup.
+// ListCommunities is gated by FEATURE_COMMUNITIES. One directory page of ACTIVE communities in the order sort names (UNSPECIFIED
+// is TOP); a sort this server does not know is VALIDATION "sort" after the gate, and a tampered, expired, foreign or other-sort
+// page_token is VALIDATION "page_token" before any lookup. page_size is ignored (every page is one query of 50).
 func (s *Server) ListCommunities(ctx context.Context, req *connect.Request[communitiesv1.ListCommunitiesRequest]) (*connect.Response[communitiesv1.ListCommunitiesResponse], error) {
 	ctx, cancel, uid, err := s.entry(ctx, "ListCommunities")
 	if err != nil {
 		return nil, err
 	}
 	defer cancel()
-	views, err := s.svc.ListCommunities(ctx, uid, req.Msg.GetPageToken())
+	in := DirectoryInput{PageToken: req.Msg.GetPageToken()}
+	switch req.Msg.GetSort() {
+	case communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_UNSPECIFIED, communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_TOP:
+	case communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_NEW:
+		in.Sort = SortNew
+	default:
+		return nil, apierr.Validation("sort", "sort is not a known value")
+	}
+	page, err := s.svc.ListCommunities(ctx, uid, in)
 	if err != nil {
 		return nil, err
 	}
-	out := &communitiesv1.ListCommunitiesResponse{Communities: make([]*communitiesv1.Community, len(views))}
-	for i, v := range views {
+	out := &communitiesv1.ListCommunitiesResponse{Communities: make([]*communitiesv1.Community, len(page.Views)), NextPageToken: page.NextPageToken}
+	for i, v := range page.Views {
 		out.Communities[i] = toProtoCommunity(v)
 	}
 	return connect.NewResponse(out), nil

@@ -29,6 +29,8 @@ type fakeService struct {
 	my          []string
 	list        MyCommunities
 	dirViews    []View
+	dirNext     string
+	dirIn       []DirectoryInput
 	dirCalls    int
 	members     MembersPage
 	membersIn   []MembersInput

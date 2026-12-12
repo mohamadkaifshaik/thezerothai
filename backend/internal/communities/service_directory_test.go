@@ -62,7 +62,7 @@ func TestListCommunities_FiltersAndRoles(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.uid, func(t *testing.T) {
-			got, err := f.svc.ListCommunities(context.Background(), tc.uid, "")
+			got, err := listTop(f.svc, tc.uid)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,7 +84,7 @@ func TestListCommunities_WarmEntryAndTTL(t *testing.T) {
 	f.repo.lst.rank = []Community{dirCommunity("0000000000000000601", 5, StatusActive)}
 	f.repo.mships = map[string]Memberships{}
 	for _, uid := range []string{"u1", "u2"} {
-		if _, err := f.svc.ListCommunities(context.Background(), uid, ""); err != nil {
+		if _, err := listTop(f.svc, uid); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -93,23 +93,154 @@ func TestListCommunities_WarmEntryAndTTL(t *testing.T) {
 	}
 	// the same viewer again is fully warm: neither the directory nor the memberships doc is fetched again
 	mships := f.repo.mshipsGet
-	_, _ = f.svc.ListCommunities(context.Background(), "u1", "")
+	_, _ = listTop(f.svc, "u1")
 	if f.repo.lst.dirCalls != 1 || f.repo.mshipsGet != mships {
 		t.Errorf("a warm repeat fetched again: refills %d, memberships fetches +%d", f.repo.lst.dirCalls, f.repo.mshipsGet-mships)
 	}
 	f.svc.now = func() time.Time { return testNow.Add(DirectoryTTL + time.Second) }
-	_, _ = f.svc.ListCommunities(context.Background(), "u1", "")
+	_, _ = listTop(f.svc, "u1")
 	if f.repo.lst.dirCalls != 2 {
 		t.Errorf("refills after the TTL = %d, want 2", f.repo.lst.dirCalls)
 	}
 }
 
-func TestListCommunities_PageTokenIsValidation(t *testing.T) {
+// listTop is the first TOP page's rows.
+func listTop(svc *service, uid string) ([]View, error) {
+	p, err := svc.ListCommunities(context.Background(), uid, DirectoryInput{})
+	return p.Views, err
+}
+
+func TestListCommunities_BadPageTokenIsValidation(t *testing.T) {
 	f := newListFixture()
-	_, err := f.svc.ListCommunities(context.Background(), "u1", "x")
-	wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "page_token"})
+	for _, tok := range []string{"x", cursor.Encode(testCursorKey, "communities|directory|u2|top", cursor.Cursor{CreatedAt: testNow, DocID: "v1:5:0:0000000000000000601"})} {
+		_, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{PageToken: tok})
+		wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "page_token"})
+	}
 	if f.repo.lst.dirCalls != 0 || f.repo.mshipsGet != 0 {
 		t.Errorf("refills = %d, memberships fetches = %d, want 0 before validating", f.repo.lst.dirCalls, f.repo.mshipsGet)
+	}
+}
+
+// rankOf is n ACTIVE communities, ids descending from base, memberCount descending, every tenth one SUSPENDED.
+func rankOf(n int, base int) []Community {
+	out := make([]Community, n)
+	for i := range n {
+		st := StatusActive
+		if i%10 == 9 {
+			st = StatusSuspended
+		}
+		out[i] = dirCommunity(fmt.Sprintf("%019d", base-i), int64(1000-i), st)
+		out[i].CreatedAt = testNow.Add(-time.Duration(i) * time.Hour)
+	}
+	return out
+}
+
+func TestListCommunities_PagesBothSorts(t *testing.T) {
+	for _, sort := range []DirectorySort{SortTop, SortNew} {
+		t.Run(sort.String(), func(t *testing.T) {
+			f := newListFixture()
+			rows := rankOf(DirectoryMax+12, 5000)
+			if sort == SortNew {
+				f.repo.lst.newest = rows
+			} else {
+				f.repo.lst.rank = rows
+			}
+			f.repo.mships = map[string]Memberships{}
+			var seen []string
+			tok := ""
+			for page := 0; ; page++ {
+				got, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Sort: sort, PageToken: tok})
+				if err != nil {
+					t.Fatal(err)
+				}
+				for _, v := range got.Views {
+					seen = append(seen, v.Community.ID)
+				}
+				if tok = got.NextPageToken; tok == "" {
+					break
+				}
+				if page > 3 {
+					t.Fatal("paging did not end")
+				}
+			}
+			want := 0
+			for i, c := range rows {
+				if c.Status != StatusActive {
+					continue
+				}
+				if want >= len(seen) || seen[want] != c.ID {
+					t.Fatalf("row %d: seen %v, want %s next", i, seen, c.ID)
+				}
+				want++
+			}
+			if want != len(seen) {
+				t.Errorf("seen %d rows, want %d ACTIVE", len(seen), want)
+			}
+			if f.repo.lst.dirCalls != 2 {
+				t.Errorf("queries = %d, want 2 (one full page, one short)", f.repo.lst.dirCalls)
+			}
+			last := rows[DirectoryMax-1]
+			a := f.repo.lst.dirAfter
+			if sort == SortNew {
+				a = f.repo.lst.newAfter
+			}
+			if len(a) != 2 || a[1] == nil || a[1].CommunityID != last.ID || a[1].MemberCount != last.MemberCount || !a[1].CreatedAt.Equal(last.CreatedAt) {
+				t.Errorf("anchors = %v, want the 50th row's count, time and id", a)
+			}
+		})
+	}
+}
+
+func TestListCommunities_TokenIsSealedToTheSort(t *testing.T) {
+	f := newListFixture()
+	f.repo.lst.rank = rankOf(DirectoryMax, 5000)
+	f.repo.mships = map[string]Memberships{}
+	first, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{})
+	if err != nil || first.NextPageToken == "" {
+		t.Fatalf("first page token %q, %v", first.NextPageToken, err)
+	}
+	calls := f.repo.lst.dirCalls
+	_, err = f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Sort: SortNew, PageToken: first.NextPageToken})
+	wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "page_token"})
+	_, err = f.svc.ListCommunities(context.Background(), "u2", DirectoryInput{PageToken: first.NextPageToken})
+	wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "page_token"})
+	if f.repo.lst.dirCalls != calls {
+		t.Errorf("a refused token queried the directory")
+	}
+}
+
+func TestListCommunities_ShortListHasNoToken(t *testing.T) {
+	f := newListFixture()
+	f.repo.lst.newest = rankOf(DirectoryMax-1, 5000)
+	f.repo.mships = map[string]Memberships{}
+	got, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Sort: SortNew})
+	if err != nil || got.NextPageToken != "" || len(got.Views) == 0 {
+		t.Errorf("token %q, %d rows, %v; want no token on a short list", got.NextPageToken, len(got.Views), err)
+	}
+}
+
+func TestListCommunities_EachSortHasItsOwnWarmEntry(t *testing.T) {
+	f := newListFixture()
+	f.repo.lst.rank = []Community{dirCommunity("0000000000000000601", 5, StatusActive)}
+	f.repo.lst.newest = []Community{dirCommunity("0000000000000000602", 1, StatusActive)}
+	f.repo.mships = map[string]Memberships{}
+	for range 2 {
+		for _, sort := range []DirectorySort{SortTop, SortNew} {
+			got, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Sort: sort})
+			if err != nil || len(got.Views) != 1 {
+				t.Fatalf("%v: %d rows, %v", sort, len(got.Views), err)
+			}
+			want := "0000000000000000601"
+			if sort == SortNew {
+				want = "0000000000000000602"
+			}
+			if got.Views[0].Community.ID != want {
+				t.Errorf("%v: row %s, want %s", sort, got.Views[0].Community.ID, want)
+			}
+		}
+	}
+	if f.repo.lst.dirCalls != 2 {
+		t.Errorf("queries = %d, want one refill per sort", f.repo.lst.dirCalls)
 	}
 }
 
@@ -121,7 +252,7 @@ func TestListCommunities_JoinForgetsTheCachedMemberships(t *testing.T) {
 	f.seed(dirCommunity(cid, 5, StatusActive))
 	f.dir.profiles["u1"] = profile("u1", identity.AccountStatusActive)
 	f.repo.joinRes = JoinResult{Outcome: Written, State: MemberJoined}
-	got, _ := f.svc.ListCommunities(context.Background(), "u1", "")
+	got, _ := listTop(f.svc, "u1")
 	if got[0].Role != RoleNone {
 		t.Fatalf("role before the join = %v", got[0].Role)
 	}
@@ -131,7 +262,7 @@ func TestListCommunities_JoinForgetsTheCachedMemberships(t *testing.T) {
 	f.repo.mu.Lock()
 	f.repo.mships["u1"] = Memberships{Joined: []string{cid}}
 	f.repo.mu.Unlock()
-	got, _ = f.svc.ListCommunities(context.Background(), "u1", "")
+	got, _ = listTop(f.svc, "u1")
 	if got[0].Role != RoleMember {
 		t.Errorf("role after the join = %v, want MEMBER at once on this instance", got[0].Role)
 	}
@@ -142,7 +273,7 @@ func TestListCommunities_RefillIsSingleFlightAndErrorsAreNotCached(t *testing.T)
 	f.repo.lst.rank = []Community{dirCommunity("0000000000000000601", 5, StatusActive)}
 	f.repo.mships = map[string]Memberships{}
 	f.repo.lst.dirErr = errors.New("boom")
-	if _, err := f.svc.ListCommunities(context.Background(), "u1", ""); err == nil {
+	if _, err := listTop(f.svc, "u1"); err == nil {
 		t.Fatal("want the repository error")
 	}
 	f.repo.mu.Lock()
@@ -153,7 +284,7 @@ func TestListCommunities_RefillIsSingleFlightAndErrorsAreNotCached(t *testing.T)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := f.svc.ListCommunities(context.Background(), fmt.Sprintf("u%d", i), ""); err != nil {
+			if _, err := listTop(f.svc, fmt.Sprintf("u%d", i)); err != nil {
 				t.Error(err)
 			}
 		}()

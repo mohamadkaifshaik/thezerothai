@@ -307,6 +307,35 @@ class CommunityTopicPill extends StatelessWidget {
   );
 }
 
+/// One choice pill of the communities pages (the topic pills' look): filled
+/// when [selected], a 48 dp hit area.
+class CommunityChoicePill extends StatelessWidget {
+  const CommunityChoicePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final String? semanticLabel;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _Pill(
+    label: label,
+    semanticLabel: semanticLabel,
+    selected: selected,
+    filled: selected,
+    onTap: onTap,
+    padding: 14,
+    weight: FontWeight.w600,
+    topHitPadding: 4,
+  );
+}
+
 class ExploreCommunityRow extends StatelessWidget {
   const ExploreCommunityRow({
     super.key,

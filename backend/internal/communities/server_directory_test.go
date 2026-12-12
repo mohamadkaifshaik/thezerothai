@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	communitiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -14,16 +15,42 @@ import (
 func TestServer_ListCommunities(t *testing.T) {
 	a, b := sampleView(), sampleView()
 	b.Community.ID, b.Role = otherCID, RoleMember
-	svc := &fakeService{dirViews: []View{a, b}}
+	svc := &fakeService{dirViews: []View{a, b}, dirNext: "next"}
 	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
-	resp, err := s.ListCommunities(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListCommunitiesRequest{PageSize: 3}))
+	resp, err := s.ListCommunities(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListCommunitiesRequest{PageSize: 3, PageToken: "t0"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	m := resp.Msg
 	if len(m.GetCommunities()) != 2 || m.GetCommunities()[1].GetCommunityId() != otherCID ||
-		m.GetCommunities()[1].GetViewerRole() != communitiesv1.CommunityRole_COMMUNITY_ROLE_MEMBER || m.GetNextPageToken() != "" || svc.gotUser != "u1" {
+		m.GetCommunities()[1].GetViewerRole() != communitiesv1.CommunityRole_COMMUNITY_ROLE_MEMBER || m.GetNextPageToken() != "next" || svc.gotUser != "u1" {
 		t.Errorf("response = %v by %q", m, svc.gotUser)
+	}
+	if in := svc.dirIn[0]; in.Sort != SortTop || in.PageToken != "t0" {
+		t.Errorf("service got %+v", in)
+	}
+}
+
+func TestServer_ListCommunities_Sort(t *testing.T) {
+	svc := &fakeService{}
+	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
+	for sort, want := range map[communitiesv1.CommunityDirectorySort]DirectorySort{
+		communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_UNSPECIFIED: SortTop,
+		communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_TOP:         SortTop,
+		communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_NEW:         SortNew,
+	} {
+		if _, err := s.ListCommunities(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListCommunitiesRequest{Sort: sort})); err != nil {
+			t.Fatal(err)
+		}
+		if got := svc.dirIn[len(svc.dirIn)-1].Sort; got != want {
+			t.Errorf("%v => %v, want %v", sort, got, want)
+		}
+	}
+	calls := svc.dirCalls
+	_, err := s.ListCommunities(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListCommunitiesRequest{Sort: 99}))
+	wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "sort"})
+	if svc.dirCalls != calls {
+		t.Error("an unknown sort reached the service")
 	}
 }
 

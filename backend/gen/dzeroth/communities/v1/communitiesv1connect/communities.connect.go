@@ -226,13 +226,19 @@ type CommunityServiceClient interface {
 	// Cached: the community doc 60 s per instance (CACHE_COMMUNITIES_ENTRIES), the member doc 60 s
 	// (CACHE_COMMUNITY_MEMBERS_ENTRIES), profiles through identity.Directory.
 	GetCommunity(context.Context, *connect.Request[v1.GetCommunityRequest]) (*connect.Response[v1.GetCommunityResponse], error)
-	// The directory (F10): the ACTIVE communities with the most members, at most 50, by member_count descending (ties
-	// by id descending). Query `communities ORDER BY memberCount DESC, __name__ DESC LIMIT 50` on the automatic index;
-	// non-ACTIVE rows are dropped in memory, so the list may hold fewer than 50. No categories, no search. No block
-	// filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
-	// Not paged at Stage 0: every row comes back in one response, whatever page_size is, and next_page_token is "". A
-	// non-empty page_token => VALIDATION "page_token", before any lookup.
-	// Cached: one shared directory entry per instance, 5 min; the caller's memberships 60 s.
+	// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+	// No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
+	//   - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
+	//     __name__ DESC LIMIT 50` on the automatic index.
+	//   - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
+	//     __name__ DESC LIMIT 50` on the automatic index.
+	//
+	// Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
+	// ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
+	// to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
+	// any lookup. A sort value this server does not know => VALIDATION "sort".
+	// Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
+	// caller's memberships 60 s.
 	ListCommunities(context.Context, *connect.Request[v1.ListCommunitiesRequest]) (*connect.Response[v1.ListCommunitiesResponse], error)
 	// The caller's communities: every community the caller is a JOINED member of (owned and moderated ones included),
 	// most recently joined first, read from communityMemberships/{caller} and the community docs (cache-first). ARCHIVED
@@ -558,13 +564,19 @@ type CommunityServiceHandler interface {
 	// Cached: the community doc 60 s per instance (CACHE_COMMUNITIES_ENTRIES), the member doc 60 s
 	// (CACHE_COMMUNITY_MEMBERS_ENTRIES), profiles through identity.Directory.
 	GetCommunity(context.Context, *connect.Request[v1.GetCommunityRequest]) (*connect.Response[v1.GetCommunityResponse], error)
-	// The directory (F10): the ACTIVE communities with the most members, at most 50, by member_count descending (ties
-	// by id descending). Query `communities ORDER BY memberCount DESC, __name__ DESC LIMIT 50` on the automatic index;
-	// non-ACTIVE rows are dropped in memory, so the list may hold fewer than 50. No categories, no search. No block
-	// filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
-	// Not paged at Stage 0: every row comes back in one response, whatever page_size is, and next_page_token is "". A
-	// non-empty page_token => VALIDATION "page_token", before any lookup.
-	// Cached: one shared directory entry per instance, 5 min; the caller's memberships 60 s.
+	// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+	// No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
+	//   - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
+	//     __name__ DESC LIMIT 50` on the automatic index.
+	//   - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
+	//     __name__ DESC LIMIT 50` on the automatic index.
+	//
+	// Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
+	// ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
+	// to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
+	// any lookup. A sort value this server does not know => VALIDATION "sort".
+	// Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
+	// caller's memberships 60 s.
 	ListCommunities(context.Context, *connect.Request[v1.ListCommunitiesRequest]) (*connect.Response[v1.ListCommunitiesResponse], error)
 	// The caller's communities: every community the caller is a JOINED member of (owned and moderated ones included),
 	// most recently joined first, read from communityMemberships/{caller} and the community docs (cache-first). ARCHIVED

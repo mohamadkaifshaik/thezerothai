@@ -1058,10 +1058,12 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   factory ListCommunitiesRequest({
     $core.int? pageSize,
     $core.String? pageToken,
+    CommunityDirectorySort? sort,
   }) {
     final result = ListCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (sort != null) result.sort = sort;
     return result;
   }
 
@@ -1081,6 +1083,8 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListCommunitiesRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'pageSize')
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..aE<CommunityDirectorySort>(3, _omitFieldNames ? '' : 'sort',
+        enumValues: CommunityDirectorySort.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1107,7 +1111,7 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
           ListCommunitiesRequest.$_createMessage);
   static ListCommunitiesRequest? _defaultInstance;
 
-  /// Ignored at Stage 0 (the directory is one response of at most 50).
+  /// Ignored: every directory page is one query of 50.
   @$pb.TagNumber(1)
   $core.int get pageSize => $_getIZ(0);
   @$pb.TagNumber(1)
@@ -1117,7 +1121,7 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearPageSize() => $_clearField(1);
 
-  /// Must be "" at Stage 0.
+  /// "" for the first page, else the previous response's next_page_token for the same sort.
   @$pb.TagNumber(2)
   $core.String get pageToken => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -1126,6 +1130,16 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearPageToken() => $_clearField(2);
+
+  /// UNSPECIFIED is TOP.
+  @$pb.TagNumber(3)
+  CommunityDirectorySort get sort => $_getN(2);
+  @$pb.TagNumber(3)
+  set sort(CommunityDirectorySort value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSort() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSort() => $_clearField(3);
 }
 
 class ListCommunitiesResponse extends $pb.GeneratedMessage {
@@ -1185,7 +1199,7 @@ class ListCommunitiesResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   $pb.PbList<Community> get communities => $_getList(0);
 
-  /// Always "" at Stage 0.
+  /// "" on the last page.
   @$pb.TagNumber(2)
   $core.String get nextPageToken => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -2606,13 +2620,18 @@ class CommunityServiceApi {
       _client.invoke<GetCommunityResponse>(ctx, 'CommunityService',
           'GetCommunity', request, GetCommunityResponse());
 
-  /// The directory (F10): the ACTIVE communities with the most members, at most 50, by member_count descending (ties
-  /// by id descending). Query `communities ORDER BY memberCount DESC, __name__ DESC LIMIT 50` on the automatic index;
-  /// non-ACTIVE rows are dropped in memory, so the list may hold fewer than 50. No categories, no search. No block
-  /// filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
-  /// Not paged at Stage 0: every row comes back in one response, whatever page_size is, and next_page_token is "". A
-  /// non-empty page_token => VALIDATION "page_token", before any lookup.
-  /// Cached: one shared directory entry per instance, 5 min; the caller's memberships 60 s.
+  /// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+  /// No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
+  /// - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
+  ///   __name__ DESC LIMIT 50` on the automatic index.
+  /// - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
+  ///   __name__ DESC LIMIT 50` on the automatic index.
+  /// Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
+  /// ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
+  /// to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
+  /// any lookup. A sort value this server does not know => VALIDATION "sort".
+  /// Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
+  /// caller's memberships 60 s.
   $async.Future<ListCommunitiesResponse> listCommunities(
           $pb.ClientContext? ctx, ListCommunitiesRequest request) =>
       _client.invoke<ListCommunitiesResponse>(ctx, 'CommunityService',
