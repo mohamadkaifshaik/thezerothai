@@ -133,7 +133,12 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
   /// Joins the community. Returns the failure (rolled back) or null.
   Future<AppException?> join() async {
     final before = state.community;
-    if (before == null || state.joinBusy || before.role.isMember) return null;
+    if (before == null ||
+        state.joinBusy ||
+        before.role.isMember ||
+        before.role == CommunityRole.requested) {
+      return null;
+    }
     final key = _joinKey ??= _uuid.v4();
     emit(
       state.copyWith(
@@ -172,13 +177,15 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     }
   }
 
-  /// Leaves the community (a member who is not the owner). Returns the
-  /// failure (rolled back) or null.
+  /// Leaves the community (a member who is not the owner), or withdraws a
+  /// pending request to join a private one. Returns the failure (rolled
+  /// back) or null.
   Future<AppException?> leave() async {
     final before = state.community;
+    final requested = before?.role == CommunityRole.requested;
     if (before == null ||
         state.joinBusy ||
-        !before.role.isMember ||
+        !(before.role.isMember || requested) ||
         before.role.isOwner) {
       return null;
     }

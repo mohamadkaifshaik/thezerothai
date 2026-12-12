@@ -35,6 +35,14 @@ String communitiesErrorMessage(AppException error) {
           '($kMaxCommunityModerators). Remove one first.',
     LimitReachedException(quota: kCommunityPinsLimit) =>
       'A Community can pin up to $kMaxCommunityPins posts. Unpin one first.',
+    LimitReachedException(quota: kCommunityPendingRequestsLimit) =>
+      'This community has too many requests waiting. Try again later.',
+    LimitReachedException(quota: kCommunityJoinRequestsLimit) =>
+      'You can have up to $kMaxCommunityJoinRequests requests waiting. '
+          'Withdraw one to ask again.',
+    LimitReachedException(quota: kCommunityJoinDeclinedLimit) =>
+      "Your last request wasn't approved. You can ask again a week after it "
+          'was declined.',
     LimitReachedException() => "You've reached the limit for this action.",
     QuotaExceededException() =>
       "You've hit today's limit for this action. It resets tomorrow.",

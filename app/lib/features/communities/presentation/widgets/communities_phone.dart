@@ -359,6 +359,14 @@ class ExploreCommunityRow extends StatelessWidget {
     final theme = Theme.of(context);
     final (label, hint) = switch (joinState) {
       CommunityJoinState.join => ('Join', 'Join ${community.name}'),
+      CommunityJoinState.request => (
+        'Request',
+        'Request to join ${community.name}',
+      ),
+      CommunityJoinState.requested => (
+        'Requested',
+        'Requested to join ${community.name}',
+      ),
       CommunityJoinState.joined => ('Joined', 'Joined ${community.name}'),
       CommunityJoinState.banned => ('Banned', kCommunityBannedText),
     };
@@ -374,8 +382,14 @@ class ExploreCommunityRow extends StatelessWidget {
         : _Pill(
             label: label,
             semanticLabel: hint,
-            filled: joinState == CommunityJoinState.join,
-            onTap: joinState == CommunityJoinState.join ? onJoin : null,
+            filled:
+                joinState == CommunityJoinState.join ||
+                joinState == CommunityJoinState.request,
+            onTap:
+                joinState == CommunityJoinState.join ||
+                    joinState == CommunityJoinState.request
+                ? onJoin
+                : null,
             padding: 16,
             weight: FontWeight.w700,
             topHitPadding: 6,

@@ -203,13 +203,16 @@ class CommunitiesRepository {
   bool get enabled => _gate.enabled;
 
   /// Creates a community owned by the caller (FORBIDDEN `not_creator` outside
-  /// the creators list; LIMIT_REACHED `communities_owned`).
+  /// the creators list; LIMIT_REACHED `communities_owned`). [private] makes it
+  /// a private community (FEATURE_DISABLED `private_communities` while the
+  /// server has them off).
   Future<pb.CreateCommunityResponse> createCommunity({
     required String idempotencyKey,
     required String name,
     String description = '',
     List<pb.CommunityRule> rules = const [],
     pb.CommunityCategory? category,
+    bool private = false,
   }) async {
     final r = await _call(
       () => _apiClient.communities.createCommunity(
@@ -219,6 +222,10 @@ class CommunitiesRepository {
           description: description,
           rules: rules,
           category: category,
+          // Fixed at creation; unset reads as PUBLIC on the server.
+          visibility: private
+              ? pb.CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE
+              : null,
         ),
       ),
     );

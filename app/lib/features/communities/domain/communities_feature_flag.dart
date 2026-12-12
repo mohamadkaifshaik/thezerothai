@@ -30,6 +30,13 @@ const kCommunityModeratorsLimit = 'community_moderators';
 const kCommunityPinsLimit = 'community_pins';
 const kMaxCommunityPins = 3;
 
+/// Join requests of a private community: 200 pending per community, 20 per
+/// person, and a 7-day wait after a decline (with retry_after).
+const kCommunityPendingRequestsLimit = 'community_pending_requests';
+const kCommunityJoinRequestsLimit = 'community_join_requests';
+const kCommunityJoinDeclinedLimit = 'community_join_declined';
+const kMaxCommunityJoinRequests = 20;
+
 /// `metadata["limit"]` of the daily RATE_LIMITED caps (read as
 /// `RateLimitedException.limitName`).
 const kCommunityModActionsDailyLimit = 'community_mod_actions_daily';

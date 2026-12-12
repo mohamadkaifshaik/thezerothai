@@ -57,6 +57,10 @@ String _notificationVerb(NotificationType type) => switch (type) {
     'removed you from a community',
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER =>
     'made you the owner of a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST =>
+    'asked to join a private community you moderate',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
+    'approved your request to join a community',
   _ => 'interacted with you',
 };
 
@@ -88,6 +92,10 @@ IconData notificationIcon(NotificationType type) => switch (type) {
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
     Icons.person_remove_outlined,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER => Icons.swap_horiz,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST =>
+    Icons.how_to_reg_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
+    Icons.groups_outlined,
   _ => Icons.notifications_none,
 };
 
@@ -111,7 +119,9 @@ bool isCommunityType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED ||
-    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER;
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED;
 
 /// Lines of "Name action" a row shows before it ends in an ellipsis.
 const kNotificationTextLines = 3;
@@ -494,5 +504,9 @@ String notificationTypeWire(NotificationType type) => switch (type) {
     kNotificationTypeCommunityRemoved,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER =>
     kNotificationTypeCommunityOwner,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST =>
+    kNotificationTypeCommunityJoinRequest,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
+    kNotificationTypeCommunityJoinApproved,
   _ => '',
 };

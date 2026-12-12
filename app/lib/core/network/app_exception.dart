@@ -382,6 +382,12 @@ enum CommunityForbiddenReason {
     'New accounts can create a community after 7 days.',
   ),
 
+  /// A non-member reads a private community's posts or members.
+  privateCommunity(
+    'private_community',
+    'This community is private. Only members can see its posts and members.',
+  ),
+
   /// A reason this build does not know (a newer server). Safe generic text;
   /// never "restricted".
   unknown('', "You can't do that in this community.");
@@ -434,6 +440,12 @@ enum CommunityStateReason {
   communityArchived(
     'community_archived',
     'This community is archived, so it is read-only.',
+  ),
+
+  /// A post of a private community is reposted, quoted or shared.
+  privateCommunity(
+    'private_community',
+    "Posts in a private community can't be shared outside it.",
   ),
 
   /// A reason this build does not know. Safe generic text; never the
