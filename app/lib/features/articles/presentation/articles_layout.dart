@@ -47,12 +47,14 @@ extension _ArticlesLayout on _ArticlesScreenState {
     void mode() => unawaited(
       _navigate(
         preview
-            ? '/compose/articles/edit/$id/preview'
-            : '/compose/articles/edit/$id',
+            ? '${AppRouter.articleEditPath(id)}/preview'
+            : AppRouter.articleEditPath(id),
       ),
     );
     void focus() => unawaited(
-      _navigate('/compose/articles/edit/$id${widget.focus ? '' : '/focus'}'),
+      _navigate(
+        '${AppRouter.articleEditPath(id)}${widget.focus ? '' : '/focus'}',
+      ),
     );
     final publish = AppPillButton(
       label: 'Publish',

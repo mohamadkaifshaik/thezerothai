@@ -145,8 +145,8 @@ extension _ArticlesLibrary on _ArticlesScreenState {
         return InkWell(
           onTap: () => _navigate(
             record.published
-                ? '/articles/${record.draft.id}'
-                : '/compose/articles/edit/${record.draft.id}',
+                ? AppRouter.articlePath(record.draft.id)
+                : AppRouter.articleEditPath(record.draft.id),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
