@@ -1,0 +1,57 @@
+# Rankings release runbook (dev → prod)
+
+The Regional Rankings feature ships behind `FEATURE_RANKINGS`. It is off in both envs. No prod data exists yet: before
+the upgrade (M1–M7) no Scheduler job called the rollup and prod had no flag at all, so there is nothing to backfill.
+
+## What runs where
+
+| Piece | How it runs | Cost |
+|---|---|---|
+| Scoring | Inline on engagement and post events (likes, reposts, comments, shares, plan check-ins, watch/read signals). Capped per actor→creator pair per day (20 pts), and per organiser (3 scored plans/day). Unlikes and deletes are revoked. | 1 Firestore transaction per scored event. No-op (1 read) when the creator is not opted in. |
+| Daily rollup | It runs on the existing hourly `trends-refresh` Scheduler tick (`withRankingsRollup`), at most once a day from 02:30 IST, and is protected by a 10-minute lease in `rankingsMeta/rollupLock`. | It streams `rankingsDaily` for 30 days, rewrites only boards whose content hash changed, and writes one `rankingsUserRanks/{uid}` per opted-in creator. It uses no new Scheduler job, which keeps us inside the free tier of 3 jobs. |
+| Reads | `GetLeaderboard` reads 1 snapshot + 1 rank doc + the profile. The app caches boards on the device until `next_refresh_at`. | About 3 reads per board open, and 0 on a repeat open the same day. |
+| Alert | `rankings_rollup_missing` (logs metric `rankings_rollup_success`), behind `enable_rankings_rollup_alert` (default false). | About $0.35 per month. Needs cost approval in prod. |
+
+## 1. Dev validation (`dzeroth-dev`)
+
+1. Deploy the indexes and field overrides: `firebase deploy --only firestore:indexes --project dzeroth-dev`. Confirm
+   that `check-field-overrides.sh` passes in CI (78 overrides).
+2. Set `feature_rankings = "allowlist"` and `feature_rankings_allowlist` (at most 6 uids, per the dev ceiling) in the dev
+   tfvars. Then run `terraform plan` (it should show only the env var change) and `apply`.
+3. With 3 or more allowlisted test accounts in the same city:
+   - [ ] Join from Rankings. The consent dialog appears, and the city is the catalogue city (no GPS stored: check
+     `rankingsProfiles/{uid}` holds only area id, city, state and country codes).
+   - [ ] Cross-engage (like, comment, share, plan check-in). `rankingsEvents` gets ledger docs, and the pair cap stops
+     at 20 pts.
+   - [ ] Self-engagement, accounts younger than 7 days and non-opted-in creators score nothing.
+   - [ ] Unlike or delete a post. The points are revoked (`rankingsDaily` total goes down).
+   - [ ] Wait for the 02:30 IST tick (or the next hourly tick after it). Logs show `rankings_rollup_success` with the
+     board counts. A city with fewer than 3 scored creators shows "Not enough creators yet".
+   - [ ] Ties show as `=N`. Movement arrows appear on the second day.
+   - [ ] Change city: the 24 h free correction works, then the 30-day cooldown message shows the date. Leave: the
+     account disappears from boards right away.
+   - [ ] App: kill and reopen offline. The board paints from the cache. Sign out and sign in as another account: no
+     cached board from the first.
+   - [ ] An 11th region change in one day (limit 10) shows the "Try again tomorrow" copy.
+4. Watch for 3 days:
+   - Firestore reads and writes in the billing report stay flat.
+   - There are no `rankings_rollup` error logs.
+   - The rollup run time stays under 20 s (one tick budget).
+
+## 2. Prod rollout (`dzeroth-prod`). Founder go-ahead needed for each step.
+
+1. Merge the M8 PR. Prod Terraform now has `FEATURE_RANKINGS*` (default off), so `plan` shows three new env vars with
+   no behaviour change.
+2. Deploy the indexes to prod: `firebase deploy --only firestore:indexes --project dzeroth-prod`.
+3. Cost approval for the alert. Then set `enable_rankings_rollup_alert = true` in the prod monitoring module call,
+   **in the same apply** that turns the flag on. While the flag is off the rollup never runs, so the alert would open.
+4. Ramp: `allowlist` (staff) → `percent` 10 → 50 → `on`. Prod ceiling: on, percent up to 100. Hold each step for at
+   least 2 rollups.
+
+## Rollback
+
+- **Fast:** set `feature_rankings = "off"` and apply. The RPCs return FeatureDisabled (the app shows a calm "not
+  available" state). Scoring and the rollup stop. No data is lost.
+- **Data:** every collection is `rankings*` and isolated. To reset a board, delete `rankingsSnapshots/*` and
+  `rankingsMeta/rollup`. The next rollup rebuilds them from `rankingsDaily`.
+- **Alert:** set `enable_rankings_rollup_alert = false` together with the flag-off apply.

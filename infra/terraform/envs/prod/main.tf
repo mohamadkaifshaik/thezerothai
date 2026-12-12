@@ -209,6 +209,11 @@ locals {
     { name = "FEATURE_PUBLIC_IDS", value = var.feature_public_ids },
     { name = "FEATURE_PUBLIC_IDS_ALLOWLIST", value = var.feature_public_ids_allowlist },
     { name = "FEATURE_PUBLIC_IDS_PERCENT", value = tostring(var.feature_public_ids_percent) },
+    // Regional rankings (RankingService). Off until the founder ramps it, after the dev checklist in
+    // docs/runbooks/rankings-release.md. The rollup rides the hourly trends-refresh tick, so no new Scheduler job.
+    { name = "FEATURE_RANKINGS", value = var.feature_rankings },
+    { name = "FEATURE_RANKINGS_ALLOWLIST", value = var.feature_rankings_allowlist },
+    { name = "FEATURE_RANKINGS_PERCENT", value = tostring(var.feature_rankings_percent) },
     // Tags that never trend, applied at serve time and by the sweep. Operators hide a tag
     // at once with `opsctl trends hide`; this list is the deploy-time floor. Comma-separated tag bodies, no leading #.
     { name = "TRENDS_MIN_AUTHORS", value = tostring(var.trends_min_authors) },
