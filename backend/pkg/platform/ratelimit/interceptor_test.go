@@ -296,3 +296,35 @@ func TestInterceptor_SharedDailyCap(t *testing.T) {
 	assertResourceExhausted(t, call(t, a, ""))
 	assertResourceExhausted(t, call(t, b, ""))
 }
+
+func TestInterceptor_DailyCapRoute(t *testing.T) {
+	main, alt := ratelimit.NewDailyCap(1), ratelimit.NewDailyCap(2)
+	named := ratelimit.NamedDailyCap{Name: "x_daily", Cap: main, Route: func(req connect.AnyRequest) *ratelimit.NamedDailyCap {
+		if req.Header().Get("X-Alt") != "" {
+			return &ratelimit.NamedDailyCap{Name: "alt_daily", Cap: alt}
+		}
+		return nil
+	}}
+	srv := newServer(t, "uid-1", ratelimit.Config{DailyCaps: map[string]ratelimit.NamedDailyCap{procedure: named}})
+	callAlt := func() error {
+		client := connect.NewClient[commonv1.ErrorDetail, commonv1.ErrorDetail](srv.Client(), srv.URL+procedure)
+		req := connect.NewRequest(&commonv1.ErrorDetail{})
+		req.Header().Set("X-Alt", "1")
+		_, err := client.CallUnary(context.Background(), req)
+		return err
+	}
+	if err := call(t, srv, ""); err != nil {
+		t.Fatalf("main call: %v", err)
+	}
+	assertResourceExhausted(t, call(t, srv, ""))
+	// The routed requests draw on the other cap only: the spent main cap does not refuse them.
+	for i := range 2 {
+		if err := callAlt(); err != nil {
+			t.Fatalf("routed call %d: %v", i+1, err)
+		}
+	}
+	assertResourceExhausted(t, callAlt())
+	if main.Spent("uid-1") != 1 || alt.Spent("uid-1") != 2 {
+		t.Fatalf("spent main=%d alt=%d, want 1 and 2", main.Spent("uid-1"), alt.Spent("uid-1"))
+	}
+}

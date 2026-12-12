@@ -287,6 +287,8 @@ locals {
     # AcceptMessageRequest + DeleteConversation (limit_name messages_mutation_daily). Must match the config.go defaults (500 and 500).
     { name = "MESSAGES_MARK_READ_PER_DAY", value = "500" },
     { name = "MESSAGES_MUTATIONS_PER_DAY", value = "500" },
+    # Encrypted control messages (receipts, edits, unsends, reactions, timers): their own cap, limit_name messages_control_daily.
+    { name = "MESSAGES_CONTROL_PER_DAY", value = "1000" },
     { name = "QUOTA_DM_NEW_CONVERSATIONS_PER_DAY", value = "20" },
     { name = "QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY", value = "5" },
     { name = "MESSAGES_REQUEST_MAX_UNANSWERED", value = "3" },

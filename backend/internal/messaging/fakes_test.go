@@ -413,7 +413,7 @@ func (f *fakeRepo) Send(ctx context.Context, p SendParams) (SendResult, error) {
 	}
 	// Not a participant, or a participant of a conversation whose peer is gone: refused before the graph read.
 	if conv != nil && (!conv.hasParticipant(p.UID) || len(conv.Gone) > 0) {
-		_, derr := decideSend(conv, p.UID, false, p.MaxUnanswered)
+		_, derr := decideSend(conv, p.UID, false, p.MaxUnanswered, p.control())
 		return SendResult{Conv: *conv}, derr
 	}
 	// The transaction's reads, in the real order: the recipient's graph (block, mute, mutual), then for a new
@@ -429,7 +429,7 @@ func (f *fakeRepo) Send(ctx context.Context, p SendParams) (SendResult, error) {
 		return SendResult{}, errDMPolicy
 	}
 	mutual := p.CallerFollowsPeer && theirs.Following[p.UID]
-	dec, derr := decideSend(conv, p.UID, mutual, p.MaxUnanswered)
+	dec, derr := decideSend(conv, p.UID, mutual, p.MaxUnanswered, p.control())
 	if errors.Is(derr, ErrRequestLimit) {
 		return f.replayOrRefuse(p, *conv, derr)
 	}
