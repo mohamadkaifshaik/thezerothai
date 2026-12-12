@@ -1,0 +1,104 @@
+name: Nightly
+
+# Runs once a night on main, and on demand. Nothing here deploys or writes anywhere; a failure only fails the run.
+#
+# creator-studio-journey   the Creator Studio journey (integration_test/creator_studio_journey_test.dart) in Chrome:
+#                          open, 7 and 28 days, pull to refresh, offline refresh, a top post and back, leave.
+# creator-insights-repeat  the creator insights tests 20 times in a row, to catch a flaky test before a pull request
+#                          does: the Flutter unit and widget tests, and the daily stats emulator tests (Go).
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: "3.50.0"
+
+jobs:
+  creator-studio-journey:
+    name: Creator Studio journey (Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: flutter drive (Creator Studio journey)
+        working-directory: app
+        run: |
+          driver="${CHROMEWEBDRIVER:-}/chromedriver"
+          [ -x "$driver" ] || { echo "::error::no chromedriver at $driver (the runner image changed?)"; exit 1; }
+          "$driver" --port=4459 &
+          trap 'kill $!' EXIT
+          flutter drive --driver=test_driver/integration_test.dart \
+            --target=integration_test/creator_studio_journey_test.dart \
+            -d web-server --browser-name=chrome --driver-port=4459 --headless
+
+  creator-insights-repeat:
+    name: Creator insights tests, 20 runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: Flutter creator insights and studio tests, 20 runs
+        working-directory: app
+        run: |
+          flutter pub get
+          for i in $(seq 1 20); do
+            echo "::group::run $i"
+            flutter test test/features/creator_insights test/features/creator_studio ||
+              { echo "::error::run $i of 20 failed"; exit 1; }
+            echo "::endgroup::"
+          done
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.12"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21" # firebase-tools 15 requires Java >= 21
+
+      - name: Cache Firebase emulator binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-v15-${{ hashFiles('firebase.json') }}
+          restore-keys: |
+            firebase-emulators-${{ runner.os }}-v15-
+
+      - uses: ./.github/actions/setup-firebase
+
+      - name: Daily stats and insights emulator tests, 20 runs
+        env:
+          FIREBASE_PROJECT_ID: demo-dzeroth-local
+        run: |
+          bash scripts/with-private-tmp.sh firebase emulators:exec --project demo-dzeroth-local --only firestore \
+            'cd backend && go test -tags=integration -race -count=20 -run "DailyStats|CreatorInsights|ReadDailyStats" ./internal/identity/'
