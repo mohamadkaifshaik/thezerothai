@@ -26,6 +26,7 @@ import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/buttons/app_round_action.dart';
 import '../../communities/data/communities_repository.dart';
+import '../../location/data/location_repository.dart';
 import '../data/beacons_repository.dart';
 import '../domain/beacon_labels.dart';
 import '../domain/beacons_feature_flag.dart';
@@ -34,6 +35,7 @@ import 'bloc/beacons_cubit.dart';
 import 'bloc/beacons_state.dart';
 import 'bloc/plans_session.dart';
 import 'plans_list_detail.dart';
+import 'widgets/shared/refresh_on_resume.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
 import 'widgets/shared/plans_activity_filter.dart';
@@ -174,6 +176,7 @@ class _PlansRouteState extends State<_PlansRoute> {
         (_own = PlansSession(
           repository: context.read<BeaconsRepository>(),
           communities: context.read<CommunitiesRepository?>(),
+          location: context.read<LocationRepository?>(),
         ));
   }
 
@@ -272,7 +275,12 @@ class PlansList extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RefreshOnResume(
+    onRefresh: () => unawaited(session.list.refresh()),
+    child: Builder(builder: _content),
+  );
+
+  Widget _content(BuildContext context) {
     final phone =
         !split && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final pills =
@@ -388,6 +396,19 @@ class PlansList extends StatelessWidget {
                               ),
                             ),
                           ),
+                          // Location on, no saved area (audit P1-2): the
+                          // way to plans near you, over the Public list.
+                          if (state.areaPrompt && state.selected.isPublic)
+                            col(
+                              SliverToBoxAdapter(
+                                child: AppNoticeBanner(
+                                  message: kPlansAreaPrompt,
+                                  actionLabel: kPlansChooseArea,
+                                  onAction: () =>
+                                      unawaited(_chooseArea(context, cubit)),
+                                ),
+                              ),
+                            ),
                           if (headline != null)
                             col(SliverToBoxAdapter(child: headline)),
                           // F29: after the headline, before the cards (the
@@ -541,6 +562,17 @@ class PlansList extends StatelessWidget {
         ];
     }
   }
+}
+
+/// The Plans list's prompt when location is on but no area is saved.
+const kPlansAreaPrompt = 'Choose an area to see plans near you.';
+const kPlansChooseArea = 'Choose area';
+
+/// Opens Settings > Location; the list reloads on return (and on the saved
+/// area's change, through the cubit's area stream).
+Future<void> _chooseArea(BuildContext context, BeaconsCubit cubit) async {
+  await context.push(AppRouter.locationSettingsPath);
+  if (!cubit.isClosed) unawaited(cubit.refresh());
 }
 
 /// The community chips (Public, then the communities): one row that scrolls

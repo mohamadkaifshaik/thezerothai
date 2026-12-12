@@ -61,7 +61,7 @@ func (e *rescheduleEnv) docTime(t *testing.T, path, field string) time.Time {
 }
 
 // TestRepo_RescheduleMovesEveryRow (F28): a new start rewrites the beacon's startAt, endAt and expireAt, every
-// participant row's expireAt (every state), and every membership row's startAt and endAt, plus pendingUntil on the live
+// participant row's expireAt (every state), and every membership row's startAt, endAt and expireAt, plus pendingUntil on the live
 // request only; the accepted list comes back for the notice; a replay writes nothing more.
 func TestRepo_RescheduleMovesEveryRow(t *testing.T) {
 	e := newRescheduleEnv(t, "org-r1")
@@ -91,6 +91,9 @@ func TestRepo_RescheduleMovesEveryRow(t *testing.T) {
 		path := "users/" + u + "/beaconMemberships/" + e.b.ID
 		if s, en := e.docTime(t, path, "startAt"), e.docTime(t, path, "endAt"); !s.Equal(newStart) || !en.Equal(end) {
 			t.Errorf("membership %s window = %v..%v, want %v..%v", u, s, en, newStart, end)
+		}
+		if got := e.docTime(t, path, "expireAt"); !got.Equal(expire) {
+			t.Errorf("membership %s expireAt = %v, want the beacon's %v (P1-1)", u, got, expire)
 		}
 	}
 	if got := e.docTime(t, "users/r1/beaconMemberships/"+e.b.ID, "pendingUntil"); !got.Equal(end) {

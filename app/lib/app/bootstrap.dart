@@ -55,6 +55,7 @@ import '../features/engagement/data/engagement_repository.dart';
 import '../features/engagement/data/impressions_repository.dart';
 import '../features/engagement/domain/impression_tracker.dart';
 import '../features/engagement/domain/post_views_feature_flag.dart';
+import '../features/location/data/area_catalog_cache.dart';
 import '../features/location/data/location_repository.dart';
 import '../features/location/domain/location_feature_flag.dart';
 import '../features/engagement/data/likes_repository.dart';
@@ -564,6 +565,7 @@ Future<void> bootstrap() async {
     apiClient: apiClient,
     gate: locationGate,
     epoch: database.sessionEpoch,
+    catalogCache: DatabaseAreaCatalogCache(database),
   );
   // Polls: VotePoll rides the `engagement` gate (read only: its
   // FEATURE_DISABLED memory is the repository's own, so a refused poll vote

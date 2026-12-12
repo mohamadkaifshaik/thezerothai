@@ -471,6 +471,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       : PlansSession(
           repository: widget.beaconsRepository!,
           communities: widget.communitiesRepository,
+          location: widget.locationRepository,
         );
   // The desktop side column's "Happening nearby" count: one Nearby call per
   // 5 minutes, only once a card asks. Null without both repositories (tests).
