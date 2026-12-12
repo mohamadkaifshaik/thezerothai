@@ -175,6 +175,20 @@ void main() {
       expect(find.text(kGroupPlainNote), findsOneWidget);
     });
 
+    testWidgets('e2ee_required without encryption: note and no Create', (
+      tester,
+    ) async {
+      chats.blocksCreate = true;
+      await pumpNew(tester, picked: ['u-ada']);
+      expect(find.text(kGroupCreateNeedsEncryption), findsOneWidget);
+      expect(find.text(kGroupPlainNote), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Trip');
+      await tester.tap(find.text('Add people'));
+      await tester.pumpAndSettle();
+      expect(createButton(tester).onPressed, isNull);
+      expect(chats.calls, isEmpty);
+    });
+
     testWidgets('a refused create shows the error and allows a retry', (
       tester,
     ) async {

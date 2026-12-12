@@ -76,24 +76,42 @@ class GroupThread {
 /// The group chats feature as the screens use it: plaintext groups through
 /// [GroupsRepository], encrypted ones through [GroupCrypto] as well. A new
 /// group is encrypted whenever this device can encrypt ([canEncrypt]).
+///
+/// While [encryptionRequired] answers true (`e2ee_required`, read with the
+/// fail-closed [e2eeRequiredOf]) nothing plaintext leaves this device: no
+/// plaintext group is created, and a plaintext group takes no text, edit or
+/// new member ([GroupCryptoFailure.encryptionRequired]). The server refuses
+/// the same writes; this keeps the text from ever being sent.
 class GroupChats {
   GroupChats({
     required GroupsRepository repository,
     required GroupCrypto? crypto,
     required bool Function() canEncrypt,
+    required bool Function() encryptionRequired,
     required Future<String> Function() newKey,
   }) : _repo = repository,
        _crypto = crypto,
        _canEncrypt = canEncrypt,
+       _encryptionRequired = encryptionRequired,
        _newKey = newKey;
 
   final GroupsRepository _repo;
   final GroupCrypto? _crypto;
   final bool Function() _canEncrypt;
+  final bool Function() _encryptionRequired;
   final Future<String> Function() _newKey;
 
   /// Whether a group created now would be end-to-end encrypted.
   bool get createsEncrypted => _crypto != null && _canEncrypt();
+
+  /// Whether creating a group is refused now: it could only be plaintext
+  /// while encryption is required.
+  bool get createBlocked => !createsEncrypted && _encryptionRequired();
+
+  /// Throws before any plaintext write while encryption is required.
+  void _refusePlaintext(GroupCryptoFailure failure) {
+    if (_encryptionRequired()) throw GroupCryptoException(failure);
+  }
 
   Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
       _repo.listGroups(pageToken: pageToken);
@@ -188,6 +206,7 @@ class GroupChats {
       await _requireCrypto().sendText(group.id, text, replyTo: replyTo);
       return;
     }
+    _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.sendPlain(
       idempotencyKey: await _newKey(),
       groupId: group.id,
@@ -200,6 +219,7 @@ class GroupChats {
       await _requireCrypto().sendEdit(group.id, messageId, text);
       return;
     }
+    _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.editPlain(
       idempotencyKey: await _newKey(),
       groupId: group.id,
@@ -226,6 +246,7 @@ class GroupChats {
     if (crypto != null && _canEncrypt()) {
       return crypto.createGroup(name: name, memberIds: memberIds);
     }
+    _refusePlaintext(GroupCryptoFailure.unavailable);
     return _repo.createGroup(
       pb.CreateGroupRequest(
         idempotencyKey: await _newKey(),
@@ -239,6 +260,7 @@ class GroupChats {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
       return _requireCrypto().addMembers(group.id, userIds);
     }
+    _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     return _repo.addMembers(
       pb.AddGroupMembersRequest(
         idempotencyKey: await _newKey(),

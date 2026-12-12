@@ -276,6 +276,8 @@ func groupMlsErr(err error) (error, bool) {
 		return staleEpoch(groupGen, stale.Epoch, ""), true
 	case errors.Is(err, errMembershipPending):
 		return pendingMembership(), true
+	case errors.Is(err, errRequiredPolicy):
+		return encryptionRequiredByPolicy(""), true
 	case errors.Is(err, errGroupNotEncrypted):
 		return apierr.Validation("mls", "this group is not end-to-end encrypted"), true
 	case errors.Is(err, errGroupEncrypted):

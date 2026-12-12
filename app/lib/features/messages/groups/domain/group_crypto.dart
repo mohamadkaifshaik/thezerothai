@@ -44,6 +44,10 @@ enum GroupCryptoFailure {
   /// A member to add has no device that can receive encrypted messages.
   memberHasNoDevice,
 
+  /// `e2ee_required` applies and the group is not end-to-end encrypted: no
+  /// plaintext text or membership change is sent to it.
+  encryptionRequired,
+
   /// The group's encryption has a device that belongs to no member: nothing
   /// is sent until it is removed.
   untrusted,
