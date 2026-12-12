@@ -241,8 +241,11 @@ func (s *service) send(ctx context.Context, uid string, in sendInput) (*messagin
 		return nil, s.mapErr(ctx, uid, in, errors.New("messaging: caller profile unavailable"))
 	}
 	now := s.d.Now()
-	if rerr := s.newAccountCap(ctx, uid, caller, now); rerr != nil {
-		return nil, rerr
+	// A control message draws on its own daily cap (messages_control_daily, in the interceptor), not the send tiers.
+	if in.enc == nil || !in.enc.ControlMessage {
+		if rerr := s.newAccountCap(ctx, uid, caller, now); rerr != nil {
+			return nil, rerr
+		}
 	}
 
 	// Next, the recipient checks: every refusal is the one CANNOT_MESSAGE. The caller's own Blocked set is read here; the recipient's

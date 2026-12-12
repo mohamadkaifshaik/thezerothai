@@ -174,6 +174,9 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 	if err := s.checkAddable(ctx, uid, members); err != nil {
 		return nil, err
 	}
+	if mls == nil && s.groupEncryptionRequired(uid, members) {
+		return nil, s.groupErr(ctx, uid, gid, errRequiredPolicy)
+	}
 	logger.SetRequestField(ctx, fieldGroupHash, logger.HashConversation(gid))
 	now := s.d.Now()
 	var w *groupMlsWrite
@@ -278,6 +281,9 @@ func (s *service) AddGroupMembers(ctx context.Context, uid string, req *messagin
 	}
 	if err := s.checkAddable(ctx, uid, members); err != nil {
 		return nil, err
+	}
+	if mls == nil && s.groupEncryptionRequired(uid, append(slices.Clone(pre.Members), members...)) {
+		return nil, s.groupErr(ctx, uid, gid, errRequiredPolicy)
 	}
 	now := s.d.Now()
 	var w *groupMlsWrite
@@ -386,6 +392,7 @@ func (s *service) RemoveGroupMember(ctx context.Context, uid string, req *messag
 		}
 		gone := g.Devices[target]
 		delete(g.Devices, target)
+		delete(g.Rejoin, target)
 		promoted := g.removeMember(target)
 		if g.Enc == groupEncMLS {
 			if leaving {
@@ -502,6 +509,9 @@ func (s *service) SendGroupMessage(ctx context.Context, uid string, req *messagi
 		if err := groupSendRule(*g, enc); err != nil {
 			return false, false, err
 		}
+		if enc == nil && s.groupEncryptionRequired(uid, g.Members) {
+			return false, false, errRequiredPolicy
+		}
 		*m = GroupMsgDoc{SenderID: uid, Text: norm, Event: groupEvText, CreatedAt: now, UpdatedAt: now}
 		if enc != nil {
 			m.Ciphertext, m.Commitment, m.MlsGen, m.MlsEpoch, m.Control = enc.Ciphertext, enc.Commitment, enc.Gen, enc.Epoch, enc.ControlMessage
@@ -554,6 +564,9 @@ func (s *service) EditGroupMessage(ctx context.Context, uid string, req *messagi
 		}
 		if g.Enc == groupEncMLS {
 			return false, false, errGroupEncrypted
+		}
+		if s.groupEncryptionRequired(uid, g.Members) {
+			return false, false, errRequiredPolicy
 		}
 		if m.Unsent || now.Sub(m.CreatedAt) > EditWindow {
 			return false, false, errEditWindow
@@ -647,6 +660,10 @@ func (s *service) MarkGroupRead(ctx context.Context, uid string, req *messagingv
 // groupErr maps a group error to the wire: PERMISSION_DENIED for a non-admin, LIMIT_REACHED for a full group or the last
 // admin, LIMIT_REACHED "edit_window", then the shared tail (NOT_FOUND, busy, ...), the group id hashed out of the text.
 func (s *service) groupErr(ctx context.Context, uid, gid string, err error) error {
+	if errors.Is(err, errRequiredPolicy) {
+		logger.SetRequestField(ctx, fieldOutcome, outcomeEncryptionRequired)
+		logger.SetRequestField(ctx, fieldPolicy, policyRequired)
+	}
 	if mapped, ok := groupMlsErr(err); ok {
 		return mapped
 	}
@@ -729,6 +746,23 @@ func groupCommitOrPlain(g *GroupDoc, uid string, mls *groupMLS, needEach []strin
 		return applyGroupCommit(g, uid, mls, needEach)
 	}
 	return nil
+}
+
+// groupEncryptionRequired reports whether FEATURE_E2EE_REQUIRED refuses a plaintext group write by uid among members:
+// effective for the caller or any member, the group form of encryptionRequired (a user in the required cohort never
+// receives a readable message, so a plaintext group with one of them in it takes no new text). Flags in memory: no read.
+// Callers apply it after the membership and add-rule refusals, so only someone allowed to add or message a user can
+// learn that user's cohort, and the answer names nobody.
+func (s *service) groupEncryptionRequired(uid string, members []string) bool {
+	if s.encryptionRequired(uid, uid) {
+		return true
+	}
+	for _, m := range members {
+		if m != uid && s.encryptionRequired(m, m) {
+			return true
+		}
+	}
+	return false
 }
 
 // groupSendRule is the encryption rule of a send: ciphertext into an encrypted group at its pair with no pending

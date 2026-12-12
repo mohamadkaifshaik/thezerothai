@@ -388,6 +388,9 @@ const (
 	// MessagingServiceAckGroupWelcomesProcedure is the fully-qualified name of the MessagingService's
 	// AckGroupWelcomes RPC.
 	MessagingServiceAckGroupWelcomesProcedure = "/dzeroth.messaging.v1.MessagingService/AckGroupWelcomes"
+	// MessagingServiceRejoinGroupProcedure is the fully-qualified name of the MessagingService's
+	// RejoinGroup RPC.
+	MessagingServiceRejoinGroupProcedure = "/dzeroth.messaging.v1.MessagingService/RejoinGroup"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -848,6 +851,13 @@ type MessagingServiceClient interface {
 	ListGroupWelcomes(context.Context, *connect.Request[v1.ListGroupWelcomesRequest]) (*connect.Response[v1.ListGroupWelcomesResponse], error)
 	// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
 	AckGroupWelcomes(context.Context, *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error)
+	// Asks the other members to add one of the caller's devices to an encrypted group again, after it lost its group state
+	// (a gap past commit retention, a removal, a reinstall). The device must be a registered device of the caller. If the
+	// group still lists it, it becomes a pending removal (its stale leaf must go before anyone sends); either way it is
+	// listed in GroupMember.rejoin_device_ids until a commit welcomes it. Already listed is a success that writes nothing.
+	// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
+	// out stay unreadable on it. Rate limit: "messages_mutation_daily".
+	RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -1078,6 +1088,12 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("AckGroupWelcomes")),
 			connect.WithClientOptions(opts...),
 		),
+		rejoinGroup: connect.NewClient[v1.RejoinGroupRequest, v1.RejoinGroupResponse](
+			httpClient,
+			baseURL+MessagingServiceRejoinGroupProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("RejoinGroup")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1117,6 +1133,7 @@ type messagingServiceClient struct {
 	listGroupCommits        *connect.Client[v1.ListGroupCommitsRequest, v1.ListGroupCommitsResponse]
 	listGroupWelcomes       *connect.Client[v1.ListGroupWelcomesRequest, v1.ListGroupWelcomesResponse]
 	ackGroupWelcomes        *connect.Client[v1.AckGroupWelcomesRequest, v1.AckGroupWelcomesResponse]
+	rejoinGroup             *connect.Client[v1.RejoinGroupRequest, v1.RejoinGroupResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -1287,6 +1304,11 @@ func (c *messagingServiceClient) ListGroupWelcomes(ctx context.Context, req *con
 // AckGroupWelcomes calls dzeroth.messaging.v1.MessagingService.AckGroupWelcomes.
 func (c *messagingServiceClient) AckGroupWelcomes(ctx context.Context, req *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error) {
 	return c.ackGroupWelcomes.CallUnary(ctx, req)
+}
+
+// RejoinGroup calls dzeroth.messaging.v1.MessagingService.RejoinGroup.
+func (c *messagingServiceClient) RejoinGroup(ctx context.Context, req *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error) {
+	return c.rejoinGroup.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1748,6 +1770,13 @@ type MessagingServiceHandler interface {
 	ListGroupWelcomes(context.Context, *connect.Request[v1.ListGroupWelcomesRequest]) (*connect.Response[v1.ListGroupWelcomesResponse], error)
 	// Deletes processed group welcomes of one of the caller's devices. Rate limit: the sync bucket.
 	AckGroupWelcomes(context.Context, *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error)
+	// Asks the other members to add one of the caller's devices to an encrypted group again, after it lost its group state
+	// (a gap past commit retention, a removal, a reinstall). The device must be a registered device of the caller. If the
+	// group still lists it, it becomes a pending removal (its stale leaf must go before anyone sends); either way it is
+	// listed in GroupMember.rejoin_device_ids until a commit welcomes it. Already listed is a success that writes nothing.
+	// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
+	// out stay unreadable on it. Rate limit: "messages_mutation_daily".
+	RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1974,6 +2003,12 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("AckGroupWelcomes")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceRejoinGroupHandler := connect.NewUnaryHandler(
+		MessagingServiceRejoinGroupProcedure,
+		svc.RejoinGroup,
+		connect.WithSchema(messagingServiceMethods.ByName("RejoinGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -2044,6 +2079,8 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceListGroupWelcomesHandler.ServeHTTP(w, r)
 		case MessagingServiceAckGroupWelcomesProcedure:
 			messagingServiceAckGroupWelcomesHandler.ServeHTTP(w, r)
+		case MessagingServiceRejoinGroupProcedure:
+			messagingServiceRejoinGroupHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2187,4 +2224,8 @@ func (UnimplementedMessagingServiceHandler) ListGroupWelcomes(context.Context, *
 
 func (UnimplementedMessagingServiceHandler) AckGroupWelcomes(context.Context, *connect.Request[v1.AckGroupWelcomesRequest]) (*connect.Response[v1.AckGroupWelcomesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.AckGroupWelcomes is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.RejoinGroup is not implemented"))
 }

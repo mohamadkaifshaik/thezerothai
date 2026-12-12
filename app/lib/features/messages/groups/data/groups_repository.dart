@@ -172,6 +172,10 @@ class GroupsRepository implements GroupApi {
   @override
   Future<void> ackWelcomes(pb.AckGroupWelcomesRequest request) =>
       _call(() => _api.messaging.ackGroupWelcomes(request));
+
+  @override
+  Future<pb.Group> rejoin(pb.RejoinGroupRequest request) =>
+      _call(() async => (await _api.messaging.rejoinGroup(request)).group);
 }
 
 /// [GroupKeyClaims] over [KeysRepository].

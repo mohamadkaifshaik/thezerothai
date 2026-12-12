@@ -41,7 +41,7 @@ extension _PhoneArticleActions on _ArticlesScreenState {
             label: MaterialLocalizations.of(context).backButtonTooltip,
             symbol: _ArticleSymbol.back,
             color: ink,
-            onPressed: _saving || _busy ? null : () => unawaited(_back()),
+            onPressed: () => unawaited(_back()),
           ),
         ),
       ),
@@ -63,7 +63,7 @@ extension _PhoneArticleActions on _ArticlesScreenState {
               tooltip: widget.focus ? 'Exit focus mode' : 'Focus mode',
               color: ink,
               iconSize: 22,
-              onPressed: () => context.go(
+              onPressed: () => context.replace(
                 '${AppRouter.articlePath(record.draft.id)}'
                 '${widget.focus ? '' : '/focus'}',
               ),

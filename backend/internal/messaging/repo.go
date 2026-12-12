@@ -271,6 +271,9 @@ type SendParams struct {
 	RecipientInTx func(ctx context.Context, tx *firestore.Transaction) (identity.Profile, error)
 }
 
+// control reports whether this send is an encrypted control message (delete, receipt, timer, edit, reaction).
+func (p SendParams) control() bool { return p.Enc != nil && p.Enc.ControlMessage }
+
 // SendResult is the outcome of Send.
 type SendResult struct {
 	// Replay: the message already existed with the same request digest; nothing was written.

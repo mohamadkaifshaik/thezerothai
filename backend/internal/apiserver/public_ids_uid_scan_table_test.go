@@ -677,6 +677,11 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.AckGroupWelcomesRequest{IdempotencyKey: uidScanKey("grpack"), DeviceId: uidScanKeyDevice, Ids: []string{"0123456789abcdef0123456789abcdef"}}
 			}},
+		messagingv1connect.MessagingServiceRejoinGroupProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "the seeded group is plaintext, so a rejoin is refused (or the device refused before registration); the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.RejoinGroupRequest{IdempotencyKey: uidScanKey("grprejoin"), GroupId: w.Group, DeviceId: uidScanKeyDevice}
+			}},
 		messagingv1connect.MessagingServiceMarkGroupReadProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &messagingv1.MarkGroupReadRequest{GroupId: w.Group}
 		}},

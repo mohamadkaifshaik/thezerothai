@@ -783,7 +783,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// The KeyService (keys_wiring.go), built after messaging: it asks the messaging send rules.
 	if err := registerKeys(routes, cfg, log, keysDeps{
 		keysRepo: keysRepo, messagingSvc: messagingSvc, identitySvc: identitySvc, featureFlags: featureFlags, sharedCaps: sharedCaps,
-		isNewActor: isNewActor, notifRepo: notifRepo, floors: floors, keyDevices: keyDevices,
+		isNewActor: isNewActor, groupDevices: messagingRepo, notifRepo: notifRepo, floors: floors, keyDevices: keyDevices,
 	}); err != nil {
 		return nil, nil, err
 	}

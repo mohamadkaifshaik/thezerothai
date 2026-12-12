@@ -210,6 +210,31 @@ func (s *service) resolveGroupWelcome(ctx context.Context, uid string, m *groupM
 // member, and (needEach) every member in needEach welcomed on at least one device. It records the sender device and the
 // welcomed devices per member, drops the removed devices from the record and from the pending removals, and moves the
 // group to epoch + 1.
+// commitRemovalsAllowed is who may take which device out of the tree with a CommitGroup (audit P0, PR 1.3). Before it,
+// any member could evict any other member's devices with a bare commit. An admin may remove any device (as an admin may
+// remove any member). Any other member may remove only:
+//   - a device the group queues for removal (PendingDevices: a leaver's, an erased account's, a revoked key device's);
+//   - one of their own devices;
+//   - a device no member lists (a leaf the server has no owner for, which every client refuses to send to).
+//
+// Removing a device another member still lists is an admin's call. Membership changes keep their own RPCs and rules.
+func commitRemovalsAllowed(g *GroupDoc, uid string, removed []string) bool {
+	if len(removed) == 0 || g.isAdmin(uid) {
+		return true
+	}
+	for _, d := range removed {
+		if slices.Contains(g.PendingDevices, d) || slices.Contains(g.Devices[uid], d) {
+			continue
+		}
+		for owner, devs := range g.Devices {
+			if owner != uid && slices.Contains(devs, d) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 func applyGroupCommit(g *GroupDoc, uid string, m *groupMLS, needEach []string) error {
 	if g.Enc != groupEncMLS {
 		return errGroupNotEncrypted
@@ -246,6 +271,7 @@ func applyGroupCommit(g *GroupDoc, uid string, m *groupMLS, needEach []string) e
 	addDevice(uid, m.SenderDevice)
 	for _, t := range m.Targets {
 		addDevice(t.Owner, t.DeviceID)
+		g.clearRejoin(t.Owner, t.DeviceID)
 	}
 	g.PendingDevices = slices.DeleteFunc(slices.Clone(g.PendingDevices), func(d string) bool { return slices.Contains(m.Removed, d) })
 	g.MlsEpoch++
@@ -276,6 +302,8 @@ func groupMlsErr(err error) (error, bool) {
 		return staleEpoch(groupGen, stale.Epoch, ""), true
 	case errors.Is(err, errMembershipPending):
 		return pendingMembership(), true
+	case errors.Is(err, errRequiredPolicy):
+		return encryptionRequiredByPolicy(""), true
 	case errors.Is(err, errGroupNotEncrypted):
 		return apierr.Validation("mls", "this group is not end-to-end encrypted"), true
 	case errors.Is(err, errGroupEncrypted):

@@ -19,6 +19,9 @@ import 'package:dzeroth/features/settings/presentation/message_settings_messages
 import 'package:dzeroth/features/settings/presentation/message_settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/message_privacy_rows.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart'
+    show kNewGroupTitle;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
@@ -241,6 +244,35 @@ void main() {
       );
       expect([for (final p in pills) p.label], ['Everyone']);
       expect([for (final p in pills) p.selected], [false]);
+    });
+  });
+
+  group('New group lives in Message settings', () {
+    testWidgets('groups on: the New group row, 48dp or taller, and no '
+        '"not available"', (tester) async {
+      await pump(
+        tester,
+        const MessageSettingsScreen(),
+        authState: _signedIn('uid-a'),
+        onboardingState: ready({kFeatureMessaging, kFeatureGroups}),
+        store: OwnPrivacyStore(),
+      );
+      final row = find.byKey(const ValueKey('message-settings-new-group'));
+      expect(row, findsOneWidget);
+      expect(find.text(kNewGroupTitle), findsOneWidget);
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+      expect(find.text(kMessageSettingsUnavailableTitle), findsNothing);
+    });
+
+    testWidgets('groups off: no New group row', (tester) async {
+      await pump(
+        tester,
+        const MessageSettingsScreen(),
+        authState: _signedIn('uid-a'),
+        onboardingState: ready({kFeatureMessaging}),
+        store: OwnPrivacyStore(),
+      );
+      expect(find.text(kNewGroupTitle), findsNothing);
     });
   });
 
