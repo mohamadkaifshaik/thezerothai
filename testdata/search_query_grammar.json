@@ -403,6 +403,294 @@
    "posts": {
     "result": "invalid"
    }
+  },
+  {
+   "query": "#İstanbul",
+   "note": "Turkish dotted capital I folds to plain i, as stored tags do",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "istanbul"
+   }
+  },
+  {
+   "query": "#ıstanbul",
+   "note": "Turkish dotless i is its own letter",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "ıstanbul"
+   }
+  },
+  {
+   "query": "#ΟΔΟΣ",
+   "note": "Greek capital sigma folds to medial sigma, also at the end",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "οδοσ"
+   }
+  },
+  {
+   "query": "#οδος",
+   "note": "Greek final sigma stays final sigma",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "οδος"
+   }
+  },
+  {
+   "query": "Σα",
+   "note": "Greek word: no handle, a tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "σα"
+   }
+  },
+  {
+   "query": "#ＧＯ",
+   "note": "fullwidth letters are NFC, not NFKC: the tag stays fullwidth",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "ｇｏ"
+   }
+  },
+  {
+   "query": "＃go",
+   "note": "fullwidth number sign is not a sigil",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#go🎉",
+   "note": "emoji after a tag is not part of it",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#🎉",
+   "note": "emoji alone is not a tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#👩‍💻",
+   "note": "emoji ZWJ sequence is not a tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#می‌خواهم",
+   "note": "Persian tag with ZWNJ inside",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "می‌خواهم"
+   }
+  },
+  {
+   "query": "#ab‍",
+   "note": "trailing ZWJ stays in the tag body",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "ab‍"
+   }
+  },
+  {
+   "query": "#‍ab",
+   "note": "ZWJ first is not a tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#مرحبا",
+   "note": "Arabic tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "مرحبا"
+   }
+  },
+  {
+   "query": "#שלום",
+   "note": "Hebrew tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "שלום"
+   }
+  },
+  {
+   "query": " ab ",
+   "note": "no-break spaces at both ends are trimmed",
+   "people": {
+    "result": "prefix",
+    "prefix": "ab"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "ab"
+   }
+  },
+  {
+   "query": "a b",
+   "note": "no-break space inside: two words",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "ab　",
+   "note": "ideographic space at the end is trimmed",
+   "people": {
+    "result": "prefix",
+    "prefix": "ab"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "ab"
+   }
+  },
+  {
+   "query": "a﻿b",
+   "note": "BOM inside is not part of a handle or a tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#a̲",
+   "note": "combining mark with no precomposed form stays in the tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "a̲"
+   }
+  },
+  {
+   "query": "#́a",
+   "note": "combining mark first is not a tag",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "@ab́",
+   "note": "combining mark makes a rest outside the handle class",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "unsupported"
+   }
+  },
+  {
+   "query": "#ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß",
+   "note": "50 code point sharp s tag: lower case keeps ß",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß"
+   }
+  },
+  {
+   "query": "#ééééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "note": "51 code point body of precomposed letters is too long",
+   "people": {
+    "result": "invalid"
+   },
+   "posts": {
+    "result": "invalid"
+   }
+  },
+  {
+   "query": "#éééééééééééééééééééééééééééééééééééééééééééééééééé",
+   "note": "50 decomposed e-acute pairs compose to 50 code points",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "éééééééééééééééééééééééééééééééééééééééééééééééééé"
+   }
+  },
+  {
+   "query": "#𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚",
+   "note": "50 astral letters: code points, not UTF-16 units, are counted",
+   "people": {
+    "result": "unsupported"
+   },
+   "posts": {
+    "result": "tag",
+    "tag": "𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚"
+   }
+  },
+  {
+   "query": "#𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚𝐚",
+   "note": "51 astral letters are too long",
+   "people": {
+    "result": "invalid"
+   },
+   "posts": {
+    "result": "invalid"
+   }
   }
  ]
 }
