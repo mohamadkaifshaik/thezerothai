@@ -4,11 +4,13 @@ import 'package:fixnum/fixnum.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/feature_flags/service_feature_gate.dart';
+import '../../../core/network/app_exception.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/session_epoch.dart';
 import '../../../gen/dzeroth/location/v1/location.pb.dart' as pb;
 import '../../../gen/dzeroth/location/v1/location.pbenum.dart' as pbe;
 import '../domain/location_models.dart';
+import 'area_catalog_cache.dart';
 
 /// The caller's chosen area and its consent, over `LocationService`.
 ///
@@ -27,7 +29,9 @@ class LocationRepository {
     required SessionEpoch epoch,
     Uuid? uuid,
     this.pageSize = 500,
-  }) : _apiClient = apiClient,
+    AreaCatalogCache? catalogCache,
+  }) : _catalogCache = catalogCache,
+       _apiClient = apiClient,
        _gate = gate,
        _epoch = epoch,
        _uuid = uuid ?? const Uuid(),
@@ -37,6 +41,8 @@ class LocationRepository {
   final ServiceFeatureGate _gate;
   final SessionEpoch _epoch;
   final Uuid _uuid;
+  final AreaCatalogCache? _catalogCache;
+  bool _cacheRead = false;
 
   /// ListAreas page size (the server clamps it at 500).
   final int pageSize;
@@ -124,9 +130,35 @@ class LocationRepository {
   }
 
   /// The whole catalogue, paged to the end; cached by `version` (a
-  /// `not_modified` answer keeps the cache).
+  /// `not_modified` answer keeps the cache). The last catalogue is also kept
+  /// on the device when a [AreaCatalogCache] is given: it seeds
+  /// `known_version` after a restart and answers when the network fails
+  /// (the picker works offline).
   Future<AreaCatalog> catalog() async {
+    await _readCatalogCache();
     final cached = _catalog;
+    try {
+      return await _fetchCatalog(cached);
+    } on FeatureDisabledException {
+      rethrow; // location off: never served from the device either
+    } on AppException {
+      if (cached != null) return cached;
+      rethrow;
+    }
+  }
+
+  Future<void> _readCatalogCache() async {
+    final cache = _catalogCache;
+    if (_cacheRead || cache == null) return;
+    _cacheRead = true;
+    try {
+      _catalog ??= decodeAreaCatalog(await cache.read());
+    } on Object {
+      // A device cache that cannot be read is no cache.
+    }
+  }
+
+  Future<AreaCatalog> _fetchCatalog(AreaCatalog? cached) async {
     final areas = <AreaEntry>[];
     var token = '';
     var version = 0;
@@ -147,7 +179,14 @@ class LocationRepository {
       areas.addAll(response.areas.map(_entry));
       token = response.nextPageToken;
     } while (token.isNotEmpty);
-    return _catalog = AreaCatalog(version: version, areas: areas);
+    final fresh = _catalog = AreaCatalog(version: version, areas: areas);
+    final cache = _catalogCache;
+    if (cache != null) {
+      unawaited(
+        cache.write(encodeAreaCatalog(fresh)).catchError((Object _) {}),
+      );
+    }
+    return fresh;
   }
 
   void dispose() => _changes.close();

@@ -47,7 +47,8 @@ const kLocationContinue = 'Agree and continue';
 const kLocationPickerTitle = 'Choose your area';
 const kLocationSearchHint = 'Neighbourhood or city';
 const kLocationPickerEmptyTitle = 'No areas match';
-const kLocationPickerEmptyBody = 'Try another spelling or a nearby city.';
+const kLocationPickerEmptyBody =
+    'Try another spelling or a nearby city. Areas are in India for now.';
 
 const kExploreSettingsTitle = 'Explore settings';
 const kExploreSettingsNearbyGroup = 'Nearby';

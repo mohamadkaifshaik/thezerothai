@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/nearby_plans_cubit.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
@@ -149,5 +151,69 @@ void main() {
     await sub.cancel();
 
     expect(loads, everyElement(NearbyLoad.ready));
+  });
+
+  test('a saved-area change elsewhere reloads from scratch at Area scope '
+      '(P1-5)', () async {
+    final changes = StreamController<Object?>.broadcast();
+    addTearDown(changes.close);
+    final watching = NearbyPlansCubit(
+      repository: server,
+      areaChanges: changes.stream,
+    );
+    addTearDown(watching.close);
+    server.nearby.addAll([for (var i = 0; i < 3; i++) row(i)]);
+    await watching.load();
+    await watching.setScope(pb.NearbyScope.NEARBY_SCOPE_CITY);
+    expect(server.calls, hasLength(2));
+
+    const beta = AreaRef(
+      id: 'in.x.b',
+      name: 'Beta',
+      type: AreaType.area,
+      cityId: 'in.x',
+      cityName: 'Xcity',
+    );
+    server.nearbyArea = beta;
+    final next = watching.stream.firstWhere((s) => s.load == NearbyLoad.ready);
+    changes.add(null);
+    final s = await next;
+
+    expect(server.calls, hasLength(3));
+    expect(s.area, beta);
+    expect(s.scope, pb.NearbyScope.NEARBY_SCOPE_AREA);
+  });
+
+  test('a cleared area goes to the prompt', () async {
+    final changes = StreamController<Object?>.broadcast();
+    addTearDown(changes.close);
+    final watching = NearbyPlansCubit(
+      repository: server,
+      areaChanges: changes.stream,
+    );
+    addTearDown(watching.close);
+    server.nearby.add(row(1));
+    await watching.load();
+
+    server.nearbyRefusals.add(const StateConflictException(kAreaNotSetReason));
+    final next = watching.stream.firstWhere((s) => s.load == NearbyLoad.noArea);
+    changes.add(null);
+    final s = await next;
+
+    expect(s.items, isEmpty);
+    expect(s.area, isNull);
+  });
+
+  test('after close, an area change sends nothing', () async {
+    final changes = StreamController<Object?>.broadcast();
+    addTearDown(changes.close);
+    final watching = NearbyPlansCubit(
+      repository: server,
+      areaChanges: changes.stream,
+    );
+    await watching.close();
+    changes.add(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(server.calls, isEmpty);
   });
 }

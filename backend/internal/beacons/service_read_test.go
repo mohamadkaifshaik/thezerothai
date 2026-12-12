@@ -239,8 +239,8 @@ func TestListBeacons_LimitClampAndFromDefault(t *testing.T) {
 			t.Fatal(err)
 		}
 		q := e.repo.queries[len(e.repo.queries)-1]
-		if q.Limit != tc.want || !q.From.Equal(e.now) || q.CommunityID != "" {
-			t.Fatalf("limit %d: query = %+v, want limit %d from now public", tc.limit, q, tc.want)
+		if q.Limit != tc.want || !q.From.Equal(e.now.Add(-StartedGrace)) || q.CommunityID != "" {
+			t.Fatalf("limit %d: query = %+v, want limit %d from now - grace public", tc.limit, q, tc.want)
 		}
 	}
 	from := e.now.Add(2 * time.Hour)
@@ -249,6 +249,51 @@ func TestListBeacons_LimitClampAndFromDefault(t *testing.T) {
 	}
 	if q := e.repo.queries[len(e.repo.queries)-1]; !q.From.Equal(from) {
 		t.Fatalf("explicit from: query = %+v", q)
+	}
+}
+
+// P0-1: an old from never reaches below now - StartedGrace, so a plan that ended (still stored OPEN until its TTL) is
+// not read; from inside the grace or ahead of it is kept.
+func TestListBeacons_FromIsClampedToTheGraceFloor(t *testing.T) {
+	e := newEnv()
+	floor := e.now.Add(-StartedGrace)
+	for _, tc := range []struct {
+		name string
+		from time.Time
+		want time.Time
+	}{
+		{"epoch", time.Unix(0, 0), floor},
+		{"a day ago", e.now.Add(-24 * time.Hour), floor},
+		{"inside the grace", e.now.Add(-10 * time.Minute), e.now.Add(-10 * time.Minute)},
+		{"ahead", e.now.Add(time.Hour), e.now.Add(time.Hour)},
+	} {
+		if _, err := e.svc.ListBeacons(context.Background(), testViewer, ListInput{Public: true, From: tc.from}); err != nil {
+			t.Fatal(err)
+		}
+		if q := e.repo.queries[len(e.repo.queries)-1]; !q.From.Equal(tc.want) {
+			t.Fatalf("%s: query from = %v, want %v", tc.name, q.From, tc.want)
+		}
+	}
+}
+
+// P1-4: a plan that started inside the grace and is still running is listed; one that already ended (or was cancelled)
+// is dropped in memory and the page keeps its token.
+func TestListBeacons_KeepsStartedDropsEnded(t *testing.T) {
+	e := newEnv()
+	rows := e.rowsFrom(4)
+	rows[0].StartAt, rows[0].EndAt = e.now.Add(-20*time.Minute), e.now.Add(-5*time.Minute) // ended
+	rows[1].StartAt, rows[1].EndAt = e.now.Add(-10*time.Minute), e.now.Add(50*time.Minute) // running
+	rows[2].StartAt, rows[2].EndAt = e.now.Add(-15*time.Minute), e.now                     // ends exactly now: ENDED
+	e.repo.rows = rows
+	page, err := e.svc.ListBeacons(context.Background(), testViewer, ListInput{Public: true, Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Views) != 1 || page.Views[0].Beacon.ID != rows[1].ID || page.NextPageToken == "" {
+		t.Fatalf("page = %+v token %q, want only the running plan and a token", page.Views, page.NextPageToken)
+	}
+	if got := page.Views[0].Beacon.Status; got != StatusOpen {
+		t.Fatalf("running plan status = %v, want OPEN", got)
 	}
 }
 
