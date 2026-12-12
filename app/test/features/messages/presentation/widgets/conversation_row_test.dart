@@ -5,6 +5,7 @@ import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart
 import 'package:dzeroth/features/messages/presentation/widgets/conversation_row.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:dzeroth/shared/format/relative_time.dart';
 import 'package:dzeroth/shared/widgets/user/verified_badge.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,9 @@ import '../../../../support/rigs/theme_harness.dart';
 
 void main() {
   final now = kMsgBase.add(const Duration(minutes: 5));
+  // The chat-list clock (WhatsApp style): today's messages show the time.
+  final shortTime = formatInboxTime(kMsgBase, now);
+  final spokenTime = formatInboxTimeSpoken(kMsgBase, now);
 
   Future<void> pumpRow(
     WidgetTester tester,
@@ -120,7 +124,7 @@ void main() {
 
       expect(find.text('Peer a'), findsOneWidget);
       expect(find.text('@peera'), findsNothing);
-      expect(find.text('5m'), findsOneWidget);
+      expect(find.text(shortTime), findsOneWidget);
       expect(find.text('You: hello'), findsOneWidget);
       expect(find.byKey(ConversationRow.unreadDotKey), findsNothing);
       expect(find.byKey(ConversationRow.silentMarkerKey), findsNothing);
@@ -145,31 +149,32 @@ void main() {
     expect(tester.getSize(find.byType(CircleAvatar).first), const Size(50, 50));
   });
 
-  testWidgets('unread: bold snippet, accent dot and "unread" when spoken', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await pumpRow(
-      tester,
-      ConversationRow(
-        conversation: conv('a', snippet: 'hello', unread: 2),
-        now: now,
-      ),
-    );
+  testWidgets(
+    'unread: bold snippet, the count pill and "2 unread" when spoken',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpRow(
+        tester,
+        ConversationRow(
+          conversation: conv('a', snippet: 'hello', unread: 2),
+          now: now,
+        ),
+      );
 
-    final snippet = tester.widget<Text>(find.text('hello'));
-    expect(snippet.style?.fontWeight, FontWeight.w700);
-    expect(find.byKey(ConversationRow.unreadDotKey), findsOneWidget);
-    expect(
-      tester.getSemantics(find.byType(ConversationRow)),
-      matchesSemantics(
-        label: 'Peer a, @peera, hello, 5 minutes ago, unread',
-        isButton: false,
-        hasTapAction: false,
-      ),
-    );
-    handle.dispose();
-  });
+      final snippet = tester.widget<Text>(find.text('hello'));
+      expect(snippet.style?.fontWeight, FontWeight.w700);
+      expect(find.byKey(ConversationRow.unreadDotKey), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(ConversationRow)),
+        matchesSemantics(
+          label: 'Peer a, @peera, hello, $spokenTime, 2 unread',
+          isButton: false,
+          hasTapAction: false,
+        ),
+      );
+      handle.dispose();
+    },
+  );
 
   // FU1 review nit (#1133): an empty handle never reads as "@".
   group('a peer with no handle', () {
@@ -188,7 +193,7 @@ void main() {
         expect(find.text(shown), findsOneWidget);
         expect(find.text('@'), findsNothing);
         final label = tester.getSemantics(find.byType(ConversationRow)).label;
-        expect(label, '$shown, hello, 5 minutes ago');
+        expect(label, '$shown, hello, $spokenTime');
         expect(label, isNot(contains('@')));
         handle.dispose();
       });
@@ -203,7 +208,7 @@ void main() {
       expect(find.text('@peera'), findsOneWidget);
       expect(
         tester.getSemantics(find.byType(ConversationRow)).label,
-        '@peera, hello, 5 minutes ago',
+        '@peera, hello, $spokenTime',
       );
       handle.dispose();
     });
@@ -322,8 +327,8 @@ void main() {
         expect(
           tester.getSemantics(find.byType(ConversationRow)).label,
           kind == null
-              ? 'Peer a, @peera, hello, 5 minutes ago'
-              : 'Peer a, ${kind.label}, @peera, hello, 5 minutes ago',
+              ? 'Peer a, @peera, hello, $spokenTime'
+              : 'Peer a, ${kind.label}, @peera, hello, $spokenTime',
         );
         expect(
           find.bySemanticsLabel(RegExp('Verified')),
@@ -349,7 +354,7 @@ void main() {
         expect(tester.takeException(), isNull);
         final tick = tester.getRect(find.byType(VerifiedBadge));
         final name = tester.getRect(find.text(long.peer.displayName));
-        final time = tester.getRect(find.text('5m'));
+        final time = tester.getRect(find.text(shortTime));
         expect(tick.left, greaterThanOrEqualTo(name.right));
         expect(tick.right, lessThanOrEqualTo(time.left));
       }, textScales: kMatrixTextScalesLarge);
@@ -375,7 +380,7 @@ void main() {
           );
           return (
             tester.getRect(find.text('Peer a')),
-            tester.getRect(find.text('5m')),
+            tester.getRect(find.text(shortTime)),
             tester.getSize(find.byType(ConversationRow)).height,
           );
         }
