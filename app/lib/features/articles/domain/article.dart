@@ -386,3 +386,16 @@ T _enum<T extends Enum>(List<T> values, Object? name) {
   }
   throw const FormatException('Unknown article enum value');
 }
+
+/// The number each block shows in a numbered list, by position in [kinds]:
+/// 1, 2, 3... along each run of consecutive numbered items, restarting after
+/// any other block; 0 for a block that is not a numbered item.
+List<int> articleListNumbers(Iterable<ArticleBlockKind> kinds) {
+  final numbers = <int>[];
+  var run = 0;
+  for (final kind in kinds) {
+    run = kind == ArticleBlockKind.numberedListItem ? run + 1 : 0;
+    numbers.add(run);
+  }
+  return numbers;
+}

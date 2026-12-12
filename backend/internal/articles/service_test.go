@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -87,13 +88,30 @@ func (r *memoryRepo) saveDraft(ctx context.Context, id, uid string, fn func(*rec
 	}
 	return r.change(ctx, id, func(current *record) (*record, error) { return fn(current, drafts) })
 }
-func (r *memoryRepo) list(_ context.Context, uid string, p bool, n int, _ string) ([]*record, error) {
+func (r *memoryRepo) list(_ context.Context, uid string, p bool, n int, after *listCursor) ([]*record, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var out []*record
+	var all []*record
 	for _, a := range r.rows {
-		if a.AuthorID == uid && a.Published == p && len(out) < n {
-			out = append(out, clone(a))
+		if a.AuthorID == uid && a.Published == p {
+			all = append(all, clone(a))
+		}
+	}
+	// The Firestore order: updatedAt, then id, both descending.
+	newer := func(a, b *record) bool {
+		if !a.UpdatedAt.Equal(b.UpdatedAt) {
+			return a.UpdatedAt.After(b.UpdatedAt)
+		}
+		return a.ID > b.ID
+	}
+	sort.Slice(all, func(i, j int) bool { return newer(all[i], all[j]) })
+	var out []*record
+	for _, a := range all {
+		if after != nil && !newer(&record{UpdatedAt: after.UpdatedAt, ID: after.ID}, a) {
+			continue
+		}
+		if len(out) < n {
+			out = append(out, a)
 		}
 	}
 	return out, nil
@@ -497,5 +515,58 @@ func TestGetPublishedArticleAudienceErrors(t *testing.T) {
 				t.Fatalf("cause lost: %v", err)
 			}
 		})
+	}
+}
+
+// TestListArticlesNewestFirstAndPages: the library lists the newest article first, pages follow on without gaps or
+// repeats (ties on updatedAt broken by id), and a token of the old id-ordered list still continues the new order.
+func TestListArticlesNewestFirstAndPages(t *testing.T) {
+	s, r, _, ctx := setup()
+	base := time.Unix(1800000000, 0).UTC()
+	ids := []string{"abcdefghijklmnop0001", "abcdefghijklmnop0002", "abcdefghijklmnop0003", "abcdefghijklmnop0004", "abcdefghijklmnop0005"}
+	// 0001 is the newest; 0004 and 0005 share a timestamp.
+	stamps := []time.Duration{5, 1, 3, 2, 2}
+	for i, id := range ids {
+		r.rows[id] = &record{ID: id, AuthorID: "alice", Revision: 1, Title: id, Body: testBody, UpdatedAt: base.Add(stamps[i] * time.Minute)}
+	}
+	r.rows["abcdefghijklmnop0099"] = &record{ID: "abcdefghijklmnop0099", AuthorID: "bob", Revision: 1, Body: testBody, UpdatedAt: base.Add(time.Hour)}
+	want := []string{"abcdefghijklmnop0001", "abcdefghijklmnop0003", "abcdefghijklmnop0005", "abcdefghijklmnop0004", "abcdefghijklmnop0002"}
+
+	var got []string
+	token := ""
+	for page := 0; page < 5; page++ {
+		res, err := s.ListArticles(ctx, connect.NewRequest(&av.ListArticlesRequest{PageSize: 2, PageToken: token}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range res.Msg.Articles {
+			got = append(got, a.ArticleId)
+		}
+		token = res.Msg.NextPageToken
+		if token == "" {
+			break
+		}
+		if !strings.HasPrefix(token, listCursorPrefix) {
+			t.Fatalf("token %q is not a list cursor", token)
+		}
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("order = %v, want %v", got, want)
+	}
+
+	// An old token (a bare id) continues after that article.
+	res, err := s.ListArticles(ctx, connect.NewRequest(&av.ListArticlesRequest{PageSize: 10, PageToken: "abcdefghijklmnop0003"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Msg.Articles) != 3 || res.Msg.Articles[0].ArticleId != "abcdefghijklmnop0005" {
+		t.Fatalf("legacy token page = %v", res.Msg.Articles)
+	}
+	// Refused: garbage, an old token naming someone else's article, a cursor with a bad id.
+	for _, bad := range []string{"%%%", "abcdefghijklmnop0099", listCursorPrefix + "zz.bad id", listCursorPrefix + "!!.abcdefghijklmnop0001"} {
+		_, err = s.ListArticles(ctx, connect.NewRequest(&av.ListArticlesRequest{PageSize: 2, PageToken: bad}))
+		if err == nil || apierr.ToConnect(err).Code() != connect.CodeInvalidArgument {
+			t.Fatalf("token %q: err = %v, want INVALID_ARGUMENT", bad, err)
+		}
 	}
 }
