@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +22,7 @@ import 'beacons_error_messages.dart';
 import 'bloc/beacons_state.dart' show BeaconsLoad;
 import 'bloc/my_beacons_cubit.dart';
 import 'bloc/my_beacons_state.dart';
+import 'widgets/shared/refresh_on_resume.dart';
 import 'widgets/cards/beacon_row.dart';
 import 'widgets/shared/plan_skeletons.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -88,7 +91,12 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RefreshOnResume(
+    onRefresh: () => unawaited(_refresh()),
+    child: Builder(builder: _content),
+  );
+
+  Widget _content(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
     final light = Theme.of(context).brightness == Brightness.light;
     return ShellFab(
@@ -267,7 +275,9 @@ class _MyBeaconsScreenState extends State<MyBeaconsScreen> {
           ),
         );
       case BeaconsLoad.ready:
-        if (state.views.isEmpty) {
+        // Empty only when there is nothing more to page to: a page the server
+        // emptied with a token left shows Load more instead.
+        if (state.views.isEmpty && !state.hasMore) {
           return _scrollable(
             const AppEmptyView(
               icon: Icons.event_outlined,

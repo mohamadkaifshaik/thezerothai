@@ -183,7 +183,7 @@ func (s *service) ListNearby(ctx context.Context, viewer string, in NearbyInput)
 	if first {
 		probe = min(max(size, s.kMin())+1, maxListDocs)
 	}
-	q := NearbyQuery{From: s.now(), AfterStartAt: afterStart, AfterID: afterID, Limit: probe}
+	q := NearbyQuery{From: listFloor(s.now()), AfterStartAt: afterStart, AfterID: afterID, Limit: probe}
 	if scope == NearbyScopeCity {
 		q.CityID = area.CityID
 	} else {

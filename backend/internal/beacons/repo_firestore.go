@@ -105,6 +105,9 @@ type membershipDoc struct {
 	CommunityID  string    `firestore:"communityId"`
 	StartAt      time.Time `firestore:"startAt"`
 	EndAt        time.Time `firestore:"endAt"`
+	// ExpireAt is the beacon's expireAt (TTL policy beacon_memberships_expire_at): the row leaves with its beacon instead
+	// of dangling forever. Zero on a row written before the field existed (opsctl beacon backfill-membership-ttl).
+	ExpireAt time.Time `firestore:"expireAt,omitempty"`
 }
 
 func (m membershipDoc) membership(id string) Membership {
@@ -286,6 +289,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		b.Create(r.ref(p.ID), doc)
 		b.Set(r.membershipRef(p.UID, p.ID), membershipDoc{
 			BeaconID: p.ID, Role: RoleOrganiser, State: string(StatusOpen), CommunityID: in.CommunityID, StartAt: doc.StartAt, EndAt: doc.EndAt,
+			ExpireAt: doc.ExpireAt,
 		})
 		r.putIdem(b, now, p.UID, p.IdemKey, rpcCreateBeacon, p.RequestHash, p.ID)
 		if err := b.Err(); err != nil {

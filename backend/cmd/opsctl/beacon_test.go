@@ -479,3 +479,66 @@ func TestBeacon_ClearAreaRefusals(t *testing.T) {
 		t.Errorf("prod without confirmation: code=%d clears=%d", code, f.clears)
 	}
 }
+
+// fakeTTLBackfiller serves pages of a fixed size and records each call's cursor and dry-run flag.
+type fakeTTLBackfiller struct {
+	pages  []beacons.MembershipBackfillPage
+	afters []string
+	dry    []bool
+	err    error
+}
+
+func (f *fakeTTLBackfiller) BackfillMembershipTTL(_ context.Context, after string, _ int, dryRun bool, _ time.Time) (beacons.MembershipBackfillPage, error) {
+	f.afters = append(f.afters, after)
+	f.dry = append(f.dry, dryRun)
+	if f.err != nil {
+		return beacons.MembershipBackfillPage{}, f.err
+	}
+	p := f.pages[0]
+	f.pages = f.pages[1:]
+	return p, nil
+}
+
+func TestBeaconBackfillMembershipTTL_PagesAndPrintsCountsOnly(t *testing.T) {
+	f := &fakeTTLBackfiller{pages: []beacons.MembershipBackfillPage{
+		{Scanned: 400, Stamped: 10, Dangling: 2, Next: "users/u1/beaconMemberships/0000000000000000001"},
+		{Scanned: 7, Stamped: 1},
+	}}
+	var out bytes.Buffer
+	now := func() time.Time { return time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC) }
+	if err := beaconBackfillMembershipTTL(context.Background(), f, "dzeroth-dev", false, &out, now); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(f.afters) != "[ users/u1/beaconMemberships/0000000000000000001]" || f.dry[0] || f.dry[1] {
+		t.Fatalf("calls = %v dry %v", f.afters, f.dry)
+	}
+	got := out.String()
+	for _, want := range []string{"memberships_scanned=407\n", "memberships_stamped_from_beacon=11\n", "memberships_stamped_dangling=2\n", "dry_run=false"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output %q lacks %q", got, want)
+		}
+	}
+	if strings.Contains(got, "u1") || strings.Contains(got, "0000000000000000001") {
+		t.Errorf("output leaks an id: %q", got)
+	}
+}
+
+func TestBeaconBackfillMembershipTTL_DryRunAndErrors(t *testing.T) {
+	f := &fakeTTLBackfiller{pages: []beacons.MembershipBackfillPage{{Scanned: 3, Stamped: 3}}}
+	var out bytes.Buffer
+	if err := beaconBackfillMembershipTTL(context.Background(), f, "p", true, &out, time.Now); err != nil || !f.dry[0] || !strings.Contains(out.String(), "memberships_would_stamp_from_beacon=3") {
+		t.Fatalf("dry run: %v %v %q", err, f.dry, out.String())
+	}
+	if err := beaconBackfillMembershipTTL(context.Background(), &fakeTTLBackfiller{err: errors.New("boom")}, "p", false, &out, time.Now); err == nil {
+		t.Fatal("store error swallowed")
+	}
+	if err := beaconBackfillMembershipTTL(context.Background(), nil, "p", false, &out, time.Now); err == nil {
+		t.Fatal("nil backfiller accepted")
+	}
+	if err := parseBeaconArgs("backfill-membership-ttl", "", modArgs{report: "r"}); err == nil {
+		t.Fatal("--report accepted")
+	}
+	if err := parseBeaconArgs("backfill-membership-ttl", "", modArgs{dryRun: true}); err != nil {
+		t.Fatalf("--dry-run refused: %v", err)
+	}
+}

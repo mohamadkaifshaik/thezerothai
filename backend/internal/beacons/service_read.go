@@ -21,7 +21,22 @@ const (
 	fieldDroppedHidden  = "rows_dropped_hidden"
 	fieldDroppedBlocked = "rows_dropped_blocked"
 	fieldDroppedGone    = "rows_dropped_gone"
+	fieldDroppedEnded   = "rows_dropped_ended"
 )
+
+// listFloor is the lowest startAt a discovery list reads at now (StartedGrace before it).
+func listFloor(now time.Time) time.Time { return now.Add(-StartedGrace) }
+
+// countLive is how many of the live rows (their input indexes, ascending) were among the first countable input rows.
+func countLive(liveAt []int, countable int) int {
+	n := 0
+	for _, i := range liveAt {
+		if i < countable {
+			n++
+		}
+	}
+	return n
+}
 
 // errPageToken is the one answer for a page token that does not open or whose payload does not parse.
 func errPageToken() error { return apierr.Validation("page_token", "page_token is invalid or expired") }
@@ -236,9 +251,11 @@ func (s *service) ListBeacons(ctx context.Context, viewer string, in ListInput) 
 		return Page{}, mapErr(ctx, "list", viewer, "", err)
 	}
 	now := s.now()
+	// from is a lower bound the client may raise, never lower: below listFloor an ended plan (stored OPEN or FULL until
+	// its TTL) would be served.
 	from := in.From
-	if from.IsZero() {
-		from = now
+	if floor := listFloor(now); from.Before(floor) {
+		from = floor
 	}
 	size := limits.ClampPageSize(in.Limit)
 	rows, err := s.d.Repo.ListByAudience(ctx, ListQuery{CommunityID: in.CommunityID, Activity: in.Activity, From: from, AfterStartAt: afterStart, AfterID: afterID, Limit: size + 1})
@@ -269,6 +286,26 @@ func (s *service) visibleRows(ctx context.Context, viewer string, rows []Beacon,
 	if len(rows) == 0 {
 		return nil, nil, nil
 	}
+	now := s.now()
+	droppedEnded := 0
+	live := make([]Beacon, 0, len(rows))
+	liveAt := make([]int, 0, len(rows)) // each live row's index in rows, so countable still refers to the input
+	for i, b := range rows {
+		if st := b.EffectiveStatus(now); st == StatusEnded || st == StatusCancelled {
+			if i < countable {
+				droppedEnded++
+			}
+			continue
+		}
+		live = append(live, b)
+		liveAt = append(liveAt, i)
+	}
+	logger.SetRequestField(ctx, fieldDroppedEnded, droppedEnded)
+	if len(live) == 0 {
+		return nil, nil, nil
+	}
+	countable = countLive(liveAt, countable)
+	rows = live
 	bc, err := s.blocks(ctx, viewer)
 	if err != nil {
 		return nil, nil, err
