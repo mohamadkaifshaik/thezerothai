@@ -303,3 +303,57 @@ func TestCreatorInsights_PartialBaseline(t *testing.T) {
 		}
 	}
 }
+
+// TestCreatorInsights_SevenDaySplit: a 7-day window reads 14 days; the first 7 are the previous window and the last 7,
+// ending today, the current one, with nothing from day 8 back counted twice.
+func TestCreatorInsights_SevenDaySplit(t *testing.T) {
+	st := &fakeDailyStats{byDay: map[string]DailyStats{
+		"20261101": {Impressions: 1000}, // 15 days back: outside both windows
+		"20261102": {Impressions: 10},   // oldest previous day
+		"20261108": {Impressions: 20},   // newest previous day
+		"20261109": {Impressions: 30},   // oldest current day
+		"20261115": {Impressions: 40},   // today
+	}}
+	got, err := newInsights(st, nil, "u").GetCreatorInsights(context.Background(), "u", 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if days := st.days[0]; len(days) != 14 || days[0] != "20261102" || days[6] != "20261108" || days[7] != "20261109" {
+		t.Fatalf("days read = %v", days)
+	}
+	if got.Previous.Impressions != 30 || got.Current.Impressions != 70 || len(got.Days) != 7 || got.Days[0].Date != "20261109" {
+		t.Fatalf("split = prev %+v, cur %+v, days %d from %s", got.Previous, got.Current, len(got.Days), got.Days[0].Date)
+	}
+	if got.ImpressionsChangePct == nil || math.Abs(*got.ImpressionsChangePct-(70.0-30)/30*100) > 1e-9 {
+		t.Fatalf("change = %v", got.ImpressionsChangePct)
+	}
+}
+
+// TestCreatorInsights_Int64Extremes: totals near the int64 limit saturate instead of wrapping to a negative number (which
+// the clamp would then show as 0), and the % change stays finite.
+func TestCreatorInsights_Int64Extremes(t *testing.T) {
+	big := int64(math.MaxInt64/2 + 1)
+	st := &fakeDailyStats{byDay: map[string]DailyStats{
+		"20261019": {Impressions: 1},
+		"20261114": {Impressions: big, Engagements: math.MinInt64 / 2},
+		"20261115": {Impressions: big, Engagements: math.MinInt64/2 - 1},
+	}}
+	got, err := newInsights(st, nil, "u").GetCreatorInsights(context.Background(), "u", 28)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Current.Impressions != math.MaxInt64 {
+		t.Errorf("impressions = %d, want saturated at MaxInt64", got.Current.Impressions)
+	}
+	if got.Current.Engagements != 0 {
+		t.Errorf("engagements = %d, want 0 (saturated at MinInt64, then clamped)", got.Current.Engagements)
+	}
+	st.byDay["20260921"] = DailyStats{Impressions: 1}
+	got, err = newInsights(st, nil, "u").GetCreatorInsights(context.Background(), "u", 28)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := got.ImpressionsChangePct; p == nil || math.IsInf(*p, 0) || math.IsNaN(*p) || *p <= 0 {
+		t.Errorf("change = %v, want a finite positive %%", p)
+	}
+}

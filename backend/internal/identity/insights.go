@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -205,10 +206,23 @@ func (t InsightsTotals) clamped() InsightsTotals {
 }
 
 func (t *InsightsTotals) add(d DailyStats) {
-	t.Impressions += d.Impressions
-	t.Engagements += d.Engagements
-	t.FollowersGained += d.FollowersGained
-	t.FollowersLost += d.FollowersLost
+	t.Impressions = satAdd(t.Impressions, d.Impressions)
+	t.Engagements = satAdd(t.Engagements, d.Engagements)
+	t.FollowersGained = satAdd(t.FollowersGained, d.FollowersGained)
+	t.FollowersLost = satAdd(t.FollowersLost, d.FollowersLost)
+}
+
+// satAdd is a + b saturated at the int64 limits: a wrapped sum would turn a huge total negative, and the clamp would
+// then show it as 0.
+func satAdd(a, b int64) int64 {
+	s := a + b
+	switch {
+	case a > 0 && b > 0 && s < 0:
+		return math.MaxInt64
+	case a < 0 && b < 0 && s >= 0:
+		return math.MinInt64
+	}
+	return s
 }
 
 // changePct is (cur - prev) / prev x 100, nil when prev is 0 (no baseline).
@@ -216,6 +230,6 @@ func changePct(cur, prev int64) *float64 {
 	if prev <= 0 {
 		return nil
 	}
-	v := float64(cur-prev) / float64(prev) * 100
+	v := (float64(cur) - float64(prev)) / float64(prev) * 100
 	return &v
 }
