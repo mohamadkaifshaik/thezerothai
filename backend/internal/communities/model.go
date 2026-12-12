@@ -161,6 +161,9 @@ func containsString(s []string, v string) bool {
 // from or appears in a moderation log of (I-L). Written only in the transaction of the document it mirrors.
 type Memberships struct {
 	Joined, Owned, Banned, Modlogged []string
+	// LastCreatedAt is when the account last created a community (zero = never, or before the field existed). The open-creation
+	// 24 h guard reads it in the create transaction.
+	LastCreatedAt time.Time
 }
 
 // CreateInput is a CreateCommunity request after the transport layer.
@@ -271,6 +274,7 @@ var (
 	// ErrOwnedLimit: the creator is at COMMUNITIES_MAX_OWNED.
 	ErrOwnedLimit = errors.New("communities: owned limit reached")
 	// ErrJoinedLimit: the creator is at COMMUNITIES_MAX_JOINED.
+	// (CreatedRecentlyError is the third create cap: it carries when the next create can work.)
 	ErrJoinedLimit = errors.New("communities: joined limit reached")
 	// ErrNotOwner: the caller is not the community's owner.
 	ErrNotOwner = errors.New("communities: not the owner")
@@ -292,6 +296,9 @@ type CreateParams struct {
 	Rules                         []Rule
 	Category                      Category
 	MaxOwned, MaxJoined           int
+	// MinGap, when > 0, refuses a create less than MinGap after the account's last one (CreatedRecentlyError). The service sets
+	// CreateGap in open mode for callers outside COMMUNITY_CREATORS, and 0 otherwise.
+	MinGap time.Duration
 }
 
 // CreateResult is what Repo.Create answers. Community is the stored document (on a replay, re-read).
@@ -393,3 +400,9 @@ type Repo interface {
 	// the anchor when set, at most limit (clamped to 1..SearchPageMax).
 	SearchByName(ctx context.Context, prefix string, after *NameAnchor, limit int) ([]Community, error)
 }
+
+// CreatedRecentlyError is Repo.Create's answer when CreateParams.MinGap has not passed since the account's last create. Until is
+// when a create can work again. Nothing is written.
+type CreatedRecentlyError struct{ Until time.Time }
+
+func (e *CreatedRecentlyError) Error() string { return "communities: created a community too recently" }

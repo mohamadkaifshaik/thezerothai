@@ -22,8 +22,11 @@ const (
 	// ReasonNotOwner: anyone but the owner updates the community or appoints or removes a moderator, or a moderator acts on the
 	// owner or on a moderator.
 	ReasonNotOwner ForbiddenReason = "not_owner"
-	// ReasonNotCreator: CreateCommunity by a caller outside COMMUNITY_CREATORS.
+	// ReasonNotCreator: CreateCommunity by a caller outside COMMUNITY_CREATORS while COMMUNITY_CREATION=allowlist.
 	ReasonNotCreator ForbiddenReason = "not_creator"
+	// ReasonAccountTooNew: CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE;
+	// metadata["eligible_at"] is when it can (RFC 3339, UTC).
+	ReasonAccountTooNew ForbiddenReason = "account_too_new"
 )
 
 // StateReason is the metadata["reason"] of FAILED_PRECONDITION + ERROR_REASON_COMMUNITY_STATE.
@@ -55,6 +58,9 @@ func StateConflict(reason StateReason) *apierr.Error {
 const (
 	// LimitOwned is COMMUNITIES_MAX_OWNED (2 owned communities per creator, lifetime).
 	LimitOwned = "communities_owned"
+	// LimitCreatedDaily is the open-creation guard: one CreateCommunity per account per 24 h, exact (the memberships doc's
+	// lastCreatedAt, read in the create transaction). The error carries Retry-After.
+	LimitCreatedDaily = "communities_created_daily"
 	// LimitJoined is COMMUNITIES_MAX_JOINED (50 joined communities per user).
 	LimitJoined = "communities_joined"
 	// LimitModerators is COMMUNITY_MAX_MODERATORS (10 per community).

@@ -1447,7 +1447,7 @@ class ListMyCommunitiesResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   $pb.PbList<Community> get communities => $_getList(0);
 
-  /// True when the caller may call CreateCommunity (COMMUNITY_CREATORS, F1). Show "Create a Community" only then.
+  /// True when the caller may call CreateCommunity (COMMUNITY_CREATION and its guards, F1). Show "Create a Community" only then.
   @$pb.TagNumber(2)
   $core.bool get canCreate => $_getBF(1);
   @$pb.TagNumber(2)
@@ -2934,9 +2934,12 @@ class CommunityServiceApi {
 
   CommunityServiceApi(this._client);
 
-  /// Create a community owned by the caller, who becomes its first member. Needs the caller in COMMUNITY_CREATORS,
-  /// checked first (FORBIDDEN "not_creator", before any lookup), then the text rules. No daily cap: the
-  /// owned cap is exact and lifetime (there is no delete).
+  /// Create a community owned by the caller, who becomes its first member. In allowlist mode (COMMUNITY_CREATION, the
+  /// default) it needs the caller in COMMUNITY_CREATORS, checked first (FORBIDDEN "not_creator", before any lookup), then
+  /// the text rules. In open mode the text rules come first, then one cached profile read: a protected account =>
+  /// PROTECTED_ACCOUNT; an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE => FORBIDDEN "account_too_new" (creators
+  /// skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
+  /// "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
   /// One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
   /// communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
   /// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
@@ -2997,7 +3000,9 @@ class CommunityServiceApi {
   /// The caller's communities: every community the caller is a JOINED member of (owned and moderated ones included),
   /// most recently joined first, read from communityMemberships/{caller} and the community docs (cache-first). ARCHIVED
   /// ones are included with status ARCHIVED. SUSPENDED ones are left out, except the caller's own (status SUSPENDED).
-  /// Communities the caller is banned from are not listed. can_create: the caller is in COMMUNITY_CREATORS (config, no lookup); the owned cap is CreateCommunity's to answer.
+  /// Communities the caller is banned from are not listed. can_create: allowlist mode, the caller is in COMMUNITY_CREATORS (config, no lookup); open
+  /// mode, the caller is not protected and is old enough or a creator (one cached profile read). The owned cap and the 24 h
+  /// spacing are CreateCommunity's to answer.
   /// Not paged at Stage 0 (at most COMMUNITIES_MAX_JOINED, 50): one response, next_page_token "", whatever page_size
   /// is; a non-empty page_token => VALIDATION "page_token".
   $async.Future<ListMyCommunitiesResponse> listMyCommunities(

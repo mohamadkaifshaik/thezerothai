@@ -498,6 +498,17 @@ variable "community_creators" {
   }
 }
 
+variable "community_creation" {
+  description = "COMMUNITY_CREATION: allowlist (only COMMUNITY_CREATORS may create) or open (anyone with the communities flag, past the open-creation guards: not protected, account at least 7 days old, one create per 24 h). Dev runs open so it can be tried before prod."
+  type        = string
+  default     = "open"
+
+  validation {
+    condition     = contains(["allowlist", "open"], var.community_creation)
+    error_message = "community_creation must be allowlist or open."
+  }
+}
+
 variable "feature_profile_extras" {
   description = "FEATURE_PROFILE_EXTRAS rollout mode for profile_extras (ADR-0024 D9; gates the UpdateProfile location, website and pin fields): off | allowlist | percent | on. Default off; ramp deliberately."
   type        = string

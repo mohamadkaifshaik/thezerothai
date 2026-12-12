@@ -37,6 +37,7 @@ void main() {
       'not_moderator': CommunityForbiddenReason.notModerator,
       'not_owner': CommunityForbiddenReason.notOwner,
       'not_creator': CommunityForbiddenReason.notCreator,
+      'account_too_new': CommunityForbiddenReason.accountTooNew,
     };
     for (final entry in expected.entries) {
       test('reason ${entry.key} -> ${entry.value.name}, fixed text', () {
@@ -47,6 +48,21 @@ void main() {
         expect(e.message, isNot(contains('restricted')));
       });
     }
+
+    test('account_too_new carries eligible_at into the text', () {
+      final e = forbidden({
+        'reason': 'account_too_new',
+        'eligible_at': '2026-12-19T09:00:00Z',
+      });
+      expect(e.eligibleAt, DateTime.utc(2026, 12, 19, 9));
+      expect(communitiesErrorMessage(e), contains('You can create one from'));
+      final bare = forbidden({'reason': 'account_too_new', 'eligible_at': 'x'});
+      expect(bare.eligibleAt, isNull);
+      expect(
+        communitiesErrorMessage(bare),
+        CommunityForbiddenReason.accountTooNew.userMessage,
+      );
+    });
 
     test('every known reason has its own text', () {
       final texts = {
@@ -171,12 +187,13 @@ void main() {
       expect(e, isA<ProtectedAccountException>());
       expect(
         communitiesErrorMessage(e),
-        "Protected accounts can't post in communities.",
+        "Protected accounts can't post in or create communities.",
       );
     });
 
     for (final limit in [
       kCommunitiesOwnedLimit,
+      kCommunitiesCreatedDailyLimit,
       kCommunitiesJoinedLimit,
       kCommunityModeratorsLimit,
     ]) {

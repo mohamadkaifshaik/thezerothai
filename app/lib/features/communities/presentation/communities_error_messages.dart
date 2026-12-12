@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../domain/communities_feature_flag.dart';
@@ -13,10 +15,18 @@ import '../domain/communities_feature_flag.dart';
 /// shows its own "Only members of the community can reply" (with its name) instead.
 String communitiesErrorMessage(AppException error) {
   return switch (error) {
+    CommunityForbiddenException(
+      reason: CommunityForbiddenReason.accountTooNew,
+      eligibleAt: final DateTime at,
+    ) =>
+      'New accounts can create a community after 7 days. You can create one '
+          'from ${DateFormat.MMMd().format(at.toLocal())}.',
     final CommunityForbiddenException e => e.reason.userMessage,
     final CommunityStateException e => e.reason.userMessage,
     LimitReachedException(quota: kCommunitiesOwnedLimit) =>
       'You can own up to $kMaxCommunitiesOwned communities.',
+    LimitReachedException(quota: kCommunitiesCreatedDailyLimit) =>
+      'You can create one community a day. Try again tomorrow.',
     LimitReachedException(quota: kCommunitiesJoinedLimit) =>
       'You can join up to $kMaxCommunitiesJoined communities. Leave one '
           'to join another.',
@@ -28,7 +38,7 @@ String communitiesErrorMessage(AppException error) {
       "You've hit today's limit for this action. It resets tomorrow.",
     final RateLimitedException e => rateLimitedMessage(e),
     ProtectedAccountException() =>
-      "Protected accounts can't post in communities.",
+      "Protected accounts can't post in or create communities.",
     FeatureDisabledException() => "Communities aren't available yet.",
     DegradedModeException() =>
       'Dzeroth is in a limited mode right now. Please try again shortly.',

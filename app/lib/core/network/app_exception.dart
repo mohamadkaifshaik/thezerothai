@@ -375,6 +375,13 @@ enum CommunityForbiddenReason {
     "Creating communities isn't available for your account yet.",
   ),
 
+  /// CreateCommunity in open mode by an account younger than the minimum age
+  /// (7 days); [CommunityForbiddenException.eligibleAt] says when it can.
+  accountTooNew(
+    'account_too_new',
+    'New accounts can create a community after 7 days.',
+  ),
+
   /// A reason this build does not know (a newer server). Safe generic text;
   /// never "restricted".
   unknown('', "You can't do that in this community.");
@@ -400,8 +407,14 @@ enum CommunityForbiddenReason {
 /// is [AccountRestrictedException]). Do not retry; the text is fixed per
 /// [reason].
 final class CommunityForbiddenException extends AppException {
-  CommunityForbiddenException(this.reason) : super(reason.userMessage);
+  CommunityForbiddenException(this.reason, {this.eligibleAt})
+    : super(reason.userMessage);
   final CommunityForbiddenReason reason;
+
+  /// For [CommunityForbiddenReason.accountTooNew]: when the account can
+  /// create a community (`metadata["eligible_at"]`, UTC); null when absent or
+  /// unparseable.
+  final DateTime? eligibleAt;
 }
 
 /// Why a community write conflicts with the community's state or a held role

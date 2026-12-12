@@ -138,6 +138,7 @@ AppException mapConnectError(Object error) {
       case common.ErrorReason.ERROR_REASON_FORBIDDEN:
         return CommunityForbiddenException(
           CommunityForbiddenReason.fromWire(detail.metadata['reason']),
+          eligibleAt: DateTime.tryParse(detail.metadata['eligible_at'] ?? ''),
         );
       case common.ErrorReason.ERROR_REASON_COMMUNITY_STATE:
         return CommunityStateException(

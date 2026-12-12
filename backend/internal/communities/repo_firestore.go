@@ -100,6 +100,8 @@ type membershipsDoc struct {
 	Banned    []string  `firestore:"banned"`
 	Modlogged []string  `firestore:"modlogged"`
 	UpdatedAt time.Time `firestore:"updatedAt"`
+	// LastCreatedAt is written by every CreateCommunity (field-level on an existing doc); absent on older docs.
+	LastCreatedAt *time.Time `firestore:"lastCreatedAt,omitempty"`
 }
 
 func nonNil(s []string) []string {
@@ -110,7 +112,11 @@ func nonNil(s []string) []string {
 }
 
 func (d membershipsDoc) memberships() Memberships {
-	return Memberships{Joined: slices.Clone(d.Joined), Owned: slices.Clone(d.Owned), Banned: slices.Clone(d.Banned), Modlogged: slices.Clone(d.Modlogged)}
+	m := Memberships{Joined: slices.Clone(d.Joined), Owned: slices.Clone(d.Owned), Banned: slices.Clone(d.Banned), Modlogged: slices.Clone(d.Modlogged)}
+	if d.LastCreatedAt != nil {
+		m.LastCreatedAt = d.LastCreatedAt.UTC()
+	}
+	return m
 }
 
 func (d communityDoc) community(id string) Community {
@@ -289,7 +295,8 @@ func (r *FirestoreRepo) membershipsInTx(ctx context.Context, tx *firestore.Trans
 // Create implements Repo: one transaction. Reads, fresh and in this order: idempotency/{hash} (a replay
 // returns after reading the community), communityMemberships/{uid} (the owned and joined caps are exact). Writes: Create the
 // community (ACTIVE, PUBLIC, memberCount 1), Create the owner's member doc (JOINED), the memberships doc (owned and joined += id) and
-// Create the idempotency document. At either cap nothing is written. The owned cap is lifetime.
+// Create the idempotency document; the memberships doc also records lastCreatedAt. At either cap, or within p.MinGap of the last
+// create (CreatedRecentlyError), nothing is written. The owned cap is lifetime.
 func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResult, error) {
 	if err := r.ready(); err != nil {
 		return CreateResult{}, err
@@ -319,6 +326,9 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 			return ErrJoinedLimit
 		}
 		now := r.now().UTC()
+		if p.MinGap > 0 && !ms.LastCreatedAt.IsZero() && now.Sub(ms.LastCreatedAt) < p.MinGap {
+			return &CreatedRecentlyError{Until: ms.LastCreatedAt.Add(p.MinGap)}
+		}
 		doc := communityDoc{
 			Name: p.Name, NameLower: namekey.Fold(p.Name), Description: p.Description, Rules: ruleDocs(p.Rules), OwnerID: p.UID, ModeratorIDs: []string{},
 			MemberCount: 1, Status: string(StatusActive), Visibility: VisibilityPublic, RecentRemovals: []removalDoc{},
@@ -332,10 +342,11 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 				{Path: "owned", Value: append(slices.Clone(ms.Owned), p.ID)},
 				{Path: "joined", Value: append(slices.Clone(ms.Joined), p.ID)},
 				{Path: "updatedAt", Value: now},
+				{Path: "lastCreatedAt", Value: now},
 			})
 		} else {
 			b.Create(r.membershipsRef(p.UID), membershipsDoc{
-				Joined: []string{p.ID}, Owned: []string{p.ID}, Banned: []string{}, Modlogged: []string{}, UpdatedAt: now,
+				Joined: []string{p.ID}, Owned: []string{p.ID}, Banned: []string{}, Modlogged: []string{}, UpdatedAt: now, LastCreatedAt: &now,
 			})
 		}
 		r.putIdem(b, p.UID, p.IdemKey, rpcCreateCommunity, p.RequestHash, p.ID)

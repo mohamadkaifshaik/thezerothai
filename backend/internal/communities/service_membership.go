@@ -184,7 +184,7 @@ func (s *service) ListMyCommunities(ctx context.Context, uid, pageToken string) 
 	if pageToken != "" {
 		return MyCommunities{}, mapErr(ctx, "my", uid, "", apierr.Validation("page_token", "page_token must be empty: this list is not paged"))
 	}
-	_, canCreate := s.creators[uid]
+	canCreate := s.canCreate(ctx, uid)
 	ms, err := s.d.Repo.Memberships(ctx, uid)
 	if err != nil {
 		return MyCommunities{}, mapErr(ctx, "my", uid, "", err)
