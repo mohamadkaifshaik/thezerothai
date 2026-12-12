@@ -45,6 +45,7 @@ func (s *Server) UpdateCommunity(ctx context.Context, req *connect.Request[commu
 		c := categoryFromProto(m.GetCategory())
 		in.Category = &c
 	}
+	in.AvatarMediaID = m.AvatarMediaId // "" removes the avatar
 	v, err := s.svc.UpdateCommunity(ctx, uid, in)
 	if err != nil {
 		return nil, err
@@ -104,6 +105,7 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 		CommunityId: c.ID, Name: c.Name, Description: c.Description, MemberCount: c.MemberCount,
 		Status: statusToProto(c.Status), Visibility: communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC,
 		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
+		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL,
 	}
 }
 

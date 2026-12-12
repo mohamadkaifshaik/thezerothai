@@ -432,18 +432,21 @@ func TestUpdateCommunity_PassesSetFieldsAndMapsErrors(t *testing.T) {
 	})
 	t.Run("a nil Rules list is not an empty one in the idempotency hash", func(t *testing.T) {
 		empty := []Rule{}
-		if updateHash(testCID, nil, nil, nil, nil) == updateHash(testCID, nil, nil, &empty, nil) {
+		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, &empty, nil, nil) {
 			t.Error("unset rules and an empty rule list hash alike")
 		}
-		if updateHash(testCID, str(""), nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil) {
+		if updateHash(testCID, str(""), nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil, nil) {
 			t.Error("an empty name and an unset name hash alike")
 		}
-		if updateHash(testCID, nil, nil, nil, nil) == updateHash(otherCID, nil, nil, nil, nil) {
+		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(otherCID, nil, nil, nil, nil, nil) {
 			t.Error("the community id is not in the hash")
 		}
 		tech := CategoryTech
-		if updateHash(testCID, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, &tech) {
+		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, &tech, nil) {
 			t.Error("the category is not in the hash")
+		}
+		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil, str("")) {
+			t.Error("removing the avatar and leaving it unset hash alike")
 		}
 	})
 	for _, tt := range []struct {

@@ -27,14 +27,21 @@ class MediaPurpose extends $pb.ProtobufEnum {
   static const MediaPurpose MEDIA_PURPOSE_AVATAR =
       MediaPurpose._(2, _omitEnumNames ? '' : 'MEDIA_PURPOSE_AVATAR');
 
+  /// A community's avatar (exactly 1; same sizes and stricter Racy rule as AVATAR). UpdateCommunity attaches it to one
+  /// community; a replaced or removed one is retired like a profile avatar when PROFILE_MEDIA_RETIRE=all. An
+  /// upload never attached is deleted by the orphan sweep.
+  static const MediaPurpose MEDIA_PURPOSE_COMMUNITY_AVATAR =
+      MediaPurpose._(4, _omitEnumNames ? '' : 'MEDIA_PURPOSE_COMMUNITY_AVATAR');
+
   static const $core.List<MediaPurpose> values = <MediaPurpose>[
     MEDIA_PURPOSE_UNSPECIFIED,
     MEDIA_PURPOSE_POST,
     MEDIA_PURPOSE_AVATAR,
+    MEDIA_PURPOSE_COMMUNITY_AVATAR,
   ];
 
   static final $core.List<MediaPurpose?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static MediaPurpose? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

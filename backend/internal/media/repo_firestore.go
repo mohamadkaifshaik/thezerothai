@@ -64,11 +64,14 @@ type Doc struct {
 	// chosen at CreateUpload and written with the document. Empty on documents created earlier, whose objects keep
 	// the old "m/{id}.{ext}" names (founder B1). Finalize, the converge path, the retire step, the eraser and post_delete
 	// all derive every name from the document, so the suffix is never sent in a message or logged.
-	NameSuffix      string     `firestore:"nameSuffix,omitempty"`
-	RejectionReason string     `firestore:"rejectionReason,omitempty"`
-	PostID          string     `firestore:"postId,omitempty"`
-	CreatedAt       time.Time  `firestore:"createdAt"`
-	ExpireAt        *time.Time `firestore:"expireAt,omitempty"`
+	NameSuffix      string `firestore:"nameSuffix,omitempty"`
+	RejectionReason string `firestore:"rejectionReason,omitempty"`
+	PostID          string `firestore:"postId,omitempty"`
+	// CommunityID is the community a COMMUNITY_AVATAR is attached to (UpdateCommunity, in its transaction). Set once,
+	// never cleared: a replaced avatar keeps it, so the retire step can tell it belonged to that community.
+	CommunityID string     `firestore:"communityId,omitempty"`
+	CreatedAt   time.Time  `firestore:"createdAt"`
+	ExpireAt    *time.Time `firestore:"expireAt,omitempty"`
 	// ScreeningUntil is the screening claim (M-3): while it is in the future, one FinalizeUpload owns the
 	// SafeSearch spend for this PENDING document and every other call answers MEDIA_NOT_READY. Set by ClaimScreening,
 	// cleared by ReleaseScreening and by Resolve. A claim a crashed call left behind simply expires.

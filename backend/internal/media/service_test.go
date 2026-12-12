@@ -141,6 +141,7 @@ func TestCreateUpload_Validation(t *testing.T) {
 		{"no items", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposePost}, "items"},
 		{"five items", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposePost, Items: []UploadItem{good, good, good, good, good}}, "items"},
 		{"two avatars", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposeAvatar, Items: []UploadItem{good, good}}, "items"},
+		{"two community avatars", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposeCommunityAvatar, Items: []UploadItem{good, good}}, "items"},
 		{"gif", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposePost, Items: []UploadItem{with(func(i *UploadItem) { i.ContentType = "image/gif" })}}, "items[0].thumb_content_type"},
 		{"oversize full", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposePost, Items: []UploadItem{with(func(i *UploadItem) { i.FullBytes = MaxFullBytes + 1 })}}, "items[0].full_size_bytes"},
 		{"zero full", CreateUploadInput{IdempotencyKey: key1, Purpose: PurposePost, Items: []UploadItem{with(func(i *UploadItem) { i.FullBytes = 0 })}}, "items[0].full_size_bytes"},
@@ -494,6 +495,7 @@ func TestBlockedBySafeSearch(t *testing.T) {
 		{"racy post passes", SafeSearch{Racy: LikelihoodVeryLikely}, PurposePost, false},
 		{"racy avatar blocks", SafeSearch{Racy: LikelihoodLikely}, PurposeAvatar, true},
 		{"possible racy avatar passes", SafeSearch{Racy: LikelihoodPossible}, PurposeAvatar, false},
+		{"racy community avatar blocks", SafeSearch{Racy: LikelihoodLikely}, PurposeCommunityAvatar, true},
 		{"racy legacy banner purpose is the post rule", SafeSearch{Racy: LikelihoodLikely}, Purpose("BANNER"), false},
 	}
 	for _, tt := range tests {

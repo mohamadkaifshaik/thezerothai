@@ -19,6 +19,7 @@
 //
 //	POST            a PENDING scheduled post's draft, an unpublished article draft's cover   DraftHolds
 //	AVATAR          the image users/{uid} shows now                                          ProfileImages
+//	COMMUNITY_AVATAR  none: UpdateCommunity attaches it on the document itself (communityId), so a due one is free
 //	other           a purpose the sweep does not know (the removed BANNER): kept, never deleted here (the
 //	                2026-11-12 banner purge erased every legacy banner)
 //
@@ -312,7 +313,9 @@ const (
 )
 
 // candidate reports whether a document can still be an orphan at all.
-func candidate(d *Doc) bool { return d.Published() && d.PostID == "" && d.RetiredAt == nil }
+func candidate(d *Doc) bool {
+	return d.Published() && d.PostID == "" && d.CommunityID == "" && d.RetiredAt == nil
+}
 
 func isProfilePurpose(p string) bool { return p == string(PurposeAvatar) }
 
@@ -423,6 +426,10 @@ func (s *OrphanSweeper) verdictOf(d *Doc, h holderReads) verdict {
 		if !s.d.RetireMode.Allows(d.Purpose) {
 			return verdictKept
 		}
+		return verdictFree
+	case d.Purpose == string(PurposeCommunityAvatar):
+		// UpdateCommunity attaches in the same transaction that removes orphanCheckAt, so nothing outside the document
+		// holds one: an unattached community avatar was never shown anywhere.
 		return verdictFree
 	}
 	return verdictKept // a purpose this sweep does not know is never deleted

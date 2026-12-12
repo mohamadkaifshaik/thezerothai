@@ -247,6 +247,22 @@ func TestOrphanSweep_Verdicts(t *testing.T) {
 				t.Fatalf("res=%+v doc=%+v", res, e.doc(id))
 			}
 		}},
+		{"an unattached community avatar is marked whatever PROFILE_MEDIA_RETIRE says, with no holder read", config.ProfileMediaRetireOff, func(e *orphanEnv) string {
+			return e.seed(uidA, PurposeCommunityAvatar, due)
+		}, func(t *testing.T, e *orphanEnv, id string, res OrphanSweepResult) {
+			if e.doc(id).OrphanedAt == nil || e.profiles.reads != 0 || len(e.drafts.calls) != 0 {
+				t.Fatalf("res=%+v doc=%+v profile reads=%d draft reads=%v", res, e.doc(id), e.profiles.reads, e.drafts.calls)
+			}
+		}},
+		{"a community avatar attached since the query is cleared", config.ProfileMediaRetireAll, func(e *orphanEnv) string {
+			id := e.seed(uidA, PurposeCommunityAvatar, due)
+			e.doc(id).CommunityID = "1234567890123456789"
+			return id
+		}, func(t *testing.T, e *orphanEnv, id string, res OrphanSweepResult) {
+			if res.Attached != 1 || e.doc(id).OrphanCheckAt != nil || e.doc(id).OrphanedAt != nil || e.publicCount(id) != 2 {
+				t.Fatalf("res=%+v doc=%+v", res, e.doc(id))
+			}
+		}},
 		{"an unknown purpose is kept", config.ProfileMediaRetireAll, func(e *orphanEnv) string {
 			id := e.seed(uidA, PurposePost, due)
 			e.doc(id).Purpose = "FUTURE"

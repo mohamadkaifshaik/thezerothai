@@ -9,6 +9,8 @@ import (
 	"fmt"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -138,6 +140,47 @@ func (l *Library) resolveOwned(ctx context.Context, uid, mediaID string, p Purpo
 		return Ref{}, ErrNotReady
 	}
 	return l.ref(d), nil
+}
+
+// CommunityAvatarClaim is a validated COMMUNITY_AVATAR read inside an UpdateCommunity transaction: its published ref,
+// and the write that attaches it to the community.
+type CommunityAvatarClaim struct {
+	Ref Ref
+	doc *firestore.DocumentRef
+}
+
+// Attach appends the attaching write to b: media/{id}.communityId = communityID, and orphanCheckAt removed, so the image
+// is never an orphan-sweep candidate again (the retire step owns it once it is replaced). Call it in the transaction
+// that read the claim.
+func (c *CommunityAvatarClaim) Attach(b store.Batch, communityID string) {
+	b.Update(c.doc, []firestore.Update{{Path: "communityId", Value: communityID}, {Path: "orphanCheckAt", Value: firestore.Delete}})
+}
+
+// LoadCommunityAvatar reads mediaID inside tx and validates it for uid: it must exist, be owned by uid, have purpose
+// COMMUNITY_AVATAR, be published, not be retired, not be attached to a community yet, and not be marked or claimed by the
+// orphan sweep (the mark and this read serialize on the document). ErrNotReady for every failing case (no oracle). It
+// must be called before the transaction's first write.
+func (l *Library) LoadCommunityAvatar(ctx context.Context, tx *firestore.Transaction, uid, mediaID string) (*CommunityAvatarClaim, error) {
+	if !mediaIDPattern.MatchString(mediaID) {
+		return nil, ErrInvalidID
+	}
+	ref := l.repo.ref(mediaID)
+	snap, err := tx.Get(ref)
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return nil, ErrNotReady
+		}
+		return nil, fmt.Errorf("media: load community avatar: %w", err)
+	}
+	d, err := decode(snap)
+	if err != nil {
+		return nil, err
+	}
+	if d.OwnerID != uid || d.Purpose != string(PurposeCommunityAvatar) || !d.Published() || d.RetiredAt != nil ||
+		d.CommunityID != "" || d.Orphaned() {
+		return nil, ErrNotReady
+	}
+	return &CommunityAvatarClaim{Ref: l.ref(d), doc: ref}, nil
 }
 
 // IsNotReady reports whether err is ErrNotReady or ErrInvalidID (both map to MEDIA_NOT_READY).

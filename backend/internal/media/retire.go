@@ -1,5 +1,5 @@
-// retire.go is the `profile_media_retired` job: when a profile's avatar is replaced
-// or removed, the old image's public objects (full and thumbnail) are scheduled for deletion after a grace of at least
+// retire.go is the `profile_media_retired` job: when a profile's avatar, or a community's avatar (purpose
+// COMMUNITY_AVATAR, the message names the community and the fresh read is communities/{cid}), is replaced or removed, the old image's public objects (full and thumbnail) are scheduled for deletion after a grace of at least
 // 24 h. It rides the shared `jobs` Pub/Sub topic like `post_delete` (no new topic, Scheduler job, collection or index):
 // identity.Lifecycle routes messages of this kind to RetireHandler.
 //
@@ -61,6 +61,9 @@ type RetireMessage struct {
 	OldURL      string    `json:"oldUrl"`
 	OldThumbURL string    `json:"oldThumbUrl,omitempty"`
 	ChangedAt   time.Time `json:"changedAt"`
+	// CommunityID is set for a COMMUNITY_AVATAR (and only then): the community whose avatar was replaced or removed. UID
+	// is then the owner who changed it, not necessarily the uploader.
+	CommunityID string `json:"communityId,omitempty"`
 }
 
 // PublicTagger sets customTime on an object of the public bucket (1 Class A each; a missing object is success).
@@ -76,13 +79,21 @@ type ProfileImages interface {
 	ProfileImageURLs(ctx context.Context, uid string) (urls []string, found bool, err error)
 }
 
+// CommunityImages reports, from a fresh read that bypasses every cache, the avatar URLs communities/{cid} holds right
+// now (empty ones omitted). found is false when the document does not exist. *communities.FirestoreRepo implements it.
+type CommunityImages interface {
+	CommunityImageURLs(ctx context.Context, communityID string) (urls []string, found bool, err error)
+}
+
 // RetireDeps is what the retire step needs on top of the post_delete job's. Mode is PROFILE_MEDIA_RETIRE; its zero value
-// is off, so a Jobs built without the step deletes nothing. Now nil means time.Now.
+// is off, so a Jobs built without the step deletes nothing. Now nil means time.Now. Communities may be nil: a community
+// avatar message then fails (nacked) until it is wired.
 type RetireDeps struct {
-	Mode   config.ProfileMediaRetire
-	Users  ProfileImages
-	Tagger PublicTagger
-	Now    func() time.Time
+	Mode        config.ProfileMediaRetire
+	Users       ProfileImages
+	Communities CommunityImages
+	Tagger      PublicTagger
+	Now         func() time.Time
 }
 
 // WithProfileRetire enables the profile_media_retired step on j and returns it.
@@ -91,6 +102,13 @@ func (j *Jobs) WithProfileRetire(d RetireDeps) *Jobs {
 		d.Now = time.Now
 	}
 	j.retire = d
+	return j
+}
+
+// WithCommunityImages wires the fresh community read of the COMMUNITY_AVATAR retire step (apiserver, once the
+// communities repo exists; it is built after media). Call it at startup, before the job serves.
+func (j *Jobs) WithCommunityImages(c CommunityImages) *Jobs {
+	j.retire.Communities = c
 	return j
 }
 
@@ -143,7 +161,9 @@ func (h *RetireHandler) Handle(ctx context.Context, data []byte) (string, error)
 // the future is clamped to now, because Cloud Storage never lets customTime move back and a far-future value would
 // outlive the document's TTL and escape the account eraser.
 func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
-	if !ids.ValidUID(m.UID) || m.Purpose != string(PurposeAvatar) ||
+	community := m.Purpose == string(PurposeCommunityAvatar)
+	if !ids.ValidUID(m.UID) || (m.Purpose != string(PurposeAvatar) && !community) ||
+		community != mediaIDPattern.MatchString(m.CommunityID) ||
 		m.OldURL == "" || len(m.OldURL) > maxImageURLLen || len(m.OldThumbURL) > maxImageURLLen || m.ChangedAt.IsZero() {
 		return "dropped:invalid_message", nil
 	}
@@ -154,7 +174,7 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 	if !ok {
 		return "unparseable", nil // an object name media does not own: left to the account eraser
 	}
-	if j.retire.Users == nil || j.retire.Tagger == nil {
+	if j.retire.Users == nil || j.retire.Tagger == nil || (community && j.retire.Communities == nil) {
 		return "", errors.New("media: profile_media_retired: the step is not wired")
 	}
 	// Microseconds: Firestore timestamps carry no finer precision, and the same value goes on the objects and the document.
@@ -163,13 +183,19 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 		changedAt = now
 	}
 
-	urls, _, err := j.retire.Users.ProfileImageURLs(ctx, m.UID)
+	var urls []string
+	var err error
+	if community {
+		urls, _, err = j.retire.Communities.CommunityImageURLs(ctx, m.CommunityID)
+	} else {
+		urls, _, err = j.retire.Users.ProfileImageURLs(ctx, m.UID)
+	}
 	if err != nil {
-		return "", logger.RedactErr(fmt.Errorf("media: profile_media_retired: read profile: %w", err), m.UID)
+		return "", logger.RedactErr(fmt.Errorf("media: profile_media_retired: read holder: %w", err), m.UID)
 	}
 	for _, u := range urls {
 		if cur, ok := ParseImageURL(u); ok && cur.ID == id {
-			return "still_current", nil // a message never retires an image the profile shows (either purpose)
+			return "still_current", nil // a message never retires an image its profile or community shows
 		}
 	}
 
@@ -181,8 +207,10 @@ func (j *Jobs) Retire(ctx context.Context, m RetireMessage) (string, error) {
 	switch {
 	case !ok || d.RetiredAt != nil:
 		return "duplicate", nil // already retired, or gone with its account
-	case d.OwnerID != m.UID || d.Purpose != m.Purpose || !d.Published():
-		return "refused", nil // not this user's image of this purpose: never touched on a message's word
+	case d.Purpose != m.Purpose || !d.Published(),
+		!community && d.OwnerID != m.UID,
+		community && d.CommunityID != m.CommunityID:
+		return "refused", nil // not this user's (or this community's) image of this purpose: never touched on a message's word
 	}
 
 	// Objects first, from the document's own names (never from the message's URLs), document last.

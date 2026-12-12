@@ -210,7 +210,7 @@ type CommunityServiceClient interface {
 	// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
 	// "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
 	CreateCommunity(context.Context, *connect.Request[v1.CreateCommunityRequest]) (*connect.Response[v1.CreateCommunityResponse], error)
-	// Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+	// Change a community's name, description, rules, category or avatar. Owner only, whether or not the owner is in
 	// COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
 	// ARCHIVED => COMMUNITY_STATE "community_archived". Only the
 	// fields that are set change; the text rules are CreateCommunity's.
@@ -218,6 +218,8 @@ type CommunityServiceClient interface {
 	// own page and feed header show the current name.
 	// One transaction: idempotency doc, the community (fresh), the owner's memberships (modlogged), then the community
 	// with an EDIT moderation-log entry. A request that changes nothing writes only the idempotency doc.
+	// A new avatar adds one read and one write of media/{id} (communityId set, orphanCheckAt removed) in the same
+	// transaction; after the commit a replaced or removed avatar is handed to the profile_media_retired job.
 	UpdateCommunity(context.Context, *connect.Request[v1.UpdateCommunityRequest]) (*connect.Response[v1.UpdateCommunityResponse], error)
 	// One community: the header, its rules, its owner and its moderators. NOT_FOUND for every cause in Status (a SUSPENDED
 	// community is shown to its owner only). viewer_role comes from the community doc and the caller's member doc.
@@ -584,7 +586,7 @@ type CommunityServiceHandler interface {
 	// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
 	// "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
 	CreateCommunity(context.Context, *connect.Request[v1.CreateCommunityRequest]) (*connect.Response[v1.CreateCommunityResponse], error)
-	// Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+	// Change a community's name, description, rules, category or avatar. Owner only, whether or not the owner is in
 	// COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
 	// ARCHIVED => COMMUNITY_STATE "community_archived". Only the
 	// fields that are set change; the text rules are CreateCommunity's.
@@ -592,6 +594,8 @@ type CommunityServiceHandler interface {
 	// own page and feed header show the current name.
 	// One transaction: idempotency doc, the community (fresh), the owner's memberships (modlogged), then the community
 	// with an EDIT moderation-log entry. A request that changes nothing writes only the idempotency doc.
+	// A new avatar adds one read and one write of media/{id} (communityId set, orphanCheckAt removed) in the same
+	// transaction; after the commit a replaced or removed avatar is handed to the profile_media_retired job.
 	UpdateCommunity(context.Context, *connect.Request[v1.UpdateCommunityRequest]) (*connect.Response[v1.UpdateCommunityResponse], error)
 	// One community: the header, its rules, its owner and its moderators. NOT_FOUND for every cause in Status (a SUSPENDED
 	// community is shown to its owner only). viewer_role comes from the community doc and the caller's member doc.

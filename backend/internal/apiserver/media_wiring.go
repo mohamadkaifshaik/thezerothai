@@ -16,6 +16,7 @@ import (
 
 	mediav1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1/mediav1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/articles"
+	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
@@ -267,3 +268,40 @@ func (m postsMediaClaim) HasGIF() bool {
 }
 
 func (m postsMediaClaim) Attach(b store.Batch, postID string) { m.c.Attach(b, postID) }
+
+// communityAvatarLoader adapts media.Library to communities.AvatarLoader: media validates and attaches, communities stores
+// the URLs. Every refusal is communities.ErrAvatarNotReady (one answer, no oracle).
+type communityAvatarLoader struct{ lib *media.Library }
+
+func (l communityAvatarLoader) LoadCommunityAvatar(ctx context.Context, tx *firestore.Transaction, uid, mediaID string) (communities.Avatar, func(store.Batch, string), error) {
+	claim, err := l.lib.LoadCommunityAvatar(ctx, tx, uid, mediaID)
+	if err != nil {
+		if media.IsNotReady(err) {
+			return communities.Avatar{}, nil, communities.ErrAvatarNotReady
+		}
+		return communities.Avatar{}, nil, err
+	}
+	img := communities.Avatar{MediaID: claim.Ref.ID, URL: claim.Ref.URL, ThumbURL: claim.Ref.ThumbURL}
+	return img, claim.Attach, nil
+}
+
+// registerCommunityAvatarRetirement stages, in the UpdateCommunity transaction, the retire job of a replaced or removed
+// community avatar (the profile avatar's outbox path; the handler is registerAvatarRetirement's). Off unless
+// PROFILE_MEDIA_RETIRE allows the purpose.
+func registerCommunityAvatarRetirement(ob *outbox.Outbox, repo *communities.FirestoreRepo, mode config.ProfileMediaRetire) {
+	if !mode.Allows(string(media.PurposeCommunityAvatar)) {
+		return
+	}
+	repo.SetAvatarRetirement(func(b store.Batch, uid, cid string, old communities.Avatar, changedAt time.Time) error {
+		payload, err := json.Marshal(media.RetireMessage{Kind: media.JobKindProfileMediaRetired, UID: uid,
+			Purpose: string(media.PurposeCommunityAvatar), CommunityID: cid, OldURL: old.URL, OldThumbURL: old.ThumbURL,
+			ChangedAt: changedAt.UTC()})
+		if err != nil {
+			return err
+		}
+		key := fmt.Sprintf("%x", sha256.Sum256(payload))
+		return ob.Stage(b, outbox.Entry{Kind: media.JobKindProfileMediaRetired, Key: key, UID: uid, Payload: payload})
+	})
+}
+
+var _ media.CommunityImages = (*communities.FirestoreRepo)(nil)

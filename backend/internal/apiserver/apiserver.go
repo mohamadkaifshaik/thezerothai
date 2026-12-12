@@ -456,8 +456,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// and export section are registered whether or not FEATURE_COMMUNITIES is on); the service and routes are wired with the lists routes.
 	postModerator := posts.NewCommunityModerator(fsClient)
 	communitiesRepo := communities.NewFirestoreRepo(fsClient, idempotency.New(fsClient)).
-		WithPostModerator(postModerator). // the Hide / Restore post write (A12)
-		WithHiddenPosts(postModerator)    // the Hidden posts queue (ListHiddenCommunityPosts)
+		WithPostModerator(postModerator).                         // the Hide / Restore post write (A12)
+		WithHiddenPosts(postModerator).                           // the Hidden posts queue (ListHiddenCommunityPosts)
+		WithAvatars(communityAvatarLoader{lib: mediaMod.library}) // UpdateCommunity's avatar attach
+	mediaMod.jobs.WithCommunityImages(communitiesRepo) // the COMMUNITY_AVATAR retire step's fresh read
+	registerCommunityAvatarRetirement(ob, communitiesRepo, cfg.ProfileMediaRetire)
 	// F-03: every feed drops rows whose author is not ACTIVE through identity's Directory (the page fails closed without it),
 	// so a wiring regression refuses to start instead.
 	timelineDir := identitySvc.(identity.Directory)

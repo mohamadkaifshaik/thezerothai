@@ -360,8 +360,8 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 	if err := idemKeyIssue(in.IdempotencyKey); err != nil {
 		return nil, err
 	}
-	if in.Purpose != PurposePost && in.Purpose != PurposeAvatar {
-		return nil, apierr.Validation("purpose", "purpose must be POST or AVATAR")
+	if in.Purpose != PurposePost && !IsAvatarPurpose(in.Purpose) {
+		return nil, apierr.Validation("purpose", "purpose must be POST, AVATAR or COMMUNITY_AVATAR")
 	}
 	logger.SetRequestField(ctx, fieldPurpose, string(in.Purpose))
 	n := len(in.Items)
@@ -370,7 +370,7 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 		return nil, apierr.Validation("items", "at least one image is required")
 	case n > MaxUploadBatch:
 		return nil, apierr.Validation("items", "at most 4 images per upload")
-	case in.Purpose == PurposeAvatar && n != 1:
+	case IsAvatarPurpose(in.Purpose) && n != 1:
 		return nil, apierr.Validation("items", "an avatar is exactly one image")
 	}
 	if hasMotionMedia(in.Items) && n != 1 { // One GIF per upload, never mixed with other items

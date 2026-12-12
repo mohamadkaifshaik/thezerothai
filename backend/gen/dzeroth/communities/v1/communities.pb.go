@@ -773,9 +773,14 @@ type Community struct {
 	ViewerRole CommunityRole          `protobuf:"varint,7,opt,name=viewer_role,json=viewerRole,proto3,enum=dzeroth.communities.v1.CommunityRole" json:"viewer_role,omitempty"`
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// UNSPECIFIED for a community whose owner has not picked one (written before categories); show it as Other.
-	Category      CommunityCategory `protobuf:"varint,9,opt,name=category,proto3,enum=dzeroth.communities.v1.CommunityCategory" json:"category,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Category CommunityCategory `protobuf:"varint,9,opt,name=category,proto3,enum=dzeroth.communities.v1.CommunityCategory" json:"category,omitempty"`
+	// The community's avatar (400 px); empty when none. The app shows the default tile then, and also when the image
+	// fails to load (its uploader may have deleted their account since).
+	AvatarUrl string `protobuf:"bytes,10,opt,name=avatar_url,json=avatarUrl,proto3" json:"avatar_url,omitempty"`
+	// The 96 px avatar for rows; empty when none.
+	AvatarThumbUrl string `protobuf:"bytes,11,opt,name=avatar_thumb_url,json=avatarThumbUrl,proto3" json:"avatar_thumb_url,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Community) Reset() {
@@ -869,6 +874,20 @@ func (x *Community) GetCategory() CommunityCategory {
 		return x.Category
 	}
 	return CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED
+}
+
+func (x *Community) GetAvatarUrl() string {
+	if x != nil {
+		return x.AvatarUrl
+	}
+	return ""
+}
+
+func (x *Community) GetAvatarThumbUrl() string {
+	if x != nil {
+		return x.AvatarThumbUrl
+	}
+	return ""
 }
 
 // One row of a community's member page.
@@ -1183,7 +1202,11 @@ type UpdateCommunityRequest struct {
 	Rules *CommunityRuleList `protobuf:"bytes,5,opt,name=rules,proto3" json:"rules,omitempty"`
 	// Set => the community's category. A category cannot be cleared: UNSPECIFIED, or a value this server does not know,
 	// => VALIDATION "category".
-	Category      *CommunityCategory `protobuf:"varint,6,opt,name=category,proto3,enum=dzeroth.communities.v1.CommunityCategory,oneof" json:"category,omitempty"`
+	Category *CommunityCategory `protobuf:"varint,6,opt,name=category,proto3,enum=dzeroth.communities.v1.CommunityCategory,oneof" json:"category,omitempty"`
+	// Set => the community's avatar: a READY media id with purpose COMMUNITY_AVATAR that the caller uploaded and that is
+	// not attached to any community yet (anything else => FAILED_PRECONDITION + MEDIA_NOT_READY); "" removes it. The
+	// same id as the current avatar changes nothing. A replaced or removed avatar is retired and can never be set again.
+	AvatarMediaId *string `protobuf:"bytes,7,opt,name=avatar_media_id,json=avatarMediaId,proto3,oneof" json:"avatar_media_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1258,6 +1281,13 @@ func (x *UpdateCommunityRequest) GetCategory() CommunityCategory {
 		return *x.Category
 	}
 	return CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED
+}
+
+func (x *UpdateCommunityRequest) GetAvatarMediaId() string {
+	if x != nil && x.AvatarMediaId != nil {
+		return *x.AvatarMediaId
+	}
+	return ""
 }
 
 type UpdateCommunityResponse struct {
@@ -2720,7 +2750,7 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"P\n" +
 	"\x11CommunityRuleList\x12;\n" +
-	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xdf\x03\n" +
+	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xa8\x04\n" +
 	"\tCommunity\x12!\n" +
 	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -2734,7 +2764,11 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"viewerRole\x129\n" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12E\n" +
-	"\bcategory\x18\t \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryR\bcategory\"\x80\x01\n" +
+	"\bcategory\x18\t \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryR\bcategory\x12\x1d\n" +
+	"\n" +
+	"avatar_url\x18\n" +
+	" \x01(\tR\tavatarUrl\x12(\n" +
+	"\x10avatar_thumb_url\x18\v \x01(\tR\x0eavatarThumbUrl\"\x80\x01\n" +
 	"\x0fCommunityMember\x122\n" +
 	"\x04user\x18\x01 \x01(\v2\x1e.dzeroth.graph.v1.UserListItemR\x04user\x129\n" +
 	"\x04role\x18\x02 \x01(\x0e2%.dzeroth.communities.v1.CommunityRoleR\x04role\"\xf0\x02\n" +
@@ -2755,17 +2789,19 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\bcategory\x18\x05 \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryR\bcategory\"\x97\x01\n" +
 	"\x17CreateCommunityResponse\x12?\n" +
 	"\tcommunity\x18\x01 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity\x12;\n" +
-	"\x05rules\x18\x02 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xd7\x02\n" +
+	"\x05rules\x18\x02 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\x98\x03\n" +
 	"\x16UpdateCommunityRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12!\n" +
 	"\fcommunity_id\x18\x02 \x01(\tR\vcommunityId\x12\x17\n" +
 	"\x04name\x18\x03 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
 	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12?\n" +
 	"\x05rules\x18\x05 \x01(\v2).dzeroth.communities.v1.CommunityRuleListR\x05rules\x12J\n" +
-	"\bcategory\x18\x06 \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryH\x02R\bcategory\x88\x01\x01B\a\n" +
+	"\bcategory\x18\x06 \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryH\x02R\bcategory\x88\x01\x01\x12+\n" +
+	"\x0favatar_media_id\x18\a \x01(\tH\x03R\ravatarMediaId\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
-	"\t_category\"\x97\x01\n" +
+	"\t_categoryB\x12\n" +
+	"\x10_avatar_media_id\"\x97\x01\n" +
 	"\x17UpdateCommunityResponse\x12?\n" +
 	"\tcommunity\x18\x01 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity\x12;\n" +
 	"\x05rules\x18\x02 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"8\n" +
