@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/network/app_exception.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as pb;
+import '../../../../shared/format/error_message_mapper.dart';
 import '../../../../shared/format/scheduled_time.dart';
 import '../../../../shared/format/view_count.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
@@ -42,8 +46,61 @@ class InsightsPanel extends StatelessWidget {
   static String updatedLine(DateTime at) =>
       'Updated ${formatScheduledClock(at)} · Pull down to refresh';
 
+  /// The snackbar of a refresh that failed while numbers stay on screen.
+  static String refreshFailedMessage(AppException error) =>
+      cachedFeedNoticeMessage(
+        error,
+        noun: 'insights',
+        featureDisabledMessage: 'Insights are not available right now.',
+      );
+
   @override
-  Widget build(BuildContext context) => const _PanelBody();
+  Widget build(BuildContext context) =>
+      const _RefreshErrorSnackBar(child: _PanelBody());
+}
+
+/// Shows [InsightsPanel.refreshFailedMessage] for each failed quiet refresh
+/// of the [CreatorInsightsCubit] above it; the numbers stay as they were.
+class _RefreshErrorSnackBar extends StatefulWidget {
+  const _RefreshErrorSnackBar({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_RefreshErrorSnackBar> createState() => _RefreshErrorSnackBarState();
+}
+
+class _RefreshErrorSnackBarState extends State<_RefreshErrorSnackBar> {
+  CreatorInsightsCubit? _cubit;
+  StreamSubscription<AppException>? _subscription;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cubit = context.read<CreatorInsightsCubit>();
+    if (identical(cubit, _cubit)) return;
+    _cubit = cubit;
+    _subscription?.cancel();
+    _subscription = cubit.refreshErrors.listen(_show);
+  }
+
+  void _show(AppException error) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(InsightsPanel.refreshFailedMessage(error))),
+      );
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Owns the [CreatorInsightsCubit] of the signed-in account: keyed by uid, so
@@ -107,8 +164,6 @@ class _ReloadOnResumeState extends State<_ReloadOnResume> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The freshness line under the panel: when the numbers on screen were
-/// fetched. Nothing until the first answer.
 /// Pull to refresh for the insights under [InsightsScope]: a quiet reload of
 /// the selected window. Kept here so the Creator Studio shell reads no bloc
 /// itself (shells_zero_rpc_test).
@@ -124,6 +179,8 @@ class InsightsRefresh extends StatelessWidget {
   );
 }
 
+/// The freshness line under the panel: when the numbers on screen were
+/// fetched. Nothing until the first answer, and nothing under the error view.
 class InsightsUpdatedLine extends StatelessWidget {
   const InsightsUpdatedLine({super.key});
 
@@ -132,6 +189,7 @@ class InsightsUpdatedLine extends StatelessWidget {
     final at = context.select<CreatorInsightsCubit, DateTime?>(
       (cubit) => switch (cubit.state) {
         CreatorInsightsReady(:final fetchedAt) => fetchedAt,
+        CreatorInsightsError() => null,
         _ => cubit.fetchedAt(cubit.windowDays),
       },
     );
@@ -170,7 +228,7 @@ class _PanelBody extends StatelessWidget {
             ),
             CreatorInsightsError(:final error) => AppErrorView(
               error: error,
-              onRetry: cubit.load,
+              onRetry: cubit.retry,
             ),
             CreatorInsightsReady(:final data) => _Ready(data: data),
           },

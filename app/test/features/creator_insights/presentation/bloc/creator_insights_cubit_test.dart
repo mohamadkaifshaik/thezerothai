@@ -219,4 +219,108 @@ void main() {
     await sub.cancel();
     expect(states, [const CreatorInsightsState.loading(windowDays: 28)]);
   });
+
+  group('refresh and retry (Phase A)', () {
+    test('a failed refresh keeps the numbers on screen and reports it once',
+        () async {
+      var calls = 0;
+      when(() => repo.load(windowDays: 28)).thenAnswer((_) async {
+        if (calls++ == 0) return insightsResponse(impressions: 42);
+        throw const NetworkException('offline');
+      });
+      final c = build();
+      addTearDown(c.close);
+      final errors = <AppException>[];
+      final sub = c.refreshErrors.listen(errors.add);
+      addTearDown(sub.cancel);
+      final states = <CreatorInsightsState>[];
+      final stateSub = c.stream.listen(states.add);
+      addTearDown(stateSub.cancel);
+
+      await c.load();
+      await c.refresh();
+      await pumpEventQueue();
+
+      expect(c.state, isA<CreatorInsightsReady>());
+      expect(
+        (c.state as CreatorInsightsReady).data.current.impressions.toInt(),
+        42,
+      );
+      expect(states.whereType<CreatorInsightsError>(), isEmpty);
+      expect(errors, [isA<NetworkException>()]);
+    });
+
+    test('a refresh with nothing on screen fails as the error state', () async {
+      when(() => repo.load(windowDays: 28))
+          .thenThrow(const NetworkException('offline'));
+      final c = build();
+      addTearDown(c.close);
+      final errors = <AppException>[];
+      final sub = c.refreshErrors.listen(errors.add);
+      addTearDown(sub.cancel);
+
+      await c.refresh();
+      await pumpEventQueue();
+
+      expect(c.state, isA<CreatorInsightsError>());
+      expect(errors, isEmpty);
+    });
+
+    test('a failed refresh answered after a window switch is dropped', () async {
+      final pending = Completer<pb.GetCreatorInsightsResponse>();
+      var calls = 0;
+      when(() => repo.load(windowDays: 28)).thenAnswer((_) {
+        if (calls++ == 0) return Future.value(insightsResponse());
+        return pending.future;
+      });
+      when(() => repo.load(windowDays: 7))
+          .thenAnswer((_) async => insightsResponse(days: 7));
+      final c = build();
+      addTearDown(c.close);
+      final errors = <AppException>[];
+      final sub = c.refreshErrors.listen(errors.add);
+      addTearDown(sub.cancel);
+
+      await c.load();
+      unawaited(c.refresh());
+      await c.selectWindow(7);
+      pending.completeError(const NetworkException('offline'));
+      await pumpEventQueue();
+
+      expect(c.state.windowDays, 7);
+      expect(c.state, isA<CreatorInsightsReady>());
+      expect(errors, isEmpty);
+    });
+
+    test('retry asks the server again even with a fresh cached answer',
+        () async {
+      var now = DateTime(2026, 12, 12, 20);
+      var calls = 0;
+      when(() => repo.load(windowDays: 28)).thenAnswer((_) async {
+        calls++;
+        return insightsResponse(impressions: calls);
+      });
+      final c = CreatorInsightsCubit(repository: repo, clock: () => now);
+      addTearDown(c.close);
+
+      await c.load();
+      now = now.add(const Duration(minutes: 1)); // still fresh
+      await c.retry();
+
+      expect(calls, 2);
+      expect(
+        (c.state as CreatorInsightsReady).data.current.impressions.toInt(),
+        2,
+      );
+    });
+
+    test('closing ends the refresh error stream', () async {
+      final c = build();
+      final done = Completer<void>();
+      c.refreshErrors.listen(null, onDone: done.complete);
+      await c.close();
+      await done.future;
+      expect(done.isCompleted, isTrue);
+    });
+  });
 }
