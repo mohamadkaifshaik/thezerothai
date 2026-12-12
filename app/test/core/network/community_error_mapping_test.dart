@@ -50,11 +50,13 @@ void main() {
     }
 
     test('account_too_new carries eligible_at into the text', () {
+      final at = DateTime.now().toUtc().add(const Duration(days: 3));
+      final wire = DateTime.utc(at.year, at.month, at.day, at.hour);
       final e = forbidden({
         'reason': 'account_too_new',
-        'eligible_at': '2026-12-19T09:00:00Z',
+        'eligible_at': wire.toIso8601String(),
       });
-      expect(e.eligibleAt, DateTime.utc(2026, 12, 19, 9));
+      expect(e.eligibleAt, wire);
       expect(communitiesErrorMessage(e), contains('You can create one from'));
       final bare = forbidden({'reason': 'account_too_new', 'eligible_at': 'x'});
       expect(bare.eligibleAt, isNull);
