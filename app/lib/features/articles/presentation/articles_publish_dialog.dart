@@ -9,6 +9,7 @@ class _PublishOptions {
 class _PublishDialog extends StatefulWidget {
   const _PublishDialog({
     required this.draft,
+    this.cover,
     this.initialCaption = '',
     this.initialPolicy = ReplyAudience.everyone,
     this.locked = false,
@@ -16,6 +17,9 @@ class _PublishDialog extends StatefulWidget {
     this.libraryBeside = false,
   });
   final ArticleDraft draft;
+
+  /// The cover as the post preview shows it; null without one.
+  final Widget? cover;
 
   /// The page shows the library beside it where the window allows (not in
   /// focus mode): in band B of the tablet layout its "Publish settings"
@@ -85,10 +89,9 @@ class _PublishDialogState extends State<_PublishDialog> {
                 'Choose your audience',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              const ListTile(
-                title: Text('Everyone'),
-                trailing: Icon(Icons.check_circle),
-              ),
+              const SizedBox(height: AppSpacing.sm),
+              const _AudienceRow(),
+              const SizedBox(height: AppSpacing.md),
               const Divider(),
             ],
             if (settingsHere && _showReplyAudience) ...[
@@ -112,12 +115,25 @@ class _PublishDialogState extends State<_PublishDialog> {
             TextField(
               controller: _caption,
               readOnly: widget.locked,
-              maxLength: 280,
               maxLines: 3,
+              // The server counts characters as code points: so does the
+              // limit (an emoji of several code points counts as several).
+              inputFormatters: [_CodePointLimit(articleMaxCaptionCodePoints)],
               decoration: const InputDecoration(
                 labelText: 'Add a caption to your article',
                 helperText:
                     'Optional. Your Article link will be added automatically.',
+              ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _caption,
+                builder: (_, value, _) => CharacterCounter(
+                  remaining:
+                      articleMaxCaptionCodePoints - value.text.runes.length,
+                  limit: articleMaxCaptionCodePoints,
+                ),
               ),
             ),
             const Divider(),
@@ -128,11 +144,18 @@ class _PublishDialogState extends State<_PublishDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (widget.cover case final cover?) ...[
+                    ClipRRect(
+                      key: const ValueKey('publish-preview-cover'),
+                      borderRadius: BorderRadius.circular(AppRadius.tile),
+                      child: AspectRatio(aspectRatio: 5 / 2, child: cover),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
                   Text(
                     'Article',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.appColors.accentText,
-                    ),
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: context.appColors.accentText),
                   ),
                   Text(
                     widget.draft.title,
@@ -195,11 +218,9 @@ class _PublishSettings extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text('Choose your audience', style: theme.textTheme.titleMedium),
-          const ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text('Everyone'),
-            trailing: Icon(Icons.check_circle),
-          ),
+          const SizedBox(height: AppSpacing.sm),
+          const _AudienceRow(),
+          const SizedBox(height: AppSpacing.md),
           if (showReplyAudience)
             _ReplyAudienceField(
               // A new value from outside (the dialog, a reload) rebuilds it.
@@ -210,6 +231,31 @@ class _PublishSettings extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The audience, which is Everyone for now: a plain row, not a control
+/// (nothing to choose, so nothing that looks tappable).
+class _AudienceRow extends StatelessWidget {
+  const _AudienceRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      key: const ValueKey('publish-audience'),
+      children: [
+        Icon(
+          Icons.public,
+          size: AppIconSize.sm,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text('Everyone', style: theme.textTheme.bodyLarge),
+        ),
+      ],
     );
   }
 }

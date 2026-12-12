@@ -43,7 +43,14 @@ extension _ArticlesLayout on _ArticlesScreenState {
         : _record!.publicationPending
         ? null
         : 'Edit';
-    final modeEnabled = !preview || !(_saving || _busy);
+    // Preview waits for uploads: the page it opens has no editor to take
+    // them in.
+    final modeEnabled =
+        !preview ||
+        !(_saving ||
+            _publishing ||
+            _coverUploading ||
+            _imageUploads.isNotEmpty);
     void mode() => unawaited(
       _navigate(
         preview
@@ -59,11 +66,10 @@ extension _ArticlesLayout on _ArticlesScreenState {
     final publish = AppPillButton(
       label: 'Publish',
       compact: true,
-      busy: _busy,
+      busy: _publishing,
       busySemanticsLabel: 'Publishing',
-      onPressed: _saving || _busy || _draft.publishErrors.isNotEmpty
-          ? null
-          : _publish,
+      // Enabled while something is missing: Publish then says what.
+      onPressed: _saving || _publishing ? null : _publish,
     );
     if (phone) {
       return [

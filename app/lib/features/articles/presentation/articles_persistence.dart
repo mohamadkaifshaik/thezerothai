@@ -163,10 +163,10 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   }
 
   Future<void> _create() async {
-    if (_busy) return;
+    if (_creating) return;
     if (_record != null && !await _readyToLeave()) return;
     if (!mounted) return;
-    setState(() => _busy = true);
+    setState(() => _creating = true);
     try {
       final record = await _repository.create();
       if (!mounted) return;
@@ -181,7 +181,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _creating = false);
     }
   }
 
@@ -229,16 +229,13 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   }
 
   Future<void> _publish() async {
-    if (!await _save() || !mounted) return;
-    final publishErrors = _draft.publishErrors;
-    if (publishErrors.isNotEmpty) {
-      setState(
-        () => _error =
-            _sizeError(publishErrors) ??
-            'Add a title and article body before publishing.',
-      );
+    if (_publishing) return;
+    final missing = _publishChecklist();
+    if (missing.isNotEmpty) {
+      await _showPublishChecklist(missing);
       return;
     }
+    if (!await _save() || !mounted) return;
     // Free with Plus on sale: offer Plus instead of a dialog the server
     // would refuse. Decided on a fresh status (Plus may have been bought on
     // another device); unknown status falls through and the server decides.
@@ -256,6 +253,17 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       maxWidth: AppSize.dialogMax,
       builder: (_) => _PublishDialog(
         draft: _draft,
+        cover: _coverBytes != null
+            ? Image.memory(_coverBytes!, fit: BoxFit.cover)
+            : record.coverUrl.isNotEmpty && _coverMediaId != null
+            ? CachedNetworkImage(
+                imageUrl: record.coverUrl,
+                cacheKey: stableMediaCacheKey(record.coverUrl),
+                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                fit: BoxFit.cover,
+                errorWidget: (_, _, _) => const SizedBox.shrink(),
+              )
+            : null,
         initialCaption: _retryOptions?.caption ?? record.publicationCaption,
         initialPolicy: _publishPolicy(record),
         locked: record.publicationPending || _retryOptions != null,
@@ -266,7 +274,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     );
     if (options == null || !mounted) return;
     _policyChoice = options.policy;
-    setState(() => _busy = true);
+    setState(() => _publishing = true);
     _retryOptions = options;
     final publishKey = sha256
         .convert(
@@ -323,8 +331,77 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         /* Preserve the original error and publication intent. */
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _publishing = false);
     }
+  }
+
+  /// What the article still needs before it can be published, in words;
+  /// empty when it is ready.
+  List<String> _publishChecklist() {
+    final draft = _draft;
+    final errors = draft.publishErrors;
+    return [
+      if (_coverUploading || _imageUploads.isNotEmpty)
+        'Wait for images to finish uploading.',
+      if (errors.contains('title'))
+        draft.title.trim().isEmpty
+            ? 'Add a title.'
+            : 'Fix the title: one line of at most '
+                  '$articleMaxTitleCodePoints characters.',
+      if (errors.contains('body'))
+        draft.plainText.trim().isEmpty &&
+                !draft.blocks.any((b) => b.kind == ArticleBlockKind.image)
+            ? 'Write the article, or add an image.'
+            : 'Shorten the article: at most $articleMaxBodyCodePoints '
+                  'characters in $articleMaxBlocks blocks.',
+      if (errors.contains('bodySize')) ?_sizeError(errors),
+      if (errors.contains('cover')) 'Choose the cover image again.',
+      if (errors.contains('altText'))
+        'Shorten image alt text to $kMaxAltTextLength characters.',
+      if (errors.contains('caption'))
+        'Shorten image captions to $articleMaxImageCaptionCodePoints '
+            'characters.',
+      if (errors.contains('images')) 'Use at most $articleMaxImages images.',
+    ];
+  }
+
+  Future<void> _showPublishChecklist(List<String> missing) async {
+    final colors = Theme.of(context).colorScheme;
+    await showAppMaterialDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Not ready to publish'),
+        content: Column(
+          key: const ValueKey('article-publish-checklist'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final item in missing)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline,
+                      size: AppIconSize.sm,
+                      color: colors.error,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(child: Text(item)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep editing'),
+          ),
+        ],
+      ),
+    );
   }
 
   /// The reply policy a publication goes out with: a locked retry's or a
@@ -337,7 +414,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           : _policyChoice ?? record.publicationReplyAudience);
 
   Future<void> _cover({bool retry = false}) async {
-    if (_busy) return;
+    if (_coverUploading) return;
     final owner = _record!.draft.authorId;
     final articleId = _record!.draft.id;
     final picker = context.read<ImagePickerService>();
@@ -345,7 +422,11 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     _coverUploader ??= MediaUploader(
       repository: context.read<MediaRepository>(),
     );
-    setState(() => _busy = true);
+    bool wanted() =>
+        mounted &&
+        !_coverCancelled &&
+        _record?.draft.authorId == owner &&
+        _record?.draft.id == articleId;
     try {
       if (!retry || _coverJob == null) {
         final files = await picker.pickImages(limit: 1);
@@ -354,15 +435,20 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         if (!mounted) return;
         _coverJob = UploadJob(id: const Uuid().v4(), image: image);
       }
+      setState(() {
+        _coverUploading = true;
+        _coverCancelled = false;
+        _coverProgress = 0;
+      });
       final outcomes = await _coverUploader!.upload(
         purpose: MediaPurpose.MEDIA_PURPOSE_POST,
         jobs: [_coverJob!],
+        onProgress: (_, progress) {
+          if (wanted()) setState(() => _coverProgress = progress);
+        },
+        stillWanted: wanted,
       );
-      if (!mounted ||
-          _record?.draft.authorId != owner ||
-          _record?.draft.id != articleId) {
-        return;
-      }
+      if (!wanted()) return;
       final outcome = outcomes.single;
       if (outcome.status != UploadOutcomeStatus.ready) {
         setState(
@@ -377,11 +463,22 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         _coverBytes = _coverJob!.image.fullBytes;
       });
       _changed();
+    } on UploadInterruptedException {
+      // Cancelled, or the editor moved on.
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _coverUploading = false);
     }
+  }
+
+  /// Stops the cover upload; the cover stays as it was.
+  void _cancelCover() {
+    setState(() {
+      _coverCancelled = true;
+      _coverUploading = false;
+      _coverJob = null;
+    });
   }
 
   Future<void> _delete(ArticleRecord article) async {

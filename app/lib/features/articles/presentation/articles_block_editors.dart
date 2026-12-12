@@ -179,6 +179,8 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                   child: TextField(
                     key: ValueKey(block),
                     controller: block.controller,
+                    focusNode: block.focus,
+                    onChanged: (_) => _splitOnNewline(block),
                     maxLines: null,
                     style: _blockStyle(context, block.kind),
                     decoration: InputDecoration(
@@ -196,5 +198,96 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
         removeButton,
       ],
     );
+  }
+}
+
+/// The card of an image being uploaded ([_PendingImage]): its thumbnail and
+/// progress with Cancel, or why it failed with Retry and Remove.
+extension _ArticlesPendingImages on _ArticlesScreenState {
+  Widget _pendingImageCard(_PendingImage pending) {
+    final theme = Theme.of(context);
+    final failure = pending.failure;
+    return Padding(
+      key: ValueKey('article-image-upload-${pending.job.id}'),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: AppSurface(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              child: SizedBox.square(
+                dimension: 56,
+                child: Image.memory(
+                  pending.job.image.thumbBytes,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Icon(Icons.image_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    failure ?? 'Uploading image\u2026',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: failure == null ? null : theme.colorScheme.error,
+                    ),
+                  ),
+                  if (failure == null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    LinearProgressIndicator(
+                      value: pending.progress > 0 ? pending.progress : null,
+                      semanticsLabel: 'Image upload',
+                      semanticsValue: '${(pending.progress * 100).round()}%',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            if (failure == null)
+              TextButton(
+                onPressed: () => _cancelImage(pending),
+                child: const Text('Cancel'),
+              )
+            else ...[
+              TextButton(
+                onPressed: () => unawaited(_uploadImage(pending)),
+                child: const Text('Retry'),
+              ),
+              TextButton(
+                onPressed: () => _cancelImage(pending),
+                child: const Text('Remove'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The block editors, with each uploading image's card where it will go.
+  List<Widget> _blockEditorsWithUploads() {
+    final numbers = articleListNumbers(_blocks.map((b) => b.kind));
+    final placed = <_PendingImage>{};
+    List<Widget> cardsAfter(_EditableBlock? anchor) => [
+      for (final pending in _imageUploads)
+        if (pending.after == anchor && placed.add(pending))
+          _pendingImageCard(pending),
+    ];
+    return [
+      ...cardsAfter(null),
+      for (final (i, number) in numbers.indexed) ...[
+        _blockEditor(i, number: number),
+        ...cardsAfter(_blocks[i]),
+      ],
+      // The block it followed was removed: at the end.
+      for (final pending in _imageUploads)
+        if (placed.add(pending)) _pendingImageCard(pending),
+    ];
   }
 }

@@ -81,6 +81,40 @@ class ArticleTextController extends TextEditingController {
     return links.every((link) => link == first) ? first : null;
   }
 
+  /// The marks the selection carries: those on every selected character,
+  /// or with a caret those of the character before it (what typing there
+  /// continues). Empty with no valid selection.
+  Set<ArticleMark> get selectionMarks {
+    if (!selection.isValid) return const {};
+    if (selection.isCollapsed) {
+      final offset = selection.start;
+      final run = _at(offset > 0 ? offset - 1 : 0);
+      return run == null ? const {} : Set.of(run.marks);
+    }
+    final runs = _slice(selection.start, selection.end);
+    if (runs.isEmpty) return const {};
+    return runs
+        .map((run) => Set.of(run.marks))
+        .reduce((a, b) => a.intersection(b));
+  }
+
+  /// The runs before and after the character at [offset] (a newline being
+  /// split on), which belongs to neither.
+  (List<ArticleTextRun>, List<ArticleTextRun>) splitAround(int offset) =>
+      (_slice(0, offset), _slice(offset + 1, text.length));
+
+  /// Replaces the text with [runs], the caret at [caret] (default: the end).
+  void replaceRuns(List<ArticleTextRun> runs, {int? caret}) {
+    _runs = List.of(runs);
+    final text = _runText;
+    value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: (caret ?? text.length).clamp(0, text.length),
+      ),
+    );
+  }
+
   /// Applies [mark] (toggled) or [link] to the selection, or removes every
   /// link from it with [removeLink]. False when nothing is selected.
   bool format({ArticleMark? mark, String? link, bool removeLink = false}) {

@@ -9,9 +9,17 @@ import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, TextInputFormatter, TextEditingValue;
+    show
+        Clipboard,
+        ClipboardData,
+        FilteringTextInputFormatter,
+        LogicalKeyboardKey,
+        TextInputFormatter,
+        TextEditingValue;
 import 'package:crypto/crypto.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -99,6 +107,12 @@ part 'articles_link_dialog.dart';
 /// Whether the article library shows beside the page in a window [width] wide:
 /// from 840dp on the tablet layout ([tablet]: both flags, 600-1199dp), from
 /// 1200dp everywhere else (today's rule; desktop unchanged, ruling R-1).
+/// A title is one line: a pasted line break becomes a space.
+final _singleLine = FilteringTextInputFormatter.deny(
+  RegExp(r'[\r\n]+'),
+  replacementString: ' ',
+);
+
 bool articleLibraryShownAt(double width, {required bool tablet}) =>
     width >= (tablet ? AppBreakpoints.expanded : AppBreakpoints.desktop);
 
@@ -172,7 +186,17 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   bool _loading = true;
   bool _saving = false;
   bool _dirty = false;
-  bool _busy = false;
+  /// What is in flight, each on its own so one does not block the others.
+  bool _creating = false;
+  bool _publishing = false;
+  bool _coverUploading = false;
+
+  /// The cover upload's progress, 0 to 1 (0: not known yet).
+  double _coverProgress = 0;
+  bool _coverCancelled = false;
+
+  /// Inline images being uploaded, in the order they were inserted.
+  final _imageUploads = <_PendingImage>[];
   int _generation = 0;
   int _active = 0;
   String _contentSnapshot = '';
@@ -608,7 +632,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                   if (widget.articleId == null)
                     IconButton(
                       tooltip: 'Create article',
-                      onPressed: _busy ? null : _create,
+                      onPressed: _creating ? null : _create,
                       icon: const Icon(Icons.edit_note),
                     ),
                   if (_record != null && !_record!.published)
