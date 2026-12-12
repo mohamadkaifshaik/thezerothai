@@ -16,6 +16,7 @@ import '../../../lists/presentation/widgets/list_unavailable_view.dart'
     show kListOnDarkOutlinedButtonStyle;
 import '../../domain/community_role.dart';
 import '../bloc/community_detail_state.dart';
+import 'community_avatar.dart';
 import 'community_join_control.dart';
 import 'community_about.dart' show communityModeratorsOf;
 import 'community_row.dart';
@@ -171,11 +172,27 @@ class CommunityHeader extends StatelessWidget {
           writeUnavailable: state.pinWriteUnavailable,
         );
 
-  /// The name and, for the owner and moderators, the role badge.
+  /// The hero's avatar sizes: phone, then tablet and desktop.
+  static const double avatarSize = 48;
+  static const double wideAvatarSize = 72;
+
+  /// The name and, for the owner and moderators, the role badge; the
+  /// community's avatar in front of them when it has one (no default tile
+  /// here: the hero stays as designed for a community without a picture).
   Widget _nameRow(Widget name) {
-    final badge = communityRoleBadge(state.community!.role);
+    final community = state.community!;
+    final badge = communityRoleBadge(community.role);
+    final url = community.avatarUrl;
     return Row(
       children: [
+        if (url.isNotEmpty) ...[
+          CommunityAvatar(
+            key: const ValueKey('community-hero-avatar'),
+            url: url,
+            size: wide ? wideAvatarSize : avatarSize,
+          ),
+          SizedBox(width: wide ? AppSpacing.md : AppSpacing.smd),
+        ],
         Flexible(child: Semantics(header: true, child: name)),
         if (badge != null) ...[
           const SizedBox(width: AppSpacing.sm),

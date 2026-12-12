@@ -162,12 +162,17 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
 
   int count(String prefix) => calls.where((c) => c.startsWith(prefix)).length;
 
+  /// The community's avatar (GetCommunity); "" for none.
+  String avatarUrl = '';
+
   pb.Community _community() => pb.Community(
     communityId: kRigCommunityId,
     name: 'Chess club',
     description: description,
     memberCount: Int64(5),
     viewerRole: viewerRole,
+    avatarUrl: avatarUrl,
+    avatarThumbUrl: avatarUrl,
   );
 
   static graph.UserListItem person(String id, String handle, String name) =>

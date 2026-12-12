@@ -239,6 +239,7 @@ class CommunitiesRepository {
     String? description,
     List<pb.CommunityRule>? rules,
     pb.CommunityCategory? category,
+    String? avatarMediaId,
   }) {
     final request = pb.UpdateCommunityRequest(
       idempotencyKey: idempotencyKey,
@@ -248,6 +249,8 @@ class CommunitiesRepository {
     if (description != null) request.description = description;
     if (rules != null) request.rules = pb.CommunityRuleList(rules: rules);
     if (category != null) request.category = category;
+    // "" removes the avatar; null leaves it.
+    if (avatarMediaId != null) request.avatarMediaId = avatarMediaId;
     return _call(() => _apiClient.communities.updateCommunity(request))
         .then((r) {
           _noteJoined(r.community);

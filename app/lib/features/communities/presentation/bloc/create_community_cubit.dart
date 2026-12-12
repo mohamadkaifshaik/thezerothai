@@ -4,12 +4,24 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../../gen/dzeroth/media/v1/media.pbenum.dart' as media;
+import '../../../media/data/image/image_picker_service.dart';
+import '../../../media/data/image/image_upload_slot.dart';
+import '../../../media/data/upload/media_uploader.dart';
+import '../../../media/domain/image_processor.dart';
 import '../../data/communities_repository.dart';
 import '../communities_error_messages.dart';
 
 @immutable
 class CreateCommunityState {
-  const CreateCommunityState({this.busy = false, this.error, this.created});
+  const CreateCommunityState({
+    this.busy = false,
+    this.error,
+    this.created,
+    this.avatarPreview,
+    this.avatarRemoved = false,
+    this.preparingAvatar = false,
+  });
 
   /// A create is in flight (inputs and buttons are disabled).
   final bool busy;
@@ -20,6 +32,38 @@ class CreateCommunityState {
   /// Set once when the call succeeded (the created or the updated
   /// community): the screen opens its page, or closes the editor.
   final pb.Community? created;
+
+  /// The newly picked avatar's on-device thumbnail (not saved yet), or null.
+  final Uint8List? avatarPreview;
+
+  /// Remove was tapped: Save sends `avatar_media_id: ""`.
+  final bool avatarRemoved;
+
+  /// The picked photo is being resized on the device.
+  final bool preparingAvatar;
+
+  /// An avatar change is waiting for Save.
+  bool get avatarChanged => avatarPreview != null || avatarRemoved;
+
+  CreateCommunityState copyWith({
+    bool? busy,
+    String? error,
+    bool clearError = false,
+    pb.Community? created,
+    Uint8List? avatarPreview,
+    bool clearAvatarPreview = false,
+    bool? avatarRemoved,
+    bool? preparingAvatar,
+  }) => CreateCommunityState(
+    busy: busy ?? this.busy,
+    error: clearError ? null : (error ?? this.error),
+    created: created ?? this.created,
+    avatarPreview: clearAvatarPreview
+        ? null
+        : (avatarPreview ?? this.avatarPreview),
+    avatarRemoved: avatarRemoved ?? this.avatarRemoved,
+    preparingAvatar: preparingAvatar ?? this.preparingAvatar,
+  );
 }
 
 /// Create or edit a community: one CreateCommunity (or, with [existing],
@@ -32,13 +76,97 @@ class CreateCommunityState {
 /// One idempotency key per user action, reused when the same action is retried
 /// after a failure (rule 4). The key is tied to the exact payload it was first
 /// sent with: after an edit the next submit is a new action with a new key.
+///
+/// Editing also changes the avatar (owner only, like every edit): a picked
+/// photo is resized on the device ([pickAvatar]), uploaded on Save as a
+/// COMMUNITY_AVATAR through an [ImageUploadSlot] (once: a retry reuses the
+/// media id), then sent as `avatar_media_id`; [removeAvatar] sends "". A
+/// MEDIA_NOT_READY from UpdateCommunity drops the uploaded photo so another
+/// pick starts over. Without the media pieces (media off) there is no avatar
+/// control.
 class CreateCommunityCubit extends Cubit<CreateCommunityState> {
   CreateCommunityCubit({
     required CommunitiesRepository repository,
     this.existing,
     this.existingRules = const [],
+    ImagePickerService? picker,
+    ImageProcessor? processor,
+    MediaUploader? uploader,
   }) : _repository = repository,
-       super(const CreateCommunityState());
+       _picker = picker,
+       super(const CreateCommunityState()) {
+    if (existing != null &&
+        picker != null &&
+        processor != null &&
+        uploader != null) {
+      _avatar = ImageUploadSlot(
+        uploader: uploader,
+        processor: processor,
+        uploadPurpose: media.MediaPurpose.MEDIA_PURPOSE_COMMUNITY_AVATAR,
+        imagePurpose: ImagePurpose.avatar,
+        jobId: 'community-avatar',
+      );
+    }
+  }
+
+  final ImagePickerService? _picker;
+  ImageUploadSlot? _avatar;
+
+  /// The avatar can be changed here (editing, and media is wired).
+  bool get canChangeAvatar => _avatar != null;
+
+  /// Opens the picker and prepares the photo (nothing is sent until Save).
+  Future<void> pickAvatar({Uint8List? initialBytes}) async {
+    final slot = _avatar;
+    final picker = _picker;
+    if (slot == null || picker == null || state.busy || state.preparingAvatar) {
+      return;
+    }
+    final Uint8List? bytes;
+    try {
+      bytes = initialBytes ?? await picker.pickAvatar();
+    } catch (_) {
+      if (!isClosed) {
+        emit(state.copyWith(error: "Couldn't open your photos. Try again."));
+      }
+      return;
+    }
+    if (bytes == null || isClosed) return;
+    emit(state.copyWith(preparingAvatar: true, clearError: true));
+    try {
+      final image = await slot.choose(bytes);
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          preparingAvatar: false,
+          avatarPreview: image.thumbBytes,
+          avatarRemoved: false,
+        ),
+      );
+    } catch (_) {
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          preparingAvatar: false,
+          error:
+              "That file can't be used as a photo. Choose a different image.",
+        ),
+      );
+    }
+  }
+
+  /// Marks the avatar for removal on Save (drops a picked, unsaved photo).
+  void removeAvatar() {
+    if (_avatar == null || state.busy || state.preparingAvatar) return;
+    _avatar!.discard();
+    emit(
+      state.copyWith(
+        clearAvatarPreview: true,
+        avatarRemoved: (existing?.avatarUrl ?? '').isNotEmpty,
+        clearError: true,
+      ),
+    );
+  }
 
   /// The community being edited; null = create.
   final pb.Community? existing;
@@ -49,6 +177,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
   final CommunitiesRepository _repository;
   String? _key;
   String? _payload;
+  String? _avatarIntent;
 
   Future<void> create({
     required String name,
@@ -80,15 +209,34 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
                   rules[i].text != existingRules[i].text,
           ].any((c) => c);
       final categoryChanged = picked && category != before.category;
+      final avatarChanged = state.avatarChanged;
       if (name == before.name &&
           description == before.description &&
           !rulesChanged &&
-          !categoryChanged) {
-        emit(CreateCommunityState(created: before));
+          !categoryChanged &&
+          !avatarChanged) {
+        emit(state.copyWith(created: before));
         return;
       }
-      emit(const CreateCommunityState(busy: true));
+      emit(state.copyWith(busy: true, clearError: true));
+      String? avatarId;
+      var uploading = false;
       try {
+        if (state.avatarRemoved) {
+          avatarId = '';
+        } else if (state.avatarPreview != null) {
+          uploading = true;
+          avatarId = await _avatar?.ensureUploaded();
+          uploading = false;
+        }
+        if (isClosed) return;
+        // The key covers the avatar too: a different photo is a different
+        // request body.
+        final intent = '$payload\u0000${avatarId ?? '-'}';
+        if (_avatarIntent != intent) {
+          _avatarIntent = intent;
+          if (avatarChanged) _key = _uuid.v4();
+        }
         final r = await _repository.updateCommunity(
           idempotencyKey: _key!,
           communityId: before.communityId,
@@ -96,16 +244,34 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
           description: description == before.description ? null : description,
           rules: rulesChanged ? rules : null,
           category: categoryChanged ? category : null,
+          avatarMediaId: avatarId,
         );
         if (isClosed) return;
-        emit(CreateCommunityState(created: r.community));
+        emit(state.copyWith(busy: false, created: r.community));
       } on AppException catch (error) {
         if (isClosed) return;
-        emit(CreateCommunityState(error: communitiesErrorMessage(error)));
+        // Only UpdateCommunity's refusal means the uploaded photo is gone.
+        final dropped =
+            error is MediaNotReadyException &&
+            !uploading &&
+            avatarId != null &&
+            avatarId.isNotEmpty;
+        if (dropped) _avatar?.discard();
+        final photoRefused = uploading && error is ValidationException;
+        emit(
+          state.copyWith(
+            busy: false,
+            error: photoRefused
+                ? error.message
+                : communitiesErrorMessage(error),
+            clearAvatarPreview:
+                dropped || (photoRefused && !(_avatar?.hasImage ?? false)),
+          ),
+        );
       }
       return;
     }
-    emit(const CreateCommunityState(busy: true));
+    emit(state.copyWith(busy: true, clearError: true));
     try {
       final r = await _repository.createCommunity(
         idempotencyKey: _key!,
@@ -115,10 +281,10 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
         category: picked ? category : null,
       );
       if (isClosed) return;
-      emit(CreateCommunityState(created: r.community));
+      emit(state.copyWith(busy: false, created: r.community));
     } on AppException catch (error) {
       if (isClosed) return;
-      emit(CreateCommunityState(error: communitiesErrorMessage(error)));
+      emit(state.copyWith(busy: false, error: communitiesErrorMessage(error)));
     }
   }
 }

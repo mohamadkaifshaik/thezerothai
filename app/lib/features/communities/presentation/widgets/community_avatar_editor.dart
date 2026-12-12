@@ -1,0 +1,98 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../bloc/create_community_cubit.dart';
+import 'community_avatar.dart';
+
+/// The Edit community form's avatar control: the picture as it will be saved
+/// (a just-picked photo, the stored avatar, or the default tile once removed
+/// or when there is none), "Choose photo" / "Change photo", and "Remove" while
+/// there is a picture to remove. Nothing is sent until Save.
+class CommunityAvatarEditor extends StatelessWidget {
+  const CommunityAvatarEditor({
+    super.key,
+    required this.url,
+    required this.state,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  /// The stored avatar ("" for none).
+  final String url;
+  final CreateCommunityState state;
+  final VoidCallback onPick;
+  final VoidCallback onRemove;
+
+  static const double size = 72;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final preview = state.avatarPreview;
+    final shownUrl = state.avatarRemoved ? '' : url;
+    final hasPicture = preview != null || shownUrl.isNotEmpty;
+    final locked = state.busy || state.preparingAvatar;
+    return Row(
+      children: [
+        SizedBox.square(
+          dimension: size,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              CommunityAvatar(
+                key: const ValueKey('community-avatar-editor-image'),
+                url: shownUrl,
+                bytes: preview,
+                size: size,
+              ),
+              if (state.preparingAvatar)
+                const Center(
+                  child: SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      semanticsLabel: 'Preparing photo',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Avatar', style: theme.textTheme.titleSmall),
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  AppPillButton(
+                    label: hasPicture ? 'Change photo' : 'Choose photo',
+                    variant: AppButtonVariant.outline,
+                    compact: true,
+                    onPressed: locked ? null : onPick,
+                  ),
+                  if (hasPicture)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: AppSpacing.minTapTarget,
+                      ),
+                      child: TextButton(
+                        onPressed: locked ? null : onRemove,
+                        child: const Text('Remove'),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
