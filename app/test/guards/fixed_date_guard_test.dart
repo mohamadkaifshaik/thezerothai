@@ -47,6 +47,9 @@ const Map<String, String> _allowlist = {
   'features/beacons/domain/plan_quick_start_test.dart':
       'quickStartFor is a pure function that takes now as an argument; every '
       'comparison is between fixed values',
+  'features/rankings/region_lifecycle_copy_test.dart':
+      'rankingsRegionErrorMessage and ViewerRank.canChangeCity take now as an '
+      'argument; every comparison is between fixed values',
   'features/onboarding/presentation/bloc/onboarding_bloc_test.dart':
       'cachedAt is data on a mocked repository result; the bloc never '
       'compares it with the clock',

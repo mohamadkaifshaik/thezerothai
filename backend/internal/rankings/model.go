@@ -108,7 +108,12 @@ type RankingProfile struct {
 	DistrictCode     string    `firestore:"districtCode"`
 	DistrictName     string    `firestore:"districtName"`
 	GeoCooldownUntil time.Time `firestore:"geoCooldownUntil"`
-	UpdatedAt        time.Time `firestore:"updatedAt"`
+	// GraceUntil ends the one free region change after a change made with no cooldown running (zero once used).
+	GraceUntil time.Time `firestore:"graceUntil,omitempty"`
+	// RegionSince is the IST day (YYYYMMDD) from which points count toward the current region; empty on profiles written
+	// before it existed (all days count).
+	RegionSince string    `firestore:"regionSince,omitempty"`
+	UpdatedAt   time.Time `firestore:"updatedAt"`
 }
 
 // GeoCodeFor returns the profile's geo code for scope.
@@ -210,7 +215,10 @@ type Repo interface {
 	GetProfiles(ctx context.Context, uids []string) (map[string]RankingProfile, error)
 	ListOptedInProfiles(ctx context.Context) ([]RankingProfile, error)
 	SetProfile(ctx context.Context, uid, idemKey, reqHash string, next RankingProfile, now time.Time) (RankingProfile, bool, error)
+	// ClearProfile withdraws uid: it stores WithdrawalTombstone(current) or deletes the profile when there is none to keep.
 	ClearProfile(ctx context.Context, uid, idemKey, reqHash string, now time.Time) (bool, error)
+	// DeleteUserRanks removes every cached rank doc of uid (withdrawal and account erasure).
+	DeleteUserRanks(ctx context.Context, uid string) error
 
 	// RecordScoreEvent atomically deduplicates EventKey, enforces optional caps, and increments rankingsDaily.
 	// Returns recorded=false if duplicate or capped.

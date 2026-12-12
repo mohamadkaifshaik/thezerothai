@@ -122,22 +122,44 @@ func (m *memRepo) SetProfile(_ context.Context, uid, idemKey, reqHash string, ne
 		}
 		return m.profiles[uid], true, nil
 	}
-	if cur, ok := m.profiles[uid]; ok && cur.OptedIn && cur.DistrictCode != next.DistrictCode && now.Before(cur.GeoCooldownUntil) {
-		return RankingProfile{}, false, ErrGeoCooldownActive
+	var cur *RankingProfile
+	if c, ok := m.profiles[uid]; ok {
+		cur = &c
+	}
+	next, err := ApplyRegionChange(cur, next, now)
+	if err != nil {
+		return RankingProfile{}, false, err
 	}
 	m.profiles[uid] = next
 	m.idem[idemKey] = reqHash
 	return next, false, nil
 }
 
-func (m *memRepo) ClearProfile(_ context.Context, uid, idemKey, reqHash string, _ time.Time) (bool, error) {
+func (m *memRepo) DeleteUserRanks(_ context.Context, uid string) error {
+	for k, d := range m.userRanks {
+		if d.UID == uid {
+			delete(m.userRanks, k)
+		}
+	}
+	return nil
+}
+
+func (m *memRepo) ClearProfile(_ context.Context, uid, idemKey, reqHash string, now time.Time) (bool, error) {
 	if prevHash, ok := m.idem[idemKey]; ok {
 		if prevHash != reqHash {
 			return false, ErrKeyReused
 		}
 		return true, nil
 	}
-	delete(m.profiles, uid)
+	var cur *RankingProfile
+	if c, ok := m.profiles[uid]; ok {
+		cur = &c
+	}
+	if tomb, keep := WithdrawalTombstone(cur, now); keep {
+		m.profiles[uid] = tomb
+	} else {
+		delete(m.profiles, uid)
+	}
 	m.idem[idemKey] = reqHash
 	return false, nil
 }
@@ -318,10 +340,13 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 		t.Fatalf("SetRankingRegion u2: %v", err)
 	}
 
-	// Geo-hopping to Bengaluru within 30 days is rejected.
+	// Geo-hopping to Bengaluru within 30 days (once the 24-hour grace has passed) is rejected.
+	opted := now
+	now = now.Add(RegionChangeGrace + time.Hour)
 	if _, err := svc.SetRankingRegion(ctx, "u1", "in.blr", "idem-key-000000000003"); err == nil {
 		t.Fatal("expected 30-day geo-change cooldown error")
 	}
+	now = opted
 
 	// Record engagement: u1 gets plan check-in (+25), u2 gets video watch (+8) + duplicate video share (0).
 	_ = svc.RecordEngagement(ctx, EngagementInput{CreatorUID: "u1", ActorUID: "u3", ContentID: "b1", Kind: EventPlanCheckIn, At: now})

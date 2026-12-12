@@ -4,6 +4,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../shared/format/error_message_mapper.dart';
 import '../../data/rankings_repository.dart';
 import '../../domain/ranking_models.dart';
+import '../rankings_error_messages.dart';
 import 'rankings_state.dart';
 
 class RankingsCubit extends Cubit<RankingsState> {
@@ -116,46 +117,31 @@ class RankingsCubit extends Cubit<RankingsState> {
     emit(state.copyWith(selectedCreatorId: userId));
   }
 
-  Future<String?> optInRegion(String areaId) async {
-    final reqEpoch = _epoch;
-    emit(state.copyWith(submittingRegion: true, clearError: true));
-    try {
-      await _repository.setRankingRegion(areaId: areaId);
-      if (reqEpoch != _epoch || isClosed) return null;
-      _cache.clear();
-      emit(state.copyWith(submittingRegion: false));
-      await load(forceRefresh: true);
-      return null;
-    } on AppException catch (e) {
-      if (reqEpoch != _epoch || isClosed) return e.message;
-      emit(state.copyWith(submittingRegion: false));
-      return e.message;
-    } catch (_) {
-      if (reqEpoch != _epoch || isClosed) return 'Unable to update region.';
-      emit(state.copyWith(submittingRegion: false));
-      return 'Unable to update region.';
-    }
-  }
+  Future<String?> optInRegion(String areaId) =>
+      _regionWrite(() => _repository.setRankingRegion(areaId: areaId));
 
-  Future<String?> clearRegion() async {
+  Future<String?> clearRegion() => _regionWrite(_repository.clearRankingRegion);
+
+  /// Runs a region write, then reloads. Returns friendly error text, or null
+  /// on success.
+  Future<String?> _regionWrite(Future<void> Function() write) async {
     final reqEpoch = _epoch;
+    final cooldownUntil = state.data?.viewerRank.geoCooldownUntil;
     emit(state.copyWith(submittingRegion: true, clearError: true));
+    String? err;
     try {
-      await _repository.clearRankingRegion();
-      if (reqEpoch != _epoch || isClosed) return null;
-      _cache.clear();
-      emit(state.copyWith(submittingRegion: false));
-      await load(forceRefresh: true);
-      return null;
+      await write();
     } on AppException catch (e) {
-      if (reqEpoch != _epoch || isClosed) return e.message;
-      emit(state.copyWith(submittingRegion: false));
-      return e.message;
+      err = rankingsRegionErrorMessage(e, cooldownUntil: cooldownUntil);
     } catch (_) {
-      if (reqEpoch != _epoch || isClosed) return 'Unable to leave rankings.';
-      emit(state.copyWith(submittingRegion: false));
-      return 'Unable to leave rankings.';
+      err = 'Unable to update your ranking region. Try again.';
     }
+    if (reqEpoch != _epoch || isClosed) return err;
+    emit(state.copyWith(submittingRegion: false));
+    if (err != null) return err;
+    _cache.clear();
+    await load(forceRefresh: true);
+    return null;
   }
 
   void reset() {

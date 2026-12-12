@@ -210,6 +210,14 @@ const ViewerRank$json = {
       '6': '.dzeroth.rankings.v1.ScoreBreakdown',
       '10': 'breakdown'
     },
+    {
+      '1': 'grace_until',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'graceUntil'
+    },
   ],
 };
 
@@ -222,7 +230,8 @@ final $typed_data.Uint8List viewerRankDescriptor = $convert.base64Decode(
     'KAlSD3N1Z2dlc3RlZENpdHlJZBIuChNzdWdnZXN0ZWRfY2l0eV9uYW1lGAggASgJUhFzdWdnZX'
     'N0ZWRDaXR5TmFtZRJIChJnZW9fY29vbGRvd25fdW50aWwYCSABKAsyGi5nb29nbGUucHJvdG9i'
     'dWYuVGltZXN0YW1wUhBnZW9Db29sZG93blVudGlsEkEKCWJyZWFrZG93bhgKIAEoCzIjLmR6ZX'
-    'JvdGgucmFua2luZ3MudjEuU2NvcmVCcmVha2Rvd25SCWJyZWFrZG93bg==');
+    'JvdGgucmFua2luZ3MudjEuU2NvcmVCcmVha2Rvd25SCWJyZWFrZG93bhI7CgtncmFjZV91bnRp'
+    'bBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCmdyYWNlVW50aWw=');
 
 @$core.Deprecated('Use getLeaderboardRequestDescriptor instead')
 const GetLeaderboardRequest$json = {

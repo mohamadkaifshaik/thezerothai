@@ -96,6 +96,7 @@ type HydratedEntry struct {
 // ViewerRankView is the caller's personal rank and opt-in status.
 type ViewerRankView struct {
 	OptedIn           bool
+	GraceUntil        time.Time
 	Rank              int32
 	TotalPoints       int64
 	PointsToTop10     int64
@@ -217,6 +218,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	if prof != nil && prof.OptedIn {
 		viewer.OptedIn = true
 		viewer.GeoCooldownUntil = prof.GeoCooldownUntil
+		viewer.GraceUntil = prof.GraceUntil
 		viewer.GeoCode = prof.GeoCodeFor(scope)
 		viewer.RegionLabel = prof.RegionLabelFor(scope)
 
@@ -228,7 +230,7 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 			viewer.Breakdown = ur.Breakdown
 		} else {
 			// Fallback to direct rolling window sum if user hasn't been rolled up yet.
-			if b, err := s.repo.GetCreatorWindowScore(ctx, callerUID, RollingDays(s.now(), window.Days())); err == nil {
+			if b, err := s.repo.GetCreatorWindowScore(ctx, callerUID, prof.RegionDays(RollingDays(s.now(), window.Days()))); err == nil {
 				pts := b.CategoryScore(category)
 				viewer.Breakdown = b
 				viewer.TotalPoints = pts
@@ -287,6 +289,9 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 	}
 
 	days := RollingDays(s.now(), window.Days())
+	if optedIn {
+		days = rp.RegionDays(days)
+	}
 	breakdown, err := s.repo.GetCreatorWindowScore(ctx, creatorUID, days)
 	if err != nil {
 		return nil, err
@@ -335,17 +340,16 @@ func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemK
 
 	now := s.now().UTC()
 	next := RankingProfile{
-		UID:              callerUID,
-		OptedIn:          true,
-		AreaID:           areaID,
-		CountryCode:      h.CountryCode,
-		CountryName:      h.CountryName,
-		StateCode:        h.StateCode,
-		StateName:        h.StateName,
-		DistrictCode:     h.DistrictCode,
-		DistrictName:     h.DistrictName,
-		GeoCooldownUntil: now.Add(GeoChangeCooldown),
-		UpdatedAt:        now,
+		UID:          callerUID,
+		OptedIn:      true,
+		AreaID:       areaID,
+		CountryCode:  h.CountryCode,
+		CountryName:  h.CountryName,
+		StateCode:    h.StateCode,
+		StateName:    h.StateName,
+		DistrictCode: h.DistrictCode,
+		DistrictName: h.DistrictName,
+		UpdatedAt:    now,
 	}
 
 	fullKey := idempotency.Key(callerUID, "rankings.SetRankingRegion", idemKey)
@@ -362,11 +366,13 @@ func (s *Service) SetRankingRegion(ctx context.Context, callerUID, areaID, idemK
 		return nil, err
 	}
 
+	s.InvalidateBoardCache()
 	return &ViewerRankView{
 		OptedIn:          saved.OptedIn,
 		GeoCode:          saved.DistrictCode,
 		RegionLabel:      saved.DistrictName,
 		GeoCooldownUntil: saved.GeoCooldownUntil,
+		GraceUntil:       saved.GraceUntil,
 	}, nil
 }
 
@@ -376,15 +382,30 @@ func (s *Service) ClearRankingRegion(ctx context.Context, callerUID, idemKey str
 		return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "invalid idempotency key").
 			WithMeta("field", "idempotency_key")
 	}
+	prev, err := s.repo.GetProfile(ctx, callerUID)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now().UTC()
 	fullKey := idempotency.Key(callerUID, "rankings.ClearRankingRegion", idemKey)
 	reqHash := hashBody("clear_region")
-	if _, err := s.repo.ClearProfile(ctx, callerUID, fullKey, reqHash, s.now().UTC()); err != nil {
+	if _, err := s.repo.ClearProfile(ctx, callerUID, fullKey, reqHash, now); err != nil {
 		if errors.Is(err, ErrKeyReused) {
 			return nil, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "idempotency key reused with different request")
 		}
 		return nil, err
 	}
-	return &ViewerRankView{OptedIn: false}, nil
+	// Reads already hide a withdrawn creator (withoutWithdrawn); this also removes them from the stored boards and rank
+	// docs. Best effort: a failure is logged, never returned, because the withdrawal itself is committed.
+	if prev != nil && prev.OptedIn {
+		s.removeFromBoards(ctx, callerUID, s.canonicalProfile(*prev))
+	}
+	s.InvalidateBoardCache()
+	out := &ViewerRankView{OptedIn: false}
+	if tomb, keep := WithdrawalTombstone(prev, now); keep {
+		out.GeoCooldownUntil = tomb.GeoCooldownUntil
+	}
+	return out, nil
 }
 
 // RecordContentSignal records a client-observed video watch completion (+8) or article read dwell (+6).
@@ -570,4 +591,44 @@ func (s *Service) canonicalProfilePtr(p *RankingProfile) *RankingProfile {
 	}
 	c := s.canonicalProfile(*p)
 	return &c
+}
+
+// removeFromBoards drops uid from every stored board of its region (3 scopes x 2 windows x 5 categories, at most 30
+// snapshot reads and only the changed ones written) and deletes its rank docs.
+func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingProfile) {
+	for _, scope := range allScopes {
+		geo := p.GeoCodeFor(scope)
+		if geo == "" {
+			continue
+		}
+		for _, win := range allWindows {
+			for _, cat := range allCategories {
+				key := BoardKey(scope, geo, win, cat)
+				snap, err := s.repo.GetSnapshot(ctx, key)
+				if err != nil {
+					slog.WarnContext(ctx, "rankings_withdraw_board_read_failed", "board", key, "err", err)
+					continue
+				}
+				if snap == nil {
+					continue
+				}
+				kept := snap.Entries[:0:0]
+				for _, e := range snap.Entries {
+					if e.UID != uid {
+						kept = append(kept, e)
+					}
+				}
+				if len(kept) == len(snap.Entries) {
+					continue
+				}
+				snap.Entries = kept
+				if err := s.repo.PutSnapshot(ctx, *snap); err != nil {
+					slog.WarnContext(ctx, "rankings_withdraw_board_write_failed", "board", key, "err", err)
+				}
+			}
+		}
+	}
+	if err := s.repo.DeleteUserRanks(ctx, uid); err != nil {
+		slog.WarnContext(ctx, "rankings_withdraw_user_ranks_failed", "err", err)
+	}
 }

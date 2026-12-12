@@ -501,8 +501,10 @@ type ViewerRank struct {
 	// Non-null when a region change cooldown is active.
 	GeoCooldownUntil *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=geo_cooldown_until,json=geoCooldownUntil,proto3" json:"geo_cooldown_until,omitempty"`
 	Breakdown        *ScoreBreakdown        `protobuf:"bytes,10,opt,name=breakdown,proto3" json:"breakdown,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Non-null while the one free city correction after a change is still available (24 hours).
+	GraceUntil    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=grace_until,json=graceUntil,proto3" json:"grace_until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ViewerRank) Reset() {
@@ -601,6 +603,13 @@ func (x *ViewerRank) GetGeoCooldownUntil() *timestamppb.Timestamp {
 func (x *ViewerRank) GetBreakdown() *ScoreBreakdown {
 	if x != nil {
 		return x.Breakdown
+	}
+	return nil
+}
+
+func (x *ViewerRank) GetGraceUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GraceUntil
 	}
 	return nil
 }
@@ -1216,7 +1225,7 @@ const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\ftotal_points\x18\x05 \x01(\x03R\vtotalPoints\x12A\n" +
 	"\tbreakdown\x18\x06 \x01(\v2#.dzeroth.rankings.v1.ScoreBreakdownR\tbreakdown\x12G\n" +
 	"\vactive_plan\x18\a \x01(\v2&.dzeroth.rankings.v1.ActivePlanPreviewR\n" +
-	"activePlan\"\xae\x03\n" +
+	"activePlan\"\xeb\x03\n" +
 	"\n" +
 	"ViewerRank\x12\x19\n" +
 	"\bopted_in\x18\x01 \x01(\bR\aoptedIn\x12\x12\n" +
@@ -1229,7 +1238,9 @@ const file_dzeroth_rankings_v1_rankings_proto_rawDesc = "" +
 	"\x13suggested_city_name\x18\b \x01(\tR\x11suggestedCityName\x12H\n" +
 	"\x12geo_cooldown_until\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x10geoCooldownUntil\x12A\n" +
 	"\tbreakdown\x18\n" +
-	" \x01(\v2#.dzeroth.rankings.v1.ScoreBreakdownR\tbreakdown\"\xe9\x01\n" +
+	" \x01(\v2#.dzeroth.rankings.v1.ScoreBreakdownR\tbreakdown\x12;\n" +
+	"\vgrace_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"graceUntil\"\xe9\x01\n" +
 	"\x15GetLeaderboardRequest\x127\n" +
 	"\x05scope\x18\x01 \x01(\x0e2!.dzeroth.rankings.v1.RankingScopeR\x05scope\x12\x19\n" +
 	"\bgeo_code\x18\x02 \x01(\tR\ageoCode\x12:\n" +
@@ -1343,37 +1354,38 @@ var file_dzeroth_rankings_v1_rankings_proto_depIdxs = []int32{
 	5,  // 3: dzeroth.rankings.v1.LeaderboardEntry.active_plan:type_name -> dzeroth.rankings.v1.ActivePlanPreview
 	18, // 4: dzeroth.rankings.v1.ViewerRank.geo_cooldown_until:type_name -> google.protobuf.Timestamp
 	4,  // 5: dzeroth.rankings.v1.ViewerRank.breakdown:type_name -> dzeroth.rankings.v1.ScoreBreakdown
-	0,  // 6: dzeroth.rankings.v1.GetLeaderboardRequest.scope:type_name -> dzeroth.rankings.v1.RankingScope
-	1,  // 7: dzeroth.rankings.v1.GetLeaderboardRequest.window:type_name -> dzeroth.rankings.v1.RankingWindow
-	2,  // 8: dzeroth.rankings.v1.GetLeaderboardRequest.category:type_name -> dzeroth.rankings.v1.RankingCategory
-	0,  // 9: dzeroth.rankings.v1.GetLeaderboardResponse.scope:type_name -> dzeroth.rankings.v1.RankingScope
-	1,  // 10: dzeroth.rankings.v1.GetLeaderboardResponse.window:type_name -> dzeroth.rankings.v1.RankingWindow
-	2,  // 11: dzeroth.rankings.v1.GetLeaderboardResponse.category:type_name -> dzeroth.rankings.v1.RankingCategory
-	6,  // 12: dzeroth.rankings.v1.GetLeaderboardResponse.entries:type_name -> dzeroth.rankings.v1.LeaderboardEntry
-	7,  // 13: dzeroth.rankings.v1.GetLeaderboardResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
-	18, // 14: dzeroth.rankings.v1.GetLeaderboardResponse.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 15: dzeroth.rankings.v1.GetCreatorBreakdownRequest.window:type_name -> dzeroth.rankings.v1.RankingWindow
-	19, // 16: dzeroth.rankings.v1.GetCreatorBreakdownResponse.user:type_name -> dzeroth.common.v1.AuthorSnapshot
-	4,  // 17: dzeroth.rankings.v1.GetCreatorBreakdownResponse.breakdown:type_name -> dzeroth.rankings.v1.ScoreBreakdown
-	5,  // 18: dzeroth.rankings.v1.GetCreatorBreakdownResponse.active_plan:type_name -> dzeroth.rankings.v1.ActivePlanPreview
-	7,  // 19: dzeroth.rankings.v1.SetRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
-	7,  // 20: dzeroth.rankings.v1.ClearRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
-	3,  // 21: dzeroth.rankings.v1.RecordContentSignalRequest.kind:type_name -> dzeroth.rankings.v1.ContentSignalKind
-	8,  // 22: dzeroth.rankings.v1.RankingService.GetLeaderboard:input_type -> dzeroth.rankings.v1.GetLeaderboardRequest
-	10, // 23: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:input_type -> dzeroth.rankings.v1.GetCreatorBreakdownRequest
-	12, // 24: dzeroth.rankings.v1.RankingService.SetRankingRegion:input_type -> dzeroth.rankings.v1.SetRankingRegionRequest
-	14, // 25: dzeroth.rankings.v1.RankingService.ClearRankingRegion:input_type -> dzeroth.rankings.v1.ClearRankingRegionRequest
-	16, // 26: dzeroth.rankings.v1.RankingService.RecordContentSignal:input_type -> dzeroth.rankings.v1.RecordContentSignalRequest
-	9,  // 27: dzeroth.rankings.v1.RankingService.GetLeaderboard:output_type -> dzeroth.rankings.v1.GetLeaderboardResponse
-	11, // 28: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:output_type -> dzeroth.rankings.v1.GetCreatorBreakdownResponse
-	13, // 29: dzeroth.rankings.v1.RankingService.SetRankingRegion:output_type -> dzeroth.rankings.v1.SetRankingRegionResponse
-	15, // 30: dzeroth.rankings.v1.RankingService.ClearRankingRegion:output_type -> dzeroth.rankings.v1.ClearRankingRegionResponse
-	17, // 31: dzeroth.rankings.v1.RankingService.RecordContentSignal:output_type -> dzeroth.rankings.v1.RecordContentSignalResponse
-	27, // [27:32] is the sub-list for method output_type
-	22, // [22:27] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	18, // 6: dzeroth.rankings.v1.ViewerRank.grace_until:type_name -> google.protobuf.Timestamp
+	0,  // 7: dzeroth.rankings.v1.GetLeaderboardRequest.scope:type_name -> dzeroth.rankings.v1.RankingScope
+	1,  // 8: dzeroth.rankings.v1.GetLeaderboardRequest.window:type_name -> dzeroth.rankings.v1.RankingWindow
+	2,  // 9: dzeroth.rankings.v1.GetLeaderboardRequest.category:type_name -> dzeroth.rankings.v1.RankingCategory
+	0,  // 10: dzeroth.rankings.v1.GetLeaderboardResponse.scope:type_name -> dzeroth.rankings.v1.RankingScope
+	1,  // 11: dzeroth.rankings.v1.GetLeaderboardResponse.window:type_name -> dzeroth.rankings.v1.RankingWindow
+	2,  // 12: dzeroth.rankings.v1.GetLeaderboardResponse.category:type_name -> dzeroth.rankings.v1.RankingCategory
+	6,  // 13: dzeroth.rankings.v1.GetLeaderboardResponse.entries:type_name -> dzeroth.rankings.v1.LeaderboardEntry
+	7,  // 14: dzeroth.rankings.v1.GetLeaderboardResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
+	18, // 15: dzeroth.rankings.v1.GetLeaderboardResponse.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 16: dzeroth.rankings.v1.GetCreatorBreakdownRequest.window:type_name -> dzeroth.rankings.v1.RankingWindow
+	19, // 17: dzeroth.rankings.v1.GetCreatorBreakdownResponse.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	4,  // 18: dzeroth.rankings.v1.GetCreatorBreakdownResponse.breakdown:type_name -> dzeroth.rankings.v1.ScoreBreakdown
+	5,  // 19: dzeroth.rankings.v1.GetCreatorBreakdownResponse.active_plan:type_name -> dzeroth.rankings.v1.ActivePlanPreview
+	7,  // 20: dzeroth.rankings.v1.SetRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
+	7,  // 21: dzeroth.rankings.v1.ClearRankingRegionResponse.viewer_rank:type_name -> dzeroth.rankings.v1.ViewerRank
+	3,  // 22: dzeroth.rankings.v1.RecordContentSignalRequest.kind:type_name -> dzeroth.rankings.v1.ContentSignalKind
+	8,  // 23: dzeroth.rankings.v1.RankingService.GetLeaderboard:input_type -> dzeroth.rankings.v1.GetLeaderboardRequest
+	10, // 24: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:input_type -> dzeroth.rankings.v1.GetCreatorBreakdownRequest
+	12, // 25: dzeroth.rankings.v1.RankingService.SetRankingRegion:input_type -> dzeroth.rankings.v1.SetRankingRegionRequest
+	14, // 26: dzeroth.rankings.v1.RankingService.ClearRankingRegion:input_type -> dzeroth.rankings.v1.ClearRankingRegionRequest
+	16, // 27: dzeroth.rankings.v1.RankingService.RecordContentSignal:input_type -> dzeroth.rankings.v1.RecordContentSignalRequest
+	9,  // 28: dzeroth.rankings.v1.RankingService.GetLeaderboard:output_type -> dzeroth.rankings.v1.GetLeaderboardResponse
+	11, // 29: dzeroth.rankings.v1.RankingService.GetCreatorBreakdown:output_type -> dzeroth.rankings.v1.GetCreatorBreakdownResponse
+	13, // 30: dzeroth.rankings.v1.RankingService.SetRankingRegion:output_type -> dzeroth.rankings.v1.SetRankingRegionResponse
+	15, // 31: dzeroth.rankings.v1.RankingService.ClearRankingRegion:output_type -> dzeroth.rankings.v1.ClearRankingRegionResponse
+	17, // 32: dzeroth.rankings.v1.RankingService.RecordContentSignal:output_type -> dzeroth.rankings.v1.RecordContentSignalResponse
+	28, // [28:33] is the sub-list for method output_type
+	23, // [23:28] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_rankings_v1_rankings_proto_init() }
