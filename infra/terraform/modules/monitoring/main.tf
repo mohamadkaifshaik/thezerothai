@@ -795,3 +795,55 @@ resource "google_monitoring_alert_policy" "epoch_order_fallback" { # cost-approv
     auto_close = "3600s"
   }
 }
+
+// 10. The daily rankings rollup heartbeat. The api writes one `rankings_rollup_success` line per finished rollup
+// (rankings/rollup.go); the rollup rides the hourly trends-refresh tick and runs once per day from 02:30 IST, retrying on
+// the next tick when a run fails or does not fit. The metric is free; the alert is behind enable_rankings_rollup_alert
+// (default off), which an env turns on together with FEATURE_RANKINGS. Same 24 h 50 m threshold shape as section 8.
+resource "google_logging_metric" "rankings_rollup_success" {
+  project     = var.project_id
+  name        = "rankings_rollup_success"
+  description = "Daily rankings rollups that finished without error."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"rankings_rollup_success\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+resource "google_monitoring_alert_policy" "rankings_rollup_missing" {
+  count        = var.enable_rankings_rollup_alert ? 1 : 0
+  project      = var.project_id
+  display_name = "Rankings rollup has not succeeded in 25 hours (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "rankings_rollup_success, 24 h 50 m sum"
+    condition_threshold {
+      filter                  = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.rankings_rollup_success.name}\" resource.type=\"cloud_run_revision\""
+      comparison              = "COMPARISON_LT"
+      threshold_value         = 1
+      duration                = "60s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_ACTIVE"
+
+      aggregations {
+        alignment_period     = "89400s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "No successful rankings rollup in about 25 hours, so the City, State and Country boards are stale. The rollup rides the hourly trends-refresh tick: check that Scheduler job first, then Logs Explorer for jsonPayload.message=\"rankings_rollup_step\" (outcome failed or skipped_deadline). A run can be forced with POST /internal/cron/rankings-rollup. It closes after the next successful run."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}

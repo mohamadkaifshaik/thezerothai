@@ -75,3 +75,9 @@ variable "media_screen_429_per_10min" {
   type        = number
   default     = 10
 }
+
+variable "enable_rankings_rollup_alert" {
+  description = "Alert when the daily rankings rollup has not succeeded in about 25 hours. Turn on only together with FEATURE_RANKINGS in the same env (the rollup does not run while the feature is globally off, so the alert would open). Billable like the other alert policies (~$0.35 per metric reference per month): needs a cost approval before prod sets it."
+  type        = bool
+  default     = false
+}

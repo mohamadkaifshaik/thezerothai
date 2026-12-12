@@ -64,7 +64,9 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 		mediaOrphanSweepStep{sweeper: mediaMod.orphans, mode: cfg.MediaOrphanSweep, limit: media.OrphanSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
 		ciphertextStep,
 	}, log, cfg.ProjectID, time.Now))
-	routes.internal("/internal/cron/trends-refresh", withCiphertextSweep(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), ciphertextStep, cfg.ProjectID, time.Now))
+	// The daily rankings rollup rides the same hourly tick last, at most once a day from 02:30 IST (rankings_wiring.go).
+	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
+	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, log))
 	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
 	// recovery. The kill switch (FEATURE_SCHEDULED_POSTS / FEATURE_POSTS globally off) and

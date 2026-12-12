@@ -85,6 +85,7 @@ var lifecycleCollections = []collectionRow{
 	{Name: "rankingsDaily", Disposition: erasedByStep, Step: "rankings", Section: "rankings", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: 45-day TTL per-creator daily breakdown; erased and exported on account lifecycle"},
 	{Name: "rankingsUserRanks", Disposition: erasedByStep, Step: "rankings", ExportNote: "derived rank cache rebuilt on rollup (35-day TTL), erased on account deletion", Owner: "rankings", Cite: "ADR-0011 Q1/Q10: regional ranking derived rank cache"},
 	{Name: "rankingsEvents", Disposition: notPersonal, ExportNote: "35-day TTL deduplication keys only, no user content", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking anti-gaming deduplication ledger (35-day TTL)"},
+	{Name: "rankingsMeta", Disposition: notPersonal, ExportNote: "rollup lease and the list of published board keys, no user data", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking rollup bookkeeping"},
 	{Name: "rankingsSnapshots", Disposition: notPersonal, ExportNote: "materialized public Top-10 regional snapshots", Owner: "rankings", Cite: "ADR-0011 Q10: regional ranking public Top-10 snapshot cache"},
 	// Full Story (stories module, behind FEATURE_FULL_STORY). stories/{storyId} {title, status, creatorId, flaggedUrls, ...},
 	// storyNodes/{nodeId} {storyId, authorId, summary, sourceUrl, counters}, storyNodeVotes/{nodeId_uid} {userId, vote,

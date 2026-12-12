@@ -32,6 +32,9 @@ type Deps struct {
 	Flags       FlagChecker
 	CacheTTL    time.Duration
 	Now         func() time.Time
+	// MinCreatorsPerBoard overrides the publish threshold (0 = MinCreatorsPerBoard). Dev only, to see boards with
+	// a handful of test accounts.
+	MinCreatorsPerBoard int
 }
 
 // Service implements rankings reads, opt-in region management, and engagement scoring.
@@ -47,6 +50,7 @@ type Service struct {
 	cacheTTL    time.Duration
 	snapCache   *cache.LRU[string, BoardSnapshot]
 	now         func() time.Time
+	minCreators int
 }
 
 // NewService constructs a rankings Service with an in-memory per-instance snapshot cache.
@@ -59,6 +63,10 @@ func NewService(d Deps) *Service {
 	if nowFn == nil {
 		nowFn = time.Now
 	}
+	minCreators := d.MinCreatorsPerBoard
+	if minCreators <= 0 {
+		minCreators = MinCreatorsPerBoard
+	}
 	return &Service{
 		repo:        d.Repo,
 		geo:         d.Geo,
@@ -70,6 +78,7 @@ func NewService(d Deps) *Service {
 		cacheTTL:    ttl,
 		snapCache:   cache.New[string, BoardSnapshot](512, ttl),
 		now:         nowFn,
+		minCreators: minCreators,
 	}
 }
 

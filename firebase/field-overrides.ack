@@ -3,4 +3,4 @@
 # single-field indexing, which is NOT additive. CI (scripts/promotion/checks/check-field-overrides.sh) fails until this hash is updated
 # on purpose in the same reviewed PR. Update only after confirming the serving backend and the rollback target do not need the
 # index (expand/contract). Recompute: the failing check prints the new hash.
-sha256=ac34651aedca60745cc54688bed20db4a655cf4d6f3e550678237ec784f46bfa
+sha256=f964e71e818114e74e757d8f60b34f6eef44b222053effdd2a11070f4482e63b
