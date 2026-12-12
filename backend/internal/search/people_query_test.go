@@ -12,7 +12,7 @@ import (
 var fixturePath = filepath.Join("..", "..", "..", "testdata", "search_query_grammar.json")
 
 // wantCases is the row count of the fixture: adding or dropping a row must be a deliberate edit of both sides.
-const wantCases = 38
+const wantCases = 65
 
 type fixtureCase struct {
 	Query  string `json:"query"`
