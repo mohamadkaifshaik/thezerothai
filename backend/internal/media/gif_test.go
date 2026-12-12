@@ -83,6 +83,7 @@ func TestGIF_CreateUploadMatrix(t *testing.T) {
 		{"gif with a gif thumbnail", PurposePost, []UploadItem{with(g, func(i *UploadItem) { i.ThumbContentType = ContentTypeGIF })}, "items[0].thumb_content_type"},
 		{"gif with a png thumbnail", PurposePost, []UploadItem{with(g, func(i *UploadItem) { i.ThumbContentType = "image/png" })}, "items[0].thumb_content_type"},
 		{"avatar gif", PurposeAvatar, []UploadItem{g}, "items[0].content_type"},
+		{"community avatar gif", PurposeCommunityAvatar, []UploadItem{g}, "items[0].content_type"},
 		{"gif plus a photo", PurposePost, []UploadItem{g, photo}, "items"},
 		{"photo plus a gif", PurposePost, []UploadItem{photo, g}, "items"},
 		{"two gifs", PurposePost, []UploadItem{g, g}, "items"},

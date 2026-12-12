@@ -169,6 +169,8 @@ class Community extends $pb.GeneratedMessage {
     CommunityRole? viewerRole,
     $0.Timestamp? createdAt,
     CommunityCategory? category,
+    $core.String? avatarUrl,
+    $core.String? avatarThumbUrl,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -180,6 +182,8 @@ class Community extends $pb.GeneratedMessage {
     if (viewerRole != null) result.viewerRole = viewerRole;
     if (createdAt != null) result.createdAt = createdAt;
     if (category != null) result.category = category;
+    if (avatarUrl != null) result.avatarUrl = avatarUrl;
+    if (avatarThumbUrl != null) result.avatarThumbUrl = avatarThumbUrl;
     return result;
   }
 
@@ -211,6 +215,8 @@ class Community extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aE<CommunityCategory>(9, _omitFieldNames ? '' : 'category',
         enumValues: CommunityCategory.values)
+    ..aOS(10, _omitFieldNames ? '' : 'avatarUrl')
+    ..aOS(11, _omitFieldNames ? '' : 'avatarThumbUrl')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -322,6 +328,27 @@ class Community extends $pb.GeneratedMessage {
   $core.bool hasCategory() => $_has(8);
   @$pb.TagNumber(9)
   void clearCategory() => $_clearField(9);
+
+  /// The community's avatar (400 px); empty when none. The app shows the default tile then, and also when the image
+  /// fails to load (its uploader may have deleted their account since).
+  @$pb.TagNumber(10)
+  $core.String get avatarUrl => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set avatarUrl($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAvatarUrl() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAvatarUrl() => $_clearField(10);
+
+  /// The 96 px avatar for rows; empty when none.
+  @$pb.TagNumber(11)
+  $core.String get avatarThumbUrl => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set avatarThumbUrl($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasAvatarThumbUrl() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearAvatarThumbUrl() => $_clearField(11);
 }
 
 /// One row of a community's member page.
@@ -752,6 +779,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     $core.String? description,
     CommunityRuleList? rules,
     CommunityCategory? category,
+    $core.String? avatarMediaId,
   }) {
     final result = UpdateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -760,6 +788,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     if (description != null) result.description = description;
     if (rules != null) result.rules = rules;
     if (category != null) result.category = category;
+    if (avatarMediaId != null) result.avatarMediaId = avatarMediaId;
     return result;
   }
 
@@ -785,6 +814,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
         subBuilder: CommunityRuleList.$_createMessage)
     ..aE<CommunityCategory>(6, _omitFieldNames ? '' : 'category',
         enumValues: CommunityCategory.values)
+    ..aOS(7, _omitFieldNames ? '' : 'avatarMediaId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -871,6 +901,18 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
   $core.bool hasCategory() => $_has(5);
   @$pb.TagNumber(6)
   void clearCategory() => $_clearField(6);
+
+  /// Set => the community's avatar: a READY media id with purpose COMMUNITY_AVATAR that the caller uploaded and that is
+  /// not attached to any community yet (anything else => FAILED_PRECONDITION + MEDIA_NOT_READY); "" removes it. The
+  /// same id as the current avatar changes nothing. A replaced or removed avatar is retired and can never be set again.
+  @$pb.TagNumber(7)
+  $core.String get avatarMediaId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set avatarMediaId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAvatarMediaId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAvatarMediaId() => $_clearField(7);
 }
 
 class UpdateCommunityResponse extends $pb.GeneratedMessage {
@@ -2904,7 +2946,7 @@ class CommunityServiceApi {
       _client.invoke<CreateCommunityResponse>(ctx, 'CommunityService',
           'CreateCommunity', request, CreateCommunityResponse());
 
-  /// Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  /// Change a community's name, description, rules, category or avatar. Owner only, whether or not the owner is in
   /// COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
   /// ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   /// fields that are set change; the text rules are CreateCommunity's.
@@ -2912,6 +2954,8 @@ class CommunityServiceApi {
   /// own page and feed header show the current name.
   /// One transaction: idempotency doc, the community (fresh), the owner's memberships (modlogged), then the community
   /// with an EDIT moderation-log entry. A request that changes nothing writes only the idempotency doc.
+  /// A new avatar adds one read and one write of media/{id} (communityId set, orphanCheckAt removed) in the same
+  /// transaction; after the commit a replaced or removed avatar is handed to the profile_media_retired job.
   $async.Future<UpdateCommunityResponse> updateCommunity(
           $pb.ClientContext? ctx, UpdateCommunityRequest request) =>
       _client.invoke<UpdateCommunityResponse>(ctx, 'CommunityService',

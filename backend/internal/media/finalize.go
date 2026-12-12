@@ -678,12 +678,12 @@ func (s *service) screenAll(ctx context.Context, d *Doc, calls []func(context.Co
 	return res, err
 }
 
-// blockedBySafeSearch is the policy: LIKELY or VERY_LIKELY adult or violence, and racy for avatars.
+// blockedBySafeSearch is the policy: LIKELY or VERY_LIKELY adult or violence, and racy for avatars (profile and community).
 func blockedBySafeSearch(ss SafeSearch, p Purpose) bool {
 	if ss.Adult >= LikelihoodLikely || ss.Violence >= LikelihoodLikely {
 		return true
 	}
-	return p == PurposeAvatar && ss.Racy >= LikelihoodLikely
+	return IsAvatarPurpose(p) && ss.Racy >= LikelihoodLikely
 }
 
 // reject deletes the private objects and records REJECTED (kept for PendingTTL so a replayed FinalizeUpload gets

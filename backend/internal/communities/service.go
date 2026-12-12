@@ -202,7 +202,7 @@ func optString(s *string) string {
 	return strconv.Quote(*s)
 }
 
-func updateHash(id string, name, description *string, rules *[]Rule, category *Category) string {
+func updateHash(id string, name, description *string, rules *[]Rule, category *Category, avatar *string) string {
 	r := "unset"
 	if rules != nil {
 		r = rulesCanon(*rules)
@@ -210,6 +210,9 @@ func updateHash(id string, name, description *string, rules *[]Rule, category *C
 	s := fmt.Sprintf("community_id=%s|name=%s|description=%s|rules=%s", id, optString(name), optString(description), r)
 	if category != nil {
 		s += "|category=" + string(*category)
+	}
+	if avatar != nil {
+		s += "|avatar=" + *avatar // absent when unset, so an older request's hash is unchanged
 	}
 	return idempotency.HashRequest(s)
 }
@@ -272,6 +275,9 @@ func mapErr(ctx context.Context, op, uid, cid string, err error) error {
 	case errors.Is(err, ErrPostNotFound):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:post_not_found")
 		return apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, postNotFound)
+	case errors.Is(err, ErrAvatarNotReady):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:media_not_ready")
+		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MEDIA_NOT_READY, "avatar is not ready; upload it again")
 	case errors.Is(err, ErrOwnerLeave):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:owner")
 		return StateConflict(StateOwner)
@@ -387,10 +393,13 @@ func (s *service) UpdateCommunity(ctx context.Context, uid string, in UpdateInpu
 	if in.Category != nil && !in.Category.Valid() {
 		return View{}, mapErr(ctx, "update", uid, in.CommunityID, errCategory())
 	}
+	if in.AvatarMediaID != nil && *in.AvatarMediaID != "" && !ids.ValidPostID(*in.AvatarMediaID) {
+		return View{}, mapErr(ctx, "update", uid, in.CommunityID, apierr.Validation("avatar_media_id", "avatar_media_id is not a media id"))
+	}
 	res, err := s.d.Repo.Update(ctx, UpdateParams{
 		UID: uid, ID: in.CommunityID, IdemKey: idempotency.Key(uid, rpcUpdateCommunity, in.Key),
-		RequestHash: updateHash(in.CommunityID, name, description, rules, in.Category), Name: name, Description: description, Rules: rules,
-		Category:  in.Category,
+		RequestHash: updateHash(in.CommunityID, name, description, rules, in.Category, in.AvatarMediaID), Name: name, Description: description,
+		Rules: rules, Category: in.Category, AvatarMediaID: in.AvatarMediaID,
 		ModlogMax: s.d.Limits.ModlogMax,
 	})
 	if err != nil {

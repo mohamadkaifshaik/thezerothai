@@ -128,6 +128,13 @@ type Community struct {
 	UpdatedAt           time.Time
 	// Category is the owner's pick; "" for a community written before categories.
 	Category Category
+	// Avatar is the community's avatar; zero when none.
+	Avatar Avatar
+}
+
+// Avatar is a community's avatar: the COMMUNITY_AVATAR media id and its public URLs (400 px, 96 px).
+type Avatar struct {
+	MediaID, URL, ThumbURL string
 }
 
 // RoleOf is the community-doc half of the role (D4): OWNER, MODERATOR or, for everyone else, none (the member doc decides).
@@ -176,6 +183,8 @@ type UpdateInput struct {
 	Rules       *[]Rule
 	// Category nil is unchanged; set, it must be Valid (a category cannot be cleared).
 	Category *Category
+	// AvatarMediaID nil is unchanged; "" removes the avatar; otherwise a COMMUNITY_AVATAR media id of the caller's.
+	AvatarMediaID *string
 }
 
 // View is a community as one caller sees it: the document and the caller's role.
@@ -271,6 +280,9 @@ var (
 	ErrBanned = errors.New("communities: banned from the community")
 	// ErrOwnerLeave: the caller owns the community and so cannot leave it (LeaveCommunity).
 	ErrOwnerLeave = errors.New("communities: the owner cannot leave")
+	// ErrAvatarNotReady is an avatar media id the caller may not set (missing, someone else's, wrong purpose, not
+	// published, retired, already attached, or swept): one answer, no oracle.
+	ErrAvatarNotReady = errors.New("communities: avatar media not ready")
 )
 
 // CreateParams is one CreateCommunity write.
@@ -294,6 +306,7 @@ type UpdateParams struct {
 	Name, Description             *string
 	Rules                         *[]Rule
 	Category                      *Category
+	AvatarMediaID                 *string
 	ModlogMax                     int
 }
 

@@ -24,7 +24,7 @@ abstract final class CommunityService {
     dzerothcommunitiesv1communities.CreateCommunityResponse.new,
   );
 
-  /// Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  /// Change a community's name, description, rules, category or avatar. Owner only, whether or not the owner is in
   /// COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
   /// ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   /// fields that are set change; the text rules are CreateCommunity's.
@@ -32,6 +32,8 @@ abstract final class CommunityService {
   /// own page and feed header show the current name.
   /// One transaction: idempotency doc, the community (fresh), the owner's memberships (modlogged), then the community
   /// with an EDIT moderation-log entry. A request that changes nothing writes only the idempotency doc.
+  /// A new avatar adds one read and one write of media/{id} (communityId set, orphanCheckAt removed) in the same
+  /// transaction; after the commit a replaced or removed avatar is handed to the profile_media_retired job.
   static const updateCommunity = connect.Spec(
     '/$name/UpdateCommunity',
     connect.StreamType.unary,

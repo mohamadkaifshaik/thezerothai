@@ -78,6 +78,10 @@ type communityDoc struct {
 	UpdatedAt           time.Time    `firestore:"updatedAt"`
 	// Category is absent on a community written before categories (and on one created without a pick).
 	Category string `firestore:"category,omitempty"`
+	// The avatar (UpdateCommunity): all three present or all absent.
+	AvatarMediaID  string `firestore:"avatarMediaId,omitempty"`
+	AvatarURL      string `firestore:"avatarUrl,omitempty"`
+	AvatarThumbURL string `firestore:"avatarThumbUrl,omitempty"`
 }
 
 // memberDoc is communities/{cid}/communityMembers/{uid} (D2): state is JOINED or BANNED, never a role; joinedAt (JOINED) or bannedAt
@@ -114,6 +118,7 @@ func (d communityDoc) community(id string) Community {
 		ID: id, Name: d.Name, NameLower: d.NameLower, Description: d.Description, OwnerID: d.OwnerID, ModeratorIDs: slices.Clone(d.ModeratorIDs),
 		MemberCount: d.MemberCount, Status: Status(d.Status), Visibility: d.Visibility, ModlogSeq: d.ModlogSeq,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Category: Category(d.Category),
+		Avatar: Avatar{MediaID: d.AvatarMediaID, URL: d.AvatarURL, ThumbURL: d.AvatarThumbURL},
 	}
 	for _, r := range d.Rules {
 		c.Rules = append(c.Rules, Rule(r))
@@ -155,6 +160,10 @@ type FirestoreRepo struct {
 	moderator PostModerator
 	// hidden is the posts-side listing and restore of the platform recovery (D14a, opsctl only).
 	hidden HiddenPosts
+	// avatars is the media-side seam of UpdateCommunity's avatar.
+	avatars AvatarLoader
+	// retireAvatar stages the retire job of a replaced or removed avatar in the same transaction (apiserver: the outbox).
+	retireAvatar func(b store.Batch, uid, communityID string, old Avatar, changedAt time.Time) error
 }
 
 var _ Repo = (*FirestoreRepo)(nil)
@@ -346,8 +355,10 @@ func sameRules(a, b []Rule) bool { return slices.Equal(a, b) }
 // community, and, only when something changes, the owner's memberships (the first log entry that names the owner adds the community to
 // modlogged, I-L). A missing or SUSPENDED community is ErrNotFound, then a caller who is not the owner is ErrNotOwner, then an ARCHIVED
 // community is ErrArchived; nothing is written and an error is not recorded. A request that changes nothing writes only the
-// idempotency document. Otherwise the community changes through one field-level Update (name, description, rules, category, an EDIT log entry
-// with the next seq, trimmed to ModlogMax, modlogSeq, updatedAt).
+// idempotency document. Otherwise the community changes through one field-level Update (name, description, rules, category, avatar, an EDIT
+// log entry with the next seq, trimmed to ModlogMax, modlogSeq, updatedAt). A new avatar also reads media/{id} (AvatarLoader) and
+// writes its communityId in the same transaction; a refused one is ErrAvatarNotReady and nothing is written. A replaced or removed
+// avatar's retire job is staged in the same transaction (SetAvatarRetirement).
 func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResult, error) {
 	if err := r.ready(); err != nil {
 		return UpdateResult{}, err
@@ -398,6 +409,19 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 			updates = append(updates, firestore.Update{Path: categoryField, Value: string(*p.Category)})
 			next.Category = *p.Category
 		}
+		var attachAvatar func(store.Batch, string)
+		var replaced Avatar
+		if p.AvatarMediaID != nil {
+			au, img, attach, aerr := r.avatarUpdates(ctx, tx, p.UID, c, *p.AvatarMediaID)
+			if aerr != nil {
+				return aerr
+			}
+			if len(au) > 0 {
+				updates = append(updates, au...)
+				next.Avatar, attachAvatar = img, attach
+				replaced = c.Avatar // zero when there was none
+			}
+		}
 		b := store.NewFirestoreTxBatch(tx)
 		outcome := Unchanged
 		if len(updates) > 0 {
@@ -417,6 +441,14 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 				firestore.Update{Path: "modlogSeq", Value: next.ModlogSeq},
 				firestore.Update{Path: "updatedAt", Value: now})
 			b.Update(r.ref(p.ID), updates)
+			if attachAvatar != nil {
+				attachAvatar(b, p.ID)
+			}
+			if replaced.URL != "" && r.retireAvatar != nil {
+				if err := r.retireAvatar(b, p.UID, p.ID, replaced, now); err != nil {
+					return err
+				}
+			}
 			switch {
 			case !exists:
 				b.Create(r.membershipsRef(p.UID), membershipsDoc{

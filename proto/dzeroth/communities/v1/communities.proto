@@ -141,7 +141,7 @@ service CommunityService {
   // "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
   rpc CreateCommunity(CreateCommunityRequest) returns (CreateCommunityResponse);
 
-  // Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  // Change a community's name, description, rules, category or avatar. Owner only, whether or not the owner is in
   // COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
   // ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   // fields that are set change; the text rules are CreateCommunity's.
@@ -149,6 +149,8 @@ service CommunityService {
   // own page and feed header show the current name.
   // One transaction: idempotency doc, the community (fresh), the owner's memberships (modlogged), then the community
   // with an EDIT moderation-log entry. A request that changes nothing writes only the idempotency doc.
+  // A new avatar adds one read and one write of media/{id} (communityId set, orphanCheckAt removed) in the same
+  // transaction; after the commit a replaced or removed avatar is handed to the profile_media_retired job.
   rpc UpdateCommunity(UpdateCommunityRequest) returns (UpdateCommunityResponse);
 
   // One community: the header, its rules, its owner and its moderators. NOT_FOUND for every cause in Status (a SUSPENDED
@@ -486,6 +488,11 @@ message Community {
   google.protobuf.Timestamp created_at = 8;
   // UNSPECIFIED for a community whose owner has not picked one (written before categories); show it as Other.
   CommunityCategory category = 9;
+  // The community's avatar (400 px); empty when none. The app shows the default tile then, and also when the image
+  // fails to load (its uploader may have deleted their account since).
+  string avatar_url = 10;
+  // The 96 px avatar for rows; empty when none.
+  string avatar_thumb_url = 11;
 }
 
 // One row of a community's member page.
@@ -549,6 +556,10 @@ message UpdateCommunityRequest {
   // Set => the community's category. A category cannot be cleared: UNSPECIFIED, or a value this server does not know,
   // => VALIDATION "category".
   optional CommunityCategory category = 6;
+  // Set => the community's avatar: a READY media id with purpose COMMUNITY_AVATAR that the caller uploaded and that is
+  // not attached to any community yet (anything else => FAILED_PRECONDITION + MEDIA_NOT_READY); "" removes it. The
+  // same id as the current avatar changes nothing. A replaced or removed avatar is retired and can never be set again.
+  optional string avatar_media_id = 7;
 }
 
 message UpdateCommunityResponse {

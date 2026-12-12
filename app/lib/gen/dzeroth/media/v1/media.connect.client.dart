@@ -10,7 +10,7 @@ import "media.connect.spec.dart" as specs;
 extension type MediaServiceClient (connect.Transport _transport) {
   /// Reserve 1-4 media ids and get signed PUT URLs (full + thumb each), 10-minute TTL, bound to the exact object
   /// path, Content-Type, Content-MD5 and x-goog-content-length-range (image <= 2 MiB, MP4 <= 96 MiB, thumb <= 256 KiB).
-  /// A purpose other than POST or AVATAR (UNSPECIFIED, or the removed value 3) => INVALID_ARGUMENT + VALIDATION,
+  /// A purpose other than POST, AVATAR or COMMUNITY_AVATAR (UNSPECIFIED, or the removed value 3) => INVALID_ARGUMENT + VALIDATION,
   /// metadata["field"] = "purpose".
   /// No daily upload quota: only the per-minute bucket limits how often a user can call it. Rejected with
   /// DEGRADED_MODE when DEGRADED_MODE != off.
@@ -43,8 +43,8 @@ extension type MediaServiceClient (connect.Transport _transport) {
   /// (magic bytes) -> SafeSearch on every image, always (the full image, plus the thumbnail when VISION_SCREEN_THUMB
   /// is on, the default) -> copy full+thumb to the public bucket -> READY; or REJECTED (objects deleted). Nothing is
   /// published unscreened: when screening cannot be done (Vision quota or outage, timeout) the call answers the
-  /// retryable UNAVAILABLE and the image stays PENDING, and it is REJECTED once its attempts are used up. AVATAR uses
-  /// the stricter Racy rule.
+  /// retryable UNAVAILABLE and the image stays PENDING, and it is REJECTED once its attempts are used up. AVATAR and
+  /// COMMUNITY_AVATAR use the stricter Racy rule.
   /// Naturally idempotent: items already READY, READY_UNSCREENED or REJECTED are returned as-is.
   /// GCS per image: 2 Class A (copies) + 4 Class B (attrs and a ranged read of the full image and of the
   /// thumbnail) + 1-2 Vision fetches; deletes are free.

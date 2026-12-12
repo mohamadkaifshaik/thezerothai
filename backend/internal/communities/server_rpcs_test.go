@@ -188,6 +188,37 @@ func TestServer_UpdateCommunity_RulesUnsetIsNotEmpty(t *testing.T) {
 	}
 }
 
+// avatar_media_id passes through as set / "" (remove) / unset, and the stored avatar comes back on the Community.
+func TestServer_UpdateCommunity_Avatar(t *testing.T) {
+	v := sampleView()
+	v.Community.Avatar = Avatar{MediaID: "1000000000000000001", URL: "https://cdn.test/m/a.webp", ThumbURL: "https://cdn.test/m/a_t.webp"}
+	svc := &fakeService{view: v}
+	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
+	set, clear := "1000000000000000001", ""
+	for _, tt := range []struct {
+		name string
+		in   *string
+	}{{"unset", nil}, {"set", &set}, {"removed", &clear}} {
+		t.Run(tt.name, func(t *testing.T) {
+			svc.update = nil
+			resp, err := s.UpdateCommunity(authedCtx("u1"), connect.NewRequest(&communitiesv1.UpdateCommunityRequest{
+				IdempotencyKey: goodKey, CommunityId: testCID, AvatarMediaId: tt.in,
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := svc.update[0].AvatarMediaID
+			if (got == nil) != (tt.in == nil) || (got != nil && *got != *tt.in) {
+				t.Errorf("AvatarMediaID = %v, want %v", got, tt.in)
+			}
+			c := resp.Msg.GetCommunity()
+			if c.GetAvatarUrl() != v.Community.Avatar.URL || c.GetAvatarThumbUrl() != v.Community.Avatar.ThumbURL {
+				t.Errorf("avatar urls = %q, %q", c.GetAvatarUrl(), c.GetAvatarThumbUrl())
+			}
+		})
+	}
+}
+
 func TestServer_GetCommunity(t *testing.T) {
 	v := sampleView()
 	v.Role = RoleNone

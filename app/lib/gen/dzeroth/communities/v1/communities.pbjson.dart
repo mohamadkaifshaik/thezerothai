@@ -264,6 +264,8 @@ const Community$json = {
       '6': '.dzeroth.communities.v1.CommunityCategory',
       '10': 'category'
     },
+    {'1': 'avatar_url', '3': 10, '4': 1, '5': 9, '10': 'avatarUrl'},
+    {'1': 'avatar_thumb_url', '3': 11, '4': 1, '5': 9, '10': 'avatarThumbUrl'},
   ],
 };
 
@@ -277,7 +279,8 @@ final $typed_data.Uint8List communityDescriptor = $convert.base64Decode(
     'JGCgt2aWV3ZXJfcm9sZRgHIAEoDjIlLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbXVuaXR5'
     'Um9sZVIKdmlld2VyUm9sZRI5CgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLl'
     'RpbWVzdGFtcFIJY3JlYXRlZEF0EkUKCGNhdGVnb3J5GAkgASgOMikuZHplcm90aC5jb21tdW5p'
-    'dGllcy52MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnk=');
+    'dGllcy52MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnkSHQoKYXZhdGFyX3VybBgKIAEoCV'
+    'IJYXZhdGFyVXJsEigKEGF2YXRhcl90aHVtYl91cmwYCyABKAlSDmF2YXRhclRodW1iVXJs');
 
 @$core.Deprecated('Use communityMemberDescriptor instead')
 const CommunityMember$json = {
@@ -458,11 +461,21 @@ const UpdateCommunityRequest$json = {
       '10': 'category',
       '17': true
     },
+    {
+      '1': 'avatar_media_id',
+      '3': 7,
+      '4': 1,
+      '5': 9,
+      '9': 3,
+      '10': 'avatarMediaId',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_name'},
     {'1': '_description'},
     {'1': '_category'},
+    {'1': '_avatar_media_id'},
   ],
 };
 
@@ -473,8 +486,9 @@ final $typed_data.Uint8List updateCommunityRequestDescriptor = $convert.base64De
     'ASgJSABSBG5hbWWIAQESJQoLZGVzY3JpcHRpb24YBCABKAlIAVILZGVzY3JpcHRpb26IAQESPw'
     'oFcnVsZXMYBSABKAsyKS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bml0eVJ1bGVMaXN0'
     'UgVydWxlcxJKCghjYXRlZ29yeRgGIAEoDjIpLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbX'
-    'VuaXR5Q2F0ZWdvcnlIAlIIY2F0ZWdvcnmIAQFCBwoFX25hbWVCDgoMX2Rlc2NyaXB0aW9uQgsK'
-    'CV9jYXRlZ29yeQ==');
+    'VuaXR5Q2F0ZWdvcnlIAlIIY2F0ZWdvcnmIAQESKwoPYXZhdGFyX21lZGlhX2lkGAcgASgJSANS'
+    'DWF2YXRhck1lZGlhSWSIAQFCBwoFX25hbWVCDgoMX2Rlc2NyaXB0aW9uQgsKCV9jYXRlZ29yeU'
+    'ISChBfYXZhdGFyX21lZGlhX2lk');
 
 @$core.Deprecated('Use updateCommunityResponseDescriptor instead')
 const UpdateCommunityResponse$json = {
