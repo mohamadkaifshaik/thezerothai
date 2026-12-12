@@ -470,6 +470,27 @@ class CommunitiesRepository {
     );
   }
 
+  /// Pins or unpins a root post (owner and moderators). Answers the community
+  /// as stored, with its `pinned_post_ids`.
+  Future<pb.Community> setPin({
+    required String idempotencyKey,
+    required String communityId,
+    required String postId,
+    required bool pinned,
+  }) async {
+    final r = await _call(
+      () => _apiClient.communities.setCommunityPin(
+        pb.SetCommunityPinRequest(
+          idempotencyKey: idempotencyKey,
+          communityId: communityId,
+          postId: postId,
+          pinned: pinned,
+        ),
+      ),
+    );
+    return r.community;
+  }
+
   /// Ban, unban, make or remove a moderator. The answer carries the target's
   /// new `role` and the community header.
   Future<pb.SetMemberRoleResponse> setMemberRole({
