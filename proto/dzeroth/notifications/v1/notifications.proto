@@ -125,6 +125,11 @@ enum NotificationType {
   NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED = 16;
   // actor (the owner) removed you as a moderator of a community (community_id); you stay a member. One row per removal.
   NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED = 17;
+  // actor (the owner or a moderator) removed you from a community (community_id) without a ban; you may join again.
+  // One row per removal.
+  NOTIFICATION_TYPE_COMMUNITY_REMOVED = 18;
+  // actor (the former owner) made you the owner of a community (community_id). One row per transfer.
+  NOTIFICATION_TYPE_COMMUNITY_OWNER = 19;
 }
 
 enum DevicePlatform {

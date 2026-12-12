@@ -176,6 +176,16 @@ void main() {
         'removed you as a moderator of a community',
         'community_moderator_removed',
       ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED,
+        'removed you from a community',
+        'community_removed',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER,
+        'made you the owner of a community',
+        'community_owner',
+      ),
     ]) {
       for (final width in [360.0, 1024.0]) {
         tester.view.physicalSize = Size(width, 800);

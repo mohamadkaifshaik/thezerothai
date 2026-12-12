@@ -85,6 +85,12 @@ List<(String, bool)> moderationLogSegments(
       e.hasTarget() || e.targetDeleted
           ? [('Ownership moved to ', false), (target, !displayName)]
           : [('The Community was archived', false)],
+    ModerationLogAction.MODERATION_LOG_ACTION_REMOVE_MEMBER => [
+      (actor, true),
+      (' removed ', false),
+      (target, !displayName),
+      (' from the Community', false),
+    ],
     _ => [('Moderation action', false)],
   };
 }
@@ -105,6 +111,8 @@ IconData moderationLogIcon(ModerationLogAction action) => switch (action) {
   ModerationLogAction.MODERATION_LOG_ACTION_EDIT => Icons.edit_outlined,
   ModerationLogAction.MODERATION_LOG_ACTION_MODERATOR_LEFT => Icons.logout,
   ModerationLogAction.MODERATION_LOG_ACTION_OWNER_HANDOVER => Icons.swap_horiz,
+  ModerationLogAction.MODERATION_LOG_ACTION_REMOVE_MEMBER =>
+    Icons.person_remove_outlined,
   _ => Icons.shield_outlined,
 };
 

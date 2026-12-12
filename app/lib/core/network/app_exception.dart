@@ -408,7 +408,11 @@ final class CommunityForbiddenException extends AppException {
 /// (FAILED_PRECONDITION + COMMUNITY_STATE; `metadata["reason"]`).
 enum CommunityStateReason {
   /// The owner leaves (the owner cannot leave).
-  owner('owner', "The owner can't leave their community."),
+  owner(
+    'owner',
+    "The owner can't leave their community. Make a moderator the owner "
+        'first, from Members.',
+  ),
 
   /// The owner bans a moderator (remove the role first).
   moderator('moderator', 'Remove their moderator role before banning them.'),

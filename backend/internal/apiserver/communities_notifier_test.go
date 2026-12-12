@@ -19,10 +19,12 @@ func TestCommunityNotifier_RoleChanges(t *testing.T) {
 	rec := &recordingEmitter{}
 	n := communityNotifier{slot: &emitterSlot{em: rec}}
 	for action, ty := range map[communities.RoleAction]notifications.Type{
-		communities.RoleActionBan:             notifications.TypeCommunityBanned,
-		communities.RoleActionUnban:           notifications.TypeCommunityUnbanned,
-		communities.RoleActionMakeModerator:   notifications.TypeCommunityModeratorAdded,
-		communities.RoleActionRemoveModerator: notifications.TypeCommunityModeratorRemoved,
+		communities.RoleActionBan:               notifications.TypeCommunityBanned,
+		communities.RoleActionUnban:             notifications.TypeCommunityUnbanned,
+		communities.RoleActionMakeModerator:     notifications.TypeCommunityModeratorAdded,
+		communities.RoleActionRemoveModerator:   notifications.TypeCommunityModeratorRemoved,
+		communities.RoleActionRemoveMember:      notifications.TypeCommunityRemoved,
+		communities.RoleActionTransferOwnership: notifications.TypeCommunityOwner,
 	} {
 		rec.events = nil
 		n.RoleChanged(context.Background(), communities.RoleEvent{CommunityID: communityNotifID, ActorUID: "uid-m", TargetUID: "uid-t", Action: action, At: at})

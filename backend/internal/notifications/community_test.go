@@ -16,7 +16,10 @@ import (
 // communityA is a 19-digit community id (the same Snowflake shape as a post id).
 const communityA = "1987654321098765432"
 
-var communityTypes = []Type{TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved}
+var communityTypes = []Type{
+	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
+	TypeCommunityRemoved, TypeCommunityOwner,
+}
 
 func communityEvent(t Type) Event {
 	return Event{Type: t, ActorID: "alice", RecipientIDs: []string{"bob"}, CommunityID: communityA, At: t0}
@@ -133,6 +136,8 @@ func TestCommunityPushPayloadAndText(t *testing.T) {
 		TypeCommunityUnbanned:         {"Ban lifted", "You can join a community you were banned from again"},
 		TypeCommunityModeratorAdded:   {"You're a moderator", "You were made a moderator of a community"},
 		TypeCommunityModeratorRemoved: {"Moderator role removed", "You are no longer a moderator of a community"},
+		TypeCommunityRemoved:          {"Removed from a community", "A moderator removed you from a community. You can join again"},
+		TypeCommunityOwner:            {"You're the owner", "You are now the owner of a community"},
 	}
 	for ty, text := range want {
 		m := buildMessage("tok", Push{Type: ty, NotificationID: "n1", CommunityID: communityA, ActorID: "alice", Platform: PlatformAndroid})
@@ -167,6 +172,8 @@ func TestCommunityTypesOnTheWire(t *testing.T) {
 		TypeCommunityUnbanned:         notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_UNBANNED,
 		TypeCommunityModeratorAdded:   notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED,
 		TypeCommunityModeratorRemoved: notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED,
+		TypeCommunityRemoved:          notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_REMOVED,
+		TypeCommunityOwner:            notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_OWNER,
 	}
 	for ty, want := range enums {
 		p := ToProto(Notification{ID: "n1", Type: ty, ActorIDs: []string{"alice"}, CommunityID: communityA, CreatedAt: t0})

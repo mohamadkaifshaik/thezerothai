@@ -34,6 +34,8 @@ func TestSetMemberRole_TellsEventsOnlyAfterAWrite(t *testing.T) {
 		{RoleActionUnban, modUID, MemberNone},
 		{RoleActionMakeModerator, ownerUID, MemberJoined},
 		{RoleActionRemoveModerator, ownerUID, MemberJoined},
+		{RoleActionRemoveMember, modUID, MemberNone},
+		{RoleActionTransferOwnership, ownerUID, MemberJoined},
 	} {
 		t.Run(tt.action.String(), func(t *testing.T) {
 			f, m := modFixture()

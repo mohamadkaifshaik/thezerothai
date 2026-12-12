@@ -49,10 +49,12 @@ var _ communities.Events = communityNotifier{}
 
 // communityRoleTypes maps each role action to its notification type.
 var communityRoleTypes = map[communities.RoleAction]notifications.Type{
-	communities.RoleActionBan:             notifications.TypeCommunityBanned,
-	communities.RoleActionUnban:           notifications.TypeCommunityUnbanned,
-	communities.RoleActionMakeModerator:   notifications.TypeCommunityModeratorAdded,
-	communities.RoleActionRemoveModerator: notifications.TypeCommunityModeratorRemoved,
+	communities.RoleActionBan:               notifications.TypeCommunityBanned,
+	communities.RoleActionUnban:             notifications.TypeCommunityUnbanned,
+	communities.RoleActionMakeModerator:     notifications.TypeCommunityModeratorAdded,
+	communities.RoleActionRemoveModerator:   notifications.TypeCommunityModeratorRemoved,
+	communities.RoleActionRemoveMember:      notifications.TypeCommunityRemoved,
+	communities.RoleActionTransferOwnership: notifications.TypeCommunityOwner,
 }
 
 func (n communityNotifier) RoleChanged(ctx context.Context, e communities.RoleEvent) {

@@ -131,13 +131,13 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 	}
 	logger.SetRequestField(ctx, fieldTargetHash, logger.HashTarget(in.UserID))
 	if in.Action == RoleActionNone {
-		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("action", "action must be BAN, UNBAN, MAKE_MODERATOR or REMOVE_MODERATOR"))
+		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("action", "action must be BAN, UNBAN, MAKE_MODERATOR, REMOVE_MODERATOR, REMOVE_MEMBER or TRANSFER_OWNERSHIP"))
 	}
 	repo, err := s.modRepo()
 	if err != nil {
 		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, err)
 	}
-	if err := s.authorizeRoleFresh(ctx, uid, in.CommunityID, in.Action); err != nil {
+	if err := s.authorizeRoleFresh(ctx, uid, in.CommunityID, in.UserID, in.Action); err != nil {
 		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, err)
 	}
 	profiles, err := s.d.Directory.GetProfiles(ctx, []string{in.UserID})
@@ -172,7 +172,10 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 
 // authorizeRoleFresh is SetMemberRole's pre-check of the caller, on a fresh read of the community outside any transaction: ErrNotFound
 // (missing or SUSPENDED), then authorizeRole. ARCHIVED is left to the repository so an authorized caller's answers keep their order.
-func (s *service) authorizeRoleFresh(ctx context.Context, uid, cid string, a RoleAction) error {
+// One exception: a moderator asking to transfer the community to its current owner is passed on to the repository, which answers a
+// replay (the former owner retrying a transfer whose answer was lost) and refuses anything else with not_owner itself. It reveals
+// nothing: a moderator already sees who owns the community.
+func (s *service) authorizeRoleFresh(ctx context.Context, uid, cid, target string, a RoleAction) error {
 	c, err := s.d.Repo.Get(ctx, cid)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -182,6 +185,9 @@ func (s *service) authorizeRoleFresh(ctx context.Context, uid, cid string, a Rol
 	}
 	if c.Status == StatusSuspended {
 		return ErrNotFound
+	}
+	if a == RoleActionTransferOwnership && c.OwnerID == target && c.RoleOf(uid) == RoleModerator {
+		return nil
 	}
 	return authorizeRole(c, uid, a)
 }

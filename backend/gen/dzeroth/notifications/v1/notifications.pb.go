@@ -90,6 +90,11 @@ const (
 	NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED NotificationType = 16
 	// actor (the owner) removed you as a moderator of a community (community_id); you stay a member. One row per removal.
 	NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED NotificationType = 17
+	// actor (the owner or a moderator) removed you from a community (community_id) without a ban; you may join again.
+	// One row per removal.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_REMOVED NotificationType = 18
+	// actor (the former owner) made you the owner of a community (community_id). One row per transfer.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_OWNER NotificationType = 19
 )
 
 // Enum value maps for NotificationType.
@@ -113,6 +118,8 @@ var (
 		15: "NOTIFICATION_TYPE_COMMUNITY_UNBANNED",
 		16: "NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED",
 		17: "NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED",
+		18: "NOTIFICATION_TYPE_COMMUNITY_REMOVED",
+		19: "NOTIFICATION_TYPE_COMMUNITY_OWNER",
 	}
 	NotificationType_value = map[string]int32{
 		"NOTIFICATION_TYPE_UNSPECIFIED":                 0,
@@ -133,6 +140,8 @@ var (
 		"NOTIFICATION_TYPE_COMMUNITY_UNBANNED":          15,
 		"NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED":   16,
 		"NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED": 17,
+		"NOTIFICATION_TYPE_COMMUNITY_REMOVED":           18,
+		"NOTIFICATION_TYPE_COMMUNITY_OWNER":             19,
 	}
 )
 
@@ -1084,7 +1093,7 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12A\n" +
 	"\x05prefs\x18\x02 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs\"d\n" +
 	"\x1fUpdateNotificationPrefsResponse\x12A\n" +
-	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xa3\x05\n" +
+	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xf3\x05\n" +
 	"\x10NotificationType\x12!\n" +
 	"\x1dNOTIFICATION_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18NOTIFICATION_TYPE_FOLLOW\x10\x01\x12\x1d\n" +
@@ -1104,7 +1113,9 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\"NOTIFICATION_TYPE_COMMUNITY_BANNED\x10\x0e\x12(\n" +
 	"$NOTIFICATION_TYPE_COMMUNITY_UNBANNED\x10\x0f\x12/\n" +
 	"+NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED\x10\x10\x121\n" +
-	"-NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED\x10\x11*\x80\x01\n" +
+	"-NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED\x10\x11\x12'\n" +
+	"#NOTIFICATION_TYPE_COMMUNITY_REMOVED\x10\x12\x12%\n" +
+	"!NOTIFICATION_TYPE_COMMUNITY_OWNER\x10\x13*\x80\x01\n" +
 	"\x0eDevicePlatform\x12\x1f\n" +
 	"\x1bDEVICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DEVICE_PLATFORM_IOS\x10\x01\x12\x1b\n" +

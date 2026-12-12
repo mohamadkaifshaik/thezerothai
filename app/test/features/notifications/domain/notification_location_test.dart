@@ -247,6 +247,8 @@ void main() {
       kNotificationTypeCommunityUnbanned,
       kNotificationTypeCommunityModeratorAdded,
       kNotificationTypeCommunityModeratorRemoved,
+      kNotificationTypeCommunityRemoved,
+      kNotificationTypeCommunityOwner,
     ]) {
       expect(isCommunityNotificationType(t), isTrue, reason: t);
       expect(

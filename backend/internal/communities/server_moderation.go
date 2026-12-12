@@ -72,6 +72,10 @@ func roleActionFromProto(a communitiesv1.MemberRoleAction) RoleAction {
 		return RoleActionMakeModerator
 	case communitiesv1.MemberRoleAction_MEMBER_ROLE_ACTION_REMOVE_MODERATOR:
 		return RoleActionRemoveModerator
+	case communitiesv1.MemberRoleAction_MEMBER_ROLE_ACTION_REMOVE_MEMBER:
+		return RoleActionRemoveMember
+	case communitiesv1.MemberRoleAction_MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP:
+		return RoleActionTransferOwnership
 	}
 	return RoleActionNone
 }
@@ -130,6 +134,8 @@ func logActionToProto(a string) communitiesv1.ModerationLogAction {
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_MODERATOR_LEFT
 	case ActionOwnerHandover:
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_OWNER_HANDOVER
+	case ActionRemoveMember:
+		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_REMOVE_MEMBER
 	}
 	return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_UNSPECIFIED
 }

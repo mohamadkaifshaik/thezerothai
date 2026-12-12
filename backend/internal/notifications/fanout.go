@@ -127,7 +127,8 @@ func notificationID(t Type, actorID, subject string, at time.Time) string {
 		return "beacon_request_" + subject + "_" + actorID // one row per requester per beacon; a re-request inside the TTL is AlreadyExists
 	case TypeBeaconAccepted, TypeBeaconCancelled:
 		return string(t) + "_" + subject // one per beacon in the recipient's own subtree
-	case TypeBeaconUpdated, TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved:
+	case TypeBeaconUpdated, TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
+		TypeCommunityRemoved, TypeCommunityOwner:
 		// One per edit or role change: its commit time (the beacon's updatedAt, the community's role-change commit) is in
 		// the id, so a redelivery of the same change is AlreadyExists while a later one (an unban, then a second ban) is a
 		// new row.

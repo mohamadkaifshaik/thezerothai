@@ -46,21 +46,25 @@ bool isBeaconNotificationType(String type) =>
     type == kNotificationTypeBeaconCancelled ||
     type == kNotificationTypeBeaconUpdated;
 
-/// Wire values of the four community types (`NOTIFICATION_TYPE_COMMUNITY_*`):
-/// a moderator banned or unbanned you, or the owner made you a moderator or
-/// removed you as one. Each names a community (`communityId` in the row and in
+/// Wire values of the community types (`NOTIFICATION_TYPE_COMMUNITY_*`): a
+/// moderator banned, unbanned or removed you, or the owner made you a
+/// moderator, removed you as one or made you the owner. Each names a community (`communityId` in the row and in
 /// the push data), never a post.
 const kNotificationTypeCommunityBanned = 'community_banned';
 const kNotificationTypeCommunityUnbanned = 'community_unbanned';
 const kNotificationTypeCommunityModeratorAdded = 'community_moderator_added';
 const kNotificationTypeCommunityModeratorRemoved =
     'community_moderator_removed';
+const kNotificationTypeCommunityRemoved = 'community_removed';
+const kNotificationTypeCommunityOwner = 'community_owner';
 
 bool isCommunityNotificationType(String type) =>
     type == kNotificationTypeCommunityBanned ||
     type == kNotificationTypeCommunityUnbanned ||
     type == kNotificationTypeCommunityModeratorAdded ||
-    type == kNotificationTypeCommunityModeratorRemoved;
+    type == kNotificationTypeCommunityModeratorRemoved ||
+    type == kNotificationTypeCommunityRemoved ||
+    type == kNotificationTypeCommunityOwner;
 
 /// A community id: the 19-digit Snowflake decimal.
 final RegExp _communityId = RegExp(r'^[0-9]{19}$');
