@@ -20,6 +20,9 @@ const articleMaxImages = 20;
 const articleMaxImageAltCodePoints = 1000;
 const articleMaxImageCaptionCodePoints = 280;
 
+/// The publish caption's limit, in code points as the server counts them.
+const articleMaxCaptionCodePoints = 280;
+
 /// The server's cap on the serialized body: UTF-8 bytes of the JSON block
 /// array sent as `body_json` (backend articles maxBodyBytes). It counts
 /// formatting, links and JSON syntax, not only text, so it can bind well
