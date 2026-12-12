@@ -31,9 +31,17 @@ class CreatorInsightsRepository {
 
   bool get enabled => _gate.enabled;
 
+  /// The request header of a manual refresh: the server then skips an answer
+  /// it cached for up to a minute (backend `identity.InsightsRefreshHeader`).
+  static const refreshHeader = 'x-dz-refresh';
+
   /// The caller's insights over [windowDays] (1 to 28) and the same number of
-  /// days before.
-  Future<pb.GetCreatorInsightsResponse> load({int windowDays = 28}) {
+  /// days before. [refresh] marks a manual refresh (pull to refresh, Retry),
+  /// so the answer is not one the server kept from the last minute.
+  Future<pb.GetCreatorInsightsResponse> load({
+    int windowDays = 28,
+    bool refresh = false,
+  }) {
     return _gate.run(() {
       // Cancelled at the deadline, so a request still in the HTTP client is
       // dropped instead of finishing in the background.
@@ -42,6 +50,9 @@ class CreatorInsightsRepository {
           .getCreatorInsights(
             pb.GetCreatorInsightsRequest(windowDays: windowDays),
             signal: signal,
+            headers: refresh
+                ? (connect.Headers()..[refreshHeader] = '1')
+                : null,
           )
           .timeout(
             timeout,

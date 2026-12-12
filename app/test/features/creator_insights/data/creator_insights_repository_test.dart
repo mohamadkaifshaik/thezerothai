@@ -35,6 +35,27 @@ void main() {
     expect(transport.calledProcedures, hasLength(1));
   });
 
+  test(
+    'a manual refresh sends x-dz-refresh: 1; a plain load sends none',
+    () async {
+      final transport = FakeTransport(
+        (procedure, input) async => insightsResponse(days: 7),
+      );
+      final repo = CreatorInsightsRepository(
+        apiClient: ApiClient.withTransport(transport),
+        gate: ServiceFeatureGate(isEnabled: () => true),
+      );
+
+      await repo.load(windowDays: 7);
+      await repo.load(windowDays: 7, refresh: true);
+
+      final plain = transport.calledOptions[0]?.headers;
+      final refresh = transport.calledOptions[1]?.headers;
+      expect(plain?[CreatorInsightsRepository.refreshHeader], isNull);
+      expect(refresh?[CreatorInsightsRepository.refreshHeader], '1');
+    },
+  );
+
   bool abortedIn(FakeAsync async, connect.AbortSignal signal) {
     var aborted = false;
     signal.future.then<void>((_) => aborted = true);

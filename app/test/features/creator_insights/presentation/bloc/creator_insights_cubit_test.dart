@@ -19,7 +19,7 @@ void main() {
   blocTest<CreatorInsightsCubit, CreatorInsightsState>(
     'loads the default 28 day window',
     setUp: () =>
-        when(() => repo.load(windowDays: 28))
+        when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
             .thenAnswer((_) async => insightsResponse()),
     build: build,
     act: (c) => c.load(),
@@ -32,7 +32,7 @@ void main() {
   blocTest<CreatorInsightsCubit, CreatorInsightsState>(
     'nothing recorded is the empty state',
     setUp: () =>
-        when(() => repo.load(windowDays: 28))
+        when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
             .thenAnswer((_) async => emptyInsights()),
     build: build,
     act: (c) => c.load(),
@@ -46,10 +46,11 @@ void main() {
     'a failure is the error state, and load retries',
     setUp: () {
       var calls = 0;
-      when(() => repo.load(windowDays: 28)).thenAnswer((_) async {
-        if (calls++ == 0) throw const NetworkException('offline');
-        return insightsResponse();
-      });
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .thenAnswer((_) async {
+            if (calls++ == 0) throw const NetworkException('offline');
+            return insightsResponse();
+          });
     },
     build: build,
     act: (c) async {
@@ -71,9 +72,9 @@ void main() {
   blocTest<CreatorInsightsCubit, CreatorInsightsState>(
     'switching the window reloads with it; the same window is a no-op',
     setUp: () {
-      when(() => repo.load(windowDays: 28))
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
           .thenAnswer((_) async => insightsResponse());
-      when(() => repo.load(windowDays: 7))
+      when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
           .thenAnswer((_) async => insightsResponse(days: 7));
     },
     build: build,
@@ -89,7 +90,8 @@ void main() {
       isA<CreatorInsightsReady>().having((s) => s.windowDays, 'days', 7),
     ],
     verify: (_) {
-      verify(() => repo.load(windowDays: 7)).called(1);
+      verify(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
+          .called(1);
     },
   );
 
@@ -102,9 +104,9 @@ void main() {
     setUp(() {
       start = DateTime.now();
       now = start;
-      when(() => repo.load(windowDays: 28))
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
           .thenAnswer((_) async => insightsResponse());
-      when(() => repo.load(windowDays: 7))
+      when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
           .thenAnswer((_) async => insightsResponse(days: 7));
     });
 
@@ -124,7 +126,8 @@ void main() {
         isA<CreatorInsightsReady>().having((s) => s.windowDays, 'days', 28),
       ],
       verify: (c) {
-        verify(() => repo.load(windowDays: 28)).called(1);
+        verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+            .called(1);
         expect(c.fetchedAt(28), start);
       },
     );
@@ -138,7 +141,9 @@ void main() {
         now = now.add(kInsightsCacheTtl + const Duration(seconds: 1));
         await c.selectWindow(28);
       },
-      verify: (_) => verify(() => repo.load(windowDays: 28)).called(2),
+      verify: (_) => verify(
+        () => repo.load(windowDays: 28, refresh: any(named: 'refresh')),
+      ).called(2),
     );
 
     blocTest<CreatorInsightsCubit, CreatorInsightsState>(
@@ -155,7 +160,8 @@ void main() {
         isA<CreatorInsightsReady>(),
       ],
       verify: (c) {
-        verify(() => repo.load(windowDays: 28)).called(2);
+        verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+            .called(2);
         expect(c.fetchedAt(28), start.add(const Duration(minutes: 1)));
       },
     );
@@ -164,7 +170,8 @@ void main() {
   blocTest<CreatorInsightsCubit, CreatorInsightsState>(
     'an unexpected error is the error state, not a spinner forever',
     setUp: () =>
-        when(() => repo.load(windowDays: 28)).thenThrow(StateError('boom')),
+        when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+            .thenThrow(StateError('boom')),
     build: build,
     act: (c) => c.load(),
     expect: () => [
@@ -184,9 +191,10 @@ void main() {
       final the28 = Completer<pb.GetCreatorInsightsResponse>();
       final second7 = Completer<pb.GetCreatorInsightsResponse>();
       final sevens = [first7, second7];
-      when(() => repo.load(windowDays: 7))
+      when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
           .thenAnswer((_) => sevens.removeAt(0).future);
-      when(() => repo.load(windowDays: 28)).thenAnswer((_) => the28.future);
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .thenAnswer((_) => the28.future);
       final c = CreatorInsightsCubit(repository: repo);
       addTearDown(c.close);
       // Starts on 28 (no load yet), so 7, 28, 7 are three fetches.
@@ -207,7 +215,8 @@ void main() {
 
   test('closing during a load emits nothing afterwards', () async {
     final pending = Completer<pb.GetCreatorInsightsResponse>();
-    when(() => repo.load(windowDays: 28)).thenAnswer((_) => pending.future);
+    when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+        .thenAnswer((_) => pending.future);
     final c = CreatorInsightsCubit(repository: repo);
     final states = <CreatorInsightsState>[];
     final sub = c.stream.listen(states.add);
@@ -225,10 +234,11 @@ void main() {
       'a failed refresh keeps the numbers on screen and reports it once',
       () async {
         var calls = 0;
-        when(() => repo.load(windowDays: 28)).thenAnswer((_) async {
-          if (calls++ == 0) return insightsResponse(impressions: 42);
-          throw const NetworkException('offline');
-        });
+        when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+            .thenAnswer((_) async {
+              if (calls++ == 0) return insightsResponse(impressions: 42);
+              throw const NetworkException('offline');
+            });
         final c = build();
         addTearDown(c.close);
         final errors = <AppException>[];
@@ -253,7 +263,7 @@ void main() {
     );
 
     test('a refresh with nothing on screen fails as the error state', () async {
-      when(() => repo.load(windowDays: 28))
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
           .thenThrow(const NetworkException('offline'));
       final c = build();
       addTearDown(c.close);
@@ -273,11 +283,12 @@ void main() {
       () async {
         final pending = Completer<pb.GetCreatorInsightsResponse>();
         var calls = 0;
-        when(() => repo.load(windowDays: 28)).thenAnswer((_) {
-          if (calls++ == 0) return Future.value(insightsResponse());
-          return pending.future;
-        });
-        when(() => repo.load(windowDays: 7))
+        when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+            .thenAnswer((_) {
+              if (calls++ == 0) return Future.value(insightsResponse());
+              return pending.future;
+            });
+        when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
             .thenAnswer((_) async => insightsResponse(days: 7));
         final c = build();
         addTearDown(c.close);
@@ -302,10 +313,11 @@ void main() {
       () async {
         var now = DateTime.now();
         var calls = 0;
-        when(() => repo.load(windowDays: 28)).thenAnswer((_) async {
-          calls++;
-          return insightsResponse(impressions: calls);
-        });
+        when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+            .thenAnswer((_) async {
+              calls++;
+              return insightsResponse(impressions: calls);
+            });
         final c = CreatorInsightsCubit(repository: repo, clock: () => now);
         addTearDown(c.close);
 
@@ -328,6 +340,107 @@ void main() {
       await c.close();
       await done.future;
       expect(done.isCompleted, isTrue);
+    });
+  });
+
+  group('server refresh and resume (Phase D)', () {
+    test('pull to refresh and Retry ask past the server cache; a load and a '
+        'window switch do not', () async {
+      final seen = <bool>[];
+      when(
+        () => repo.load(
+          windowDays: any(named: 'windowDays'),
+          refresh: any(named: 'refresh'),
+        ),
+      ).thenAnswer((i) async {
+        seen.add(i.namedArguments[#refresh] as bool);
+        return insightsResponse(days: i.namedArguments[#windowDays] as int);
+      });
+      final c = build();
+      addTearDown(c.close);
+
+      await c.load();
+      await c.selectWindow(7);
+      await c.refresh();
+      await c.retry();
+
+      expect(seen, [false, false, true, true]);
+    });
+
+    test('a resume during the first load sends no second call', () async {
+      final answer = Completer<pb.GetCreatorInsightsResponse>();
+      var calls = 0;
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .thenAnswer((_) {
+            calls++;
+            return answer.future;
+          });
+      final c = build();
+      addTearDown(c.close);
+
+      final first = c.load();
+      await c.refreshIfStale();
+      expect(calls, 1);
+
+      answer.complete(insightsResponse());
+      await first;
+      expect(c.state, isA<CreatorInsightsReady>());
+    });
+
+    test('a resume refetches only once the answer is older than the TTL, by '
+        "the cubit's clock", () async {
+      var now = DateTime.now();
+      var calls = 0;
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .thenAnswer((_) async {
+            calls++;
+            return insightsResponse(impressions: calls);
+          });
+      final c = CreatorInsightsCubit(repository: repo, clock: () => now);
+      addTearDown(c.close);
+
+      await c.load();
+      now = now.add(kInsightsCacheTtl - const Duration(seconds: 1));
+      await c.refreshIfStale();
+      expect(calls, 1);
+
+      now = now.add(const Duration(seconds: 2));
+      await c.refreshIfStale();
+      expect(calls, 2);
+      expect(
+        (c.state as CreatorInsightsReady).data.current.impressions.toInt(),
+        2,
+      );
+      verifyNever(() => repo.load(windowDays: 28, refresh: true));
+    });
+
+    test('a resume after a window switch from cache still guards the next '
+        'fetch', () async {
+      // A cache hit supersedes a running fetch, so the in-flight mark must
+      // clear with it; otherwise every later resume would be ignored.
+      var now = DateTime.now();
+      final slow = Completer<pb.GetCreatorInsightsResponse>();
+      var calls7 = 0;
+      when(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .thenAnswer((_) async => insightsResponse());
+      when(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
+          .thenAnswer((_) {
+            calls7++;
+            return calls7 == 1
+                ? slow.future
+                : Future.value(insightsResponse(days: 7));
+          });
+      final c = CreatorInsightsCubit(repository: repo, clock: () => now);
+      addTearDown(c.close);
+
+      await c.load(); // 28 days cached
+      unawaited(c.selectWindow(7)); // slow fetch running
+      await c.selectWindow(28); // cache hit supersedes it
+      now = now.add(kInsightsCacheTtl + const Duration(seconds: 1));
+      await c.refreshIfStale();
+      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .called(2);
+      slow.complete(insightsResponse(days: 7));
     });
   });
 }

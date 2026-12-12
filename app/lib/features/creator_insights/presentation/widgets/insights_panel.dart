@@ -39,6 +39,39 @@ class InsightsPanel extends StatelessWidget {
       'Impressions, engagements and new followers show up here as they come '
       'in.';
 
+  /// What a screen reader says for the daily chart, in one stop: "Daily
+  /// impressions over 28 days: 1.2K views. Most on Tuesday 10, 140 views.
+  /// Today, 35 views." [dates] and [values] are oldest first, today last.
+  static String chartSemanticsLabel(
+    List<DateTime?> dates,
+    List<int> values,
+    DateFormat weekday,
+  ) {
+    if (values.isEmpty) return 'Daily impressions: no days';
+    var total = 0;
+    var peak = 0;
+    for (final (index, value) in values.indexed) {
+      total += value;
+      if (value > values[peak]) peak = index;
+    }
+    final parts = [
+      'Daily impressions over ${values.length} '
+          '${values.length == 1 ? 'day' : 'days'}: ${viewsSemanticsLabel(total)}.',
+    ];
+    final peakDate = dates[peak];
+    if (values[peak] > 0 && peakDate != null) {
+      parts.add(
+        'Most on ${weekday.format(peakDate)} ${peakDate.day}, '
+        '${viewsSemanticsLabel(values[peak])}.',
+      );
+    }
+    parts.add('Today, ${viewsSemanticsLabel(values.last)}.');
+    return parts.join(' ');
+  }
+
+  /// The drawn height of a window button (iOS's 44 pt minimum target).
+  static const windowButtonHeight = 44.0;
+
   /// From this width the four tiles sit in one row.
   static const wideGridFrom = AppBreakpoints.mobile;
 
@@ -104,7 +137,9 @@ class _RefreshErrorSnackBarState extends State<_RefreshErrorSnackBar> {
 }
 
 /// Owns the [CreatorInsightsCubit] of the signed-in account: keyed by uid, so
-/// another account never sees this one's numbers or cache. Reloads when the
+/// another account never sees this one's numbers or cache. Until the profile
+/// (and so the uid) is known the cubit stays in its loading state and sends
+/// nothing, so an open makes one call, under the real uid. Reloads when the
 /// app comes back after [kInsightsCacheTtl].
 class InsightsScope extends StatelessWidget {
   const InsightsScope({super.key, required this.child});
@@ -118,17 +153,23 @@ class InsightsScope extends StatelessWidget {
     );
     return BlocProvider(
       key: ValueKey('insights-scope-$uid'),
-      create: (context) => CreatorInsightsCubit(
-        repository: context.read<CreatorInsightsRepository>(),
-      )..load(),
-      child: _ReloadOnResume(child: child),
+      create: (context) {
+        final cubit = CreatorInsightsCubit(
+          repository: context.read<CreatorInsightsRepository>(),
+        );
+        if (uid != null) cubit.load();
+        return cubit;
+      },
+      child: _ReloadOnResume(active: uid != null, child: child),
     );
   }
 }
 
 class _ReloadOnResume extends StatefulWidget {
-  const _ReloadOnResume({required this.child});
+  const _ReloadOnResume({required this.active, required this.child});
 
+  /// False while the uid is unknown: nothing is fetched until it is.
+  final bool active;
   final Widget child;
 
   @override
@@ -145,13 +186,8 @@ class _ReloadOnResumeState extends State<_ReloadOnResume> {
   }
 
   void _resumed() {
-    if (!mounted) return;
-    final cubit = context.read<CreatorInsightsCubit>();
-    final at = cubit.fetchedAt(cubit.windowDays);
-    if (at != null && DateTime.now().difference(at) < kInsightsCacheTtl) {
-      return;
-    }
-    cubit.refresh();
+    if (!mounted || !widget.active) return;
+    context.read<CreatorInsightsCubit>().refreshIfStale();
   }
 
   @override
@@ -271,12 +307,17 @@ class _WindowSelector extends StatelessWidget {
                     child: TextButton(
                       onPressed: () => onSelected(days),
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 38),
+                        // 44 px drawn; the padded tap target makes it 48 on
+                        // touch platforms (Android's minimum).
+                        minimumSize: const Size(
+                          0,
+                          InsightsPanel.windowButtonHeight,
+                        ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 4,
                           vertical: 4,
                         ),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        tapTargetSize: MaterialTapTargetSize.padded,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(18),
                         ),
@@ -470,35 +511,47 @@ class _DailyImpressions extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 110),
-              child: Row(
-                spacing: weekly ? 2 : 6,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final (index, day) in days.indexed)
-                    Expanded(
-                      key: ValueKey('insight-bar-$index'),
-                      child: _dayBar(
-                        context,
-                        date: DateTime.tryParse(day.date),
-                        dateFormat: dateFormat,
-                        tick: weekly
-                            ? ((days.length - 1 - index) % 7 == 0
-                                  ? dayOfMonth
-                                  : null)
-                            : null,
-                        weekly: weekly,
-                        value: values[index],
-                        peak: peak,
-                        color: index == days.length - 1
-                            ? AppPalette.teal
-                            : (theme.brightness == Brightness.light
-                                  ? AppPalette.avatarTintSlate
-                                  : colors.outlineVariant),
+            // One screen-reader stop for the whole chart (28 bars would be 28
+            // stops): the total, the busiest day and today.
+            Semantics(
+              key: const ValueKey('insights-chart'),
+              container: true,
+              label: InsightsPanel.chartSemanticsLabel(
+                days.map((day) => DateTime.tryParse(day.date)).toList(),
+                values,
+                DateFormat.EEEE(locale),
+              ),
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 110),
+                child: Row(
+                  spacing: weekly ? 2 : 6,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final (index, day) in days.indexed)
+                      Expanded(
+                        key: ValueKey('insight-bar-$index'),
+                        child: _dayBar(
+                          context,
+                          date: DateTime.tryParse(day.date),
+                          dateFormat: dateFormat,
+                          tick: weekly
+                              ? ((days.length - 1 - index) % 7 == 0
+                                    ? dayOfMonth
+                                    : null)
+                              : null,
+                          weekly: weekly,
+                          value: values[index],
+                          peak: peak,
+                          color: index == days.length - 1
+                              ? AppPalette.teal
+                              : (theme.brightness == Brightness.light
+                                    ? AppPalette.avatarTintSlate
+                                    : colors.outlineVariant),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -524,37 +577,32 @@ class _DailyImpressions extends StatelessWidget {
         : weekly
         ? (tick == null ? '' : tick.format(date))
         : day.characters.take(2).toString();
-    return Semantics(
-      container: true,
-      label: '$day, ${viewsSemanticsLabel(value)}',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(weekly ? 3 : 6),
-                bottom: const Radius.circular(2),
-              ),
-            ),
-            child: SizedBox(height: 2.0 + 90.0 * (value / peak).clamp(0, 1)),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(weekly ? 3 : 6),
+              bottom: const Radius.circular(2),
             ),
           ),
-        ],
-      ),
+          child: SizedBox(height: 2.0 + 90.0 * (value / peak).clamp(0, 1)),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.visible,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -32,7 +32,12 @@ Future<MockCreatorInsightsRepository> _pump(
 }) async {
   final repo = repository ?? MockCreatorInsightsRepository();
   if (repository == null) {
-    when(() => repo.load(windowDays: any(named: 'windowDays'))).thenAnswer(
+    when(
+      () => repo.load(
+        windowDays: any(named: 'windowDays'),
+        refresh: any(named: 'refresh'),
+      ),
+    ).thenAnswer(
       (i) async => insightsResponse(days: i.namedArguments[#windowDays] as int),
     );
   }
@@ -101,11 +106,17 @@ void main() {
       tester,
     ) async {
       final repo = await _pump(tester);
-      verify(() => repo.load(windowDays: 28)).called(1);
+      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .called(1);
 
       await _backgroundAndResume(tester);
 
-      verifyNever(() => repo.load(windowDays: any(named: 'windowDays')));
+      verifyNever(
+        () => repo.load(
+          windowDays: any(named: 'windowDays'),
+          refresh: any(named: 'refresh'),
+        ),
+      );
       expect(find.byType(InsightsMetricTile), findsNWidgets(4));
     });
 
@@ -113,23 +124,33 @@ void main() {
       tester,
     ) async {
       final repo = MockCreatorInsightsRepository();
-      when(() => repo.load(windowDays: any(named: 'windowDays')))
-          .thenThrow(const NetworkException('offline'));
+      when(
+        () => repo.load(
+          windowDays: any(named: 'windowDays'),
+          refresh: any(named: 'refresh'),
+        ),
+      ).thenThrow(const NetworkException('offline'));
       await _pump(tester, repository: repo);
-      verify(() => repo.load(windowDays: 28)).called(1);
+      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .called(1);
       expect(find.byType(InsightsMetricTile), findsNothing);
 
-      when(() => repo.load(windowDays: any(named: 'windowDays')))
-          .thenAnswer((_) async => insightsResponse());
+      when(
+        () => repo.load(
+          windowDays: any(named: 'windowDays'),
+          refresh: any(named: 'refresh'),
+        ),
+      ).thenAnswer((_) async => insightsResponse());
       await _backgroundAndResume(tester);
 
-      verify(() => repo.load(windowDays: 28)).called(1);
+      verify(() => repo.load(windowDays: 28, refresh: any(named: 'refresh')))
+          .called(1);
       expect(find.byType(InsightsMetricTile), findsNWidgets(4));
     });
 
-    // The expired-cache case (resume after kInsightsCacheTtl) needs the resume
-    // check to use the cubit's clock instead of DateTime.now; that change is
-    // audit item P2-2, in Phase D, and its test goes with it.
+    // The expired-cache case (resume after kInsightsCacheTtl) and a resume
+    // during the first load are tested on the cubit (refreshIfStale, Phase D):
+    // the resume check now uses the cubit's clock, which a test can move.
   });
 
   group('narrowest phone, text scale 2 (Phase B)', () {

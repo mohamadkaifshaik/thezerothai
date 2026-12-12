@@ -10,7 +10,8 @@ import 'creator_insights_state.dart';
 
 /// How long a window's answer is shown again without a fetch when the
 /// creator switches back to it. Pull-to-refresh and a resume after this long
-/// always fetch.
+/// always fetch; pull-to-refresh and Retry also ask the server for an answer
+/// newer than the one it may keep for a minute.
 const kInsightsCacheTtl = Duration(minutes: 5);
 
 /// Loads `GetCreatorInsights` for the selected window. Each window's last
@@ -36,6 +37,7 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   final _cache = <int, ({DateTime at, pb.GetCreatorInsightsResponse data})>{};
   final _refreshErrors = StreamController<AppException>.broadcast();
   int _generation = 0;
+  bool _fetching = false;
 
   /// Failures of a quiet refresh, while the last numbers stay on screen.
   Stream<AppException> get refreshErrors => _refreshErrors.stream;
@@ -51,12 +53,26 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   /// Fetches the shown window again. The numbers stay on screen while it
   /// runs (no skeleton) and after a failure, which goes to [refreshErrors].
   /// With nothing on screen a failure shows the error with a retry.
-  Future<void> refresh() =>
-      _fetch(state.windowDays, quiet: state is CreatorInsightsReady);
+  Future<void> refresh() => _fetch(
+    state.windowDays,
+    quiet: state is CreatorInsightsReady,
+    serverRefresh: true,
+  );
 
   /// The error view's Retry: always asks the server again, even when the
   /// window has a fresh cached answer.
-  Future<void> retry() => _fetch(state.windowDays);
+  Future<void> retry() => _fetch(state.windowDays, serverRefresh: true);
+
+  /// The app came back to the foreground: refetches the shown window when its
+  /// answer is older than [kInsightsCacheTtl] by this cubit's clock, or when
+  /// there is none and no fetch is running (a resume during the first load
+  /// sends no second call).
+  Future<void> refreshIfStale() async {
+    if (_fetching) return;
+    final at = fetchedAt(state.windowDays);
+    if (at != null && _clock().difference(at) < kInsightsCacheTtl) return;
+    await _fetch(state.windowDays, quiet: state is CreatorInsightsReady);
+  }
 
   /// Shows [days] (7 or 28); a no-op for the window already shown.
   Future<void> selectWindow(int days) async {
@@ -68,18 +84,28 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
     final hit = _cache[days];
     if (hit != null && _clock().difference(hit.at) < kInsightsCacheTtl) {
       ++_generation; // an older fetch must not replace this answer
+      _fetching = false;
       emit(_stateOf(days, hit.data, hit.at));
       return;
     }
     await _fetch(days);
   }
 
-  Future<void> _fetch(int days, {bool quiet = false}) async {
+  Future<void> _fetch(
+    int days, {
+    bool quiet = false,
+    bool serverRefresh = false,
+  }) async {
     final generation = ++_generation;
+    _fetching = true;
     if (!quiet) emit(CreatorInsightsState.loading(windowDays: days));
     AppException failure;
     try {
-      final data = await _repository.load(windowDays: days);
+      final data = await _repository.load(
+        windowDays: days,
+        refresh: serverRefresh,
+      );
+      if (generation == _generation) _fetching = false;
       if (isClosed || generation != _generation) return;
       final at = _clock();
       _cache[days] = (at: at, data: data);
@@ -92,6 +118,7 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
       // skeleton up forever.
       failure = UnknownApiException('$error');
     }
+    if (generation == _generation) _fetching = false;
     if (isClosed || generation != _generation) return;
     if (quiet && state is CreatorInsightsReady) {
       if (!_refreshErrors.isClosed) _refreshErrors.add(failure);
