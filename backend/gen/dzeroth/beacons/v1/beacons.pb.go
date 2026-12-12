@@ -1844,7 +1844,7 @@ type ListBeaconsRequest struct {
 	//	*ListBeaconsRequest_CommunityId
 	//	*ListBeaconsRequest_Public
 	Audience isListBeaconsRequest_Audience `protobuf_oneof:"audience"`
-	// Beacons whose start_at >= from (default now); OPEN and FULL only, hidden excluded, blocks applied.
+	// Beacons whose start_at >= max(from, now - 30 min) and that have not ended; OPEN and FULL only, hidden excluded, blocks applied.
 	From *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=from,proto3" json:"from,omitempty"`
 	// Clamped: 0 = 20, above 50 = 50.
 	Limit     int32  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`

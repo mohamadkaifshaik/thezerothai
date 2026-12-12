@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
+import '../../../location/data/location_repository.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/beacons_feature_flag.dart';
 import 'beacons_cubit.dart';
@@ -33,14 +34,19 @@ class PlansSession {
   PlansSession({
     required BeaconsRepository repository,
     CommunitiesRepository? communities,
+    LocationRepository? location,
   }) : _repository = repository,
-       _communities = communities;
+       _communities = communities,
+       _location = location;
 
   /// The "Your plans" page size (limit 2).
   static const yourPlansLimit = 2;
 
   final BeaconsRepository _repository;
   final CommunitiesRepository? _communities;
+
+  /// The saved area behind the list's "Near <area>" chip (null: no chip).
+  final LocationRepository? _location;
 
   BeaconsCubit? _list;
   bool _listWithCommunities = false;
@@ -85,10 +91,13 @@ class PlansSession {
 
   BeaconsCubit _newList() {
     _listWithCommunities = _communities?.enabled ?? false;
+    final location = _location;
     return BeaconsCubit(
       repository: _repository,
       communities: _communities,
       communitiesEnabled: _listWithCommunities,
+      savedArea: location == null ? null : () => _savedArea(location),
+      areaChanges: location?.changes,
     );
   }
 
@@ -147,5 +156,17 @@ class PlansSession {
     _drop();
     _disposed = true;
     _revision.dispose();
+  }
+
+  /// The caller's usable saved area: none with `location` off, and none
+  /// without a current consent (the server would answer area_not_set). The
+  /// settings read is memoised by the repository (one call per session).
+  static Future<SavedAreaLookup> _savedArea(LocationRepository location) async {
+    if (!location.enabled) return const SavedAreaLookup.off();
+    final data = await location.getSettings();
+    return SavedAreaLookup(
+      enabled: true,
+      area: data.consentValid ? data.area : null,
+    );
   }
 }

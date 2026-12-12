@@ -24,6 +24,7 @@ import '../../graph/data/graph_repository.dart'
     show GraphRepository, relationshipChangesOf;
 import '../../posts/data/posts_repository.dart' show PostsRepository;
 import '../../graph/presentation/graph_feature_flags.dart';
+import '../../location/data/location_repository.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../domain/explore_feed.dart';
 import '../domain/explore_tab.dart';
@@ -111,8 +112,15 @@ class _ExploreScreenState extends State<ExploreScreen>
   }
 
   NearbyPlansCubit _makeNearby() {
+    Stream<Object?>? areaChanges;
+    try {
+      areaChanges = context.read<LocationRepository>().changes;
+    } on ProviderNotFoundException {
+      areaChanges = null;
+    }
     final cubit = NearbyPlansCubit(
       repository: context.read<BeaconsRepository>(),
+      areaChanges: areaChanges,
     )..load();
     _nearbySub = cubit.stream.listen((s) {
       if (s.load == NearbyLoad.disabled && mounted && !_nearbyOff) {
