@@ -321,7 +321,7 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		if active.Verdict(p) != AuthorShow {
 			continue
 		}
-		ok, err := s.aud.visibleAuthor(ctx, callerUID, p.AuthorID, snap)
+		ok, err := s.rowVisible(ctx, callerUID, p, snap)
 		if err != nil {
 			return nil, s.audienceErr(err, callerUID)
 		}
@@ -337,7 +337,7 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		}
 		// Then the one visibility predicate (a reply by a protected author the caller may not see is dropped, never the
 		// stored visibility). The set is read at most once per instance per CACHE_TTL by its loader.
-		ok, err := s.aud.visibleAuthor(ctx, callerUID, p.AuthorID, snap)
+		ok, err := s.rowVisible(ctx, callerUID, p, snap)
 		if err != nil {
 			return nil, s.audienceErr(err, callerUID)
 		}
@@ -439,7 +439,7 @@ func (s *service) ListSubReplies(ctx context.Context, callerUID string, in SubRe
 			tally.inactive++
 			continue
 		}
-		ok, err := s.aud.visibleAuthor(ctx, callerUID, p.AuthorID, snap)
+		ok, err := s.rowVisible(ctx, callerUID, p, snap)
 		if err != nil {
 			return nil, s.audienceErr(err, callerUID)
 		}
@@ -780,6 +780,7 @@ func applyReply(p *CreateParams, parent *Post) {
 	// The conversation's community is inherited like the policy (the parent is already read). Only the key is copied here; the
 	// members-only gate on the reply path comes later. A hidden root keeps it (a hide never changes conversationCommunityId).
 	p.Draft.ConversationCommunityID = parent.ConversationCommunityID
+	p.Draft.PrivateCommunityID = parent.PrivateCommunityID
 
 	parentInAuthorThread := parent.ID == conv || parent.IsAuthorThread
 	if parentInAuthorThread && rootAuthor != "" && p.AuthorID == rootAuthor {
@@ -874,4 +875,14 @@ func embedStateFor(snap graph.Snapshot, embeddedAuthor string) postsv1.EmbedView
 // not undo a moderation decision (R5).
 func communityHiddenFor(p *Post, viewer string) bool {
 	return p != nil && p.IsReply && p.CommunityHidden && p.AuthorID != viewer
+}
+
+// rowVisible is the audience rule of one reply or author-thread row of GetThread and ListSubReplies: the private-community
+// rule (a caller who left a private community still opens their own reply, but no one else's in it), then CanSee on the
+// row's author. The focal post already passed Decide.
+func (s *service) rowVisible(ctx context.Context, caller string, p *Post, snap graph.Snapshot) (bool, error) {
+	if ok, err := s.aud.privateMember(ctx, caller, p); err != nil || !ok {
+		return false, err
+	}
+	return s.aud.visibleAuthor(ctx, caller, p.AuthorID, snap)
 }

@@ -42,8 +42,13 @@ const (
 	StatusSuspended Status = "SUSPENDED"
 )
 
-// VisibilityPublic is the only visibility at Stage 0 (F6).
-const VisibilityPublic = "PUBLIC"
+// Visibility is communities/{cid}.visibility, fixed at creation (F6).
+const (
+	// VisibilityPublic: anyone signed in reads the feed, the posts and the members.
+	VisibilityPublic = "PUBLIC"
+	// VisibilityPrivate: the community is listed, but its posts and members are for members only.
+	VisibilityPrivate = "PRIVATE"
+)
 
 // MemberState is communityMembers/{uid}.state: never a role.
 type MemberState string
@@ -145,6 +150,9 @@ type Avatar struct {
 }
 
 // RoleOf is the community-doc half of the role (D4): OWNER, MODERATOR or, for everyone else, none (the member doc decides).
+// Private reports a PRIVATE community: its posts and member list are for members only.
+func (c Community) Private() bool { return c.Visibility == VisibilityPrivate }
+
 func (c Community) RoleOf(uid string) Role {
 	switch {
 	case uid != "" && c.OwnerID == uid:
@@ -181,6 +189,8 @@ type CreateInput struct {
 	Rules       []Rule
 	// Category "" is none (an older client); anything else must be Valid.
 	Category Category
+	// Visibility is VisibilityPublic or VisibilityPrivate; anything else (an unknown wire value) is VALIDATION "visibility".
+	Visibility string
 }
 
 // UpdateInput is an UpdateCommunity request: a nil field is unchanged; Rules non-nil replaces every rule (an empty list removes them
@@ -302,6 +312,7 @@ type CreateParams struct {
 	Name, Description             string
 	Rules                         []Rule
 	Category                      Category
+	Visibility                    string // VisibilityPublic or VisibilityPrivate
 	MaxOwned, MaxJoined           int
 	// MinGap, when > 0, refuses a create less than MinGap after the account's last one (CreatedRecentlyError). The service sets
 	// CreateGap in open mode for callers outside COMMUNITY_CREATORS, and 0 otherwise.

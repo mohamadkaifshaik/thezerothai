@@ -99,7 +99,7 @@ func TestImports_OnlySeamsOfPostsGraphIdentity(t *testing.T) {
 		// communities: the flag gate, its checker seam and the Reader GetCommunityTimeline reads.
 		"communities": {"FlagName": true, "Guard": true, "FlagChecker": true,
 			// The Reader seam and its value types, the NOT_FOUND and id checks, the header renderer and the roles and statuses the feed reads.
-			"Reader": true, "ErrNotFound": true, "NotFoundError": true, "ValidateCommunityID": true, "HeaderProto": true, "Community": true, "Removal": true,
+			"Reader": true, "ErrNotFound": true, "NotFoundError": true, "PrivateCommunityError": true, "ValidateCommunityID": true, "HeaderProto": true, "Community": true, "Removal": true,
 			"Role": true, "RoleOwner": true, "RoleModerator": true, "RoleMember": true, "RoleNone": true, "RoleBanned": true,
 			"Status": true, "StatusActive": true, "StatusArchived": true, "StatusSuspended": true},
 		// identity: the Directory seam, its Profile value type, the one missing-user error and the uid predicate.

@@ -460,6 +460,13 @@ const Post$json = {
       '6': '.dzeroth.stories.v1.StorySummary',
       '10': 'story'
     },
+    {
+      '1': 'community_members_only',
+      '3': 32,
+      '4': 1,
+      '5': 8,
+      '10': 'communityMembersOnly'
+    },
   ],
   '8': [
     {'1': '_view_count'},
@@ -492,7 +499,8 @@ final $typed_data.Uint8List postDescriptor = $convert.base64Decode(
     'Bpc19hdXRob3JfdGhyZWFkGBsgASgIUg5pc0F1dGhvclRocmVhZBIhCgx0aHJlYWRfaW5kZXgY'
     'HCABKAVSC3RocmVhZEluZGV4EiMKDXRocmVhZF9sZW5ndGgYHSABKAVSDHRocmVhZExlbmd0aB'
     'IgCgx0b3BfcmVwbHlfaWQYHiABKAlSCnRvcFJlcGx5SWQSNgoFc3RvcnkYHyABKAsyIC5kemVy'
-    'b3RoLnN0b3JpZXMudjEuU3RvcnlTdW1tYXJ5UgVzdG9yeUINCgtfdmlld19jb3VudA==');
+    'b3RoLnN0b3JpZXMudjEuU3RvcnlTdW1tYXJ5UgVzdG9yeRI0ChZjb21tdW5pdHlfbWVtYmVyc1'
+    '9vbmx5GCAgASgIUhRjb21tdW5pdHlNZW1iZXJzT25seUINCgtfdmlld19jb3VudA==');
 
 @$core.Deprecated('Use articlePreviewDescriptor instead')
 const ArticlePreview$json = {

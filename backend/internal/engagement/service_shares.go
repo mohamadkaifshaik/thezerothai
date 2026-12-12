@@ -24,11 +24,12 @@ import (
 
 // Request-line values of record_share. Never a uid; the post is the keyed post_hash.
 const (
-	fieldShareChannel  = "share_channel"
-	outcomeCounted     = "counted"
-	outcomeShareExists = "exists"
-	outcomeProtected   = "protected_author"
-	outcomeOwnPost     = "own_post"
+	fieldShareChannel       = "share_channel"
+	outcomeCounted          = "counted"
+	outcomeShareExists      = "exists"
+	outcomeProtected        = "protected_author"
+	outcomePrivateCommunity = "private_community"
+	outcomeOwnPost          = "own_post"
 )
 
 // shareRetryAfter is the retry_after of a share that kept losing the hot post's counter race: the client drops it.
@@ -89,6 +90,10 @@ func (s *service) recordShare(ctx context.Context, uid, key, postID, channel str
 		var ae *apierr.Error
 		if errors.As(rerr, &ae) && ae.Reason == commonv1.ErrorReason_ERROR_REASON_PROTECTED_ACCOUNT {
 			return noop(outcomeProtected)
+		}
+		// A private community's post: a member may copy its link (it opens only for members), but the share is not counted.
+		if errors.As(rerr, &ae) && ae.Reason == commonv1.ErrorReason_ERROR_REASON_COMMUNITY_STATE {
+			return noop(outcomePrivateCommunity)
 		}
 		return ShareResult{}, rerr
 	}

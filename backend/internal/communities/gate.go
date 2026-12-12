@@ -35,22 +35,23 @@ func NewPostGate(r Reader, m TxMemberReader, cap *ratelimit.DailyCap) *PostGate 
 }
 
 // Admit is step 2: the community from the 60 s cache (staleness bound 60 s). Missing or SUSPENDED is the one
-// byte-identical NOT_FOUND; ARCHIVED is COMMUNITY_STATE community_archived. It returns the name for the label snapshot.
-func (g *PostGate) Admit(ctx context.Context, cid string) (string, error) {
+// byte-identical NOT_FOUND; ARCHIVED is COMMUNITY_STATE community_archived. It returns the name for the label snapshot and
+// whether the community is PRIVATE (visibility is fixed at creation, so the cached copy is exact).
+func (g *PostGate) Admit(ctx context.Context, cid string) (string, bool, error) {
 	c, err := g.communities.Get(ctx, cid)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
-			return "", NotFoundError()
+			return "", false, NotFoundError()
 		}
-		return "", logger.RedactErr(fmt.Errorf("communities: gate: load community: %w", err), cid)
+		return "", false, logger.RedactErr(fmt.Errorf("communities: gate: load community: %w", err), cid)
 	}
 	switch c.Status {
 	case StatusSuspended:
-		return "", NotFoundError()
+		return "", false, NotFoundError()
 	case StatusArchived:
-		return "", StateConflict(StateArchived)
+		return "", false, StateConflict(StateArchived)
 	}
-	return c.Name, nil
+	return c.Name, c.Private(), nil
 }
 
 // CheckMember is step 3: the caller's member doc read fresh inside tx. JOINED passes; BANNED is FORBIDDEN banned; no doc is FORBIDDEN
@@ -88,7 +89,7 @@ type CachedMembers interface {
 // NOT_FOUND, ARCHIVED is community_archived), then the caller's member doc from the 60 s cache. Not JOINED, and BANNED, is FORBIDDEN
 // not_member (a banned caller learns nothing more than a non-member).
 func (g *PostGate) CanReply(ctx context.Context, uid, cid string) error {
-	if _, err := g.Admit(ctx, cid); err != nil {
+	if _, _, err := g.Admit(ctx, cid); err != nil {
 		return err
 	}
 	ok, err := g.IsMember(ctx, uid, cid)

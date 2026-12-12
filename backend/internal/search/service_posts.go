@@ -60,9 +60,11 @@ const (
 	fieldDroppedProtected = "dropped_protected"
 	fieldDroppedInactive  = "dropped_inactive"
 	fieldDroppedNotFollow = "dropped_not_following"
-	fieldFromFollowing    = "from_following"
-	fieldWindows          = "windows"
-	fieldCacheHit         = "cache_hit"
+	// fieldDroppedPrivate counts a private community's posts: search and Explore never list them, not even to members.
+	fieldDroppedPrivate = "dropped_private_community"
+	fieldFromFollowing  = "from_following"
+	fieldWindows        = "windows"
+	fieldCacheHit       = "cache_hit"
 )
 
 // tagStore is the tag-entry cache seam (small interfaces so Memorystore can replace the instance LRU at Stage 2 with no caller change).
@@ -190,10 +192,10 @@ func tokenError() error {
 const followingSuffix = "|FOLLOWING"
 
 // dropTally counts the rows a call dropped by cause (the request line).
-type dropTally struct{ hidden, blocked, muted, protected, inactive, notFollowing int }
+type dropTally struct{ hidden, blocked, muted, protected, inactive, notFollowing, private int }
 
 func (d dropTally) total() int {
-	return d.hidden + d.blocked + d.muted + d.protected + d.inactive + d.notFollowing
+	return d.hidden + d.blocked + d.muted + d.protected + d.inactive + d.notFollowing + d.private
 }
 
 func (d *dropTally) add(o dropTally) {
@@ -203,6 +205,7 @@ func (d *dropTally) add(o dropTally) {
 	d.protected += o.protected
 	d.inactive += o.inactive
 	d.notFollowing += o.notFollowing
+	d.private += o.private
 }
 
 // fetched is the unfiltered rows a call works on, newest first. more is whether the window was full (the query returned as
@@ -401,6 +404,7 @@ func logTally(ctx context.Context, results int, tally dropTally) {
 	logger.SetRequestField(ctx, fieldDroppedProtected, tally.protected)
 	logger.SetRequestField(ctx, fieldDroppedInactive, tally.inactive)
 	logger.SetRequestField(ctx, fieldDroppedNotFollow, tally.notFollowing)
+	logger.SetRequestField(ctx, fieldDroppedPrivate, tally.private)
 }
 
 // fetch runs the one query (or entry read) the tab and token call for.
@@ -585,6 +589,12 @@ func (r *postsRuntime) filterSnap(ctx context.Context, uid string, rows []*posts
 	for _, p := range rows {
 		if !p.Visible() || (p.IsReply && p.CommunityHidden && p.AuthorID != uid) {
 			f.tally.hidden++
+			continue
+		}
+		// A private community's post is never indexed: search, hashtags and Explore leave it out for everyone, its
+		// members included (they read it in the community). Free: the field arrived with the row.
+		if p.PrivateCommunityID != "" {
+			f.tally.private++
 			continue
 		}
 		if following && (p.AuthorID == uid || !snap.Following[p.AuthorID]) {

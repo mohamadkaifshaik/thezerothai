@@ -87,23 +87,31 @@ class CommunityStatus extends $pb.ProtobufEnum {
   const CommunityStatus._(super.value, super.name);
 }
 
-/// Who may read a community (F6). PUBLIC is the only value at Stage 0; restricted or private communities need their own
-/// ADR (a members-only filter on every read path) and would add a value here.
+/// Who may read a community's posts and members (F6). Fixed at creation (CreateCommunityRequest.visibility).
 class CommunityVisibility extends $pb.ProtobufEnum {
   static const CommunityVisibility COMMUNITY_VISIBILITY_UNSPECIFIED =
       CommunityVisibility._(
           0, _omitEnumNames ? '' : 'COMMUNITY_VISIBILITY_UNSPECIFIED');
+
+  /// Anyone signed in reads the feed, the posts and the member list.
   static const CommunityVisibility COMMUNITY_VISIBILITY_PUBLIC =
       CommunityVisibility._(
           1, _omitEnumNames ? '' : 'COMMUNITY_VISIBILITY_PUBLIC');
 
+  /// The community itself (name, description, avatar, rules, member count, role holders) is listed and readable by
+  /// everyone, but its posts, their replies and its member list are for members only (Visibility above).
+  static const CommunityVisibility COMMUNITY_VISIBILITY_PRIVATE =
+      CommunityVisibility._(
+          2, _omitEnumNames ? '' : 'COMMUNITY_VISIBILITY_PRIVATE');
+
   static const $core.List<CommunityVisibility> values = <CommunityVisibility>[
     COMMUNITY_VISIBILITY_UNSPECIFIED,
     COMMUNITY_VISIBILITY_PUBLIC,
+    COMMUNITY_VISIBILITY_PRIVATE,
   ];
 
   static final $core.List<CommunityVisibility?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 1);
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
   static CommunityVisibility? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

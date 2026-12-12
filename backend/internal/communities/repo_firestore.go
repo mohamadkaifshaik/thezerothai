@@ -295,6 +295,14 @@ func (r *FirestoreRepo) membershipsInTx(ctx context.Context, tx *firestore.Trans
 	return d.memberships(), true, nil
 }
 
+// createdVisibility is the stored visibility of a new community: PRIVATE when asked, else PUBLIC.
+func createdVisibility(v string) string {
+	if v == VisibilityPrivate {
+		return VisibilityPrivate
+	}
+	return VisibilityPublic
+}
+
 // Create implements Repo: one transaction. Reads, fresh and in this order: idempotency/{hash} (a replay
 // returns after reading the community), communityMemberships/{uid} (the owned and joined caps are exact). Writes: Create the
 // community (ACTIVE, PUBLIC, memberCount 1), Create the owner's member doc (JOINED), the memberships doc (owned and joined += id) and
@@ -334,7 +342,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		}
 		doc := communityDoc{
 			Name: p.Name, NameLower: namekey.Fold(p.Name), Description: p.Description, Rules: ruleDocs(p.Rules), OwnerID: p.UID, ModeratorIDs: []string{},
-			MemberCount: 1, Status: string(StatusActive), Visibility: VisibilityPublic, RecentRemovals: []removalDoc{},
+			MemberCount: 1, Status: string(StatusActive), Visibility: createdVisibility(p.Visibility), RecentRemovals: []removalDoc{},
 			Modlog: []logDoc{}, ModlogSeq: 0, CreatedAt: now, UpdatedAt: now, Category: string(p.Category),
 		}
 		b := store.NewFirestoreTxBatch(tx)

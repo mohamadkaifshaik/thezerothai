@@ -289,6 +289,24 @@ func membersBinding(uid, cid string, f MemberFilter) string {
 
 func errPageToken() *apierr.Error { return apierr.Validation("page_token", "invalid page_token") }
 
+// requireReadable is the private-community read gate of the member page and member search: a PRIVATE community answers only
+// its members (the owner and moderators are members), from the 60 s member cache; anyone else gets FORBIDDEN private_community.
+// A PUBLIC community passes with no read.
+func (s *service) requireReadable(ctx context.Context, c Community, uid string) error {
+	if !c.Private() || c.RoleOf(uid) != RoleNone {
+		return nil
+	}
+	st, err := s.MemberState(ctx, c.ID, uid)
+	if err != nil {
+		return mapErr(ctx, "private_gate", uid, c.ID, err)
+	}
+	if st != MemberJoined {
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:private")
+		return Forbidden(ReasonPrivate)
+	}
+	return nil
+}
+
 // ListCommunityMembers implements Service. Order, cheapest first: the community id and the sealed page token
 // (a tampered, expired, foreign or wrong-filter token stops here), the community (cache first; missing and SUSPENDED
 // are the one NOT_FOUND), the BANNED gate (the community document alone decides, so a member asking for BANNED stops after the community
@@ -319,6 +337,9 @@ func (s *service) ListCommunityMembers(ctx context.Context, uid string, in Membe
 	}
 	if c.Status == StatusSuspended {
 		return MembersPage{}, mapErr(ctx, "members", uid, cid, ErrNotFound)
+	}
+	if err := s.requireReadable(ctx, c, uid); err != nil {
+		return MembersPage{}, err
 	}
 	isMod := c.RoleOf(uid) != RoleNone // OWNER or MODERATOR, from the community document
 	if (in.Filter == FilterBanned || in.Filter == FilterModerators) && !isMod {

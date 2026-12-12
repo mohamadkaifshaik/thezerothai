@@ -106,6 +106,7 @@ type fakePosts struct {
 	viewCalls int
 	// shareRefused lists protected authors.
 	shareRefused map[string]bool
+	privateShare bool // RefuseShare answers the private-community refusal for every post
 	// cached models the instance post cache for polls: PollVoted stores a copy-on-write post here and Viewable serves it.
 	cached    map[string]*posts.Post
 	pollVotes []string // "<postId>:<choice>", in call order
@@ -971,6 +972,9 @@ func TestRepost_ReplayWhileRepostExistsIsTheSameId(t *testing.T) {
 
 // RefuseShare is posts' share rule; the fake refuses authors listed in shareRefused.
 func (f *fakePosts) RefuseShare(_ context.Context, caller string, p *posts.Post) error {
+	if f.privateShare {
+		return posts.ErrPrivateCommunityShare()
+	}
 	if f.shareRefused[p.AuthorID] && p.AuthorID != caller {
 		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_PROTECTED_ACCOUNT, "this account's posts are protected")
 	}

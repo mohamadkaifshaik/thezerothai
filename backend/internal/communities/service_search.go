@@ -109,6 +109,9 @@ func (s *service) SearchCommunityMembers(ctx context.Context, uid string, in Sea
 	if c.Status == StatusSuspended {
 		return nil, mapErr(ctx, "member_search", uid, cid, ErrNotFound)
 	}
+	if err := s.requireReadable(ctx, c, uid); err != nil {
+		return nil, err
+	}
 	isMod := c.RoleOf(uid) != RoleNone
 	banned := in.Filter == FilterBanned
 	if banned && !isMod {

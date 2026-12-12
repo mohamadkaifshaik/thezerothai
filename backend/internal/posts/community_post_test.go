@@ -2,6 +2,7 @@ package posts
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ type fakeGate struct {
 	mu       sync.Mutex
 	admitErr error
 	name     string
+	private  bool
 	admits   int
 	lastCID  string
 	// The reply side. replyErr is what CanReply returns; member and memberErr answer IsMember.
@@ -49,12 +51,12 @@ func (g *fakeGate) counts() (replyChecks, memberAsks int) {
 	return g.replyChecks, g.memberAsks
 }
 
-func (g *fakeGate) Admit(_ context.Context, cid string) (string, error) {
+func (g *fakeGate) Admit(_ context.Context, cid string) (string, bool, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.admits++
 	g.lastCID = cid
-	return g.name, g.admitErr
+	return g.name, g.private, g.admitErr
 }
 
 func (g *fakeGate) CheckMember(context.Context, *firestore.Transaction, string, string) error {
@@ -281,5 +283,50 @@ func TestCommunityBoundsOf(t *testing.T) {
 	// In id order the sentinel bound is what "createdAt >= W" is in time order.
 	if wantMin >= snowflake.MinID(w.Add(time.Millisecond)) || snowflake.MinID(w.Add(-time.Millisecond)) >= wantMin {
 		t.Fatalf("MinID is not monotonic around W")
+	}
+}
+
+// TestCreate_PrivateCommunityPost: a post admitted into a PRIVATE community carries PrivateCommunityID (the gate's answer),
+// a PUBLIC one does not; the label itself never stores the flag.
+func TestCreate_PrivateCommunityPost(t *testing.T) {
+	t.Parallel()
+	for _, private := range []bool{true, false} {
+		e := gatedEnv(&fakeGate{name: "Go", private: private})
+		p, err := e.create(CreateInput{IdempotencyKey: key1, Text: "hi", CommunityID: testCommunityID, CommunitiesEnabled: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := ""
+		if private {
+			want = testCommunityID
+		}
+		if p.PrivateCommunityID != want || e.repo.lastCreate.Draft.PrivateCommunityID != want {
+			t.Errorf("private=%v: PrivateCommunityID = %q (draft %q), want %q", private, p.PrivateCommunityID, e.repo.lastCreate.Draft.PrivateCommunityID, want)
+		}
+	}
+}
+
+// TestApplyReply_InheritsPrivateCommunity: every reply under a private community's post is private too.
+func TestApplyReply_InheritsPrivateCommunity(t *testing.T) {
+	t.Parallel()
+	var p CreateParams
+	applyReply(&p, &Post{ID: "1", ConversationID: "1", ConversationCommunityID: testCommunityID, PrivateCommunityID: testCommunityID})
+	if p.Draft.PrivateCommunityID != testCommunityID {
+		t.Fatalf("draft = %+v", p.Draft)
+	}
+}
+
+// TestDoc_PrivateCommunityRoundTrip: privateCommunityId is stored and read back; absent reads "".
+func TestDoc_PrivateCommunityRoundTrip(t *testing.T) {
+	t.Parallel()
+	p := &Post{ID: "1", Kind: KindPost, CommunityID: testCommunityID, ConversationCommunityID: testCommunityID, PrivateCommunityID: testCommunityID}
+	if got := toDoc(p).toPost(p.ID); got.PrivateCommunityID != testCommunityID {
+		t.Fatalf("PrivateCommunityID = %q", got.PrivateCommunityID)
+	}
+	if got := toDoc(&Post{ID: "2", Kind: KindPost}).toPost("2"); got.PrivateCommunityID != "" {
+		t.Fatalf("PrivateCommunityID = %q, want empty", got.PrivateCommunityID)
+	}
+	if !slices.Contains(createdAfterFields, "privateCommunityId") {
+		t.Fatal("the CreatedAfter / Recent projection must carry privateCommunityId (trends leave private posts out)")
 	}
 }

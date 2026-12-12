@@ -25,6 +25,9 @@ func WithProtectedAuthors(p identity.ProtectedAuthors) Option {
 	return func(s *Server) { s.aud = posts.NewSnapshotAudience(p) }
 }
 
+// Audience is the server's posts.Audience, for the startup wiring of the private-community rule (apiserver).
+func (s *Server) Audience() *posts.Audience { return s.aud }
+
 // audienceFilter applies posts.Audience.Decide to the rows of one response: a REPOST whose original is
 // by a protected author the viewer may not see is dropped, a QUOTE of one is kept with embed_viewer_state PROTECTED
 // (posts.ApplyEmbedState strips the copy). Decisions run after the author-recent entry or the page query, per viewer,
@@ -76,3 +79,8 @@ func (f *audienceFilter) finish() error {
 	logger.SetRequestField(f.ctx, fieldAudienceDropped, f.dropped)
 	return f.err
 }
+
+// offFeed is the Home and list rule for a private community's posts: they are never fanned out to followers, members
+// included (members read them in the community, and in a pinned COMMUNITY tab, which is the community feed). The author's
+// own profile and the community feed decide them through Audience instead.
+func offFeed(p *posts.Post) bool { return p.PrivateCommunityID == "" }

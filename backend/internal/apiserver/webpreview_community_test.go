@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/webpreview"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 )
@@ -77,5 +79,26 @@ func TestWebPreviewCommunityAdapter(t *testing.T) {
 	boom := errors.New("firestore down")
 	if _, err := (webPreviewCommunityAdapter{reader: fakeCommunityReader{err: boom}, flags: on}).GetPublicCommunity(context.Background(), cid); !errors.Is(err, boom) {
 		t.Errorf("read error = %v, want it passed through (logged, then 404)", err)
+	}
+}
+
+// onePostReader is a posts.Reader holding one post.
+type onePostReader struct {
+	posts.Reader
+	p *posts.Post
+}
+
+func (r onePostReader) Get(context.Context, string) (*posts.Post, error) { return r.p, nil }
+
+type noDirectory struct{ identity.Directory }
+
+// TestWebPreviewPostAdapter_PrivateCommunity: the public preview never renders a private community's post (the missing-post
+// page), before any author or protected-set read.
+func TestWebPreviewPostAdapter_PrivateCommunity(t *testing.T) {
+	const cid = "7000000000000000001"
+	p := &posts.Post{ID: "1000000000000000001", AuthorID: "alice", Kind: posts.KindPost, CommunityID: cid, ConversationCommunityID: cid, PrivateCommunityID: cid}
+	a := webPreviewPostAdapter{posts: onePostReader{p: p}, directory: noDirectory{}}
+	if _, err := a.GetPublicPost(context.Background(), p.ID); !errors.Is(err, webpreview.ErrNotFound) {
+		t.Fatalf("err = %v, want webpreview.ErrNotFound", err)
 	}
 }

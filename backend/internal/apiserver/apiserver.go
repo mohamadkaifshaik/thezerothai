@@ -335,6 +335,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// reader are filled in once rankings and posts exist.
 	rankSlot := &rankingWriterSlot{}
 	rankPostMeta := &rankingsPostMetaAdapter{}
+	// The private-community seam of postNotifier, filled by registerCommunities (communities is built after posts).
+	privateMembers := &privateMembersSlot{}
 	postsSvc := posts.New(posts.Deps{
 		PostTextLimit: func(ctx context.Context, uid string) (int, error) {
 			if subscriptionPostLimit == nil {
@@ -342,7 +344,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			}
 			return subscriptionPostLimit(ctx, uid)
 		},
-		Repo: postsRepo, Cache: postsCache, Events: postEventsTee{postNotifier{slot: notifSlot}, rankingPostEvents{slot: rankSlot, meta: rankPostMeta}},
+		Repo: postsRepo, Cache: postsCache, Events: postEventsTee{postNotifier{slot: notifSlot, members: privateMembers}, rankingPostEvents{slot: rankSlot, meta: rankPostMeta}},
 		Jobs:      inlinePostDeleteJobs,
 		Outbox:    ob,
 		Directory: identitySvc.(identity.Directory),
@@ -694,7 +696,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	communitiesSvc, handlePrefixes, err := registerCommunities(routes, cfg, communitiesDeps{
 		identitySvc: identitySvc, timelineServer: timelineServer, communitiesRepo: communitiesRepo, graphSvc: graphSvc,
 		snowflakeNode: snowflakeNode, featureFlags: featureFlags, lateCommunities: lateCommunities, postsSvc: postsSvc, sharedCaps: sharedCaps,
-		notifSlot: notifSlot,
+		notifSlot: notifSlot, privateMembers: privateMembers,
+		audiences: []namedAudience{
+			{"posts.AudienceOf (posts, engagement)", posts.AudienceOf(postsSvc)},
+			{"timeline.Server.Audience", timelineServer.Audience()},
+			{"search.PostsDeps.Audience", searchAudience},
+		},
 	})
 	if err != nil {
 		return nil, nil, err

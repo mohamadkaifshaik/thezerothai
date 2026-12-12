@@ -84,7 +84,7 @@ func TestPostGate_Admit(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			name, err := NewPostGate(tt.r, &gateMembers{}, nil).Admit(context.Background(), testCID)
+			name, _, err := NewPostGate(tt.r, &gateMembers{}, nil).Admit(context.Background(), testCID)
 			if tt.wantFn == nil {
 				if err != nil || name != tt.wantName {
 					t.Fatalf("name=%q err=%v", name, err)

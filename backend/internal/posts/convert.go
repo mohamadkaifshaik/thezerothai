@@ -50,6 +50,8 @@ func toProtoAt(p *Post, vs ViewerSet, viewer string, now time.Time) *postsv1.Pos
 		ThreadIndex:     p.ThreadIndex,
 		ThreadLength:    p.ThreadLength,
 		TopReplyId:      p.TopReplyID,
+		// Members-only: clients hide Repost, Quote and Share. Sent whatever the communities flag (the row reached a member).
+		CommunityMembersOnly: p.PrivateCommunityID != "",
 	}
 	if e := p.Embedded; e != nil {
 		out.Embedded = embeddedToProto(e, now)

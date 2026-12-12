@@ -173,6 +173,8 @@ type postDoc struct {
 	Community               *communityDoc `firestore:"community,omitempty"`
 	ConversationCommunityID string        `firestore:"conversationCommunityId,omitempty"`
 	CommunityHidden         bool          `firestore:"communityHidden,omitempty"`
+	// PrivateCommunityID: the conversation's community when it is PRIVATE (Post.PrivateCommunityID). Absent = not private.
+	PrivateCommunityID string `firestore:"privateCommunityId,omitempty"`
 	// Author-thread and nested-reply fields. IsAuthorThread, ThreadIndex and TopReplyID are NOT omitempty so explicit
 	// zero values (false, 0, "") are indexed for Q-AT, Q-RT, Q-RN and Q-SR. RootAuthorID is index-exempt (fieldOverrides).
 	IsAuthorThread bool   `firestore:"isAuthorThread"`
@@ -320,7 +322,8 @@ func toDoc(p *Post) postDoc {
 		HasMedia:    HasMediaFor(p.Kind, len(p.Media)),
 		Poll:        pollToDoc(p.Poll),
 		CommunityID: p.CommunityID, ConversationCommunityID: p.ConversationCommunityID, CommunityHidden: p.CommunityHidden,
-		IsAuthorThread: p.IsAuthorThread, ThreadIndex: p.ThreadIndex, ThreadLength: p.ThreadLength,
+		PrivateCommunityID: p.PrivateCommunityID,
+		IsAuthorThread:     p.IsAuthorThread, ThreadIndex: p.ThreadIndex, ThreadLength: p.ThreadLength,
 		RootAuthorID: p.RootAuthorID, TopReplyID: p.TopReplyID,
 	}
 	if p.Community != nil {
@@ -385,6 +388,7 @@ func (d postDoc) toPost(id string) *Post {
 		IsAuthorThread: d.IsAuthorThread, ThreadIndex: d.ThreadIndex, ThreadLength: d.ThreadLength,
 		RootAuthorID: d.RootAuthorID, TopReplyID: d.TopReplyID,
 		CommunityID: d.CommunityID, ConversationCommunityID: d.ConversationCommunityID, CommunityHidden: d.CommunityHidden,
+		PrivateCommunityID: d.PrivateCommunityID,
 	}
 	if d.Community != nil {
 		p.Community = &CommunityLabel{ID: d.Community.ID, Name: d.Community.Name}
@@ -543,7 +547,7 @@ func (r *FirestoreRepo) ByLatestFeed(ctx context.Context, w Window, limit int) (
 }
 
 // createdAfterFields is the projection of CreatedAfter (and of Recent: the same fields).
-var createdAfterFields = []string{"hashtags", "authorId", "moderation", "createdAt", "kind", "communityHidden", "isReply"}
+var createdAfterFields = []string{"hashtags", "authorId", "moderation", "createdAt", "kind", "communityHidden", "isReply", "privateCommunityId"}
 
 // Recent returns the newest posts, newest first (createdAt DESC, __name__ DESC), projected like CreatedAfter. It runs on
 // the automatic single-field index of createdAt, with no composite index and no filter in the query.
