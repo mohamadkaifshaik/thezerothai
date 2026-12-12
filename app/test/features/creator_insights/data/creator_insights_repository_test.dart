@@ -69,22 +69,28 @@ void main() {
     });
   });
 
-  test('an answer inside the deadline is returned and nothing is cancelled', () {
-    fakeAsync((async) {
-      final transport = FakeTransport((procedure, input) async {
-        await Future<void>.delayed(const Duration(seconds: 5));
-        return insightsResponse(days: 7);
+  test(
+    'an answer inside the deadline is returned and nothing is cancelled',
+    () {
+      fakeAsync((async) {
+        final transport = FakeTransport((procedure, input) async {
+          await Future<void>.delayed(const Duration(seconds: 5));
+          return insightsResponse(days: 7);
+        });
+        final repo = CreatorInsightsRepository(
+          apiClient: ApiClient.withTransport(transport),
+          gate: ServiceFeatureGate(isEnabled: () => true),
+        );
+        pb.GetCreatorInsightsResponse? answer;
+        repo.load(windowDays: 7).then((r) => answer = r);
+        async.elapse(const Duration(seconds: 6));
+        expect(answer?.windowDays, 7);
+        async.elapse(kInsightsRequestTimeout);
+        expect(
+          abortedIn(async, transport.calledOptions.single!.signal!),
+          isFalse,
+        );
       });
-      final repo = CreatorInsightsRepository(
-        apiClient: ApiClient.withTransport(transport),
-        gate: ServiceFeatureGate(isEnabled: () => true),
-      );
-      pb.GetCreatorInsightsResponse? answer;
-      repo.load(windowDays: 7).then((r) => answer = r);
-      async.elapse(const Duration(seconds: 6));
-      expect(answer?.windowDays, 7);
-      async.elapse(kInsightsRequestTimeout);
-      expect(abortedIn(async, transport.calledOptions.single!.signal!), isFalse);
-    });
-  });
+    },
+  );
 }

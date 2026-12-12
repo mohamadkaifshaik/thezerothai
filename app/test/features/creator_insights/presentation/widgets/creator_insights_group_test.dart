@@ -278,7 +278,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InsightsMetricTile), findsNWidgets(4));
     expect(find.textContaining('No connection'), findsNothing);
-    expect(find.text("You're offline. Showing saved insights."), findsOneWidget);
+    expect(
+      find.text("You're offline. Showing saved insights."),
+      findsOneWidget,
+    );
   });
 
   testWidgets('no Updated line under the error view', (tester) async {
