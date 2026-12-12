@@ -130,6 +130,13 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
   /// The optional area of the meeting point (`location` on).
   AreaRef? _area;
 
+  /// The area the form opened with (the saved area, pre-filled), so a
+  /// pre-filled but untouched form is still clean for Discard.
+  AreaRef? _initialArea;
+
+  /// The user picked, used or cleared an area: the pre-fill never overrides.
+  bool _areaTouched = false;
+
   /// The caller's saved area, offered as "Use my area" (null: not offered).
   AreaRef? _myArea;
 
@@ -193,7 +200,14 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
         const Duration(seconds: 5),
       );
       if (!mounted || !data.consentValid || data.area == null) return;
-      setState(() => _myArea = data.area);
+      setState(() {
+        _myArea = data.area;
+        // Pre-filled (audit P1-3): a plan without an area never shows in
+        // Nearby. Only while the user has not picked or cleared one.
+        if (_area == null && !_areaTouched) {
+          _area = _initialArea = data.area;
+        }
+      });
     } on AppException {
       // No shortcut; the picker stays.
     } on TimeoutException {
@@ -206,7 +220,10 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
   void _useMyArea() {
     final mine = _myArea;
     if (mine == null) return;
-    setState(() => _area = mine);
+    setState(() {
+      _area = mine;
+      _areaTouched = true;
+    });
   }
 
   @override
@@ -328,7 +345,7 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
       _cost != _initialCost ||
       _chat != _initialChat ||
       _audience != _initialAudience ||
-      _area != null;
+      _area?.id != _initialArea?.id;
 
   /// Toolbar Cancel, platform back and the back gesture all end here. A clean
   /// form leaves at once; a dirty one asks first. While the create is in
@@ -416,7 +433,10 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
   Future<void> _pickArea() async {
     final picked = await pickPlanArea(context);
     if (picked == null || !mounted) return;
-    setState(() => _area = picked);
+    setState(() {
+      _area = picked;
+      _areaTouched = true;
+    });
   }
 
   void _remember() {
@@ -623,7 +643,10 @@ class _CreateBeaconScreenState extends State<CreateBeaconScreen> {
                       enabled: !busy,
                       onPick: _pickArea,
                       onUseMine: _myArea == null ? null : _useMyArea,
-                      onClear: () => setState(() => _area = null),
+                      onClear: () => setState(() {
+                        _area = null;
+                        _areaTouched = true;
+                      }),
                     )
                   : null;
               final more = PlanMoreOptions(

@@ -14,9 +14,19 @@ class BeaconsAudience {
   const BeaconsAudience.public() : id = '', name = 'Public';
   const BeaconsAudience.community(this.id, this.name);
 
+  /// Public plans in and around the caller's saved area (ListNearbyBeacons
+  /// at Area scope), named after it: "Near Whitefield".
+  const BeaconsAudience.nearby(String areaName)
+    : id = nearbyId,
+      name = 'Near $areaName';
+
+  /// The [id] of [BeaconsAudience.nearby]: never a community id (19 digits).
+  static const nearbyId = '@nearby';
+
   final String id;
   final String name;
   bool get isPublic => id.isEmpty;
+  bool get isNearby => id == nearbyId;
 
   @override
   bool operator ==(Object other) => other is BeaconsAudience && other.id == id;
@@ -41,6 +51,7 @@ class BeaconsState {
     this.audiences = const [BeaconsAudience.public()],
     this.selected = const BeaconsAudience.public(),
     this.activity = pb.BeaconActivity.BEACON_ACTIVITY_UNSPECIFIED,
+    this.areaPrompt = false,
   });
 
   final BeaconsLoad status;
@@ -54,7 +65,12 @@ class BeaconsState {
   /// The failure of the last load (first page or a further one).
   final AppException? error;
 
-  /// Public first, then the caller's joined communities.
+  /// Location is on for the caller but no usable area is saved: the screen
+  /// offers "Choose an area to see plans near you" over the Public list.
+  final bool areaPrompt;
+
+  /// "Near <area>" first when the caller has a saved area, then Public, then
+  /// the caller's joined communities.
   final List<BeaconsAudience> audiences;
   final BeaconsAudience selected;
 
@@ -75,6 +91,7 @@ class BeaconsState {
     List<BeaconsAudience>? audiences,
     BeaconsAudience? selected,
     pb.BeaconActivity? activity,
+    bool? areaPrompt,
   }) => BeaconsState(
     status: status ?? this.status,
     views: views ?? this.views,
@@ -84,5 +101,6 @@ class BeaconsState {
     audiences: audiences ?? this.audiences,
     selected: selected ?? this.selected,
     activity: activity ?? this.activity,
+    areaPrompt: areaPrompt ?? this.areaPrompt,
   );
 }
