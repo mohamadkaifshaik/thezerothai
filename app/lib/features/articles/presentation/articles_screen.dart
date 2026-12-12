@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, TextInputFormatter, TextEditingValue;
 import 'package:crypto/crypto.dart';
@@ -41,6 +42,11 @@ import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
 import '../../media/data/upload/media_uploader.dart';
 import '../../media/domain/image_processor.dart';
+import '../../moderation/data/moderation_repository.dart';
+import '../../moderation/domain/reports_feature_flag.dart';
+import '../../moderation/presentation/report_sheet.dart';
+import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
+    show ReportTargetType;
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../posts/data/posts_repository.dart';
 import '../../rankings/data/content_signal_reporter.dart';
@@ -73,6 +79,7 @@ import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';
 import 'widgets/article_image_block.dart';
+import 'widgets/article_reader_skeleton.dart';
 import 'unload/unload_guard.dart';
 
 part 'articles_persistence.dart';
@@ -185,6 +192,10 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   bool _sideRequested = false;
   String? _error;
 
+  /// The article is gone or not this viewer's to see (NotFound): the page
+  /// says so, with Back, instead of offering a Retry that cannot help.
+  bool _unavailable = false;
+
   /// The draft-limit copy last built by [_message] (it carries the server's
   /// cap), so the banner can tell that error apart: it only dismisses.
   String? _draftLimitText;
@@ -225,7 +236,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// the same element is re-parented, so focus, selection and scroll stay.
   final _bodyKey = GlobalKey(debugLabel: 'article-body');
 
-  /// The phone reader's article (cover to end mark), whose height the
+  /// The reader's article (cover to end mark), whose height the
   /// reading progress and the pill measure against.
   final _articleKey = GlobalKey(debugLabel: 'article');
 
@@ -374,6 +385,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     setState(() {
       _loading = true;
       _error = null;
+      _unavailable = false;
     });
     try {
       if (widget.articleId == null) {
@@ -417,6 +429,8 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       if (mounted && loadGeneration == _loadGeneration) {
         if (widget.articleId == null) {
           _listFailure(_publishedTab, error);
+        } else if (error is NotFoundException) {
+          setState(() => _unavailable = true);
         } else {
           setState(() => _error = _message(error));
         }
@@ -538,18 +552,21 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         (_record?.published ?? false) ||
         (_record?.publicationPending ?? false);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    final phoneReader = phone && widget.reader;
+    // The reader has its own bar, which scrolls away, at every width.
+    final reader = widget.reader;
     final body = _loading
-        ? const PostListSkeleton(
-            mediaEvery: 0,
-            semanticsLabel: 'Loading articles',
-          )
+        ? widget.articleId == null
+              ? const PostListSkeleton(
+                  mediaEvery: 0,
+                  semanticsLabel: 'Loading articles',
+                )
+              : const ArticleReaderSkeleton()
         : widget.articleId == null
         ? _library()
-        : _record == null
+        : _record == null || _unavailable
         ? _failure()
         : read
-        ? _reader(phone: phoneReader)
+        ? _reader()
         : _editor();
     // The tablet layout (both flags, 600-1199dp) moves the library's
     // threshold and width.
@@ -566,12 +583,12 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         if (!didPop) await _back();
       },
       child: Scaffold(
-        backgroundColor: phoneReader && _lightReader(context)
+        backgroundColor: reader && _lightReader(context)
             ? AppPalette.pearl
             : null,
-        // The phone reader's bar is in the body: it scrolls away reading
-        // down and comes back scrolling up.
-        appBar: phoneReader
+        // The reader's bar is in the body: it scrolls away reading down and
+        // comes back scrolling up.
+        appBar: reader
             ? null
             : AppBar(
                 backgroundColor: Theme.of(context).colorScheme.surface,
@@ -588,19 +605,6 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                 leading: BackButton(onPressed: () => unawaited(_back())),
                 title: _headerTitle(phone: phone, read: read),
                 actions: [
-                  if (widget.reader && _record != null)
-                    IconButton(
-                      tooltip: 'Focus mode',
-                      // Replace, not go: the pages under the reader (the
-                      // feed it was opened from) stay, so Back returns there.
-                      onPressed: () => context.replace(
-                        '${AppRouter.articlePath(_record!.draft.id)}'
-                        '${widget.focus ? '' : '/focus'}',
-                      ),
-                      icon: Icon(
-                        widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,
-                      ),
-                    ),
                   if (widget.articleId == null)
                     IconButton(
                       tooltip: 'Create article',
@@ -612,8 +616,8 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                 ],
               ),
         body: _ScrollAwayBar(
-          band: phoneReader ? _phoneReaderBand() : null,
-          bar: phoneReader ? _phoneReaderBar(read: read) : null,
+          band: reader ? _readerBand() : null,
+          bar: reader ? _readerBar(read: read) : null,
           child: Column(
             children: [
               if (_conflict != null)

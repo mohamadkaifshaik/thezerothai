@@ -13,6 +13,7 @@ import 'package:dzeroth/features/engagement/data/bookmarks_repository.dart';
 import 'package:dzeroth/features/engagement/data/engagement_repository.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/bookmarks_cubit.dart';
 import 'package:dzeroth/features/engagement/presentation/bloc/engagement_cubit.dart';
+import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -46,28 +47,38 @@ class _Posts extends Mock implements PostsRepository {}
 
 class _Engagement extends Mock implements EngagementRepository {}
 
+class _Moderation extends Mock implements ModerationRepository {}
+
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 const _articleId = 'a1';
 const _postId = 'article-post';
 
-ArticleRecord _record({int paragraphs = 30}) => ArticleRecord(
+ArticleRecord _record({
+  int paragraphs = 30,
+  String authorId = 'author',
+  List<ArticleBlock> lead = const [],
+}) => ArticleRecord(
   draft: ArticleDraft(
     id: _articleId,
-    authorId: 'author',
+    authorId: authorId,
     title: 'How to plan a walk',
-    blocks: List.generate(
-      paragraphs,
-      (_) => ArticleBlock(
-        kind: ArticleBlockKind.paragraph,
-        runs: [ArticleTextRun(text: 'Pick a route and invite a friend.')],
+    blocks: [
+      ...lead,
+      ...List.generate(
+        paragraphs,
+        (_) => ArticleBlock(
+          kind: ArticleBlockKind.paragraph,
+          runs: [ArticleTextRun(text: 'Pick a route and invite a friend.')],
+        ),
       ),
-    ),
+    ],
   ),
   updatedAt: DateTime.now().subtract(const Duration(days: 1)),
   publishedAt: DateTime.now().subtract(const Duration(days: 1)),
   authorName: 'Falkon1',
+  authorHandle: 'falkon',
   postId: _postId,
 );
 
@@ -127,9 +138,12 @@ void main() {
     Set<String> features = const {'posts', 'replies', 'engagement'},
     BookmarksCubit? bookmarks,
     bool settle = true,
+    Size size = const Size(390, 844),
+    ThemeData? theme,
+    ModerationRepository? moderation,
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     final onboarding = _Onboarding();
     whenListen(
@@ -154,6 +168,13 @@ void main() {
           ),
         ),
         GoRoute(
+          path: '/profile/:handle',
+          builder: (_, state) {
+            pushed = state.uri.path;
+            return const Scaffold(body: Text('profile'));
+          },
+        ),
+        GoRoute(
           path: '/compose/reply/:id',
           builder: (_, state) {
             pushed = state.uri.path;
@@ -170,6 +191,8 @@ void main() {
             value: _Articles(record ?? _record()),
           ),
           RepositoryProvider<PostsRepository>.value(value: posts),
+          if (moderation != null)
+            RepositoryProvider<ModerationRepository>.value(value: moderation),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -182,7 +205,7 @@ void main() {
             links: const ShareLinks(origin: 'https://example.test'),
             child: MaterialApp.router(
               routerConfig: router,
-              theme: appLightTheme,
+              theme: theme ?? appLightTheme,
             ),
           ),
         ),
@@ -374,5 +397,133 @@ void main() {
         sort: any(named: 'sort'),
       ),
     );
+  });
+
+  // Phase 3: the same reader at every width, in both themes.
+  for (final size in const [Size(360, 780), Size(768, 1024), Size(1280, 800)]) {
+    for (final dark in [false, true]) {
+      testWidgets('${size.width.toInt()} dp ${dark ? 'dark' : 'light'}: the '
+          'pill, the byline, the menu and the replies, in a centred column', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          size: size,
+          theme: dark ? appDarkTheme : appLightTheme,
+        );
+        expect(tester.takeException(), isNull);
+        expect(pill.hitTestable(), findsOneWidget);
+        expect(find.text('Falkon1'), findsOneWidget);
+        expect(find.byKey(const ValueKey('article-byline')), findsOneWidget);
+        // The column: at most the readable 680, centred.
+        final title = tester.getRect(find.text('How to plan a walk').last);
+        expect(title.width, lessThanOrEqualTo(680));
+        expect(title.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
+        // Every bar action is at least 48 dp square.
+        for (final tooltip in ['Back', 'Focus mode', 'More options']) {
+          final box = tester.getSize(
+            find
+                .ancestor(
+                  of: find.byTooltip(tooltip),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is IconButton || w is PopupMenuButton,
+                  ),
+                )
+                .first,
+          );
+          expect(box.width, greaterThanOrEqualTo(48), reason: tooltip);
+          expect(box.height, greaterThanOrEqualTo(48), reason: tooltip);
+        }
+        await tester.scrollUntilVisible(
+          find.text('Great read'),
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Great read'), findsOneWidget);
+      });
+    }
+  }
+
+  testWidgets('the byline opens the author’s profile with a 48 dp target', (
+    tester,
+  ) async {
+    await open(tester, size: const Size(1280, 800));
+    final byline = find.byKey(const ValueKey('article-byline'));
+    expect(tester.getSize(byline).height, greaterThanOrEqualTo(48));
+    await tester.tap(byline);
+    await tester.pumpAndSettle();
+    expect(pushed, '/profile/falkon');
+  });
+
+  testWidgets('a viewer’s menu: Copy link and Report, no Delete', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      features: const {'posts', 'replies', 'engagement', 'reports'},
+      moderation: _Moderation(),
+    );
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy link'), findsOneWidget);
+    expect(find.text('Report article'), findsOneWidget);
+    expect(find.text('Delete'), findsNothing);
+  });
+
+  testWidgets('the author’s menu: Copy link and Delete, no Report', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      record: _record(authorId: 'me'),
+      features: const {'posts', 'replies', 'engagement', 'reports'},
+      moderation: _Moderation(),
+    );
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Copy link'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    expect(find.text('Report article'), findsNothing);
+    // Delete asks first, and says what goes with it.
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete published article?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a link in the text opens only after the reader confirms', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      record: _record(
+        lead: [
+          ArticleBlock(
+            kind: ArticleBlockKind.paragraph,
+            runs: [
+              ArticleTextRun(
+                text: 'the route map',
+                link: 'https://example.org/map',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    // No raw URL button under the block any more.
+    expect(
+      find.widgetWithText(TextButton, 'https://example.org/map'),
+      findsNothing,
+    );
+    await tester.tap(find.textContaining('the route map', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsOneWidget);
+    expect(find.text('This leaves DZEROTH for example.org.'), findsOneWidget);
+    expect(find.text('https://example.org/map'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsNothing);
   });
 }

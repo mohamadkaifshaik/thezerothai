@@ -4,12 +4,23 @@ part of 'articles_screen.dart';
 
 /// The article library (drafts and published lists) for [_ArticlesScreenState].
 extension _ArticlesLibrary on _ArticlesScreenState {
-  Widget _failure() => AppEmptyView(
-    icon: Icons.article_outlined,
-    title: 'Article unavailable',
-    subtitle: 'We couldn\u2019t load this article right now.',
-    action: AppPillButton(label: 'Retry', onPressed: _load),
-  );
+  Widget _failure() => _unavailable
+      ? AppEmptyView(
+          key: const ValueKey('article-unavailable'),
+          icon: Icons.article_outlined,
+          title: 'Article unavailable',
+          subtitle: 'This article was deleted or isn\u2019t available.',
+          action: AppPillButton(
+            label: 'Go back',
+            onPressed: () => unawaited(_back()),
+          ),
+        )
+      : AppEmptyView(
+          icon: Icons.article_outlined,
+          title: 'Article unavailable',
+          subtitle: 'We couldn\u2019t load this article right now.',
+          action: AppPillButton(label: 'Retry', onPressed: _load),
+        );
   Widget _writingWelcome() => Center(
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.xl),
