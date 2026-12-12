@@ -176,7 +176,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	graphRepo.SetCounters(identityRepo)
 	// F2 creator insights: users/{uid}/dailyStats is identity's; graph, posts and engagement stage into it through
 	// identity.StatsWriter in their own units of work. Nothing is staged while FEATURE_CREATOR_INSIGHTS is globally off.
-	dailyStats := identity.NewDailyStatsRepo(fsClient, func() bool { return featureFlags.GloballyOff(identity.CreatorInsightsFlag) })
+	// Stats are staged for every author, not only those who can see insights (history from day one); the stage report
+	// logs the extra writes by audience for the creator_insights_stats_staged metric.
+	dailyStats := identity.NewDailyStatsRepo(fsClient, func() bool { return featureFlags.GloballyOff(identity.CreatorInsightsFlag) }).
+		WithStageReport(func(uid string) bool { return featureFlags.Enabled(uid, identity.CreatorInsightsFlag) }, log)
 	graphRepo.SetStats(dailyStats)
 	graphRepo.SetProfiles(identityRepo)
 	graphRepo.SetTxProfiles(identityRepo)
