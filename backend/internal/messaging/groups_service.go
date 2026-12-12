@@ -386,6 +386,7 @@ func (s *service) RemoveGroupMember(ctx context.Context, uid string, req *messag
 		}
 		gone := g.Devices[target]
 		delete(g.Devices, target)
+		delete(g.Rejoin, target)
 		promoted := g.removeMember(target)
 		if g.Enc == groupEncMLS {
 			if leaving {

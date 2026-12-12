@@ -262,6 +262,7 @@ func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, w
 		member := &messagingv1.GroupMember{User: snap, Admin: g.isAdmin(m)}
 		if g.Enc == groupEncMLS {
 			member.DeviceIds = slices.Clone(g.Devices[m])
+			member.RejoinDeviceIds = slices.Clone(g.Rejoin[m])
 		}
 		if at, ok := g.JoinedAt[m]; ok {
 			member.JoinedAt = timestamppb.New(at)
