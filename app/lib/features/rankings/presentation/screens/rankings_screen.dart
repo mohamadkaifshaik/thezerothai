@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
@@ -308,7 +309,6 @@ class _RankingsScreenState extends State<RankingsScreen> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final isPhone = width < AppBreakpoints.mobile;
     final isDesktop = width >= AppBreakpoints.desktop;
     final hasShellSlots = ContextPaneSlots.maybeOf(context) != null;
 
@@ -338,67 +338,77 @@ class _RankingsScreenState extends State<RankingsScreen> {
         final mainColumn = Column(
           children: [
             Expanded(
-              child: NestedScrollView(
-                floatHeaderSlivers: true,
-                headerSliverBuilder: (context, _) => [
-                  RankingsHeader(
-                    scope: state.scope,
-                    category: state.category,
-                    onScopeChanged: cubit.setScope,
-                    onCategoryChanged: cubit.setCategory,
-                    onFilter: () => _openOptInSheet(context, viewer),
-                    onShare: canShareBoard
-                        ? (anchorCtx) {
-                            final url = shareLinks.rankingsBoardUrl(
-                              scope: state.scope.name,
-                              geoCode: data.geoCode,
-                              window: state.window.name,
-                              category: state.category.name,
-                            );
-                            unawaited(
-                              showPostShareMenu(
-                                anchorCtx,
-                                url: url,
-                                nativeShare: shareLinks.nativeShare,
-                                anchor: targetRectOf(anchorCtx),
-                                title: 'Share rankings',
-                              ),
-                            );
-                          }
-                        : null,
+              // The rank bar below takes the shell's bottom inset (the
+              // floating navigation bar on phones), so the list must not
+              // add it again.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: NestedScrollView(
+                  floatHeaderSlivers: true,
+                  headerSliverBuilder: (context, _) => [
+                    RankingsHeader(
+                      scope: state.scope,
+                      category: state.category,
+                      onScopeChanged: cubit.setScope,
+                      onCategoryChanged: cubit.setCategory,
+                      onFilter: () => _openOptInSheet(context, viewer),
+                      onShare: canShareBoard
+                          ? (anchorCtx) {
+                              final url = shareLinks.rankingsBoardUrl(
+                                scope: state.scope.name,
+                                geoCode: data.geoCode,
+                                window: state.window.name,
+                                category: state.category.name,
+                              );
+                              unawaited(
+                                showPostShareMenu(
+                                  anchorCtx,
+                                  url: url,
+                                  nativeShare: shareLinks.nativeShare,
+                                  anchor: targetRectOf(anchorCtx),
+                                  title: 'Share rankings',
+                                ),
+                              );
+                            }
+                          : null,
+                    ),
+                  ],
+                  body: RefreshIndicator(
+                    onRefresh: () => cubit.load(forceRefresh: true),
+                    child: _buildBody(
+                      context,
+                      state,
+                      entries,
+                      selected?.userId,
+                    ),
                   ),
-                ],
-                body: RefreshIndicator(
-                  onRefresh: () => cubit.load(forceRefresh: true),
-                  child: _buildBody(context, state, entries, selected?.userId),
                 ),
               ),
             ),
+            // The shell reports the floating navigation bar as bottom
+            // padding, so this clears it on phones and the home indicator
+            // elsewhere, with no hard-coded height.
             SafeArea(
               top: false,
-              bottom: !isPhone,
-              child: Padding(
-                // On phone, clear the floating bottom navigation pill.
-                padding: EdgeInsets.only(bottom: isPhone ? 84 : 0),
-                child: YourRankBar(
-                  viewer: viewer,
-                  viewerName: profile.name,
-                  viewerAvatarUrl: profile.avatar,
-                  submittingRegion: state.submittingRegion,
-                  onHostPlan: () => context.push(AppRouter.planNewPath),
-                  onOptIn: () {
-                    if (viewer.suggestedCityId.isNotEmpty) {
-                      _changeRegion(
-                        context,
-                        viewer,
-                        cityId: viewer.suggestedCityId,
-                        cityName: viewer.suggestedCityName,
-                      );
-                    } else {
-                      _openOptInSheet(context, viewer);
-                    }
-                  },
-                ),
+              child: YourRankBar(
+                viewer: viewer,
+                viewerName: profile.name,
+                viewerAvatarUrl: profile.avatar,
+                submittingRegion: state.submittingRegion,
+                onHostPlan: () => context.push(AppRouter.planNewPath),
+                onOptIn: () {
+                  if (viewer.suggestedCityId.isNotEmpty) {
+                    _changeRegion(
+                      context,
+                      viewer,
+                      cityId: viewer.suggestedCityId,
+                      cityName: viewer.suggestedCityName,
+                    );
+                  } else {
+                    _openOptInSheet(context, viewer);
+                  }
+                },
               ),
             ),
           ],
@@ -454,115 +464,214 @@ class _RankingsScreenState extends State<RankingsScreen> {
     );
   }
 
+  /// The Top 10 heading: the title, when the board was last refreshed, the
+  /// region switcher (City and State tiers) and the Week / Month pill. Shown
+  /// in every state but the first load, so the period and region can always
+  /// be changed, also from an empty or sparse board.
+  Widget _heading(BuildContext context, RankingsState state) {
+    final theme = Theme.of(context);
+    final cubit = context.read<RankingsCubit>();
+    final data = state.data;
+    final regions = browsableRegions(state.scope);
+    final ownLabel = state.scope == RankingScope.state
+        ? 'Your state'
+        : 'Your city';
+    final shownLabel = state.browseLabel.isNotEmpty
+        ? state.browseLabel
+        : ((data?.regionLabel.isNotEmpty ?? false)
+              ? data!.regionLabel
+              : ownLabel);
+    final String caption;
+    if (state.refreshing) {
+      caption = 'Refreshing…';
+    } else if (data != null && data.entries.isNotEmpty) {
+      caption = 'Updated ${_updatedLabel(data.updatedAt)}';
+    } else {
+      caption = '';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.sm,
+        AppSpacing.md,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Top 10',
+            style: AppTextStyles.dzScreenTitle(theme)
+                .copyWith(fontSize: 26, fontWeight: FontWeight.w800),
+          ),
+          if (caption.isNotEmpty)
+            Semantics(
+              liveRegion: true,
+              child: Text(caption, style: AppTextStyles.dzMeta(theme)),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              if (regions.isNotEmpty)
+                RankingRegionSwitcher(
+                  label: shownLabel,
+                  ownLabel: ownLabel,
+                  selectedCode: state.browseGeoCode,
+                  regions: regions,
+                  onChanged: (code, name) =>
+                      cubit.browseRegion(code, label: name),
+                ),
+              RankingWindowDropdown(
+                window: state.window,
+                onChanged: cubit.setWindow,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _updatedLabel(DateTime at) {
+    final now = DateTime.now();
+    final sameDay =
+        at.year == now.year && at.month == now.month && at.day == now.day;
+    return sameDay
+        ? 'today, ${DateFormat.jm().format(at)}'
+        : DateFormat('d MMM').format(at);
+  }
+
+  /// The body when the board has no rows: why, and the one action that helps.
+  Widget _emptyState(BuildContext context, RankingsState state) {
+    final cubit = context.read<RankingsCubit>();
+    final data = state.data;
+    final viewer = data?.viewerRank ?? const ViewerRank();
+    final region = (data?.regionLabel.isNotEmpty ?? false)
+        ? data!.regionLabel
+        : state.browseLabel;
+    final wider = switch (state.scope) {
+      RankingScope.district => RankingScope.state,
+      RankingScope.state => RankingScope.country,
+      RankingScope.country => null,
+    };
+    Widget? widerAction(String prefix) => wider == null
+        ? null
+        : AppPillButton(
+            label:
+                '$prefix ${wider == RankingScope.country ? 'India' : wider.label} board',
+            compact: true,
+            onPressed: () => cubit.setScope(wider),
+          );
+
+    if (state.status == RankingsStatus.failed && state.featureOff) {
+      return const AppStateView.featureOff();
+    }
+    if (state.status == RankingsStatus.failed) {
+      return AppEmptyView(
+        icon: Icons.error_outline_rounded,
+        title: 'Unable to load rankings',
+        subtitle: state.errorMessage ?? 'Please try again.',
+        action: AppPillButton(
+          label: 'Retry',
+          compact: true,
+          onPressed: () => cubit.load(forceRefresh: true),
+        ),
+      );
+    }
+    if (data != null && data.isSparse) {
+      final need = data.minCreators;
+      final have = data.scoredCreators;
+      return AppEmptyView(
+        icon: Icons.groups_outlined,
+        title: 'Not enough creators yet',
+        subtitle:
+            'This board appears once $need creators'
+            '${region.isEmpty ? '' : ' in $region'} have points. '
+            '${have == 0 ? 'None' : '$have'} so far.',
+        action: widerAction('See the'),
+      );
+    }
+    if (data != null &&
+        data.geoCode.isEmpty &&
+        state.scope != RankingScope.country) {
+      return AppEmptyView(
+        icon: Icons.place_outlined,
+        title: viewer.optedIn
+            ? 'No ${state.scope.label.toLowerCase()} board'
+            : 'Pick a city to see its board',
+        subtitle: 'Choose a region above, or see who leads across the country.',
+        action: AppPillButton(
+          label: 'See the India board',
+          compact: true,
+          onPressed: () => cubit.setScope(RankingScope.country),
+        ),
+      );
+    }
+    return AppEmptyView(
+      icon: Icons.emoji_events_outlined,
+      title: 'No rankings yet',
+      subtitle:
+          'Host a local plan, share videos, or publish posts to claim the #1 '
+          'spot${region.isEmpty ? '' : ' in $region'}.',
+      action: widerAction('See the'),
+    );
+  }
+
   Widget _buildBody(
     BuildContext context,
     RankingsState state,
     List<LeaderboardEntry> entries,
     String? selectedUserId,
   ) {
-    final theme = Theme.of(context);
-    if (state.status == RankingsStatus.loading && entries.isEmpty) {
-      return const SingleChildScrollView(
-        physics: AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: UserListSkeleton(rows: 6),
-      );
-    }
-    if (state.status == RankingsStatus.failed &&
-        entries.isEmpty &&
-        state.featureOff) {
-      return const SingleChildScrollView(
-        physics: AlwaysScrollableScrollPhysics(),
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.lg),
-          child: AppStateView.featureOff(),
-        ),
-      );
-    }
-    if (state.status == RankingsStatus.failed && entries.isEmpty) {
-      return SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: AppEmptyView(
-            icon: Icons.error_outline_rounded,
-            title: 'Unable to load rankings',
-            subtitle: state.errorMessage ?? 'Please try again.',
-            action: AppPillButton(
-              label: 'Retry',
-              compact: true,
-              onPressed: () =>
-                  context.read<RankingsCubit>().load(forceRefresh: true),
-            ),
-          ),
-        ),
-      );
-    }
-    if (entries.isEmpty) {
-      return const SingleChildScrollView(
-        physics: AlwaysScrollableScrollPhysics(),
-        child: Padding(
-          padding: EdgeInsets.all(AppSpacing.xl),
-          child: AppEmptyView(
-            icon: Icons.emoji_events_outlined,
-            title: 'No rankings yet',
-            subtitle: 'Host a local plan, share videos, or publish posts to claim the #1 spot in your region.',
-          ),
-        ),
-      );
-    }
-
+    final firstLoad =
+        state.status == RankingsStatus.loading ||
+        state.status == RankingsStatus.initial;
     return CustomScrollView(
       key: PageStorageKey<String>(
         'rankings-${state.scope.name}-${state.category.name}',
       ),
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        if (state.status == RankingsStatus.failed && state.errorMessage != null)
+        if (state.status == RankingsStatus.failed &&
+            state.errorMessage != null &&
+            entries.isNotEmpty)
           SliverToBoxAdapter(
             child: AppNoticeBanner(
-              message: state.errorMessage!,
+              message: 'Showing saved rankings. ${state.errorMessage!}',
               onRetry: () =>
                   context.read<RankingsCubit>().load(forceRefresh: true),
             ),
           ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.sm,
-              AppSpacing.md,
-              AppSpacing.sm,
+        if (!(state.featureOff && entries.isEmpty))
+          SliverToBoxAdapter(child: _heading(context, state)),
+        if (entries.isEmpty && firstLoad)
+          const SliverPadding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            sliver: SliverToBoxAdapter(child: UserListSkeleton(rows: 6)),
+          )
+        else if (entries.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: _emptyState(context, state),
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Top 10',
-                    style: AppTextStyles.dzScreenTitle(theme)
-                        .copyWith(fontSize: 26, fontWeight: FontWeight.w800),
-                  ),
-                ),
-                RankingWindowDropdown(
-                  window: state.window,
-                  onChanged: context.read<RankingsCubit>().setWindow,
-                ),
-              ],
-            ),
+          )
+        else
+          SliverList.builder(
+            itemCount: entries.length,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              return RankRowCard(
+                key: ValueKey<String>(entry.userId),
+                entry: entry,
+                tied: isTiedIn(entries, entry),
+                selected: entry.userId == selectedUserId,
+                onTap: () => _onSelectCreator(context, entry, state),
+              );
+            },
           ),
-        ),
-        SliverList.builder(
-          itemCount: entries.length,
-          itemBuilder: (context, index) {
-            final entry = entries[index];
-            return RankRowCard(
-              key: ValueKey<String>(entry.userId),
-              entry: entry,
-              selected: entry.userId == selectedUserId,
-              onTap: () => _onSelectCreator(context, entry, state),
-            );
-          },
-        ),
         const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
         const ShellBottomInsetSliver(),
       ],

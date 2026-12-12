@@ -23,8 +23,10 @@ String rankingsRegionErrorMessage(
       'Your ranking region changed elsewhere. Refresh and try again.',
     ValidationException() =>
       "That city isn't available any more. Pick another one.",
+    RateLimitedException(isDaily: true) =>
+      "You've reached today's limit for ranking changes. Try again tomorrow.",
     RateLimitedException() =>
-      'Too many changes in a short time. Try again later.',
+      'Too many changes in a short time. Try again in a minute.',
     NetworkException() =>
       "You're offline or the connection dropped. Try again.",
     FeatureDisabledException() => 'Rankings are paused right now.',

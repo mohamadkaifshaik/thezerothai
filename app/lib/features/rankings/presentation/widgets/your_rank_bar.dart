@@ -52,6 +52,44 @@ class YourRankBar extends StatelessWidget {
     }
 
     final cs = theme.colorScheme;
+    // At large text sizes the button moves under the text.
+    final stacked = MediaQuery.textScalerOf(context).scale(10) > 13.5;
+    final Widget text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          headline,
+          style: AppTextStyles.dzRowTitleS(theme).copyWith(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: cs.onSurface,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          subtitle,
+          style: AppTextStyles.dzMeta(theme)
+              .copyWith(fontSize: 15, color: colors.text2),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
+    final Widget button = viewer.optedIn
+        ? AppPillButton(
+            label: '+ Host Plan',
+            compact: true,
+            onPressed: onHostPlan,
+          )
+        : AppPillButton(
+            label: 'Opt in',
+            compact: true,
+            busy: submittingRegion,
+            onPressed: submittingRegion ? null : onOptIn,
+          );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
@@ -70,51 +108,23 @@ class YourRankBar extends StatelessWidget {
           horizontal: AppSpacing.md,
           vertical: AppSpacing.md,
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    headline,
-                    style: AppTextStyles.dzRowTitleS(theme).copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: AppTextStyles.dzMeta(
-                      theme,
-                    ).copyWith(fontSize: 15, color: colors.text2),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  text,
+                  const SizedBox(height: AppSpacing.sm),
+                  button,
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: text),
+                  const SizedBox(width: AppSpacing.sm),
+                  button,
                 ],
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            if (viewer.optedIn)
-              AppPillButton(
-                label: '+ Host Plan',
-                compact: true,
-                onPressed: onHostPlan,
-              )
-            else
-              AppPillButton(
-                label: 'Opt in',
-                compact: true,
-                busy: submittingRegion,
-                onPressed: submittingRegion ? null : onOptIn,
-              ),
-          ],
-        ),
       ),
     );
   }

@@ -65,6 +65,11 @@ class ApiRankingsRepository implements RankingsRepository {
       updatedAt: resp.hasUpdatedAt()
           ? resp.updatedAt.toDateTime(toLocal: true)
           : DateTime.now(),
+      nextRefreshAt: resp.hasNextRefreshAt()
+          ? resp.nextRefreshAt.toDateTime(toLocal: true)
+          : null,
+      scoredCreators: resp.scoredCreators,
+      minCreators: resp.minCreators,
     );
   });
 

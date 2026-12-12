@@ -162,3 +162,84 @@ class RankingWindowDropdown extends StatelessWidget {
     );
   }
 }
+
+/// Outlined "Hyderabad ⌄" pill that switches the board to another region of
+/// the current tier, or back to the viewer's own ("Your city").
+class RankingRegionSwitcher extends StatelessWidget {
+  const RankingRegionSwitcher({
+    super.key,
+    required this.label,
+    required this.ownLabel,
+    required this.selectedCode,
+    required this.regions,
+    required this.onChanged,
+  });
+
+  /// The region shown now.
+  final String label;
+
+  /// The menu entry for the viewer's own board, e.g. "Your city".
+  final String ownLabel;
+
+  /// The browsed geo_code; empty while on the viewer's own board.
+  final String selectedCode;
+  final List<({String code, String name})> regions;
+  final void Function(String code, String name) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = context.appColors;
+    final cs = theme.colorScheme;
+    return PopupMenuButton<String>(
+      tooltip: 'Change region, now $label',
+      initialValue: selectedCode,
+      onSelected: (code) {
+        final name = code.isEmpty
+            ? ''
+            : regions.firstWhere((r) => r.code == code).name;
+        onChanged(code, name);
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem<String>(value: '', child: Text(ownLabel)),
+        const PopupMenuDivider(),
+        for (final r in regions)
+          PopupMenuItem<String>(value: r.code, child: Text(r.name)),
+      ],
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: colors.uiBorder),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.place_outlined,
+              size: AppIconSize.sm,
+              color: cs.onSurface,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.dzRowTitleS(theme)
+                    .copyWith(fontWeight: FontWeight.w500, color: cs.onSurface),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: AppIconSize.md,
+              color: cs.onSurface,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

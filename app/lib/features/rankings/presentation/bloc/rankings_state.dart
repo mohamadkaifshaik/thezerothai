@@ -16,6 +16,9 @@ class RankingsState {
     this.errorMessage,
     this.submittingRegion = false,
     this.featureOff = false,
+    this.browseGeoCode = '',
+    this.browseLabel = '',
+    this.refreshing = false,
   });
 
   final RankingsStatus status;
@@ -30,6 +33,20 @@ class RankingsState {
   /// The server has rankings switched off for this account: a calm "not
   /// available yet" state, with no Retry (retrying cannot help).
   final bool featureOff;
+
+  /// The board being browsed instead of the viewer's own region, as a
+  /// geo_code for [scope]; empty for the viewer's own (or suggested) board.
+  /// Reset when the tier changes.
+  final String browseGeoCode;
+
+  /// The display name of [browseGeoCode], for the switcher before the board
+  /// arrives.
+  final String browseLabel;
+
+  /// A cached board is on screen and a fresh copy is being fetched.
+  final bool refreshing;
+
+  bool get browsingOther => browseGeoCode.isNotEmpty;
 
   LeaderboardEntry? get selectedEntry {
     final entries = data?.entries;
@@ -53,15 +70,22 @@ class RankingsState {
     bool clearError = false,
     bool? submittingRegion,
     bool? featureOff,
+    String? browseGeoCode,
+    String? browseLabel,
+    bool? refreshing,
+    bool clearData = false,
   }) => RankingsState(
     status: status ?? this.status,
     scope: scope ?? this.scope,
     window: window ?? this.window,
     category: category ?? this.category,
-    data: data ?? this.data,
+    data: clearData ? data : (data ?? this.data),
     selectedCreatorId: selectedCreatorId ?? this.selectedCreatorId,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     submittingRegion: submittingRegion ?? this.submittingRegion,
     featureOff: featureOff ?? (clearError ? false : this.featureOff),
+    browseGeoCode: browseGeoCode ?? this.browseGeoCode,
+    browseLabel: browseLabel ?? this.browseLabel,
+    refreshing: refreshing ?? this.refreshing,
   );
 }
