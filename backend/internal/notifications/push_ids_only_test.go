@@ -17,7 +17,7 @@ func TestPush_CarriesIdsOnlyForEveryType(t *testing.T) {
 		fields = append(fields, rt.Field(i).Name)
 	}
 	// PublicIDs, ActorPublicID and Platform (reviewed): recipient flag, opaque id and platform enum, no text.
-	if got, want := strings.Join(fields, ","), "Type,NotificationID,PostID,ActorID,ConversationID,BeaconID,PublicIDs,ActorPublicID,Platform"; got != want {
+	if got, want := strings.Join(fields, ","), "Type,NotificationID,PostID,ActorID,ConversationID,BeaconID,CommunityID,PublicIDs,ActorPublicID,Platform"; got != want {
 		t.Fatalf("Push fields = %s, want %s: a new field needs a review against 'a push carries no post text'", got, want)
 	}
 	for _, ty := range []Type{TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted} {
@@ -40,6 +40,18 @@ func TestPush_CarriesIdsOnlyForEveryType(t *testing.T) {
 		msg := buildMessage("token", Push{Type: ty, NotificationID: "n1", BeaconID: beaconA, ActorID: "a1"})
 		if _, has := msg.Data["postId"]; len(msg.Data) != 4 || has || msg.Data["beaconId"] != beaconA {
 			t.Errorf("%s: data keys = %v, want type, notificationId, beaconId, actorId", ty, msg.Data)
+		}
+		text := msg.Notification.Title + " " + msg.Notification.Body
+		if strings.Contains(text, "@") || strings.Contains(text, "http") {
+			t.Errorf("%s: title/body %q names an account or a link", ty, text)
+		}
+	}
+	// A community push names the community instead of a post: the same four-key shape with communityId, and never
+	// the community's name.
+	for _, ty := range []Type{TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved} {
+		msg := buildMessage("token", Push{Type: ty, NotificationID: "n1", CommunityID: communityA, ActorID: "a1"})
+		if _, has := msg.Data["postId"]; len(msg.Data) != 4 || has || msg.Data["communityId"] != communityA {
+			t.Errorf("%s: data keys = %v, want type, notificationId, communityId, actorId", ty, msg.Data)
 		}
 		text := msg.Notification.Title + " " + msg.Notification.Body
 		if strings.Contains(text, "@") || strings.Contains(text, "http") {

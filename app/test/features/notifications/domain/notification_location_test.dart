@@ -239,6 +239,49 @@ void main() {
     );
   });
 
+  test('community types open the community when community_id is a '
+      '19-digit id, and never fall through to the post or profile', () {
+    const id = '1987654321098765432';
+    for (final t in [
+      kNotificationTypeCommunityBanned,
+      kNotificationTypeCommunityUnbanned,
+      kNotificationTypeCommunityModeratorAdded,
+      kNotificationTypeCommunityModeratorRemoved,
+    ]) {
+      expect(isCommunityNotificationType(t), isTrue, reason: t);
+      expect(
+        notificationLocation(
+          type: t,
+          postId: '5',
+          actorId: 'u9',
+          communityId: id,
+        ),
+        '/communities/$id',
+        reason: t,
+      );
+      for (final bad in ['', '123', '../x', '198765432109876543a']) {
+        expect(
+          notificationLocation(
+            type: t,
+            postId: '5',
+            actorId: 'u9',
+            communityId: bad,
+          ),
+          isNull,
+          reason: '$t "$bad"',
+        );
+      }
+    }
+    final push = PushMessage.fromData({
+      'type': 'community_banned',
+      'communityId': id,
+      'actorId': 'u9',
+    });
+    expect(push.communityId, id);
+    expect(push.location, '/communities/$id');
+    expect(isCommunityNotificationType('beacon_request'), isFalse);
+  });
+
   group('an actor that is gone', () {
     const tombstone = 'uzzzzzzzzzzzzzzzzzzzzzzzzzz';
 

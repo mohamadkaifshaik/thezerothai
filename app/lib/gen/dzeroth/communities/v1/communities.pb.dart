@@ -2652,10 +2652,9 @@ class CommunityServiceApi {
       _client.invoke<CreateCommunityResponse>(ctx, 'CommunityService',
           'CreateCommunity', request, CreateCommunityResponse());
 
-  /// Change a community's name, description or rules. While creation is allowlisted (always at Stage 0) the caller must
-  /// be in COMMUNITY_CREATORS, checked first: else FORBIDDEN "not_creator", before any lookup and writing nothing,
-  /// whoever owns the community (an owner by hand-over keeps every other owner power).
-  /// Then owner only: anyone else => FORBIDDEN "not_owner"; ARCHIVED => COMMUNITY_STATE "community_archived". Only the
+  /// Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  /// COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
+  /// ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   /// fields that are set change; the text rules are CreateCommunity's.
   /// A rename does not rewrite the label of earlier posts (Post.community is a snapshot at post time); the community's
   /// own page and feed header show the current name.

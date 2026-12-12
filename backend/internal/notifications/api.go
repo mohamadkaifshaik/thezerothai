@@ -90,6 +90,15 @@ const (
 	TypeBeaconAccepted  Type = "beacon_accepted"
 	TypeBeaconCancelled Type = "beacon_cancelled"
 	TypeBeaconUpdated   Type = "beacon_updated"
+	// TypeCommunityBanned and TypeCommunityUnbanned go to the member a moderator (or the owner) banned or unbanned;
+	// TypeCommunityModeratorAdded and TypeCommunityModeratorRemoved to the member the owner appointed or removed as a
+	// moderator. Each names a community (Event.CommunityID), never a post, writes one row per change and pushes; the
+	// recipient needs only `notifications` on. No preference group governs them (a change to your own standing in a
+	// community is always worth knowing).
+	TypeCommunityBanned           Type = "community_banned"
+	TypeCommunityUnbanned         Type = "community_unbanned"
+	TypeCommunityModeratorAdded   Type = "community_moderator_added"
+	TypeCommunityModeratorRemoved Type = "community_moderator_removed"
 )
 
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName). notifications cannot import messaging,
@@ -103,6 +112,7 @@ var allTypes = []Type{
 	TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
 	TypeMessage, TypeMessageSync, TypeMessageRead, TypeGroupMessage, TypeGroupSync,
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
+	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
 }
 
 // Valid reports whether t is a known type.
@@ -115,7 +125,8 @@ func (t Type) Valid() bool { return slices.Contains(allTypes, t) }
 func (t Type) directSocial() bool {
 	switch t {
 	case TypeReply, TypeMention, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
-		TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated:
+		TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
+		TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved:
 		return true
 	}
 	return false
@@ -176,12 +187,18 @@ func WireNotificationID(storedID string, t Type, actorPublicID string) string {
 
 // needsPost reports whether events of type t must name a post.
 func (t Type) needsPost() bool {
-	return !t.needsBeacon() && !t.pushOnly() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
+	return !t.needsBeacon() && !t.needsCommunity() && !t.pushOnly() && t != TypeFollow && t != TypeFollowRequest && t != TypeFollowAccepted
 }
 
 // needsBeacon reports whether events of type t must name a beacon (and never a post).
 func (t Type) needsBeacon() bool {
 	return t == TypeBeaconRequest || t == TypeBeaconAccepted || t == TypeBeaconCancelled || t == TypeBeaconUpdated
+}
+
+// needsCommunity reports whether events of type t must name a community (and never a post).
+func (t Type) needsCommunity() bool {
+	return t == TypeCommunityBanned || t == TypeCommunityUnbanned || t == TypeCommunityModeratorAdded ||
+		t == TypeCommunityModeratorRemoved
 }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
@@ -231,6 +248,8 @@ type Event struct {
 	ConversationID string
 	// BeaconID is the 19-digit beacon (the beacon types only; additive, wire v stays 1).
 	BeaconID string
+	// CommunityID is the 19-digit community (the community types only; additive, wire v stays 1).
+	CommunityID string
 	// At is when the action committed (informational: createdAt is the handler's commit time).
 	At time.Time
 }
@@ -262,8 +281,10 @@ type Notification struct {
 	ActorCount int
 	PostID     string
 	// BeaconID is the subject beacon of a beacon-type row (empty otherwise).
-	BeaconID  string
-	CreatedAt time.Time
+	BeaconID string
+	// CommunityID is the subject community of a community-type row (empty otherwise).
+	CommunityID string
+	CreatedAt   time.Time
 	// Actors is read-time only (never stored): up to MaxShownActors visible actors of the row, newest first, hydrated
 	// live by List from the identity Directory. Empty on a row with no ActorIDs (a failed lookup fails the page).
 	Actors []LiveActor
@@ -299,6 +320,8 @@ type Push struct {
 	ConversationID string
 	// BeaconID replaces PostID on a beacon-type push (ids only, no title or venue).
 	BeaconID string
+	// CommunityID replaces PostID on a community-type push (ids only, no name).
+	CommunityID string
 	// PublicIDs is FEATURE_PUBLIC_IDS for the recipient. When set, the FCM payload carries ActorPublicID as actorId
 	// (omitted when it is empty) and WireNotificationID as notificationId; ActorID and NotificationID stay the stored
 	// values (the row and its log pseudonym) and never reach the device. When false the payload is today's, and

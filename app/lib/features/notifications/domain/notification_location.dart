@@ -46,6 +46,25 @@ bool isBeaconNotificationType(String type) =>
     type == kNotificationTypeBeaconCancelled ||
     type == kNotificationTypeBeaconUpdated;
 
+/// Wire values of the four community types (`NOTIFICATION_TYPE_COMMUNITY_*`):
+/// a moderator banned or unbanned you, or the owner made you a moderator or
+/// removed you as one. Each names a community (`communityId` in the row and in
+/// the push data), never a post.
+const kNotificationTypeCommunityBanned = 'community_banned';
+const kNotificationTypeCommunityUnbanned = 'community_unbanned';
+const kNotificationTypeCommunityModeratorAdded = 'community_moderator_added';
+const kNotificationTypeCommunityModeratorRemoved =
+    'community_moderator_removed';
+
+bool isCommunityNotificationType(String type) =>
+    type == kNotificationTypeCommunityBanned ||
+    type == kNotificationTypeCommunityUnbanned ||
+    type == kNotificationTypeCommunityModeratorAdded ||
+    type == kNotificationTypeCommunityModeratorRemoved;
+
+/// A community id: the 19-digit Snowflake decimal.
+final RegExp _communityId = RegExp(r'^[0-9]{19}$');
+
 /// The app location a notification (in-app row or tapped push) opens: the
 /// actor's profile for a follow or an accepted request, the Follow requests
 /// screen for a request, the conversation for a direct message, the
@@ -62,7 +81,15 @@ String? notificationLocation({
   required String actorId,
   String conversationId = '',
   String beaconId = '',
+  String communityId = '',
 }) {
+  if (isCommunityNotificationType(type)) {
+    // A community row or push opens the community; a malformed id opens
+    // nothing and never falls through to the post or profile cases.
+    return _communityId.hasMatch(communityId)
+        ? AppRouter.communityPath(communityId)
+        : null;
+  }
   if (isBeaconNotificationType(type)) {
     // A plan row or push opens the plan; a malformed id opens nothing and
     // never falls through to the post or profile cases.

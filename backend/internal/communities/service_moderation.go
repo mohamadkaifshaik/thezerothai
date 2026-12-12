@@ -113,7 +113,8 @@ func errUserNotFound() *apierr.Error {
 // the target is never looked up for them (no account-status or block oracle). Only then the target's profile through the directory
 // (cache-first, up to 60 s stale; missing or not ACTIVE is NOT_FOUND "user not found", whatever the blocks), then one repository
 // transaction that re-checks the role on its own fresh read (the authority). A write fills the caches from the written data: the
-// community, the target's member state, and drops both users' memberships entries.
+// community, the target's member state, and drops both users' memberships entries, then tells Deps.Events (the target's
+// notification). A replay or a no-op tells nobody, so a retried call never notifies twice.
 func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (RoleResult, error) {
 	const op = "role"
 	begin(ctx, op)
@@ -162,6 +163,9 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 		s.cache.putMember(c.ID, in.UserID, res.TargetState)
 		s.cache.forgetMemberships(in.UserID)
 		s.cache.forgetMemberships(uid)
+		if s.d.Events != nil {
+			s.d.Events.RoleChanged(ctx, RoleEvent{CommunityID: c.ID, ActorUID: uid, TargetUID: in.UserID, Action: in.Action, At: c.UpdatedAt})
+		}
 	}
 	return RoleResult{Role: roleAfter(c, in.UserID, res.TargetState), View: View{Community: c, Role: c.RoleOf(uid)}}, nil
 }

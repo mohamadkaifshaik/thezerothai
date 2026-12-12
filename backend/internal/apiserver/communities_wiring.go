@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/search"
 	"github.com/dzeroth/dzeroth/backend/internal/timeline"
@@ -34,12 +36,43 @@ type communitiesDeps struct {
 	lateCommunities *apimoderation.LateCommunityLookup
 	postsSvc        posts.Service
 	sharedCaps      ratelimit.SharedCounter
+	notifSlot       *emitterSlot
+}
+
+// communityNotifier implements communities.Events: each committed role change notifies its target, the actor being the
+// owner or moderator who made it. The composition root is the one place that knows both the communities seam and the
+// notification types (like beaconNotifier). One recipient per event, so it is charged to the actor's daily recipient
+// cap like any social notification.
+type communityNotifier struct{ slot *emitterSlot }
+
+var _ communities.Events = communityNotifier{}
+
+// communityRoleTypes maps each role action to its notification type.
+var communityRoleTypes = map[communities.RoleAction]notifications.Type{
+	communities.RoleActionBan:             notifications.TypeCommunityBanned,
+	communities.RoleActionUnban:           notifications.TypeCommunityUnbanned,
+	communities.RoleActionMakeModerator:   notifications.TypeCommunityModeratorAdded,
+	communities.RoleActionRemoveModerator: notifications.TypeCommunityModeratorRemoved,
+}
+
+func (n communityNotifier) RoleChanged(ctx context.Context, e communities.RoleEvent) {
+	t, ok := communityRoleTypes[e.Action]
+	if !ok {
+		return
+	}
+	n.slot.emit(ctx, notifications.Event{
+		Type: t, ActorID: e.ActorUID, RecipientIDs: []string{e.TargetUID}, CommunityID: e.CommunityID, At: e.At,
+	})
 }
 
 // registerCommunities returns the communities service and the handle-prefix cache SearchPeople shares with it.
 func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDeps) (communities.Service, *search.PrefixCache, error) {
 	identitySvc, timelineServer, communitiesRepo, graphSvc := d.identitySvc, d.timelineServer, d.communitiesRepo, d.graphSvc
 	snowflakeNode, featureFlags, lateCommunities, postsSvc, sharedCaps := d.snowflakeNode, d.featureFlags, d.lateCommunities, d.postsSvc, d.sharedCaps
+	var events communities.Events
+	if d.notifSlot != nil {
+		events = communityNotifier{slot: d.notifSlot} // ban, unban and moderator changes notify their target (Phase 4)
+	}
 
 	// Communities: all thirteen CommunityService routes are mounted behind FEATURE_COMMUNITIES (FEATURE_DISABLED
 	// feature=communities) so the interceptor chain covers them. CreateCommunity, UpdateCommunity and GetCommunity and JoinCommunity,
@@ -53,7 +86,7 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 		Repo:           communitiesRepo, Directory: identitySvc.(identity.Directory), Graph: graphSvc, IDs: snowflakeNode,
 		Creators: cfg.Communities.Creators, CursorKey: cfg.CursorHMACKey,
 		// FEATURE_COMMUNITY_MEMBER_SEARCH and the candidate reader of SearchCommunityMembers.
-		Flags: featureFlags, Handles: handlePrefixes,
+		Flags: featureFlags, Handles: handlePrefixes, Events: events,
 		Limits: communities.Limits{
 			MaxOwned: cfg.Communities.MaxOwned, MaxJoined: cfg.Communities.MaxJoined, MaxRules: cfg.Communities.MaxRules,
 			ModlogMax: cfg.Communities.ModlogMax, MaxModerators: cfg.Communities.MaxModerators, RecentRemovalsMax: cfg.Communities.RecentRemovalsMax, CacheEntries: cfg.Communities.CacheEntries, MembersCacheEntries: cfg.Communities.MembersCacheEntries,

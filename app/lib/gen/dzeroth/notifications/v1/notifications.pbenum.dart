@@ -86,6 +86,30 @@ class NotificationType extends $pb.ProtobufEnum {
       NotificationType._(
           13, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_BEACON_UPDATED');
 
+  /// actor (the owner or a moderator) banned you from a community (community_id). post_id is empty. One row per ban.
+  /// Tapping opens the community.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_BANNED =
+      NotificationType._(
+          14, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_BANNED');
+
+  /// actor (the owner or a moderator) lifted your ban in a community (community_id); you may join again. One row per unban.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_UNBANNED =
+      NotificationType._(
+          15, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_UNBANNED');
+
+  /// actor (the owner) made you a moderator of a community (community_id). One row per appointment.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED =
+      NotificationType._(16,
+          _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED');
+
+  /// actor (the owner) removed you as a moderator of a community (community_id); you stay a member. One row per removal.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =
+      NotificationType._(
+          17,
+          _omitEnumNames
+              ? ''
+              : 'NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED');
+
   static const $core.List<NotificationType> values = <NotificationType>[
     NOTIFICATION_TYPE_UNSPECIFIED,
     NOTIFICATION_TYPE_FOLLOW,
@@ -101,10 +125,14 @@ class NotificationType extends $pb.ProtobufEnum {
     NOTIFICATION_TYPE_BEACON_ACCEPTED,
     NOTIFICATION_TYPE_BEACON_CANCELLED,
     NOTIFICATION_TYPE_BEACON_UPDATED,
+    NOTIFICATION_TYPE_COMMUNITY_BANNED,
+    NOTIFICATION_TYPE_COMMUNITY_UNBANNED,
+    NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED,
+    NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED,
   ];
 
   static final $core.List<NotificationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 13);
+      $pb.ProtobufEnum.$_initByValueList(values, 17);
   static NotificationType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

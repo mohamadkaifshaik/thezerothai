@@ -42,6 +42,8 @@ func scanEvent(ty Type) Event {
 		ev.ConversationID = "0123456789abcdef0123456789abcdef"
 	case ty.needsBeacon():
 		ev.BeaconID = beaconA
+	case ty.needsCommunity():
+		ev.CommunityID = communityA
 	case ty.needsPost():
 		ev.PostID = postA
 	}
