@@ -452,15 +452,18 @@ abstract final class AppArticlesLayout {
   static const double toolbarGap = 2;
 }
 
-/// Geometry and light-palette details of the phone Article reader.
+/// Geometry and light-palette details of the Article reader.
 abstract final class AppArticleReader {
   static const ink = Color(0xFF0D1528);
   static const prose = Color(0xFF2A3446);
   static const rule = Color(0xFFE6EAEE);
+
+  /// A code block's surface on the light (Pearl) page.
+  static const codeSurface = Color(0xFFF1F3F6);
   static const double toolbarHeight = 72;
   static const double toolbarInset = 8;
   static const double toolbarGap = 6;
-  static const double actionSize = 44;
+  static const double actionSize = 48;
   static const double progressHeight = 3;
   static const double coverHeight = 210;
   static const double avatarSize = 36;
