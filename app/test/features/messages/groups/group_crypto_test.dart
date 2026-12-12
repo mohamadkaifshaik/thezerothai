@@ -213,6 +213,75 @@ void main() {
     expect(server.groups[g.id]!.devices['bob'], isNot(contains(_dev('b2'))));
   });
 
+  // Audit P0 (PR 1.1): the server cannot read an encrypted edit, so each
+  // device checks who wrote the target and when.
+  group('an edit is checked on every device', () {
+    test('another member cannot edit someone else\'s message', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob', 'carol']);
+      final sent = await a1.sendText(g.id, 'meet at 6');
+      final b1 = world.crypto('b1');
+      final c1 = world.crypto('c1');
+      await b1.sync(g.id);
+      await c1.sync(g.id);
+
+      // Bob's client is changed to edit Alice's message.
+      await b1.sendEdit(g.id, sent.id, 'meet at 9');
+      await c1.sync(g.id);
+      await a1.sync(g.id);
+      await world.crypto('a2').sync(g.id);
+
+      for (final d in ['b1', 'c1', 'a1', 'a2']) {
+        expect(await world.texts(d, g.id), ['meet at 6'], reason: d);
+        expect(
+          (await world.store(d).message(g.id, sent.id))?.editedAtMicros,
+          isNull,
+          reason: d,
+        );
+      }
+    });
+
+    test('the author\'s other device may edit', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'typo');
+      final a2 = world.crypto('a2');
+      await a2.sync(g.id);
+      await world.crypto('b1').sync(g.id);
+      await a2.sendEdit(g.id, sent.id, 'fixed');
+      await world.crypto('b1').sync(g.id);
+      await a1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['fixed']);
+      expect(await world.texts('a1', g.id), ['fixed']);
+      expect(await world.texts('a2', g.id), ['fixed']);
+    });
+
+    test('an edit past the window is not applied', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'old');
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      server.advance(const Duration(minutes: 21));
+      await a1.sendEdit(g.id, sent.id, 'too late');
+      await b1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['old']);
+      expect(await world.texts('a1', g.id), ['old']);
+    });
+
+    test('an edit inside the window applies', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'soon');
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      server.advance(const Duration(minutes: 14));
+      await a1.sendEdit(g.id, sent.id, 'still ok');
+      await b1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['still ok']);
+    });
+  });
+
   test('an unsent message becomes a tombstone', () async {
     final a1 = world.crypto('a1');
     final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
@@ -450,6 +519,9 @@ class _Server {
   final Map<String, Object> _replays = {};
   var _n = 0;
   var _clock = 1000000;
+
+  /// Moves the server clock on (message times are server stamps).
+  void advance(Duration d) => _clock += d.inSeconds;
   var _change = 0;
   String? hideDevice;
   bool loseNextAnswer = false;

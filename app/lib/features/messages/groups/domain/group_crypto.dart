@@ -12,6 +12,8 @@ import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
     show GroupEncryption;
+import '../../domain/e2ee/receiver/mls_control_processor.dart'
+    show kMaxEditAgeMicros;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import 'group_crypto_ports.dart';
 
@@ -460,12 +462,34 @@ class GroupCrypto {
       reportKey: reportKey,
       edit: pb.MessageEdit(targetMessageId: messageId, newText: newText),
     );
-    final sent = await _sendLocked(groupId, content, control: true);
-    await _applyEdit(groupId, messageId, newText, mine: true);
+    final (sent, group) = await _sendLockedWithGroup(
+      groupId,
+      content,
+      control: true,
+    );
+    final device = await _device();
+    await _applyEdit(
+      groupId,
+      messageId,
+      newText,
+      mine: true,
+      editorDeviceId: utf8.decode(device.id, allowMalformed: true),
+      editorDevices: _devicesOf(group, _ownUserId()).toList(),
+      editCreatedAtMicros: _micros(sent.createdAt.toDateTime()),
+    );
     return sent;
   });
 
   Future<pb.GroupMessage> _sendLocked(
+    String groupId,
+    Uint8List content, {
+    required bool control,
+  }) async =>
+      (await _sendLockedWithGroup(groupId, content, control: control)).$1;
+
+  /// [_sendLocked], with the group as it was checked for the send (its
+  /// member devices; no extra read).
+  Future<(pb.GroupMessage, pb.Group)> _sendLockedWithGroup(
     String groupId,
     Uint8List content, {
     required bool control,
@@ -488,8 +512,10 @@ class GroupCrypto {
       if (group.mlsEpoch.toInt() != local.epoch) continue;
 
       // The ratchet moved: stored before the ciphertext leaves the device.
+      Uint8List? ownDeviceId;
       final ciphertext = await _store.write(() async {
         final device = await _device();
+        ownDeviceId = device.id;
         final fresh = await _local(groupId);
         final enc = await _engine().encrypt(device.state, fresh.state, content);
         await _store.putGroup(fresh.copyWith(state: enc.groupState));
@@ -524,11 +550,13 @@ class GroupCrypto {
               mine: true,
               epoch: local.epoch,
               content: content,
+              // The author's device: what a later edit is checked against.
+              senderDeviceId: ownDeviceId,
             ),
           ),
         );
       }
-      return sent;
+      return (sent, group);
     }
     throw const GroupCryptoException(GroupCryptoFailure.busy);
   }
@@ -762,6 +790,9 @@ class GroupCrypto {
           edit.targetMessageId,
           edit.newText,
           mine: m.fromSelf,
+          editorDeviceId: sender,
+          editorDevices: _devicesOf(group, m.senderId).toList(),
+          editCreatedAtMicros: createdAt,
         );
       }
       return false;
@@ -783,18 +814,43 @@ class GroupCrypto {
     return true;
   }
 
-  /// An edit applies only to a stored, visible message of the same author
-  /// (the server checks nothing of an encrypted edit).
+  /// An edit applies only to a stored, visible message written by the
+  /// edit's own author, inside the edit window (the server checks nothing of
+  /// an encrypted edit, so every rule is here):
+  ///
+  /// - the editor is the MLS-authenticated sender, already bound to the
+  ///   sending user's devices (`check == 'ok'`) by the caller;
+  /// - the target was sent by that same user: its stored sender device is
+  ///   [editorDeviceId] or one of [editorDevices] (the editor's devices in
+  ///   the group). A target with no stored device (rows from before this
+  ///   rule) takes only this user's own edit of their own message;
+  /// - [editCreatedAtMicros] is at most `kMaxEditAgeMicros` (15 minutes
+  ///   plus 5 of slack, as for one-to-one chats) after the target.
   Future<void> _applyEdit(
     String groupId,
     String targetId,
     String newText, {
     required bool mine,
+    required String editorDeviceId,
+    required List<String> editorDevices,
+    required int editCreatedAtMicros,
   }) => _store.write(() async {
     final target = await _store.message(groupId, targetId);
     if (target == null ||
         target.state != GroupMessageLocalState.visible ||
         target.mine != mine) {
+      return;
+    }
+    final author = target.senderDeviceId;
+    if (author == null) {
+      if (!(target.mine && mine)) return;
+    } else {
+      final authorId = utf8.decode(author, allowMalformed: true);
+      if (authorId != editorDeviceId && !editorDevices.contains(authorId)) {
+        return;
+      }
+    }
+    if (editCreatedAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
       return;
     }
     final old = decodeMessageContentLenient(target.content!);
