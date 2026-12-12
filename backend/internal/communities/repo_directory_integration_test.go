@@ -324,3 +324,66 @@ func TestDirectory_PagesTopAndNewOnTheEmulator(t *testing.T) {
 		t.Errorf("newest first = %s", newest[0])
 	}
 }
+
+func TestCategories_StoredUpdatedAndFilteredOnTheEmulator(t *testing.T) {
+	e := newListEnv(t)
+	ctx := context.Background()
+	tech, err := e.svc.CreateCommunity(ctx, "owner", CreateInput{Key: key(1), Name: "Gophers", Category: CategoryTech})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := e.svc.CreateCommunity(ctx, "owner", CreateInput{Key: key(2), Name: "Plain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := e.repo.ref(plain.Community.ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := raw.Data()[categoryField]; ok {
+		t.Error("a community created without a pick stores a category field")
+	}
+	if got, _ := e.repo.Get(ctx, tech.Community.ID); got.Category != CategoryTech {
+		t.Errorf("stored category = %q", got.Category)
+	}
+	n := DirectoryMax + 3
+	for i := range n {
+		e.seedDirCommunity(t, fmt.Sprintf("%019d", 3000+i), int64(500-i), StatusActive)
+		if _, err := e.repo.ref(fmt.Sprintf("%019d", 3000+i)).Update(ctx, []firestore.Update{{Path: categoryField, Value: string(CategoryFood)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, sort := range []DirectorySort{SortTop, SortNew} {
+		var ids []string
+		tok := ""
+		for range 5 {
+			p, err := e.svc.ListCommunities(ctx, "member", DirectoryInput{Sort: sort, Category: CategoryFood, PageToken: tok})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range p.Views {
+				if v.Community.Category != CategoryFood {
+					t.Fatalf("%v: %s in %q", sort, v.Community.ID, v.Community.Category)
+				}
+				ids = append(ids, v.Community.ID)
+			}
+			if tok = p.NextPageToken; tok == "" {
+				break
+			}
+		}
+		if len(ids) != n {
+			t.Errorf("%v food rows = %d, want %d", sort, len(ids), n)
+		}
+		p, err := e.svc.ListCommunities(ctx, "member", DirectoryInput{Sort: sort, Category: CategoryTech})
+		if err != nil || len(p.Views) != 1 || p.Views[0].Community.ID != tech.Community.ID {
+			t.Errorf("%v tech = %d rows, %v", sort, len(p.Views), err)
+		}
+	}
+	moved, err := e.svc.UpdateCommunity(ctx, "owner", UpdateInput{Key: key(3), CommunityID: plain.Community.ID, Category: catPtr(CategoryTech)})
+	if err != nil || moved.Community.Category != CategoryTech {
+		t.Fatalf("update = %q, %v", moved.Community.Category, err)
+	}
+	if got, _ := e.repo.Get(ctx, plain.Community.ID); got.Category != CategoryTech || got.ModlogSeq != 1 {
+		t.Errorf("after update: category %q, modlogSeq %d (want an EDIT entry)", got.Category, got.ModlogSeq)
+	}
+}

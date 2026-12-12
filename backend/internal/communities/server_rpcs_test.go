@@ -330,3 +330,43 @@ func (s *fakeService) ListModerationLog(_ context.Context, uid string, in LogInp
 	s.logs, s.gotUser = append(s.logs, in), uid
 	return s.logPage, s.err
 }
+
+func TestServer_CreateAndUpdateCategory(t *testing.T) {
+	v := sampleView()
+	v.Community.Category = CategoryGaming
+	svc := &fakeService{view: v}
+	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
+	resp, err := s.CreateCommunity(authedCtx("u1"), connect.NewRequest(&communitiesv1.CreateCommunityRequest{
+		IdempotencyKey: goodKey, Name: "Go", Category: communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_GAMING,
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if svc.create[0].Category != CategoryGaming || resp.Msg.GetCommunity().GetCategory() != communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_GAMING {
+		t.Errorf("create: in %q, out %v", svc.create[0].Category, resp.Msg.GetCommunity().GetCategory())
+	}
+	unset := communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED
+	art := communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_ART
+	for _, tt := range []struct {
+		name string
+		cat  *communitiesv1.CommunityCategory
+		want *Category
+	}{
+		{"unset leaves it", nil, nil},
+		{"set changes it", &art, catPtr(CategoryArt)},
+		{"UNSPECIFIED reaches the service as a clear, which it refuses", &unset, catPtr("")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			svc.update = nil
+			if _, err := s.UpdateCommunity(authedCtx("u1"), connect.NewRequest(&communitiesv1.UpdateCommunityRequest{
+				IdempotencyKey: goodKey, CommunityId: testCID, Category: tt.cat,
+			})); err != nil {
+				t.Fatal(err)
+			}
+			got := svc.update[0].Category
+			if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
+				t.Errorf("category = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

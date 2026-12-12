@@ -76,6 +76,8 @@ type communityDoc struct {
 	ModlogSeq           int64        `firestore:"modlogSeq"`
 	CreatedAt           time.Time    `firestore:"createdAt"`
 	UpdatedAt           time.Time    `firestore:"updatedAt"`
+	// Category is absent on a community written before categories (and on one created without a pick).
+	Category string `firestore:"category,omitempty"`
 }
 
 // memberDoc is communities/{cid}/communityMembers/{uid} (D2): state is JOINED or BANNED, never a role; joinedAt (JOINED) or bannedAt
@@ -111,7 +113,7 @@ func (d communityDoc) community(id string) Community {
 	c := Community{
 		ID: id, Name: d.Name, NameLower: d.NameLower, Description: d.Description, OwnerID: d.OwnerID, ModeratorIDs: slices.Clone(d.ModeratorIDs),
 		MemberCount: d.MemberCount, Status: Status(d.Status), Visibility: d.Visibility, ModlogSeq: d.ModlogSeq,
-		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Category: Category(d.Category),
 	}
 	for _, r := range d.Rules {
 		c.Rules = append(c.Rules, Rule(r))
@@ -311,7 +313,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		doc := communityDoc{
 			Name: p.Name, NameLower: namekey.Fold(p.Name), Description: p.Description, Rules: ruleDocs(p.Rules), OwnerID: p.UID, ModeratorIDs: []string{},
 			MemberCount: 1, Status: string(StatusActive), Visibility: VisibilityPublic, RecentRemovals: []removalDoc{},
-			Modlog: []logDoc{}, ModlogSeq: 0, CreatedAt: now, UpdatedAt: now,
+			Modlog: []logDoc{}, ModlogSeq: 0, CreatedAt: now, UpdatedAt: now, Category: string(p.Category),
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Create(r.ref(p.ID), doc)
@@ -344,7 +346,7 @@ func sameRules(a, b []Rule) bool { return slices.Equal(a, b) }
 // community, and, only when something changes, the owner's memberships (the first log entry that names the owner adds the community to
 // modlogged, I-L). A missing or SUSPENDED community is ErrNotFound, then a caller who is not the owner is ErrNotOwner, then an ARCHIVED
 // community is ErrArchived; nothing is written and an error is not recorded. A request that changes nothing writes only the
-// idempotency document. Otherwise the community changes through one field-level Update (name, description, rules, an EDIT log entry
+// idempotency document. Otherwise the community changes through one field-level Update (name, description, rules, category, an EDIT log entry
 // with the next seq, trimmed to ModlogMax, modlogSeq, updatedAt).
 func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResult, error) {
 	if err := r.ready(); err != nil {
@@ -391,6 +393,10 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		if p.Rules != nil && !sameRules(*p.Rules, c.Rules) {
 			updates = append(updates, firestore.Update{Path: "rules", Value: ruleDocs(*p.Rules)})
 			next.Rules = slices.Clone(*p.Rules)
+		}
+		if p.Category != nil && *p.Category != c.Category {
+			updates = append(updates, firestore.Update{Path: categoryField, Value: string(*p.Category)})
+			next.Category = *p.Category
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		outcome := Unchanged

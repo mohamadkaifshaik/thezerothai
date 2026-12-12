@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../domain/community_search.dart';
 
 /// [loading] nothing to show yet (skeleton), [ready] rows or the empty state,
 /// [error] the call failed and there is nothing to show.
@@ -37,6 +38,7 @@ class CommunitiesState {
     this.mineHasMore = false,
     this.directoryHasMore = false,
     this.sort = CommunitiesSort.top,
+    this.category = CommunityTopic.forYou,
     this.directoryLoadingMore = false,
   });
 
@@ -66,6 +68,9 @@ class CommunitiesState {
   /// The directory's order.
   final CommunitiesSort sort;
 
+  /// The directory's category filter ([CommunityTopic.forYou]: all).
+  final CommunityTopic category;
+
   /// The directory's next page is in flight ("Show more" is busy).
   final bool directoryLoadingMore;
 
@@ -84,6 +89,7 @@ class CommunitiesState {
     bool? mineHasMore,
     bool? directoryHasMore,
     CommunitiesSort? sort,
+    CommunityTopic? category,
     bool? directoryLoadingMore,
   }) => CommunitiesState(
     mineStatus: mineStatus ?? this.mineStatus,
@@ -100,6 +106,7 @@ class CommunitiesState {
     mineHasMore: mineHasMore ?? this.mineHasMore,
     directoryHasMore: directoryHasMore ?? this.directoryHasMore,
     sort: sort ?? this.sort,
+    category: category ?? this.category,
     directoryLoadingMore: directoryLoadingMore ?? this.directoryLoadingMore,
   );
 }

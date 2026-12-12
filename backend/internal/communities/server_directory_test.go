@@ -86,3 +86,32 @@ func TestServer_ListCommunityMembers(t *testing.T) {
 		}
 	}
 }
+
+func TestServer_CategoryMapping(t *testing.T) {
+	for c, wire := range categoryWire {
+		if categoryFromProto(wire) != c || categoryToProto(c) != wire {
+			t.Errorf("%q <-> %v does not round-trip", c, wire)
+		}
+	}
+	if len(categoryWire) != len(Categories) {
+		t.Errorf("%d wire categories, %d Categories", len(categoryWire), len(Categories))
+	}
+	if categoryFromProto(communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED) != "" ||
+		categoryToProto("") != communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED {
+		t.Error("UNSPECIFIED is not none")
+	}
+	if categoryFromProto(99).Valid() {
+		t.Error("an unknown wire value is Valid")
+	}
+
+	svc := &fakeService{}
+	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
+	if _, err := s.ListCommunities(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListCommunitiesRequest{
+		Category: communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_FOOD,
+	})); err != nil {
+		t.Fatal(err)
+	}
+	if got := svc.dirIn[0].Category; got != CategoryFood {
+		t.Errorf("list category = %q", got)
+	}
+}

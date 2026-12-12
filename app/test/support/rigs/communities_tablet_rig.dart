@@ -135,6 +135,10 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
         viewerRole: id == kRigCommunityId
             ? pb.CommunityRole.COMMUNITY_ROLE_MEMBER
             : pb.CommunityRole.COMMUNITY_ROLE_NONE,
+        // Running is the one with a category (its row says "· Sports").
+        category: id == '79'
+            ? pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS
+            : null,
       ),
   ];
 
@@ -201,6 +205,7 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
     int pageSize = 0,
     String pageToken = '',
     pb.CommunityDirectorySort? sort,
+    pb.CommunityCategory? category,
   }) async {
     calls.add('directory');
     return CommunitiesPage(communities: List.of(directory));

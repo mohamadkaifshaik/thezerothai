@@ -478,3 +478,65 @@ func TestListCommunityMembers_ClampsPageSize(t *testing.T) {
 		}
 	}
 }
+
+func TestListCommunities_Category(t *testing.T) {
+	f := newListFixture()
+	rows := rankOf(6, 5000)
+	for i := range rows {
+		rows[i].Status = StatusActive
+		if i%2 == 0 {
+			rows[i].Category = CategoryTech
+		}
+	}
+	f.repo.lst.rank, f.repo.lst.newest = rows, rows
+	f.repo.mships = map[string]Memberships{}
+
+	all, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{})
+	if err != nil || len(all.Views) != 6 {
+		t.Fatalf("all: %d rows, %v", len(all.Views), err)
+	}
+	for _, sort := range []DirectorySort{SortTop, SortNew} {
+		tech, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Sort: sort, Category: CategoryTech})
+		if err != nil || len(tech.Views) != 3 {
+			t.Fatalf("%v tech: %d rows, %v", sort, len(tech.Views), err)
+		}
+		for _, v := range tech.Views {
+			if v.Community.Category != CategoryTech {
+				t.Errorf("%v: %s is %q", sort, v.Community.ID, v.Community.Category)
+			}
+		}
+	}
+	if got := f.repo.lst.dirCats; len(got) != 3 || got[0] != "" || got[1] != CategoryTech || got[2] != CategoryTech {
+		t.Errorf("query categories = %v", got)
+	}
+	// each (sort, category) is its own warm entry
+	_, _ = f.svc.ListCommunities(context.Background(), "u2", DirectoryInput{Category: CategoryTech})
+	if f.repo.lst.dirCalls != 3 {
+		t.Errorf("queries = %d, want 3 (the tech TOP page was warm)", f.repo.lst.dirCalls)
+	}
+}
+
+func TestListCommunities_CategoryRefusals(t *testing.T) {
+	f := newListFixture()
+	f.repo.lst.rank = rankOf(DirectoryMax, 5000)
+	for i := range f.repo.lst.rank {
+		f.repo.lst.rank[i].Category = CategoryArt
+	}
+	f.repo.mships = map[string]Memberships{}
+	_, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Category: categoryUnknown})
+	wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "category"})
+	if f.repo.lst.dirCalls != 0 {
+		t.Error("an unknown category queried the directory")
+	}
+	art, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Category: CategoryArt})
+	if err != nil || art.NextPageToken == "" {
+		t.Fatalf("art token %q, %v", art.NextPageToken, err)
+	}
+	for _, in := range []DirectoryInput{{PageToken: art.NextPageToken}, {Category: CategoryTech, PageToken: art.NextPageToken}} {
+		_, err = f.svc.ListCommunities(context.Background(), "u1", in)
+		wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "page_token"})
+	}
+	if _, err := f.svc.ListCommunities(context.Background(), "u1", DirectoryInput{Category: CategoryArt, PageToken: art.NextPageToken}); err != nil {
+		t.Errorf("the art token in art: %v", err)
+	}
+}

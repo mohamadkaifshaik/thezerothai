@@ -11,13 +11,13 @@ import (
 )
 
 // ListByMemberCount implements Repo: `communities ORDER BY memberCount DESC, __name__ DESC LIMIT n` on the automatic single-field
-// index (shape (ii), proven on dev), after the anchor when there is one. Status is not filtered here
+// index (shape (ii), proven on dev), after the anchor when there is one; with a category, on its composite index (inCategory). Status is not filtered here
 // (the equality plus the order would need a composite index): the caller drops non-ACTIVE rows in memory.
-func (r *FirestoreRepo) ListByMemberCount(ctx context.Context, limit int, after *DirectoryAnchor) ([]Community, error) {
+func (r *FirestoreRepo) ListByMemberCount(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error) {
 	if r == nil || r.client == nil {
 		return nil, errors.New("communities: repo has no firestore client")
 	}
-	q := r.col().OrderBy("memberCount", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
+	q := r.inCategory(category).OrderBy("memberCount", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
 	if after != nil {
 		q = q.StartAfter(after.MemberCount, r.ref(after.CommunityID))
 	}
@@ -25,17 +25,31 @@ func (r *FirestoreRepo) ListByMemberCount(ctx context.Context, limit int, after 
 }
 
 // ListNewest implements Repo: `communities ORDER BY createdAt DESC, __name__ DESC LIMIT n` on the automatic single-field index
-// (the same shape as ListByMemberCount; Firestore cannot scan __name__ alone descending), after the anchor when there is one.
+// (the same shape as ListByMemberCount; Firestore cannot scan __name__ alone descending), after the anchor when there is one;
+// with a category, on its composite index (inCategory).
 // Status is not filtered: the caller drops non-ACTIVE rows in memory.
-func (r *FirestoreRepo) ListNewest(ctx context.Context, limit int, after *DirectoryAnchor) ([]Community, error) {
+func (r *FirestoreRepo) ListNewest(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error) {
 	if r == nil || r.client == nil {
 		return nil, errors.New("communities: repo has no firestore client")
 	}
-	q := r.col().OrderBy("createdAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
+	q := r.inCategory(category).OrderBy("createdAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc)
 	if after != nil {
 		q = q.StartAfter(after.CreatedAt, r.ref(after.CommunityID))
 	}
 	return r.directoryPage(ctx, q, limit)
+}
+
+// categoryField is the stored category of a community document.
+const categoryField = "category"
+
+// inCategory is the communities collection, or with a category the `category == <name>` filter: with either directory order
+// that needs a composite index, (category ASC, memberCount DESC, __name__ DESC) or (category ASC, createdAt DESC, __name__ DESC),
+// in firebase/firestore.indexes.json.
+func (r *FirestoreRepo) inCategory(category Category) firestore.Query {
+	if category == "" {
+		return r.col().Query
+	}
+	return r.col().Where(categoryField, "==", string(category))
 }
 
 func (r *FirestoreRepo) directoryPage(ctx context.Context, q firestore.Query, limit int) ([]Community, error) {

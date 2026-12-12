@@ -15,6 +15,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 )
 
 const (
@@ -77,7 +78,7 @@ func (r *fakeRepo) Create(_ context.Context, p CreateParams) (CreateResult, erro
 	}
 	r.idem[p.IdemKey] = p.RequestHash
 	c := Community{ID: p.ID, Name: p.Name, Description: p.Description, Rules: p.Rules, OwnerID: p.UID, MemberCount: 1,
-		Status: StatusActive, Visibility: VisibilityPublic, CreatedAt: testNow, UpdatedAt: testNow}
+		Status: StatusActive, Visibility: VisibilityPublic, CreatedAt: testNow, UpdatedAt: testNow, Category: p.Category}
 	r.docs[p.ID] = c
 	return CreateResult{Outcome: Written, Community: c}, nil
 }
@@ -105,6 +106,9 @@ func (r *fakeRepo) Update(_ context.Context, p UpdateParams) (UpdateResult, erro
 	}
 	if p.Rules != nil {
 		c.Rules = *p.Rules
+	}
+	if p.Category != nil {
+		c.Category = *p.Category
 	}
 	r.docs[p.ID] = c
 	return UpdateResult{Outcome: Written, Community: c}, nil
@@ -258,6 +262,8 @@ func TestCreateCommunity_Validation(t *testing.T) {
 		{"newline in a rule title", CreateInput{Key: goodKey, Name: "Go", Rules: []Rule{{Title: "a\nb"}}}, "rules"},
 		{"301 code point rule text", CreateInput{Key: goodKey, Name: "Go", Rules: []Rule{{Title: "t", Text: strings.Repeat("x", 301)}}}, "rules"},
 		{"bidi control in a rule text", CreateInput{Key: goodKey, Name: "Go", Rules: []Rule{{Title: "t", Text: "a" + string(rune(0x202e)) + "b"}}}, "rules"},
+		{"unknown category", CreateInput{Key: goodKey, Name: "Go", Category: categoryUnknown}, "category"},
+		{"lower-case category", CreateInput{Key: goodKey, Name: "Go", Category: "tech"}, "category"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -388,6 +394,8 @@ func TestUpdateCommunity_Validation(t *testing.T) {
 		{"long description", UpdateInput{Key: goodKey, CommunityID: testCID, Description: str(strings.Repeat("d", 161))}, "description"},
 		{"11 rules", UpdateInput{Key: goodKey, CommunityID: testCID, Rules: &[]Rule{{Title: "1"}, {Title: "2"}, {Title: "3"}, {Title: "4"}, {Title: "5"}, {Title: "6"}, {Title: "7"}, {Title: "8"}, {Title: "9"}, {Title: "10"}, {Title: "11"}}}, "rules"},
 		{"bad rule", UpdateInput{Key: goodKey, CommunityID: testCID, Rules: &[]Rule{{Title: ""}}}, "rules"},
+		{"category cannot be cleared", UpdateInput{Key: goodKey, CommunityID: testCID, Category: catPtr("")}, "category"},
+		{"unknown category", UpdateInput{Key: goodKey, CommunityID: testCID, Category: catPtr(categoryUnknown)}, "category"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -424,14 +432,18 @@ func TestUpdateCommunity_PassesSetFieldsAndMapsErrors(t *testing.T) {
 	})
 	t.Run("a nil Rules list is not an empty one in the idempotency hash", func(t *testing.T) {
 		empty := []Rule{}
-		if updateHash(testCID, nil, nil, nil) == updateHash(testCID, nil, nil, &empty) {
+		if updateHash(testCID, nil, nil, nil, nil) == updateHash(testCID, nil, nil, &empty, nil) {
 			t.Error("unset rules and an empty rule list hash alike")
 		}
-		if updateHash(testCID, str(""), nil, nil) == updateHash(testCID, nil, nil, nil) {
+		if updateHash(testCID, str(""), nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil) {
 			t.Error("an empty name and an unset name hash alike")
 		}
-		if updateHash(testCID, nil, nil, nil) == updateHash(otherCID, nil, nil, nil) {
+		if updateHash(testCID, nil, nil, nil, nil) == updateHash(otherCID, nil, nil, nil, nil) {
 			t.Error("the community id is not in the hash")
+		}
+		tech := CategoryTech
+		if updateHash(testCID, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, &tech) {
+			t.Error("the category is not in the hash")
 		}
 	})
 	for _, tt := range []struct {
@@ -644,4 +656,48 @@ func (r *fakeRepo) GetMany(ctx context.Context, ids []string) (map[string]Commun
 		}
 	}
 	return out, nil
+}
+
+func catPtr(c Category) *Category { return &c }
+
+func TestCategories_CreateStoresAndUpdateChanges(t *testing.T) {
+	f := newFixture(ownerUID)
+	v, err := f.svc.CreateCommunity(context.Background(), ownerUID, CreateInput{Key: goodKey, Name: "Go", Category: CategoryTech})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Community.Category != CategoryTech || f.repo.creates[0].Category != CategoryTech {
+		t.Errorf("created category = %q, params %q", v.Community.Category, f.repo.creates[0].Category)
+	}
+	// no pick (an older client) is stored as none, and hashes as before categories
+	f2 := newFixture(ownerUID)
+	v, err = f2.svc.CreateCommunity(context.Background(), ownerUID, CreateInput{Key: goodKey, Name: "Go"})
+	if err != nil || v.Community.Category != "" {
+		t.Fatalf("no pick: %q, %v", v.Community.Category, err)
+	}
+	if f2.repo.creates[0].RequestHash != idempotency.HashRequest(`name="Go"|description=""|rules=`+rulesCanon(nil)) {
+		t.Error("a request without a category hashes differently than before categories")
+	}
+
+	f.seed(Community{ID: testCID, Name: "Old", OwnerID: ownerUID})
+	v, err = f.svc.UpdateCommunity(context.Background(), ownerUID, UpdateInput{Key: "update-key-000000001", CommunityID: testCID, Category: catPtr(CategoryMusic)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Community.Category != CategoryMusic || f.repo.updates[0].Category == nil || *f.repo.updates[0].Category != CategoryMusic {
+		t.Errorf("updated category = %q", v.Community.Category)
+	}
+}
+
+func TestCategories_ValidIsTheFixedList(t *testing.T) {
+	for _, c := range Categories {
+		if !c.Valid() {
+			t.Errorf("%q is not Valid", c)
+		}
+	}
+	for _, c := range []Category{"", "tech", "UNKNOWN", categoryUnknown} {
+		if c.Valid() {
+			t.Errorf("%q is Valid", c)
+		}
+	}
 }

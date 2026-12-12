@@ -82,18 +82,22 @@ extension type CommunityServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+  /// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names, in one `category` or all
+  /// of them. No search.
   /// No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
   /// - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
   ///   __name__ DESC LIMIT 50` on the automatic index.
   /// - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
   ///   __name__ DESC LIMIT 50` on the automatic index.
+  /// - With a category, each query adds `category == <name>` on the composite indexes (category ASC, memberCount DESC,
+  ///   __name__ DESC) and (category ASC, createdAt DESC, __name__ DESC).
   /// Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
   /// ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
-  /// to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
-  /// any lookup. A sort value this server does not know => VALIDATION "sort".
-  /// Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
-  /// caller's memberships 60 s.
+  /// to the caller, the sort and the category. A tampered, expired or foreign token, or one of another sort or
+  /// category => VALIDATION "page_token" before any lookup. A sort or category this server does not know => VALIDATION
+  /// "sort" or "category".
+  /// Cached: the first page of each sort and category is one shared entry per instance, 5 min; later pages are read on
+  /// each call. The caller's memberships 60 s.
   Future<dzerothcommunitiesv1communities.ListCommunitiesResponse> listCommunities(
     dzerothcommunitiesv1communities.ListCommunitiesRequest input, {
     connect.Headers? headers,
