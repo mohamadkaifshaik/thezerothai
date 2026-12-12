@@ -763,6 +763,9 @@ func Load() (Config, error) {
 		{"RATE_LIMIT_LOCATION_READ_PER_MIN", 30, &rl.LocationReadPerUserPerMinute},
 		{"RATE_LIMIT_LOCATION_WRITE_PER_MIN", 6, &rl.LocationWritePerUserPerMinute},
 		{"RATE_LIMIT_LOCATION_CLEAR_PER_MIN", 30, &rl.LocationClearPerUserPerMinute},
+		// Rankings: RecordContentSignal 120/min, SetRankingRegion 6/min (per instance, x6). See RateLimitConfig.
+		{"RATE_LIMIT_RANKINGS_SIGNALS_PER_MIN", 120, &rl.RankingsSignalsPerUserPerMinute},
+		{"RATE_LIMIT_RANKINGS_REGION_PER_MIN", 6, &rl.RankingsRegionWritePerUserPerMinute},
 		// Key directory: Register/Remove/Upload 20/min, ListMyKeyDevices and GetKeyDevices 60/min, ClaimKeyPackages 20/min
 		// (per instance, x6).
 		{"RATE_LIMIT_KEYS_WRITE_PER_MIN", 20, &rl.KeysWritePerUserPerMinute},
@@ -817,6 +820,24 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: MESSAGES_SENDS_PER_DAY must be > 0 (got %d)", messagesSendsPerDay)
 	}
 	rl.MessagesSendsPerDay = int64(messagesSendsPerDay)
+	// Rankings daily call caps (limit_names "rankings_signals_daily", "rankings_region_daily"); see RateLimitConfig.
+	for _, c := range []struct {
+		env string
+		def int
+		dst *int64
+	}{
+		{"RANKINGS_SIGNALS_PER_DAY", 1000, &rl.RankingsSignalsPerDay},
+		{"RANKINGS_REGION_CHANGES_PER_DAY", 10, &rl.RankingsRegionChangesPerDay},
+	} {
+		v, err := getInt(c.env, c.def)
+		if err != nil {
+			return Config{}, err
+		}
+		if v <= 0 {
+			return Config{}, fmt.Errorf("config: %s must be > 0 (got %d)", c.env, v)
+		}
+		*c.dst = int64(v)
+	}
 	// RecordPostShare daily call cap (limit_name "shares_daily"); see RateLimitConfig.SharesRecordedPerDay. A cap of 0
 	// would lock every user out of the RPC.
 	sharesRecordedPerDay, err := getInt("SHARES_RECORDED_PER_DAY", 300)

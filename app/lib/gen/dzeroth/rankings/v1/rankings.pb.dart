@@ -297,7 +297,8 @@ class LeaderboardEntry extends $pb.GeneratedMessage {
           LeaderboardEntry.$_createMessage);
   static LeaderboardEntry? _defaultInstance;
 
-  /// 1..10.
+  /// 1..10, competition ranking: creators tied on points share a rank (1, 2, 2, 4), so a board can hold more than 10
+  /// entries when several tie for 10th (at most 15).
   @$pb.TagNumber(1)
   $core.int get rank => $_getIZ(0);
   @$pb.TagNumber(1)
@@ -672,6 +673,9 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
     $core.Iterable<LeaderboardEntry>? entries,
     ViewerRank? viewerRank,
     $0.Timestamp? updatedAt,
+    $0.Timestamp? nextRefreshAt,
+    $core.int? scoredCreators,
+    $core.int? minCreators,
   }) {
     final result = GetLeaderboardResponse._();
     if (scope != null) result.scope = scope;
@@ -682,6 +686,9 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
     if (entries != null) result.entries.addAll(entries);
     if (viewerRank != null) result.viewerRank = viewerRank;
     if (updatedAt != null) result.updatedAt = updatedAt;
+    if (nextRefreshAt != null) result.nextRefreshAt = nextRefreshAt;
+    if (scoredCreators != null) result.scoredCreators = scoredCreators;
+    if (minCreators != null) result.minCreators = minCreators;
     return result;
   }
 
@@ -713,6 +720,10 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
         subBuilder: ViewerRank.$_createMessage)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'updatedAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(9, _omitFieldNames ? '' : 'nextRefreshAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aI(10, _omitFieldNames ? '' : 'scoredCreators')
+    ..aI(11, _omitFieldNames ? '' : 'minCreators')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -808,6 +819,38 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
   void clearUpdatedAt() => $_clearField(8);
   @$pb.TagNumber(8)
   $0.Timestamp ensureUpdatedAt() => $_ensure(7);
+
+  /// When the boards are next recomputed (daily, shortly after 02:30 IST). Clients may cache the board until then.
+  @$pb.TagNumber(9)
+  $0.Timestamp get nextRefreshAt => $_getN(8);
+  @$pb.TagNumber(9)
+  set nextRefreshAt($0.Timestamp value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNextRefreshAt() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNextRefreshAt() => $_clearField(9);
+  @$pb.TagNumber(9)
+  $0.Timestamp ensureNextRefreshAt() => $_ensure(8);
+
+  /// How many opted-in creators of the region have points on this board, and how many it needs before it is
+  /// shown. entries is empty while scored_creators < min_creators.
+  @$pb.TagNumber(10)
+  $core.int get scoredCreators => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set scoredCreators($core.int value) => $_setSignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasScoredCreators() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearScoredCreators() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get minCreators => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set minCreators($core.int value) => $_setSignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasMinCreators() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearMinCreators() => $_clearField(11);
 }
 
 class GetCreatorBreakdownRequest extends $pb.GeneratedMessage {

@@ -4,7 +4,7 @@ syntax = "proto3";
 // Articles, and Posts/Media over rolling Weekly and Monthly windows.
 // Owner module: backend/internal/rankings.
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
-// rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}_{boardKey}.
+// rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}, rankingsMeta/{rollup,rollupLock}.
 //
 // Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. When the caller
 // has not opted in, GetLeaderboard returns suggested_city_id / suggested_city_name pre-filled from LocationService
@@ -88,7 +88,8 @@ message ActivePlanPreview {
 }
 
 message LeaderboardEntry {
-  // 1..10.
+  // 1..10, competition ranking: creators tied on points share a rank (1, 2, 2, 4), so a board can hold more than 10
+  // entries when several tie for 10th (at most 15).
   int32 rank = 1;
   // Previous snapshot rank (0 when newly entered or unchanged baseline).
   int32 previous_rank = 2;
@@ -137,6 +138,12 @@ message GetLeaderboardResponse {
   repeated LeaderboardEntry entries = 6;
   ViewerRank viewer_rank = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // When the boards are next recomputed (daily, shortly after 02:30 IST). Clients may cache the board until then.
+  google.protobuf.Timestamp next_refresh_at = 9;
+  // How many opted-in creators of the region have points on this board, and how many it needs before it is
+  // shown. entries is empty while scored_creators < min_creators.
+  int32 scored_creators = 10;
+  int32 min_creators = 11;
 }
 
 message GetCreatorBreakdownRequest {

@@ -94,6 +94,10 @@ type LeaderboardView struct {
 	Entries     []HydratedEntry
 	Viewer      ViewerRankView
 	UpdatedAt   time.Time
+	// NextRefreshAt is when the next daily rollup is expected (NextRollupAt).
+	NextRefreshAt  time.Time
+	ScoredCreators int32
+	MinCreators    int32
 }
 
 // HydratedEntry combines a SnapshotEntry with live identity profile metadata.
@@ -232,13 +236,19 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		viewer.RegionLabel = prof.RegionLabelFor(scope)
 
 		viewerBoardKey := BoardKey(scope, viewer.GeoCode, window, category)
-		if ur, err := s.repo.GetUserRank(ctx, callerUID, viewerBoardKey); err == nil && ur != nil {
+		ranks, rolledUp, err := s.repo.GetUserRanks(ctx, callerUID)
+		if ur, ok := ranks[viewerBoardKey]; err == nil && ok {
 			viewer.Rank = ur.Rank
 			viewer.TotalPoints = ur.TotalPoints
 			viewer.PointsToTop10 = ur.PointsToTop
 			viewer.Breakdown = ur.Breakdown
+		} else if err == nil && rolledUp {
+			// Rolled up with no points on this board: zero, and the whole cutoff to go. No window reads.
+			if snap.CutoffScore > 0 && len(snap.Entries) > 0 {
+				viewer.PointsToTop10 = snap.CutoffScore + 1
+			}
 		} else {
-			// Fallback to direct rolling window sum if user hasn't been rolled up yet.
+			// Not rolled up yet (opted in after the last run): sum the days since the region was set, at most the window.
 			if b, err := s.repo.GetCreatorWindowScore(ctx, callerUID, prof.RegionDays(RollingDays(s.now(), window.Days()))); err == nil {
 				pts := b.CategoryScore(category)
 				viewer.Breakdown = b
@@ -264,6 +274,10 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		Entries:     entries,
 		Viewer:      viewer,
 		UpdatedAt:   updatedAt,
+		// A board's creators withdrawn since the rollup are already filtered from entries; the count is the rollup's.
+		NextRefreshAt:  NextRollupAt(s.now()),
+		ScoredCreators: snap.ScoredCreators,
+		MinCreators:    clampInt32(s.minCreators),
 	}, nil
 }
 
@@ -297,13 +311,23 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
 	}
 
-	days := RollingDays(s.now(), window.Days())
-	if optedIn {
-		days = rp.RegionDays(days)
-	}
-	breakdown, err := s.repo.GetCreatorWindowScore(ctx, creatorUID, days)
+	// The rollup's numbers, so the panel matches the board (one read). Only a creator not rolled up yet falls back
+	// to summing the days since their region was set.
+	var breakdown ScoreBreakdown
+	ranks, rolledUp, err := s.repo.GetUserRanks(ctx, creatorUID)
 	if err != nil {
 		return nil, err
+	}
+	if optedIn && rolledUp {
+		breakdown = ranks[BoardKey(ScopeCountry, rp.CountryCode, window, CategoryAll)].Breakdown
+	} else {
+		days := RollingDays(s.now(), window.Days())
+		if optedIn {
+			days = rp.RegionDays(days)
+		}
+		if breakdown, err = s.repo.GetCreatorWindowScore(ctx, creatorUID, days); err != nil {
+			return nil, err
+		}
 	}
 
 	var activePlan *ActivePlanInfo

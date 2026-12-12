@@ -58,14 +58,17 @@ func (h *Handler) GetLeaderboard(ctx context.Context, req *connect.Request[ranki
 	}
 
 	return connect.NewResponse(&rankingsv1.GetLeaderboardResponse{
-		Scope:       toProtoScope(view.Scope),
-		GeoCode:     view.GeoCode,
-		RegionLabel: view.RegionLabel,
-		Window:      toProtoWindow(view.Window),
-		Category:    toProtoCategory(view.Category),
-		Entries:     entries,
-		ViewerRank:  toProtoViewerRank(view.Viewer),
-		UpdatedAt:   timestamppb.New(view.UpdatedAt),
+		Scope:          toProtoScope(view.Scope),
+		GeoCode:        view.GeoCode,
+		RegionLabel:    view.RegionLabel,
+		Window:         toProtoWindow(view.Window),
+		Category:       toProtoCategory(view.Category),
+		Entries:        entries,
+		ViewerRank:     toProtoViewerRank(view.Viewer),
+		UpdatedAt:      timestamppb.New(view.UpdatedAt),
+		NextRefreshAt:  timestamppb.New(view.NextRefreshAt),
+		ScoredCreators: view.ScoredCreators,
+		MinCreators:    view.MinCreators,
 	}), nil
 }
 

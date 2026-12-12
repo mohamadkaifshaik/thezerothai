@@ -157,6 +157,19 @@ type RateLimitConfig struct {
 	LocationWritePerUserPerMinute int
 	LocationClearPerUserPerMinute int
 
+	// RankingsSignalsPerUserPerMinute is the RecordContentSignal bucket, env RATE_LIMIT_RANKINGS_SIGNALS_PER_MIN, default
+	// 120; RankingsSignalsPerDay is its in-memory daily call cap, env RANKINGS_SIGNALS_PER_DAY, default 1000, limit_name
+	// "rankings_signals_daily". The client sends at most one signal per post per kind per session, so these only bound a
+	// misbehaving client. RankingsRegionWritePerUserPerMinute is the SetRankingRegion bucket, env
+	// RATE_LIMIT_RANKINGS_REGION_PER_MIN, default 6, and RankingsRegionChangesPerDay its daily cap, env
+	// RANKINGS_REGION_CHANGES_PER_DAY, default 10, limit_name "rankings_region_daily" (the 30-day cooldown is the real
+	// control). ClearRankingRegion (a withdrawal) has neither: it keeps the default bucket so nothing delays leaving.
+	// GetLeaderboard keeps the default 60/min. Per instance (x6 with 6 instances).
+	RankingsSignalsPerUserPerMinute     int
+	RankingsSignalsPerDay               int64
+	RankingsRegionWritePerUserPerMinute int
+	RankingsRegionChangesPerDay         int64
+
 	// KeysWritePerUserPerMinute is the bucket shared by RegisterKeyDevice, RemoveKeyDevice and UploadKeyPackages, env
 	// RATE_LIMIT_KEYS_WRITE_PER_MIN, default 20; KeysReadPerUserPerMinute is ListMyKeyDevices and GetKeyDevices, env
 	// RATE_LIMIT_KEYS_READ_PER_MIN, default 60; KeysClaimPerUserPerMinute is ClaimKeyPackages alone, env

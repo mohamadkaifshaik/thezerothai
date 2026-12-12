@@ -296,17 +296,18 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 					if len(snap.Entries) > 0 {
 						published[boardKey] = true
 					}
-					if !publish {
-						continue // no ranks on a board that is not shown
-					}
 					for i, c := range cands {
-						var toTop int64
-						if ranks[i] > TopN && snap.CutoffScore >= c.score {
-							toTop = snap.CutoffScore - c.score + 1
+						// On a board that is not shown a creator gets their points and no rank (rank 0).
+						rank, toTop := int32(0), int64(0)
+						if publish {
+							rank = ranks[i]
+							if rank > TopN && snap.CutoffScore >= c.score {
+								toTop = snap.CutoffScore - c.score + 1
+							}
 						}
 						userRanks = append(userRanks, UserRankDoc{
 							UID: c.uid, BoardKey: boardKey, Scope: scope, GeoCode: geoCode, Window: win, Category: cat,
-							Rank: ranks[i], TotalPoints: c.score, PointsToTop: toTop, Breakdown: c.breakdown,
+							Rank: rank, TotalPoints: c.score, PointsToTop: toTop, Breakdown: c.breakdown,
 							UpdatedAt: now, ExpireAt: now.Add(UserRankTTL),
 						})
 					}
@@ -336,10 +337,14 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		res.BoardsEmptied++
 	}
 
+	// Every opted-in creator gets a rank document, even with no points, so a read never falls back to summing days.
+	for uid := range profByUID {
+		userRanks = append(userRanks, UserRankDoc{UID: uid, UpdatedAt: now, ExpireAt: now.Add(UserRankTTL)})
+	}
 	if err := s.repo.PutUserRanks(ctx, userRanks); err != nil {
 		return res, err
 	}
-	res.UserRanksWritten = len(userRanks)
+	res.UserRanksWritten = len(userRanks) - len(profByUID)
 
 	keys := make([]string, 0, len(published))
 	for k := range published {
@@ -366,6 +371,19 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 
 // rollupSlotOffset: the daily rollup is due once per day, from 02:30 IST (after the IST day has closed).
 const rollupSlotOffset = 2*time.Hour + 30*time.Minute
+
+// rollupTickLag: the hourly tick lands at :37 IST, and the run itself takes seconds.
+const rollupTickLag = 15 * time.Minute
+
+// NextRollupAt is when the boards are next expected to change: the next 02:30 IST, plus the tick's lag.
+func NextRollupAt(now time.Time) time.Time {
+	ist := now.In(istLocation)
+	slot := time.Date(ist.Year(), ist.Month(), ist.Day(), 2, 30, 0, 0, istLocation)
+	if !slot.Add(rollupTickLag).After(ist) {
+		slot = slot.AddDate(0, 0, 1)
+	}
+	return slot.Add(rollupTickLag).UTC()
+}
 
 func rollupSlotDay(t time.Time) string {
 	return t.In(istLocation).Add(-rollupSlotOffset).Format("20060102")

@@ -345,7 +345,9 @@ type Repo interface {
 	GetRollupMeta(ctx context.Context) (*RollupMeta, error)
 	PutRollupMeta(ctx context.Context, m RollupMeta) error
 
-	GetUserRank(ctx context.Context, uid, boardKey string) (*UserRankDoc, error)
+	// GetUserRanks reads every board rank of uid (one document). rolledUp is false when no rollup has written uid's
+	// document yet (a creator who opted in after the last run).
+	GetUserRanks(ctx context.Context, uid string) (ranks map[string]UserRankDoc, rolledUp bool, err error)
 	PutUserRanks(ctx context.Context, docs []UserRankDoc) error
 }
 

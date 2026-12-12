@@ -81,6 +81,9 @@ type memRepo struct {
 	profileBatchReads int
 	leases            map[string]leaseDoc
 	meta              *RollupMeta
+	rolledUp          map[string]bool
+	userRankReads     int
+	dailyReads        int
 }
 
 func newMemRepo() *memRepo {
@@ -95,6 +98,7 @@ func newMemRepo() *memRepo {
 		snapshots: map[string]BoardSnapshot{},
 		userRanks: map[string]UserRankDoc{},
 		leases:    map[string]leaseDoc{},
+		rolledUp:  map[string]bool{},
 	}
 }
 
@@ -148,6 +152,7 @@ func (m *memRepo) SetProfile(_ context.Context, uid, idemKey, reqHash string, ne
 }
 
 func (m *memRepo) DeleteUserRanks(_ context.Context, uid string) error {
+	delete(m.rolledUp, uid)
 	for k, d := range m.userRanks {
 		if d.UID == uid {
 			delete(m.userRanks, k)
@@ -247,6 +252,7 @@ func (m *memRepo) RevokeContentEvents(_ context.Context, postID string) (int, er
 }
 
 func (m *memRepo) GetCreatorWindowScore(_ context.Context, uid string, days []string) (ScoreBreakdown, error) {
+	m.dailyReads += len(days)
 	var total ScoreBreakdown
 	for _, d := range days {
 		if ds, ok := m.daily[fmt.Sprintf("%s_%s", uid, d)]; ok {
@@ -313,12 +319,15 @@ func (m *memRepo) PutRollupMeta(_ context.Context, meta RollupMeta) error {
 	return nil
 }
 
-func (m *memRepo) GetUserRank(_ context.Context, uid, boardKey string) (*UserRankDoc, error) {
-	doc, ok := m.userRanks[fmt.Sprintf("%s_%s", uid, boardKey)]
-	if !ok {
-		return nil, nil
+func (m *memRepo) GetUserRanks(_ context.Context, uid string) (map[string]UserRankDoc, bool, error) {
+	m.userRankReads++
+	out := map[string]UserRankDoc{}
+	for _, d := range m.userRanks {
+		if d.UID == uid {
+			out[d.BoardKey] = d
+		}
 	}
-	return &doc, nil
+	return out, m.rolledUp[uid] || len(out) > 0, nil
 }
 
 func (m *memRepo) PutUserRanks(_ context.Context, docs []UserRankDoc) error {
@@ -326,6 +335,7 @@ func (m *memRepo) PutUserRanks(_ context.Context, docs []UserRankDoc) error {
 	written := map[string]bool{}
 	for _, d := range docs {
 		written[d.UID] = true
+		m.rolledUp[d.UID] = true
 	}
 	for k, d := range m.userRanks {
 		if written[d.UID] {
@@ -333,6 +343,9 @@ func (m *memRepo) PutUserRanks(_ context.Context, docs []UserRankDoc) error {
 		}
 	}
 	for _, d := range docs {
+		if d.BoardKey == "" {
+			continue
+		}
 		m.userRanks[fmt.Sprintf("%s_%s", d.UID, d.BoardKey)] = d
 	}
 	return nil

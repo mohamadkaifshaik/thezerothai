@@ -191,10 +191,10 @@ func TestFirestoreRepo_ClearProfileTombstoneAndUserRanks(t *testing.T) {
 	}
 	for _, w := range []Window{WindowWeek, WindowMonth} {
 		key := BoardKey(ScopeDistrict, "in.hyd", w, CategoryAll)
-		if d, err := repo.GetUserRank(ctx, uid, key); err != nil || d != nil {
+		if d, err := getRank(ctx, repo, uid, key); err != nil || d != nil {
 			t.Fatalf("withdrawn user's rank %s = %+v, %v", key, d, err)
 		}
-		if d, err := repo.GetUserRank(ctx, other, key); err != nil || d == nil {
+		if d, err := getRank(ctx, repo, other, key); err != nil || d == nil {
 			t.Fatalf("other user's rank %s gone: %v", key, err)
 		}
 	}
@@ -332,13 +332,25 @@ func TestFirestoreRepo_RollupStorage(t *testing.T) {
 	if err != nil || len(docs) != 1 || docs[0].Ref.ID != uid {
 		t.Fatalf("rank documents = %d, %v; want one with the uid as id", len(docs), err)
 	}
-	if r, err := repo.GetUserRank(ctx, uid, k2); err != nil || r == nil || r.Rank != 5 || r.UID != uid || r.BoardKey != k2 {
+	if r, err := getRank(ctx, repo, uid, k2); err != nil || r == nil || r.Rank != 5 || r.UID != uid || r.BoardKey != k2 {
 		t.Fatalf("GetUserRank = %+v, %v", r, err)
 	}
 	if err := repo.PutUserRanks(ctx, []UserRankDoc{{UID: uid, BoardKey: k1, Rank: 1, UpdatedAt: now}}); err != nil {
 		t.Fatal(err)
 	}
-	if r, _ := repo.GetUserRank(ctx, uid, k2); r != nil {
+	if r, _ := getRank(ctx, repo, uid, k2); r != nil {
 		t.Fatalf("board the creator left still ranked: %+v", r)
 	}
+}
+
+func getRank(ctx context.Context, repo *FirestoreRepo, uid, key string) (*UserRankDoc, error) {
+	ranks, _, err := repo.GetUserRanks(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	r, ok := ranks[key]
+	if !ok {
+		return nil, nil
+	}
+	return &r, nil
 }
