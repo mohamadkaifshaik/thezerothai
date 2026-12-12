@@ -76,6 +76,25 @@ func RenderPlanCard(p *PlanPreview) ([]byte, error) {
 	return encodePNG(img)
 }
 
+// RenderCommunityCard renders a 1200x630 PNG card for a public community header.
+func RenderCommunityCard(c *CommunityPreview) ([]byte, error) {
+	img := newCardCanvas("COMMUNITY")
+	members := formatCompactCount(c.MemberCount) + " MEMBERS"
+	if c.MemberCount == 1 {
+		members = "1 MEMBER"
+	}
+	drawPill(img, 76, 152, members, 2, colTealDim, colTeal)
+	if c.Archived {
+		drawPill(img, 76+pillWidth(members, 2)+16, 152, "ARCHIVED", 2, colPillBg, colAmber)
+	}
+	y := drawWrappedText(img, 76, 224, 1048, c.Name, 5, colWhite, 2)
+	if c.Description != "" {
+		drawWrappedText(img, 76, y+22, 1048, c.Description, 3, colMuted, 3)
+	}
+	drawFooter(img, "Join the conversation  ·  Open on Dzeroth")
+	return encodePNG(img)
+}
+
 // RenderPostCard renders a 1200x630 PNG quote-card for a text, poll, or fallback post preview.
 func RenderPostCard(p *PostPreview) ([]byte, error) {
 	badge := "POST"

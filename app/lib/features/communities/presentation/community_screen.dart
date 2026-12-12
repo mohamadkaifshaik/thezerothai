@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'widgets/community_side_boxes.dart';
 import '../../../core/widgets/shell/shell_side_column.dart';
 
@@ -9,7 +11,10 @@ import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../../core/share/share_links.dart';
 import '../../../shared/widgets/post/menus/post_moderation_control.dart';
+import '../../../shared/widgets/post/menus/post_share_menu.dart'
+    show showPostShareMenu, targetRectOf;
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -274,6 +279,28 @@ class _CommunityScreenState extends State<CommunityScreen> {
         community.status != CommunityStatus.COMMUNITY_STATUS_ARCHIVED;
   }
 
+  /// The options button, so the wide share menu and the iPad / macOS
+  /// share popover anchor on it.
+  final _menuKey = GlobalKey();
+
+  /// "Share Community": Copy link and, where the device has one, the native
+  /// share sheet, for the link `<origin>/communities/<id>` and nothing else.
+  /// Offered only where the app has a share origin ([ShareLinksScope]).
+  void _share() {
+    final links = ShareLinksScope.maybeOf(context);
+    if (links == null) return;
+    final anchorContext = _menuKey.currentContext ?? context;
+    unawaited(
+      showPostShareMenu(
+        context,
+        url: links.communityUrl(widget.communityId),
+        nativeShare: links.nativeShare,
+        anchor: targetRectOf(anchorContext),
+        title: 'Share Community',
+      ),
+    );
+  }
+
   Future<void> _togglePin() async {
     final error = await _detail.togglePin();
     if (error != null && mounted) _say(communitiesErrorMessage(error));
@@ -393,13 +420,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         CommunityHeader.joinStateOf(state) ==
                         CommunityJoinState.banned;
                     final pinInMenu = !wide && community != null && !banned;
+                    final shareInMenu =
+                        community != null &&
+                        ShareLinksScope.maybeOf(context) != null;
                     final menu =
                         showReport ||
+                            shareInMenu ||
                             canEdit ||
                             logInMenu ||
                             composeInMenu ||
                             pinInMenu
                         ? PopupMenuButton<VoidCallback>(
+                            key: _menuKey,
                             tooltip: 'Community options',
                             icon: wide
                                 ? const Icon(Icons.more_horiz)
@@ -413,6 +445,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   child: const AppMenuItemRow(
                                     icon: Icons.edit_outlined,
                                     label: 'Post',
+                                  ),
+                                ),
+                              if (shareInMenu)
+                                PopupMenuItem(
+                                  value: _share,
+                                  child: const AppMenuItemRow(
+                                    icon: Icons.ios_share,
+                                    label: 'Share Community',
                                   ),
                                 ),
                               if (canEdit)

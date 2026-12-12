@@ -224,3 +224,53 @@ func TestRegistry_GloballyOff(t *testing.T) {
 		t.Error("a nil *Registry has every flag off")
 	}
 }
+
+func TestRegistry_GloballyOn(t *testing.T) {
+	allow := map[string]struct{}{"uid-a": {}}
+	tests := []struct {
+		name string
+		spec Spec
+		look string
+		want bool
+	}{
+		{"unknown name", Spec{Name: "other", Mode: On}, "x", false},
+		{"off", Spec{Name: "x", Mode: Off}, "x", false},
+		{"invalid mode", Spec{Name: "x", Mode: Mode("maybe")}, "x", false},
+		{"allowlist", Spec{Name: "x", Mode: Allowlist, Allowlist: allow}, "x", false},
+		{"percent 99", Spec{Name: "x", Mode: Percent, Percent: 99}, "x", false},
+		{"percent 100", Spec{Name: "x", Mode: Percent, Percent: 100}, "x", true},
+		{"on", Spec{Name: "x", Mode: On}, "x", true},
+		{"retired", NewRetired("x"), "x", true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r := NewRegistry(tc.spec)
+			got := r.GloballyOn(tc.look)
+			if got != tc.want {
+				t.Fatalf("GloballyOn = %v, want %v", got, tc.want)
+			}
+			if got { // never true where some caller lacks the feature
+				for _, uid := range []string{"uid-a", "uid-b", "uid-c", "", "uid-0", "uid-1"} {
+					if !r.Enabled(uid, tc.look) {
+						t.Errorf("GloballyOn is true but Enabled(%q) is false", uid)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestRegistry_GloballyOnFollowsRequiredFlags(t *testing.T) {
+	r := NewRegistry(Spec{Name: "child", Mode: On}, Spec{Name: "parent", Mode: Allowlist}).Require("child", "parent")
+	if r.GloballyOn("child") {
+		t.Fatal("GloballyOn(child) = true while its parent is an allowlist")
+	}
+	r = NewRegistry(Spec{Name: "child", Mode: On}, Spec{Name: "parent", Mode: On}).Require("child", "parent")
+	if !r.GloballyOn("child") {
+		t.Fatal("GloballyOn(child) = false while it and its parent are on")
+	}
+	var nilReg *Registry
+	if nilReg.GloballyOn("child") {
+		t.Fatal("a nil registry is globally on")
+	}
+}

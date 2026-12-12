@@ -299,6 +299,33 @@ func buildCreatorRankMeta(origin string, cr *CreatorRankPreview) PageMeta {
 	}
 }
 
+func buildCommunityMeta(origin string, c *CommunityPreview) PageMeta {
+	canonicalPath := "/communities/" + url.PathEscape(c.CommunityID)
+	members := formatCompactCount(c.MemberCount) + " members"
+	if c.MemberCount == 1 {
+		members = "1 member"
+	}
+	parts := []string{"Community", members}
+	if c.Archived {
+		parts = append(parts, "Archived")
+	}
+	if body := singleLine(c.Description); body != "" {
+		parts = append(parts, truncateRunes(body, 170))
+	}
+	return PageMeta{
+		Title:         truncateRunes(c.Name, 64) + " · Dzeroth Community",
+		Description:   truncateRunes(strings.Join(parts, " · "), 240),
+		CanonicalURL:  origin + canonicalPath,
+		OpenAppPath:   "/welcome?next=" + url.QueryEscape(canonicalPath),
+		OGType:        "website",
+		OGImageURL:    origin + "/og/community/" + url.PathEscape(c.CommunityID) + ".png",
+		OGImageAlt:    "Dzeroth Community: " + c.Name,
+		OGImageWidth:  ogImageWidth,
+		OGImageHeight: ogImageHeight,
+		TwitterCard:   "summary_large_image",
+	}
+}
+
 func buildNotFoundMeta(origin string) PageMeta {
 	return PageMeta{
 		Title:         "Dzeroth — Your plans deserve company.",

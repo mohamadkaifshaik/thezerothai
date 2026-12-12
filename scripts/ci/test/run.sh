@@ -442,5 +442,32 @@ expect pack-spec-bare 2 pack 1 </dev/null
 expect pack-spec-index-too-big 2 pack 3/3 </dev/null
 expect pack-spec-nan 2 pack a/b </dev/null
 
+# fill-app-link-ids.sh: placeholders in, real identities out; malformed values and a missing dir fail.
+al=$tmp/applinks
+new_web() { rm -rf "$al" && mkdir -p "$al/.well-known" && cp "$ci/../../app/web/.well-known/assetlinks.json" "$ci/../../app/web/.well-known/apple-app-site-association" "$al/.well-known/"; }
+fp1=$(printf 'AB:%.0s' $(seq 31))CD
+fp2=$(printf '0f:%.0s' $(seq 31))a1
+new_web
+expect applinks-unset-warns 0 env -u APP_LINK_ANDROID_SHA256 -u APP_LINK_APPLE_TEAM_ID bash "$ci/fill-app-link-ids.sh" "$al"
+if grep -q '::warning::' "$tmp/out" && grep -q REPLACE_WITH_APPLE_TEAM_ID "$al/.well-known/apple-app-site-association"; then pass=$((pass + 1)); else echo "FAIL applinks-unset-keeps-placeholders"; failed=$((failed + 1)); fi
+new_web
+expect applinks-required-fails 1 env -u APP_LINK_ANDROID_SHA256 -u APP_LINK_APPLE_TEAM_ID APP_LINK_IDS_REQUIRED=true bash "$ci/fill-app-link-ids.sh" "$al"
+new_web
+expect applinks-fill 0 env APP_LINK_ANDROID_SHA256="$fp1, $fp2" APP_LINK_APPLE_TEAM_ID=AB12CD34EF APP_LINK_IDS_REQUIRED=true bash "$ci/fill-app-link-ids.sh" "$al"
+if python3 -c '
+import json, sys
+a = json.load(open(sys.argv[1] + "/.well-known/assetlinks.json"))
+s = json.load(open(sys.argv[1] + "/.well-known/apple-app-site-association"))
+fps = a[0]["target"]["sha256_cert_fingerprints"]
+assert fps == [sys.argv[2], sys.argv[3].upper()], fps
+assert s["applinks"]["details"][0]["appIDs"] == ["AB12CD34EF.com.dzeroth.dzeroth"], s
+assert any(c["/"] == "/communities/*" for c in s["applinks"]["details"][0]["components"])
+' "$al" "$fp1" "$fp2"; then pass=$((pass + 1)); else echo "FAIL applinks-fill-json"; failed=$((failed + 1)); fi
+new_web
+expect_err applinks-bad-fingerprint 'not a SHA-256 fingerprint' env APP_LINK_ANDROID_SHA256=AB:CD bash "$ci/fill-app-link-ids.sh" "$al"
+new_web
+expect_err applinks-bad-team 'not a 10-character Apple Team ID' env APP_LINK_APPLE_TEAM_ID='AB12"; x' bash "$ci/fill-app-link-ids.sh" "$al"
+expect_err applinks-no-dir 'missing' bash "$ci/fill-app-link-ids.sh" "$tmp/nowhere"
+
 echo "scripts/ci fixture tests: $pass passed, $failed failed"
 [ "$failed" = 0 ]

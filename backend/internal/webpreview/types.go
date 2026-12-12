@@ -264,6 +264,21 @@ func (c CreatorRankPreview) BestScopeRank() *ScopeRankPreview {
 	return c.CountryRank
 }
 
+// CommunityPreview is the public header of one ACTIVE or ARCHIVED community: no owner, moderator or member identity.
+type CommunityPreview struct {
+	CommunityID string
+	Name        string
+	Description string
+	MemberCount int64
+	Archived    bool
+}
+
+// CommunityReader fetches sanitized public community headers. It answers ErrNotFound for a missing or SUSPENDED
+// community and whenever Communities is not on for everyone (the same bytes for every cause).
+type CommunityReader interface {
+	GetPublicCommunity(ctx context.Context, communityID string) (*CommunityPreview, error)
+}
+
 // PlanReader fetches sanitized public plans.
 type PlanReader interface {
 	GetPublicPlan(ctx context.Context, beaconID string) (*PlanPreview, error)
