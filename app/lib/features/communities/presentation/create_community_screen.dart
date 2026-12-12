@@ -15,12 +15,20 @@ import '../../../shared/widgets/primitives/inputs/app_form_header.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
+import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
+import '../../media/data/image/image_picker_service.dart';
+import '../../media/data/upload/media_repository.dart';
+import '../../media/data/upload/media_uploader.dart';
+import '../../media/domain/image_processor.dart';
+import '../../media/domain/media_feature_flag.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/communities_repository.dart';
 import '../domain/communities_feature_flag.dart';
 import '../domain/community_search.dart';
 import '../domain/community_text_rules.dart';
 import 'widgets/communities_phone.dart';
 import 'bloc/create_community_cubit.dart';
+import 'widgets/community_avatar_editor.dart';
 import 'widgets/community_preview.dart';
 
 /// `/communities/new`: name, description and a rules editor (up to
@@ -70,11 +78,32 @@ class _RuleFields {
 }
 
 class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
-  late final CreateCommunityCubit _cubit = CreateCommunityCubit(
-    repository: context.read<CommunitiesRepository>(),
-    existing: widget.existing,
-    existingRules: widget.existingRules,
-  );
+  late final CreateCommunityCubit _cubit = _buildCubit();
+
+  /// The avatar control needs FEATURE_MEDIA and the media pieces; editing only
+  /// (a new community gets its avatar from Edit).
+  CreateCommunityCubit _buildCubit() {
+    final media =
+        widget.existing != null &&
+        (_tryRead<OnboardingBloc>(context)?.state.enabledFeatures
+                .contains(kFeatureMedia) ??
+            false);
+    final mediaRepository = media ? _tryRead<MediaRepository>(context) : null;
+    return CreateCommunityCubit(
+      repository: context.read<CommunitiesRepository>(),
+      existing: widget.existing,
+      existingRules: widget.existingRules,
+      picker: media ? _tryRead<ImagePickerService>(context) : null,
+      processor: media ? _tryRead<ImageProcessor>(context) : null,
+      uploader: mediaRepository == null
+          ? null
+          : MediaUploader(
+              repository: mediaRepository,
+              onUnexpectedError: _tryRead<UnexpectedErrorReporter>(context),
+            ),
+    );
+  }
+
   bool get _editing => widget.existing != null;
   late final _name = TextEditingController(text: widget.existing?.name ?? '');
   late final _description = TextEditingController(
@@ -243,7 +272,8 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
   bool get _differsFromExisting {
     final before = widget.existing!;
     final old = widget.existingRules;
-    if (_name.text.trim() != before.name ||
+    if (_cubit.state.avatarChanged ||
+        _name.text.trim() != before.name ||
         _description.text.trim() != before.description ||
         _category != before.category ||
         _rules.length != old.length) {
@@ -318,7 +348,9 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                         ? 'Saving community'
                         : 'Creating community',
                     onCancel: _cancel,
-                    onAction: _canCreate && !busy ? _create : null,
+                    onAction: _canCreate && !busy && !state.preparingAvatar
+                        ? _create
+                        : null,
                     secondaryLabel: wide && !beside ? _previewTitle : null,
                     onSecondary: wide && !beside ? _openPreview : null,
                   ),
@@ -334,6 +366,15 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_cubit.canChangeAvatar) ...[
+                            CommunityAvatarEditor(
+                              url: widget.existing!.avatarUrl,
+                              state: state,
+                              onPick: () => _cubit.pickAvatar(),
+                              onRemove: _cubit.removeAvatar,
+                            ),
+                            const SizedBox(height: AppSpacing.smd),
+                          ],
                           _counted(
                             _name,
                             kCommunityNameMaxLength,
@@ -628,5 +669,15 @@ class _RuleEditor extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// [context]'s [T], or null where none is provided (a test, or media not
+/// wired).
+T? _tryRead<T>(BuildContext context) {
+  try {
+    return context.read<T>();
+  } on ProviderNotFoundException {
+    return null;
   }
 }

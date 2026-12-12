@@ -5,10 +5,10 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
-import '../../../../shared/widgets/primitives/display/app_tile_icon.dart';
 import '../../../lists/presentation/widgets/list_row.dart'
     show listMemberCountLabel;
 import '../../domain/community_role.dart';
+import 'community_avatar.dart';
 
 /// "1 member" / "N members" for a community (`member_count` is an Int64).
 String communityMemberCountLabel(pb.Community community) =>
@@ -102,7 +102,10 @@ class CommunityRow extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      const AppTileIcon(icon: Icons.groups_outlined),
+                      CommunityAvatar(
+                        url: community.avatarThumbUrl,
+                        maxDecodePx: 96,
+                      ),
                       const SizedBox(width: AppSpacing.smd),
                       Expanded(
                         child: Column(
@@ -206,7 +209,11 @@ class CommunityRow extends StatelessWidget {
             ),
             child: Row(
               children: [
-                AppTileIcon(icon: Icons.groups_outlined, size: tileSize),
+                CommunityAvatar(
+                  url: community.avatarThumbUrl,
+                  size: tileSize,
+                  maxDecodePx: 96,
+                ),
                 const SizedBox(width: AppSpacing.smd),
                 Expanded(
                   child: Column(

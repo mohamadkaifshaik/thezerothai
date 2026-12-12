@@ -34,6 +34,8 @@ String communitiesErrorMessage(AppException error) {
       'Dzeroth is in a limited mode right now. Please try again shortly.',
     NetworkException() => 'No connection. Check your network and try again.',
     NotFoundException() => 'This community is unavailable.',
+    MediaNotReadyException() =>
+      "That photo can't be used any more. Choose it again.",
     ValidationException() =>
       'Check the name, description and rules, then try again.',
     EmailNotVerifiedException() =>

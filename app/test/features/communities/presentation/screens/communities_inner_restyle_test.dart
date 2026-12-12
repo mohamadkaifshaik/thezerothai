@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../support/fakes/failing_image_cache.dart';
 import '../../../../support/rigs/communities_tablet_rig.dart';
 
 /// R10b: the four inner screens match the mobile designs
@@ -80,6 +81,32 @@ void main() {
               .first,
         );
         expect(material.color, AppPalette.navy);
+      });
+    }
+
+    for (final w in <double>[360, 1024]) {
+      testWidgets('$w: an avatar sits before the name in the hero; none '
+          'without one', (tester) async {
+        useFailingImageCache();
+        final rig = CommunitiesTabletRig();
+        await rig.pump(tester, location: _community, width: w);
+        expect(
+          find.byKey(const ValueKey('community-hero-avatar')),
+          findsNothing,
+        );
+
+        final withAvatar = CommunitiesTabletRig()
+          ..server.avatarUrl = 'https://cdn.test/m/77.webp';
+        await withAvatar.pump(tester, location: _community, width: w);
+        final avatar = find.byKey(const ValueKey('community-hero-avatar'));
+        expect(avatar, findsOneWidget);
+        final hero = tester.getRect(find.byKey(_heroKey));
+        final box = tester.getRect(avatar);
+        final name = tester.getRect(_inPage(find.text('Chess club')));
+        expect(hero.contains(box.center), isTrue);
+        expect(box.size, Size.square(w < 600 ? 48 : 72));
+        expect(box.right, lessThanOrEqualTo(name.left));
+        expect(tester.takeException(), isNull);
       });
     }
 
