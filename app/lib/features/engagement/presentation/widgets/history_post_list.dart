@@ -45,6 +45,12 @@ import 'saved_phone.dart';
 ///   keeps its identity across a refresh and an unlike.
 /// - [endNote] replaces the plain space under the last row once there is no
 ///   next page.
+/// - [onShowMore], when set, pauses automatic paging: neither a scroll nor a
+///   short screen calls [onLoadMore], and the footer offers a "Show more
+///   results" button that calls [onShowMore] instead.
+/// The footer button of a list whose automatic paging is paused.
+const kShowMoreResultsLabel = 'Show more results';
+
 class HistoryPostList extends StatefulWidget {
   const HistoryPostList({
     super.key,
@@ -72,6 +78,7 @@ class HistoryPostList extends StatefulWidget {
     this.openedAt = const {},
     this.onRemoveOpened,
     this.resultRow,
+    this.onShowMore,
   });
 
   /// The rows to draw, newest first.
@@ -131,6 +138,10 @@ class HistoryPostList extends StatefulWidget {
 
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
+
+  /// Set while automatic paging is paused (more pages exist but the last ones
+  /// added nothing): the footer's button; null: paging is automatic.
+  final VoidCallback? onShowMore;
 
   /// The error view's Retry (the first page again).
   final VoidCallback onReload;
@@ -251,6 +262,8 @@ class _HistoryPostListState extends State<HistoryPostList> {
   /// do not fill the screen.
   void _maybeLoadMore() {
     if (!mounted || !_controller.hasClients) return;
+    // Paused: only the footer's button asks for more.
+    if (widget.onShowMore != null) return;
     final position = _controller.position;
     final max = position.maxScrollExtent;
     if (max <= 0 || position.pixels >= kPrefetchFraction * max) {
@@ -442,6 +455,18 @@ class _HistoryPostListState extends State<HistoryPostList> {
     if (notice != null && widget.noticeFromPaging) {
       // With no row the banner already sits on top (see build): not twice.
       return pending ? const SizedBox.shrink() : _notice(notice);
+    }
+    final showMore = widget.onShowMore;
+    if (showMore != null && widget.hasMore && !widget.loadingMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        child: Center(
+          child: TextButton(
+            onPressed: showMore,
+            child: const Text(kShowMoreResultsLabel),
+          ),
+        ),
+      );
     }
     if (widget.loadingMore || pending) {
       return const Padding(
