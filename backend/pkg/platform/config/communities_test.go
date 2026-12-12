@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 )
@@ -30,6 +31,9 @@ func TestLoad_CommunitiesDefaults(t *testing.T) {
 	if len(c.Creators) != 0 {
 		t.Errorf("Creators = %d, want none by default", len(c.Creators))
 	}
+	if c.Creation != CommunityCreationAllowlist || c.CreateMinAccountAge != 7*24*time.Hour {
+		t.Errorf("creation = %q, min age %v, want allowlist, 168h", c.Creation, c.CreateMinAccountAge)
+	}
 	if cfg.FeatureCommunities.Name != "communities" || cfg.FeatureCommunities.Mode != flags.Off {
 		t.Errorf("FeatureCommunities = %+v, want name communities, mode off", cfg.FeatureCommunities)
 	}
@@ -47,6 +51,7 @@ func TestLoad_CommunitiesOverridesAndValidation(t *testing.T) {
 			"COMMUNITY_RECENT_REMOVALS_MAX": "21", "COMMUNITY_MODLOG_MAX": "22",
 			"CACHE_COMMUNITIES_ENTRIES": "10", "CACHE_COMMUNITY_FEED_ENTRIES": "11", "CACHE_COMMUNITY_MEMBERS_ENTRIES": "12",
 			"FEATURE_COMMUNITIES": "allowlist", "FEATURE_COMMUNITIES_ALLOWLIST": "uid-a,uid-b", "COMMUNITY_CREATORS": " uid-a , uid-b,uid-a",
+			"COMMUNITY_CREATION": "open", "COMMUNITY_CREATE_MIN_ACCOUNT_AGE": "48h",
 		} {
 			t.Setenv(k, v)
 		}
@@ -62,6 +67,9 @@ func TestLoad_CommunitiesOverridesAndValidation(t *testing.T) {
 		if c.MaxOwned != 3 || c.MaxJoined != 12 || c.MaxModerators != 4 || c.MaxRules != 5 || c.RecentRemovalsMax != 21 || c.ModlogMax != 22 ||
 			c.CacheEntries != 10 || c.FeedCacheEntries != 11 || c.MembersCacheEntries != 12 {
 			t.Errorf("communities override = %+v", c)
+		}
+		if c.Creation != CommunityCreationOpen || c.CreateMinAccountAge != 48*time.Hour {
+			t.Errorf("creation = %q, min age %v, want open, 48h", c.Creation, c.CreateMinAccountAge)
 		}
 		if len(c.Creators) != 2 || c.Creators[0] != "uid-a" || c.Creators[1] != "uid-b" {
 			t.Errorf("Creators = %v, want [uid-a uid-b] (trimmed, duplicate dropped)", c.Creators)
@@ -92,7 +100,11 @@ func TestLoad_CommunitiesOverridesAndValidation(t *testing.T) {
 			})
 		}
 	}
-	for _, tt := range []struct{ key, val string }{{"FEATURE_COMMUNITIES", "bogus"}, {"FEATURE_COMMUNITIES_PERCENT", "101"}} {
+	for _, tt := range []struct{ key, val string }{
+		{"FEATURE_COMMUNITIES", "bogus"}, {"FEATURE_COMMUNITIES_PERCENT", "101"},
+		{"COMMUNITY_CREATION", "everyone"}, {"COMMUNITY_CREATION", "Open"},
+		{"COMMUNITY_CREATE_MIN_ACCOUNT_AGE", "0s"}, {"COMMUNITY_CREATE_MIN_ACCOUNT_AGE", "-1h"}, {"COMMUNITY_CREATE_MIN_ACCOUNT_AGE", "week"},
+	} {
 		t.Run(tt.key+"="+tt.val, func(t *testing.T) {
 			clearEnv(t)
 			t.Setenv(tt.key, tt.val)

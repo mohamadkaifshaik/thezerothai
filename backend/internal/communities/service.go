@@ -54,6 +54,17 @@ type Limits struct {
 	CacheEntries, MembersCacheEntries int
 }
 
+// Creation is the CreateCommunity policy. With Open false only Creators may create (FORBIDDEN not_creator, before any read). With
+// Open true anyone may, past the guards of openGate: not a protected account, an account at least MinAccountAge old, and one create
+// per CreateGap (exact, in the create transaction). Creators skip the age and gap guards, not the protected one.
+type Creation struct {
+	Open          bool
+	MinAccountAge time.Duration
+}
+
+// CreateGap is the open-creation spacing: one CreateCommunity per account per 24 h.
+const CreateGap = 24 * time.Hour
+
 // Deps is everything New needs.
 type Deps struct {
 	Repo Repo
@@ -63,8 +74,11 @@ type Deps struct {
 	// Graph is the caller's social context (cache-first, 60 s): the relationship to each role holder.
 	Graph graph.Reader
 	IDs   IDSource
-	// Creators are the uids that may call CreateCommunity (COMMUNITY_CREATORS, at most 10).
+	// Creators are the uids that may call CreateCommunity in allowlist mode (COMMUNITY_CREATORS, at most 10). In open mode they
+	// skip the account-age and 24 h guards.
 	Creators []string
+	// Creation is COMMUNITY_CREATION; the zero value is allowlist.
+	Creation Creation
 	// Listing is the directory seam; nil = the Stage 0 shared Firestore entry (5 min).
 	Listing Directory
 	// Moderation is the storage of the moderation calls; nil = Repo when it implements ModerationRepo (FirestoreRepo does).
@@ -285,6 +299,10 @@ func mapErr(ctx context.Context, op, uid, cid string, err error) error {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", LimitOwned)
 		return LimitReached(LimitOwned)
+	case errors.Is(err, errProfileUnavailable):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:profile_unavailable")
+		return apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "temporarily busy, please retry").
+			WithRetryAfter(time.Second)
 	case errors.Is(err, ErrJoinedLimit):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", LimitJoined)
@@ -311,12 +329,12 @@ func mapErr(ctx context.Context, op, uid, cid string, err error) error {
 	return logger.RedactErr(fmt.Errorf("communities: %s: %w", op, err), uid, cid)
 }
 
-// CreateCommunity implements Service. The creators check is first: a caller outside COMMUNITY_CREATORS gets
-// FORBIDDEN not_creator before any read, whatever else is wrong with the request. Then the key and the text rules, then one
-// repository transaction. The new community and the owner's member doc fill the instance caches.
+// CreateCommunity implements Service. In allowlist mode the creators check is first: a caller outside COMMUNITY_CREATORS gets
+// FORBIDDEN not_creator before any read, whatever else is wrong with the request. Then the key and the text rules; in open mode
+// openGate runs next (one cached profile read), then one repository transaction. The new community and the owner's member doc fill the instance caches.
 func (s *service) CreateCommunity(ctx context.Context, uid string, in CreateInput) (View, error) {
 	begin(ctx, "create")
-	if _, ok := s.creators[uid]; !ok {
+	if _, ok := s.creators[uid]; !ok && !s.d.Creation.Open {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:not_creator")
 		return View{}, Forbidden(ReasonNotCreator)
 	}
@@ -338,12 +356,24 @@ func (s *service) CreateCommunity(ctx context.Context, uid string, in CreateInpu
 	if in.Category != "" && !in.Category.Valid() {
 		return View{}, mapErr(ctx, "create", uid, "", errCategory())
 	}
+	var gap time.Duration
+	if s.d.Creation.Open {
+		if gap, err = s.openGate(ctx, uid); err != nil {
+			return View{}, err
+		}
+	}
 	res, err := s.d.Repo.Create(ctx, CreateParams{
 		UID: uid, ID: s.d.IDs.Generate(), IdemKey: idempotency.Key(uid, rpcCreateCommunity, in.Key),
 		RequestHash: createHash(name, description, rules, in.Category), Name: name, Description: description, Rules: rules,
 		Category: in.Category,
-		MaxOwned: s.d.Limits.MaxOwned, MaxJoined: s.d.Limits.MaxJoined,
+		MaxOwned: s.d.Limits.MaxOwned, MaxJoined: s.d.Limits.MaxJoined, MinGap: gap,
 	})
+	if cr := (*CreatedRecentlyError)(nil); errors.As(err, &cr) {
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", LimitCreatedDaily)
+		wait := max(cr.Until.Sub(s.now()), time.Second)
+		return View{}, LimitReached(LimitCreatedDaily).WithRetryAfter(wait.Round(time.Second))
+	}
 	if err != nil {
 		return View{}, mapErr(ctx, "create", uid, "", err)
 	}

@@ -10,7 +10,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 )
 
-// CreateCommunity is gated by FEATURE_COMMUNITIES and needs the caller in COMMUNITY_CREATORS (FORBIDDEN not_creator otherwise).
+// CreateCommunity is gated by FEATURE_COMMUNITIES; in allowlist mode it needs the caller in COMMUNITY_CREATORS (FORBIDDEN not_creator
+// otherwise), in open mode the open-creation guards apply (creation.go).
 func (s *Server) CreateCommunity(ctx context.Context, req *connect.Request[communitiesv1.CreateCommunityRequest]) (*connect.Response[communitiesv1.CreateCommunityResponse], error) {
 	ctx, cancel, uid, err := s.entry(ctx, "CreateCommunity")
 	if err != nil {

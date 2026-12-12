@@ -78,7 +78,8 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 
 	// Communities: all thirteen CommunityService routes are mounted behind FEATURE_COMMUNITIES (FEATURE_DISABLED
 	// feature=communities) so the interceptor chain covers them. CreateCommunity, UpdateCommunity and GetCommunity and JoinCommunity,
-	// LeaveCommunity and ListMyCommunities run the service; replace the other six methods. CreateCommunity also needs the caller in COMMUNITY_CREATORS.
+	// LeaveCommunity and ListMyCommunities run the service; replace the other six methods. CreateCommunity also needs the caller in COMMUNITY_CREATORS,
+	// unless COMMUNITY_CREATION=open (then the open-creation guards apply).
 	// The one shared 60 s handle-prefix cache over identity.SearchHandles (CACHE_SEARCH_PREFIX_ENTRIES): SearchPeople and
 	// SearchCommunityMembers (F36) read through the same entries, so a member search after a people search is a cache hit.
 	handlePrefixes := search.NewPrefixCache(identitySvc.(identity.Directory), cfg.Search.PrefixCacheEntries)
@@ -87,6 +88,9 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 		OnPostRestored: timelineServer.ForgetCommunityFeed,
 		Repo:           communitiesRepo, Directory: identitySvc.(identity.Directory), Graph: graphSvc, IDs: snowflakeNode,
 		Creators: cfg.Communities.Creators, CursorKey: cfg.CursorHMACKey,
+		Creation: communities.Creation{
+			Open: cfg.Communities.Creation == config.CommunityCreationOpen, MinAccountAge: cfg.Communities.CreateMinAccountAge,
+		},
 		// FEATURE_COMMUNITY_MEMBER_SEARCH and the candidate reader of SearchCommunityMembers.
 		Flags: featureFlags, Handles: handlePrefixes, Events: events,
 		Limits: communities.Limits{

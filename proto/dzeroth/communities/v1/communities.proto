@@ -61,8 +61,9 @@ syntax = "proto3";
 //
 // Flag FEATURE_COMMUNITIES (wire name "communities", default off): every RPC here needs it on for the
 // caller, else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "communities", before any lookup. Clients learn it from IdentityService.GetMe enabled_features. Creation (F1) is not a
-// flag: CreateCommunity also needs the caller in the COMMUNITY_CREATORS config (at most 10 uids); clients learn it
-// from ListMyCommunitiesResponse.can_create. SearchCommunityMembers also needs FEATURE_COMMUNITY_MEMBER_SEARCH (wire name
+// flag: with COMMUNITY_CREATION=allowlist (the default) CreateCommunity also needs the caller in the COMMUNITY_CREATORS config
+// (at most 10 uids); with COMMUNITY_CREATION=open anyone may create past the open-creation guards (CreateCommunity). Clients
+// learn it from ListMyCommunitiesResponse.can_create. SearchCommunityMembers also needs FEATURE_COMMUNITY_MEMBER_SEARCH (wire name
 // "community_member_search", default off) on for the caller, checked right after the communities flag: else
 // FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "community_member_search", before any lookup.
 //
@@ -99,17 +100,22 @@ syntax = "proto3";
 //   - "not_owner": anyone but the owner updates the community or appoints or removes a moderator, or a moderator acts
 //     on the owner or on a moderator: a ban, or a hide or restore of a post or reply whose author is the owner or
 //     another moderator now;
-//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS (before any lookup). UpdateCommunity never
-//     answers it: the owner may edit whether or not they are in the list (an owner by hand-over usually is not).
+//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS in allowlist mode (before any lookup).
+//     UpdateCommunity never answers it: the owner may edit whether or not they are in the list (an owner by hand-over
+//     usually is not);
+//   - "account_too_new": CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE
+//     (7 days); metadata["eligible_at"] is when it can (RFC 3339, UTC).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
 //   - "owner": the owner leaves (the owner cannot leave; transfer ownership to a moderator first);
 //   - "moderator": the owner bans a moderator (remove the role first);
 //   - "community_archived": a write to an ARCHIVED community (Status above).
 //   Nothing is written.
-// - FAILED_PRECONDITION + PROTECTED_ACCOUNT: a protected caller posts into a community (CreatePost, F6), before any lookup.
+// - FAILED_PRECONDITION + PROTECTED_ACCOUNT: a protected caller posts into a community (CreatePost, F6), before any lookup,
+//   or creates one in open mode.
 // - FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"]:
 //   - "communities_owned": COMMUNITIES_MAX_OWNED, 2 owned communities per creator, lifetime, exact;
+//   - "communities_created_daily": open mode, one CreateCommunity per account per 24 h, exact; retry_after says when;
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
 //   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community.
 //   Nothing is written.
@@ -132,9 +138,12 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1;communitiesv1";
 
 service CommunityService {
-  // Create a community owned by the caller, who becomes its first member. Needs the caller in COMMUNITY_CREATORS,
-  // checked first (FORBIDDEN "not_creator", before any lookup), then the text rules. No daily cap: the
-  // owned cap is exact and lifetime (there is no delete).
+  // Create a community owned by the caller, who becomes its first member. In allowlist mode (COMMUNITY_CREATION, the
+  // default) it needs the caller in COMMUNITY_CREATORS, checked first (FORBIDDEN "not_creator", before any lookup), then
+  // the text rules. In open mode the text rules come first, then one cached profile read: a protected account =>
+  // PROTECTED_ACCOUNT; an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE => FORBIDDEN "account_too_new" (creators
+  // skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
+  // "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
   // One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
   // communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
   // doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
@@ -187,7 +196,9 @@ service CommunityService {
   // The caller's communities: every community the caller is a JOINED member of (owned and moderated ones included),
   // most recently joined first, read from communityMemberships/{caller} and the community docs (cache-first). ARCHIVED
   // ones are included with status ARCHIVED. SUSPENDED ones are left out, except the caller's own (status SUSPENDED).
-  // Communities the caller is banned from are not listed. can_create: the caller is in COMMUNITY_CREATORS (config, no lookup); the owned cap is CreateCommunity's to answer.
+  // Communities the caller is banned from are not listed. can_create: allowlist mode, the caller is in COMMUNITY_CREATORS (config, no lookup); open
+  // mode, the caller is not protected and is old enough or a creator (one cached profile read). The owned cap and the 24 h
+  // spacing are CreateCommunity's to answer.
   // Not paged at Stage 0 (at most COMMUNITIES_MAX_JOINED, 50): one response, next_page_token "", whatever page_size
   // is; a non-empty page_token => VALIDATION "page_token".
   rpc ListMyCommunities(ListMyCommunitiesRequest) returns (ListMyCommunitiesResponse) {
@@ -609,7 +620,7 @@ message ListMyCommunitiesRequest {
 
 message ListMyCommunitiesResponse {
   repeated Community communities = 1;
-  // True when the caller may call CreateCommunity (COMMUNITY_CREATORS, F1). Show "Create a Community" only then.
+  // True when the caller may call CreateCommunity (COMMUNITY_CREATION and its guards, F1). Show "Create a Community" only then.
   bool can_create = 2;
   // Always "" at Stage 0.
   string next_page_token = 3;

@@ -17,6 +17,9 @@ const kFeatureCommunityMemberSearch = 'community_member_search';
 /// 2 owned communities per creator, lifetime.
 const kCommunitiesOwnedLimit = 'communities_owned';
 
+/// Open creation: one CreateCommunity per account per 24 hours.
+const kCommunitiesCreatedDailyLimit = 'communities_created_daily';
+
 /// 50 joined communities per user.
 const kCommunitiesJoinedLimit = 'communities_joined';
 

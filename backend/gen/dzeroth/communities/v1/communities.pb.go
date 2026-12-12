@@ -65,8 +65,9 @@
 //
 // Flag FEATURE_COMMUNITIES (wire name "communities", default off): every RPC here needs it on for the
 // caller, else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "communities", before any lookup. Clients learn it from IdentityService.GetMe enabled_features. Creation (F1) is not a
-// flag: CreateCommunity also needs the caller in the COMMUNITY_CREATORS config (at most 10 uids); clients learn it
-// from ListMyCommunitiesResponse.can_create. SearchCommunityMembers also needs FEATURE_COMMUNITY_MEMBER_SEARCH (wire name
+// flag: with COMMUNITY_CREATION=allowlist (the default) CreateCommunity also needs the caller in the COMMUNITY_CREATORS config
+// (at most 10 uids); with COMMUNITY_CREATION=open anyone may create past the open-creation guards (CreateCommunity). Clients
+// learn it from ListMyCommunitiesResponse.can_create. SearchCommunityMembers also needs FEATURE_COMMUNITY_MEMBER_SEARCH (wire name
 // "community_member_search", default off) on for the caller, checked right after the communities flag: else
 // FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "community_member_search", before any lookup.
 //
@@ -103,17 +104,22 @@
 //   - "not_owner": anyone but the owner updates the community or appoints or removes a moderator, or a moderator acts
 //     on the owner or on a moderator: a ban, or a hide or restore of a post or reply whose author is the owner or
 //     another moderator now;
-//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS (before any lookup). UpdateCommunity never
-//     answers it: the owner may edit whether or not they are in the list (an owner by hand-over usually is not).
+//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS in allowlist mode (before any lookup).
+//     UpdateCommunity never answers it: the owner may edit whether or not they are in the list (an owner by hand-over
+//     usually is not);
+//   - "account_too_new": CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE
+//     (7 days); metadata["eligible_at"] is when it can (RFC 3339, UTC).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
 //   - "owner": the owner leaves (the owner cannot leave; transfer ownership to a moderator first);
 //   - "moderator": the owner bans a moderator (remove the role first);
 //   - "community_archived": a write to an ARCHIVED community (Status above).
 //   Nothing is written.
-// - FAILED_PRECONDITION + PROTECTED_ACCOUNT: a protected caller posts into a community (CreatePost, F6), before any lookup.
+// - FAILED_PRECONDITION + PROTECTED_ACCOUNT: a protected caller posts into a community (CreatePost, F6), before any lookup,
+//   or creates one in open mode.
 // - FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"]:
 //   - "communities_owned": COMMUNITIES_MAX_OWNED, 2 owned communities per creator, lifetime, exact;
+//   - "communities_created_daily": open mode, one CreateCommunity per account per 24 h, exact; retry_after says when;
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
 //   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community.
 //   Nothing is written.
@@ -1641,7 +1647,7 @@ func (x *ListMyCommunitiesRequest) GetPageToken() string {
 type ListMyCommunitiesResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Communities []*Community           `protobuf:"bytes,1,rep,name=communities,proto3" json:"communities,omitempty"`
-	// True when the caller may call CreateCommunity (COMMUNITY_CREATORS, F1). Show "Create a Community" only then.
+	// True when the caller may call CreateCommunity (COMMUNITY_CREATION and its guards, F1). Show "Create a Community" only then.
 	CanCreate bool `protobuf:"varint,2,opt,name=can_create,json=canCreate,proto3" json:"can_create,omitempty"`
 	// Always "" at Stage 0.
 	NextPageToken string `protobuf:"bytes,3,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
