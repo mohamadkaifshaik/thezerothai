@@ -130,6 +130,11 @@ enum NotificationType {
   NOTIFICATION_TYPE_COMMUNITY_REMOVED = 18;
   // actor (the former owner) made you the owner of a community (community_id). One row per transfer.
   NOTIFICATION_TYPE_COMMUNITY_OWNER = 19;
+  // actor asked to join a PRIVATE community you own or moderate (community_id). One row per community per hour, so a
+  // burst of requests is one row; actor is the first requester of that hour. Tapping opens the community's Requests page.
+  NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST = 20;
+  // actor (the owner or a moderator) approved your request to join a PRIVATE community (community_id). One row per approval.
+  NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED = 21;
 }
 
 enum DevicePlatform {

@@ -31,6 +31,7 @@ const CommunityRole$json = {
     {'1': 'COMMUNITY_ROLE_MEMBER', '2': 3},
     {'1': 'COMMUNITY_ROLE_BANNED', '2': 4},
     {'1': 'COMMUNITY_ROLE_NONE', '2': 5},
+    {'1': 'COMMUNITY_ROLE_REQUESTED', '2': 6},
   ],
 };
 
@@ -39,7 +40,7 @@ final $typed_data.Uint8List communityRoleDescriptor = $convert.base64Decode(
     'Cg1Db21tdW5pdHlSb2xlEh4KGkNPTU1VTklUWV9ST0xFX1VOU1BFQ0lGSUVEEAASGAoUQ09NTV'
     'VOSVRZX1JPTEVfT1dORVIQARIcChhDT01NVU5JVFlfUk9MRV9NT0RFUkFUT1IQAhIZChVDT01N'
     'VU5JVFlfUk9MRV9NRU1CRVIQAxIZChVDT01NVU5JVFlfUk9MRV9CQU5ORUQQBBIXChNDT01NVU'
-    '5JVFlfUk9MRV9OT05FEAU=');
+    '5JVFlfUk9MRV9OT05FEAUSHAoYQ09NTVVOSVRZX1JPTEVfUkVRVUVTVEVEEAY=');
 
 @$core.Deprecated('Use communityStatusDescriptor instead')
 const CommunityStatus$json = {
@@ -123,6 +124,7 @@ const CommunityMemberFilter$json = {
     {'1': 'COMMUNITY_MEMBER_FILTER_JOINED', '2': 1},
     {'1': 'COMMUNITY_MEMBER_FILTER_BANNED', '2': 2},
     {'1': 'COMMUNITY_MEMBER_FILTER_MODERATORS', '2': 3},
+    {'1': 'COMMUNITY_MEMBER_FILTER_REQUESTED', '2': 4},
   ],
 };
 
@@ -131,7 +133,7 @@ final $typed_data.Uint8List communityMemberFilterDescriptor = $convert.base64Dec
     'ChVDb21tdW5pdHlNZW1iZXJGaWx0ZXISJwojQ09NTVVOSVRZX01FTUJFUl9GSUxURVJfVU5TUE'
     'VDSUZJRUQQABIiCh5DT01NVU5JVFlfTUVNQkVSX0ZJTFRFUl9KT0lORUQQARIiCh5DT01NVU5J'
     'VFlfTUVNQkVSX0ZJTFRFUl9CQU5ORUQQAhImCiJDT01NVU5JVFlfTUVNQkVSX0ZJTFRFUl9NT0'
-    'RFUkFUT1JTEAM=');
+    'RFUkFUT1JTEAMSJQohQ09NTVVOSVRZX01FTUJFUl9GSUxURVJfUkVRVUVTVEVEEAQ=');
 
 @$core.Deprecated('Use memberRoleActionDescriptor instead')
 const MemberRoleAction$json = {
@@ -144,6 +146,8 @@ const MemberRoleAction$json = {
     {'1': 'MEMBER_ROLE_ACTION_REMOVE_MODERATOR', '2': 4},
     {'1': 'MEMBER_ROLE_ACTION_REMOVE_MEMBER', '2': 5},
     {'1': 'MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP', '2': 6},
+    {'1': 'MEMBER_ROLE_ACTION_APPROVE_REQUEST', '2': 7},
+    {'1': 'MEMBER_ROLE_ACTION_DECLINE_REQUEST', '2': 8},
   ],
 };
 
@@ -153,7 +157,9 @@ final $typed_data.Uint8List memberRoleActionDescriptor = $convert.base64Decode(
     'oKFk1FTUJFUl9ST0xFX0FDVElPTl9CQU4QARIcChhNRU1CRVJfUk9MRV9BQ1RJT05fVU5CQU4Q'
     'AhIlCiFNRU1CRVJfUk9MRV9BQ1RJT05fTUFLRV9NT0RFUkFUT1IQAxInCiNNRU1CRVJfUk9MRV'
     '9BQ1RJT05fUkVNT1ZFX01PREVSQVRPUhAEEiQKIE1FTUJFUl9ST0xFX0FDVElPTl9SRU1PVkVf'
-    'TUVNQkVSEAUSKQolTUVNQkVSX1JPTEVfQUNUSU9OX1RSQU5TRkVSX09XTkVSU0hJUBAG');
+    'TUVNQkVSEAUSKQolTUVNQkVSX1JPTEVfQUNUSU9OX1RSQU5TRkVSX09XTkVSU0hJUBAGEiYKIk'
+    '1FTUJFUl9ST0xFX0FDVElPTl9BUFBST1ZFX1JFUVVFU1QQBxImCiJNRU1CRVJfUk9MRV9BQ1RJ'
+    'T05fREVDTElORV9SRVFVRVNUEAg=');
 
 @$core.Deprecated('Use moderationLogActionDescriptor instead')
 const ModerationLogAction$json = {
@@ -172,6 +178,8 @@ const ModerationLogAction$json = {
     {'1': 'MODERATION_LOG_ACTION_REMOVE_MEMBER', '2': 10},
     {'1': 'MODERATION_LOG_ACTION_PIN', '2': 11},
     {'1': 'MODERATION_LOG_ACTION_UNPIN', '2': 12},
+    {'1': 'MODERATION_LOG_ACTION_APPROVE_REQUEST', '2': 13},
+    {'1': 'MODERATION_LOG_ACTION_DECLINE_REQUEST', '2': 14},
   ],
 };
 
@@ -185,7 +193,9 @@ final $typed_data.Uint8List moderationLogActionDescriptor = $convert.base64Decod
     'IeChpNT0RFUkFUSU9OX0xPR19BQ1RJT05fRURJVBAHEigKJE1PREVSQVRJT05fTE9HX0FDVElP'
     'Tl9NT0RFUkFUT1JfTEVGVBAIEigKJE1PREVSQVRJT05fTE9HX0FDVElPTl9PV05FUl9IQU5ET1'
     'ZFUhAJEicKI01PREVSQVRJT05fTE9HX0FDVElPTl9SRU1PVkVfTUVNQkVSEAoSHQoZTU9ERVJB'
-    'VElPTl9MT0dfQUNUSU9OX1BJThALEh8KG01PREVSQVRJT05fTE9HX0FDVElPTl9VTlBJThAM');
+    'VElPTl9MT0dfQUNUSU9OX1BJThALEh8KG01PREVSQVRJT05fTE9HX0FDVElPTl9VTlBJThAMEi'
+    'kKJU1PREVSQVRJT05fTE9HX0FDVElPTl9BUFBST1ZFX1JFUVVFU1QQDRIpCiVNT0RFUkFUSU9O'
+    'X0xPR19BQ1RJT05fREVDTElORV9SRVFVRVNUEA4=');
 
 @$core.Deprecated('Use communityRuleDescriptor instead')
 const CommunityRule$json = {
@@ -272,6 +282,13 @@ const Community$json = {
     {'1': 'avatar_url', '3': 10, '4': 1, '5': 9, '10': 'avatarUrl'},
     {'1': 'avatar_thumb_url', '3': 11, '4': 1, '5': 9, '10': 'avatarThumbUrl'},
     {'1': 'pinned_post_ids', '3': 12, '4': 3, '5': 9, '10': 'pinnedPostIds'},
+    {
+      '1': 'pending_request_count',
+      '3': 13,
+      '4': 1,
+      '5': 3,
+      '10': 'pendingRequestCount'
+    },
   ],
 };
 
@@ -287,7 +304,8 @@ final $typed_data.Uint8List communityDescriptor = $convert.base64Decode(
     'RpbWVzdGFtcFIJY3JlYXRlZEF0EkUKCGNhdGVnb3J5GAkgASgOMikuZHplcm90aC5jb21tdW5p'
     'dGllcy52MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnkSHQoKYXZhdGFyX3VybBgKIAEoCV'
     'IJYXZhdGFyVXJsEigKEGF2YXRhcl90aHVtYl91cmwYCyABKAlSDmF2YXRhclRodW1iVXJsEiYK'
-    'D3Bpbm5lZF9wb3N0X2lkcxgMIAMoCVINcGlubmVkUG9zdElkcw==');
+    'D3Bpbm5lZF9wb3N0X2lkcxgMIAMoCVINcGlubmVkUG9zdElkcxIyChVwZW5kaW5nX3JlcXVlc3'
+    'RfY291bnQYDSABKANSE3BlbmRpbmdSZXF1ZXN0Q291bnQ=');
 
 @$core.Deprecated('Use communityMemberDescriptor instead')
 const CommunityMember$json = {

@@ -41,6 +41,10 @@ class CommunityRole extends $pb.ProtobufEnum {
   static const CommunityRole COMMUNITY_ROLE_NONE =
       CommunityRole._(5, _omitEnumNames ? '' : 'COMMUNITY_ROLE_NONE');
 
+  /// Asked to join a PRIVATE community and not answered yet (JoinCommunity). Reads like NONE; Leave withdraws the request.
+  static const CommunityRole COMMUNITY_ROLE_REQUESTED =
+      CommunityRole._(6, _omitEnumNames ? '' : 'COMMUNITY_ROLE_REQUESTED');
+
   static const $core.List<CommunityRole> values = <CommunityRole>[
     COMMUNITY_ROLE_UNSPECIFIED,
     COMMUNITY_ROLE_OWNER,
@@ -48,10 +52,11 @@ class CommunityRole extends $pb.ProtobufEnum {
     COMMUNITY_ROLE_MEMBER,
     COMMUNITY_ROLE_BANNED,
     COMMUNITY_ROLE_NONE,
+    COMMUNITY_ROLE_REQUESTED,
   ];
 
   static final $core.List<CommunityRole?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static CommunityRole? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -217,16 +222,23 @@ class CommunityMemberFilter extends $pb.ProtobufEnum {
       CommunityMemberFilter._(
           3, _omitEnumNames ? '' : 'COMMUNITY_MEMBER_FILTER_MODERATORS');
 
+  /// Pending join requests of a PRIVATE community, oldest first (since = requestedAt). Owner and moderators only. Rows have
+  /// role REQUESTED; answer each with SetMemberRole APPROVE_REQUEST or DECLINE_REQUEST.
+  static const CommunityMemberFilter COMMUNITY_MEMBER_FILTER_REQUESTED =
+      CommunityMemberFilter._(
+          4, _omitEnumNames ? '' : 'COMMUNITY_MEMBER_FILTER_REQUESTED');
+
   static const $core.List<CommunityMemberFilter> values =
       <CommunityMemberFilter>[
     COMMUNITY_MEMBER_FILTER_UNSPECIFIED,
     COMMUNITY_MEMBER_FILTER_JOINED,
     COMMUNITY_MEMBER_FILTER_BANNED,
     COMMUNITY_MEMBER_FILTER_MODERATORS,
+    COMMUNITY_MEMBER_FILTER_REQUESTED,
   ];
 
   static final $core.List<CommunityMemberFilter?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static CommunityMemberFilter? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -267,6 +279,18 @@ class MemberRoleAction extends $pb.ProtobufEnum {
       MemberRoleAction._(
           6, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP');
 
+  /// Owner or moderator; the target's pending join request becomes a membership (member_count + 1) and they are notified.
+  /// At the target's COMMUNITIES_MAX_JOINED => LIMIT_REACHED "communities_joined". No pending request => success, unchanged.
+  static const MemberRoleAction MEMBER_ROLE_ACTION_APPROVE_REQUEST =
+      MemberRoleAction._(
+          7, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_APPROVE_REQUEST');
+
+  /// Owner or moderator; the target's pending join request is declined (no notification). They may ask again after
+  /// 7 days. No pending request => success, unchanged.
+  static const MemberRoleAction MEMBER_ROLE_ACTION_DECLINE_REQUEST =
+      MemberRoleAction._(
+          8, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_DECLINE_REQUEST');
+
   static const $core.List<MemberRoleAction> values = <MemberRoleAction>[
     MEMBER_ROLE_ACTION_UNSPECIFIED,
     MEMBER_ROLE_ACTION_BAN,
@@ -275,10 +299,12 @@ class MemberRoleAction extends $pb.ProtobufEnum {
     MEMBER_ROLE_ACTION_REMOVE_MODERATOR,
     MEMBER_ROLE_ACTION_REMOVE_MEMBER,
     MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP,
+    MEMBER_ROLE_ACTION_APPROVE_REQUEST,
+    MEMBER_ROLE_ACTION_DECLINE_REQUEST,
   ];
 
   static final $core.List<MemberRoleAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static MemberRoleAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -355,6 +381,16 @@ class ModerationLogAction extends $pb.ProtobufEnum {
       ModerationLogAction._(
           12, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_UNPIN');
 
+  /// target's join request was approved.
+  static const ModerationLogAction MODERATION_LOG_ACTION_APPROVE_REQUEST =
+      ModerationLogAction._(
+          13, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_APPROVE_REQUEST');
+
+  /// target's join request was declined.
+  static const ModerationLogAction MODERATION_LOG_ACTION_DECLINE_REQUEST =
+      ModerationLogAction._(
+          14, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_DECLINE_REQUEST');
+
   static const $core.List<ModerationLogAction> values = <ModerationLogAction>[
     MODERATION_LOG_ACTION_UNSPECIFIED,
     MODERATION_LOG_ACTION_HIDE,
@@ -369,10 +405,12 @@ class ModerationLogAction extends $pb.ProtobufEnum {
     MODERATION_LOG_ACTION_REMOVE_MEMBER,
     MODERATION_LOG_ACTION_PIN,
     MODERATION_LOG_ACTION_UNPIN,
+    MODERATION_LOG_ACTION_APPROVE_REQUEST,
+    MODERATION_LOG_ACTION_DECLINE_REQUEST,
   ];
 
   static final $core.List<ModerationLogAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 12);
+      $pb.ProtobufEnum.$_initByValueList(values, 14);
   static ModerationLogAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

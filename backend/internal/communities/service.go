@@ -292,6 +292,14 @@ func mapErr(ctx context.Context, op, uid, cid string, err error) error {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", LimitPins)
 		return LimitReached(LimitPins)
+	case errors.Is(err, ErrPendingCap):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", LimitPendingRequests)
+		return LimitReached(LimitPendingRequests)
+	case errors.Is(err, ErrRequestCap):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", LimitJoinRequests)
+		return LimitReached(LimitJoinRequests)
 	case errors.Is(err, ErrModeratorCap):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", LimitModerators)
@@ -525,6 +533,8 @@ func (s *service) roleFor(ctx context.Context, c Community, uid string) (Role, e
 		return RoleMember, nil
 	case MemberBanned:
 		return RoleBanned, nil
+	case MemberRequested:
+		return RoleRequested, nil
 	}
 	return RoleNone, nil
 }

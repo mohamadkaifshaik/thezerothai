@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"google.golang.org/grpc/codes"
@@ -35,24 +36,37 @@ func notFoundIfNoDoc(err error) error {
 	return err
 }
 
-// memberInTx reads the member doc inside tx. A missing doc is MemberNone.
+// memberInTx reads the member doc inside tx. A missing doc is MemberNone; DECLINED is kept (a ban must Update that doc).
 func (r *FirestoreRepo) memberInTx(ctx context.Context, tx *firestore.Transaction, cid, uid string) (MemberState, error) {
+	d, err := r.memberDocInTx(ctx, tx, cid, uid)
+	if err != nil {
+		return MemberNone, err
+	}
+	if MemberState(d.State) == MemberDeclined {
+		return MemberDeclined, nil
+	}
+	return memberStateOf(d), nil
+}
+
+// memberDocInTx reads the member doc inside tx; a missing doc is the zero memberDoc (state "").
+func (r *FirestoreRepo) memberDocInTx(ctx context.Context, tx *firestore.Transaction, cid, uid string) (memberDoc, error) {
 	snap, err := tx.Get(r.memberRef(cid, uid))
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
-			return MemberNone, nil
+			return memberDoc{}, nil
 		}
-		return MemberNone, fmt.Errorf("communities: get member: %w", err)
+		return memberDoc{}, fmt.Errorf("communities: get member: %w", err)
 	}
 	var d memberDoc
 	if err := snap.DataTo(&d); err != nil {
-		return MemberNone, fmt.Errorf("communities: decode member: %w", err)
+		return memberDoc{}, fmt.Errorf("communities: decode member: %w", err)
 	}
-	switch MemberState(d.State) {
-	case MemberJoined, MemberBanned:
-		return MemberState(d.State), nil
-	}
-	return MemberNone, nil
+	return d, nil
+}
+
+// pendingDelta is the one writer of communities/{cid}.pendingRequestCount, a blind Increment like memberCountDelta.
+func pendingDelta(n int64) firestore.Update {
+	return firestore.Update{Path: "pendingRequestCount", Value: firestore.Increment(n)}
 }
 
 // Join implements Repo. One transaction. Reads, fresh and in this order: idempotency (a replay returns here),
@@ -74,20 +88,21 @@ func (r *FirestoreRepo) Join(ctx context.Context, p JoinParams) (JoinResult, err
 			}
 			return err
 		}
-		st, err := r.memberInTx(ctx, tx, p.ID, p.UID)
+		d, err := r.memberDocInTx(ctx, tx, p.ID, p.UID)
 		if err != nil {
 			return err
 		}
+		st := MemberState(d.State)
 		if st == MemberBanned {
 			return ErrBanned
 		}
 		b := store.NewFirestoreTxBatch(tx)
-		if st == MemberJoined {
+		if st == MemberJoined || (p.Private && st == MemberRequested) {
 			r.putIdem(b, p.UID, p.IdemKey, rpcJoinCommunity, p.RequestHash, p.ID)
 			if err := b.Err(); err != nil {
 				return err
 			}
-			res = JoinResult{Outcome: Unchanged, State: MemberJoined}
+			res = JoinResult{Outcome: Unchanged, State: st}
 			return nil
 		}
 		ms, exists, err := r.membershipsInTx(ctx, tx, p.UID)
@@ -98,6 +113,13 @@ func (r *FirestoreRepo) Join(ctx context.Context, p JoinParams) (JoinResult, err
 			return ErrJoinedLimit
 		}
 		now := r.now().UTC()
+		if p.Private {
+			if err := r.stageRequest(ctx, tx, b, p, d, ms, exists, now); err != nil {
+				return err
+			}
+			res = JoinResult{Outcome: Written, State: MemberRequested}
+			return nil
+		}
 		b.Create(r.memberRef(p.ID, p.UID), memberDoc{UID: p.UID, State: string(MemberJoined), JoinedAt: &now})
 		if exists {
 			b.Update(r.membershipsRef(p.UID), []firestore.Update{
@@ -119,6 +141,41 @@ func (r *FirestoreRepo) Join(ctx context.Context, p JoinParams) (JoinResult, err
 	})
 	noteAttempts(ctx, attempts)
 	return res, notFoundIfNoDoc(err)
+}
+
+// stageRequest is the PRIVATE half of Join, after the shared reads: the decline cooldown (DeclinedRecentlyError), the caller's request
+// cap (ErrRequestCap), then the community read fresh for the pending cap (ErrPendingCap; ErrNotFound when gone). Writes: Set the
+// member doc to REQUESTED (it replaces a DECLINED one), requested += id on the memberships, pendingRequestCount + 1, idempotency.
+func (r *FirestoreRepo) stageRequest(ctx context.Context, tx *firestore.Transaction, b *store.FirestoreTxBatch, p JoinParams, d memberDoc, ms Memberships, exists bool, now time.Time) error {
+	if MemberState(d.State) == MemberDeclined && d.DeclinedAt != nil {
+		if until := d.DeclinedAt.Add(RequestCooldown); now.Before(until) {
+			return &DeclinedRecentlyError{Until: until}
+		}
+	}
+	if len(ms.Requested) >= MaxRequestsPerUser {
+		return ErrRequestCap
+	}
+	c, err := r.GetInTx(ctx, tx, p.ID)
+	if err != nil {
+		return err
+	}
+	if c.PendingRequests >= MaxPendingRequests {
+		return ErrPendingCap
+	}
+	b.Set(r.memberRef(p.ID, p.UID), memberDoc{UID: p.UID, State: string(MemberRequested), RequestedAt: &now})
+	if exists {
+		b.Update(r.membershipsRef(p.UID), []firestore.Update{
+			{Path: "requested", Value: firestore.ArrayUnion(p.ID)},
+			{Path: "updatedAt", Value: now},
+		})
+	} else {
+		b.Create(r.membershipsRef(p.UID), membershipsDoc{
+			Joined: []string{}, Owned: []string{}, Banned: []string{}, Modlogged: []string{}, Requested: []string{p.ID}, UpdatedAt: now,
+		})
+	}
+	b.Update(r.ref(p.ID), []firestore.Update{pendingDelta(1)})
+	r.putIdem(b, p.UID, p.IdemKey, rpcJoinCommunity, p.RequestHash, p.ID)
+	return b.Err()
 }
 
 // Leave implements Repo. One transaction. Reads, fresh and in this order: idempotency (a replay returns here), the
@@ -150,7 +207,24 @@ func (r *FirestoreRepo) Leave(ctx context.Context, p LeaveParams) (LeaveResult, 
 			return err
 		}
 		b := store.NewFirestoreTxBatch(tx)
+		if st == MemberRequested { // withdraw the request: no member count, no role
+			now := r.now().UTC()
+			b.Delete(r.memberRef(p.ID, p.UID), firestore.Exists)
+			b.Update(r.membershipsRef(p.UID), []firestore.Update{
+				{Path: "requested", Value: firestore.ArrayRemove(p.ID)}, {Path: "updatedAt", Value: now},
+			})
+			b.Update(r.ref(p.ID), []firestore.Update{pendingDelta(-1)})
+			r.putIdem(b, p.UID, p.IdemKey, rpcLeaveCommunity, p.RequestHash, p.ID)
+			if err := b.Err(); err != nil {
+				return err
+			}
+			res = LeaveResult{Outcome: Written, State: MemberNone, Withdrew: true}
+			return nil
+		}
 		if st != MemberJoined {
+			if st == MemberDeclined {
+				st = MemberNone
+			}
 			r.putIdem(b, p.UID, p.IdemKey, rpcLeaveCommunity, p.RequestHash, p.ID)
 			if err := b.Err(); err != nil {
 				return err

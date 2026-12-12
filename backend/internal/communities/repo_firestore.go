@@ -84,15 +84,31 @@ type communityDoc struct {
 	AvatarThumbURL string `firestore:"avatarThumbUrl,omitempty"`
 	// PinnedPostIDs is absent until the first pin (SetCommunityPin), newest pin first, at most MaxPins.
 	PinnedPostIDs []string `firestore:"pinnedPostIds,omitempty"`
+	// PendingRequests is the count of REQUESTED member docs (a PRIVATE community); absent until the first request. Written only by
+	// Increment, in the transaction of the member doc it counts.
+	PendingRequests int64 `firestore:"pendingRequestCount,omitempty"`
 }
 
-// memberDoc is communities/{cid}/communityMembers/{uid} (D2): state is JOINED or BANNED, never a role; joinedAt (JOINED) or bannedAt
-// (BANNED) is present only in its state, and its presence is the member page's filter.
+// memberDoc is communities/{cid}/communityMembers/{uid} (D2): state is JOINED, BANNED, REQUESTED or DECLINED, never a role; joinedAt
+// (JOINED), bannedAt (BANNED), requestedAt (REQUESTED) or declinedAt (DECLINED) is present only in its state, and its presence is the
+// member page's filter.
 type memberDoc struct {
-	UID      string     `firestore:"uid"`
-	State    string     `firestore:"state"`
-	JoinedAt *time.Time `firestore:"joinedAt,omitempty"`
-	BannedAt *time.Time `firestore:"bannedAt,omitempty"`
+	UID         string     `firestore:"uid"`
+	State       string     `firestore:"state"`
+	JoinedAt    *time.Time `firestore:"joinedAt,omitempty"`
+	BannedAt    *time.Time `firestore:"bannedAt,omitempty"`
+	RequestedAt *time.Time `firestore:"requestedAt,omitempty"`
+	DeclinedAt  *time.Time `firestore:"declinedAt,omitempty"`
+}
+
+// memberStateOf is the state a reader acts on: JOINED, BANNED and REQUESTED as stored; DECLINED reads as none outside the join
+// transaction (memberDocInTx keeps it for the cooldown); anything else is none.
+func memberStateOf(d memberDoc) MemberState {
+	switch st := MemberState(d.State); st {
+	case MemberJoined, MemberBanned, MemberRequested:
+		return st
+	}
+	return MemberNone
 }
 
 // membershipsDoc is communityMemberships/{uid} (D2).
@@ -104,6 +120,8 @@ type membershipsDoc struct {
 	UpdatedAt time.Time `firestore:"updatedAt"`
 	// LastCreatedAt is written by every CreateCommunity (field-level on an existing doc); absent on older docs.
 	LastCreatedAt *time.Time `firestore:"lastCreatedAt,omitempty"`
+	// Requested are the pending join requests (6c-2); absent until the first.
+	Requested []string `firestore:"requested,omitempty"`
 }
 
 func nonNil(s []string) []string {
@@ -114,7 +132,10 @@ func nonNil(s []string) []string {
 }
 
 func (d membershipsDoc) memberships() Memberships {
-	m := Memberships{Joined: slices.Clone(d.Joined), Owned: slices.Clone(d.Owned), Banned: slices.Clone(d.Banned), Modlogged: slices.Clone(d.Modlogged)}
+	m := Memberships{
+		Joined: slices.Clone(d.Joined), Owned: slices.Clone(d.Owned), Banned: slices.Clone(d.Banned), Modlogged: slices.Clone(d.Modlogged),
+		Requested: slices.Clone(d.Requested),
+	}
 	if d.LastCreatedAt != nil {
 		m.LastCreatedAt = d.LastCreatedAt.UTC()
 	}
@@ -127,7 +148,7 @@ func (d communityDoc) community(id string) Community {
 		MemberCount: d.MemberCount, Status: Status(d.Status), Visibility: d.Visibility, ModlogSeq: d.ModlogSeq,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Category: Category(d.Category),
 		Avatar:        Avatar{MediaID: d.AvatarMediaID, URL: d.AvatarURL, ThumbURL: d.AvatarThumbURL},
-		PinnedPostIDs: slices.Clone(d.PinnedPostIDs),
+		PinnedPostIDs: slices.Clone(d.PinnedPostIDs), PendingRequests: max(d.PendingRequests, 0),
 	}
 	for _, r := range d.Rules {
 		c.Rules = append(c.Rules, Rule(r))
@@ -530,9 +551,5 @@ func (r *FirestoreRepo) Member(ctx context.Context, communityID, uid string) (Me
 	if err := snap.DataTo(&d); err != nil {
 		return MemberNone, logger.RedactErr(fmt.Errorf("communities: decode member: %w", err), communityID, uid)
 	}
-	switch MemberState(d.State) {
-	case MemberJoined, MemberBanned:
-		return MemberState(d.State), nil
-	}
-	return MemberNone, nil
+	return memberStateOf(d), nil
 }

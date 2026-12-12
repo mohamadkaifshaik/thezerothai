@@ -229,10 +229,10 @@ func (s *service) ListCommunities(ctx context.Context, uid string, in DirectoryI
 	if err != nil {
 		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", err)
 	}
-	joined, banned := setOf(ms.Joined), setOf(ms.Banned)
+	joined, banned, requested := setOf(ms.Joined), setOf(ms.Banned), setOf(ms.Requested)
 	out := DirectoryPage{Views: make([]View, 0, len(page.Active))}
 	for _, c := range page.Active {
-		out.Views = append(out.Views, View{Community: c, Role: viewerRole(c, uid, joined, banned)})
+		out.Views = append(out.Views, View{Community: c, Role: viewerRole(c, uid, joined, banned, requested)})
 	}
 	// Without a CursorKey (a test wiring) the list ends at the first page rather than issuing an unsealed token.
 	if page.Next != nil && len(s.d.CursorKey) > 0 {
@@ -254,7 +254,7 @@ func setOf(in []string) map[string]bool {
 // whose account is missing or not ACTIVE is left out, and so are the D7 drops for a caller who is not the owner or a
 // moderator (a member the caller blocks or who blocks the caller; a muted member is shown). The role is BANNED on the
 // banned page, else the community document's role (MEMBER when none). The drops are logged by cause, never the uids.
-func memberItems(ctx context.Context, c Community, rows []MemberRow, profiles map[string]identity.Profile, snap graph.Snapshot, isMod, banned bool) []MemberItem {
+func memberItems(ctx context.Context, c Community, rows []MemberRow, profiles map[string]identity.Profile, snap graph.Snapshot, isMod bool, f MemberFilter) []MemberItem {
 	items := make([]MemberItem, 0, len(rows))
 	var inactive, blocked, blockedBy int
 	for _, r := range rows {
@@ -270,8 +270,13 @@ func memberItems(ctx context.Context, c Community, rows []MemberRow, profiles ma
 			blockedBy++
 			continue
 		}
-		role := RoleBanned
-		if !banned {
+		var role Role
+		switch f {
+		case FilterBanned:
+			role = RoleBanned
+		case FilterRequested:
+			role = RoleRequested
+		default:
 			if role = c.RoleOf(r.UID); role == RoleNone {
 				role = RoleMember
 			}
@@ -342,7 +347,7 @@ func (s *service) ListCommunityMembers(ctx context.Context, uid string, in Membe
 		return MembersPage{}, err
 	}
 	isMod := c.RoleOf(uid) != RoleNone // OWNER or MODERATOR, from the community document
-	if (in.Filter == FilterBanned || in.Filter == FilterModerators) && !isMod {
+	if in.Filter != FilterJoined && !isMod {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:not_moderator")
 		return MembersPage{}, Forbidden(ReasonNotModerator)
 	}
@@ -351,7 +356,9 @@ func (s *service) ListCommunityMembers(ctx context.Context, uid string, in Membe
 	if in.Filter == FilterModerators {
 		rows, more, err = s.moderatorRows(ctx, c, size, after)
 	} else {
-		rows, err = s.d.Repo.ListMembers(ctx, MembersQuery{CommunityID: cid, Banned: in.Filter == FilterBanned, Limit: size, After: after})
+		rows, err = s.d.Repo.ListMembers(ctx, MembersQuery{
+			CommunityID: cid, Banned: in.Filter == FilterBanned, Requested: in.Filter == FilterRequested, Limit: size, After: after,
+		})
 		more = len(rows) == size
 	}
 	if err != nil {
@@ -375,7 +382,7 @@ func (s *service) ListCommunityMembers(ctx context.Context, uid string, in Membe
 	if err != nil {
 		return MembersPage{}, mapErr(ctx, "members", uid, cid, fmt.Errorf("load graph: %w", err))
 	}
-	page := MembersPage{Items: memberItems(ctx, c, rows, profiles, snap, isMod, in.Filter == FilterBanned)}
+	page := MembersPage{Items: memberItems(ctx, c, rows, profiles, snap, isMod, in.Filter)}
 	if more {
 		last := rows[len(rows)-1]
 		page.NextPageToken = cursor.Encode(s.d.CursorKey, binding, cursor.Cursor{CreatedAt: last.At, DocID: last.UID})

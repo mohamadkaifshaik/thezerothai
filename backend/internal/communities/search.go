@@ -109,12 +109,12 @@ func (s *service) SearchCommunities(ctx context.Context, uid, prefix string, pag
 		if err != nil {
 			return SearchPage{}, mapErr(ctx, "search", uid, "", err)
 		}
-		joined, banned := setOf(ms.Joined), setOf(ms.Banned)
+		joined, banned, requested := setOf(ms.Joined), setOf(ms.Banned), setOf(ms.Requested)
 		for _, c := range rows {
 			if c.Status != StatusActive {
 				continue
 			}
-			page.Views = append(page.Views, View{Community: c, Role: viewerRole(c, uid, joined, banned)})
+			page.Views = append(page.Views, View{Community: c, Role: viewerRole(c, uid, joined, banned, requested)})
 		}
 	}
 	logger.SetRequestField(ctx, "rows", len(page.Views))
@@ -132,7 +132,7 @@ func (s *service) SearchCommunities(ctx context.Context, uid, prefix string, pag
 
 // viewerRole is the directory's role rule: OWNER and MODERATOR from the community document, else BANNED or MEMBER from the
 // caller's memberships, else none.
-func viewerRole(c Community, uid string, joined, banned map[string]bool) Role {
+func viewerRole(c Community, uid string, joined, banned, requested map[string]bool) Role {
 	role := c.RoleOf(uid)
 	switch {
 	case role != RoleNone:
@@ -140,6 +140,8 @@ func viewerRole(c Community, uid string, joined, banned map[string]bool) Role {
 		role = RoleBanned
 	case joined[c.ID]:
 		role = RoleMember
+	case requested[c.ID]:
+		role = RoleRequested
 	}
 	return role
 }

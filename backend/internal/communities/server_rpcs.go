@@ -109,7 +109,16 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 		Status: statusToProto(c.Status), Visibility: visibilityToProto(c.Visibility),
 		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
 		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL, PinnedPostIds: slices.Clone(c.PinnedPostIDs),
+		PendingRequestCount: pendingFor(v),
 	}
+}
+
+// pendingFor is pending_request_count as v's viewer may see it: the owner and moderators of a PRIVATE community only.
+func pendingFor(v View) int64 {
+	if !v.Community.Private() || (v.Role != RoleOwner && v.Role != RoleModerator) {
+		return 0
+	}
+	return v.Community.PendingRequests
 }
 
 var categoryWire = map[Category]communitiesv1.CommunityCategory{
@@ -167,6 +176,8 @@ func roleToProto(r Role) communitiesv1.CommunityRole {
 		return communitiesv1.CommunityRole_COMMUNITY_ROLE_MEMBER
 	case RoleBanned:
 		return communitiesv1.CommunityRole_COMMUNITY_ROLE_BANNED
+	case RoleRequested:
+		return communitiesv1.CommunityRole_COMMUNITY_ROLE_REQUESTED
 	}
 	return communitiesv1.CommunityRole_COMMUNITY_ROLE_NONE
 }

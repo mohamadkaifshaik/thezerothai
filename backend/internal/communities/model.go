@@ -60,19 +60,26 @@ const (
 	MemberJoined MemberState = "JOINED"
 	// MemberBanned: the doc carries bannedAt.
 	MemberBanned MemberState = "BANNED"
+	// MemberRequested: a pending request to join a PRIVATE community; the doc carries requestedAt and counts in the
+	// community's pendingRequestCount and the requester's memberships.requested.
+	MemberRequested MemberState = "REQUESTED"
+	// MemberDeclined: a declined request; the doc carries declinedAt so a new request waits RequestCooldown. Nobody lists it.
+	MemberDeclined MemberState = "DECLINED"
 )
 
 // Role is the viewer's role in a community, computed from the community doc (OWNER, MODERATOR) and the member doc
 // (MEMBER, BANNED); the client never infers one.
 type Role int
 
-// The five roles of D4.
+// The five roles of D4, and REQUESTED (6c-2).
 const (
 	RoleNone Role = iota
 	RoleOwner
 	RoleModerator
 	RoleMember
 	RoleBanned
+	// RoleRequested is a caller with a pending join request (a PRIVATE community): not a member.
+	RoleRequested
 )
 
 // Moderation-log actions.
@@ -89,6 +96,18 @@ const (
 	ActionRemoveMember  = "REMOVE_MEMBER"
 	ActionPin           = "PIN"
 	ActionUnpin         = "UNPIN"
+	ActionApproveReq    = "APPROVE_REQUEST"
+	ActionDeclineReq    = "DECLINE_REQUEST"
+)
+
+// Join request caps of a PRIVATE community (Phase 6 design note, approved recommendations).
+const (
+	// MaxPendingRequests is the most pending requests one community holds (LIMIT_REACHED community_pending_requests).
+	MaxPendingRequests = 200
+	// MaxRequestsPerUser is the most pending requests one account holds (LIMIT_REACHED community_join_requests).
+	MaxRequestsPerUser = 20
+	// RequestCooldown is how long after a decline a new request waits (LIMIT_REACHED community_join_declined, retry_after).
+	RequestCooldown = 7 * 24 * time.Hour
 )
 
 // Rule is one community rule: title 1-60 code points on one line, text 0-300 (the bio rules).
@@ -139,6 +158,8 @@ type Community struct {
 	Avatar Avatar
 	// PinnedPostIDs are the pinned root posts, newest pin first, at most MaxPins (SetCommunityPin).
 	PinnedPostIDs []string
+	// PendingRequests is how many join requests wait (a PRIVATE community); shown to the owner and moderators only.
+	PendingRequests int64
 }
 
 // MaxPins is how many posts a community can pin (COMMUNITY_MAX_PINS).
@@ -176,6 +197,8 @@ func containsString(s []string, v string) bool {
 // from or appears in a moderation log of (I-L). Written only in the transaction of the document it mirrors.
 type Memberships struct {
 	Joined, Owned, Banned, Modlogged []string
+	// Requested are the PRIVATE communities the account has a pending join request in (at most MaxRequestsPerUser).
+	Requested []string
 	// LastCreatedAt is when the account last created a community (zero = never, or before the field existed). The open-creation
 	// 24 h guard reads it in the create transaction.
 	LastCreatedAt time.Time
@@ -301,6 +324,10 @@ var (
 	ErrBanned = errors.New("communities: banned from the community")
 	// ErrOwnerLeave: the caller owns the community and so cannot leave it (LeaveCommunity).
 	ErrOwnerLeave = errors.New("communities: the owner cannot leave")
+	// ErrPendingCap: the community holds MaxPendingRequests requests (LIMIT_REACHED community_pending_requests).
+	ErrPendingCap = errors.New("communities: pending request limit reached")
+	// ErrRequestCap: the caller holds MaxRequestsPerUser requests (LIMIT_REACHED community_join_requests).
+	ErrRequestCap = errors.New("communities: join request limit reached")
 	// ErrAvatarNotReady is an avatar media id the caller may not set (missing, someone else's, wrong purpose, not
 	// published, retired, already attached, or swept): one answer, no oracle.
 	ErrAvatarNotReady = errors.New("communities: avatar media not ready")
@@ -358,9 +385,12 @@ type MyCommunities struct {
 type JoinParams struct {
 	UID, ID, IdemKey, RequestHash string
 	MaxJoined                     int
+	// Private makes the join a request (state REQUESTED): the transaction then reads the community for the pending cap.
+	Private bool
 }
 
-// JoinResult is what Repo.Join answers. State is the caller's member state after the call (JOINED).
+// JoinResult is what Repo.Join answers. State is the caller's member state after the call (JOINED, or REQUESTED for a private
+// community).
 type JoinResult struct {
 	Outcome Outcome
 	State   MemberState
@@ -382,6 +412,8 @@ type LeaveResult struct {
 	Outcome   Outcome
 	State     MemberState
 	Community *Community
+	// Withdrew: the caller had a pending join request, now gone (member_count unchanged).
+	Withdrew bool
 }
 
 // Repo is the storage of the module (FirestoreRepo in production). Create and Update are one transaction each that reads the
@@ -424,3 +456,9 @@ type Repo interface {
 type CreatedRecentlyError struct{ Until time.Time }
 
 func (e *CreatedRecentlyError) Error() string { return "communities: created a community too recently" }
+
+// DeclinedRecentlyError is Repo.Join's answer for a request less than RequestCooldown after a decline. Until is when a new request
+// can work. Nothing is written.
+type DeclinedRecentlyError struct{ Until time.Time }
+
+func (e *DeclinedRecentlyError) Error() string { return "communities: join request declined recently" }

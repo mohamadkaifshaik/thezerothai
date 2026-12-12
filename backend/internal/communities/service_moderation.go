@@ -131,7 +131,7 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 	}
 	logger.SetRequestField(ctx, fieldTargetHash, logger.HashTarget(in.UserID))
 	if in.Action == RoleActionNone {
-		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("action", "action must be BAN, UNBAN, MAKE_MODERATOR, REMOVE_MODERATOR, REMOVE_MEMBER or TRANSFER_OWNERSHIP"))
+		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, apierr.Validation("action", "action must be BAN, UNBAN, MAKE_MODERATOR, REMOVE_MODERATOR, REMOVE_MEMBER, TRANSFER_OWNERSHIP, APPROVE_REQUEST or DECLINE_REQUEST"))
 	}
 	repo, err := s.modRepo()
 	if err != nil {
@@ -152,6 +152,7 @@ func (s *service) SetMemberRole(ctx context.Context, uid string, in RoleInput) (
 		UID: uid, ID: in.CommunityID, Target: in.UserID, Action: in.Action,
 		IdemKey: idempotency.Key(uid, rpcSetMemberRole, in.Key), RequestHash: roleHash(in.CommunityID, in.UserID, in.Action),
 		ModlogMax: s.d.Limits.ModlogMax, MaxModerators: cmp.Or(s.d.Limits.MaxModerators, defaultMaxModerators),
+		MaxJoined: s.d.Limits.MaxJoined,
 	})
 	if err != nil {
 		return RoleResult{}, mapErr(ctx, op, uid, in.CommunityID, err)
