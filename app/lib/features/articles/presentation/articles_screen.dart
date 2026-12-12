@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart'
-    show TextInputFormatter, TextEditingValue;
+    show Clipboard, ClipboardData, TextInputFormatter, TextEditingValue;
 import 'package:crypto/crypto.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -155,6 +155,12 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   }
 
   bool _publishedTab = false;
+
+  /// The library tabs whose last read failed (keyed by "published").
+  final _listFailed = <bool>{};
+
+  /// Articles being deleted from the library (their rows show progress).
+  final _deleting = <String>{};
   bool _tabLoading = false;
   bool _loading = true;
   bool _saving = false;
@@ -255,13 +261,17 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     final generation = ++_sideGeneration;
     setState(() => _sideLoading = true);
     try {
-      final page = await _repository.list(published: _publishedTab);
+      final published = _publishedTab;
+      final page = await _repository.list(published: published);
       if (mounted && generation == _sideGeneration) {
-        setState(() => _page = page);
+        setState(() {
+          _pages[published] = page;
+          _listFailed.remove(published);
+        });
       }
     } catch (error) {
       if (mounted && generation == _sideGeneration) {
-        setState(() => _error = _message(error));
+        _listFailure(_publishedTab, error);
       }
     } finally {
       if (mounted && generation == _sideGeneration) {
@@ -293,6 +303,15 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     unawaited(_refreshTab(published));
   }
 
+  /// A list read failed. With nothing listed, the tab shows the failure and
+  /// its Retry; over a list already shown, the banner does.
+  void _listFailure(bool published, Object error) {
+    setState(() {
+      _listFailed.add(published);
+      if (_pages[published] != null) _error = _message(error);
+    });
+  }
+
   /// Reads one tab's list without taking down what is on screen.
   Future<void> _refreshTab(bool published) async {
     final generation = ++_sideGeneration;
@@ -303,11 +322,14 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     try {
       final page = await _repository.list(published: published);
       if (mounted && generation == _sideGeneration) {
-        setState(() => _pages[published] = page);
+        setState(() {
+          _pages[published] = page;
+          _listFailed.remove(published);
+        });
       }
     } catch (error) {
       if (mounted && generation == _sideGeneration) {
-        setState(() => _error = _message(error));
+        _listFailure(published, error);
       }
     } finally {
       if (mounted && generation == _sideGeneration) {
@@ -355,9 +377,13 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     });
     try {
       if (widget.articleId == null) {
-        final page = await _repository.list(published: _publishedTab);
+        final published = _publishedTab;
+        final page = await _repository.list(published: published);
         if (!mounted || loadGeneration != _loadGeneration) return;
-        setState(() => _page = page);
+        setState(() {
+          _pages[published] = page;
+          _listFailed.remove(published);
+        });
       } else {
         final record = await _repository.get(widget.articleId!);
         if (!mounted || loadGeneration != _loadGeneration) return;
@@ -389,7 +415,11 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       }
     } catch (error) {
       if (mounted && loadGeneration == _loadGeneration) {
-        setState(() => _error = _message(error));
+        if (widget.articleId == null) {
+          _listFailure(_publishedTab, error);
+        } else {
+          setState(() => _error = _message(error));
+        }
       }
     } finally {
       if (mounted && loadGeneration == _loadGeneration) {

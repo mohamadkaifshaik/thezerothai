@@ -385,17 +385,27 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   }
 
   Future<void> _delete(ArticleRecord article) async {
+    if (_deleting.contains(article.draft.id)) return;
+    final colors = Theme.of(context).colorScheme;
     final confirmed = await showAppMaterialDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete article?'),
-        content: const Text('This cannot be undone.'),
+        title: Text(
+          article.published ? 'Delete published article?' : 'Delete draft?',
+        ),
+        content: Text(
+          article.published
+              ? 'This removes the article and its post, with the replies, '
+                    'likes and reposts on it. This can\u2019t be undone.'
+              : 'This draft will be deleted. This can\u2019t be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: colors.error),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete'),
           ),
@@ -403,6 +413,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       ),
     );
     if (confirmed != true || !mounted) return;
+    setState(() => _deleting.add(article.draft.id));
     try {
       await _repository.delete(article);
       unawaited(_clearLocal(article.draft.id));
@@ -428,6 +439,8 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       }
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
+    } finally {
+      if (mounted) setState(() => _deleting.remove(article.draft.id));
     }
   }
 }

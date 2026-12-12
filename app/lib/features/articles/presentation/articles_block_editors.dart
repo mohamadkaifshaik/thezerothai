@@ -104,7 +104,8 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
     if (_active != index) setState(() => _active = index);
   }
 
-  Widget _blockEditor(int index) {
+  /// [number]: the block's number in its numbered list (0 for other blocks).
+  Widget _blockEditor(int index, {int number = 0}) {
     final block = _blocks[index];
     final removeButton = IconButton(
       tooltip: block.kind == ArticleBlockKind.image
@@ -138,6 +139,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
       child: _blockRow(
         index,
         block,
+        number,
         Visibility(
           visible: removeShown,
           maintainSize: true,
@@ -149,13 +151,17 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
     );
   }
 
-  Widget _blockRow(int index, _EditableBlock block, Widget removeButton) {
+  Widget _blockRow(
+    int index,
+    _EditableBlock block,
+    int number,
+    Widget removeButton,
+  ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (block.kind == ArticleBlockKind.bulletedListItem) const Text('• '),
-        if (block.kind == ArticleBlockKind.numberedListItem)
-          Text('${index + 1}. '),
+        if (block.kind == ArticleBlockKind.numberedListItem) Text('$number. '),
         Expanded(
           child: block.kind == ArticleBlockKind.divider
               ? const Divider()

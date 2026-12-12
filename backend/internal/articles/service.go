@@ -297,11 +297,9 @@ func (s *Server) ListArticles(ctx context.Context, req *connect.Request[av.ListA
 	if err != nil {
 		return nil, err
 	}
-	after := req.Msg.GetPageToken()
-	if after != "" {
-		if err = validArticleID(after); err != nil {
-			return nil, apierr.Validation("page_token", "invalid article cursor")
-		}
+	after, err := s.listAfter(ctx, uid, req.Msg.GetPageToken())
+	if err != nil {
+		return nil, err
 	}
 	n := limits.ClampPageSize(req.Msg.GetPageSize())
 	rows, err := s.repo.list(ctx, uid, req.Msg.GetPublished(), n, after)
@@ -317,10 +315,32 @@ func (s *Server) ListArticles(ctx context.Context, req *connect.Request[av.ListA
 		out.Articles = append(out.Articles, row)
 	}
 	if len(rows) == n {
-		out.NextPageToken = rows[len(rows)-1].ID
+		out.NextPageToken = encodeListCursor(rows[len(rows)-1])
 	}
 	return connect.NewResponse(out), nil
 }
+
+// listAfter reads a ListArticles page token: nil for the first page. A token of the old id-ordered list (a bare
+// article id, held by a client across a deploy) continues after that article in the new order; one naming an article
+// that is gone or not the caller's is refused, and the client starts the list again.
+func (s *Server) listAfter(ctx context.Context, uid, token string) (*listCursor, error) {
+	if token == "" {
+		return nil, nil
+	}
+	c, legacy, err := decodeListCursor(token)
+	if err != nil {
+		return nil, apierr.Validation("page_token", "invalid article cursor")
+	}
+	if !legacy {
+		return c, nil
+	}
+	a, err := s.repo.get(ctx, token)
+	if err != nil || a.AuthorID != uid {
+		return nil, apierr.Validation("page_token", "invalid article cursor")
+	}
+	return &listCursor{UpdatedAt: a.UpdatedAt, ID: a.ID}, nil
+}
+
 func (s *Server) DeleteArticle(ctx context.Context, req *connect.Request[av.DeleteArticleRequest]) (*connect.Response[av.DeleteArticleResponse], error) {
 	uid, err := s.guard(ctx)
 	if err != nil {
