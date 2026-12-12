@@ -347,7 +347,8 @@ extension _ArticlesReader on _ArticlesScreenState {
   }) {
     final children = <Widget>[];
     ArticleBlockKind? previous;
-    for (final block in record.draft.blocks) {
+    final numbers = articleListNumbers(record.draft.blocks.map((b) => b.kind));
+    for (final (index, block) in record.draft.blocks.indexed) {
       final kind = block.kind;
       if (kind == ArticleBlockKind.unknown) continue;
       if (phone && previous != null) {
@@ -369,7 +370,7 @@ extension _ArticlesReader on _ArticlesScreenState {
           media: record.images[block.mediaId],
           enabled: imagesOn,
         ),
-        _ => _readerText(block, phone: phone),
+        _ => _readerText(block, phone: phone, number: numbers[index]),
       };
       children.add(
         phone
@@ -388,7 +389,12 @@ extension _ArticlesReader on _ArticlesScreenState {
     );
   }
 
-  Widget _readerText(ArticleBlock block, {required bool phone}) {
+  /// [number]: the item's number in its numbered list (0 for other blocks).
+  Widget _readerText(
+    ArticleBlock block, {
+    required bool phone,
+    int number = 0,
+  }) {
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -398,6 +404,8 @@ extension _ArticlesReader on _ArticlesScreenState {
             children: [
               if (block.kind == ArticleBlockKind.bulletedListItem)
                 const TextSpan(text: '• '),
+              if (block.kind == ArticleBlockKind.numberedListItem)
+                TextSpan(text: '$number. '),
               ...block.runs.map(
                 (run) => TextSpan(text: run.text, style: articleRunStyle(run)),
               ),
