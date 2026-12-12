@@ -10,6 +10,10 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../core/vault/keyed_mutex.dart';
 import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
+    show GroupEncryption;
+import '../../domain/e2ee/receiver/mls_control_processor.dart'
+    show kMaxEditAgeMicros;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import 'group_crypto_ports.dart';
 
@@ -141,7 +145,9 @@ class GroupCrypto {
     required String Function() ownUserId,
     required Future<String> Function() newKey,
     DateTime Function() now = DateTime.now,
+    Future<List<String>> Function()? ownDeviceIds,
   }) : _store = store,
+       _ownDeviceIds = ownDeviceIds,
        _engine = engine,
        _api = api,
        _keys = keys,
@@ -157,6 +163,14 @@ class GroupCrypto {
   final Future<String> Function() _newKey;
   final DateTime Function() _now;
   final KeyedMutex _locks = KeyedMutex();
+
+  /// The caller's active key devices (`ListMyKeyDevices`); null: no upkeep.
+  final Future<List<String>> Function()? _ownDeviceIds;
+  List<String>? _ownDevicesCache;
+  DateTime? _ownDevicesAt;
+
+  /// How long one `ListMyKeyDevices` answer serves [addOwnDevices].
+  static const Duration ownDevicesTtl = Duration(minutes: 10);
 
   static const String _createLock = '\u0000create';
   static const String _welcomeLock = '\u0000welcomes';
@@ -294,6 +308,82 @@ class GroupCrypto {
         });
       });
 
+  /// Device upkeep (audit P0, PR 1.4): brings the caller's other active key
+  /// devices into [groupId] when the group does not have them yet (a device
+  /// added to the account after the group was made never got a welcome, and
+  /// nothing else adds it). Any of the caller's devices in the group may do
+  /// it: one commit that adds their key packages, with welcomes, through
+  /// `CommitGroup` (the server checks each welcome target is a member's
+  /// registered device).
+  ///
+  /// [group] is the group as just read (open, sync), so the check reads
+  /// nothing more. The device list is one `ListMyKeyDevices` answer kept for
+  /// [ownDevicesTtl]; key packages are claimed only when a device is
+  /// missing. Answers how many devices were added (0 when nothing was
+  /// missing, the claim found no package, or upkeep is off).
+  Future<int> addOwnDevices(String groupId, pb.Group group) =>
+      _locks.run(groupId, () async {
+        final list = _ownDeviceIds;
+        if (list == null ||
+            group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) {
+          return 0;
+        }
+        final local = await _store.group(groupId);
+        if (local == null) return 0;
+        final now = _now();
+        final at = _ownDevicesAt;
+        if (_ownDevicesCache == null ||
+            at == null ||
+            now.difference(at) >= ownDevicesTtl) {
+          _ownDevicesCache = await list();
+          _ownDevicesAt = now;
+        }
+        final me = _ownUserId();
+        final device = await _device();
+        final ownId = utf8.decode(device.id, allowMalformed: true);
+        final tree = await _treeDevices(local.state);
+        final known = {
+          ..._devicesOf(group, me),
+          ...group.pendingRemovalDeviceIds,
+          ...tree,
+          ownId,
+        };
+        final missing = {
+          for (final d in _ownDevicesCache!)
+            if (!known.contains(d)) d,
+        };
+        if (missing.isEmpty) return 0;
+        final packages = [
+          for (final c in await _claim(
+            me,
+            excludeDeviceId: ownId,
+            optional: true,
+          ))
+            if (missing.contains(c.deviceId)) c,
+        ];
+        if (packages.isEmpty) return 0;
+        await _changeLocked(groupId, (local, g, device) async {
+          final built = await _engine().commitChange(
+            device.state,
+            local.state,
+            addKeyPackages: [for (final p in packages) p.keyPackage],
+          );
+          return _Step(built, (change, key) async {
+            await _api.commit(
+              pb.CommitGroupRequest(
+                idempotencyKey: key,
+                groupId: groupId,
+                mlsGeneration: Int64(kGroupGeneration),
+                mlsEpoch: Int64(local.epoch),
+                change: change,
+              ),
+            );
+            return g;
+          }, welcomeIds: [for (final p in packages) p.deviceId]);
+        });
+        return packages.length;
+      });
+
   /// Removes [userId] (an admin's call): a commit that removes every device
   /// of theirs in the tree.
   Future<pb.Group> removeMember(String groupId, String userId) =>
@@ -376,12 +466,34 @@ class GroupCrypto {
       reportKey: reportKey,
       edit: pb.MessageEdit(targetMessageId: messageId, newText: newText),
     );
-    final sent = await _sendLocked(groupId, content, control: true);
-    await _applyEdit(groupId, messageId, newText, mine: true);
+    final (sent, group) = await _sendLockedWithGroup(
+      groupId,
+      content,
+      control: true,
+    );
+    final device = await _device();
+    await _applyEdit(
+      groupId,
+      messageId,
+      newText,
+      mine: true,
+      editorDeviceId: utf8.decode(device.id, allowMalformed: true),
+      editorDevices: _devicesOf(group, _ownUserId()).toList(),
+      editCreatedAtMicros: _micros(sent.createdAt.toDateTime()),
+    );
     return sent;
   });
 
   Future<pb.GroupMessage> _sendLocked(
+    String groupId,
+    Uint8List content, {
+    required bool control,
+  }) async =>
+      (await _sendLockedWithGroup(groupId, content, control: control)).$1;
+
+  /// [_sendLocked], with the group as it was checked for the send (its
+  /// member devices; no extra read).
+  Future<(pb.GroupMessage, pb.Group)> _sendLockedWithGroup(
     String groupId,
     Uint8List content, {
     required bool control,
@@ -404,8 +516,10 @@ class GroupCrypto {
       if (group.mlsEpoch.toInt() != local.epoch) continue;
 
       // The ratchet moved: stored before the ciphertext leaves the device.
+      Uint8List? ownDeviceId;
       final ciphertext = await _store.write(() async {
         final device = await _device();
+        ownDeviceId = device.id;
         final fresh = await _local(groupId);
         final enc = await _engine().encrypt(device.state, fresh.state, content);
         await _store.putGroup(fresh.copyWith(state: enc.groupState));
@@ -440,11 +554,13 @@ class GroupCrypto {
               mine: true,
               epoch: local.epoch,
               content: content,
+              // The author's device: what a later edit is checked against.
+              senderDeviceId: ownDeviceId,
             ),
           ),
         );
       }
-      return sent;
+      return (sent, group);
     }
     throw const GroupCryptoException(GroupCryptoFailure.busy);
   }
@@ -678,6 +794,9 @@ class GroupCrypto {
           edit.targetMessageId,
           edit.newText,
           mine: m.fromSelf,
+          editorDeviceId: sender,
+          editorDevices: _devicesOf(group, m.senderId).toList(),
+          editCreatedAtMicros: createdAt,
         );
       }
       return false;
@@ -699,18 +818,43 @@ class GroupCrypto {
     return true;
   }
 
-  /// An edit applies only to a stored, visible message of the same author
-  /// (the server checks nothing of an encrypted edit).
+  /// An edit applies only to a stored, visible message written by the
+  /// edit's own author, inside the edit window (the server checks nothing of
+  /// an encrypted edit, so every rule is here):
+  ///
+  /// - the editor is the MLS-authenticated sender, already bound to the
+  ///   sending user's devices (`check == 'ok'`) by the caller;
+  /// - the target was sent by that same user: its stored sender device is
+  ///   [editorDeviceId] or one of [editorDevices] (the editor's devices in
+  ///   the group). A target with no stored device (rows from before this
+  ///   rule) takes only this user's own edit of their own message;
+  /// - [editCreatedAtMicros] is at most `kMaxEditAgeMicros` (15 minutes
+  ///   plus 5 of slack, as for one-to-one chats) after the target.
   Future<void> _applyEdit(
     String groupId,
     String targetId,
     String newText, {
     required bool mine,
+    required String editorDeviceId,
+    required List<String> editorDevices,
+    required int editCreatedAtMicros,
   }) => _store.write(() async {
     final target = await _store.message(groupId, targetId);
     if (target == null ||
         target.state != GroupMessageLocalState.visible ||
         target.mine != mine) {
+      return;
+    }
+    final author = target.senderDeviceId;
+    if (author == null) {
+      if (!(target.mine && mine)) return;
+    } else {
+      final authorId = utf8.decode(author, allowMalformed: true);
+      if (authorId != editorDeviceId && !editorDevices.contains(authorId)) {
+        return;
+      }
+    }
+    if (editCreatedAtMicros - target.createdAtMicros > kMaxEditAgeMicros) {
       return;
     }
     final old = decodeMessageContentLenient(target.content!);

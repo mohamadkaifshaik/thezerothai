@@ -54,6 +54,7 @@ import '../../posts/presentation/post_subscription_policy.dart';
 import '../../premium/presentation/plus_upsell.dart';
 import '../../posts/presentation/post_error_messages.dart'
     show kReplyAudienceUnavailableMessage;
+import '../data/article_local_drafts.dart';
 import '../domain/article.dart';
 import '../domain/articles_repository.dart';
 import 'article_text_controller.dart';
@@ -72,6 +73,7 @@ import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';
 import 'widgets/article_image_block.dart';
+import 'unload/unload_guard.dart';
 
 part 'articles_persistence.dart';
 part 'articles_library.dart';
@@ -84,6 +86,8 @@ part 'articles_reader_actions.dart';
 part 'articles_conversation.dart';
 part 'articles_blocks.dart';
 part 'articles_publish_dialog.dart';
+part 'articles_leave.dart';
+part 'articles_link_dialog.dart';
 
 /// Whether the article library shows beside the page in a window [width] wide:
 /// from 840dp on the tablet layout ([tablet]: both flags, 600-1199dp), from
@@ -183,6 +187,24 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   ArticleRecord? _conflict;
   Timer? _debounce;
 
+  /// Writes the editor's content to this device shortly after each change
+  /// ([ArticleLocalDrafts]), so nothing typed is lost before the server has
+  /// it.
+  Timer? _localWrite;
+
+  /// The save in flight, so leaving can wait for it instead of failing.
+  Future<bool>? _saveInFlight;
+
+  /// Asks the browser to confirm closing the tab while changes are unsaved.
+  final _unloadGuard = UnloadGuard();
+
+  /// The block under the mouse (its remove button shows), or null.
+  int? _hoveredBlock;
+
+  /// The device copy of unsaved edits; null where none is provided (tests).
+  /// Read once here, so [dispose] can still write to it.
+  ArticleLocalDrafts? _localDrafts;
+
   /// Reports a published article read for 20 s to its creator's ranking.
   Timer? _readDwell;
   _PublishOptions? _retryOptions;
@@ -211,6 +233,11 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    try {
+      _localDrafts = context.read<ArticleLocalDrafts?>();
+    } on ProviderNotFoundException {
+      _localDrafts = null;
+    }
     if (!_sideRequested &&
         widget.articleId != null &&
         !widget.reader &&
@@ -296,6 +323,13 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       ..dispose();
     _debounce?.cancel();
     _readDwell?.cancel();
+    // A change not yet written to the device is written now: the server may
+    // never get it (the save timer died with this page).
+    if (_localWrite?.isActive ?? false) {
+      _localWrite!.cancel();
+      unawaited(_writeLocal());
+    }
+    _unloadGuard.dispose();
     _title.dispose();
     for (final b in _blocks) {
       b.dispose();
@@ -303,7 +337,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool restoreLocal = true}) async {
     final loadGeneration = ++_loadGeneration;
     if (_record?.draft.id != widget.articleId) {
       _coverBytes = null;
@@ -327,25 +361,11 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       } else {
         final record = await _repository.get(widget.articleId!);
         if (!mounted || loadGeneration != _loadGeneration) return;
-        _coverMediaId = record.draft.coverMediaId;
-        _title.removeListener(_changed);
-        _title.text = record.draft.title;
-        _title.addListener(_changed);
-        for (final block in _blocks) {
-          block.dispose();
-        }
-        _blocks.clear();
-        for (final block in record.draft.blocks) {
-          _blocks.add(_EditableBlock(block, _changed));
-        }
-        if (_blocks.isEmpty) {
-          _blocks.add(
-            _EditableBlock(
-              ArticleBlock(kind: ArticleBlockKind.paragraph),
-              _changed,
-            ),
-          );
-        }
+        _applyContent(
+          record.draft.title,
+          record.draft.coverMediaId,
+          record.draft.blocks,
+        );
         setState(() {
           _record = record;
           _dirty = false;
@@ -353,6 +373,10 @@ class _ArticlesScreenState extends State<ArticlesScreen>
           _active = 0;
         });
         _contentSnapshot = _contentKey;
+        if (!widget.reader && !widget.preview && restoreLocal) {
+          await _restoreLocal(record, loadGeneration);
+          if (!mounted || loadGeneration != _loadGeneration) return;
+        }
         _readDwell?.cancel();
         if (record.published) {
           final signals = ContentSignalReporter.maybeOf(context);
@@ -372,6 +396,36 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         setState(() => _loading = false);
       }
     }
+  }
+
+  /// Puts [title], [coverMediaId] and [blocks] in the editor without
+  /// counting it as an edit (the caller sets the dirty state).
+  void _applyContent(
+    String title,
+    String? coverMediaId,
+    List<ArticleBlock> blocks,
+  ) {
+    _coverMediaId = coverMediaId;
+    _title.removeListener(_changed);
+    _title.text = title;
+    _title.addListener(_changed);
+    for (final block in _blocks) {
+      block.dispose();
+    }
+    _blocks.clear();
+    for (final block in blocks) {
+      _blocks.add(_EditableBlock(block, _changed));
+    }
+    if (_blocks.isEmpty) {
+      _blocks.add(
+        _EditableBlock(
+          ArticleBlock(kind: ArticleBlockKind.paragraph),
+          _changed,
+        ),
+      );
+    }
+    _active = 0;
+    _hoveredBlock = null;
   }
 
   /// The copy for a body over a server limit, or null. Both limits are shown
@@ -439,6 +493,11 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       const Duration(milliseconds: 800),
       () => unawaited(_save()),
     );
+    _localWrite?.cancel();
+    _localWrite = Timer(
+      const Duration(milliseconds: 250),
+      () => unawaited(_writeLocal()),
+    );
   }
 
   @override
@@ -467,6 +526,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     final tablet = tabletLayoutAt(context);
     final sides = tablet ? MediaQuery.paddingOf(context) : EdgeInsets.zero;
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    _unloadGuard.active = _dirty || _saving;
     return PopScope(
       // Nothing to pop (reached with go from the drawer): take the back
       // gesture ourselves so _back() can step up to the library or Home.
@@ -493,16 +553,19 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                     color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
-                leading: BackButton(
-                  onPressed: _saving || _busy ? null : () => unawaited(_back()),
-                ),
+                // Never disabled: a slow or failed save must not trap the
+                // author (_back waits for it, then offers to leave).
+                leading: BackButton(onPressed: () => unawaited(_back())),
                 title: _headerTitle(phone: phone, read: read),
                 actions: [
                   if (widget.reader && _record != null)
                     IconButton(
                       tooltip: 'Focus mode',
-                      onPressed: () => context.go(
-                        '/articles/${_record!.draft.id}${widget.focus ? '' : '/focus'}',
+                      // Replace, not go: the pages under the reader (the
+                      // feed it was opened from) stay, so Back returns there.
+                      onPressed: () => context.replace(
+                        '${AppRouter.articlePath(_record!.draft.id)}'
+                        '${widget.focus ? '' : '/focus'}',
                       ),
                       icon: Icon(
                         widget.focus ? Icons.fullscreen_exit : Icons.fullscreen,

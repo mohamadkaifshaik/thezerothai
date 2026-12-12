@@ -57,6 +57,11 @@ GroupChats buildGroupChats({
           keys: KeysGroupClaims(keysRepository),
           ownUserId: () => onboardingBloc.state.myUserId ?? '',
           newKey: newKey,
+          // Device upkeep (audit PR 1.4): the caller's active key devices.
+          ownDeviceIds: () async => [
+            for (final d in (await keysRepository.listMine()).devices)
+              if (!d.inactive) d.deviceId,
+          ],
         )
       : null;
   bool groupsOn() =>

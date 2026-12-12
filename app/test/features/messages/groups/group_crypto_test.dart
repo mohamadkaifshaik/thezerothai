@@ -178,6 +178,110 @@ void main() {
     );
   });
 
+  // Audit P0 (PR 1.4): a device added to the account after the group was
+  // made is brought in by one of the user's devices already there.
+  test('a new device of a member joins the group through upkeep', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    await world.addDevice('bob', 'b2'); // Bob signs in on a new phone
+
+    final group = server.groupFor(g.id, 'bob');
+    expect(await b1.addOwnDevices(g.id, group), 1);
+    expect(server.groups[g.id]!.devices['bob'], contains(_dev('b2')));
+    // Nothing more to add: no claim, no commit, and the device list is cached.
+    final commits = server.groups[g.id]!.commits.length;
+    expect(await b1.addOwnDevices(g.id, server.groupFor(g.id, 'bob')), 0);
+    expect(server.groups[g.id]!.commits.length, commits);
+    expect(world.listCalls, 1);
+
+    await a1.sendText(g.id, 'hi both phones');
+    final b2 = world.crypto('b2');
+    expect((await b2.sync(g.id)).joined, isTrue);
+    expect(await world.texts('b2', g.id), ['hi both phones']);
+    // Everyone still trusts the tree.
+    expect((await a1.verify(server.groupFor(g.id, 'alice'))).trusted, isTrue);
+  });
+
+  test('upkeep never touches another member\'s devices', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    await world.addDevice('bob', 'b2');
+    // Alice's upkeep looks at Alice's devices only.
+    expect(await a1.addOwnDevices(g.id, server.groupFor(g.id, 'alice')), 0);
+    expect(server.groups[g.id]!.devices['bob'], isNot(contains(_dev('b2'))));
+  });
+
+  // Audit P0 (PR 1.1): the server cannot read an encrypted edit, so each
+  // device checks who wrote the target and when.
+  group('an edit is checked on every device', () {
+    test('another member cannot edit someone else\'s message', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob', 'carol']);
+      final sent = await a1.sendText(g.id, 'meet at 6');
+      final b1 = world.crypto('b1');
+      final c1 = world.crypto('c1');
+      await b1.sync(g.id);
+      await c1.sync(g.id);
+
+      // Bob's client is changed to edit Alice's message.
+      await b1.sendEdit(g.id, sent.id, 'meet at 9');
+      await c1.sync(g.id);
+      await a1.sync(g.id);
+      await world.crypto('a2').sync(g.id);
+
+      for (final d in ['b1', 'c1', 'a1', 'a2']) {
+        expect(await world.texts(d, g.id), ['meet at 6'], reason: d);
+        expect(
+          (await world.store(d).message(g.id, sent.id))?.editedAtMicros,
+          isNull,
+          reason: d,
+        );
+      }
+    });
+
+    test('the author\'s other device may edit', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'typo');
+      final a2 = world.crypto('a2');
+      await a2.sync(g.id);
+      await world.crypto('b1').sync(g.id);
+      await a2.sendEdit(g.id, sent.id, 'fixed');
+      await world.crypto('b1').sync(g.id);
+      await a1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['fixed']);
+      expect(await world.texts('a1', g.id), ['fixed']);
+      expect(await world.texts('a2', g.id), ['fixed']);
+    });
+
+    test('an edit past the window is not applied', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'old');
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      server.advance(const Duration(minutes: 21));
+      await a1.sendEdit(g.id, sent.id, 'too late');
+      await b1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['old']);
+      expect(await world.texts('a1', g.id), ['old']);
+    });
+
+    test('an edit inside the window applies', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final sent = await a1.sendText(g.id, 'soon');
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      server.advance(const Duration(minutes: 14));
+      await a1.sendEdit(g.id, sent.id, 'still ok');
+      await b1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['still ok']);
+    });
+  });
+
   test('an unsent message becomes a tombstone', () async {
     final a1 = world.crypto('a1');
     final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
@@ -249,8 +353,15 @@ class _World {
       keys: keys,
       ownUserId: () => _owner[name]!,
       newKey: () async => (_keyN++).toRadixString(16).padLeft(32, '0'),
+      ownDeviceIds: () async {
+        listCalls++;
+        return [for (final d in keys.devices[_owner[name]!]!) d.id];
+      },
     ),
   );
+
+  /// How many `ListMyKeyDevices` reads the cryptos made.
+  var listCalls = 0;
 
   Future<List<String>> texts(String name, String gid) async => [
     for (final m in await _stores[name]!.messages(gid))
@@ -408,6 +519,9 @@ class _Server {
   final Map<String, Object> _replays = {};
   var _n = 0;
   var _clock = 1000000;
+
+  /// Moves the server clock on (message times are server stamps).
+  void advance(Duration d) => _clock += d.inSeconds;
   var _change = 0;
   String? hideDevice;
   bool loseNextAnswer = false;
@@ -577,7 +691,10 @@ class _Server {
 
   pb.CommitGroupResponse commit(String uid, pb.CommitGroupRequest r) {
     final g = groups[r.groupId]!;
+    final builtOn = g.epoch;
     _applyCommit(g, uid, r.change, r.mlsEpoch.toInt());
+    // As the server's applyGroupCommit: welcomed devices join their owner.
+    if (r.change.welcomeDeviceIds.isNotEmpty) _welcome(g, r.change, builtOn);
     g.pending = [
       for (final d in g.pending)
         if (!r.removedDeviceIds.contains(d)) d,

@@ -33,3 +33,43 @@ String formatRelativeTimeSpoken(DateTime time, DateTime now) {
   if (diff.inDays < 7) return plural(diff.inDays, 'day');
   return DateFormat.yMMMMd().format(time.toLocal());
 }
+
+/// The chat-list time (WhatsApp and Telegram style), in the device zone:
+/// the clock today (`10:42 AM`, or `10:42` with [use24Hour]), `Yesterday`,
+/// the weekday within the last week (`Tue`), then a date (`Dec 4`, or
+/// `Dec 4, 2025` for another year). Times in the future read as today.
+String formatInboxTime(DateTime time, DateTime now, {bool use24Hour = false}) {
+  final local = time.toLocal();
+  final today = _dayOf(now.toLocal());
+  final day = _dayOf(local);
+  final days = today.difference(day).inDays;
+  if (days <= 0) {
+    return (use24Hour ? DateFormat.Hm() : DateFormat.jm()).format(local);
+  }
+  if (days == 1) return 'Yesterday';
+  if (days < 7) return DateFormat.E().format(local);
+  return local.year == now.toLocal().year
+      ? DateFormat.MMMd().format(local)
+      : DateFormat.yMMMd().format(local);
+}
+
+/// [formatInboxTime] spelled out for screen readers: `at 10:42 AM`,
+/// `yesterday`, `on Tuesday`, `on December 4`.
+String formatInboxTimeSpoken(
+  DateTime time,
+  DateTime now, {
+  bool use24Hour = false,
+}) {
+  final local = time.toLocal();
+  final days = _dayOf(now.toLocal()).difference(_dayOf(local)).inDays;
+  if (days <= 0) {
+    return 'at ${(use24Hour ? DateFormat.Hm() : DateFormat.jm()).format(local)}';
+  }
+  if (days == 1) return 'yesterday';
+  if (days < 7) return 'on ${DateFormat.EEEE().format(local)}';
+  return 'on ${(local.year == now.toLocal().year ? DateFormat.MMMMd() : DateFormat.yMMMMd()).format(local)}';
+}
+
+/// Midnight of [t]'s calendar day, as a UTC date so day counts ignore
+/// daylight-saving shifts.
+DateTime _dayOf(DateTime t) => DateTime.utc(t.year, t.month, t.day);
