@@ -5,6 +5,7 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/communities_screen.dart';
 import 'package:dzeroth/features/communities/presentation/widgets/communities_phone.dart';
+import 'package:dzeroth/features/search/data/search_repository.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,11 +13,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../../../support/fakes/lists_flags_support.dart';
 import '../../../../support/helpers/geometry.dart';
-import '../../../../support/rigs/communities_tablet_rig.dart' show showExploreTab;
+import '../../../../support/rigs/communities_tablet_rig.dart'
+    show showExploreTab;
 import '../../../../support/rigs/theme_harness.dart';
 
 class _MockCommunities extends Mock implements CommunitiesRepository {}
+
+class _MockSearch extends Mock implements SearchRepository {}
 
 pb.Community _community(
   int i, {
@@ -160,6 +165,9 @@ void main() {
     expect(find.text('Bengaluru Runners'), findsOneWidget);
     expect(find.text('Flutter India'), findsOneWidget);
 
+    // The sort pills come first in the row: scroll it to the topic.
+    await tester.ensureVisible(find.text('Tech'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tech'));
     await tester.pumpAndSettle();
     expect(find.text('Chess club'), findsOneWidget);
@@ -174,6 +182,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Flutter India'), findsNothing);
 
+    await tester.ensureVisible(find.text('For you'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('For you'));
     await tester.pumpAndSettle();
     expect(find.text('Chess club'), findsNothing);
@@ -346,4 +356,204 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Banned'), findsOneWidget);
   });
+
+  group('server name search', () {
+    late _MockSearch search;
+
+    setUp(() {
+      search = _MockSearch();
+    });
+
+    void stubSearch(String query, List<pb.Community> rows, {String? next}) {
+      when(
+        () => search.searchCommunities(
+          query,
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            SearchCommunitiesPage(communities: rows, nextPageToken: next),
+      );
+    }
+
+    Future<void> openWith(
+      WidgetTester tester, {
+      required Set<String> features,
+      Size size = const Size(360, 800),
+    }) => pumpThemed(
+      tester,
+      withListsFlags(
+        features,
+        MultiRepositoryProvider(
+          providers: [
+            RepositoryProvider<CommunitiesRepository>.value(value: repo),
+            RepositoryProvider<SearchRepository>.value(value: search),
+          ],
+          child: const CommunitiesScreen(),
+        ),
+      ),
+      brightness: Brightness.light,
+      size: size,
+      textScale: 1.0,
+      useScaffold: false,
+    );
+
+    Future<void> type(
+      WidgetTester tester,
+      String text, {
+      bool phone = true,
+    }) async {
+      if (phone) {
+        await tester.tap(find.byTooltip('Search communities'));
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in const [Size(360, 800), Size(1200, 900)]) {
+      final phone = size.width < AppBreakpoints.mobile;
+      testWidgets(
+        'finds a community outside the loaded rows (${size.width} dp)',
+        (tester) async {
+          stubMine(const []);
+          stubDirectory([_community(2, name: 'Chess club')]);
+          stubSearch('ches', [
+            _community(2, name: 'Chess club'),
+            _community(7, name: 'Chess masters'),
+          ]);
+          await openWith(tester, features: {'search_lists'}, size: size);
+          if (!phone) await showExploreTab(tester);
+          await type(tester, 'ches', phone: phone);
+
+          expect(find.text('Chess club'), findsOneWidget);
+          expect(find.text('Chess masters'), findsOneWidget);
+          expect(find.text('MORE COMMUNITIES'), findsOneWidget);
+          expect(find.text('2 Communities match "ches"'), findsOneWidget);
+          expectNoOverflow(tester);
+        },
+      );
+    }
+
+    testWidgets('nothing loaded or found says nothing matches', (tester) async {
+      stubMine(const []);
+      stubDirectory([
+        for (var i = 0; i < 50; i++) _community(i, name: 'Club $i'),
+      ]);
+      stubSearch('zz', const []);
+      await openWith(tester, features: {'search_lists'});
+      await type(tester, 'zz');
+      // The server searched every Community, so this is not "among the
+      // Communities shown".
+      expect(find.text('No Communities match.'), findsWidgets);
+    });
+
+    testWidgets('one character, or search_lists off, asks nothing', (
+      tester,
+    ) async {
+      stubMine(const []);
+      stubDirectory([_community(2, name: 'Chess club')]);
+      await openWith(tester, features: const {});
+      await type(tester, 'ches');
+      await tester.enterText(find.byType(TextField), 'c');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      verifyNever(
+        () => search.searchCommunities(
+          any(),
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+        ),
+      );
+    });
+
+    testWidgets('the server is asked once the typing pauses', (tester) async {
+      stubMine(const []);
+      stubDirectory(const []);
+      stubSearch('chess', const []);
+      await openWith(tester, features: {'search_lists'});
+      await tester.tap(find.byTooltip('Search communities'));
+      await tester.pumpAndSettle();
+      for (final text in ['ch', 'che', 'ches', 'chess']) {
+        await tester.enterText(find.byType(TextField), text);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      verify(
+        () => search.searchCommunities(
+          any(),
+          pageToken: any(named: 'pageToken'),
+          pageSize: any(named: 'pageSize'),
+        ),
+      ).called(1);
+    });
+  });
+
+  testWidgets('Top and New switch the directory order', (tester) async {
+    stubMine(const []);
+    stubDirectory([_community(1, name: 'Biggest')]);
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+        sort: pb.CommunityDirectorySort.COMMUNITY_DIRECTORY_SORT_NEW,
+      ),
+    ).thenAnswer(
+      (_) async =>
+          CommunitiesPage(communities: [_community(9, name: 'Newest')]),
+    );
+    await open(tester);
+    expect(find.text('Biggest'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('sort-newest')));
+    await tester.pumpAndSettle();
+    expect(find.text('Newest'), findsOneWidget);
+    expect(find.text('Biggest'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('sort-top')));
+    await tester.pumpAndSettle();
+    expect(find.text('Biggest'), findsOneWidget);
+  });
+
+  forEachThemeAndWidth('Show more loads the next page and fits', (
+    tester,
+    env,
+  ) async {
+    stubMine(const []);
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: '',
+      ),
+    ).thenAnswer(
+      (_) async => CommunitiesPage(
+        communities: [_community(1, name: 'First page')],
+        nextPageToken: 't1',
+      ),
+    );
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: 't1',
+      ),
+    ).thenAnswer(
+      (_) async =>
+          CommunitiesPage(communities: [_community(2, name: 'Second page')]),
+    );
+    await open(tester, env: env);
+    await showExploreTab(tester);
+    final more = find.byKey(const ValueKey('communities-show-more'));
+    await tester.scrollUntilVisible(
+      more,
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expectNoOverflow(tester);
+    expect(tester.getSize(more).height, greaterThanOrEqualTo(48));
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.text('Second page'), findsOneWidget);
+    expect(more, findsNothing);
+  }, textScales: kMatrixTextScalesLarge);
 }
