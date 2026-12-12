@@ -337,6 +337,16 @@ class ModerationLogAction extends $pb.ProtobufEnum {
       ModerationLogAction._(
           10, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_REMOVE_MEMBER');
 
+  /// A post was pinned to the top of the feed (post_id set).
+  static const ModerationLogAction MODERATION_LOG_ACTION_PIN =
+      ModerationLogAction._(
+          11, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_PIN');
+
+  /// A post was unpinned (post_id set). A hide that unpins writes its HIDE entry only.
+  static const ModerationLogAction MODERATION_LOG_ACTION_UNPIN =
+      ModerationLogAction._(
+          12, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_UNPIN');
+
   static const $core.List<ModerationLogAction> values = <ModerationLogAction>[
     MODERATION_LOG_ACTION_UNSPECIFIED,
     MODERATION_LOG_ACTION_HIDE,
@@ -349,10 +359,12 @@ class ModerationLogAction extends $pb.ProtobufEnum {
     MODERATION_LOG_ACTION_MODERATOR_LEFT,
     MODERATION_LOG_ACTION_OWNER_HANDOVER,
     MODERATION_LOG_ACTION_REMOVE_MEMBER,
+    MODERATION_LOG_ACTION_PIN,
+    MODERATION_LOG_ACTION_UNPIN,
   ];
 
   static final $core.List<ModerationLogAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 10);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static ModerationLogAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

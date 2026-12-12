@@ -4,7 +4,11 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/network/rate_limit_hold.dart';
 import 'package:dzeroth/features/search/data/rpc_explore_feed_repository.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart'
-    show SearchRateLimitedException, SearchUnavailableException;
+    show
+        ConnectSearchRepository,
+        SearchRateLimitHolds,
+        SearchRateLimitedException,
+        SearchUnavailableException;
 import 'package:dzeroth/features/search/domain/explore_feed.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
@@ -219,6 +223,55 @@ void main() {
       answer = (_, _) => pb.ExploreFeedResponse();
       await repo.load();
       expect(transport.calledProcedures, hasLength(2));
+    });
+  });
+
+  group('with the search repository holds, as the app wires them', () {
+    late FakeTransport transport;
+    late ConnectSearchRepository search;
+
+    setUp(() {
+      transport = FakeTransport((p, i) async => answer(p, i));
+      final holds = SearchRateLimitHolds();
+      final api = ApiClient.withTransport(transport);
+      search = ConnectSearchRepository(apiClient: api, rateLimitHolds: holds);
+      repo = RpcExploreFeedRepository(
+        apiClient: api,
+        rateLimitHold: holds.posts,
+      );
+    });
+
+    connect.ConnectException rateLimited({String? limitName}) => withDetail(
+      connect.Code.resourceExhausted,
+      common.ErrorReason.ERROR_REASON_RATE_LIMITED,
+      metadata: {'limit': ?limitName},
+    );
+
+    test('a SearchPeople daily cap does not hold the Explore grid', () async {
+      answer = (_, _) => throw rateLimited(limitName: 'search_people_daily');
+      await expectLater(
+        search.searchPeople('ab'),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+
+      answer = (_, _) => pb.ExploreFeedResponse();
+      await repo.load();
+      expect(transport.calledProcedures, hasLength(2));
+    });
+
+    test('a SearchPosts limit holds the Explore grid', () async {
+      answer = (_, _) => throw rateLimited();
+      await expectLater(
+        search.searchPosts('#go', tab: pb.SearchTab.SEARCH_TAB_TOP),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+
+      answer = (_, _) => pb.ExploreFeedResponse();
+      await expectLater(
+        repo.load(),
+        throwsA(isA<SearchRateLimitedException>()),
+      );
+      expect(transport.calledProcedures, hasLength(1));
     });
   });
 

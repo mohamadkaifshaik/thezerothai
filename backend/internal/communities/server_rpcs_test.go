@@ -47,6 +47,7 @@ type fakeService struct {
 	roleRes  RoleResult
 	logPage  LogPage
 	hiddenIn []HiddenInput
+	pins     []PinInput
 	hidden   HiddenPostsPage
 }
 
@@ -370,6 +371,13 @@ func (s *fakeService) ListHiddenCommunityPosts(_ context.Context, uid string, in
 	defer s.modMu.Unlock()
 	s.hiddenIn, s.gotUser = append(s.hiddenIn, in), uid
 	return s.hidden, s.err
+}
+
+func (s *fakeService) SetCommunityPin(_ context.Context, uid string, in PinInput) (View, error) {
+	s.modMu.Lock()
+	defer s.modMu.Unlock()
+	s.pins, s.gotUser = append(s.pins, in), uid
+	return s.view, s.err
 }
 
 func TestServer_CreateAndUpdateCategory(t *testing.T) {

@@ -65,6 +65,8 @@ const (
 	LimitJoined = "communities_joined"
 	// LimitModerators is COMMUNITY_MAX_MODERATORS (10 per community).
 	LimitModerators = "community_moderators"
+	// LimitPins is MaxPins (3 pinned posts per community).
+	LimitPins = "community_pins"
 )
 
 // LimitReached is FAILED_PRECONDITION + LIMIT_REACHED with metadata["limit"] = limit (one of the Limit* names).

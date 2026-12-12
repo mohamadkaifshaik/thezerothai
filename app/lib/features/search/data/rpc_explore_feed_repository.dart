@@ -12,8 +12,9 @@ import 'search_repository.dart' show mapSearchError;
 /// feed state. Errors are mapped as `ExploreMedia`'s are ([mapSearchError]),
 /// so FEATURE_DISABLED is a `SearchUnavailableException`.
 ///
-/// [rateLimitHold] is the search repository's hold (ExploreFeed shares the
-/// SearchPosts bucket on the server): after a RATE_LIMITED answer, [load]
+/// [rateLimitHold] is the search repository's `posts` hold
+/// (`SearchRateLimitHolds.posts`; ExploreFeed shares the SearchPosts bucket
+/// on the server): after a RATE_LIMITED answer, [load]
 /// short-circuits until the hold expires, as `ConnectSearchRepository` reads
 /// do. [markNotInterested] is on another bucket and ignores it. Without a
 /// hold nothing is held. [onUnexpectedError] receives an

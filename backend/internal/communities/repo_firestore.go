@@ -82,6 +82,8 @@ type communityDoc struct {
 	AvatarMediaID  string `firestore:"avatarMediaId,omitempty"`
 	AvatarURL      string `firestore:"avatarUrl,omitempty"`
 	AvatarThumbURL string `firestore:"avatarThumbUrl,omitempty"`
+	// PinnedPostIDs is absent until the first pin (SetCommunityPin), newest pin first, at most MaxPins.
+	PinnedPostIDs []string `firestore:"pinnedPostIds,omitempty"`
 }
 
 // memberDoc is communities/{cid}/communityMembers/{uid} (D2): state is JOINED or BANNED, never a role; joinedAt (JOINED) or bannedAt
@@ -124,7 +126,8 @@ func (d communityDoc) community(id string) Community {
 		ID: id, Name: d.Name, NameLower: d.NameLower, Description: d.Description, OwnerID: d.OwnerID, ModeratorIDs: slices.Clone(d.ModeratorIDs),
 		MemberCount: d.MemberCount, Status: Status(d.Status), Visibility: d.Visibility, ModlogSeq: d.ModlogSeq,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Category: Category(d.Category),
-		Avatar: Avatar{MediaID: d.AvatarMediaID, URL: d.AvatarURL, ThumbURL: d.AvatarThumbURL},
+		Avatar:        Avatar{MediaID: d.AvatarMediaID, URL: d.AvatarURL, ThumbURL: d.AvatarThumbURL},
+		PinnedPostIDs: slices.Clone(d.PinnedPostIDs),
 	}
 	for _, r := range d.Rules {
 		c.Rules = append(c.Rules, Rule(r))

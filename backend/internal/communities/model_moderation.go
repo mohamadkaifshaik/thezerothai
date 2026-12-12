@@ -36,6 +36,9 @@ type Moderation interface {
 	// ListHiddenCommunityPosts is one page of the posts and replies still hidden in the community that a moderator may restore, post id
 	// ascending, for the owner and moderators (FORBIDDEN not_moderator otherwise).
 	ListHiddenCommunityPosts(ctx context.Context, uid string, in HiddenInput) (HiddenPostsPage, error)
+	// SetCommunityPin pins or unpins a root post (pins.go). Owner or moderator (FORBIDDEN not_moderator otherwise), ARCHIVED is
+	// COMMUNITY_STATE, a pin of a post not listed in this community is NOT_FOUND, a fourth pin is LIMIT_REACHED community_pins.
+	SetCommunityPin(ctx context.Context, uid string, in PinInput) (View, error)
 }
 
 // HiddenInput is a ListHiddenCommunityPosts request after the transport layer. PageSize 0 is HiddenPageDefault; over HiddenPageMax is

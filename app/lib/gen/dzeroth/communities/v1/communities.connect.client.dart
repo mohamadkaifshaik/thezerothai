@@ -412,4 +412,30 @@ extension type CommunityServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Pin (pinned=true) or unpin a root post or quote at the top of the community's feed. Owner and moderators only, else
+  /// FORBIDDEN "not_moderator"; missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived".
+  /// A pin needs a root post or quote created into this community and listed there now (not hidden, not removed by the
+  /// platform), else NOT_FOUND "post not found"; an unpin accepts any id on the list (the post may be gone). At most
+  /// COMMUNITY_MAX_PINS (3) pins, newest first: a fourth => LIMIT_REACHED "community_pins". Already in the wanted state =>
+  /// success, the idempotency doc only. One transaction: idempotency doc, the community (fresh), the actor's
+  /// memberships, the post (fresh, pins only), then the community (pinned_post_ids and a PIN or UNPIN log entry) and
+  /// idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
+  /// "community_mod_actions_daily". Returns the community as stored.
+  Future<dzerothcommunitiesv1communities.SetCommunityPinResponse> setCommunityPin(
+    dzerothcommunitiesv1communities.SetCommunityPinRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.CommunityService.setCommunityPin,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

@@ -23,7 +23,6 @@ import '../core/crypto/crypto_engine_factory.dart';
 import '../core/crypto/guarded_crypto_engine.dart';
 import '../core/network/api_client.dart';
 import '../core/network/network_type_service.dart';
-import '../core/network/rate_limit_hold.dart';
 import '../core/vault/cipher/vault_cipher.dart';
 import '../core/vault/vault_markers.dart';
 import '../core/vault/open/vault_open.dart' as vault_open;
@@ -835,12 +834,14 @@ Future<void> bootstrap() async {
     onSessionEnd: (end) => e2eePipeline?.forgetNotes(end),
   );
 
-  // One rate-limit hold for search reads and ExploreFeed: ExploreFeed shares
-  // the SearchPosts bucket on the server.
-  final searchHold = RateLimitHold();
+  // One rate-limit hold per server bucket, so a SearchPeople limit (typeahead,
+  // or its daily cap) never holds back posts, trends, the directory or
+  // Explore. ExploreFeed shares the SearchPosts bucket on the server, so it
+  // takes the `posts` hold.
+  final searchHolds = SearchRateLimitHolds();
   final searchRepository = ConnectSearchRepository(
     apiClient: apiClient,
-    rateLimitHold: searchHold,
+    rateLimitHolds: searchHolds,
     onUnexpectedError: reportUnexpectedError,
   );
   final rankingsRepository = ApiRankingsRepository(apiClient);
@@ -900,7 +901,7 @@ Future<void> bootstrap() async {
       storiesRepository: storiesRepository,
       exploreFeedRepository: RpcExploreFeedRepository(
         apiClient: apiClient,
-        rateLimitHold: searchHold,
+        rateLimitHold: searchHolds.posts,
         onUnexpectedError: reportUnexpectedError,
       ),
       likesRepository: likesRepository,
