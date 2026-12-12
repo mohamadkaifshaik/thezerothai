@@ -204,7 +204,6 @@ class ConversationsListPane extends StatelessWidget {
                 _openGroupPage(context, AppRouter.groupPath(id));
               }
             },
-            onNewGroup: () => _openGroupPage(context, AppRouter.groupNewPath),
             onNewMessage: full
                 ? () => unawaited(context.push<void>(AppRouter.messageNewPath))
                 : null,

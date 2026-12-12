@@ -26,6 +26,7 @@ pb.Group aGroup({
   bool admin = true,
   int unread = 0,
   String snippet = '',
+  DateTime? lastAt,
 }) => pb.Group(
   id: id ?? kGroupId,
   name: name,
@@ -43,6 +44,9 @@ pb.Group aGroup({
   lastSnippet: snippet,
   lastSenderId: snippet.isEmpty ? '' : 'u-ada',
   lastEvent: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+  lastMessageAt: lastAt == null ? null : Timestamp.fromDateTime(lastAt),
+  // A group always has a creation time: its row's time without messages.
+  createdAt: Timestamp.fromDateTime(DateTime.utc(2026)),
 );
 
 GroupThreadItem textItem(
@@ -74,6 +78,15 @@ class FakeGroupChats implements GroupChats {
   Object? failNext;
   final List<String> calls = [];
 
+  /// Page size of [listGroups] (0: one page). The token is the next index.
+  int pageSize = 0;
+
+  /// Group id => this device's newest message ([localPreview]).
+  final Map<String, GroupLocalPreview> locals = {};
+
+  /// User id => a name this session saw ([knownName]).
+  final Map<String, String> names = {};
+
   Future<T> _do<T>(String call, T Function() answer) async {
     calls.add(call);
     final fail = failNext;
@@ -89,7 +102,22 @@ class FakeGroupChats implements GroupChats {
 
   @override
   Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
-      _do('list', () => pb.ListGroupsResponse(groups: groups));
+      _do(pageToken.isEmpty ? 'list' : 'list $pageToken', () {
+        if (pageSize <= 0) return pb.ListGroupsResponse(groups: groups);
+        final from = pageToken.isEmpty ? 0 : int.parse(pageToken);
+        final to = (from + pageSize).clamp(0, groups.length);
+        return pb.ListGroupsResponse(
+          groups: groups.sublist(from, to),
+          nextPageToken: to < groups.length ? '$to' : '',
+        );
+      });
+
+  @override
+  String? knownName(String userId) => names[userId];
+
+  @override
+  Future<GroupLocalPreview?> localPreview(String groupId) async =>
+      locals[groupId];
 
   @override
   Future<pb.Group> getGroup(String groupId) =>
