@@ -6,44 +6,88 @@ import '../../data/creator_insights_repository.dart';
 import '../../domain/creator_insights_feature_flag.dart';
 import 'creator_insights_state.dart';
 
-/// Loads `GetCreatorInsights` for the selected window. A switch or a retry
-/// starts a fresh load; a generation counter drops a stale answer.
+/// How long a window's answer is shown again without a fetch when the
+/// creator switches back to it. Pull-to-refresh and a resume after this long
+/// always fetch.
+const kInsightsCacheTtl = Duration(minutes: 5);
+
+/// Loads `GetCreatorInsights` for the selected window. Each window's last
+/// answer is kept for [kInsightsCacheTtl], so toggling 7 and 28 days does not
+/// refetch (up to about 225 doc reads a call). A generation counter drops a
+/// stale answer. The cubit belongs to one account: the panel keys it by uid.
 class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
-  CreatorInsightsCubit({required CreatorInsightsRepository repository})
-    : _repository = repository,
-      super(
-        const CreatorInsightsState.loading(windowDays: kInsightsDefaultWindow),
-      );
+  CreatorInsightsCubit({
+    required CreatorInsightsRepository repository,
+    DateTime Function()? clock,
+  }) : _repository = repository,
+       _clock = clock ?? DateTime.now,
+       super(
+         const CreatorInsightsState.loading(windowDays: kInsightsDefaultWindow),
+       );
 
   final CreatorInsightsRepository _repository;
+  final DateTime Function() _clock;
+  final _cache = <int, ({DateTime at, pb.GetCreatorInsightsResponse data})>{};
   int _generation = 0;
 
   int get windowDays => state.windowDays;
 
-  Future<void> load() => _load(state.windowDays);
+  /// When [days]' answer on screen was fetched; null before the first one.
+  DateTime? fetchedAt(int days) => _cache[days]?.at;
+
+  /// Loads the shown window, from the cache while it is fresh.
+  Future<void> load() => _show(state.windowDays);
+
+  /// Fetches the shown window again. The numbers stay on screen while it
+  /// runs (no skeleton); a failure shows the error with a retry.
+  Future<void> refresh() =>
+      _fetch(state.windowDays, quiet: state is CreatorInsightsReady);
 
   /// Shows [days] (7 or 28); a no-op for the window already shown.
   Future<void> selectWindow(int days) async {
     if (days == state.windowDays && state is! CreatorInsightsError) return;
-    await _load(days);
+    await _show(days);
   }
 
-  Future<void> _load(int days) async {
+  Future<void> _show(int days) async {
+    final hit = _cache[days];
+    if (hit != null && _clock().difference(hit.at) < kInsightsCacheTtl) {
+      ++_generation; // an older fetch must not replace this answer
+      emit(_stateOf(days, hit.data, hit.at));
+      return;
+    }
+    await _fetch(days);
+  }
+
+  Future<void> _fetch(int days, {bool quiet = false}) async {
     final generation = ++_generation;
-    emit(CreatorInsightsState.loading(windowDays: days));
+    if (!quiet) emit(CreatorInsightsState.loading(windowDays: days));
+    AppException failure;
     try {
       final data = await _repository.load(windowDays: days);
       if (isClosed || generation != _generation) return;
-      emit(
-        _isEmpty(data)
-            ? CreatorInsightsState.empty(windowDays: days)
-            : CreatorInsightsState.ready(windowDays: days, data: data),
-      );
+      final at = _clock();
+      _cache[days] = (at: at, data: data);
+      emit(_stateOf(days, data, at));
+      return;
     } on AppException catch (error) {
-      if (isClosed || generation != _generation) return;
-      emit(CreatorInsightsState.error(windowDays: days, error: error));
+      failure = error;
+    } catch (error) {
+      // Anything else (a decoding bug, a StateError) must not leave the
+      // skeleton up forever.
+      failure = UnknownApiException('$error');
     }
+    if (isClosed || generation != _generation) return;
+    emit(CreatorInsightsState.error(windowDays: days, error: failure));
   }
+
+  static CreatorInsightsState _stateOf(
+    int days,
+    pb.GetCreatorInsightsResponse data,
+    DateTime at,
+  ) => _isEmpty(data)
+      ? CreatorInsightsState.empty(windowDays: days)
+      : CreatorInsightsState.ready(windowDays: days, data: data, fetchedAt: at);
 
   static bool _isEmpty(pb.GetCreatorInsightsResponse r) =>
       r.topPosts.isEmpty && _zero(r.current) && _zero(r.previous);

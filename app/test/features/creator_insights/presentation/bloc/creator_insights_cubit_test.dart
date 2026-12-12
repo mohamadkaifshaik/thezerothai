@@ -89,4 +89,86 @@ void main() {
       verify(() => repo.load(windowDays: 7)).called(1);
     },
   );
+
+  group('per-window cache', () {
+    late DateTime now;
+    CreatorInsightsCubit cached() =>
+        CreatorInsightsCubit(repository: repo, clock: () => now);
+
+    setUp(() {
+      now = DateTime(2026, 12, 12, 18);
+      when(() => repo.load(windowDays: 28))
+          .thenAnswer((_) async => insightsResponse());
+      when(() => repo.load(windowDays: 7))
+          .thenAnswer((_) async => insightsResponse(days: 7));
+    });
+
+    blocTest<CreatorInsightsCubit, CreatorInsightsState>(
+      'switching back to a fresh window shows its answer without a fetch',
+      build: cached,
+      act: (c) async {
+        await c.load();
+        await c.selectWindow(7);
+        await c.selectWindow(28);
+      },
+      expect: () => [
+        const CreatorInsightsState.loading(windowDays: 28),
+        isA<CreatorInsightsReady>().having((s) => s.windowDays, 'days', 28),
+        const CreatorInsightsState.loading(windowDays: 7),
+        isA<CreatorInsightsReady>().having((s) => s.windowDays, 'days', 7),
+        isA<CreatorInsightsReady>().having((s) => s.windowDays, 'days', 28),
+      ],
+      verify: (c) {
+        verify(() => repo.load(windowDays: 28)).called(1);
+        expect(c.fetchedAt(28), DateTime(2026, 12, 12, 18));
+      },
+    );
+
+    blocTest<CreatorInsightsCubit, CreatorInsightsState>(
+      'a stale window is fetched again',
+      build: cached,
+      act: (c) async {
+        await c.load();
+        await c.selectWindow(7);
+        now = now.add(kInsightsCacheTtl + const Duration(seconds: 1));
+        await c.selectWindow(28);
+      },
+      verify: (_) => verify(() => repo.load(windowDays: 28)).called(2),
+    );
+
+    blocTest<CreatorInsightsCubit, CreatorInsightsState>(
+      'refresh always fetches and keeps the numbers on screen while it does',
+      build: cached,
+      act: (c) async {
+        await c.load();
+        now = now.add(const Duration(minutes: 1));
+        await c.refresh();
+      },
+      expect: () => [
+        const CreatorInsightsState.loading(windowDays: 28),
+        isA<CreatorInsightsReady>(),
+        isA<CreatorInsightsReady>(),
+      ],
+      verify: (c) {
+        verify(() => repo.load(windowDays: 28)).called(2);
+        expect(c.fetchedAt(28), DateTime(2026, 12, 12, 18, 1));
+      },
+    );
+  });
+
+  blocTest<CreatorInsightsCubit, CreatorInsightsState>(
+    'an unexpected error is the error state, not a spinner forever',
+    setUp: () =>
+        when(() => repo.load(windowDays: 28)).thenThrow(StateError('boom')),
+    build: build,
+    act: (c) => c.load(),
+    expect: () => [
+      const CreatorInsightsState.loading(windowDays: 28),
+      isA<CreatorInsightsError>().having(
+        (s) => s.error,
+        'error',
+        isA<UnknownApiException>(),
+      ),
+    ],
+  );
 }
