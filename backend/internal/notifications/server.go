@@ -262,6 +262,14 @@ func typeToProto(t Type) notificationsv1.NotificationType {
 		return notificationsv1.NotificationType_NOTIFICATION_TYPE_BEACON_CANCELLED
 	case TypeBeaconUpdated:
 		return notificationsv1.NotificationType_NOTIFICATION_TYPE_BEACON_UPDATED
+	case TypeCommunityBanned:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_BANNED
+	case TypeCommunityUnbanned:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_UNBANNED
+	case TypeCommunityModeratorAdded:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED
+	case TypeCommunityModeratorRemoved:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED
 	}
 	return notificationsv1.NotificationType_NOTIFICATION_TYPE_UNSPECIFIED
 }
@@ -281,11 +289,12 @@ func ToProto(n Notification) *notificationsv1.Notification {
 			UserId: n.Actor.UserID, Handle: n.Actor.Handle, DisplayName: n.Actor.DisplayName,
 			AvatarUrl: n.Actor.AvatarURL, Verified: n.Actor.Verified,
 		},
-		ActorCount: int32(count), //nolint:gosec // bounded by the row size
-		PostId:     n.PostID,
-		BeaconId:   n.BeaconID,
-		CreatedAt:  timestamppb.New(n.CreatedAt),
-		Actors:     liveActorsToProto(n.Actors),
+		ActorCount:  int32(count), //nolint:gosec // bounded by the row size
+		PostId:      n.PostID,
+		BeaconId:    n.BeaconID,
+		CommunityId: n.CommunityID,
+		CreatedAt:   timestamppb.New(n.CreatedAt),
+		Actors:      liveActorsToProto(n.Actors),
 	}
 }
 

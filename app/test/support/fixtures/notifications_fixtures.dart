@@ -36,6 +36,7 @@ pb.Notification notif(
   int actorCount = 1,
   String postId = '',
   String beaconId = '',
+  String communityId = '',
 }) {
   return pb.Notification(
     id: id,
@@ -48,6 +49,7 @@ pb.Notification notif(
     actorCount: actorCount,
     postId: postId,
     beaconId: beaconId,
+    communityId: communityId,
     createdAt: _stamp(kNotifBase.subtract(Duration(minutes: minutesAgo))),
   );
 }

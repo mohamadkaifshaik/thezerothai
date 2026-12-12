@@ -684,6 +684,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	communitiesSvc, handlePrefixes, err := registerCommunities(routes, cfg, communitiesDeps{
 		identitySvc: identitySvc, timelineServer: timelineServer, communitiesRepo: communitiesRepo, graphSvc: graphSvc,
 		snowflakeNode: snowflakeNode, featureFlags: featureFlags, lateCommunities: lateCommunities, postsSvc: postsSvc, sharedCaps: sharedCaps,
+		notifSlot: notifSlot,
 	})
 	if err != nil {
 		return nil, nil, err

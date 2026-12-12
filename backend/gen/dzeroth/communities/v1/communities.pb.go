@@ -46,8 +46,7 @@
 //   (SetMemberRole); read the BANNED member page and the moderation log. A moderator never acts on the owner or on
 //   another moderator: not on their membership and not on their posts or replies (F16).
 // - Owner only: appoint and remove moderators (at most COMMUNITY_MAX_MODERATORS, 10), edit the name, description and
-//   rules (while creation is allowlisted, only an owner in COMMUNITY_CREATORS). The owner cannot leave (no transfer at
-//   Stage 0).
+//   rules (whether or not the owner is in COMMUNITY_CREATORS). The owner cannot leave (no transfer at Stage 0).
 // - Nobody in a community deletes posts, acts outside the community, sees reports, or suspends or archives it: those are
 //   platform (opsctl) levers. A hide never takes a post down: the post stays on the author's profile, in Home and in
 //   search, with its thread and counters. A ban never hides earlier posts.
@@ -103,9 +102,8 @@
 //   - "not_owner": anyone but the owner updates the community or appoints or removes a moderator, or a moderator acts
 //     on the owner or on a moderator: a ban, or a hide or restore of a post or reply whose author is the owner or
 //     another moderator now;
-//   - "not_creator": CreateCommunity, and UpdateCommunity while creation is allowlisted, by a caller outside
-//     COMMUNITY_CREATORS (before any lookup). On UpdateCommunity it is checked before the owner, so it
-//     wins over "not_owner" for every caller outside the list.
+//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS (before any lookup). UpdateCommunity never
+//     answers it: the owner may edit whether or not they are in the list (an owner by hand-over usually is not).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
 //   - "owner": the owner leaves (the owner cannot leave);

@@ -19,6 +19,8 @@ func legacyData(p Push) map[string]string {
 		return map[string]string{"type": string(p.Type), "conversationId": p.ConversationID}
 	case p.Type.needsBeacon():
 		return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID, "beaconId": p.BeaconID, "actorId": p.ActorID}
+	case p.Type.needsCommunity():
+		return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID, "communityId": p.CommunityID, "actorId": p.ActorID}
 	}
 	return map[string]string{"type": string(p.Type), "notificationId": p.NotificationID, "postId": p.PostID, "actorId": p.ActorID}
 }
@@ -31,6 +33,8 @@ func storedPush(ty Type) Push {
 		return Push{Type: ty, ConversationID: "0123456789abcdef0123456789abcdef"}
 	case ty.needsBeacon():
 		p.BeaconID = beaconA
+	case ty.needsCommunity():
+		p.CommunityID = communityA
 	default:
 		p.PostID = postA
 	}
@@ -126,6 +130,7 @@ func TestDeliver_PublicIDsPerRecipient(t *testing.T) {
 		{"follow accepted", TypeFollowAccepted, wirePubID},
 		{"repost", TypeRepost, wirePubID},
 		{"beacon request", TypeBeaconRequest, wirePubID},
+		{"community banned", TypeCommunityBanned, wirePubID},
 		{"like", TypeLike, wirePubID},
 		{"mention", TypeMention, ""},
 	}
@@ -139,6 +144,8 @@ func TestDeliver_PublicIDsPerRecipient(t *testing.T) {
 			switch {
 			case tt.ty.needsBeacon():
 				ev.BeaconID = beaconA
+			case tt.ty.needsCommunity():
+				ev.CommunityID = communityA
 			case tt.ty.needsPost():
 				ev.PostID = postA
 			}
@@ -150,7 +157,7 @@ func TestDeliver_PublicIDsPerRecipient(t *testing.T) {
 			if len(r.dir.lookups) != 1 {
 				t.Errorf("directory lookups = %v, want the one profile load (no extra read for the public id)", r.dir.lookups)
 			}
-			legacy := Push{Type: tt.ty, NotificationID: notificationID(tt.ty, wireActorUID, ev.subject(), t0), PostID: ev.PostID, ActorID: wireActorUID, BeaconID: ev.BeaconID}
+			legacy := Push{Type: tt.ty, NotificationID: notificationID(tt.ty, wireActorUID, ev.subject(), t0), PostID: ev.PostID, ActorID: wireActorUID, BeaconID: ev.BeaconID, CommunityID: ev.CommunityID}
 			byToken := map[string]Push{}
 			for _, s := range r.sender.sent {
 				byToken[s.Token] = s.Push

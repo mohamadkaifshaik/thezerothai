@@ -79,7 +79,9 @@ type Deps struct {
 	Flags FlagChecker
 	// Handles is the shared handle-prefix cache SearchCommunityMembers reads candidates from (search.PrefixCache).
 	Handles HandlePrefixReader
-	Limits  Limits
+	// Events hears about each committed role change (ban, unban, moderator added or removed); nil tells nobody.
+	Events Events
+	Limits Limits
 }
 
 type service struct {

@@ -3,6 +3,7 @@ package communities
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 )
@@ -65,6 +66,25 @@ func (a RoleAction) String() string {
 		return "remove_moderator"
 	}
 	return "none"
+}
+
+// RoleEvent is one committed SetMemberRole change: Actor (the owner or a moderator) took Action on Target in CommunityID.
+// At is the commit time (the community's updatedAt), so each change has its own notification row and a later change of
+// the same kind (a second ban after an unban) is a new one.
+type RoleEvent struct {
+	CommunityID string
+	ActorUID    string
+	TargetUID   string
+	Action      RoleAction
+	At          time.Time
+}
+
+// Events is the seam SetMemberRole tells about a committed change, so the target hears about it (apiserver adapts it to
+// notifications.Emitter; communities never imports notifications). It runs after the commit and never inside a
+// transaction, only for a write (never a replay or a no-op), and is best effort: it returns nothing and never fails the
+// call.
+type Events interface {
+	RoleChanged(ctx context.Context, e RoleEvent)
 }
 
 // RoleInput is a SetMemberRole request after the transport layer.

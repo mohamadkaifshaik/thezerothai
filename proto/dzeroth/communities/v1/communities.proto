@@ -42,8 +42,7 @@ syntax = "proto3";
 //   (SetMemberRole); read the BANNED member page and the moderation log. A moderator never acts on the owner or on
 //   another moderator: not on their membership and not on their posts or replies (F16).
 // - Owner only: appoint and remove moderators (at most COMMUNITY_MAX_MODERATORS, 10), edit the name, description and
-//   rules (while creation is allowlisted, only an owner in COMMUNITY_CREATORS). The owner cannot leave (no transfer at
-//   Stage 0).
+//   rules (whether or not the owner is in COMMUNITY_CREATORS). The owner cannot leave (no transfer at Stage 0).
 // - Nobody in a community deletes posts, acts outside the community, sees reports, or suspends or archives it: those are
 //   platform (opsctl) levers. A hide never takes a post down: the post stays on the author's profile, in Home and in
 //   search, with its thread and counters. A ban never hides earlier posts.
@@ -99,9 +98,8 @@ syntax = "proto3";
 //   - "not_owner": anyone but the owner updates the community or appoints or removes a moderator, or a moderator acts
 //     on the owner or on a moderator: a ban, or a hide or restore of a post or reply whose author is the owner or
 //     another moderator now;
-//   - "not_creator": CreateCommunity, and UpdateCommunity while creation is allowlisted, by a caller outside
-//     COMMUNITY_CREATORS (before any lookup). On UpdateCommunity it is checked before the owner, so it
-//     wins over "not_owner" for every caller outside the list.
+//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS (before any lookup). UpdateCommunity never
+//     answers it: the owner may edit whether or not they are in the list (an owner by hand-over usually is not).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
 //   - "owner": the owner leaves (the owner cannot leave);
@@ -142,10 +140,9 @@ service CommunityService {
   // "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
   rpc CreateCommunity(CreateCommunityRequest) returns (CreateCommunityResponse);
 
-  // Change a community's name, description or rules. While creation is allowlisted (always at Stage 0) the caller must
-  // be in COMMUNITY_CREATORS, checked first: else FORBIDDEN "not_creator", before any lookup and writing nothing,
-  // whoever owns the community (an owner by hand-over keeps every other owner power).
-  // Then owner only: anyone else => FORBIDDEN "not_owner"; ARCHIVED => COMMUNITY_STATE "community_archived". Only the
+  // Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  // COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
+  // ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   // fields that are set change; the text rules are CreateCommunity's.
   // A rename does not rewrite the label of earlier posts (Post.community is a snapshot at post time); the community's
   // own page and feed header show the current name.

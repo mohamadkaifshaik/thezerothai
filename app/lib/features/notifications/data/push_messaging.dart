@@ -29,6 +29,7 @@ class PushMessage {
     this.actorId = '',
     this.conversationId = '',
     this.beaconId = '',
+    this.communityId = '',
   });
 
   final String type;
@@ -39,6 +40,9 @@ class PushMessage {
 
   /// The plan a beacon push names (`beaconId`).
   final String beaconId;
+
+  /// The community a community push names (`communityId`).
+  final String communityId;
 
   /// A direct-message push (push-only: no notification row).
   bool get isMessage => type == kNotificationTypeMessage;
@@ -66,6 +70,7 @@ class PushMessage {
     actorId: actorId,
     conversationId: conversationId,
     beaconId: beaconId,
+    communityId: communityId,
   );
 
   factory PushMessage.fromData(Map<String, dynamic> data) {
@@ -77,6 +82,7 @@ class PushMessage {
       actorId: field('actorId'),
       conversationId: field('conversationId'),
       beaconId: field('beaconId'),
+      communityId: field('communityId'),
     );
   }
 }

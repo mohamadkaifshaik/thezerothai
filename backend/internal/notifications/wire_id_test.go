@@ -28,10 +28,14 @@ func TestTombstonePublicID(t *testing.T) {
 	}
 }
 
-// subjectFor is a well-formed subject for t (a beacon id for the beacon types, else a post id).
+// subjectFor is a well-formed subject for t (a beacon id for the beacon types, a community id for the community
+// types, else a post id).
 func subjectFor(t Type) string {
 	if t.needsBeacon() {
 		return beaconA
+	}
+	if t.needsCommunity() {
+		return communityA
 	}
 	return postA
 }
@@ -41,7 +45,7 @@ func subjectFor(t Type) string {
 // fails here until someone decides how its id goes on the wire.
 func TestWireNotificationID_EveryTypeOfTheRealBuilder(t *testing.T) {
 	t.Parallel()
-	if len(allTypes) != 17 {
+	if len(allTypes) != 21 {
 		t.Fatalf("allTypes has %d types: review WireNotificationID for the new one", len(allTypes))
 	}
 	for _, ty := range allTypes {
