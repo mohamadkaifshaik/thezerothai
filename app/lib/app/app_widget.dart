@@ -6,6 +6,7 @@ import '../features/premium/presentation/bloc/subscription_cubit.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../features/articles/data/article_local_drafts.dart';
 import '../features/articles/domain/articles_repository.dart';
 
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -665,6 +666,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   late final RecentSearchesStore _recentSearches = DatabaseRecentSearchesStore(
     widget.database,
   );
+  // Unsaved article edits: this device only, wiped on sign-out.
+  late final ArticleLocalDrafts _articleLocalDrafts =
+      DatabaseArticleLocalDrafts(widget.database);
   late final StreamSubscription<OnboardingState> _onboardingSub;
 
   // A purchase, lapse or refund reloads the own profile, so the own tick
@@ -1296,6 +1300,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider.value(value: widget.mediaRepository),
         RepositoryProvider<ImagePickerService>.value(value: _imagePicker),
         RepositoryProvider<RecentSearchesStore>.value(value: _recentSearches),
+        RepositoryProvider<ArticleLocalDrafts>.value(
+          value: _articleLocalDrafts,
+        ),
         RepositoryProvider<OwnPrivacyStore>.value(value: _ownPrivacy),
         RepositoryProvider<ImageProcessor>.value(value: _imageProcessor),
         RepositoryProvider<GifSource>.value(value: _gifSource),
