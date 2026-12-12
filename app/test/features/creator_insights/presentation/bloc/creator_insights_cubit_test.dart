@@ -300,7 +300,7 @@ void main() {
     test(
       'retry asks the server again even with a fresh cached answer',
       () async {
-        var now = DateTime(2026, 12, 12, 20);
+        var now = DateTime.now();
         var calls = 0;
         when(() => repo.load(windowDays: 28)).thenAnswer((_) async {
           calls++;
