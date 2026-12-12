@@ -224,38 +224,33 @@ extension _ArticlesToolbar on _ArticlesScreenState {
   }
 
   Future<void> _link() async {
-    if (_blocks.isEmpty || _blocks[_active].controller.selection.isCollapsed) {
+    if (_blocks.isEmpty || _active >= _blocks.length) return;
+    final block = _blocks[_active];
+    final controller = block.controller;
+    if (!controller.selection.isValid || controller.selection.isCollapsed) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Select text to add a link.')),
       );
       return;
     }
-    final controller = TextEditingController();
-    final link = await showAppMaterialDialog<String>(
+    final selection = controller.selection;
+    final choice = await showAppMaterialDialog<_LinkChoice>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add link'),
-        content: TextField(
-          controller: controller,
-          decoration: const InputDecoration(labelText: 'URL'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (articleLinkAllowed(controller.text)) {
-                Navigator.pop(context, controller.text);
-              }
-            },
-            child: const Text('Insert'),
-          ),
-        ],
+      builder: (_) => _LinkDialog(
+        initial:
+            controller.selectedLink ??
+            normalizeArticleLink(selection.textInside(controller.text)),
+        canRemove: controller.selectedLink != null,
       ),
     );
-    controller.dispose();
-    if (link != null && mounted) _blocks[_active].controller.format(link: link);
+    // The block may have been removed, or the text edited, meanwhile.
+    if (choice == null || !mounted || !_blocks.contains(block)) return;
+    if (selection.end > controller.text.length) return;
+    controller.selection = selection;
+    if (choice.remove) {
+      controller.format(removeLink: true);
+    } else {
+      controller.format(link: choice.url);
+    }
   }
 }

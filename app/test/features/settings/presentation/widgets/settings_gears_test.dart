@@ -8,12 +8,14 @@ import 'package:dzeroth/features/notifications/presentation/widgets/notification
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
 import 'package:dzeroth/features/settings/domain/message_privacy.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/message_settings_action.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../support/helpers/ui_tooltip_finder.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
@@ -73,6 +75,8 @@ void main() {
     ({kFeatureNotifications, kFeatureNotificationPrefs}, true, false),
     ({kFeatureReadReceipts}, false, true),
     ({kFeatureDmPolicy}, false, true),
+    // New group lives in Message settings.
+    ({kFeatureGroups}, false, true),
   ]) {
     testWidgets('flags $flags', (tester) async {
       await pump(tester, flags);

@@ -4,7 +4,24 @@ part of 'articles_screen.dart';
 
 /// Autosave, conflict handling, publish, cover and delete for [_ArticlesScreenState].
 extension _ArticlesPersistence on _ArticlesScreenState {
+  /// Saves now; while a save is in flight, waits for it and saves again if
+  /// edits arrived meanwhile.
   Future<bool> _save() async {
+    if (_saveInFlight case final inFlight?) {
+      await inFlight;
+      if (!mounted) return false;
+      if (_saving) return false;
+    }
+    final future = _saveNow();
+    _saveInFlight = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_saveInFlight, future)) _saveInFlight = null;
+    }
+  }
+
+  Future<bool> _saveNow() async {
     _debounce?.cancel();
     if (_saving) return false;
     if (!_dirty) return true;
@@ -46,6 +63,10 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           const Duration(milliseconds: 200),
           () => unawaited(_save()),
         );
+      } else {
+        // The server has exactly what the device kept: drop the copy.
+        _localWrite?.cancel();
+        unawaited(_clearLocal(record.draft.id));
       }
       return !_dirty;
     } on ArticleRevisionConflict {
@@ -103,6 +124,9 @@ extension _ArticlesPersistence on _ArticlesScreenState {
           const Duration(milliseconds: 200),
           () => unawaited(_save()),
         );
+      } else {
+        _localWrite?.cancel();
+        unawaited(_clearLocal(server.draft.id));
       }
       return !_dirty;
     }
@@ -131,16 +155,29 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   /// until then autosave stays paused and the local text stays.
   Future<void> _reloadServer() async {
     _debounce?.cancel();
-    await _load();
+    _localWrite?.cancel();
+    // The author chose the server copy: the device copy must not come back.
+    if (_record case final record?) await _clearLocal(record.draft.id);
+    if (!mounted) return;
+    await _load(restoreLocal: false);
   }
 
   Future<void> _create() async {
-    if (_record != null && !await _save()) return;
+    if (_busy) return;
+    if (_record != null && !await _readyToLeave()) return;
     if (!mounted) return;
     setState(() => _busy = true);
     try {
       final record = await _repository.create();
-      if (mounted) context.go('/compose/articles/edit/${record.draft.id}');
+      if (!mounted) return;
+      final location = AppRouter.articleEditPath(record.draft.id);
+      // From the library: on top of it, so Back returns there. From an open
+      // article: in its place (the library beside it stays the same).
+      if (widget.articleId == null) {
+        await _pushAndRefresh(location);
+      } else {
+        context.replace(location);
+      }
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
@@ -148,22 +185,44 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     }
   }
 
+  /// Another view of this article (Preview, Edit, Focus) replaces this page;
+  /// another article replaces it too when opened from the library beside the
+  /// editor. Only a library page pushes, so Back returns to it.
   Future<void> _navigate(String location) async {
-    if (await _save() && mounted) context.go(location);
+    final id = _record?.draft.id;
+    final sameArticle =
+        id != null && location.startsWith(AppRouter.articleEditPath(id));
+    if (!await _readyToLeave(sameArticle: sameArticle) || !mounted) return;
+    if (widget.articleId == null) {
+      await _pushAndRefresh(location);
+    } else {
+      context.replace(location);
+    }
+  }
+
+  /// Opens [location] over the library and reads the list again on return
+  /// (the article may have been edited, published or deleted there).
+  Future<void> _pushAndRefresh(String location) async {
+    await context.push<void>(location);
+    if (mounted && widget.articleId == null) {
+      unawaited(_refreshTab(_publishedTab));
+    }
   }
 
   Future<void> _back() async {
-    final needsSave = _dirty;
-    if (!await _save() || !mounted) return;
+    final needsSave = _dirty || _saving;
+    if (!await _readyToLeave() || !mounted) return;
     // Let PopScope receive the saved state before attempting a stack pop.
     if (needsSave) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    if (widget.preview || (widget.focus && !widget.reader)) {
-      context.go('/compose/articles/edit/${widget.articleId}');
-    } else if (widget.articleId != null && !widget.reader) {
-      context.go('/compose/articles');
+    final id = widget.articleId;
+    if (id != null && (widget.preview || (widget.focus && !widget.reader))) {
+      // Preview and focus are views of the editor: Back is the editor.
+      context.replace(AppRouter.articleEditPath(id));
     } else if (context.canPop()) {
       context.pop();
+    } else if (id != null && !widget.reader) {
+      context.go(AppRouter.articlesPath);
     } else {
       context.go('/home');
     }
@@ -223,7 +282,9 @@ extension _ArticlesPersistence on _ArticlesScreenState {
         caption: options.caption,
         replyAudience: options.policy,
       );
-      if (mounted) context.go('/articles/${published.draft.id}');
+      // The reader takes the editor's place: Back from it goes where the
+      // editor came from (the library, the composer).
+      if (mounted) context.replace(AppRouter.articlePath(published.draft.id));
     } catch (error) {
       // FEATURE_DISABLED is FAILED_PRECONDITION, which clears the pending
       // key server-side: the next try may choose again (only Everyone now,
@@ -344,11 +405,25 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     if (confirmed != true || !mounted) return;
     try {
       await _repository.delete(article);
+      unawaited(_clearLocal(article.draft.id));
       if (mounted) {
-        if (widget.articleId != null) {
-          context.go('/compose/articles');
-        } else {
+        if (widget.articleId == null) {
           await _load();
+        } else if (widget.articleId != article.draft.id) {
+          // Deleted from the library beside the editor: this page stays.
+          await _loadSide();
+        } else {
+          // Nothing to save any more: leave without the unsaved guard.
+          _debounce?.cancel();
+          _localWrite?.cancel();
+          setState(() => _dirty = false);
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted) return;
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(AppRouter.articlesPath);
+          }
         }
       }
     } catch (error) {

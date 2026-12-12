@@ -72,7 +72,18 @@ class ArticleTextController extends TextEditingController {
     return result;
   }
 
-  bool format({ArticleMark? mark, String? link}) {
+  /// The link on the selected text when every selected character carries
+  /// the same one, else null.
+  String? get selectedLink {
+    if (!selection.isValid || selection.isCollapsed) return null;
+    final links = _slice(selection.start, selection.end).map((r) => r.link);
+    final first = links.firstOrNull;
+    return links.every((link) => link == first) ? first : null;
+  }
+
+  /// Applies [mark] (toggled) or [link] to the selection, or removes every
+  /// link from it with [removeLink]. False when nothing is selected.
+  bool format({ArticleMark? mark, String? link, bool removeLink = false}) {
     if (!selection.isValid || selection.isCollapsed) return false;
     final start = selection.start;
     final end = selection.end;
@@ -89,7 +100,7 @@ class ArticleTextController extends TextEditingController {
               : (Set<ArticleMark>.of(run.marks)
                   ..remove(mark)
                   ..addAll(remove ? [] : [mark])),
-          link: link ?? run.link,
+          link: removeLink ? null : link ?? run.link,
         ),
       ),
       ..._slice(end, text.length),

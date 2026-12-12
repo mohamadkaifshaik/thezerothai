@@ -21,6 +21,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// Test file (relative to `test/`, '/'-separated) -> why its fixed dates can
 /// never be compared with the real clock.
 const Map<String, String> _allowlist = {
+  'features/messages/presentation/inbox_items_test.dart':
+      'formatInboxTime gets an injected now; the merge sorts fixed dates '
+      'against each other only',
+  'features/messages/groups/group_screens_test.dart':
+      'GroupInboxRow gets an injected now; the local preview is compared '
+      'only with the group\'s own fixed time',
   'core/feature_flags/service_feature_gate_test.dart':
       'the gate gets an injected now; the fixed date is only advanced by '
       'Duration adds and compared with itself',
