@@ -594,7 +594,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('2 MIN READ'), findsOneWidget);
+    // 210 words at 230 a minute, as the server counts.
+    expect(find.text('1 MIN READ'), findsOneWidget);
     expect(find.text('Falkon1'), findsOneWidget);
 
     final indicator = find.byWidgetPredicate(

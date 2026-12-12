@@ -690,7 +690,7 @@ void main() {
     Rect title(WidgetTester tester) =>
         tester.getRect(find.text('Harbour notes').last);
     Rect prose(WidgetTester tester) =>
-        tester.getRect(find.byType(SelectableText).first);
+        tester.getRect(find.textContaining('The tide came in', findRichText: true).first);
 
     for (final (width, rtl) in [
       (1024.0, false),
