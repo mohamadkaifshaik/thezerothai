@@ -168,6 +168,8 @@ const ModerationLogAction$json = {
     {'1': 'MODERATION_LOG_ACTION_MODERATOR_LEFT', '2': 8},
     {'1': 'MODERATION_LOG_ACTION_OWNER_HANDOVER', '2': 9},
     {'1': 'MODERATION_LOG_ACTION_REMOVE_MEMBER', '2': 10},
+    {'1': 'MODERATION_LOG_ACTION_PIN', '2': 11},
+    {'1': 'MODERATION_LOG_ACTION_UNPIN', '2': 12},
   ],
 };
 
@@ -180,7 +182,8 @@ final $typed_data.Uint8List moderationLogActionDescriptor = $convert.base64Decod
     'TU9ERVJBVE9SEAUSKgomTU9ERVJBVElPTl9MT0dfQUNUSU9OX1JFTU9WRV9NT0RFUkFUT1IQBh'
     'IeChpNT0RFUkFUSU9OX0xPR19BQ1RJT05fRURJVBAHEigKJE1PREVSQVRJT05fTE9HX0FDVElP'
     'Tl9NT0RFUkFUT1JfTEVGVBAIEigKJE1PREVSQVRJT05fTE9HX0FDVElPTl9PV05FUl9IQU5ET1'
-    'ZFUhAJEicKI01PREVSQVRJT05fTE9HX0FDVElPTl9SRU1PVkVfTUVNQkVSEAo=');
+    'ZFUhAJEicKI01PREVSQVRJT05fTE9HX0FDVElPTl9SRU1PVkVfTUVNQkVSEAoSHQoZTU9ERVJB'
+    'VElPTl9MT0dfQUNUSU9OX1BJThALEh8KG01PREVSQVRJT05fTE9HX0FDVElPTl9VTlBJThAM');
 
 @$core.Deprecated('Use communityRuleDescriptor instead')
 const CommunityRule$json = {
@@ -266,6 +269,7 @@ const Community$json = {
     },
     {'1': 'avatar_url', '3': 10, '4': 1, '5': 9, '10': 'avatarUrl'},
     {'1': 'avatar_thumb_url', '3': 11, '4': 1, '5': 9, '10': 'avatarThumbUrl'},
+    {'1': 'pinned_post_ids', '3': 12, '4': 3, '5': 9, '10': 'pinnedPostIds'},
   ],
 };
 
@@ -280,7 +284,8 @@ final $typed_data.Uint8List communityDescriptor = $convert.base64Decode(
     'Um9sZVIKdmlld2VyUm9sZRI5CgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLl'
     'RpbWVzdGFtcFIJY3JlYXRlZEF0EkUKCGNhdGVnb3J5GAkgASgOMikuZHplcm90aC5jb21tdW5p'
     'dGllcy52MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnkSHQoKYXZhdGFyX3VybBgKIAEoCV'
-    'IJYXZhdGFyVXJsEigKEGF2YXRhcl90aHVtYl91cmwYCyABKAlSDmF2YXRhclRodW1iVXJs');
+    'IJYXZhdGFyVXJsEigKEGF2YXRhcl90aHVtYl91cmwYCyABKAlSDmF2YXRhclRodW1iVXJsEiYK'
+    'D3Bpbm5lZF9wb3N0X2lkcxgMIAMoCVINcGlubmVkUG9zdElkcw==');
 
 @$core.Deprecated('Use communityMemberDescriptor instead')
 const CommunityMember$json = {
@@ -1042,6 +1047,44 @@ final $typed_data.Uint8List listHiddenCommunityPostsResponseDescriptor =
         'JvdGguY29tbXVuaXRpZXMudjEuSGlkZGVuQ29tbXVuaXR5UG9zdFIFcG9zdHMSJgoPbmV4dF9w'
         'YWdlX3Rva2VuGAIgASgJUg1uZXh0UGFnZVRva2Vu');
 
+@$core.Deprecated('Use setCommunityPinRequestDescriptor instead')
+const SetCommunityPinRequest$json = {
+  '1': 'SetCommunityPinRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'community_id', '3': 2, '4': 1, '5': 9, '10': 'communityId'},
+    {'1': 'post_id', '3': 3, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'pinned', '3': 4, '4': 1, '5': 8, '10': 'pinned'},
+  ],
+};
+
+/// Descriptor for `SetCommunityPinRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setCommunityPinRequestDescriptor = $convert.base64Decode(
+    'ChZTZXRDb21tdW5pdHlQaW5SZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaWRlbX'
+    'BvdGVuY3lLZXkSIQoMY29tbXVuaXR5X2lkGAIgASgJUgtjb21tdW5pdHlJZBIXCgdwb3N0X2lk'
+    'GAMgASgJUgZwb3N0SWQSFgoGcGlubmVkGAQgASgIUgZwaW5uZWQ=');
+
+@$core.Deprecated('Use setCommunityPinResponseDescriptor instead')
+const SetCommunityPinResponse$json = {
+  '1': 'SetCommunityPinResponse',
+  '2': [
+    {
+      '1': 'community',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.communities.v1.Community',
+      '10': 'community'
+    },
+  ],
+};
+
+/// Descriptor for `SetCommunityPinResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setCommunityPinResponseDescriptor =
+    $convert.base64Decode(
+        'ChdTZXRDb21tdW5pdHlQaW5SZXNwb25zZRI/Cgljb21tdW5pdHkYASABKAsyIS5kemVyb3RoLm'
+        'NvbW11bml0aWVzLnYxLkNvbW11bml0eVIJY29tbXVuaXR5');
+
 const $core.Map<$core.String, $core.dynamic> CommunityServiceBase$json = {
   '1': 'CommunityService',
   '2': [
@@ -1122,6 +1165,11 @@ const $core.Map<$core.String, $core.dynamic> CommunityServiceBase$json = {
       '3': '.dzeroth.communities.v1.ListHiddenCommunityPostsResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'SetCommunityPin',
+      '2': '.dzeroth.communities.v1.SetCommunityPinRequest',
+      '3': '.dzeroth.communities.v1.SetCommunityPinResponse'
+    },
   ],
 };
 
@@ -1183,6 +1231,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.communities.v1.ListHiddenCommunityPostsResponse':
       ListHiddenCommunityPostsResponse$json,
   '.dzeroth.communities.v1.HiddenCommunityPost': HiddenCommunityPost$json,
+  '.dzeroth.communities.v1.SetCommunityPinRequest': SetCommunityPinRequest$json,
+  '.dzeroth.communities.v1.SetCommunityPinResponse':
+      SetCommunityPinResponse$json,
 };
 
 /// Descriptor for `CommunityService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1218,4 +1269,6 @@ final $typed_data.Uint8List communityServiceDescriptor = $convert.base64Decode(
     'cm90aC5jb21tdW5pdGllcy52MS5MaXN0TW9kZXJhdGlvbkxvZ1Jlc3BvbnNlIgOQAgESkgEKGE'
     'xpc3RIaWRkZW5Db21tdW5pdHlQb3N0cxI3LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdEhp'
     'ZGRlbkNvbW11bml0eVBvc3RzUmVxdWVzdBo4LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdE'
-    'hpZGRlbkNvbW11bml0eVBvc3RzUmVzcG9uc2UiA5ACAQ==');
+    'hpZGRlbkNvbW11bml0eVBvc3RzUmVzcG9uc2UiA5ACARJyCg9TZXRDb21tdW5pdHlQaW4SLi5k'
+    'emVyb3RoLmNvbW11bml0aWVzLnYxLlNldENvbW11bml0eVBpblJlcXVlc3QaLy5kemVyb3RoLm'
+    'NvbW11bml0aWVzLnYxLlNldENvbW11bml0eVBpblJlc3BvbnNl');

@@ -1,6 +1,15 @@
 part of 'post_card.dart';
 
-enum _MenuAction { delete, block, mute, report, pin, hide, addContext }
+enum _MenuAction {
+  delete,
+  block,
+  mute,
+  report,
+  pin,
+  communityPin,
+  hide,
+  addContext,
+}
 
 /// Closes [cubit] now, or once its in-flight Block/Mute settles, so the
 /// awaiting `_run` still sees the real outcome (never an optimistic state).
@@ -260,6 +269,7 @@ class _PostMenuState extends State<_PostMenu> {
         pin.offersRowFor(widget.post.postId);
     final mod = widget.moderationControl;
     final showHide = mod != null && mod.offersRowFor(widget.post);
+    final showCommunityPin = mod != null && mod.offersPinRowFor(widget.post);
     final addContext = widget.onAddContext;
     final hasRows =
         canDelete ||
@@ -267,6 +277,7 @@ class _PostMenuState extends State<_PostMenu> {
         canReport ||
         showPin ||
         showHide ||
+        showCommunityPin ||
         addContext != null;
     if (scope != null) {
       // Not while building: the card's wrapper listens to this flag.
@@ -310,6 +321,15 @@ class _PostMenuState extends State<_PostMenu> {
             pin.isPinned(widget.post.postId)
                 ? 'Unpin from profile'
                 : 'Pin to your profile',
+          ),
+        if (showCommunityPin)
+          _item(
+            context,
+            _MenuAction.communityPin,
+            Icons.push_pin_outlined,
+            mod.isPinned(widget.post.postId)
+                ? 'Unpin from community'
+                : 'Pin to community',
           ),
         if (showHide)
           _item(
@@ -451,6 +471,8 @@ class _PostMenuState extends State<_PostMenu> {
         await _report(context);
       case _MenuAction.pin:
         await _pin(context);
+      case _MenuAction.communityPin:
+        await _communityPin(context);
       case _MenuAction.hide:
         await _hide(context);
       case _MenuAction.addContext:
@@ -659,6 +681,53 @@ class _PostMenuState extends State<_PostMenu> {
 
   /// The failure text of a hide or restore. A reply's NOT_FOUND is the post (or
   /// the platform removed it), not the community; `not_owner` explains F16.
+  /// "Pin to community" / "Unpin from community" through the moderation
+  /// control. The control moves the post between the pinned section and the
+  /// feed, so the snackbars go through the messenger captured now.
+  Future<void> _communityPin(BuildContext context) async {
+    final control = widget.moderationControl!;
+    final messenger = ScaffoldMessenger.of(context);
+    final postId = widget.post.postId;
+    final pin = !control.isPinned(postId);
+    Future<void> run() async {
+      void say(String text, {VoidCallback? retry}) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(text),
+              action: retry == null
+                  ? null
+                  : SnackBarAction(label: 'Retry', onPressed: retry),
+            ),
+          );
+      }
+
+      try {
+        await control.onSetPin!(postId, pin);
+        say(
+          pin ? 'Pinned to the top of ${control.communityName}.' : 'Unpinned.',
+        );
+      } on AppException catch (error) {
+        say(
+          error is NotFoundException
+              ? "This post can't be pinned any more."
+              : communitiesErrorMessage(error),
+          retry: error is LimitReachedException || error is NotFoundException
+              ? null
+              : () => unawaited(run()),
+        );
+      } catch (_) {
+        say(
+          "Couldn't update the pinned posts. Please try again.",
+          retry: () => unawaited(run()),
+        );
+      }
+    }
+
+    await run();
+  }
+
   String _errorText(PostModerationControl control, AppException error) {
     if (control.repliesOnly) {
       if (error is NotFoundException) {

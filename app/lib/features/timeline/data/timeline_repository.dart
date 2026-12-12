@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 
 import '../../../core/feature_flags/service_feature_gate.dart';
@@ -88,6 +90,29 @@ class TimelineRepository {
 
   /// Every community header a `GetCommunityTimeline` answer carries.
   final void Function(communities_pb.Community community)? _onCommunitySeen;
+
+  /// The last `pinned` list of each community feed, with the store session
+  /// it was read in (a list read before a sign-out is never handed on).
+  final Map<String, (int, List<pb.PostView>)> _pins = {};
+
+  // App-lifetime, like the repository itself: never closed.
+  // ignore: close_sinks
+  final StreamController<String> _pinsChanged =
+      StreamController<String>.broadcast();
+
+  /// The pinned posts of [communityId] from the newest first load or refresh
+  /// of its feed (`GetCommunityTimelineResponse.pinned`), newest pin first;
+  /// empty when none or not read yet in this session. Nullable so a test
+  /// double that does not stub it reads as "no pins".
+  List<pb.PostView>? communityPins(String communityId) {
+    final entry = _pins[communityId];
+    if (entry == null || entry.$1 != _store.session) return const [];
+    return entry.$2;
+  }
+
+  /// The id of a community whose [communityPins] just changed (nullable for
+  /// the same reason).
+  Stream<String>? get communityPinsChanged => _pinsChanged.stream;
 
   /// 0 lets the server pick its default (20).
   final int _pageSize;
@@ -225,7 +250,7 @@ class TimelineRepository {
     // the feed from a fresh first page; the old rows stay up if that fails.
     if (_topLinksExpired(state)) {
       return _coldOpen(feed, session, replace: true);
-    }    // A List saved empty has nothing a marker could protect, and its members
+    } // A List saved empty has nothing a marker could protect, and its members
     // may have changed before the app learned of it (a marker saved while it
     // was empty would hide a new member's older posts for good).
     if (feed.listId != null && state.entries.isEmpty) {
@@ -504,6 +529,12 @@ class TimelineRepository {
     if (r == null) throw _communitiesNotYet();
     if (r.hasCommunity() && _store.session == session) {
       _onCommunitySeen?.call(r.community);
+    }
+    // `pinned` rides on a first load and a refresh only; an older page keeps
+    // what the section shows.
+    if (pageToken.isEmpty && _store.session == session) {
+      _pins[communityId] = (session, r.pinned.toList());
+      _pinsChanged.add(communityId);
     }
     return _Page(
       r.posts.toList(),

@@ -91,6 +91,14 @@ List<(String, bool)> moderationLogSegments(
       (target, !displayName),
       (' from the Community', false),
     ],
+    ModerationLogAction.MODERATION_LOG_ACTION_PIN => [
+      (actor, true),
+      (' pinned a post', false),
+    ],
+    ModerationLogAction.MODERATION_LOG_ACTION_UNPIN => [
+      (actor, true),
+      (' unpinned a post', false),
+    ],
     _ => [('Moderation action', false)],
   };
 }
@@ -113,6 +121,8 @@ IconData moderationLogIcon(ModerationLogAction action) => switch (action) {
   ModerationLogAction.MODERATION_LOG_ACTION_OWNER_HANDOVER => Icons.swap_horiz,
   ModerationLogAction.MODERATION_LOG_ACTION_REMOVE_MEMBER =>
     Icons.person_remove_outlined,
+  ModerationLogAction.MODERATION_LOG_ACTION_PIN => Icons.push_pin_outlined,
+  ModerationLogAction.MODERATION_LOG_ACTION_UNPIN => Icons.push_pin_outlined,
   _ => Icons.shield_outlined,
 };
 

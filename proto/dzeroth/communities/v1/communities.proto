@@ -117,7 +117,8 @@ syntax = "proto3";
 //   - "communities_owned": COMMUNITIES_MAX_OWNED, 2 owned communities per creator, lifetime, exact;
 //   - "communities_created_daily": open mode, one CreateCommunity per account per 24 h, exact; retry_after says when;
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
-//   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community.
+//   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community;
+//   - "community_pins": COMMUNITY_MAX_PINS, 3 pinned posts per community.
 //   Nothing is written.
 // - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
 //   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
@@ -346,6 +347,17 @@ service CommunityService {
   rpc ListHiddenCommunityPosts(ListHiddenCommunityPostsRequest) returns (ListHiddenCommunityPostsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Pin (pinned=true) or unpin a root post or quote at the top of the community's feed. Owner and moderators only, else
+  // FORBIDDEN "not_moderator"; missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived".
+  // A pin needs a root post or quote created into this community and listed there now (not hidden, not removed by the
+  // platform), else NOT_FOUND "post not found"; an unpin accepts any id on the list (the post may be gone). At most
+  // COMMUNITY_MAX_PINS (3) pins, newest first: a fourth => LIMIT_REACHED "community_pins". Already in the wanted state =>
+  // success, the idempotency doc only. One transaction: idempotency doc, the community (fresh), the actor's
+  // memberships, the post (fresh, pins only), then the community (pinned_post_ids and a PIN or UNPIN log entry) and
+  // idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
+  // "community_mod_actions_daily". Returns the community as stored.
+  rpc SetCommunityPin(SetCommunityPinRequest) returns (SetCommunityPinResponse);
 }
 
 // The caller's role in a community. Returned as viewer_role and CommunityMember.role; the client never
@@ -462,6 +474,10 @@ enum ModerationLogAction {
   MODERATION_LOG_ACTION_OWNER_HANDOVER = 9;
   // target was removed from the community without a ban (they may join again).
   MODERATION_LOG_ACTION_REMOVE_MEMBER = 10;
+  // A post was pinned to the top of the feed (post_id set).
+  MODERATION_LOG_ACTION_PIN = 11;
+  // A post was unpinned (post_id set). A hide that unpins writes its HIDE entry only.
+  MODERATION_LOG_ACTION_UNPIN = 12;
 }
 
 // One community rule, shown numbered in the community's About.
@@ -504,6 +520,9 @@ message Community {
   string avatar_url = 10;
   // The 96 px avatar for rows; empty when none.
   string avatar_thumb_url = 11;
+  // The pinned root posts, newest pin first, at most 3 (SetCommunityPin). An id may name a post that has since been
+  // deleted or removed: GetCommunityTimeline's pinned list is what to show.
+  repeated string pinned_post_ids = 12;
 }
 
 // One row of a community's member page.
@@ -742,4 +761,18 @@ message ListHiddenCommunityPostsResponse {
   repeated HiddenCommunityPost posts = 1;
   // "" => no more.
   string next_page_token = 2;
+}
+
+message SetCommunityPinRequest {
+  string idempotency_key = 1;
+  string community_id = 2;
+  // 19-digit post id.
+  string post_id = 3;
+  // true pins, false unpins.
+  bool pinned = 4;
+}
+
+message SetCommunityPinResponse {
+  // The community as stored after the call, with the caller's viewer_role.
+  Community community = 1;
 }

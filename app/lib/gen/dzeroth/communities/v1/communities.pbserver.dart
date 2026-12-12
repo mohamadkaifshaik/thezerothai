@@ -49,6 +49,8 @@ abstract class CommunityServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $3.ListModerationLogRequest request);
   $async.Future<$3.ListHiddenCommunityPostsResponse> listHiddenCommunityPosts(
       $pb.ServerContext ctx, $3.ListHiddenCommunityPostsRequest request);
+  $async.Future<$3.SetCommunityPinResponse> setCommunityPin(
+      $pb.ServerContext ctx, $3.SetCommunityPinRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -80,6 +82,8 @@ abstract class CommunityServiceBase extends $pb.GeneratedService {
         return $3.ListModerationLogRequest();
       case 'ListHiddenCommunityPosts':
         return $3.ListHiddenCommunityPostsRequest();
+      case 'SetCommunityPin':
+        return $3.SetCommunityPinRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -120,6 +124,8 @@ abstract class CommunityServiceBase extends $pb.GeneratedService {
       case 'ListHiddenCommunityPosts':
         return listHiddenCommunityPosts(
             ctx, request as $3.ListHiddenCommunityPostsRequest);
+      case 'SetCommunityPin':
+        return setCommunityPin(ctx, request as $3.SetCommunityPinRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

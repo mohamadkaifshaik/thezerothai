@@ -82,6 +82,8 @@ const (
 	ActionModeratorLeft = "MODERATOR_LEFT"
 	ActionOwnerHandover = "OWNER_HANDOVER"
 	ActionRemoveMember  = "REMOVE_MEMBER"
+	ActionPin           = "PIN"
+	ActionUnpin         = "UNPIN"
 )
 
 // Rule is one community rule: title 1-60 code points on one line, text 0-300 (the bio rules).
@@ -130,7 +132,12 @@ type Community struct {
 	Category Category
 	// Avatar is the community's avatar; zero when none.
 	Avatar Avatar
+	// PinnedPostIDs are the pinned root posts, newest pin first, at most MaxPins (SetCommunityPin).
+	PinnedPostIDs []string
 }
+
+// MaxPins is how many posts a community can pin (COMMUNITY_MAX_PINS).
+const MaxPins = 3
 
 // Avatar is a community's avatar: the COMMUNITY_AVATAR media id and its public URLs (400 px, 96 px).
 type Avatar struct {

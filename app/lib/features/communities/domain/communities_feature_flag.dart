@@ -26,6 +26,10 @@ const kCommunitiesJoinedLimit = 'communities_joined';
 /// 10 moderators per community.
 const kCommunityModeratorsLimit = 'community_moderators';
 
+/// 3 pinned posts per community.
+const kCommunityPinsLimit = 'community_pins';
+const kMaxCommunityPins = 3;
+
 /// `metadata["limit"]` of the daily RATE_LIMITED caps (read as
 /// `RateLimitedException.limitName`).
 const kCommunityModActionsDailyLimit = 'community_mod_actions_daily';

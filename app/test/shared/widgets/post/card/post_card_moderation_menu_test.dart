@@ -150,4 +150,71 @@ void main() {
     expect(find.text('Only moderators can do that.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
+
+  group('pin to community', () {
+    late List<(String, bool)> pins;
+    Object? pinFails;
+
+    PostModerationControl pinControl({List<String> pinned = const []}) =>
+        PostModerationControl(
+          communityId: '77',
+          communityName: 'Chess club',
+          onHide: (id) async => hidden.add(id),
+          onRestore: (id) async => restored.add(id),
+          pinnedPostIds: pinned,
+          onSetPin: (id, on) async {
+            pins.add((id, on));
+            final e = pinFails;
+            if (e != null) throw e;
+          },
+        );
+
+    setUp(() {
+      pins = [];
+      pinFails = null;
+    });
+
+    testWidgets('an unpinned post offers Pin, and it pins', (tester) async {
+      await open(tester, view(), mod: pinControl());
+      await openMenu(tester);
+      await tester.tap(find.text('Pin to community'));
+      await tester.pumpAndSettle();
+      expect(pins, [(postId(7), true)]);
+      expect(find.text('Pinned to the top of Chess club.'), findsOneWidget);
+    });
+
+    testWidgets('a pinned post offers Unpin', (tester) async {
+      await open(tester, view(), mod: pinControl(pinned: [postId(7)]));
+      await openMenu(tester);
+      await tester.tap(find.text('Unpin from community'));
+      await tester.pumpAndSettle();
+      expect(pins, [(postId(7), false)]);
+      expect(find.text('Unpinned.'), findsOneWidget);
+    });
+
+    testWidgets('the fourth pin reads the cap, with no Retry', (tester) async {
+      pinFails = const LimitReachedException('x', quota: 'community_pins');
+      await open(tester, view(), mod: pinControl());
+      await openMenu(tester);
+      await tester.tap(find.text('Pin to community'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('A Community can pin up to 3 posts. Unpin one first.'),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsNothing);
+    });
+
+    testWidgets('no row without onSetPin, or on a reply', (tester) async {
+      await open(tester, view(), mod: control());
+      await openMenu(tester);
+      expect(find.text('Pin to community'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      final reply = view()..post.kind = pb.PostKind.POST_KIND_REPLY;
+      await open(tester, reply, mod: pinControl());
+      await openMenu(tester);
+      expect(find.text('Pin to community'), findsNothing);
+    });
+  });
 }
