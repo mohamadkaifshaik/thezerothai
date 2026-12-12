@@ -107,8 +107,7 @@ void main() {
       script[_home]!.add(
         tl.GetHomeTimelineResponse(
           posts: [
-            for (final id in ids)
-              postView(id)..post.author.avatarUrl = avatar,
+            for (final id in ids) postView(id)..post.author.avatarUrl = avatar,
           ],
           sinceToken: since,
         ),
@@ -206,6 +205,37 @@ void main() {
       expect(ids(snap), idsOf([10, 9]));
       expect(seen.map((c) => c.name), ['Chess', 'Chess 2']);
       expect(ids(await repo.cached(home)), idsOf([5, 4]));
+    });
+
+    test('pinned: a first load and a refresh replace the community pins and '
+        'announce them; an older page keeps them', () async {
+      final changed = <String>[];
+      final sub = repo.communityPinsChanged!.listen(changed.add);
+      addTearDown(sub.cancel);
+      String pinIds() =>
+          repo.communityPins('77')!.map((v) => v.post.postId).join(',');
+      expect(repo.communityPins('77'), isEmpty);
+
+      script[proc]!.add(
+        tl.GetCommunityTimelineResponse(
+          posts: [postView(9)],
+          sinceToken: 'c1',
+          nextPageToken: 'o1',
+          pinned: [postView(3), postView(2)],
+        ),
+      );
+      await repo.refresh(feed);
+      expect(pinIds(), '${postId(3)},${postId(2)}');
+
+      give([8]); // an older page carries no pinned list
+      await repo.loadOlder(feed);
+      expect(pinIds(), '${postId(3)},${postId(2)}');
+
+      give([10], since: 'c2'); // a refresh with no pins clears them
+      await repo.refresh(feed);
+      await Future<void>.delayed(Duration.zero);
+      expect(repo.communityPins('77'), isEmpty);
+      expect(changed, ['77', '77']);
     });
 
     test('an older page sends page_token', () async {

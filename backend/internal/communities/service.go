@@ -282,6 +282,10 @@ func mapErr(ctx context.Context, op, uid, cid string, err error) error {
 	case errors.Is(err, ErrBadTarget):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:invalid_target")
 		return apierr.Validation("user_id", "that user cannot be the target of this action")
+	case errors.Is(err, ErrPinCap):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", LimitPins)
+		return LimitReached(LimitPins)
 	case errors.Is(err, ErrModeratorCap):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
 		logger.SetRequestField(ctx, "limit", LimitModerators)

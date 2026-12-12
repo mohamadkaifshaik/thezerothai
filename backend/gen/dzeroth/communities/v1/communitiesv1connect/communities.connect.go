@@ -120,7 +120,8 @@
 //   - "communities_owned": COMMUNITIES_MAX_OWNED, 2 owned communities per creator, lifetime, exact;
 //   - "communities_created_daily": open mode, one CreateCommunity per account per 24 h, exact; retry_after says when;
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
-//   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community.
+//   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community;
+//   - "community_pins": COMMUNITY_MAX_PINS, 3 pinned posts per community.
 //     Nothing is written.
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
 //   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
@@ -204,6 +205,9 @@ const (
 	// CommunityServiceListHiddenCommunityPostsProcedure is the fully-qualified name of the
 	// CommunityService's ListHiddenCommunityPosts RPC.
 	CommunityServiceListHiddenCommunityPostsProcedure = "/dzeroth.communities.v1.CommunityService/ListHiddenCommunityPosts"
+	// CommunityServiceSetCommunityPinProcedure is the fully-qualified name of the CommunityService's
+	// SetCommunityPin RPC.
+	CommunityServiceSetCommunityPinProcedure = "/dzeroth.communities.v1.CommunityService/SetCommunityPin"
 )
 
 // CommunityServiceClient is a client for the dzeroth.communities.v1.CommunityService service.
@@ -391,6 +395,16 @@ type CommunityServiceClient interface {
 	// page_token is sealed, bound to the caller and the community, and expires after 24 h (expired, foreign or tampered =>
 	// VALIDATION "page_token", before any lookup). "" => no more.
 	ListHiddenCommunityPosts(context.Context, *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error)
+	// Pin (pinned=true) or unpin a root post or quote at the top of the community's feed. Owner and moderators only, else
+	// FORBIDDEN "not_moderator"; missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived".
+	// A pin needs a root post or quote created into this community and listed there now (not hidden, not removed by the
+	// platform), else NOT_FOUND "post not found"; an unpin accepts any id on the list (the post may be gone). At most
+	// COMMUNITY_MAX_PINS (3) pins, newest first: a fourth => LIMIT_REACHED "community_pins". Already in the wanted state =>
+	// success, the idempotency doc only. One transaction: idempotency doc, the community (fresh), the actor's
+	// memberships, the post (fresh, pins only), then the community (pinned_post_ids and a PIN or UNPIN log entry) and
+	// idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
+	// "community_mod_actions_daily". Returns the community as stored.
+	SetCommunityPin(context.Context, *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error)
 }
 
 // NewCommunityServiceClient constructs a client for the dzeroth.communities.v1.CommunityService
@@ -495,6 +509,12 @@ func NewCommunityServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		setCommunityPin: connect.NewClient[v1.SetCommunityPinRequest, v1.SetCommunityPinResponse](
+			httpClient,
+			baseURL+CommunityServiceSetCommunityPinProcedure,
+			connect.WithSchema(communityServiceMethods.ByName("SetCommunityPin")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -514,6 +534,7 @@ type communityServiceClient struct {
 	setMemberRole            *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
 	listModerationLog        *connect.Client[v1.ListModerationLogRequest, v1.ListModerationLogResponse]
 	listHiddenCommunityPosts *connect.Client[v1.ListHiddenCommunityPostsRequest, v1.ListHiddenCommunityPostsResponse]
+	setCommunityPin          *connect.Client[v1.SetCommunityPinRequest, v1.SetCommunityPinResponse]
 }
 
 // CreateCommunity calls dzeroth.communities.v1.CommunityService.CreateCommunity.
@@ -584,6 +605,11 @@ func (c *communityServiceClient) ListModerationLog(ctx context.Context, req *con
 // ListHiddenCommunityPosts calls dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts.
 func (c *communityServiceClient) ListHiddenCommunityPosts(ctx context.Context, req *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error) {
 	return c.listHiddenCommunityPosts.CallUnary(ctx, req)
+}
+
+// SetCommunityPin calls dzeroth.communities.v1.CommunityService.SetCommunityPin.
+func (c *communityServiceClient) SetCommunityPin(ctx context.Context, req *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error) {
+	return c.setCommunityPin.CallUnary(ctx, req)
 }
 
 // CommunityServiceHandler is an implementation of the dzeroth.communities.v1.CommunityService
@@ -772,6 +798,16 @@ type CommunityServiceHandler interface {
 	// page_token is sealed, bound to the caller and the community, and expires after 24 h (expired, foreign or tampered =>
 	// VALIDATION "page_token", before any lookup). "" => no more.
 	ListHiddenCommunityPosts(context.Context, *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error)
+	// Pin (pinned=true) or unpin a root post or quote at the top of the community's feed. Owner and moderators only, else
+	// FORBIDDEN "not_moderator"; missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived".
+	// A pin needs a root post or quote created into this community and listed there now (not hidden, not removed by the
+	// platform), else NOT_FOUND "post not found"; an unpin accepts any id on the list (the post may be gone). At most
+	// COMMUNITY_MAX_PINS (3) pins, newest first: a fourth => LIMIT_REACHED "community_pins". Already in the wanted state =>
+	// success, the idempotency doc only. One transaction: idempotency doc, the community (fresh), the actor's
+	// memberships, the post (fresh, pins only), then the community (pinned_post_ids and a PIN or UNPIN log entry) and
+	// idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
+	// "community_mod_actions_daily". Returns the community as stored.
+	SetCommunityPin(context.Context, *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error)
 }
 
 // NewCommunityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -872,6 +908,12 @@ func NewCommunityServiceHandler(svc CommunityServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	communityServiceSetCommunityPinHandler := connect.NewUnaryHandler(
+		CommunityServiceSetCommunityPinProcedure,
+		svc.SetCommunityPin,
+		connect.WithSchema(communityServiceMethods.ByName("SetCommunityPin")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.communities.v1.CommunityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommunityServiceCreateCommunityProcedure:
@@ -902,6 +944,8 @@ func NewCommunityServiceHandler(svc CommunityServiceHandler, opts ...connect.Han
 			communityServiceListModerationLogHandler.ServeHTTP(w, r)
 		case CommunityServiceListHiddenCommunityPostsProcedure:
 			communityServiceListHiddenCommunityPostsHandler.ServeHTTP(w, r)
+		case CommunityServiceSetCommunityPinProcedure:
+			communityServiceSetCommunityPinHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -965,4 +1009,8 @@ func (UnimplementedCommunityServiceHandler) ListModerationLog(context.Context, *
 
 func (UnimplementedCommunityServiceHandler) ListHiddenCommunityPosts(context.Context, *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts is not implemented"))
+}
+
+func (UnimplementedCommunityServiceHandler) SetCommunityPin(context.Context, *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.SetCommunityPin is not implemented"))
 }

@@ -785,6 +785,7 @@ class GetCommunityTimelineResponse extends $pb.GeneratedMessage {
     $core.String? gapPageToken,
     $core.Iterable<$core.String>? removedIds,
     $2.Community? community,
+    $core.Iterable<$0.PostView>? pinned,
   }) {
     final result = GetCommunityTimelineResponse._();
     if (posts != null) result.posts.addAll(posts);
@@ -793,6 +794,7 @@ class GetCommunityTimelineResponse extends $pb.GeneratedMessage {
     if (gapPageToken != null) result.gapPageToken = gapPageToken;
     if (removedIds != null) result.removedIds.addAll(removedIds);
     if (community != null) result.community = community;
+    if (pinned != null) result.pinned.addAll(pinned);
     return result;
   }
 
@@ -818,6 +820,8 @@ class GetCommunityTimelineResponse extends $pb.GeneratedMessage {
     ..pPS(5, _omitFieldNames ? '' : 'removedIds')
     ..aOM<$2.Community>(6, _omitFieldNames ? '' : 'community',
         subBuilder: $2.Community.$_createMessage)
+    ..pPM<$0.PostView>(7, _omitFieldNames ? '' : 'pinned',
+        subBuilder: $0.PostView.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -900,6 +904,10 @@ class GetCommunityTimelineResponse extends $pb.GeneratedMessage {
   void clearCommunity() => $_clearField(6);
   @$pb.TagNumber(6)
   $2.Community ensureCommunity() => $_ensure(5);
+
+  /// First load and refresh only: the pinned posts to show above the feed, newest pin first, at most 3.
+  @$pb.TagNumber(7)
+  $pb.PbList<$0.PostView> get pinned => $_getList(6);
 }
 
 class SetHomeTabsRequest extends $pb.GeneratedMessage {
@@ -1149,6 +1157,9 @@ class TimelineServiceApi {
   /// (removalsTruncatedAt), the refresh is rejected exactly as an expired token is (above), before any post is read.
   /// community is the header (communities.v1.Community, with viewer_role) on every response, read with the community and
   /// the caller's member doc: the client labels the community's Home tab from it.
+  /// pinned: on a first load and on a since_token refresh (never on older or gap pages), the community's pinned posts
+  /// (pinned_post_ids, newest pin first) through the same filters as the feed; a pinned post that is gone, hidden or
+  /// filtered is left out. The client replaces its pinned section with it. Pinned posts are not repeated in posts.
   /// Flags: FEATURE_COMMUNITIES (wire name "communities", else FAILED_PRECONDITION + FEATURE_DISABLED,
   /// metadata["feature"] = "communities", before any lookup) and FEATURE_POSTS as for Home.
   /// Rate limit: RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN, 12 calls/min/uid per instance (72 with 6 instances). Deadline 10 s.

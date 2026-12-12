@@ -236,6 +236,14 @@ const GetCommunityTimelineResponse$json = {
       '6': '.dzeroth.communities.v1.Community',
       '10': 'community'
     },
+    {
+      '1': 'pinned',
+      '3': 7,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostView',
+      '10': 'pinned'
+    },
   ],
 };
 
@@ -246,7 +254,8 @@ final $typed_data.Uint8List getCommunityTimelineResponseDescriptor = $convert.ba
     'UGFnZVRva2VuEh8KC3NpbmNlX3Rva2VuGAMgASgJUgpzaW5jZVRva2VuEiQKDmdhcF9wYWdlX3'
     'Rva2VuGAQgASgJUgxnYXBQYWdlVG9rZW4SHwoLcmVtb3ZlZF9pZHMYBSADKAlSCnJlbW92ZWRJ'
     'ZHMSPwoJY29tbXVuaXR5GAYgASgLMiEuZHplcm90aC5jb21tdW5pdGllcy52MS5Db21tdW5pdH'
-    'lSCWNvbW11bml0eQ==');
+    'lSCWNvbW11bml0eRIyCgZwaW5uZWQYByADKAsyGi5kemVyb3RoLnBvc3RzLnYxLlBvc3RWaWV3'
+    'UgZwaW5uZWQ=');
 
 @$core.Deprecated('Use setHomeTabsRequestDescriptor instead')
 const SetHomeTabsRequest$json = {

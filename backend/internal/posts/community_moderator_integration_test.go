@@ -245,3 +245,41 @@ func TestCommunityModerator_SetCommunityListing_Replies(t *testing.T) {
 		t.Error("a root restore left communityHiddenAt")
 	}
 }
+
+// TestCommunityModerator_ListedRoot: true only for a root POST or QUOTE labelled and listed in cid without `moderation`.
+func TestCommunityModerator_ListedRoot(t *testing.T) {
+	client := newTestClient(t)
+	ctx := context.Background()
+	const cid, other = "0000000000000000801", "0000000000000000802"
+	seed := func(id, kind string, d map[string]any) {
+		t.Helper()
+		d["authorId"], d["kind"], d["createdAt"] = "alice", kind, time.Now().UTC()
+		if _, err := client.Collection("posts").Doc(id).Set(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	label := func(c string) map[string]any { return map[string]any{"id": c, "name": "Go"} }
+	seed("0000000000000000911", "POST", map[string]any{"communityId": cid, "community": label(cid)})
+	seed("0000000000000000912", "QUOTE", map[string]any{"communityId": cid, "community": label(cid)})
+	seed("0000000000000000913", "POST", map[string]any{"community": label(cid), "communityHidden": true})
+	seed("0000000000000000914", "POST", map[string]any{"communityId": other, "community": label(other)})
+	seed("0000000000000000915", "POST", map[string]any{"communityId": cid, "community": label(cid), "moderation": "TAKEN_DOWN"})
+	seed("0000000000000000916", "REPLY", map[string]any{"conversationCommunityId": cid})
+	seed("0000000000000000917", "POST", map[string]any{"text": "plain"})
+	m := NewCommunityModerator(client)
+	want := map[string]bool{
+		"0000000000000000911": true, "0000000000000000912": true, "0000000000000000913": false, "0000000000000000914": false,
+		"0000000000000000915": false, "0000000000000000916": false, "0000000000000000917": false, "0000000000000000999": false,
+	}
+	for id, w := range want {
+		var got bool
+		err := client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+			var err error
+			got, err = m.ListedRoot(ctx, tx, id, cid)
+			return err
+		})
+		if err != nil || got != w {
+			t.Errorf("ListedRoot(%s) = %v, %v, want %v", id, got, err, w)
+		}
+	}
+}

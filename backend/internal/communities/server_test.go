@@ -40,9 +40,10 @@ func TestServer_FlagGateOnEveryRPC(t *testing.T) {
 		"SetMemberRole":            call((*Server).SetMemberRole),
 		"ListModerationLog":        call((*Server).ListModerationLog),
 		"ListHiddenCommunityPosts": call((*Server).ListHiddenCommunityPosts),
+		"SetCommunityPin":          call((*Server).SetCommunityPin),
 	}
-	if len(calls) != 14 {
-		t.Fatalf("table has %d RPCs, want the 14 of CommunityService", len(calls))
+	if len(calls) != 15 {
+		t.Fatalf("table has %d RPCs, want the 15 of CommunityService", len(calls))
 	}
 	for rpc, c := range calls {
 		for _, m := range flagModes() {
@@ -74,11 +75,11 @@ func TestServer_FlagGateOnEveryRPC(t *testing.T) {
 	}
 }
 
-// TestServer_AllRoutesAreMounted: the generated handler carries exactly the fourteen procedures this skeleton gates, so a new
+// TestServer_AllRoutesAreMounted: the generated handler carries exactly the fifteen procedures this skeleton gates, so a new
 // proto RPC without a gate shows up here.
 func TestServer_AllRoutesAreMounted(t *testing.T) {
 	desc := communitiesv1.File_dzeroth_communities_v1_communities_proto.Services().ByName("CommunityService")
-	if desc == nil || desc.Methods().Len() != 14 {
-		t.Fatalf("CommunityService has %v methods, want 14 (add the gate for a new RPC)", desc)
+	if desc == nil || desc.Methods().Len() != 15 {
+		t.Fatalf("CommunityService has %v methods, want 15 (add the gate for a new RPC)", desc)
 	}
 }

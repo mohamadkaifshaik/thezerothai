@@ -27,6 +27,8 @@ import '../../lists/data/home_tabs_repository.dart';
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
     show ReportTargetType;
 import '../../moderation/domain/reports_feature_flag.dart';
+import '../../engagement/domain/engagement_feature_flag.dart';
+import '../../graph/domain/graph_feature_flag.dart';
 import '../../moderation/presentation/report_sheet.dart';
 import '../../messages/presentation/report_conversation.dart'
     show thankForReport;
@@ -42,6 +44,7 @@ import '../../timeline/presentation/bloc/timeline_cubit.dart';
 import '../../timeline/presentation/bloc/timeline_state.dart';
 import '../../timeline/presentation/timeline_feed_view.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as posts_pb;
 import '../../../gen/dzeroth/communities/v1/communities.pbenum.dart'
     show CommunityStatus;
 import '../data/communities_repository.dart';
@@ -54,6 +57,7 @@ import 'communities_error_messages.dart';
 import 'edit_community_screen.dart';
 import 'widgets/community_about.dart';
 import 'widgets/community_header.dart';
+import 'widgets/community_pinned_section.dart';
 import 'widgets/community_join_control.dart' show CommunityJoinState;
 import '../domain/community_feed_rules.dart';
 import 'widgets/community_unavailable_view.dart';
@@ -136,12 +140,27 @@ class _CommunityScreenState extends State<CommunityScreen> {
     return PostModerationControl(
       communityId: widget.communityId,
       communityName: community.name,
+      pinnedPostIds: _pinIds,
+      onSetPin: _setPin,
       onHide: (postId) async {
         _timeline.hidePostLocally(postId);
         final error = await _moderation.hidePost(postId);
         if (error != null) {
           _timeline.showPostAgain(postId);
           throw error;
+        }
+        // The server unpins a hidden post in the same write.
+        if (mounted && _pinIds.contains(postId)) {
+          setState(() {
+            _pinIds = [
+              for (final id in _pinIds)
+                if (id != postId) id,
+            ];
+            _pinned = [
+              for (final v in _pinned)
+                if (v.post.postId != postId) v,
+            ];
+          });
         }
       },
       onRestore: (postId) async {
@@ -150,6 +169,47 @@ class _CommunityScreenState extends State<CommunityScreen> {
         _timeline.showPostAgain(postId);
       },
     );
+  }
+
+  /// The pinned section (`GetCommunityTimelineResponse.pinned` of the newest
+  /// first load or refresh) and the pin order the menus read.
+  late final TimelineRepository _timelineRepository = context
+      .read<TimelineRepository>();
+  List<posts_pb.PostView> _pinned = const [];
+  List<String> _pinIds = const [];
+  StreamSubscription<String>? _pinsSub;
+
+  void _readPins() {
+    final pins =
+        _timelineRepository.communityPins(widget.communityId) ?? const [];
+    setState(() {
+      _pinned = pins;
+      _pinIds = [for (final v in pins) v.post.postId];
+    });
+  }
+
+  /// Pin or unpin through the moderation cubit. On success the post moves
+  /// between the feed and the pinned section at once, and a refresh brings
+  /// the server's filtered pinned list; a failure throws for the menu's
+  /// snackbar and changes nothing.
+  Future<void> _setPin(String postId, bool pinned) async {
+    final r = await _moderation.setPin(postId, pinned: pinned);
+    final error = r.error;
+    if (error != null) throw error;
+    if (!mounted) return;
+    setState(() => _pinIds = r.pins ?? _pinIds);
+    if (pinned) {
+      _timeline.hidePostLocally(postId);
+    } else {
+      setState(
+        () => _pinned = [
+          for (final v in _pinned)
+            if (v.post.postId != postId) v,
+        ],
+      );
+      _timeline.showPostAgain(postId);
+    }
+    unawaited(_timeline.refresh());
   }
 
   /// 0 = Posts, 1 = About (ephemeral UI state).
@@ -163,12 +223,20 @@ class _CommunityScreenState extends State<CommunityScreen> {
       communities: context.read<CommunitiesRepository>(),
     );
     _detail.load().then((_) => _detail.loadRecentMembers());
+    _pinned = _timelineRepository.communityPins(widget.communityId) ?? const [];
+    _pinIds = [for (final v in _pinned) v.post.postId];
+    _pinsSub = _timelineRepository.communityPinsChanged
+        ?.where((id) => id == widget.communityId)
+        .listen((_) {
+          if (mounted) _readPins();
+        });
     _timeline.load();
   }
 
   @override
   void dispose() {
     _sideColumn.dispose();
+    unawaited(_pinsSub?.cancel());
     _moderation.close();
     _timeline.close();
     _detail.close();
@@ -683,7 +751,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
                             AppTabBar.heightFor(context, style: tabStyle) +
                             AppSpacing.sm,
                         unavailableView: const CommunityUnavailableView(),
-                        headerSlivers: headerSlivers,
+                        headerSlivers: [
+                          ...headerSlivers,
+                          if (_pinned.isNotEmpty)
+                            SliverToBoxAdapter(
+                              child: CommunityPinnedSection(
+                                posts: _pinned,
+                                viewerUserId: viewerUserId,
+                                graphEnabled: isFeatureEnabled(
+                                  context,
+                                  kFeatureGraph,
+                                ),
+                                reportsEnabled: isFeatureEnabled(
+                                  context,
+                                  kFeatureReports,
+                                ),
+                                engagementEnabled: isFeatureEnabled(
+                                  context,
+                                  kFeatureEngagement,
+                                ),
+                                moderationControl: _moderationControl(state),
+                              ),
+                            ),
+                        ],
                         moderationControl: _moderationControl(state),
                       );
                     }
