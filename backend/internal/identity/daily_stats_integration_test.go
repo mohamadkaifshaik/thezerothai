@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -46,9 +47,14 @@ func TestDailyStatsRepo_StageReadExportPurge(t *testing.T) {
 			t.Fatalf("commit: %v", err)
 		}
 	}
-	got, err := r.ReadDailyStats(ctx, uid, []string{"20261113", "20261114", "20261115"})
+	rctx, info := logger.WithRequestInfo(ctx)
+	got, err := r.ReadDailyStats(rctx, uid, []string{"20261113", "20261114", "20261115"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The read's doc count lands on the request log line: one doc per staged day and shard in the range.
+	if n, ok := info.Get(identity.InsightsDocsReadField); !ok || n == int64(0) {
+		t.Errorf("%s = %v (%v), want the shard docs read", identity.InsightsDocsReadField, n, ok)
 	}
 	want := []identity.DailyStats{
 		{Date: "20261113"},

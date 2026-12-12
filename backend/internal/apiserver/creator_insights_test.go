@@ -76,7 +76,32 @@ func TestTopPostsAdapter(t *testing.T) {
 	if p := got[0]; p.ID != "p1" || len([]rune(p.Text)) != 140 || !p.CreatedAt.Equal(at) || p.ViewCount != 7 || p.LikeCount != 2 || p.ReplyCount != 1 {
 		t.Fatalf("converted = %+v", p)
 	}
-	if cutRunes("short", 140) != "short" {
-		t.Fatal("cutRunes changed a short text")
+	if cutText("short", 140) != "short" {
+		t.Fatal("cutText changed a short text")
+	}
+}
+
+// TestCutText: the cut never splits a grapheme cluster: a combining mark, an emoji's skin tone or variation selector, a
+// ZWJ sequence or a flag's second regional indicator stays with its base, or the whole cluster goes.
+func TestCutText(t *testing.T) {
+	for _, tc := range []struct {
+		name, in string
+		n        int
+		want     string
+	}{
+		{"plain", "abcdef", 3, "abc"},
+		{"combining accent", "abe\u0301z", 3, "ab"},
+		{"skin tone", "ab\U0001F44D\U0001F3FDz", 3, "ab"},
+		{"variation selector", "ab\u2764\uFE0Fz", 3, "ab"},
+		{"zwj family", "a\U0001F468\u200D\U0001F469\u200D\U0001F467z", 4, "a"},
+		{"zwj family kept whole", "a\U0001F468\u200D\U0001F469\u200D\U0001F467z", 6, "a\U0001F468\u200D\U0001F469\u200D\U0001F467"},
+		{"flag split", "ab\U0001F1EE\U0001F1F3z", 3, "ab"},
+		{"flag kept", "ab\U0001F1EE\U0001F1F3z", 4, "ab\U0001F1EE\U0001F1F3"},
+		{"two flags, cut after the first", "\U0001F1EE\U0001F1F3\U0001F1FA\U0001F1F8", 3, "\U0001F1EE\U0001F1F3"},
+		{"cjk", strings.Repeat("日", 150), 140, strings.Repeat("日", 140)},
+	} {
+		if got := cutText(tc.in, tc.n); got != tc.want {
+			t.Errorf("%s: cutText(%q, %d) = %q, want %q", tc.name, tc.in, tc.n, got, tc.want)
+		}
 	}
 }

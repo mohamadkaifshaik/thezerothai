@@ -168,6 +168,9 @@ type DailyStatsRepo struct {
 // the author can see insights, and logs StagedReportEvent once per StagedReportEvery writes of an audience; the
 // log-based metric creator_insights_stats_staged (infra/terraform/modules/monitoring) counts those lines, so the
 // metric x StagedReportEvery is about the extra writes (a partial batch per instance is never logged).
+// InsightsDocsReadField is the request-log count of dailyStats shard docs a GetCreatorInsights call read.
+const InsightsDocsReadField = "insights_stats_docs"
+
 const (
 	StagedReportEvent = "creator_insights_stats_staged"
 	StagedReportEvery = 1000
@@ -268,6 +271,8 @@ func (r *DailyStatsRepo) ReadDailyStats(ctx context.Context, uid string, days []
 	if err != nil {
 		return nil, fmt.Errorf("identity: read daily stats %s: %w", logger.HashUID(uid), err)
 	}
+	// The read's cost on the request log line (with latency_ms there already): shard docs read, at most len(days)*4.
+	logger.AddRequestCount(ctx, InsightsDocsReadField, int64(len(docs)))
 	return sumDailyStats(days, docs)
 }
 
