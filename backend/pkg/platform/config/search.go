@@ -12,7 +12,7 @@ import (
 // SearchPostsPerUserPerMinute). Every number is > 0: a 0 would disable a cache or lock the feature out,
 // so startup fails instead.
 type SearchConfig struct {
-	// PrefixCacheEntries is the size of the per-instance handle-prefix cache keyed by (prefix, limit)
+	// PrefixCacheEntries is the size of the per-instance handle-prefix cache keyed by prefix
 	// (CACHE_SEARCH_PREFIX_ENTRIES, default 2,000; 60 s TTL).
 	PrefixCacheEntries int
 	// TagCacheEntries is the size of the per-instance hashtag cache holding the newest 30 posts per tag

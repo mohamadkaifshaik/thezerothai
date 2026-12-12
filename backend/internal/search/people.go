@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/singleflight"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
@@ -27,6 +29,9 @@ const (
 	prefixCacheTTL = 60 * time.Second
 	// defaultPrefixEntries is the cache size when the wiring gives none (CACHE_SEARCH_PREFIX_ENTRIES' default).
 	defaultPrefixEntries = 2000
+	// prefixLoadTimeout bounds one directory read of a prefix entry, which runs detached from the first caller's
+	// cancellation because concurrent misses share it.
+	prefixLoadTimeout = 5 * time.Second
 )
 
 // HandleDirectory is the one identity seam people search needs (identity.Directory satisfies it): the handle-prefix
@@ -48,13 +53,39 @@ type PeopleDeps struct {
 	Prefixes *PrefixCache
 }
 
-// PrefixCache is the shared 60 s (prefix, limit) cache over identity's handle-prefix query (F36 exposes it to
-// communities through apiserver). It holds the RAW directory answer: profiles with their status, never filtered for a
-// viewer, so one entry can serve every viewer and every module; each caller applies its own visibility rules after
-// the read and must not edit the returned slice. Staleness bound: prefixCacheTTL from the fill, per instance.
+// PrefixCache is the shared 60 s prefix cache over identity's handle-prefix query (F36 exposes it to communities
+// through apiserver). It holds the RAW directory answer: profiles with their status, never filtered for a viewer, so
+// one entry can serve every viewer and every module; each caller applies its own visibility rules after the read and
+// must not edit the returned slice. Staleness bound: prefixCacheTTL from the fill, per instance.
+//
+// One entry per prefix remembers the limit it was read with. It answers any request it covers (prefixEntry.covers): a
+// limit up to the one it was read with, or any limit once it holds every match. So typeahead (limit 5) after a results
+// page (limit 10) reads nothing, and a narrower fill never replaces a wider entry. Concurrent misses for the same
+// (prefix, limit) share one directory read (singleflight).
 type PrefixCache struct {
 	dir     HandleDirectory
-	entries *cache.LRU[prefixKey, []identity.Profile]
+	entries *cache.LRU[string, prefixEntry]
+	sf      singleflight.Group
+}
+
+// prefixEntry is one prefix's raw directory answer and the limit it was read with. Never viewer scoped.
+type prefixEntry struct {
+	rows    []identity.Profile
+	fetched int
+}
+
+// covers reports whether the entry answers a request for limit rows: it was read with at least limit, or it is
+// complete (the directory returned fewer rows than it was asked for, so no other row matches).
+func (e prefixEntry) covers(limit int) bool {
+	return e.fetched >= limit || len(e.rows) < e.fetched
+}
+
+// first is the entry's first limit rows, capped so an append by a caller can never write into the shared array.
+func (e prefixEntry) first(limit int) []identity.Profile {
+	if len(e.rows) <= limit {
+		return e.rows
+	}
+	return e.rows[:limit:limit]
 }
 
 // NewPrefixCache builds the cache over dir with at most entries keys (<= 0 means the default 2,000).
@@ -62,21 +93,37 @@ func NewPrefixCache(dir HandleDirectory, entries int) *PrefixCache {
 	if entries <= 0 {
 		entries = defaultPrefixEntries
 	}
-	return &PrefixCache{dir: dir, entries: cache.New[prefixKey, []identity.Profile](entries, prefixCacheTTL)}
+	return &PrefixCache{dir: dir, entries: cache.New[string, prefixEntry](entries, prefixCacheTTL)}
 }
 
 // Lookup is SearchHandles through the cache: prefix must already be lower-cased and validated, limit clamped 1..20 by
-// the caller. hit reports a cache answer (0 reads). The returned slice is shared and read-only.
+// the caller. It answers at most limit rows in handle order. hit reports a cache answer (0 reads). The returned slice
+// is shared and read-only.
 func (c *PrefixCache) Lookup(ctx context.Context, prefix string, limit int) (profiles []identity.Profile, hit bool, err error) {
-	key := prefixKey{prefix: prefix, limit: limit}
-	if profiles, hit = c.entries.Get(key); hit {
-		return profiles, true, nil
+	if e, ok := c.entries.Get(prefix); ok && e.covers(limit) {
+		return e.first(limit), true, nil
 	}
-	if profiles, err = c.dir.SearchHandles(ctx, prefix, limit); err != nil {
+	v, err, _ := c.sf.Do(prefix+"/"+strconv.Itoa(limit), func() (any, error) {
+		if e, ok := c.entries.Get(prefix); ok && e.covers(limit) { // the previous leader filled it meanwhile
+			return e, nil
+		}
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), prefixLoadTimeout)
+		defer cancel()
+		rows, err := c.dir.SearchHandles(lctx, prefix, limit)
+		if err != nil {
+			return nil, err
+		}
+		e := prefixEntry{rows: rows, fetched: limit}
+		// A narrower fill that finished after a wider one must not replace it.
+		if old, ok := c.entries.Get(prefix); !ok || old.fetched <= e.fetched {
+			c.entries.Set(prefix, e)
+		}
+		return e, nil
+	})
+	if err != nil {
 		return nil, false, err
 	}
-	c.entries.Set(key, profiles)
-	return profiles, false, nil
+	return v.(prefixEntry).first(limit), false, nil
 }
 
 // SearchHandles is Lookup without the hit flag, so *PrefixCache satisfies HandleDirectory-shaped seams.
@@ -85,16 +132,10 @@ func (c *PrefixCache) SearchHandles(ctx context.Context, prefix string, limit in
 	return profiles, err
 }
 
-// prefixKey is the cache key: the lower-cased prefix and the limit the directory was asked for. Never viewer scoped.
-type prefixKey struct {
-	prefix string
-	limit  int
-}
-
 // people holds the SearchPeople dependencies and the shared prefix cache.
 type people struct {
 	graph graph.Reader
-	// prefixes caches the RAW directory answer per (prefix, limit), shared by every viewer (PrefixCache).
+	// prefixes caches the RAW directory answer per prefix, shared by every viewer (PrefixCache).
 	// Staleness bound: prefixCacheTTL (60 s) from the fill, per instance. The entry holds profiles with their status
 	// and is filtered per viewer after the read, so no block, mute, follow or status of any viewer is ever cached in it
 	// and an entry can safely serve two viewers who see different rows. The cached slices are read-only.
@@ -125,6 +166,8 @@ func peopleLimit(limit int32) (int, error) {
 // dropped counts the rows removed from one answer, by cause (logged as dropped_*, never the handles).
 type dropped struct{ status, blockedBy, overflow int }
 
+func (d dropped) total() int { return d.status + d.blockedBy + d.overflow }
+
 // People is SearchPeople. Flag: search, checked before anything else (nothing else runs when off).
 //
 // Rules: the query is validated and classified before any read (a bad or 1-character query is VALIDATION
@@ -134,7 +177,8 @@ type dropped struct{ status, blockedBy, overflow int }
 // are dropped (the answer is then what a missing user's would be: no row, no flag), users the viewer blocks or mutes
 // stay with relationship.blocking / muting set, protected accounts stay with user.is_private set, and the viewer's own
 // row stays. With blockedBy overflowed a blocker cannot be ruled out without a lookup, so only the viewer and
-// accounts the viewer follows are kept. At most limit rows (0 means 10, max 20), handle order, no token.
+// accounts the viewer follows are kept. When dropped rows leave the answer short of limit, one wider read (20) fills
+// it. At most limit rows (0 means 10, max 20), handle order, no token.
 func (s *service) People(ctx context.Context, uid, query string, limit int32) (*searchv1.SearchPeopleResponse, error) {
 	if err := s.guard(ctx, uid, FlagSearch); err != nil {
 		return nil, err
@@ -179,6 +223,18 @@ func (p *people) search(ctx context.Context, uid, prefix string, limit int) (*se
 		return nil, mapErr("caller snapshot", err, uid)
 	}
 	items, drop := filterPeople(uid, snap, profiles, limit)
+	// Rows this viewer may not see (not ACTIVE, a blocker) used part of the read. When the read was cut at limit, more
+	// matches may exist: read once more at maxPeopleLimit so the answer fills. Only an answer that lost rows pays for
+	// it, and the wider entry then serves every narrower limit of this prefix from the cache. At limit 20 (identity's
+	// bound) the answer can still come back short.
+	if len(items) < limit && drop.total() > 0 && len(profiles) == limit && limit < maxPeopleLimit {
+		wider, _, err := p.prefixes.Lookup(ctx, prefix, maxPeopleLimit)
+		if err != nil {
+			return nil, mapErr("search handles", err, uid)
+		}
+		items, drop = filterPeople(uid, snap, wider, limit)
+		logger.SetRequestField(ctx, "refilled", true)
+	}
 	logger.SetRequestField(ctx, "results", len(items))
 	logger.SetRequestField(ctx, "dropped_status", drop.status)
 	logger.SetRequestField(ctx, "dropped_blocked_by", drop.blockedBy)

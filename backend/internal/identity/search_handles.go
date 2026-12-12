@@ -31,7 +31,7 @@ func prefixSucc(p string) (string, bool) {
 // SearchHandles implements Directory: users whose handleLower starts with the lower-cased prefix, in handleLower
 // order (an exact match sorts first), raw profiles including status (filtering is the caller's job).
 // It returns at most MaxSearchHandlesLimit (20) rows and never writes. Query: handleLower >= p AND handleLower < succ(p) ORDER BY handleLower LIMIT n on the automatic
-// single-field index. No cache: the search module caches by (prefix, limit) for 60 s. An empty prefix returns
+// single-field index. No cache: the search module caches by prefix for 60 s. An empty prefix returns
 // nothing without a query.
 func (s *service) SearchHandles(ctx context.Context, prefix string, limit int) ([]Profile, error) {
 	prefix = strings.ToLower(prefix)

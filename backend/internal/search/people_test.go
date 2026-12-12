@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -226,8 +227,8 @@ func TestPeopleBlockOracle(t *testing.T) {
 	}
 }
 
-// TestPeopleCache: the entry is shared across viewers and filtered per viewer, keyed by (prefix, limit), and a warm hit
-// reads nothing from identity.
+// TestPeopleCache: the entry is shared across viewers and filtered per viewer, keyed by prefix, and a warm hit reads
+// nothing from identity.
 func TestPeopleCache(t *testing.T) {
 	dir := &fakeDir{users: []identity.Profile{user("dave"), user("davey"), user("david")}}
 	g := &peopleFakeGraph{snaps: map[string]graph.Snapshot{
@@ -253,17 +254,118 @@ func TestPeopleCache(t *testing.T) {
 	if got := strings.Join(handles(r2), ","); got != "dave,david" {
 		t.Errorf("v2 = %s: the entry must be filtered per viewer", got)
 	}
-	// Another limit is another key.
+	// The entry holds every match (3 rows for limit 5), so a wider limit is answered from it too.
 	if _, err := callPeople(t, srv, "v1", "dav", 6); err != nil {
 		t.Fatal(err)
 	}
-	if n := dir.callCount(); n != 2 {
-		t.Errorf("identity calls = %d, want 2 after a different limit", n)
+	if n := dir.callCount(); n != 1 {
+		t.Errorf("identity calls = %d, want 1: a complete entry answers a wider limit", n)
 	}
 	// A cached entry is not edited by filtering: v1 still sees davey afterwards.
 	r3, _ := callPeople(t, srv, "v1", "dav", 5)
 	if got := strings.Join(handles(r3), ","); got != "dave,davey,david" {
 		t.Errorf("v1 after v2 = %s: the shared entry was mutated", got)
+	}
+}
+
+// TestPeopleRefill: rows the viewer may not see that leave the answer short cause one wider read (20), and only then.
+func TestPeopleRefill(t *testing.T) {
+	const me = "u-me"
+	// In handle order: three accounts this viewer never sees, then ten active ones.
+	users := []identity.Profile{
+		user("ann00", withStatus(identity.AccountStatusSuspended)),
+		user("ann01", withStatus(identity.AccountStatusDeleting)),
+		user("ann02"), // blocked the viewer
+	}
+	for i := 3; i < 13; i++ {
+		users = append(users, user(fmt.Sprintf("ann%02d", i)))
+	}
+	snap := graph.Snapshot{BlockedBy: set("u-ann02")}
+	tests := []struct {
+		name      string
+		users     []identity.Profile
+		limit     int32
+		wantRows  []string
+		wantCalls string
+	}{
+		{"dropped rows are replaced from one wider read", users, 5,
+			[]string{"ann03", "ann04", "ann05", "ann06", "ann07"}, "[ann/5 ann/20]"},
+		{"nothing dropped: no second read", users[3:], 5,
+			[]string{"ann03", "ann04", "ann05", "ann06", "ann07"}, "[ann/5]"},
+		{"a read that holds every match is not read again", append(slices.Clone(users[:2]), users[3:5]...), 5,
+			[]string{"ann03", "ann04"}, "[ann/5]"},
+		{"at the 20 cap the answer stays short", append(slices.Clone(users), moreAnn(13, 30)...), 20,
+			[]string{"ann03", "ann04", "ann05", "ann06", "ann07", "ann08", "ann09", "ann10", "ann11", "ann12", "ann13",
+				"ann14", "ann15", "ann16", "ann17", "ann18", "ann19"}, "[ann/20]"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := &fakeDir{users: tc.users}
+			srv := newTestService(t, dir, &peopleFakeGraph{snaps: map[string]graph.Snapshot{me: snap}}, 10)
+			resp, err := callPeople(t, srv, me, "ann", tc.limit)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Join(handles(resp), ","); got != strings.Join(tc.wantRows, ",") {
+				t.Errorf("handles = %s, want %s", got, strings.Join(tc.wantRows, ","))
+			}
+			if got := fmt.Sprint(dir.calls); got != tc.wantCalls {
+				t.Errorf("identity calls = %s, want %s", got, tc.wantCalls)
+			}
+		})
+	}
+
+	t.Run("the wider entry then serves the narrower limit with no read", func(t *testing.T) {
+		dir := &fakeDir{users: users}
+		g := &peopleFakeGraph{snaps: map[string]graph.Snapshot{me: snap, "v2": {}}}
+		srv := newTestService(t, dir, g, 10)
+		if _, err := callPeople(t, srv, me, "ann", 5); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := callPeople(t, srv, "v2", "ann", 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// v2 is not blocked by ann02 but never sees the two inactive accounts.
+		if got := strings.Join(handles(resp), ","); got != "ann02,ann03,ann04,ann05,ann06,ann07,ann08,ann09,ann10,ann11" {
+			t.Errorf("v2 = %s", got)
+		}
+		if got := fmt.Sprint(dir.calls); got != "[ann/5 ann/20]" {
+			t.Errorf("identity calls = %s, want [ann/5 ann/20]", got)
+		}
+	})
+}
+
+// moreAnn is active users ann<from> to ann<to-1>.
+func moreAnn(from, to int) []identity.Profile {
+	var out []identity.Profile
+	for i := from; i < to; i++ {
+		out = append(out, user(fmt.Sprintf("ann%02d", i)))
+	}
+	return out
+}
+
+// TestPeopleRefillKeepsTheBlockOracle: with the refill, an answer that dropped a blocker is still byte for byte the
+// answer the viewer would get if that user did not exist.
+func TestPeopleRefillKeepsTheBlockOracle(t *testing.T) {
+	const me = "u-me"
+	others := moreAnn(1, 12)
+	run := func(users []identity.Profile, snap graph.Snapshot) []byte {
+		srv := newTestService(t, &fakeDir{users: users}, &peopleFakeGraph{snaps: map[string]graph.Snapshot{me: snap}}, 10)
+		resp, err := callPeople(t, srv, me, "ann", 5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := proto.MarshalOptions{Deterministic: true}.Marshal(resp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	withBlocker := run(append([]identity.Profile{user("ann00")}, others...), graph.Snapshot{BlockedBy: set("u-ann00")})
+	withoutUser := run(others, graph.Snapshot{})
+	if !bytes.Equal(withBlocker, withoutUser) {
+		t.Errorf("blocked-by response differs from the missing-user response: %x vs %x", withBlocker, withoutUser)
 	}
 }
 
