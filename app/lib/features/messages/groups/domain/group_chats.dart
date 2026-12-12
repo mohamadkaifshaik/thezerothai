@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -51,6 +53,24 @@ class GroupThreadItem {
   bool get mine => message.fromSelf;
 }
 
+/// The newest message of an encrypted group as this device holds it (the
+/// decrypted text, or why there is none), for the inbox row.
+class GroupLocalPreview {
+  const GroupLocalPreview({
+    required this.createdAt,
+    required this.state,
+    this.text = '',
+    this.mine = false,
+  });
+
+  final DateTime createdAt;
+  final GroupMessageLocalState state;
+
+  /// The decrypted text; empty unless [state] is visible.
+  final String text;
+  final bool mine;
+}
+
 /// One open group: the group and its newest messages, oldest first.
 class GroupThread {
   const GroupThread({
@@ -76,29 +96,98 @@ class GroupThread {
 /// The group chats feature as the screens use it: plaintext groups through
 /// [GroupsRepository], encrypted ones through [GroupCrypto] as well. A new
 /// group is encrypted whenever this device can encrypt ([canEncrypt]).
+///
+/// While [encryptionRequired] answers true (`e2ee_required`, read with the
+/// fail-closed [e2eeRequiredOf]) nothing plaintext leaves this device: no
+/// plaintext group is created, and a plaintext group takes no text, edit or
+/// new member ([GroupCryptoFailure.encryptionRequired]). The server refuses
+/// the same writes; this keeps the text from ever being sent.
 class GroupChats {
   GroupChats({
     required GroupsRepository repository,
     required GroupCrypto? crypto,
     required bool Function() canEncrypt,
+    required bool Function() encryptionRequired,
     required Future<String> Function() newKey,
   }) : _repo = repository,
        _crypto = crypto,
        _canEncrypt = canEncrypt,
+       _encryptionRequired = encryptionRequired,
        _newKey = newKey;
 
   final GroupsRepository _repo;
   final GroupCrypto? _crypto;
   final bool Function() _canEncrypt;
+  final bool Function() _encryptionRequired;
   final Future<String> Function() _newKey;
 
   /// Whether a group created now would be end-to-end encrypted.
   bool get createsEncrypted => _crypto != null && _canEncrypt();
 
+  /// Whether creating a group is refused now: it could only be plaintext
+  /// while encryption is required.
+  bool get createBlocked => !createsEncrypted && _encryptionRequired();
+
+  /// Throws before any plaintext write while encryption is required.
+  void _refusePlaintext(GroupCryptoFailure failure) {
+    if (_encryptionRequired()) throw GroupCryptoException(failure);
+  }
+
   Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
       _repo.listGroups(pageToken: pageToken);
 
-  Future<pb.Group> getGroup(String groupId) => _repo.getGroup(groupId);
+  Future<pb.Group> getGroup(String groupId) async =>
+      _remember(await _repo.getGroup(groupId));
+
+  /// Display names of group members seen this session (from [getGroup] and
+  /// [open], which already carry the member list): 0 extra reads. The inbox
+  /// uses them for the "Alex: ..." prefix of a group row.
+  final Map<String, String> _names = {};
+
+  /// A member's display name seen this session, or null.
+  String? knownName(String userId) => _names[userId];
+
+  pb.Group _remember(pb.Group group) {
+    for (final m in group.members) {
+      final u = m.user;
+      if (u.userId.isEmpty) continue;
+      final name = u.displayName.isNotEmpty
+          ? u.displayName
+          : (u.handle.isNotEmpty ? '@${u.handle}' : '');
+      if (name.isNotEmpty) _names[u.userId] = name;
+    }
+    return group;
+  }
+
+  /// The newest message of [groupId] this device holds, for the inbox row of
+  /// an encrypted group: read from the local (vault) store only, never the
+  /// network. Null when there is none, the group is not encrypted on this
+  /// device, or the store is not available.
+  Future<GroupLocalPreview?> localPreview(String groupId) async {
+    final crypto = _crypto;
+    if (crypto == null) return null;
+    try {
+      final newest = await crypto.messages(groupId, limit: 1);
+      if (newest.isEmpty) return null;
+      final m = newest.first;
+      final text =
+          m.state == GroupMessageLocalState.visible && m.content != null
+          ? decodeMessageContentLenient(m.content!).text
+          : '';
+      return GroupLocalPreview(
+        createdAt: DateTime.fromMicrosecondsSinceEpoch(
+          m.createdAtMicros,
+          isUtc: true,
+        ),
+        state: m.state,
+        text: text,
+        mine: m.mine,
+      );
+    } on Object {
+      // A locked or unavailable vault: the row falls back to its placeholder.
+      return null;
+    }
+  }
 
   /// Opens [groupId]: syncs an encrypted group first, then reads the newest
   /// page and joins it with this device's decrypted copies.
@@ -109,7 +198,8 @@ class GroupChats {
     final first = await _repo.listMessages(
       pb.ListGroupMessagesRequest(groupId: groupId, pageSize: 50),
     );
-    var group = first.hasGroup() ? first.group : await _repo.getGroup(groupId);
+    var group = first.hasGroup() ? first.group : await getGroup(groupId);
+    _remember(group);
     final encrypted = group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
     GroupTrust? trust;
     if (encrypted && crypto != null) {
@@ -117,7 +207,19 @@ class GroupChats {
       joined = report.joined;
       synced = report.group;
       if (synced != null) group = synced;
-      if (joined) trust = await crypto.verify(group);
+      _remember(group);
+      if (joined) {
+        trust = await crypto.verify(group);
+        // Device upkeep (audit PR 1.4): the caller's devices the group does
+        // not have yet join it. Never holds the thread up; a failure (offline,
+        // a race) is tried again on the next open.
+        final current = group;
+        unawaited(
+          crypto
+              .addOwnDevices(groupId, current)
+              .then((_) {}, onError: (Object _) {}),
+        );
+      }
     }
     final items = <GroupThreadItem>[];
     for (final m in first.messages.reversed) {
@@ -188,6 +290,7 @@ class GroupChats {
       await _requireCrypto().sendText(group.id, text, replyTo: replyTo);
       return;
     }
+    _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.sendPlain(
       idempotencyKey: await _newKey(),
       groupId: group.id,
@@ -200,6 +303,7 @@ class GroupChats {
       await _requireCrypto().sendEdit(group.id, messageId, text);
       return;
     }
+    _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.editPlain(
       idempotencyKey: await _newKey(),
       groupId: group.id,
@@ -226,6 +330,7 @@ class GroupChats {
     if (crypto != null && _canEncrypt()) {
       return crypto.createGroup(name: name, memberIds: memberIds);
     }
+    _refusePlaintext(GroupCryptoFailure.unavailable);
     return _repo.createGroup(
       pb.CreateGroupRequest(
         idempotencyKey: await _newKey(),
@@ -239,6 +344,7 @@ class GroupChats {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
       return _requireCrypto().addMembers(group.id, userIds);
     }
+    _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     return _repo.addMembers(
       pb.AddGroupMembersRequest(
         idempotencyKey: await _newKey(),

@@ -792,6 +792,12 @@ Future<void> bootstrap() async {
     engine: engine,
     pushCubit: pushCubit,
     vaultSupported: e2eeVaultSupported,
+    // `e2ee_required`, fail-closed and tagged with the authenticated uid like
+    // the 1:1 pipeline's: no plaintext group write while it applies.
+    encryptionRequired: e2eeRequiredOf(
+      onboardingBloc,
+      signedInUid: () => authBloc.state.user?.uid,
+    ),
     onUnexpectedError: reportUnexpectedError,
   );
 

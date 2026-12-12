@@ -2,7 +2,9 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../presentation/messaging_error_messages.dart';
+import '../domain/group_chats.dart' show GroupLocalPreview;
 import '../domain/group_crypto.dart';
+import '../domain/group_crypto_ports.dart' show GroupMessageLocalState;
 
 // The words of group chats, in one place.
 
@@ -23,6 +25,16 @@ const kGroupMessageWaiting = 'Decrypting…';
 const kGroupMessageUnverified = 'Couldn\'t verify who sent this message';
 const kGroupDeletedMember = 'Deleted account';
 
+/// A plaintext group action refused because messages must be end-to-end
+/// encrypted (`e2ee_required`).
+const kGroupPlainRefused =
+    'Messages must be end-to-end encrypted, and this group isn\'t. Start a new group to keep chatting.';
+
+/// The new-group note while `e2ee_required` applies and this device can't
+/// encrypt yet.
+const kGroupCreateNeedsEncryption =
+    'Encryption isn\'t ready on this device yet, so new groups can\'t be created. Try again in a moment.';
+
 /// The text of an error from a group action.
 String groupErrorMessage(Object error) {
   if (error is GroupCryptoException) {
@@ -31,6 +43,7 @@ String groupErrorMessage(Object error) {
         'Encryption isn\'t ready on this device yet. Try again in a moment.',
       GroupCryptoFailure.notJoined => kGroupWaitingForWelcome,
       GroupCryptoFailure.memberHasNoDevice => 'Someone you picked can\'t receive encrypted messages yet. Remove them and try again.',
+      GroupCryptoFailure.encryptionRequired => kGroupPlainRefused,
       GroupCryptoFailure.untrusted => kGroupUntrusted,
       GroupCryptoFailure.busy => 'The group changed while sending. Try again.',
     };
@@ -81,15 +94,79 @@ String groupSystemLine(
   };
 }
 
-/// The inbox row's preview of [group].
-String groupPreview(pb.Group group, {required String ownUserId}) {
-  if (group.lastSnippet.isNotEmpty) {
-    final who = group.lastSenderId == ownUserId ? 'You' : null;
-    return who == null ? group.lastSnippet : '$who: ${group.lastSnippet}';
+/// The inbox row's last-message line of [group], as a one-to-one row reads:
+///
+/// - A text message: "You: ..." for the caller's own, "Alex: ..." when the
+///   sender's name is known ([senderName]), else the text alone. In an
+///   encrypted group the text is this device's decrypted copy ([local]) when
+///   it holds the newest message; otherwise "Encrypted message" (or why it
+///   can't be read, or "This message was unsent").
+/// - A system event: "You created this group", "Alex added people", ...
+///   ("Group created" when the actor is unknown).
+/// - Nothing yet: empty.
+///
+/// Built only from the `ListGroups` row and the local store: 0 extra reads.
+String groupInboxSnippet(
+  pb.Group group, {
+  required String ownUserId,
+  String? senderName,
+  GroupLocalPreview? local,
+}) {
+  final sender = group.lastSenderId;
+  final mine = sender.isNotEmpty && sender == ownUserId;
+  final actor = mine
+      ? 'You'
+      : (senderName != null && senderName.isNotEmpty ? senderName : null);
+  switch (group.lastEvent) {
+    case GroupEventKind.GROUP_EVENT_KIND_CREATED:
+      return actor == null ? 'Group created' : '$actor created this group';
+    case GroupEventKind.GROUP_EVENT_KIND_RENAMED:
+      return actor == null ? 'Group renamed' : '$actor renamed the group';
+    case GroupEventKind.GROUP_EVENT_KIND_MEMBERS_ADDED:
+      return actor == null ? 'New members added' : '$actor added people';
+    case GroupEventKind.GROUP_EVENT_KIND_MEMBER_REMOVED:
+      return actor == null ? 'A member was removed' : '$actor removed a member';
+    case GroupEventKind.GROUP_EVENT_KIND_MEMBER_LEFT:
+      return actor == null ? 'A member left' : '$actor left';
+    case GroupEventKind.GROUP_EVENT_KIND_ADMIN_GRANTED:
+    case GroupEventKind.GROUP_EVENT_KIND_ADMIN_REVOKED:
+      return actor == null ? 'Admins changed' : '$actor changed the admins';
+    case GroupEventKind.GROUP_EVENT_KIND_TEXT:
+      break;
+    default:
+      return '';
   }
-  if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS &&
-      group.lastEvent == GroupEventKind.GROUP_EVENT_KIND_TEXT) {
-    return 'Encrypted message';
+  String prefixed(String text) => actor == null ? text : '$actor: $text';
+  if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) {
+    return group.lastSnippet.isEmpty
+        ? kGroupMessageUnsent
+        : prefixed(group.lastSnippet);
   }
-  return '${group.memberCount} members';
+  // Encrypted: the device's copy, when it is the row's newest message (the
+  // server stamps both from the same createdAt).
+  final last = group.hasLastMessageAt()
+      ? group.lastMessageAt.toDateTime()
+      : null;
+  final current =
+      local != null && (last == null || !local.createdAt.isBefore(last));
+  if (!current) return prefixed(kGroupEncryptedPlaceholder);
+  return switch (local.state) {
+    GroupMessageLocalState.visible =>
+      local.text.isEmpty
+          ? prefixed(kGroupEncryptedPlaceholder)
+          : prefixed(local.text),
+    GroupMessageLocalState.removed => kGroupMessageUnsent,
+    GroupMessageLocalState.undecryptable => kGroupMessageUnreadable,
+  };
+}
+
+/// An encrypted group's message this device has not opened yet.
+const kGroupEncryptedPlaceholder = 'Encrypted message';
+
+/// The time a group row shows and sorts by: its last message's, else the
+/// group's last change.
+DateTime? groupActivityTime(pb.Group group) {
+  if (group.hasLastMessageAt()) return group.lastMessageAt.toDateTime();
+  if (group.hasUpdatedAt()) return group.updatedAt.toDateTime();
+  return group.hasCreatedAt() ? group.createdAt.toDateTime() : null;
 }

@@ -5,7 +5,10 @@ import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
-import 'package:dzeroth/features/messages/groups/presentation/groups_section.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart'
+    show GroupMessageLocalState;
+import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
 import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -25,96 +28,124 @@ void main() {
 
   setUp(() => chats = FakeGroupChats());
 
-  group('GroupsSection', () {
-    testWidgets(
-      'lists groups with unread counts and the lock on encrypted ones',
-      (tester) async {
-        chats.groups.addAll([
-          aGroup(name: 'Trip', unread: 3, snippet: 'see you'),
-          aGroup(id: 'cd34' * 8, name: 'Secret', encrypted: true),
-        ]);
-        final cubit = GroupListCubit(chats);
-        addTearDown(cubit.close);
-        await cubit.load();
-        final opened = <String>[];
-        var created = 0;
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: BlocProvider.value(
-                value: cubit,
-                child: GroupsSection(
-                  ownUserId: kOwnId,
-                  onOpenGroup: opened.add,
-                  onNewGroup: () => created++,
-                ),
-              ),
-            ),
+  group('GroupInboxRow', () {
+    final now = DateTime(2026, 12, 12, 15);
+    Future<void> pumpRow(
+      WidgetTester tester,
+      pb.Group group, {
+      GroupLocalPreview? local,
+      String? Function(String)? nameOf,
+      VoidCallback? onTap,
+    }) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GroupInboxRow(
+            group: group,
+            ownUserId: kOwnId,
+            now: now,
+            local: local,
+            nameOf: nameOf,
+            onTap: onTap,
           ),
-        );
-
-        expect(find.text('Trip'), findsOneWidget);
-        expect(find.text('Secret'), findsOneWidget);
-        expect(find.text('3'), findsOneWidget);
-        expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-
-        await tester.tap(find.text('Secret'));
-        await tester.tap(find.text(kNewGroupTitle));
-        expect(opened, ['cd34' * 8]);
-        expect(created, 1);
-      },
+        ),
+      ),
     );
 
-    testWidgets('read-only messaging shows no New group action', (
+    testWidgets('the last sender, the time and the unread pill; no lock, '
+        'no member count', (tester) async {
+      var taps = 0;
+      await pumpRow(
+        tester,
+        aGroup(
+          name: 'Trip',
+          unread: 3,
+          snippet: 'See you at 6',
+          encrypted: true,
+          lastAt: DateTime(2026, 12, 12, 10, 42),
+        )..encryption = GroupEncryption.GROUP_ENCRYPTION_NONE,
+        nameOf: (id) => id == 'u-ada' ? 'Ada' : null,
+        onTap: () => taps++,
+      );
+      expect(find.text('Trip'), findsOneWidget);
+      expect(find.text('Ada: See you at 6'), findsOneWidget);
+      expect(find.textContaining('10:42'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.byKey(InboxChatRow.unreadBadgeKey), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
+      expect(find.textContaining('members'), findsNothing);
+      await tester.tap(find.text('Trip'));
+      expect(taps, 1);
+    });
+
+    testWidgets('an encrypted group shows this device\'s decrypted copy', (
       tester,
     ) async {
+      final at = DateTime(2026, 12, 11, 9);
+      await pumpRow(
+        tester,
+        aGroup(encrypted: true, lastAt: at)..lastSenderId = kOwnId,
+        local: GroupLocalPreview(
+          createdAt: at,
+          state: GroupMessageLocalState.visible,
+          text: 'on my way',
+          mine: true,
+        ),
+      );
+      expect(find.text('You: on my way'), findsOneWidget);
+      expect(find.text('Yesterday'), findsOneWidget);
+    });
+
+    testWidgets('without a current local copy: "Encrypted message"', (
+      tester,
+    ) async {
+      await pumpRow(
+        tester,
+        aGroup(encrypted: true, lastAt: DateTime(2026, 12, 12, 9)),
+        local: GroupLocalPreview(
+          createdAt: DateTime(2026, 12, 1),
+          state: GroupMessageLocalState.visible,
+          text: 'stale',
+          mine: false,
+        ),
+      );
+      expect(find.textContaining(kGroupEncryptedPlaceholder), findsOneWidget);
+      expect(find.textContaining('stale'), findsNothing);
+    });
+  });
+
+  group('GroupListCubit', () {
+    test('pages, and keeps encrypted groups\' local previews', () async {
+      chats
+        ..pageSize = 1
+        ..groups.addAll([
+          aGroup(id: 'a' * 32, encrypted: true),
+          aGroup(id: 'b' * 32),
+        ])
+        ..locals['a' * 32] = GroupLocalPreview(
+          createdAt: DateTime(2026),
+          state: GroupMessageLocalState.visible,
+          text: 'hi',
+          mine: false,
+        );
       final cubit = GroupListCubit(chats);
       addTearDown(cubit.close);
       await cubit.load();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: BlocProvider.value(
-              value: cubit,
-              child: GroupsSection(
-                ownUserId: kOwnId,
-                onOpenGroup: (_) {},
-                onNewGroup: null,
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(find.text(kNewGroupTitle), findsNothing);
+      expect(cubit.state.groups.map((g) => g.id), ['a' * 32]);
+      expect(cubit.state.previews.keys, ['a' * 32]);
+      expect(cubit.state.hasMore, isTrue);
+      await cubit.loadMore();
+      expect(cubit.state.groups.map((g) => g.id), ['a' * 32, 'b' * 32]);
+      expect(cubit.state.hasMore, isFalse);
+      expect(chats.calls, ['list', 'list 1']);
     });
-    testWidgets('a failed load shows its error unless the inbox already does', (
-      tester,
-    ) async {
+
+    test('a failed load keeps its error', () async {
       chats.failNext = const NetworkException('offline');
       final cubit = GroupListCubit(chats);
       addTearDown(cubit.close);
       await cubit.load();
-      Widget section({required bool showError}) => MaterialApp(
-        home: Scaffold(
-          body: BlocProvider.value(
-            value: cubit,
-            child: GroupsSection(
-              ownUserId: kOwnId,
-              onOpenGroup: (_) {},
-              onNewGroup: null,
-              showError: showError,
-            ),
-          ),
-        ),
-      );
-      final message = cubit.state.error!;
-
-      await tester.pumpWidget(section(showError: true));
-      expect(find.text(message), findsOneWidget);
-
-      await tester.pumpWidget(section(showError: false));
-      expect(find.text(message), findsNothing);
-      expect(find.text(kGroupsTitle), findsOneWidget);
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.error, isNotNull);
     });
   });
 
@@ -173,6 +204,20 @@ void main() {
     ) async {
       await pumpNew(tester);
       expect(find.text(kGroupPlainNote), findsOneWidget);
+    });
+
+    testWidgets('e2ee_required without encryption: note and no Create', (
+      tester,
+    ) async {
+      chats.blocksCreate = true;
+      await pumpNew(tester, picked: ['u-ada']);
+      expect(find.text(kGroupCreateNeedsEncryption), findsOneWidget);
+      expect(find.text(kGroupPlainNote), findsNothing);
+      await tester.enterText(find.byType(TextField), 'Trip');
+      await tester.tap(find.text('Add people'));
+      await tester.pumpAndSettle();
+      expect(createButton(tester).onPressed, isNull);
+      expect(chats.calls, isEmpty);
     });
 
     testWidgets('a refused create shows the error and allows a retry', (
