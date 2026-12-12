@@ -45,6 +45,18 @@ String _notificationVerb(NotificationType type) => switch (type) {
     'cancelled a plan you joined',
   NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED =>
     'changed a plan you joined',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED =>
+    'banned you from a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED =>
+    'lifted your ban from a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED =>
+    'made you a moderator of a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
+    'removed you as a moderator of a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
+    'removed you from a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER =>
+    'made you the owner of a community',
   _ => 'interacted with you',
 };
 
@@ -66,6 +78,16 @@ IconData notificationIcon(NotificationType type) => switch (type) {
     Icons.event_busy_outlined,
   NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED =>
     Icons.edit_calendar_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED => Icons.block_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED =>
+    Icons.groups_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED =>
+    Icons.shield_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
+    Icons.remove_moderator_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
+    Icons.person_remove_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER => Icons.swap_horiz,
   _ => Icons.notifications_none,
 };
 
@@ -80,6 +102,16 @@ bool isPlanType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED ||
     type == NotificationType.NOTIFICATION_TYPE_BEACON_CANCELLED ||
     type == NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED;
+
+/// Whether [type] is one of the community types (ban, unban, removal,
+/// moderator added or removed, owner): the row opens the community.
+bool isCommunityType(NotificationType type) =>
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER;
 
 /// Lines of "Name action" a row shows before it ends in an ellipsis.
 const kNotificationTextLines = 3;
@@ -390,6 +422,11 @@ class _PhoneNotificationIcon extends StatelessWidget {
         AppPalette.notificationPlanTile,
         AppPalette.tealText,
       ),
+      _ when isCommunityType(type) => (
+        DzIcons.shield,
+        AppPalette.notificationFollowTile,
+        AppPalette.notificationFollowInk,
+      ),
       NotificationType.NOTIFICATION_TYPE_LIKE => (
         DzIcons.like,
         AppPalette.notificationLikeTile,
@@ -429,8 +466,8 @@ class _PhoneNotificationIcon extends StatelessWidget {
 }
 
 /// The `type` string of [type] that [notificationLocation] and the push data
-/// use (`follow`, `follow_request`, `follow_accepted`, the plan types), else
-/// empty.
+/// use (`follow`, `follow_request`, `follow_accepted`, the plan and community
+/// types), else empty.
 String notificationTypeWire(NotificationType type) => switch (type) {
   NotificationType.NOTIFICATION_TYPE_FOLLOW => kNotificationTypeFollow,
   NotificationType.NOTIFICATION_TYPE_FOLLOW_REQUEST =>
@@ -445,5 +482,17 @@ String notificationTypeWire(NotificationType type) => switch (type) {
     kNotificationTypeBeaconCancelled,
   NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED =>
     kNotificationTypeBeaconUpdated,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED =>
+    kNotificationTypeCommunityBanned,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED =>
+    kNotificationTypeCommunityUnbanned,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED =>
+    kNotificationTypeCommunityModeratorAdded,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED =>
+    kNotificationTypeCommunityModeratorRemoved,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED =>
+    kNotificationTypeCommunityRemoved,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER =>
+    kNotificationTypeCommunityOwner,
   _ => '',
 };

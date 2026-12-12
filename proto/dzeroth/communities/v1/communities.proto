@@ -42,8 +42,8 @@ syntax = "proto3";
 //   (SetMemberRole); read the BANNED member page and the moderation log. A moderator never acts on the owner or on
 //   another moderator: not on their membership and not on their posts or replies (F16).
 // - Owner only: appoint and remove moderators (at most COMMUNITY_MAX_MODERATORS, 10), edit the name, description and
-//   rules (while creation is allowlisted, only an owner in COMMUNITY_CREATORS). The owner cannot leave (no transfer at
-//   Stage 0).
+//   rules (whether or not the owner is in COMMUNITY_CREATORS), and hand the community to a moderator
+//   (SetMemberRole TRANSFER_OWNERSHIP). The owner cannot leave while they own it: transfer first.
 // - Nobody in a community deletes posts, acts outside the community, sees reports, or suspends or archives it: those are
 //   platform (opsctl) levers. A hide never takes a post down: the post stays on the author's profile, in Home and in
 //   search, with its thread and counters. A ban never hides earlier posts.
@@ -99,12 +99,11 @@ syntax = "proto3";
 //   - "not_owner": anyone but the owner updates the community or appoints or removes a moderator, or a moderator acts
 //     on the owner or on a moderator: a ban, or a hide or restore of a post or reply whose author is the owner or
 //     another moderator now;
-//   - "not_creator": CreateCommunity, and UpdateCommunity while creation is allowlisted, by a caller outside
-//     COMMUNITY_CREATORS (before any lookup). On UpdateCommunity it is checked before the owner, so it
-//     wins over "not_owner" for every caller outside the list.
+//   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS (before any lookup). UpdateCommunity never
+//     answers it: the owner may edit whether or not they are in the list (an owner by hand-over usually is not).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
-//   - "owner": the owner leaves (the owner cannot leave);
+//   - "owner": the owner leaves (the owner cannot leave; transfer ownership to a moderator first);
 //   - "moderator": the owner bans a moderator (remove the role first);
 //   - "community_archived": a write to an ARCHIVED community (Status above).
 //   Nothing is written.
@@ -142,10 +141,9 @@ service CommunityService {
   // "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
   rpc CreateCommunity(CreateCommunityRequest) returns (CreateCommunityResponse);
 
-  // Change a community's name, description or rules. While creation is allowlisted (always at Stage 0) the caller must
-  // be in COMMUNITY_CREATORS, checked first: else FORBIDDEN "not_creator", before any lookup and writing nothing,
-  // whoever owns the community (an owner by hand-over keeps every other owner power).
-  // Then owner only: anyone else => FORBIDDEN "not_owner"; ARCHIVED => COMMUNITY_STATE "community_archived". Only the
+  // Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  // COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
+  // ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   // fields that are set change; the text rules are CreateCommunity's.
   // A rename does not rewrite the label of earlier posts (Post.community is a snapshot at post time); the community's
   // own page and feed header show the current name.
@@ -164,18 +162,22 @@ service CommunityService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+  // The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names, in one `category` or all
+  // of them. No search.
   // No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
   // - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
   //   __name__ DESC LIMIT 50` on the automatic index.
   // - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
   //   __name__ DESC LIMIT 50` on the automatic index.
+  // - With a category, each query adds `category == <name>` on the composite indexes (category ASC, memberCount DESC,
+  //   __name__ DESC) and (category ASC, createdAt DESC, __name__ DESC).
   // Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
   // ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
-  // to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
-  // any lookup. A sort value this server does not know => VALIDATION "sort".
-  // Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
-  // caller's memberships 60 s.
+  // to the caller, the sort and the category. A tampered, expired or foreign token, or one of another sort or
+  // category => VALIDATION "page_token" before any lookup. A sort or category this server does not know => VALIDATION
+  // "sort" or "category".
+  // Cached: the first page of each sort and category is one shared entry per instance, 5 min; later pages are read on
+  // each call. The caller's memberships 60 s.
   rpc ListCommunities(ListCommunitiesRequest) returns (ListCommunitiesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -290,9 +292,18 @@ service CommunityService {
   // - MAKE_MODERATOR, REMOVE_MODERATOR: the owner only, else FORBIDDEN "not_owner". The target must be a JOINED member
   //   other than the owner, else VALIDATION "user_id". At COMMUNITY_MAX_MODERATORS (10) => LIMIT_REACHED
   //   "community_moderators". Moderators are kept in appointment order (the first is the longest serving, F12).
+  // - REMOVE_MEMBER: owner or moderator, with BAN's rules for the target. A JOINED target leaves (the member doc is
+  //   deleted, memberCount drops by 1, the community leaves the target's joined) and may join again at once; nothing
+  //   is banned. A target that is not JOINED (never joined, already left, or BANNED) changes nothing.
+  // - TRANSFER_OWNERSHIP: the owner only, else FORBIDDEN "not_owner". The target must be a moderator, else
+  //   VALIDATION "user_id". The target becomes the owner (leaving moderator_ids; the community moves to their owned)
+  //   and the former owner becomes the newest moderator (the community leaves their owned), so the moderator count is
+  //   unchanged. The former owner may then leave or be removed as moderator by the new owner.
   // A request that changes nothing (a repeated ban, an unban of a user not banned, appointing a moderator again)
   // writes the idempotency doc only. Every change appends one log entry (BAN, UNBAN, MAKE_MODERATOR,
-  // REMOVE_MODERATOR) naming the actor and the target, and adds the community to both users' memberships modlogged.
+  // REMOVE_MODERATOR, REMOVE_MEMBER, or OWNER_HANDOVER for a transfer) naming the actor and the target, and adds the
+  // community to both users' memberships modlogged. The target is notified of every change (notifications
+  // COMMUNITY_* types); a replay or a request that changes nothing notifies nobody.
   // action UNSPECIFIED => VALIDATION "action".
   // One transaction: idempotency doc, the community (fresh), the target's member doc and memberships, the actor's
   // memberships; the target's profile through identity.Directory.
@@ -344,6 +355,20 @@ enum CommunityVisibility {
 }
 
 // Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
+// A community's topic, picked by the owner from this fixed list.
+enum CommunityCategory {
+  // None picked (a community written before categories).
+  COMMUNITY_CATEGORY_UNSPECIFIED = 0;
+  COMMUNITY_CATEGORY_SPORTS = 1;
+  COMMUNITY_CATEGORY_TECH = 2;
+  COMMUNITY_CATEGORY_FOOD = 3;
+  COMMUNITY_CATEGORY_ART = 4;
+  COMMUNITY_CATEGORY_MUSIC = 5;
+  COMMUNITY_CATEGORY_GAMING = 6;
+  COMMUNITY_CATEGORY_LEARNING = 7;
+  COMMUNITY_CATEGORY_OTHER = 8;
+}
+
 // The order of the ListCommunities directory.
 enum CommunityDirectorySort {
   // TOP.
@@ -377,6 +402,10 @@ enum MemberRoleAction {
   MEMBER_ROLE_ACTION_MAKE_MODERATOR = 3;
   // Owner only; the moderator stays a member.
   MEMBER_ROLE_ACTION_REMOVE_MODERATOR = 4;
+  // Owner or moderator; a JOINED plain member leaves without a ban and may join again.
+  MEMBER_ROLE_ACTION_REMOVE_MEMBER = 5;
+  // Owner only; a moderator becomes the owner and the former owner becomes a moderator.
+  MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP = 6;
 }
 
 // One moderation-log action. A new value is additive: a client that does not know one shows a generic
@@ -401,9 +430,11 @@ enum ModerationLogAction {
   MODERATION_LOG_ACTION_EDIT = 7;
   // The actor, a moderator, left the community.
   MODERATION_LOG_ACTION_MODERATOR_LEFT = 8;
-  // Ownership moved to target after the owner deleted the account (actor_deleted), or the community was archived on
-  // the owner's request with no new owner (target unset, target_deleted false).
+  // Ownership moved to target: the owner (actor) transferred it, or the owner deleted the account (actor_deleted); or
+  // the community was archived on the owner's request with no new owner (target unset, target_deleted false).
   MODERATION_LOG_ACTION_OWNER_HANDOVER = 9;
+  // target was removed from the community without a ban (they may join again).
+  MODERATION_LOG_ACTION_REMOVE_MEMBER = 10;
 }
 
 // One community rule, shown numbered in the community's About.
@@ -439,6 +470,8 @@ message Community {
   // The caller's role in this community.
   CommunityRole viewer_role = 7;
   google.protobuf.Timestamp created_at = 8;
+  // UNSPECIFIED for a community whose owner has not picked one (written before categories); show it as Other.
+  CommunityCategory category = 9;
 }
 
 // One row of a community's member page.
@@ -480,6 +513,8 @@ message CreateCommunityRequest {
   string description = 3;
   // At most 10, in display order.
   repeated CommunityRule rules = 4;
+  // UNSPECIFIED => none (an older client); any other value this server does not know => VALIDATION "category".
+  CommunityCategory category = 5;
 }
 
 message CreateCommunityResponse {
@@ -497,6 +532,9 @@ message UpdateCommunityRequest {
   optional string description = 4;
   // Set => replaces every rule (an empty list removes them all); unset => the rules stay.
   CommunityRuleList rules = 5;
+  // Set => the community's category. A category cannot be cleared: UNSPECIFIED, or a value this server does not know,
+  // => VALIDATION "category".
+  optional CommunityCategory category = 6;
 }
 
 message UpdateCommunityResponse {
@@ -526,6 +564,9 @@ message ListCommunitiesRequest {
   string page_token = 2;
   // UNSPECIFIED is TOP.
   CommunityDirectorySort sort = 3;
+  // UNSPECIFIED => every category; any other => only communities in it (a community with no category is only in the
+  // unfiltered list). A value this server does not know => VALIDATION "category".
+  CommunityCategory category = 4;
 }
 
 message ListCommunitiesResponse {

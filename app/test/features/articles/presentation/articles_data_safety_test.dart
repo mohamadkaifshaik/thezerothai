@@ -529,7 +529,8 @@ void main() {
       await tester.tap(find.byTooltip('Focus mode'));
       await tester.pumpAndSettle();
       expect(_path(router), '/articles/draft/focus');
-      await tester.tap(find.byType(BackButton));
+      // The reader's own bar, at every width.
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       // The feed the article was opened from, not Home.
       expect(_path(router), '/feed');

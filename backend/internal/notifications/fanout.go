@@ -38,11 +38,13 @@ type wireEvent struct {
 	ConversationID string `json:"conversationId,omitempty"`
 	// BeaconID is additive in the same way (the beacon types).
 	BeaconID string `json:"beaconId,omitempty"`
-	AtMillis int64  `json:"at"`
+	// CommunityID is additive in the same way (the community types).
+	CommunityID string `json:"communityId,omitempty"`
+	AtMillis    int64  `json:"at"`
 }
 
 func encodeEvent(e Event) ([]byte, error) {
-	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, BeaconID: e.BeaconID, AtMillis: e.At.UnixMilli()})
+	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, AtMillis: e.At.UnixMilli()})
 }
 
 // validateEvent reports why e can never become deliverable ("" when it is valid).
@@ -60,6 +62,8 @@ func validateEvent(e Event) string {
 		return "invalid_conversation"
 	case e.Type.needsBeacon() && !ids.ValidBeaconID(e.BeaconID):
 		return "invalid_beacon"
+	case e.Type.needsCommunity() && !ids.ValidPostID(e.CommunityID):
+		return "invalid_community"
 	}
 	for _, r := range e.RecipientIDs {
 		if !ids.ValidUID(r) {
@@ -91,10 +95,14 @@ func actorFromProfile(p identity.Profile) Actor {
 	return a
 }
 
-// subject is the id the row id is keyed on: the post for post types, the beacon for beacon types.
+// subject is the id the row id is keyed on: the post for post types, the beacon for beacon types, the community for
+// community types.
 func (e Event) subject() string {
 	if e.Type.needsBeacon() {
 		return e.BeaconID
+	}
+	if e.Type.needsCommunity() {
+		return e.CommunityID
 	}
 	return e.PostID
 }
@@ -119,9 +127,11 @@ func notificationID(t Type, actorID, subject string, at time.Time) string {
 		return "beacon_request_" + subject + "_" + actorID // one row per requester per beacon; a re-request inside the TTL is AlreadyExists
 	case TypeBeaconAccepted, TypeBeaconCancelled:
 		return string(t) + "_" + subject // one per beacon in the recipient's own subtree
-	case TypeBeaconUpdated:
-		// One per edit: the edit's commit time (the beacon's updatedAt) is in the id, so a redelivery of the same edit is
-		// AlreadyExists while a later edit is a new row.
+	case TypeBeaconUpdated, TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
+		TypeCommunityRemoved, TypeCommunityOwner:
+		// One per edit or role change: its commit time (the beacon's updatedAt, the community's role-change commit) is in
+		// the id, so a redelivery of the same change is AlreadyExists while a later one (an unban, then a second ban) is a
+		// new row.
 		return string(t) + "_" + subject + "_" + strconv.FormatInt(at.UTC().UnixMilli(), 10)
 	}
 	return ""
@@ -331,7 +341,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		now := f.d.Now().UTC().Truncate(time.Microsecond)
 		n := Notification{
 			ID: notificationID(e.Type, e.ActorID, e.subject(), bucketAt), Type: e.Type, Actor: actor,
-			ActorIDs: []string{e.ActorID}, ActorCount: 1, PostID: e.PostID, BeaconID: e.BeaconID, CreatedAt: now,
+			ActorIDs: []string{e.ActorID}, ActorCount: 1, PostID: e.PostID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, CreatedAt: now,
 		}
 		created, err := f.d.Repo.Create(ctx, r, n)
 		if err != nil {
@@ -353,7 +363,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		}
 		out.Created++
 		createdFor = append(createdFor, r)
-		p := Push{Type: e.Type, NotificationID: n.ID, PostID: e.PostID, ActorID: e.ActorID, BeaconID: e.BeaconID}
+		p := Push{Type: e.Type, NotificationID: n.ID, PostID: e.PostID, ActorID: e.ActorID, BeaconID: e.BeaconID, CommunityID: e.CommunityID}
 		if f.publicIDsOn(r) {
 			// The actor's public id comes from the profile loaded above: no extra read.
 			p.PublicIDs, p.ActorPublicID = true, ap.PublicID
@@ -500,7 +510,7 @@ func (f *Fanout) Handler() http.Handler {
 		ctx, cancel := context.WithTimeout(ctx, handlerBudget)
 		defer cancel()
 		started := f.d.Now()
-		out, derr := f.Deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, BeaconID: m.BeaconID, At: time.UnixMilli(m.AtMillis)})
+		out, derr := f.Deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, At: time.UnixMilli(m.AtMillis)})
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,

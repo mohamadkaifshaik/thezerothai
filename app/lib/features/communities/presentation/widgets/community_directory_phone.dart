@@ -182,14 +182,29 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
       brand: user.verified,
       subscriber: user.subscriptionVerified,
     );
-    final primary = actions.isEmpty ? null : actions.last;
+    final primary = phonePrimaryAction(actions);
+    final others = [
+      for (final a in actions)
+        if (a != primary) a,
+    ];
     final label = switch (primary) {
       CommunityMemberAction.ban => 'Ban',
       CommunityMemberAction.unban => 'Unban',
       CommunityMemberAction.makeModerator => 'Make mod',
       CommunityMemberAction.removeModerator => 'Remove mod',
+      CommunityMemberAction.remove => 'Remove',
+      CommunityMemberAction.makeOwner => 'Make owner',
       null => 'You',
     };
+    Future<void> more() async {
+      final picked = await showCommunityMemberActionSheet(
+        context,
+        handle: user.handle,
+        actions: others,
+      );
+      if (picked != null) onAction(picked);
+    }
+
     final roleLabel = switch (role) {
       CommunityRole.owner => 'Admin',
       CommunityRole.moderator => 'Moderator',
@@ -202,9 +217,7 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
     final control = isSelf || primary != null
         ? OutlinedButton(
             onPressed: busy || primary == null ? null : () => onAction(primary),
-            onLongPress: !busy && actions.length > 1
-                ? () => onAction(CommunityMemberAction.ban)
-                : null,
+            onLongPress: !busy && others.isNotEmpty ? more : null,
             style: OutlinedButton.styleFrom(
               foregroundColor: scheme.onSurface,
               disabledForegroundColor: isSelf
@@ -225,17 +238,18 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
             child: Text(label),
           )
         : null;
-    final action = actions.length > 1
+    final action = others.isNotEmpty
         ? Tooltip(
-            message: 'Touch and hold to ban @${user.handle}',
+            message: 'Touch and hold for more actions on @${user.handle}',
             triggerMode: TooltipTriggerMode.manual,
             child: Semantics(
               customSemanticsActions: {
                 if (!busy)
-                  const CustomSemanticsAction(
-                    label: 'Ban from Community',
-                  ): () =>
-                      onAction(CommunityMemberAction.ban),
+                  for (final a in others)
+                    CustomSemanticsAction(
+                      label: CommunityMemberActionsMenu.label(a),
+                    ): () =>
+                        onAction(a),
               },
               child: control,
             ),

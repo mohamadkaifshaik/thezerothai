@@ -107,7 +107,6 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   final _searchFocus = FocusNode();
   String _shownQuery = '';
   bool _searchOpen = false;
-  CommunityTopic _topic = CommunityTopic.forYou;
 
   /// The server search for the current query (null: none asked).
   SearchCommunitiesCubit? _remote;
@@ -314,11 +313,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
   Widget _phone(CommunitiesState state) {
     final mine = filterCommunities(state.mine, _shownQuery);
-    final directory = filterCommunities(
-      state.directory,
-      _shownQuery,
-    ).where(_topic.matches).toList();
-    final more = _remoteExtra(directory, topic: _topic);
+    final topic = state.category;
+    // The directory is already the server's page for this category; the
+    // server search rows are not, so they are narrowed here.
+    final directory = filterCommunities(state.directory, _shownQuery);
+    final more = _remoteExtra(directory, topic: topic);
     const horizontal = EdgeInsets.symmetric(horizontal: AppSpacing.md);
     return Column(
       children: [
@@ -378,11 +377,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                       children: [
                         _SortPills(sort: state.sort, onChanged: _setSort),
                         const _PillDivider(),
-                        for (final topic in CommunityTopic.values)
+                        for (final t in CommunityTopic.values)
                           CommunityTopicPill(
-                            topic: topic,
-                            selected: _topic == topic,
-                            onTap: () => setState(() => _topic = topic),
+                            topic: t,
+                            selected: topic == t,
+                            onTap: () => _setCategory(t),
                           ),
                       ],
                     ),
@@ -408,9 +407,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                         return ExploreCommunityRow(
                           key: ValueKey('explore-${community.communityId}'),
                           community: community,
-                          topic: _topic == CommunityTopic.forYou
+                          topic: topic == CommunityTopic.forYou
                               ? CommunityTopic.of(community)
-                              : _topic,
+                              : topic,
                           joinState: _joinState(state, community),
                           onTap: () => _open(community),
                           onJoin: () => _join(community),
@@ -433,9 +432,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                       row: (community) => ExploreCommunityRow(
                         key: ValueKey('more-${community.communityId}'),
                         community: community,
-                        topic: _topic == CommunityTopic.forYou
+                        topic: topic == CommunityTopic.forYou
                             ? CommunityTopic.of(community)
-                            : _topic,
+                            : topic,
                         joinState: _joinState(state, community),
                         onTap: () => _open(community),
                         onJoin: () => _join(community),
@@ -518,13 +517,19 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         ),
         CommunitiesLoad.ready => _SectionNote(
           state.directory.isEmpty
-              ? 'No Communities to explore yet.'
+              ? _emptyDirectoryText(state)
               : _noMatchText(
                   count: state.directory.length,
                   hasMore: state.directoryHasMore,
                 ),
         ),
       };
+
+  /// The empty directory: none at all, or none in the chosen category.
+  String _emptyDirectoryText(CommunitiesState state) =>
+      state.category == CommunityTopic.forYou
+      ? 'No Communities to explore yet.'
+      : 'No ${state.category.label} Communities yet.';
 
   String _noMatchText({required int count, required bool hasMore}) =>
       communitiesMayBeCut(count: count, hasMore: hasMore)
@@ -665,7 +670,7 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         return _SectionError(error: state.directoryError, onRetry: _cubit.load);
       case CommunitiesLoad.ready:
         if (state.directory.isEmpty) {
-          return const _SectionNote('No Communities to explore yet.');
+          return _SectionNote(_emptyDirectoryText(state));
         }
         if (filterCommunities(state.directory, _query.text).isEmpty &&
             _remote == null) {
@@ -707,6 +712,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   void _setSort(CommunitiesSort sort) => unawaited(_cubit.setSort(sort));
+
+  void _setCategory(CommunityTopic category) =>
+      unawaited(_cubit.setCategory(category));
 
   Future<void> _loadMore() async {
     final error = await _cubit.loadMoreDirectory();
@@ -873,18 +881,28 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     required bool wide,
   }) {
     final sortRow = SliverToBoxAdapter(
-      child: Padding(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: _SortPills(sort: state.sort, onChanged: _setSort),
+        child: Row(
+          spacing: AppSpacing.sm,
+          children: [
+            _SortPills(sort: state.sort, onChanged: _setSort),
+            const _PillDivider(),
+            for (final t in CommunityTopic.values)
+              CommunityTopicPill(
+                topic: t,
+                selected: state.category == t,
+                onTap: () => _setCategory(t),
+              ),
+          ],
         ),
       ),
     );
     final status = _directoryStatus(context, state);
     if (status != null) return [sortRow, SliverToBoxAdapter(child: status)];
     final rows = filterCommunities(state.directory, _query.text);
-    final more = _remoteExtra(rows);
+    final more = _remoteExtra(rows, topic: state.category);
     final searching = _query.text.trim().isNotEmpty;
     return [
       sortRow,

@@ -17,7 +17,9 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/app_text_field.dart';
 import '../data/communities_repository.dart';
 import '../domain/communities_feature_flag.dart';
+import '../domain/community_search.dart';
 import '../domain/community_text_rules.dart';
+import 'widgets/communities_phone.dart';
 import 'bloc/create_community_cubit.dart';
 import 'widgets/community_preview.dart';
 
@@ -79,6 +81,12 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
     text: widget.existing?.description ?? '',
   );
   final List<_RuleFields> _rules = [];
+
+  /// The picked category (UNSPECIFIED: none yet; it cannot be cleared once
+  /// stored).
+  late pb.CommunityCategory _category =
+      widget.existing?.category ??
+      pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED;
   var _nextRuleId = 0;
 
   /// The form as typed, for the Preview dialog. Follows every field, rules
@@ -237,6 +245,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
     final old = widget.existingRules;
     if (_name.text.trim() != before.name ||
         _description.text.trim() != before.description ||
+        _category != before.category ||
         _rules.length != old.length) {
       return true;
     }
@@ -256,7 +265,11 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
       for (final r in _rules)
         pb.CommunityRule(title: r.title.text.trim(), text: r.text.text.trim()),
     ],
+    category: _category,
   );
+
+  void _pickCategory(pb.CommunityCategory category) =>
+      setState(() => _category = category);
 
   Widget _addRuleButton(bool busy, {bool compact = false}) => AppPillButton(
     label: _rules.length >= kMaxCommunityRules
@@ -353,6 +366,12 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                                 max: kCommunityDescriptionMaxLength,
                               ),
                             ),
+                          ),
+                          const SizedBox(height: AppSpacing.smd),
+                          CommunityCategoryPicker(
+                            selected: _category,
+                            enabled: !busy,
+                            onChanged: _pickCategory,
                           ),
                           const SizedBox(height: AppSpacing.smd),
                           Semantics(
@@ -461,6 +480,63 @@ const double _kFormInset = 20;
 /// One rule: an [AppCard] with its "RULE n" eyebrow, a remove button (a 48 dp
 /// target) and its two fields (the design's card shows the rule read-only;
 /// here it is where the rule is written).
+/// The Category choice of Create and Edit: one pill per category, the
+/// picked one filled. Optional on Create; Edit can change it but not clear
+/// it (there is no "none" pill).
+class CommunityCategoryPicker extends StatelessWidget {
+  const CommunityCategoryPicker({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final pb.CommunityCategory selected;
+  final ValueChanged<pb.CommunityCategory> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Category',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: context.appColors.text2,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          'Helps people find your Community in Explore.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final c in kCommunityCategoryChoices)
+              CommunityChoicePill(
+                key: ValueKey('category-${c.name}'),
+                label: communityCategoryLabel(c)!,
+                semanticLabel: 'Category ${communityCategoryLabel(c)}',
+                selected: c == selected,
+                onTap: enabled ? () => onChanged(c) : null,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _RuleEditor extends StatelessWidget {
   const _RuleEditor({
     super.key,

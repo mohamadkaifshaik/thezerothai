@@ -20,6 +20,7 @@ func (s *Server) CreateCommunity(ctx context.Context, req *connect.Request[commu
 	m := req.Msg
 	v, err := s.svc.CreateCommunity(ctx, uid, CreateInput{
 		Key: m.GetIdempotencyKey(), Name: m.GetName(), Description: m.GetDescription(), Rules: rulesFromProto(m.GetRules()),
+		Category: categoryFromProto(m.GetCategory()),
 	})
 	if err != nil {
 		return nil, err
@@ -39,6 +40,10 @@ func (s *Server) UpdateCommunity(ctx context.Context, req *connect.Request[commu
 	if m.GetRules() != nil { // a set CommunityRuleList, even an empty one, replaces every rule
 		rs := rulesFromProto(m.GetRules().GetRules())
 		in.Rules = &rs
+	}
+	if m.Category != nil { // UNSPECIFIED maps to "", which the service refuses: a category cannot be cleared
+		c := categoryFromProto(m.GetCategory())
+		in.Category = &c
 	}
 	v, err := s.svc.UpdateCommunity(ctx, uid, in)
 	if err != nil {
@@ -98,8 +103,41 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 	return &communitiesv1.Community{
 		CommunityId: c.ID, Name: c.Name, Description: c.Description, MemberCount: c.MemberCount,
 		Status: statusToProto(c.Status), Visibility: communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC,
-		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt),
+		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
 	}
+}
+
+var categoryWire = map[Category]communitiesv1.CommunityCategory{
+	CategorySports:   communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_SPORTS,
+	CategoryTech:     communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_TECH,
+	CategoryFood:     communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_FOOD,
+	CategoryArt:      communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_ART,
+	CategoryMusic:    communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_MUSIC,
+	CategoryGaming:   communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_GAMING,
+	CategoryLearning: communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_LEARNING,
+	CategoryOther:    communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_OTHER,
+}
+
+// categoryToProto renders a stored category; "" (and a stored value this build does not know) is UNSPECIFIED.
+func categoryToProto(c Category) communitiesv1.CommunityCategory {
+	return categoryWire[c] // the zero value is UNSPECIFIED
+}
+
+// categoryUnknown is what a wire value this server does not know maps to: never Valid, so the service answers VALIDATION
+// "category".
+const categoryUnknown Category = "UNKNOWN"
+
+// categoryFromProto maps a wire category: UNSPECIFIED => "", a known value => its name, anything else => categoryUnknown.
+func categoryFromProto(c communitiesv1.CommunityCategory) Category {
+	if c == communitiesv1.CommunityCategory_COMMUNITY_CATEGORY_UNSPECIFIED {
+		return ""
+	}
+	for k, v := range categoryWire {
+		if v == c {
+			return k
+		}
+	}
+	return categoryUnknown
 }
 
 func statusToProto(s Status) communitiesv1.CommunityStatus {

@@ -387,6 +387,14 @@ T _enum<T extends Enum>(List<T> values, Object? name) {
   throw const FormatException('Unknown article enum value');
 }
 
+/// The reading time of [words] words in whole minutes, as the server computes
+/// a published article's `read_minutes` (230 words a minute, rounded up, at
+/// least 1), so the reader and the feed card agree.
+int articleReadMinutes(int words) =>
+    words <= 0 ? 1 : (words + _wordsPerMinute - 1) ~/ _wordsPerMinute;
+
+const _wordsPerMinute = 230;
+
 /// The number each block shows in a numbered list, by position in [kinds]:
 /// 1, 2, 3... along each run of consecutive numbered items, restarting after
 /// any other block; 0 for a block that is not a numbered item.

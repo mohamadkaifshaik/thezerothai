@@ -79,7 +79,9 @@ type Deps struct {
 	Flags FlagChecker
 	// Handles is the shared handle-prefix cache SearchCommunityMembers reads candidates from (search.PrefixCache).
 	Handles HandlePrefixReader
-	Limits  Limits
+	// Events hears about each committed role change (ban, unban, moderator added or removed); nil tells nobody.
+	Events Events
+	Limits Limits
 }
 
 type service struct {
@@ -180,8 +182,14 @@ func rulesCanon(rules []Rule) string {
 	return b.String()
 }
 
-func createHash(name, description string, rules []Rule) string {
-	return idempotency.HashRequest(fmt.Sprintf("name=%q|description=%q|rules=%s", name, description, rulesCanon(rules)))
+// createHash and updateHash leave category out when it is not set, so a request from a client without categories hashes as
+// it did before them.
+func createHash(name, description string, rules []Rule, category Category) string {
+	s := fmt.Sprintf("name=%q|description=%q|rules=%s", name, description, rulesCanon(rules))
+	if category != "" {
+		s += "|category=" + string(category)
+	}
+	return idempotency.HashRequest(s)
 }
 
 func optString(s *string) string {
@@ -191,12 +199,20 @@ func optString(s *string) string {
 	return strconv.Quote(*s)
 }
 
-func updateHash(id string, name, description *string, rules *[]Rule) string {
+func updateHash(id string, name, description *string, rules *[]Rule, category *Category) string {
 	r := "unset"
 	if rules != nil {
 		r = rulesCanon(*rules)
 	}
-	return idempotency.HashRequest(fmt.Sprintf("community_id=%s|name=%s|description=%s|rules=%s", id, optString(name), optString(description), r))
+	s := fmt.Sprintf("community_id=%s|name=%s|description=%s|rules=%s", id, optString(name), optString(description), r)
+	if category != nil {
+		s += "|category=" + string(*category)
+	}
+	return idempotency.HashRequest(s)
+}
+
+func errCategory() *apierr.Error {
+	return apierr.Validation("category", "category is not a known value")
 }
 
 func begin(ctx context.Context, op string) { logger.SetRequestField(ctx, fieldOp, op) }
@@ -310,9 +326,13 @@ func (s *service) CreateCommunity(ctx context.Context, uid string, in CreateInpu
 	if err != nil {
 		return View{}, mapErr(ctx, "create", uid, "", err)
 	}
+	if in.Category != "" && !in.Category.Valid() {
+		return View{}, mapErr(ctx, "create", uid, "", errCategory())
+	}
 	res, err := s.d.Repo.Create(ctx, CreateParams{
 		UID: uid, ID: s.d.IDs.Generate(), IdemKey: idempotency.Key(uid, rpcCreateCommunity, in.Key),
-		RequestHash: createHash(name, description, rules), Name: name, Description: description, Rules: rules,
+		RequestHash: createHash(name, description, rules, in.Category), Name: name, Description: description, Rules: rules,
+		Category: in.Category,
 		MaxOwned: s.d.Limits.MaxOwned, MaxJoined: s.d.Limits.MaxJoined,
 	})
 	if err != nil {
@@ -361,9 +381,13 @@ func (s *service) UpdateCommunity(ctx context.Context, uid string, in UpdateInpu
 		}
 		rules = &rs
 	}
+	if in.Category != nil && !in.Category.Valid() {
+		return View{}, mapErr(ctx, "update", uid, in.CommunityID, errCategory())
+	}
 	res, err := s.d.Repo.Update(ctx, UpdateParams{
 		UID: uid, ID: in.CommunityID, IdemKey: idempotency.Key(uid, rpcUpdateCommunity, in.Key),
-		RequestHash: updateHash(in.CommunityID, name, description, rules), Name: name, Description: description, Rules: rules,
+		RequestHash: updateHash(in.CommunityID, name, description, rules, in.Category), Name: name, Description: description, Rules: rules,
+		Category:  in.Category,
 		ModlogMax: s.d.Limits.ModlogMax,
 	})
 	if err != nil {

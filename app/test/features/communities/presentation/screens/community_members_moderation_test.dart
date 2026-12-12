@@ -158,11 +158,13 @@ void main() {
 
     test('owner', () {
       expect(of(CommunityRole.owner, CommunityRole.member), [
+        CommunityMemberAction.remove,
         CommunityMemberAction.ban,
         CommunityMemberAction.makeModerator,
       ]);
       expect(of(CommunityRole.owner, CommunityRole.moderator), [
         CommunityMemberAction.removeModerator,
+        CommunityMemberAction.makeOwner,
       ]);
       expect(of(CommunityRole.owner, CommunityRole.banned), [
         CommunityMemberAction.unban,
@@ -172,6 +174,7 @@ void main() {
 
     test('moderator: ban and unban only, never a moderator or the owner', () {
       expect(of(CommunityRole.moderator, CommunityRole.member), [
+        CommunityMemberAction.remove,
         CommunityMemberAction.ban,
       ]);
       expect(of(CommunityRole.moderator, CommunityRole.banned), [
@@ -281,6 +284,66 @@ void main() {
         action: pb.MemberRoleAction.MEMBER_ROLE_ACTION_BAN,
       ),
     ).called(1);
+  });
+
+  testWidgets('Remove: confirm, the row leaves, no ban is sent', (
+    tester,
+  ) async {
+    stubViewer(moderator);
+    stubLists(joined: [_member(3, plain), _member(4, plain)]);
+    stubSetRole(role: pb.CommunityRole.COMMUNITY_ROLE_UNSPECIFIED);
+    await open(tester);
+    await tester.tap(find.byTooltip('Moderate @member3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from Community'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove @member3?'), findsOneWidget);
+    expect(find.textContaining('they can join again'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Member 3'), findsNothing);
+    expect(find.text('Member 4'), findsOneWidget);
+    expect(find.text('Removed @member3.'), findsOneWidget);
+    verify(
+      () => communities.setMemberRole(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        communityId: '77',
+        userId: 'm3',
+        action: pb.MemberRoleAction.MEMBER_ROLE_ACTION_REMOVE_MEMBER,
+      ),
+    ).called(1);
+  });
+
+  testWidgets('Make owner: confirm, the target shows Owner and the viewer '
+      'loses the owner menus', (tester) async {
+    stubViewer(owner);
+    stubLists(joined: [_member(2, moderator), _member(3, plain)]);
+    stubSetRole(role: owner);
+    await open(tester);
+    await tester.tap(find.byTooltip('Moderate @member2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make owner'));
+    await tester.pumpAndSettle();
+    expect(find.text('Make @member2 the owner?'), findsOneWidget);
+    stubViewer(moderator); // the reload after the transfer
+    await tester.tap(find.widgetWithText(FilledButton, 'Make owner'));
+    await tester.pumpAndSettle();
+    expect(find.text('@member2 is now the owner.'), findsOneWidget);
+    verify(
+      () => communities.setMemberRole(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        communityId: '77',
+        userId: 'm2',
+        action: pb.MemberRoleAction.MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP,
+      ),
+    ).called(1);
+    verify(() => communities.getCommunity('77')).called(2);
+    // now a moderator: no menu on the new owner, and no Make moderator
+    expect(find.byTooltip('Moderate @member2'), findsNothing);
+    await tester.tap(find.byTooltip('Moderate @member3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ban from Community'), findsOneWidget);
+    expect(find.text('Make moderator'), findsNothing);
   });
 
   testWidgets('Cancel sends nothing', (tester) async {
@@ -445,6 +508,9 @@ void main() {
       stubSetRole(role: pb.CommunityRole.COMMUNITY_ROLE_NONE);
       await open(tester, size: const Size(390, 844));
       await tester.longPress(button('Make mod'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from Community'), findsOneWidget);
+      await tester.tap(find.text('Ban from Community'));
       await tester.pumpAndSettle();
       expect(find.text('Ban @member3?'), findsOneWidget);
       await tester.tap(find.text('Cancel'));

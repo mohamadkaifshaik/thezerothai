@@ -151,14 +151,27 @@ void main() {
     ).called(1);
   });
 
-  testWidgets('phone topic and search filter the loaded communities', (
-    tester,
-  ) async {
+  testWidgets('phone category asks the server; search filters the loaded '
+      'communities', (tester) async {
     stubMine([_community(1, name: 'Chess club')]);
     stubDirectory([
       _community(2, name: 'Bengaluru Runners'),
       _community(3, name: 'Flutter India'),
     ]);
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: any(named: 'pageToken'),
+        category: pb.CommunityCategory.COMMUNITY_CATEGORY_TECH,
+      ),
+    ).thenAnswer(
+      (_) async => CommunitiesPage(
+        communities: [
+          _community(3, name: 'Flutter India')
+            ..category = pb.CommunityCategory.COMMUNITY_CATEGORY_TECH,
+        ],
+      ),
+    );
     await open(tester);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Chess club'), findsOneWidget);
@@ -198,6 +211,7 @@ void main() {
       () => repo.listCommunities(
         pageSize: any(named: 'pageSize'),
         pageToken: any(named: 'pageToken'),
+        category: pb.CommunityCategory.COMMUNITY_CATEGORY_TECH,
       ),
     ).called(1);
   });

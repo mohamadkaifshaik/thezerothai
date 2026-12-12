@@ -636,6 +636,7 @@ class _NotificationsViewState extends State<_NotificationsView>
               postId: n.postId,
               actorId: n.actor.userId,
               beaconId: n.beaconId,
+              communityId: n.communityId,
             );
             final followBackActor = followBack ? followBackActorOf(n) : null;
             final subject = phone

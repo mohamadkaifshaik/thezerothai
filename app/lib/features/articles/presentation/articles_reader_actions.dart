@@ -1,9 +1,9 @@
 part of 'articles_screen.dart';
 
-extension _PhoneArticleActions on _ArticlesScreenState {
-  /// The band behind the status bar over the phone reader: its colour and
-  /// status bar style are the bar's, and it stays when the bar scrolls away.
-  AppBar _phoneReaderBand() => AppBar(
+extension _ArticleReaderActions on _ArticlesScreenState {
+  /// The band behind the status bar over the reader: its colour and status
+  /// bar style are the bar's, and it stays when the bar scrolls away.
+  AppBar _readerBand() => AppBar(
     toolbarHeight: 0,
     automaticallyImplyLeading: false,
     elevation: 0,
@@ -12,11 +12,11 @@ extension _PhoneArticleActions on _ArticlesScreenState {
     foregroundColor: _readerInk(context),
   );
 
-  AppBar _phoneReaderBar({required bool read}) {
+  AppBar _readerBar({required bool read}) {
     final record = _loading ? null : _record;
     final ink = _readerInk(context);
     return AppBar(
-      // Under [_phoneReaderBand], in the body: it scrolls away.
+      // Under [_readerBand], in the body: it scrolls away.
       primary: false,
       toolbarHeight: AppArticleReader.toolbarHeight,
       leadingWidth: AppArticleReader.toolbarInset + AppArticleReader.actionSize,
@@ -74,12 +74,86 @@ extension _PhoneArticleActions on _ArticlesScreenState {
           ),
           const SizedBox(width: AppArticleReader.toolbarInset),
         ],
+        if (record != null && record.published) ?_readerMenu(record, ink),
+        if (record != null && record.published)
+          const SizedBox(width: AppArticleReader.toolbarInset),
         if (record != null && !record.published)
           ..._draftActions(phone: true, read: read),
       ],
     );
   }
+
+  /// The reader's "More options": Copy link for everyone; Delete for the
+  /// author; Report for anyone else (where reports are on). Null with no
+  /// item to offer. While the article is being deleted, its progress.
+  Widget? _readerMenu(ArticleRecord record, Color ink) {
+    final id = record.draft.id;
+    if (_deleting.contains(id)) {
+      return const SizedBox.square(
+        dimension: AppArticleReader.actionSize,
+        child: Center(
+          child: SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              semanticsLabel: 'Deleting',
+            ),
+          ),
+        ),
+      );
+    }
+    final shareUrl = ShareLinksScope.maybeOf(context)?.articleUrl(id);
+    final me = context.select((OnboardingBloc? bloc) => bloc?.state.myUserId);
+    final mine = me != null && me.isNotEmpty && me == record.draft.authorId;
+    final canReport =
+        !mine &&
+        record.postId.isNotEmpty &&
+        _readerFeature(context, kFeatureReports) &&
+        context.read<ModerationRepository?>() != null;
+    if (shareUrl == null && !mine && !canReport) return null;
+    final colors = Theme.of(context).colorScheme;
+    return PopupMenuButton<_ReaderAction>(
+      key: const ValueKey('article-reader-menu'),
+      tooltip: 'More options',
+      iconColor: ink,
+      iconSize: 22,
+      onSelected: (action) => switch (action) {
+        _ReaderAction.copyLink => unawaited(_copyArticleLink(shareUrl!)),
+        _ReaderAction.delete => unawaited(_delete(record)),
+        _ReaderAction.report => unawaited(_reportArticle(record)),
+      },
+      itemBuilder: (_) => [
+        if (shareUrl != null)
+          const PopupMenuItem(
+            value: _ReaderAction.copyLink,
+            child: Text('Copy link'),
+          ),
+        if (canReport)
+          const PopupMenuItem(
+            value: _ReaderAction.report,
+            child: Text('Report article'),
+          ),
+        if (mine)
+          PopupMenuItem(
+            value: _ReaderAction.delete,
+            child: Text('Delete', style: TextStyle(color: colors.error)),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _reportArticle(ArticleRecord record) async {
+    final handle = record.authorHandle;
+    await showReportSheet(
+      context,
+      targetType: ReportTargetType.REPORT_TARGET_TYPE_POST,
+      targetId: record.postId,
+      subject: handle.isEmpty ? 'this article' : '@$handle\u2019s article',
+    );
+  }
 }
+
+enum _ReaderAction { copyLink, report, delete }
 
 class _ArticleFollow extends StatefulWidget {
   const _ArticleFollow({

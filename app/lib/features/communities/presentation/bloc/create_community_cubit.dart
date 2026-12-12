@@ -25,7 +25,9 @@ class CreateCommunityState {
 /// Create or edit a community: one CreateCommunity (or, with [existing],
 /// UpdateCommunity) per submit. Editing sends only the fields that changed
 /// (field presence is the signal); rules are replaced as a whole set, and sent
-/// only when they changed. Nothing changed => no call, the editor just closes.
+/// only when they changed; the category is sent only when it changed to a
+/// real pick (it cannot be cleared). Nothing changed => no call, the editor
+/// just closes.
 ///
 /// One idempotency key per user action, reused when the same action is retried
 /// after a failure (rule 4). The key is tied to the exact payload it was first
@@ -52,11 +54,16 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
     required String name,
     required String description,
     required List<pb.CommunityRule> rules,
+    pb.CommunityCategory category =
+        pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED,
   }) async {
     if (state.busy) return;
+    final picked =
+        category != pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED;
     final payload = [
       name,
       description,
+      category.value,
       for (final r in rules) '${r.title}\u0001${r.text}',
     ].join('\u0000');
     if (_payload != payload) {
@@ -72,9 +79,11 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
               rules[i].title != existingRules[i].title ||
                   rules[i].text != existingRules[i].text,
           ].any((c) => c);
+      final categoryChanged = picked && category != before.category;
       if (name == before.name &&
           description == before.description &&
-          !rulesChanged) {
+          !rulesChanged &&
+          !categoryChanged) {
         emit(CreateCommunityState(created: before));
         return;
       }
@@ -86,6 +95,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
           name: name == before.name ? null : name,
           description: description == before.description ? null : description,
           rules: rulesChanged ? rules : null,
+          category: categoryChanged ? category : null,
         );
         if (isClosed) return;
         emit(CreateCommunityState(created: r.community));
@@ -102,6 +112,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
         name: name,
         description: description,
         rules: rules,
+        category: picked ? category : null,
       );
       if (isClosed) return;
       emit(CreateCommunityState(created: r.community));

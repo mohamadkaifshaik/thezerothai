@@ -111,6 +111,50 @@ class CommunityVisibility extends $pb.ProtobufEnum {
 }
 
 /// Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
+/// A community's topic, picked by the owner from this fixed list.
+class CommunityCategory extends $pb.ProtobufEnum {
+  /// None picked (a community written before categories).
+  static const CommunityCategory COMMUNITY_CATEGORY_UNSPECIFIED =
+      CommunityCategory._(
+          0, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_UNSPECIFIED');
+  static const CommunityCategory COMMUNITY_CATEGORY_SPORTS =
+      CommunityCategory._(1, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_SPORTS');
+  static const CommunityCategory COMMUNITY_CATEGORY_TECH =
+      CommunityCategory._(2, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_TECH');
+  static const CommunityCategory COMMUNITY_CATEGORY_FOOD =
+      CommunityCategory._(3, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_FOOD');
+  static const CommunityCategory COMMUNITY_CATEGORY_ART =
+      CommunityCategory._(4, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_ART');
+  static const CommunityCategory COMMUNITY_CATEGORY_MUSIC =
+      CommunityCategory._(5, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_MUSIC');
+  static const CommunityCategory COMMUNITY_CATEGORY_GAMING =
+      CommunityCategory._(6, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_GAMING');
+  static const CommunityCategory COMMUNITY_CATEGORY_LEARNING =
+      CommunityCategory._(
+          7, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_LEARNING');
+  static const CommunityCategory COMMUNITY_CATEGORY_OTHER =
+      CommunityCategory._(8, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_OTHER');
+
+  static const $core.List<CommunityCategory> values = <CommunityCategory>[
+    COMMUNITY_CATEGORY_UNSPECIFIED,
+    COMMUNITY_CATEGORY_SPORTS,
+    COMMUNITY_CATEGORY_TECH,
+    COMMUNITY_CATEGORY_FOOD,
+    COMMUNITY_CATEGORY_ART,
+    COMMUNITY_CATEGORY_MUSIC,
+    COMMUNITY_CATEGORY_GAMING,
+    COMMUNITY_CATEGORY_LEARNING,
+    COMMUNITY_CATEGORY_OTHER,
+  ];
+
+  static final $core.List<CommunityCategory?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
+  static CommunityCategory? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommunityCategory._(super.value, super.name);
+}
+
 /// The order of the ListCommunities directory.
 class CommunityDirectorySort extends $pb.ProtobufEnum {
   /// TOP.
@@ -205,16 +249,28 @@ class MemberRoleAction extends $pb.ProtobufEnum {
       MemberRoleAction._(
           4, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_REMOVE_MODERATOR');
 
+  /// Owner or moderator; a JOINED plain member leaves without a ban and may join again.
+  static const MemberRoleAction MEMBER_ROLE_ACTION_REMOVE_MEMBER =
+      MemberRoleAction._(
+          5, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_REMOVE_MEMBER');
+
+  /// Owner only; a moderator becomes the owner and the former owner becomes a moderator.
+  static const MemberRoleAction MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP =
+      MemberRoleAction._(
+          6, _omitEnumNames ? '' : 'MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP');
+
   static const $core.List<MemberRoleAction> values = <MemberRoleAction>[
     MEMBER_ROLE_ACTION_UNSPECIFIED,
     MEMBER_ROLE_ACTION_BAN,
     MEMBER_ROLE_ACTION_UNBAN,
     MEMBER_ROLE_ACTION_MAKE_MODERATOR,
     MEMBER_ROLE_ACTION_REMOVE_MODERATOR,
+    MEMBER_ROLE_ACTION_REMOVE_MEMBER,
+    MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP,
   ];
 
   static final $core.List<MemberRoleAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
   static MemberRoleAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -270,11 +326,16 @@ class ModerationLogAction extends $pb.ProtobufEnum {
       ModerationLogAction._(
           8, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_MODERATOR_LEFT');
 
-  /// Ownership moved to target after the owner deleted the account (actor_deleted), or the community was archived on
-  /// the owner's request with no new owner (target unset, target_deleted false).
+  /// Ownership moved to target: the owner (actor) transferred it, or the owner deleted the account (actor_deleted); or
+  /// the community was archived on the owner's request with no new owner (target unset, target_deleted false).
   static const ModerationLogAction MODERATION_LOG_ACTION_OWNER_HANDOVER =
       ModerationLogAction._(
           9, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_OWNER_HANDOVER');
+
+  /// target was removed from the community without a ban (they may join again).
+  static const ModerationLogAction MODERATION_LOG_ACTION_REMOVE_MEMBER =
+      ModerationLogAction._(
+          10, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_REMOVE_MEMBER');
 
   static const $core.List<ModerationLogAction> values = <ModerationLogAction>[
     MODERATION_LOG_ACTION_UNSPECIFIED,
@@ -287,10 +348,11 @@ class ModerationLogAction extends $pb.ProtobufEnum {
     MODERATION_LOG_ACTION_EDIT,
     MODERATION_LOG_ACTION_MODERATOR_LEFT,
     MODERATION_LOG_ACTION_OWNER_HANDOVER,
+    MODERATION_LOG_ACTION_REMOVE_MEMBER,
   ];
 
   static final $core.List<ModerationLogAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static ModerationLogAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -50,6 +50,18 @@ func pushText(t Type) (title, body string) {
 		return "Plan cancelled", "A plan you joined was cancelled"
 	case TypeBeaconUpdated:
 		return "Plan changed", "A plan you joined has a new time or cost"
+	case TypeCommunityBanned:
+		return "Banned from a community", "A moderator banned you from a community"
+	case TypeCommunityUnbanned:
+		return "Ban lifted", "You can join a community you were banned from again"
+	case TypeCommunityModeratorAdded:
+		return "You're a moderator", "You were made a moderator of a community"
+	case TypeCommunityModeratorRemoved:
+		return "Moderator role removed", "You are no longer a moderator of a community"
+	case TypeCommunityRemoved:
+		return "Removed from a community", "A moderator removed you from a community. You can join again"
+	case TypeCommunityOwner:
+		return "You're the owner", "You are now the owner of a community"
 	}
 	return "Notification", "You have a new notification"
 }
@@ -155,6 +167,8 @@ func buildMessage(token string, p Push) *messaging.Message {
 			collapse = "post:" + p.PostID
 		case p.Type.needsBeacon() && p.BeaconID != "":
 			collapse = "beacon:" + p.BeaconID
+		case p.Type.needsCommunity() && p.CommunityID != "":
+			collapse = "community:" + p.CommunityID
 		}
 	}
 	if p.Type.silentPush() {
@@ -209,6 +223,9 @@ func buildMessage(token string, p Push) *messaging.Message {
 	case p.Type.needsBeacon():
 		// A beacon push names the beacon instead of a post (R26); the app deep-links to it.
 		data = map[string]string{"type": string(p.Type), "notificationId": notificationID, "beaconId": p.BeaconID, "actorId": actorID}
+	case p.Type.needsCommunity():
+		// A community push names the community instead of a post (no name, no text); the app deep-links to it.
+		data = map[string]string{"type": string(p.Type), "notificationId": notificationID, "communityId": p.CommunityID, "actorId": actorID}
 	}
 	if p.PublicIDs && actorID == "" {
 		delete(data, "actorId")

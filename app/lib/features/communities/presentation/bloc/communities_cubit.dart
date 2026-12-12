@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../data/communities_repository.dart';
 import '../../domain/community_role.dart';
+import '../../domain/community_search.dart';
 import 'communities_state.dart';
 
 /// `/communities`: the caller's communities and the directory, one
@@ -128,10 +129,12 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
   Future<void> _loadDirectory(int? generation) async {
     final round = ++_directoryGeneration;
     final sort = state.sort;
+    final category = state.category;
     try {
       final r = await _repository.listCommunities(
         pageSize: _pageSize,
         sort: sort == CommunitiesSort.top ? null : sort.wire,
+        category: category == CommunityTopic.forYou ? null : category.wire,
       );
       if (_directoryStale(round, generation)) return;
       _directoryToken = r.nextPageToken;
@@ -166,10 +169,20 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
   /// Switches the directory's order: the skeleton, then its first page.
   Future<void> setSort(CommunitiesSort sort) {
     if (sort == state.sort) return Future.value();
+    return _switchDirectory(state.copyWith(sort: sort));
+  }
+
+  /// Switches the directory's category filter (a server query per
+  /// category): the skeleton, then its first page.
+  Future<void> setCategory(CommunityTopic category) {
+    if (category == state.category) return Future.value();
+    return _switchDirectory(state.copyWith(category: category));
+  }
+
+  Future<void> _switchDirectory(CommunitiesState next) {
     _directoryToken = '';
     emit(
-      state.copyWith(
-        sort: sort,
+      next.copyWith(
         directoryStatus: CommunitiesLoad.loading,
         directory: const [],
         directoryHasMore: false,
@@ -192,12 +205,14 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     }
     final round = _directoryGeneration;
     final sort = state.sort;
+    final category = state.category;
     emit(state.copyWith(directoryLoadingMore: true));
     try {
       final r = await _repository.listCommunities(
         pageSize: _pageSize,
         pageToken: token,
         sort: sort == CommunitiesSort.top ? null : sort.wire,
+        category: category == CommunityTopic.forYou ? null : category.wire,
       );
       if (isClosed || round != _directoryGeneration) return null;
       _directoryToken = r.nextPageToken;

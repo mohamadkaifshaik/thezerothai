@@ -168,6 +168,7 @@ class Community extends $pb.GeneratedMessage {
     CommunityVisibility? visibility,
     CommunityRole? viewerRole,
     $0.Timestamp? createdAt,
+    CommunityCategory? category,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -178,6 +179,7 @@ class Community extends $pb.GeneratedMessage {
     if (visibility != null) result.visibility = visibility;
     if (viewerRole != null) result.viewerRole = viewerRole;
     if (createdAt != null) result.createdAt = createdAt;
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -207,6 +209,8 @@ class Community extends $pb.GeneratedMessage {
         enumValues: CommunityRole.values)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aE<CommunityCategory>(9, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -308,6 +312,16 @@ class Community extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(8);
   @$pb.TagNumber(8)
   $0.Timestamp ensureCreatedAt() => $_ensure(7);
+
+  /// UNSPECIFIED for a community whose owner has not picked one (written before categories); show it as Other.
+  @$pb.TagNumber(9)
+  CommunityCategory get category => $_getN(8);
+  @$pb.TagNumber(9)
+  set category(CommunityCategory value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCategory() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCategory() => $_clearField(9);
 }
 
 /// One row of a community's member page.
@@ -557,12 +571,14 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     $core.Iterable<CommunityRule>? rules,
+    CommunityCategory? category,
   }) {
     final result = CreateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (rules != null) result.rules.addAll(rules);
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -585,6 +601,8 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'description')
     ..pPM<CommunityRule>(4, _omitFieldNames ? '' : 'rules',
         subBuilder: CommunityRule.$_createMessage)
+    ..aE<CommunityCategory>(5, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -643,6 +661,16 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
   /// At most 10, in display order.
   @$pb.TagNumber(4)
   $pb.PbList<CommunityRule> get rules => $_getList(3);
+
+  /// UNSPECIFIED => none (an older client); any other value this server does not know => VALIDATION "category".
+  @$pb.TagNumber(5)
+  CommunityCategory get category => $_getN(4);
+  @$pb.TagNumber(5)
+  set category(CommunityCategory value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCategory() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCategory() => $_clearField(5);
 }
 
 class CreateCommunityResponse extends $pb.GeneratedMessage {
@@ -723,6 +751,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     CommunityRuleList? rules,
+    CommunityCategory? category,
   }) {
     final result = UpdateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -730,6 +759,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (rules != null) result.rules = rules;
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -753,6 +783,8 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'description')
     ..aOM<CommunityRuleList>(5, _omitFieldNames ? '' : 'rules',
         subBuilder: CommunityRuleList.$_createMessage)
+    ..aE<CommunityCategory>(6, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -828,6 +860,17 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
   void clearRules() => $_clearField(5);
   @$pb.TagNumber(5)
   CommunityRuleList ensureRules() => $_ensure(4);
+
+  /// Set => the community's category. A category cannot be cleared: UNSPECIFIED, or a value this server does not know,
+  /// => VALIDATION "category".
+  @$pb.TagNumber(6)
+  CommunityCategory get category => $_getN(5);
+  @$pb.TagNumber(6)
+  set category(CommunityCategory value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCategory() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCategory() => $_clearField(6);
 }
 
 class UpdateCommunityResponse extends $pb.GeneratedMessage {
@@ -1059,11 +1102,13 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
     $core.int? pageSize,
     $core.String? pageToken,
     CommunityDirectorySort? sort,
+    CommunityCategory? category,
   }) {
     final result = ListCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
     if (sort != null) result.sort = sort;
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -1085,6 +1130,8 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
     ..aE<CommunityDirectorySort>(3, _omitFieldNames ? '' : 'sort',
         enumValues: CommunityDirectorySort.values)
+    ..aE<CommunityCategory>(4, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1140,6 +1187,17 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasSort() => $_has(2);
   @$pb.TagNumber(3)
   void clearSort() => $_clearField(3);
+
+  /// UNSPECIFIED => every category; any other => only communities in it (a community with no category is only in the
+  /// unfiltered list). A value this server does not know => VALIDATION "category".
+  @$pb.TagNumber(4)
+  CommunityCategory get category => $_getN(3);
+  @$pb.TagNumber(4)
+  set category(CommunityCategory value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCategory() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCategory() => $_clearField(4);
 }
 
 class ListCommunitiesResponse extends $pb.GeneratedMessage {
@@ -2594,10 +2652,9 @@ class CommunityServiceApi {
       _client.invoke<CreateCommunityResponse>(ctx, 'CommunityService',
           'CreateCommunity', request, CreateCommunityResponse());
 
-  /// Change a community's name, description or rules. While creation is allowlisted (always at Stage 0) the caller must
-  /// be in COMMUNITY_CREATORS, checked first: else FORBIDDEN "not_creator", before any lookup and writing nothing,
-  /// whoever owns the community (an owner by hand-over keeps every other owner power).
-  /// Then owner only: anyone else => FORBIDDEN "not_owner"; ARCHIVED => COMMUNITY_STATE "community_archived". Only the
+  /// Change a community's name, description, rules or category. Owner only, whether or not the owner is in
+  /// COMMUNITY_CREATORS (an owner by hand-over edits like the creator did): anyone else => FORBIDDEN "not_owner";
+  /// ARCHIVED => COMMUNITY_STATE "community_archived". Only the
   /// fields that are set change; the text rules are CreateCommunity's.
   /// A rename does not rewrite the label of earlier posts (Post.community is a snapshot at post time); the community's
   /// own page and feed header show the current name.
@@ -2620,18 +2677,22 @@ class CommunityServiceApi {
       _client.invoke<GetCommunityResponse>(ctx, 'CommunityService',
           'GetCommunity', request, GetCommunityResponse());
 
-  /// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+  /// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names, in one `category` or all
+  /// of them. No search.
   /// No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
   /// - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
   ///   __name__ DESC LIMIT 50` on the automatic index.
   /// - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
   ///   __name__ DESC LIMIT 50` on the automatic index.
+  /// - With a category, each query adds `category == <name>` on the composite indexes (category ASC, memberCount DESC,
+  ///   __name__ DESC) and (category ASC, createdAt DESC, __name__ DESC).
   /// Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
   /// ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
-  /// to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
-  /// any lookup. A sort value this server does not know => VALIDATION "sort".
-  /// Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
-  /// caller's memberships 60 s.
+  /// to the caller, the sort and the category. A tampered, expired or foreign token, or one of another sort or
+  /// category => VALIDATION "page_token" before any lookup. A sort or category this server does not know => VALIDATION
+  /// "sort" or "category".
+  /// Cached: the first page of each sort and category is one shared entry per instance, 5 min; later pages are read on
+  /// each call. The caller's memberships 60 s.
   $async.Future<ListCommunitiesResponse> listCommunities(
           $pb.ClientContext? ctx, ListCommunitiesRequest request) =>
       _client.invoke<ListCommunitiesResponse>(ctx, 'CommunityService',
@@ -2762,9 +2823,18 @@ class CommunityServiceApi {
   /// - MAKE_MODERATOR, REMOVE_MODERATOR: the owner only, else FORBIDDEN "not_owner". The target must be a JOINED member
   ///   other than the owner, else VALIDATION "user_id". At COMMUNITY_MAX_MODERATORS (10) => LIMIT_REACHED
   ///   "community_moderators". Moderators are kept in appointment order (the first is the longest serving, F12).
+  /// - REMOVE_MEMBER: owner or moderator, with BAN's rules for the target. A JOINED target leaves (the member doc is
+  ///   deleted, memberCount drops by 1, the community leaves the target's joined) and may join again at once; nothing
+  ///   is banned. A target that is not JOINED (never joined, already left, or BANNED) changes nothing.
+  /// - TRANSFER_OWNERSHIP: the owner only, else FORBIDDEN "not_owner". The target must be a moderator, else
+  ///   VALIDATION "user_id". The target becomes the owner (leaving moderator_ids; the community moves to their owned)
+  ///   and the former owner becomes the newest moderator (the community leaves their owned), so the moderator count is
+  ///   unchanged. The former owner may then leave or be removed as moderator by the new owner.
   /// A request that changes nothing (a repeated ban, an unban of a user not banned, appointing a moderator again)
   /// writes the idempotency doc only. Every change appends one log entry (BAN, UNBAN, MAKE_MODERATOR,
-  /// REMOVE_MODERATOR) naming the actor and the target, and adds the community to both users' memberships modlogged.
+  /// REMOVE_MODERATOR, REMOVE_MEMBER, or OWNER_HANDOVER for a transfer) naming the actor and the target, and adds the
+  /// community to both users' memberships modlogged. The target is notified of every change (notifications
+  /// COMMUNITY_* types); a replay or a request that changes nothing notifies nobody.
   /// action UNSPECIFIED => VALIDATION "action".
   /// One transaction: idempotency doc, the community (fresh), the target's member doc and memberships, the actor's
   /// memberships; the target's profile through identity.Directory.

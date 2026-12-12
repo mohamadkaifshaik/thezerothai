@@ -1,6 +1,7 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/notifications/presentation/widgets/notification_row.dart';
-import 'package:dzeroth/shared/widgets/post/card/post_card.dart' show postCardGutter;
+import 'package:dzeroth/shared/widgets/post/card/post_card.dart'
+    show postCardGutter;
 import 'package:dzeroth/shared/widgets/primitives/display/app_avatar.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_tile_icon.dart';
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
@@ -150,6 +151,73 @@ void main() {
       notificationTypeWire(NotificationType.NOTIFICATION_TYPE_BEACON_UPDATED),
       'beacon_updated',
     );
+  });
+
+  testWidgets('each community type reads as what happened to you, in the '
+      'community tile', (tester) async {
+    for (final (type, text, wire) in [
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_BANNED,
+        'banned you from a community',
+        'community_banned',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_UNBANNED,
+        'lifted your ban from a community',
+        'community_unbanned',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED,
+        'made you a moderator of a community',
+        'community_moderator_added',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED,
+        'removed you as a moderator of a community',
+        'community_moderator_removed',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED,
+        'removed you from a community',
+        'community_removed',
+      ),
+      (
+        NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER,
+        'made you the owner of a community',
+        'community_owner',
+      ),
+    ]) {
+      for (final width in [360.0, 1024.0]) {
+        tester.view.physicalSize = Size(width, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: NotificationRow(
+                notification: notif(
+                  'c',
+                  type: type,
+                  communityId: '1987654321098765432',
+                ),
+                unread: false,
+                now: kNotifBase,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        expect(
+          find.textContaining(text, findRichText: true),
+          findsOneWidget,
+          reason: '$type at $width',
+        );
+        expect(tester.takeException(), isNull);
+      }
+      expect(isCommunityType(type), isTrue);
+      expect(isPlanType(type), isFalse);
+      expect(notificationTypeWire(type), wire);
+    }
   });
 
   testWidgets('an action is its own semantics node and tap, inside the row', (

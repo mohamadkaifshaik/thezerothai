@@ -9,6 +9,34 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 )
 
+// Category is a community's topic, the stored `category` field: one of the fixed names below, or "" for none (a community
+// written before categories).
+type Category string
+
+const (
+	CategorySports   Category = "SPORTS"
+	CategoryTech     Category = "TECH"
+	CategoryFood     Category = "FOOD"
+	CategoryArt      Category = "ART"
+	CategoryMusic    Category = "MUSIC"
+	CategoryGaming   Category = "GAMING"
+	CategoryLearning Category = "LEARNING"
+	CategoryOther    Category = "OTHER"
+)
+
+// Categories is the fixed list, in display order.
+var Categories = []Category{CategorySports, CategoryTech, CategoryFood, CategoryArt, CategoryMusic, CategoryGaming, CategoryLearning, CategoryOther}
+
+// Valid reports whether c is one of Categories ("" is not).
+func (c Category) Valid() bool {
+	for _, k := range Categories {
+		if c == k {
+			return true
+		}
+	}
+	return false
+}
+
 // DirectorySort is the order of the ListCommunities directory.
 type DirectorySort int
 
@@ -47,10 +75,10 @@ type DirectorySlice struct {
 // replaces it behind this interface without touching the handler or the viewer-role logic. Later pages are not cached:
 // the service reads them from the Repo on each call.
 type Directory interface {
-	// First returns the first page of sort (at most DirectoryMax rows queried, the ACTIVE ones kept) with whether the entry
-	// was already warm. The slice is the caller's to keep. Staleness bound: DirectoryTTL (5 minutes), so a suspension, an
+	// First returns the first page of sort in category ("": all) (at most DirectoryMax rows queried, the ACTIVE ones kept)
+	// with whether the entry was already warm. The slice is the caller's to keep. Staleness bound: DirectoryTTL (5 minutes), so a suspension, an
 	// archive or a new community reaches the first page within 5 minutes on every instance.
-	First(ctx context.Context, sort DirectorySort) (page DirectorySlice, warm bool, err error)
+	First(ctx context.Context, sort DirectorySort, category Category) (page DirectorySlice, warm bool, err error)
 }
 
 // DirectoryMax is the Limit of each directory query (50, the platform maximum).
@@ -61,7 +89,9 @@ const DirectoryTTL = 5 * time.Minute
 
 // DirectoryInput is a ListCommunities request after the transport layer.
 type DirectoryInput struct {
-	Sort      DirectorySort
+	Sort DirectorySort
+	// Category "" is every category; anything else must be Valid.
+	Category  Category
 	PageToken string
 }
 

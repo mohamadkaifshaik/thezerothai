@@ -116,6 +116,20 @@ enum NotificationType {
   // actor (the organiser) changed the start time, duration or cost of a beacon you were accepted to (beacon_id).
   // post_id is empty. One row per edit; you stay accepted and may leave. Tapping opens the beacon.
   NOTIFICATION_TYPE_BEACON_UPDATED = 13;
+  // actor (the owner or a moderator) banned you from a community (community_id). post_id is empty. One row per ban.
+  // Tapping opens the community.
+  NOTIFICATION_TYPE_COMMUNITY_BANNED = 14;
+  // actor (the owner or a moderator) lifted your ban in a community (community_id); you may join again. One row per unban.
+  NOTIFICATION_TYPE_COMMUNITY_UNBANNED = 15;
+  // actor (the owner) made you a moderator of a community (community_id). One row per appointment.
+  NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED = 16;
+  // actor (the owner) removed you as a moderator of a community (community_id); you stay a member. One row per removal.
+  NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED = 17;
+  // actor (the owner or a moderator) removed you from a community (community_id) without a ban; you may join again.
+  // One row per removal.
+  NOTIFICATION_TYPE_COMMUNITY_REMOVED = 18;
+  // actor (the former owner) made you the owner of a community (community_id). One row per transfer.
+  NOTIFICATION_TYPE_COMMUNITY_OWNER = 19;
 }
 
 enum DevicePlatform {
@@ -151,6 +165,9 @@ message Notification {
   // stale); a hidden (blocked, muted or not ACTIVE) actor is never listed. Empty on rows that predate the field: clients fall
   // back to `actor`.
   repeated dzeroth.common.v1.AuthorSnapshot actors = 8;
+  // Subject community (the COMMUNITY_* types only; empty otherwise). Tapping opens the community
+  // (CommunityService.GetCommunity).
+  string community_id = 9;
 }
 
 message ListNotificationsRequest {

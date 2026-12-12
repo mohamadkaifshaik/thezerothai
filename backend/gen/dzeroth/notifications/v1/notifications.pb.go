@@ -81,6 +81,20 @@ const (
 	// actor (the organiser) changed the start time, duration or cost of a beacon you were accepted to (beacon_id).
 	// post_id is empty. One row per edit; you stay accepted and may leave. Tapping opens the beacon.
 	NotificationType_NOTIFICATION_TYPE_BEACON_UPDATED NotificationType = 13
+	// actor (the owner or a moderator) banned you from a community (community_id). post_id is empty. One row per ban.
+	// Tapping opens the community.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_BANNED NotificationType = 14
+	// actor (the owner or a moderator) lifted your ban in a community (community_id); you may join again. One row per unban.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_UNBANNED NotificationType = 15
+	// actor (the owner) made you a moderator of a community (community_id). One row per appointment.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED NotificationType = 16
+	// actor (the owner) removed you as a moderator of a community (community_id); you stay a member. One row per removal.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED NotificationType = 17
+	// actor (the owner or a moderator) removed you from a community (community_id) without a ban; you may join again.
+	// One row per removal.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_REMOVED NotificationType = 18
+	// actor (the former owner) made you the owner of a community (community_id). One row per transfer.
+	NotificationType_NOTIFICATION_TYPE_COMMUNITY_OWNER NotificationType = 19
 )
 
 // Enum value maps for NotificationType.
@@ -100,22 +114,34 @@ var (
 		11: "NOTIFICATION_TYPE_BEACON_ACCEPTED",
 		12: "NOTIFICATION_TYPE_BEACON_CANCELLED",
 		13: "NOTIFICATION_TYPE_BEACON_UPDATED",
+		14: "NOTIFICATION_TYPE_COMMUNITY_BANNED",
+		15: "NOTIFICATION_TYPE_COMMUNITY_UNBANNED",
+		16: "NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED",
+		17: "NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED",
+		18: "NOTIFICATION_TYPE_COMMUNITY_REMOVED",
+		19: "NOTIFICATION_TYPE_COMMUNITY_OWNER",
 	}
 	NotificationType_value = map[string]int32{
-		"NOTIFICATION_TYPE_UNSPECIFIED":      0,
-		"NOTIFICATION_TYPE_FOLLOW":           1,
-		"NOTIFICATION_TYPE_MENTION":          2,
-		"NOTIFICATION_TYPE_REPLY":            3,
-		"NOTIFICATION_TYPE_LIKE":             4,
-		"NOTIFICATION_TYPE_REPOST":           5,
-		"NOTIFICATION_TYPE_QUOTE":            6,
-		"NOTIFICATION_TYPE_FOLLOW_REQUEST":   7,
-		"NOTIFICATION_TYPE_FOLLOW_ACCEPTED":  8,
-		"NOTIFICATION_TYPE_MESSAGE":          9,
-		"NOTIFICATION_TYPE_BEACON_REQUEST":   10,
-		"NOTIFICATION_TYPE_BEACON_ACCEPTED":  11,
-		"NOTIFICATION_TYPE_BEACON_CANCELLED": 12,
-		"NOTIFICATION_TYPE_BEACON_UPDATED":   13,
+		"NOTIFICATION_TYPE_UNSPECIFIED":                 0,
+		"NOTIFICATION_TYPE_FOLLOW":                      1,
+		"NOTIFICATION_TYPE_MENTION":                     2,
+		"NOTIFICATION_TYPE_REPLY":                       3,
+		"NOTIFICATION_TYPE_LIKE":                        4,
+		"NOTIFICATION_TYPE_REPOST":                      5,
+		"NOTIFICATION_TYPE_QUOTE":                       6,
+		"NOTIFICATION_TYPE_FOLLOW_REQUEST":              7,
+		"NOTIFICATION_TYPE_FOLLOW_ACCEPTED":             8,
+		"NOTIFICATION_TYPE_MESSAGE":                     9,
+		"NOTIFICATION_TYPE_BEACON_REQUEST":              10,
+		"NOTIFICATION_TYPE_BEACON_ACCEPTED":             11,
+		"NOTIFICATION_TYPE_BEACON_CANCELLED":            12,
+		"NOTIFICATION_TYPE_BEACON_UPDATED":              13,
+		"NOTIFICATION_TYPE_COMMUNITY_BANNED":            14,
+		"NOTIFICATION_TYPE_COMMUNITY_UNBANNED":          15,
+		"NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED":   16,
+		"NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED": 17,
+		"NOTIFICATION_TYPE_COMMUNITY_REMOVED":           18,
+		"NOTIFICATION_TYPE_COMMUNITY_OWNER":             19,
 	}
 )
 
@@ -224,7 +250,10 @@ type Notification struct {
 	// Each is a live row hydrated from the identity directory (batched per page, cache first, up to 60 s
 	// stale); a hidden (blocked, muted or not ACTIVE) actor is never listed. Empty on rows that predate the field: clients fall
 	// back to `actor`.
-	Actors        []*v1.AuthorSnapshot `protobuf:"bytes,8,rep,name=actors,proto3" json:"actors,omitempty"`
+	Actors []*v1.AuthorSnapshot `protobuf:"bytes,8,rep,name=actors,proto3" json:"actors,omitempty"`
+	// Subject community (the COMMUNITY_* types only; empty otherwise). Tapping opens the community
+	// (CommunityService.GetCommunity).
+	CommunityId   string `protobuf:"bytes,9,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -313,6 +342,13 @@ func (x *Notification) GetActors() []*v1.AuthorSnapshot {
 		return x.Actors
 	}
 	return nil
+}
+
+func (x *Notification) GetCommunityId() string {
+	if x != nil {
+		return x.CommunityId
+	}
+	return ""
 }
 
 type ListNotificationsRequest struct {
@@ -1003,7 +1039,7 @@ var File_dzeroth_notifications_v1_notifications_proto protoreflect.FileDescripto
 
 const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
-	",dzeroth/notifications/v1/notifications.proto\x12\x18dzeroth.notifications.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xea\x02\n" +
+	",dzeroth/notifications/v1/notifications.proto\x12\x18dzeroth.notifications.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x03\n" +
 	"\fNotification\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x02R\x02id\x12>\n" +
 	"\x04type\x18\x02 \x01(\x0e2*.dzeroth.notifications.v1.NotificationTypeR\x04type\x127\n" +
@@ -1014,7 +1050,8 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1b\n" +
 	"\tbeacon_id\x18\a \x01(\tR\bbeaconId\x129\n" +
-	"\x06actors\x18\b \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06actors\"w\n" +
+	"\x06actors\x18\b \x03(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06actors\x12!\n" +
+	"\fcommunity_id\x18\t \x01(\tR\vcommunityId\"w\n" +
 	"\x18ListNotificationsRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
 	"\n" +
@@ -1056,7 +1093,7 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12A\n" +
 	"\x05prefs\x18\x02 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs\"d\n" +
 	"\x1fUpdateNotificationPrefsResponse\x12A\n" +
-	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xed\x03\n" +
+	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs*\xf3\x05\n" +
 	"\x10NotificationType\x12!\n" +
 	"\x1dNOTIFICATION_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18NOTIFICATION_TYPE_FOLLOW\x10\x01\x12\x1d\n" +
@@ -1072,7 +1109,13 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x12%\n" +
 	"!NOTIFICATION_TYPE_BEACON_ACCEPTED\x10\v\x12&\n" +
 	"\"NOTIFICATION_TYPE_BEACON_CANCELLED\x10\f\x12$\n" +
-	" NOTIFICATION_TYPE_BEACON_UPDATED\x10\r*\x80\x01\n" +
+	" NOTIFICATION_TYPE_BEACON_UPDATED\x10\r\x12&\n" +
+	"\"NOTIFICATION_TYPE_COMMUNITY_BANNED\x10\x0e\x12(\n" +
+	"$NOTIFICATION_TYPE_COMMUNITY_UNBANNED\x10\x0f\x12/\n" +
+	"+NOTIFICATION_TYPE_COMMUNITY_MODERATOR_ADDED\x10\x10\x121\n" +
+	"-NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED\x10\x11\x12'\n" +
+	"#NOTIFICATION_TYPE_COMMUNITY_REMOVED\x10\x12\x12%\n" +
+	"!NOTIFICATION_TYPE_COMMUNITY_OWNER\x10\x13*\x80\x01\n" +
 	"\x0eDevicePlatform\x12\x1f\n" +
 	"\x1bDEVICE_PLATFORM_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13DEVICE_PLATFORM_IOS\x10\x01\x12\x1b\n" +

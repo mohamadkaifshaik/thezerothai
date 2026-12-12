@@ -34,6 +34,7 @@ class Notification extends $pb.GeneratedMessage {
     $1.Timestamp? createdAt,
     $core.String? beaconId,
     $core.Iterable<$0.AuthorSnapshot>? actors,
+    $core.String? communityId,
   }) {
     final result = Notification._();
     if (id != null) result.id = id;
@@ -44,6 +45,7 @@ class Notification extends $pb.GeneratedMessage {
     if (createdAt != null) result.createdAt = createdAt;
     if (beaconId != null) result.beaconId = beaconId;
     if (actors != null) result.actors.addAll(actors);
+    if (communityId != null) result.communityId = communityId;
     return result;
   }
 
@@ -73,6 +75,7 @@ class Notification extends $pb.GeneratedMessage {
     ..aOS(7, _omitFieldNames ? '' : 'beaconId')
     ..pPM<$0.AuthorSnapshot>(8, _omitFieldNames ? '' : 'actors',
         subBuilder: $0.AuthorSnapshot.$_createMessage)
+    ..aOS(9, _omitFieldNames ? '' : 'communityId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -183,6 +186,17 @@ class Notification extends $pb.GeneratedMessage {
   /// back to `actor`.
   @$pb.TagNumber(8)
   $pb.PbList<$0.AuthorSnapshot> get actors => $_getList(7);
+
+  /// Subject community (the COMMUNITY_* types only; empty otherwise). Tapping opens the community
+  /// (CommunityService.GetCommunity).
+  @$pb.TagNumber(9)
+  $core.String get communityId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set communityId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCommunityId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCommunityId() => $_clearField(9);
 }
 
 class ListNotificationsRequest extends $pb.GeneratedMessage {

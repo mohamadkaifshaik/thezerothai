@@ -37,6 +37,7 @@ void main() {
         name: any(named: 'name'),
         description: any(named: 'description'),
         rules: any(named: 'rules'),
+        category: any(named: 'category'),
       ),
     ).thenAnswer(
       (i) async => pb.UpdateCommunityResponse(
@@ -55,6 +56,61 @@ void main() {
   );
 
   group('CreateCommunityCubit editing', () {
+    test(
+      'a changed category is sent alone; the same one sends nothing',
+      () async {
+        final c = cubit();
+        await c.create(
+          name: 'Chess club',
+          description: 'Weekly games',
+          rules: _rules,
+          category: pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
+        );
+        final call = verify(
+          () => repo.updateCommunity(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            communityId: '7',
+            name: captureAny(named: 'name'),
+            description: captureAny(named: 'description'),
+            rules: captureAny(named: 'rules'),
+            category: captureAny(named: 'category'),
+          ),
+        )..called(1);
+        expect(call.captured, [
+          null,
+          null,
+          null,
+          pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
+        ]);
+        await c.close();
+
+        final same = CreateCommunityCubit(
+          repository: repo,
+          existing: _existing()
+            ..category = pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
+          existingRules: _rules,
+        );
+        await same.create(
+          name: 'Chess club',
+          description: 'Weekly games',
+          rules: _rules,
+          category: pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
+        );
+        expect(same.state.created?.communityId, '7');
+        verifyNever(
+          () => repo.updateCommunity(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            communityId: any(named: 'communityId'),
+            name: any(named: 'name'),
+            description: any(named: 'description'),
+            rules: any(named: 'rules'),
+            category: any(named: 'category'),
+          ),
+        );
+        await same.close();
+      },
+    );
+
     test('sends only the fields that changed', () async {
       final c = cubit();
       await c.create(name: 'Chess', description: 'Weekly games', rules: _rules);

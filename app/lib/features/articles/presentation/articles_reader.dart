@@ -2,155 +2,87 @@
 
 part of 'articles_screen.dart';
 
-/// The reader view for [_ArticlesScreenState].
+/// The reader view for [_ArticlesScreenState]: one layout at every width.
+///
+/// A phone has the article edge to edge under a full-bleed cover. From 600 dp
+/// the article is a centred column of at most [AppSize.readableMax] with the
+/// cover inside it, and its type steps up. The byline, the reading progress,
+/// the floating action pill and the replies are the same everywhere.
 extension _ArticlesReader on _ArticlesScreenState {
-  Widget _reader({required bool phone}) {
+  Widget _reader() {
     final imagesOn = _imagesEnabled();
     final record = _record!;
-    final theme = Theme.of(context);
-    final content = AppMainColumn(
-      showVerticalBorders: !phone,
-      child: Padding(
-        padding: phone
-            ? const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.xl,
-              )
-            : const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!_record!.published)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: AppSpacing.lg),
-                  child: Text('Only you can view this unpublished Article.'),
-                ),
-              if (!phone && record.coverUrl.isNotEmpty)
-                AspectRatio(
-                  aspectRatio: 5 / 2,
-                  child: CachedNetworkImage(
-                    imageUrl: record.coverUrl,
-                    cacheKey: stableMediaCacheKey(record.coverUrl),
-                    imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              if (phone &&
-                  (record.topic.isNotEmpty || record.draft.wordCount > 0)) ...[
-                Text(
-                  [
-                    if (record.topic.isNotEmpty) record.topic.toUpperCase(),
-                    if (record.draft.wordCount > 0)
-                      '${(record.draft.wordCount / 200).ceil()} MIN READ',
-                  ].join(' · '),
-                  style: TextStyle(
-                    fontFamily: AppFonts.body,
-                    fontSize: 13,
-                    height: 16 / 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1,
-                    color: context.appColors.accentText,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              Text(
-                record.draft.title,
-                style: phone
-                    ? TextStyle(
-                        fontFamily: AppFonts.body,
-                        fontSize: 28,
-                        height: 34 / 28,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -.6,
-                        color: _readerInk(context),
-                      )
-                    : theme.textTheme.headlineLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+    final words = record.draft.wordCount;
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        wide ? AppSpacing.lg : AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!record.published)
+            const Padding(
+              padding: EdgeInsets.only(bottom: AppSpacing.lg),
+              child: Text('Only you can view this unpublished Article.'),
+            ),
+          if (record.topic.isNotEmpty || words > 0) ...[
+            Text(
+              [
+                if (record.topic.isNotEmpty) record.topic.toUpperCase(),
+                if (words > 0) '${articleReadMinutes(words)} MIN READ',
+              ].join(' · '),
+              style: TextStyle(
+                fontFamily: AppFonts.body,
+                fontSize: 13,
+                height: 16 / 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1,
+                color: context.appColors.accentText,
               ),
-              if (phone &&
-                  (record.authorName.isNotEmpty ||
-                      record.authorHandle.isNotEmpty)) ...[
-                const SizedBox(height: 14),
-                _phoneByline(record),
-              ] else if (record.authorName.isNotEmpty ||
-                  record.authorHandle.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                  child: Row(
-                    children: [
-                      AppAvatar(
-                        url: _record!.authorAvatar,
-                        name: _record!.authorName.isEmpty
-                            ? _record!.authorHandle
-                            : _record!.authorName,
-                        radius: 20,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // No display name: @handle is the name (as on
-                            // phones), with the tick after it, and not twice.
-                            _authorName(
-                              record,
-                              Text(
-                                _record!.authorName.isEmpty
-                                    ? '@${_record!.authorHandle}'
-                                    : _record!.authorName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            if (_record!.authorName.isNotEmpty)
-                              Text(
-                                '@${_record!.authorHandle}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              SizedBox(height: phone ? 18 : AppSpacing.lg),
-              // The prose: at most [kArticleProseMax] a line, from the
-              // start edge under the title (the column may be wider).
-              LayoutBuilder(
-                builder: (context, constraints) => Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    end: math.max(0, constraints.maxWidth - kArticleProseMax),
-                  ),
-                  child: _readerBlocks(
-                    record,
-                    phone: phone,
-                    imagesOn: imagesOn,
-                  ),
-                ),
-              ),
-              if (!phone && record.published)
-                TextButton(
-                  onPressed: () => context.push('/post/${_record!.postId}'),
-                  child: const Text('View conversation'),
-                ),
-            ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          Text(
+            record.draft.title,
+            style: TextStyle(
+              fontFamily: AppFonts.body,
+              fontSize: wide ? 40 : 28,
+              height: wide ? 48 / 40 : 34 / 28,
+              fontWeight: FontWeight.w800,
+              letterSpacing: wide ? -1 : -.6,
+              color: _readerInk(context),
+            ),
           ),
-        ),
-      );
-    if (!phone) return SingleChildScrollView(child: content);
+          if (record.authorName.isNotEmpty ||
+              record.authorHandle.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _byline(record),
+          ],
+          SizedBox(height: wide ? 24 : 14),
+          // The prose: at most [kArticleProseMax] a line, from the start
+          // edge under the title (the column may be wider).
+          LayoutBuilder(
+            builder: (context, constraints) => Padding(
+              padding: EdgeInsetsDirectional.only(
+                end: math.max(0, constraints.maxWidth - kArticleProseMax),
+              ),
+              child: SelectionArea(
+                child: _readerBlocks(record, wide: wide, imagesOn: imagesOn),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
     // A published article has its post: the action pill floats over the
     // page and the replies follow the article's end.
     final conversation =
         record.published &&
+        widget.reader &&
         context.read<PostsRepository?>() != null &&
         GoRouter.maybeOf(context) != null;
     // Read here, in this screen's build: [page] runs in the conversation's.
@@ -170,7 +102,18 @@ extension _ArticlesReader on _ArticlesScreenState {
       final article = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _phoneCover(record.coverUrl),
+          if (!wide)
+            _readerCover(record.coverUrl, wide: false)
+          else if (record.coverUrl.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                0,
+              ),
+              child: _readerCover(record.coverUrl, wide: true),
+            ),
           content,
           if (conversation) const _ArticleEndMark(),
         ],
@@ -180,32 +123,49 @@ extension _ArticlesReader on _ArticlesScreenState {
         articleKey: _articleKey,
         pill: pill,
         child: LayoutBuilder(
-          builder: (context, constraints) => CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: KeyedSubtree(
-                  key: _articleKey,
-                  // Alone, the article fills the page; with replies they
-                  // follow it at once.
-                  child: conversation
-                      ? article
-                      : ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: article,
-                        ),
-                ),
+          builder: (context, constraints) {
+            // The column, centred: the space beside it is still the page,
+            // so a wheel or a drag there scrolls it.
+            final side = EdgeInsets.symmetric(
+              horizontal: math.max(
+                0,
+                (constraints.maxWidth - AppSize.readableMax) / 2,
               ),
-              if (replies) const PostRepliesSliver(),
-              // Room to scroll the last reply out from under the pill.
-              if (pill != null)
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppArticleReader.pillReserve),
+            );
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: side,
+                  sliver: SliverToBoxAdapter(
+                    child: KeyedSubtree(
+                      key: _articleKey,
+                      // Alone, the article fills the page; with replies they
+                      // follow it at once.
+                      child: conversation
+                          ? article
+                          : ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: article,
+                            ),
+                    ),
+                  ),
                 ),
-              const ShellBottomInsetSliver(),
-            ],
-          ),
+                if (replies)
+                  SliverPadding(
+                    padding: side,
+                    sliver: const PostRepliesSliver(),
+                  ),
+                // Room to scroll the last reply out from under the pill.
+                if (pill != null)
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppArticleReader.pillReserve),
+                  ),
+                const ShellBottomInsetSliver(),
+              ],
+            );
+          },
         ),
       );
     }
@@ -229,7 +189,10 @@ extension _ArticlesReader on _ArticlesScreenState {
     }
   }
 
-  Widget _phoneCover(String url) {
+  /// The cover: on a phone full bleed and [AppArticleReader.coverHeight]
+  /// tall (the rings when there is none); from 600 dp in the column at the
+  /// editor's 5:2. A cover that fails to load shows the rings too.
+  Widget _readerCover(String url, {required bool wide}) {
     const fallback = ColoredBox(
       color: AppArticleReader.ink,
       child: Center(
@@ -239,19 +202,32 @@ extension _ArticlesReader on _ArticlesScreenState {
         ),
       ),
     );
-    return SizedBox(
-      height: AppArticleReader.coverHeight,
+    final image = ExcludeSemantics(
       child: url.isEmpty
           ? fallback
-          : Image.network(
-              url,
+          : CachedNetworkImage(
+              key: const ValueKey('article-reader-cover'),
+              imageUrl: url,
+              cacheKey: stableMediaCacheKey(url),
+              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => fallback,
+              placeholder: (_, _) =>
+                  const ColoredBox(color: AppArticleReader.ink),
+              errorWidget: (_, _, _) => fallback,
             ),
+    );
+    if (!wide) {
+      return SizedBox(height: AppArticleReader.coverHeight, child: image);
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      child: AspectRatio(aspectRatio: 5 / 2, child: image),
     );
   }
 
-  Widget _phoneByline(ArticleRecord record) {
+  /// The author (avatar, name, date), which opens their profile, and Follow
+  /// for a viewer who can follow them.
+  Widget _byline(ArticleRecord record) {
     final name = record.authorName.isEmpty
         ? '@${record.authorHandle}'
         : record.authorName;
@@ -263,7 +239,13 @@ extension _ArticlesReader on _ArticlesScreenState {
           : null;
     });
     final graphRepository = context.read<GraphRepository?>();
-    return Row(
+    final handle = record.authorHandle;
+    final canOpen =
+        handle.isNotEmpty &&
+        !isUnavailableUserId(authorId) &&
+        GoRouter.maybeOf(context) != null;
+    final who = Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         AppAvatar(
           url: record.authorAvatar,
@@ -272,7 +254,7 @@ extension _ArticlesReader on _ArticlesScreenState {
           fallbackTint: AppPalette.navyDeep,
         ),
         const SizedBox(width: 10),
-        Expanded(
+        Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -306,6 +288,43 @@ extension _ArticlesReader on _ArticlesScreenState {
             ],
           ),
         ),
+      ],
+    );
+    final padded = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: who,
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: canOpen
+                ? MergeSemantics(
+                    child: Semantics(
+                      link: true,
+                      hint: 'Opens their profile',
+                      child: InkWell(
+                        key: const ValueKey('article-byline'),
+                        borderRadius: BorderRadius.circular(AppRadius.tile),
+                        onTap: () => unawaited(
+                          context.push(AppRouter.profilePath(handle)),
+                        ),
+                        child: padded,
+                      ),
+                    ),
+                  )
+                : padded,
+          ),
+        ),
         if (record.published &&
             viewerId != null &&
             authorId.isNotEmpty &&
@@ -332,6 +351,7 @@ extension _ArticlesReader on _ArticlesScreenState {
     );
     if (tick == null) return name;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(child: name),
         const SizedBox(width: AppSpacing.xs),
@@ -342,7 +362,7 @@ extension _ArticlesReader on _ArticlesScreenState {
 
   Widget _readerBlocks(
     ArticleRecord record, {
-    required bool phone,
+    required bool wide,
     required bool imagesOn,
   }) {
     final children = <Widget>[];
@@ -351,35 +371,28 @@ extension _ArticlesReader on _ArticlesScreenState {
     for (final (index, block) in record.draft.blocks.indexed) {
       final kind = block.kind;
       if (kind == ArticleBlockKind.unknown) continue;
-      if (phone && previous != null) {
+      if (previous != null) {
         final gap = switch (kind) {
           ArticleBlockKind.heading1 || ArticleBlockKind.heading2 => 20.0,
-          ArticleBlockKind.quote => 18.0,
+          ArticleBlockKind.quote || ArticleBlockKind.code => 18.0,
           _
               when previous == ArticleBlockKind.heading1 ||
                   previous == ArticleBlockKind.heading2 =>
             8.0,
+          _ when previous == ArticleBlockKind.code => 18.0,
           _ => AppSpacing.md,
         };
-        children.add(SizedBox(height: gap));
+        children.add(SizedBox(height: wide ? gap * 1.25 : gap));
       }
-      final child = switch (kind) {
+      children.add(switch (kind) {
         ArticleBlockKind.divider => const Divider(),
         ArticleBlockKind.image => ArticleImageBlock(
           block: block,
           media: record.images[block.mediaId],
           enabled: imagesOn,
         ),
-        _ => _readerText(block, phone: phone, number: numbers[index]),
-      };
-      children.add(
-        phone
-            ? child
-            : Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: child,
-              ),
-      );
+        _ => _readerText(block, wide: wide, number: numbers[index]),
+      });
       previous = kind;
     }
     return Column(
@@ -390,40 +403,41 @@ extension _ArticlesReader on _ArticlesScreenState {
   }
 
   /// [number]: the item's number in its numbered list (0 for other blocks).
-  Widget _readerText(
-    ArticleBlock block, {
-    required bool phone,
-    int number = 0,
-  }) {
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SelectableText.rich(
-          TextSpan(
-            style: _readerBlockStyle(context, block.kind, phone: phone),
-            children: [
-              if (block.kind == ArticleBlockKind.bulletedListItem)
-                const TextSpan(text: '• '),
-              if (block.kind == ArticleBlockKind.numberedListItem)
-                TextSpan(text: '$number. '),
-              ...block.runs.map(
-                (run) => TextSpan(text: run.text, style: articleRunStyle(run)),
-              ),
-            ],
+  Widget _readerText(ArticleBlock block, {required bool wide, int number = 0}) {
+    final code = block.kind == ArticleBlockKind.code;
+    final text = _ReaderRichText(
+      block: block,
+      style: _readerBlockStyle(context, block.kind, wide: wide),
+      prefix: switch (block.kind) {
+        ArticleBlockKind.bulletedListItem => '• ',
+        ArticleBlockKind.numberedListItem => '$number. ',
+        _ => '',
+      },
+      linkColor: context.appColors.accentText,
+      onLink: (link) => unawaited(_openArticleLink(link)),
+      softWrap: !code,
+    );
+    if (code) {
+      // Code keeps its lines: it scrolls sideways in its own surface, and
+      // reads left to right whatever the page's direction.
+      return DecoratedBox(
+        key: const ValueKey('article-code-block'),
+        decoration: BoxDecoration(
+          color: _readerCodeSurface(context),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          border: Border.all(color: _readerRule(context)),
+        ),
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: text,
           ),
         ),
-        for (final link
-            in block.runs.map((run) => run.link).whereType<String>().toSet())
-          TextButton(
-            onPressed: () => launchUrl(
-              Uri.parse(link),
-              mode: LaunchMode.externalApplication,
-            ),
-            child: Text(link),
-          ),
-      ],
-    );
-    if (!phone || block.kind != ArticleBlockKind.quote) return text;
+      );
+    }
+    if (block.kind != ArticleBlockKind.quote) return text;
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: BorderDirectional(
@@ -431,9 +445,159 @@ extension _ArticlesReader on _ArticlesScreenState {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(19, 4, 0, 4),
+        padding: EdgeInsetsDirectional.fromSTEB(wide ? 23 : 19, 4, 0, 4),
         child: text,
       ),
+    );
+  }
+
+  /// Opens [link] from the article after the reader agrees to leave the
+  /// app for it (where it goes is shown in full first).
+  Future<void> _openArticleLink(String link) async {
+    final uri = Uri.tryParse(link);
+    if (uri == null ||
+        !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
+      _snack('This link can’t be opened.');
+      return;
+    }
+    final open = await showAppMaterialDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Open this link?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              uri.scheme == 'mailto'
+                  ? 'This opens your email app.'
+                  : 'This leaves DZEROTH for ${uri.host}.',
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              link,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Open link'),
+          ),
+        ],
+      ),
+    );
+    if (open != true || !mounted) return;
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      opened = false;
+    }
+    if (!opened && mounted) _snack('Couldn’t open this link.');
+  }
+
+  void _snack(String text) => ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// One text block of the reader: its runs, after [prefix] (a list item's
+/// bullet or number), with each linked run tappable ([onLink]). Selection
+/// comes from the [SelectionArea] around the article.
+class _ReaderRichText extends StatefulWidget {
+  const _ReaderRichText({
+    required this.block,
+    required this.style,
+    required this.prefix,
+    required this.linkColor,
+    required this.onLink,
+    this.softWrap = true,
+  });
+
+  final ArticleBlock block;
+  final TextStyle? style;
+  final String prefix;
+  final Color linkColor;
+  final ValueChanged<String> onLink;
+  final bool softWrap;
+
+  @override
+  State<_ReaderRichText> createState() => _ReaderRichTextState();
+}
+
+class _ReaderRichTextState extends State<_ReaderRichText> {
+  /// One per run, null for a run without a link.
+  var _taps = <TapGestureRecognizer?>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _taps = _recognizers();
+  }
+
+  @override
+  void didUpdateWidget(_ReaderRichText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.block, widget.block)) {
+      _disposeTaps();
+      _taps = _recognizers();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposeTaps();
+    super.dispose();
+  }
+
+  List<TapGestureRecognizer?> _recognizers() => [
+    for (final run in widget.block.runs)
+      if (run.link case final link?)
+        (TapGestureRecognizer()..onTap = () => widget.onLink(link))
+      else
+        null,
+  ];
+
+  void _disposeTaps() {
+    for (final tap in _taps) {
+      tap?.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final runs = widget.block.runs;
+    return Text.rich(
+      TextSpan(
+        style: widget.style,
+        children: [
+          if (widget.prefix.isNotEmpty) TextSpan(text: widget.prefix),
+          for (final (index, run) in runs.indexed)
+            if (_taps[index] case final tap?)
+              TextSpan(
+                text: run.text,
+                style: articleRunStyle(run).copyWith(
+                  color: widget.linkColor,
+                  decorationColor: widget.linkColor,
+                ),
+                recognizer: tap,
+                mouseCursor: SystemMouseCursors.click,
+              )
+            else
+              TextSpan(text: run.text, style: articleRunStyle(run)),
+        ],
+      ),
+      softWrap: widget.softWrap,
     );
   }
 }
@@ -449,37 +613,52 @@ Color _readerRule(BuildContext context) => _lightReader(context)
     ? AppArticleReader.rule
     : Theme.of(context).colorScheme.outlineVariant;
 
-TextStyle? _readerBlockStyle(
+Color _readerCodeSurface(BuildContext context) => _lightReader(context)
+    ? AppArticleReader.codeSurface
+    : Theme.of(context).colorScheme.surfaceContainerHighest;
+
+/// The reader's type for a block of [kind]; one step larger from 600 dp
+/// ([wide]).
+TextStyle _readerBlockStyle(
   BuildContext context,
   ArticleBlockKind kind, {
-  required bool phone,
+  required bool wide,
 }) {
-  final style = _blockStyle(context, kind);
-  if (!phone) return style;
+  final ink = _readerInk(context);
   return switch (kind) {
-    ArticleBlockKind.heading1 || ArticleBlockKind.heading2 => TextStyle(
+    ArticleBlockKind.heading1 => TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 20,
-      height: 24 / 20,
+      fontSize: wide ? 26 : 20,
+      height: wide ? 32 / 26 : 24 / 20,
       fontWeight: FontWeight.w800,
-      color: _readerInk(context),
+      color: ink,
+    ),
+    ArticleBlockKind.heading2 => TextStyle(
+      fontFamily: AppFonts.body,
+      fontSize: wide ? 22 : 20,
+      height: wide ? 28 / 22 : 24 / 20,
+      fontWeight: FontWeight.w800,
+      color: ink,
     ),
     ArticleBlockKind.quote => TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 18,
-      height: 27 / 18,
+      fontSize: wide ? 20 : 18,
+      height: wide ? 30 / 20 : 27 / 18,
       fontWeight: FontWeight.w600,
-      color: _readerInk(context),
+      color: ink,
     ),
-    ArticleBlockKind.code => style,
+    ArticleBlockKind.code => TextStyle(
+      fontFamily: 'monospace',
+      fontSize: wide ? 15 : 14,
+      height: 22 / 14,
+      color: ink,
+    ),
     _ => TextStyle(
       fontFamily: AppFonts.body,
-      fontSize: 17,
-      height: 27 / 17,
+      fontSize: wide ? 19 : 17,
+      height: wide ? 31 / 19 : 27 / 17,
       letterSpacing: -.1,
-      color: _lightReader(context)
-          ? AppArticleReader.prose
-          : _readerInk(context),
+      color: _lightReader(context) ? AppArticleReader.prose : ink,
     ),
   };
 }
@@ -514,7 +693,7 @@ class _ArticleCoverRings extends CustomPainter {
   bool shouldRepaint(_ArticleCoverRings oldDelegate) => false;
 }
 
-/// The phone reader's frame: the reading progress over the page and, when
+/// The reader's frame: the reading progress over the page and, when
 /// given, the floating [pill] over its bottom.
 ///
 /// Both measure the article ([articleKey], cover to end mark), not the
@@ -660,7 +839,7 @@ class _SlidingPill extends StatelessWidget {
   }
 }
 
-/// The phone reader's top bar, which scrolls away as the article scrolls
+/// The reader's top bar, which scrolls away as the article scrolls
 /// down and comes back as it scrolls up (the [band] behind the status bar
 /// stays). With no [bar], just [child].
 class _ScrollAwayBar extends StatefulWidget {

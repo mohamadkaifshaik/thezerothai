@@ -3,6 +3,7 @@ package communities
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 )
@@ -44,13 +45,17 @@ type PostActionInput struct {
 // RoleAction is what SetMemberRole does to its target.
 type RoleAction int
 
-// The four actions of communities.proto MemberRoleAction (UNSPECIFIED is a VALIDATION error before it gets here).
+// The six actions of communities.proto MemberRoleAction (UNSPECIFIED is a VALIDATION error before it gets here).
 const (
 	RoleActionNone RoleAction = iota
 	RoleActionBan
 	RoleActionUnban
 	RoleActionMakeModerator
 	RoleActionRemoveModerator
+	// RoleActionRemoveMember takes a JOINED plain member out without a ban (they may join again).
+	RoleActionRemoveMember
+	// RoleActionTransferOwnership makes a moderator the owner; the former owner becomes a moderator.
+	RoleActionTransferOwnership
 )
 
 func (a RoleAction) String() string {
@@ -63,8 +68,31 @@ func (a RoleAction) String() string {
 		return "make_moderator"
 	case RoleActionRemoveModerator:
 		return "remove_moderator"
+	case RoleActionRemoveMember:
+		return "remove_member"
+	case RoleActionTransferOwnership:
+		return "transfer_ownership"
 	}
 	return "none"
+}
+
+// RoleEvent is one committed SetMemberRole change: Actor (the owner or a moderator) took Action on Target in CommunityID.
+// At is the commit time (the community's updatedAt), so each change has its own notification row and a later change of
+// the same kind (a second ban after an unban) is a new one.
+type RoleEvent struct {
+	CommunityID string
+	ActorUID    string
+	TargetUID   string
+	Action      RoleAction
+	At          time.Time
+}
+
+// Events is the seam SetMemberRole tells about a committed change, so the target hears about it (apiserver adapts it to
+// notifications.Emitter; communities never imports notifications). It runs after the commit and never inside a
+// transaction, only for a write (never a replay or a no-op), and is best effort: it returns nothing and never fails the
+// call.
+type Events interface {
+	RoleChanged(ctx context.Context, e RoleEvent)
 }
 
 // RoleInput is a SetMemberRole request after the transport layer.
@@ -133,7 +161,7 @@ type ModeratePostResult struct {
 
 // ownerOnly reports whether only the owner may take the action (MAKE_MODERATOR, REMOVE_MODERATOR); BAN and UNBAN are open to moderators.
 func (a RoleAction) ownerOnly() bool {
-	return a == RoleActionMakeModerator || a == RoleActionRemoveModerator
+	return a == RoleActionMakeModerator || a == RoleActionRemoveModerator || a == RoleActionTransferOwnership
 }
 
 // authorizeRole is the caller's right to take action a in c, decided from c alone (never from the target): ErrNotOwner when the
