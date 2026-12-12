@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
@@ -188,7 +190,18 @@ class GroupChats {
       synced = report.group;
       if (synced != null) group = synced;
       _remember(group);
-      if (joined) trust = await crypto.verify(group);
+      if (joined) {
+        trust = await crypto.verify(group);
+        // Device upkeep (audit PR 1.4): the caller's devices the group does
+        // not have yet join it. Never holds the thread up; a failure (offline,
+        // a race) is tried again on the next open.
+        final current = group;
+        unawaited(
+          crypto
+              .addOwnDevices(groupId, current)
+              .then((_) {}, onError: (Object _) {}),
+        );
+      }
     }
     final items = <GroupThreadItem>[];
     for (final m in first.messages.reversed) {
