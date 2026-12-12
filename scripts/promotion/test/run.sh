@@ -386,6 +386,26 @@ UNTIL_TODAY=tomorrow expect_msg "until: a bad UNTIL_TODAY is a usage error" 2 "n
 unset UNTIL_TODAY
 expect "until: missing directory is a usage error" 2 "$U" "$tmp/does-not-exist"
 
+# --- check-ttl-before-flag.sh: the dailyStats TTL and each env's guard stay in place (F2 creator insights)
+TT="$p/checks/check-ttl-before-flag.sh"
+td=$tmp/ttl
+mkttl() {
+  rm -rf "$td"; mkdir -p "$td/modules/firestore" "$td/envs/dev" "$td/envs/prod"
+  cp "$p/../../infra/terraform/modules/firestore/variables.tf" "$td/modules/firestore/"
+  cp "$p/../../infra/terraform/envs/dev/main.tf" "$td/envs/dev/"
+  cp "$p/../../infra/terraform/envs/prod/main.tf" "$td/envs/prod/"
+}
+expect "repository keeps the dailyStats TTL and guards" 0 "$TT" "$p/../../infra/terraform"
+mkttl; sed -i 's/collection = "dailyStats"/collection = "dailyStatz"/' "$td/modules/firestore/variables.tf"
+expect_msg "ttl: dailyStats entry renamed" 1 "daily_stats_expire_at" "$TT" "$td"
+mkttl; sed -i 's/"creator_insights_ttl_guard"/"creator_insights_guard_gone"/' "$td/envs/prod/main.tf"
+expect_msg "ttl: prod guard removed" 1 "envs/prod/main.tf has no" "$TT" "$td"
+mkttl; sed -i 's/contains(module.firestore.ttl_collections, "dailyStats")/true/' "$td/envs/dev/main.tf"
+expect_msg "ttl: dev guard no longer checks dailyStats" 1 "must allow only off" "$TT" "$td"
+mkttl; printf 'module "x" {\n  ttl_fields = {}\n}\n' >>"$td/envs/dev/main.tf"
+expect_msg "ttl: an env overrides ttl_fields" 1 "sets ttl_fields" "$TT" "$td"
+expect "ttl: missing directory is a usage error" 2 "$TT" "$tmp/does-not-exist"
+
 expect "candidate source and digest" 0 "$here/candidate-image-test.sh"
 origin=https://api-prod-abc.run.app
 PROD_API_BASE_URL=$origin expect "mobile origin matches service" 0 "$p/checks/check-mobile-origin.sh" "$origin"

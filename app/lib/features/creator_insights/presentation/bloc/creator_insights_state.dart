@@ -15,9 +15,11 @@ sealed class CreatorInsightsState with _$CreatorInsightsState {
   const factory CreatorInsightsState.empty({@Default(28) int windowDays}) =
       CreatorInsightsEmpty;
 
+  /// [fetchedAt] is when [data] came from the server (the "Updated" line).
   const factory CreatorInsightsState.ready({
     required int windowDays,
     required pb.GetCreatorInsightsResponse data,
+    DateTime? fetchedAt,
   }) = CreatorInsightsReady;
 
   const factory CreatorInsightsState.error({

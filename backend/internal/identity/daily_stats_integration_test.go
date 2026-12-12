@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -46,9 +47,14 @@ func TestDailyStatsRepo_StageReadExportPurge(t *testing.T) {
 			t.Fatalf("commit: %v", err)
 		}
 	}
-	got, err := r.ReadDailyStats(ctx, uid, []string{"20261113", "20261114", "20261115"})
+	rctx, info := logger.WithRequestInfo(ctx)
+	got, err := r.ReadDailyStats(rctx, uid, []string{"20261113", "20261114", "20261115"})
 	if err != nil {
 		t.Fatal(err)
+	}
+	// The read's doc count lands on the request log line: one doc per staged day and shard in the range.
+	if n, ok := info.Get(identity.InsightsDocsReadField); !ok || n == int64(0) {
+		t.Errorf("%s = %v (%v), want the shard docs read", identity.InsightsDocsReadField, n, ok)
 	}
 	want := []identity.DailyStats{
 		{Date: "20261113"},
@@ -96,5 +102,62 @@ func TestDailyStatsRepo_StageReadExportPurge(t *testing.T) {
 	buf.Reset()
 	if err := r.ExportDailyStats(ctx, uid, &buf); err != nil || string(bytes.TrimSpace(buf.Bytes())) != "[]" {
 		t.Fatalf("export after the purge = %q, %v; want []", buf.String(), err)
+	}
+}
+
+// TestDailyStatsRepo_AllShardsAndMalformed (Phase C, C2): a day staged on all four shards reads as their sum, the
+// query's Limit (days x 4) still reaches the last day's shards, a shard doc without a date field is placed by its id,
+// and a doc whose counter is not a number fails the read rather than reading as zero.
+func TestDailyStatsRepo_AllShardsAndMalformed(t *testing.T) {
+	ctx := context.Background()
+	client := newTestClient(t)
+	r := identity.NewDailyStatsRepo(client, nil)
+	uid := fmt.Sprintf("stats-shards-%d", rand.Int63())
+	keys := map[int]string{}
+	for i := 0; len(keys) < identity.DailyStatsShards; i++ {
+		k := fmt.Sprintf("actor-%d", i)
+		if _, ok := keys[identity.StatsShard(k)]; !ok {
+			keys[identity.StatsShard(k)] = k
+		}
+	}
+	days := []string{"20261113", "20261114"}
+	for _, day := range days {
+		for _, k := range keys {
+			b := store.NewFirestoreBatch(client)
+			r.StageDaily(b, uid, day, k, identity.DailyDelta{Impressions: 1, Engagements: 2})
+			if err := b.Commit(ctx); err != nil {
+				t.Fatalf("commit: %v", err)
+			}
+		}
+	}
+	rctx, info := logger.WithRequestInfo(ctx)
+	got, err := r.ReadDailyStats(rctx, uid, days)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The read budget: one doc per day and shard, never more (the query's Limit is days x 4).
+	if n, _ := info.Get(identity.InsightsDocsReadField); n != int64(len(days)*identity.DailyStatsShards) {
+		t.Errorf("%s = %v, want %d", identity.InsightsDocsReadField, n, len(days)*identity.DailyStatsShards)
+	}
+	for i, d := range got {
+		if d.Impressions != 4 || d.Engagements != 8 {
+			t.Errorf("day %d = %+v, want the four shards summed (4, 8)", i, d)
+		}
+	}
+
+	col := client.Collection("users").Doc(uid).Collection(identity.DailyStatsSubcollection)
+	// No date field: the read places it by its id prefix.
+	if _, err := col.Doc("20261115_0").Set(ctx, map[string]any{"shard": 0, "impressions": 7}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = r.ReadDailyStats(ctx, uid, []string{"20261115"})
+	if err != nil || len(got) != 1 || got[0].Impressions != 7 {
+		t.Fatalf("dateless shard = %+v, %v; want 7 impressions on the 15th", got, err)
+	}
+	if _, err := col.Doc("20261116_1").Set(ctx, map[string]any{"date": "20261116", "impressions": "lots"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := r.ReadDailyStats(ctx, uid, []string{"20261116"}); err == nil {
+		t.Fatalf("malformed shard read as %+v, want an error", got)
 	}
 }

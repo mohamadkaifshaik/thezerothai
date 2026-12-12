@@ -114,8 +114,10 @@ func (v *ViewRollup) Run(ctx context.Context) (ViewRollupResult, error) {
 	// day when there is nothing to fold, an accepted cost (the hot engagement counters must not depend on the views flag).
 	counters, countersErr := v.drain(ctx, window, pages, markerPass{
 		query: v.Repo.DirtyCounterMarkers,
-		fold:  v.Repo.FoldCounters,
-		what:  "counter",
+		fold: func(ctx context.Context, ids []string, _ []ViewMarker) ([]string, int, int, error) {
+			return v.Repo.FoldCounters(ctx, ids)
+		},
+		what: "counter",
 	})
 	res.CounterPages, res.CounterMarkers, res.CountersFolded, res.CountersGone, res.CountersMore =
 		counters.pages, counters.markers, counters.folded, counters.gone, counters.more
@@ -152,8 +154,8 @@ func (v *ViewRollup) runViews(ctx context.Context, started time.Time, window int
 	res.Outcome = ViewRollupRan
 	pr, err := v.drain(ctx, window, pages, markerPass{
 		query: v.Repo.DirtyViewMarkers,
-		fold: func(ctx context.Context, ids []string) ([]string, int, int, error) {
-			folded, gone, err := v.Repo.FoldViews(ctx, ids)
+		fold: func(ctx context.Context, ids []string, markers []ViewMarker) ([]string, int, int, error) {
+			folded, gone, err := v.Repo.FoldViews(ctx, ids, pick(viewDaysOf(markers), ids))
 			if err != nil {
 				return nil, folded, gone, err
 			}
@@ -168,7 +170,7 @@ func (v *ViewRollup) runViews(ctx context.Context, started time.Time, window int
 // markerPass is one half of the rollup: its marker query and its fold (done = the posts whose fold finished).
 type markerPass struct {
 	query func(ctx context.Context, window int64, limit int) ([]ViewMarker, error)
-	fold  func(ctx context.Context, ids []string) (done []string, folded, gone int, err error)
+	fold  func(ctx context.Context, ids []string, markers []ViewMarker) (done []string, folded, gone int, err error)
 	what  string
 }
 
@@ -209,7 +211,7 @@ func (v *ViewRollup) drain(ctx context.Context, window int64, pages int, p marke
 		if len(ids) == 0 {
 			break // nothing new on this page: the rest waits for the next run
 		}
-		done, folded, gone, foldErr := p.fold(ctx, ids)
+		done, folded, gone, foldErr := p.fold(ctx, ids, markers)
 		if v.Forget != nil {
 			for _, id := range ids {
 				v.Forget(id)
@@ -231,6 +233,17 @@ func (v *ViewRollup) drain(ctx context.Context, window int64, pages int, p marke
 	}
 	res.more = true
 	return res, nil
+}
+
+// pick keeps the entries of m whose key is in ids.
+func pick(m map[string]string, ids []string) map[string]string {
+	out := make(map[string]string, len(ids))
+	for _, id := range ids {
+		if v, ok := m[id]; ok {
+			out[id] = v
+		}
+	}
+	return out
 }
 
 // markersOf keeps the markers whose post is in done.

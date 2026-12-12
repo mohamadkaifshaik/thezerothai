@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -7,10 +8,12 @@ import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/creator_insights/data/creator_insights_repository.dart';
 import 'package:dzeroth/features/creator_insights/domain/creator_insights_feature_flag.dart';
 import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_metric_tile.dart';
+import 'package:dzeroth/features/creator_insights/presentation/widgets/insights_panel.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +38,8 @@ Future<(MockCreatorInsightsRepository, GoRouter)> _pump(
   WidgetTester tester, {
   bool flag = true,
   Size size = const Size(390, 844),
+  String? uid,
+  Stream<OnboardingState>? onboarding,
 }) async {
   final repo = MockCreatorInsightsRepository();
   when(() => repo.load(windowDays: any(named: 'windowDays'))).thenAnswer(
@@ -43,11 +48,8 @@ Future<(MockCreatorInsightsRepository, GoRouter)> _pump(
   final bloc = _MockOnboardingBloc();
   whenListen(
     bloc,
-    const Stream<OnboardingState>.empty(),
-    initialState: OnboardingState(
-      status: OnboardingStatus.ready,
-      enabledFeatures: {if (flag) kFeatureCreatorInsights},
-    ),
+    onboarding ?? const Stream<OnboardingState>.empty(),
+    initialState: _onboarding(flag: flag, uid: uid),
   );
   final router = GoRouter(
     routes: [
@@ -85,6 +87,12 @@ Future<(MockCreatorInsightsRepository, GoRouter)> _pump(
   return (repo, router);
 }
 
+OnboardingState _onboarding({bool flag = true, String? uid}) => OnboardingState(
+  status: OnboardingStatus.ready,
+  enabledFeatures: {if (flag) kFeatureCreatorInsights},
+  profile: uid == null ? null : identity.Profile(userId: uid, handle: uid),
+);
+
 void main() {
   setUpAll(() async {
     if (_screenshots) await loadAppFonts();
@@ -110,18 +118,38 @@ void main() {
       expect(find.text('1.2K'), findsOneWidget);
       expect(find.text('+13%'), findsNWidgets(2));
       expect(find.text('9'), findsOneWidget);
-      expect(find.text('Profile visits'), findsOneWidget);
-      expect(find.text('Unavailable'), findsOneWidget);
-      expect(find.text('TOP POSTS'), findsOneWidget);
-      expect(find.text(CreatorStudioScreen.footnote), findsOneWidget);
+      expect(find.text(InsightsPanel.unfollowsLabel), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('insight-unfollows')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Profile visits'), findsNothing);
+      expect(find.text('Unavailable'), findsNothing);
+      expect(find.text(InsightsPanel.topPostsTitle), findsOneWidget);
+      expect(find.text(CreatorStudioScreen.footnote), findsNothing);
+      expect(find.textContaining('Updated '), findsOneWidget);
+      // The chart draws every day of the 28-day window.
+      expect(find.byKey(const ValueKey('insight-bar-27')), findsOneWidget);
       final impressions = tester.getRect(
         find.byKey(const ValueKey('insight-impressions')),
       );
       final engagements = tester.getRect(
         find.byKey(const ValueKey('insight-engagements')),
       );
+      final followers = tester.getRect(
+        find.byKey(const ValueKey('insight-followers')),
+      );
       expect(impressions.top, engagements.top);
       expect(impressions.right + 10, closeTo(engagements.left, 0.01));
+      // Four tiles in one row from the tablet breakpoint, two by two on a phone.
+      if (e.value.width >= InsightsPanel.wideGridFrom) {
+        expect(followers.top, impressions.top);
+      } else {
+        expect(followers.top, greaterThan(impressions.bottom));
+      }
       expect(find.text('My best post'), findsOneWidget);
       expect(tester.takeException(), isNull);
       verify(() => repo.load(windowDays: 28)).called(1);
@@ -156,24 +184,56 @@ void main() {
     expect(find.text('+13%'), findsNothing);
   });
 
-  testWidgets('90 days is disabled while the API supports up to 28 days', (
-    tester,
-  ) async {
-    final (repo, _) = await _pump(tester);
-    final button = find.ancestor(
-      of: find.text('90 days'),
-      matching: find.byType(TextButton),
-    );
-    expect(tester.widget<TextButton>(button).onPressed, isNull);
-    verifyNever(() => repo.load(windowDays: 90));
+  testWidgets('only the windows the API supports are offered', (tester) async {
+    await _pump(tester);
+    expect(find.text('90 days'), findsNothing);
+    expect(find.text('7 days'), findsOneWidget);
+    expect(find.text('28 days'), findsOneWidget);
   });
 
-  testWidgets('switching to 7 days reloads', (tester) async {
+  testWidgets('switching to 7 days reloads; switching back uses the cache', (
+    tester,
+  ) async {
     final (repo, _) = await _pump(tester);
     await tester.tap(find.text('7 days'));
     await tester.pump();
     await tester.pump();
     verify(() => repo.load(windowDays: 7)).called(1);
+    expect(find.byKey(const ValueKey('insight-bar-6')), findsOneWidget);
+    expect(find.byKey(const ValueKey('insight-bar-7')), findsNothing);
+    await tester.tap(find.text('28 days'));
+    await tester.pump();
+    await tester.pump();
+    verify(() => repo.load(windowDays: 28)).called(1);
+  });
+
+  testWidgets('pull to refresh fetches the window again', (tester) async {
+    final (repo, _) = await _pump(tester);
+    await tester.fling(
+      find.byKey(const ValueKey('insights-scroll')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    verify(() => repo.load(windowDays: 28)).called(2);
+  });
+
+  testWidgets('another account gets its own insights, never the last one\'s', (
+    tester,
+  ) async {
+    final accounts = StreamController<OnboardingState>();
+    addTearDown(accounts.close);
+    final (repo, _) = await _pump(
+      tester,
+      uid: 'a',
+      onboarding: accounts.stream,
+    );
+    verify(() => repo.load(windowDays: 28)).called(1);
+    accounts.add(_onboarding(uid: 'b'));
+    await tester.pump();
+    await tester.pump();
+    // A new cubit, so a new fetch: the cache of account a is gone with it.
+    verify(() => repo.load(windowDays: 28)).called(1);
   });
 
   testWidgets('empty shows Not enough data yet', (tester) async {

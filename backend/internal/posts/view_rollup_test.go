@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -22,6 +23,8 @@ type fakeRollupRepo struct {
 	acquireErr error
 	// rewritten markers survive their delete (a straggler rewrote them).
 	rewritten map[string]bool
+	// foldDays records the view days passed to each FoldViews call.
+	foldDays []map[string]string
 	// The counter half: counter markers, pending shard deltas and the plain likeCount; contended posts lose their
 	// transaction; counterErr fails the fold after the posts before failAt.
 	counterMarkers []ViewMarker
@@ -91,7 +94,8 @@ func (f *fakeRollupRepo) DirtyViewMarkers(_ context.Context, window int64, limit
 	return out, nil
 }
 
-func (f *fakeRollupRepo) FoldViews(_ context.Context, ids []string) (int, int, error) {
+func (f *fakeRollupRepo) FoldViews(_ context.Context, ids []string, days map[string]string) (int, int, error) {
+	f.foldDays = append(f.foldDays, days)
 	if f.foldErr != nil {
 		return 0, 0, f.foldErr
 	}
@@ -152,6 +156,10 @@ func TestViewRollup_FoldsClosedWindowsIdempotently(t *testing.T) {
 	}
 	if len(f.markers) != 1 || f.markers[0].PostID != "c" {
 		t.Fatalf("markers left = %v, want only the grace window's", f.markers)
+	}
+	// The fold is told each post's view day, from its last marker window (a's is cur-2, not cur-3).
+	if want := []map[string]string{viewDaysOf([]ViewMarker{{PostID: "a", Window: cur - 2}, {PostID: "b", Window: cur - 2}})}; !reflect.DeepEqual(f.foldDays, want) {
+		t.Fatalf("fold days = %v, want %v", f.foldDays, want)
 	}
 	// Scheduler redelivery a minute later: the gate answers fresh, no query.
 	clock = rollupNow.Add(time.Minute)

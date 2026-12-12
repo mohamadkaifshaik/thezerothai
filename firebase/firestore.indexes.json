@@ -472,6 +472,12 @@
     },
     { "collectionGroup": "groupCommits", "fieldPath": "data", "indexes": [] },
     { "collectionGroup": "groupWelcomeData", "fieldPath": "data", "indexes": [] },
+    { "collectionGroup": "dailyStats", "fieldPath": "date", "indexes": [] },
+    { "collectionGroup": "dailyStats", "fieldPath": "shard", "indexes": [] },
+    { "collectionGroup": "dailyStats", "fieldPath": "impressions", "indexes": [] },
+    { "collectionGroup": "dailyStats", "fieldPath": "engagements", "indexes": [] },
+    { "collectionGroup": "dailyStats", "fieldPath": "followersGained", "indexes": [] },
+    { "collectionGroup": "dailyStats", "fieldPath": "followersLost", "indexes": [] },
 
     {
       "collectionGroup": "beaconParticipants",

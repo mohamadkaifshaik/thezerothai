@@ -7,7 +7,8 @@
 // causes them (the Counters pattern), so a stat moves exactly when its cause commits:
 //
 //   - impressions: the view rollup (posts, FoldViews) adds each post's view delta (new total - old viewCount) on the
-//     author's day, at most one write per author and shard per fold batch;
+//     author's day (the IST day of the views' last 5-minute marker window, not the fold's), at most one write per
+//     author, shard and day per fold batch;
 //   - engagements: a like, repost, reply or quote received from another account adds 1 on the cold path (and an undo
 //     subtracts 1 on the day of the undo); on a hot post the counter rollup (FoldCounters) adds the folded delta;
 //   - followersGained / followersLost: graph's follow, accept, go-public, unfollow and block paths, on the followee.
@@ -37,7 +38,8 @@
 // (ExportDailyStats).
 //
 // While FEATURE_CREATOR_INSIGHTS is globally off nothing is staged (Off), so the prod default writes nothing, and the
-// writers skip the reads they would only do for a stat.
+// writers skip the reads they would only do for a stat. Once it leaves off, stats are staged for every author, not only
+// those the flag enables (see the staging cost report below).
 package identity
 
 import (
@@ -49,6 +51,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -156,6 +159,46 @@ type dailyStatsDoc struct {
 type DailyStatsRepo struct {
 	client *firestore.Client
 	off    func() bool
+	report *stageReport
+}
+
+// Staging cost report. Stats are staged for every author once FEATURE_CREATOR_INSIGHTS leaves off, not only for the
+// authors who can open insights, so a later-enabled author already has history (owner's call, Phase A A1). The price is
+// one extra Firestore write per staged cause for everyone. StageDaily counts its writes per instance, split by whether
+// the author can see insights, and logs StagedReportEvent once per StagedReportEvery writes of an audience; the
+// log-based metric creator_insights_stats_staged (infra/terraform/modules/monitoring) counts those lines, so the
+// metric x StagedReportEvery is about the extra writes (a partial batch per instance is never logged).
+// InsightsDocsReadField is the request-log count of dailyStats shard docs a GetCreatorInsights call read.
+const InsightsDocsReadField = "insights_stats_docs"
+
+const (
+	StagedReportEvent = "creator_insights_stats_staged"
+	StagedReportEvery = 1000
+)
+
+type stageReport struct {
+	enabled    func(uid string) bool
+	log        *slog.Logger
+	seen, rest atomic.Int64
+}
+
+func (s *stageReport) count(uid string) {
+	n, audience := &s.rest, "not_enabled"
+	if s.enabled(uid) {
+		n, audience = &s.seen, "enabled"
+	}
+	if n.Add(1)%StagedReportEvery == 0 {
+		s.log.Info(StagedReportEvent, "audience", audience, "writes", StagedReportEvery)
+	}
+}
+
+// WithStageReport turns on the staging cost report: enabled reports whether uid can see insights (the flag's per-user
+// check). Call once at startup, before any StageDaily. Returns r.
+func (r *DailyStatsRepo) WithStageReport(enabled func(uid string) bool, log *slog.Logger) *DailyStatsRepo {
+	if r != nil && enabled != nil && log != nil {
+		r.report = &stageReport{enabled: enabled, log: log}
+	}
+	return r
 }
 
 var _ StatsWriter = (*DailyStatsRepo)(nil)
@@ -184,6 +227,9 @@ func (r *DailyStatsRepo) StageDaily(b store.Batch, uid, day, shardKey string, d 
 		return
 	}
 	b.Set(r.col(uid).Doc(dailyStatsID(day, shard)), data, firestore.MergeAll)
+	if r.report != nil {
+		r.report.count(uid)
+	}
 }
 
 // dailyStatsIncrement is the MergeAll data of one stage: date, shard, expireAt and an Increment per non-zero field. Pure.
@@ -225,6 +271,8 @@ func (r *DailyStatsRepo) ReadDailyStats(ctx context.Context, uid string, days []
 	if err != nil {
 		return nil, fmt.Errorf("identity: read daily stats %s: %w", logger.HashUID(uid), err)
 	}
+	// The read's cost on the request log line (with latency_ms there already): shard docs read, at most len(days)*4.
+	logger.AddRequestCount(ctx, InsightsDocsReadField, int64(len(docs)))
 	return sumDailyStats(days, docs)
 }
 

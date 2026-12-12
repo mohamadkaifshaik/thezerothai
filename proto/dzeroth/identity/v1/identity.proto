@@ -482,7 +482,7 @@ message GetCreatorInsightsRequest {
   int32 window_days = 1;
 }
 
-// CreatorInsightsTotals are sums over a window. Every value is >= 0: a day whose undos outweigh its gains counts 0.
+// CreatorInsightsTotals are sums over a window. Every value is >= 0: the window's days are summed net of undos, then clamped at 0.
 message CreatorInsightsTotals {
   // Views of the caller's posts (the view rollup's per-post delta, at most one per viewer, post and IST day).
   int64 impressions = 1;
@@ -528,7 +528,8 @@ message GetCreatorInsightsResponse {
   // Up to 5 of the caller's posts, most viewed first (lifetime view count; posts with no views are left out). Empty
   // when the caller has none or the top-posts index is not deployed yet.
   repeated CreatorTopPost top_posts = 5;
-  // Percent change of current against previous, (current - previous) / previous x 100. Absent when previous is 0.
+  // Percent change of current against previous, (current - previous) / previous x 100. Absent when previous is 0, or
+  // when the previous window starts before stats collection began (an incomplete baseline).
   optional double impressions_change_pct = 6;
   optional double engagements_change_pct = 7;
 }

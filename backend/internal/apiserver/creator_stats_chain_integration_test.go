@@ -268,3 +268,25 @@ func TestCreatorInsightsChain_RPC(t *testing.T) {
 	_, err = e.identity.GetCreatorInsights(ctx, authed(a.token, &identityv1.GetCreatorInsightsRequest{WindowDays: 29}))
 	wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, "field", "window_days")
 }
+
+// TestCreatorInsightsChain_RateLimit (Phase C, C3): with the per-minute bucket at its default of 10, the 11th
+// GetCreatorInsights in a minute is RATE_LIMITED, and another caller's bucket is untouched.
+func TestCreatorInsightsChain_RateLimit(t *testing.T) {
+	ctx := context.Background()
+	e := newPollChain(t, func(c *config.Config) {
+		creatorStatsOn(c)
+		c.RateLimit.CreatorInsightsPerUserPerMinute = 10
+	})
+	a, b := e.user(t), e.user(t)
+	var err error
+	for i := 0; i < 11; i++ {
+		_, err = e.identity.GetCreatorInsights(ctx, authed(a.token, &identityv1.GetCreatorInsightsRequest{WindowDays: 7}))
+		if i < 10 && err != nil {
+			t.Fatalf("call %d: %v", i, err)
+		}
+	}
+	assertReason(t, wireError(t, err, connect.CodeResourceExhausted), commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED)
+	if _, err := e.identity.GetCreatorInsights(ctx, authed(b.token, &identityv1.GetCreatorInsightsRequest{WindowDays: 7})); err != nil {
+		t.Fatalf("another caller after a's limit: %v", err)
+	}
+}

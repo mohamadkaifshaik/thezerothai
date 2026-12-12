@@ -2133,6 +2133,17 @@ variable "feature_creator_insights_percent" {
   }
 }
 
+variable "creator_insights_stats_since" {
+  description = "CREATOR_INSIGHTS_STATS_SINCE: the IST day (yyyymmdd) from which users/{uid}/dailyStats is complete, that is the day FEATURE_CREATOR_INSIGHTS left off (or last left off again after being globally off). GetCreatorInsights answers no % change while the previous window starts before it. Empty = not configured. Set it in the same apply that moves the flag off \"off\"."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^([0-9]{8})?$", var.creator_insights_stats_since))
+    error_message = "creator_insights_stats_since must be empty or a yyyymmdd day."
+  }
+}
+
 variable "feature_sign_in_methods" {
   description = "FEATURE_SIGN_IN_METHODS rollout mode (wire name sign_in_methods, #1150): gates ListSignInMethods, ConfirmSignInMethods, RemoveSignInMethod and GetMe.sign_in_methods_need_review: off | allowlist | percent | on. Default off in every environment. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, prod off. Run opsctl identity auth-baseline backfill first."
   type        = string

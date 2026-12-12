@@ -68,14 +68,21 @@ class InsightsMetricTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 26,
-                height: 32 / 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.5,
-                color: foreground,
+            // A long value or a large text scale shrinks to fit the tile
+            // instead of wrapping or overflowing.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 26,
+                  height: 32 / 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: foreground,
+                ),
               ),
             ),
             const SizedBox(height: 2),
