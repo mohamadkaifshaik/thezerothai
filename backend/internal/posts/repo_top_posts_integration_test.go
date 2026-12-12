@@ -30,12 +30,13 @@ func TestIntegration_TopPostsByViews(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// The three most viewed rows are all dropped, so a limit-1 read of exactly one row would come back empty.
+	// The two most viewed rows are dropped, so a limit-1 read of exactly one row would come back empty; the overfetch
+	// (3 rows for limit 1) reaches the third.
 	seed("taken", "alice", KindPost, ModerationTakenDown, 900)
-	seed("suspended", "alice", KindPost, ModerationSuspendedAuthor, 800)
 	seed("repost", "alice", KindRepost, ModerationNone, 700)
 	seed("best", "alice", KindPost, ModerationNone, 50)
 	seed("quote", "alice", KindQuote, ModerationNone, 40)
+	seed("suspended", "alice", KindPost, ModerationSuspendedAuthor, 30)
 	seed("zero", "alice", KindPost, ModerationNone, 0)
 	seed("unrolled", "alice", KindPost, ModerationNone, -1) // no viewCount field
 	seed("bobs", "bob", KindPost, ModerationNone, 5000)
