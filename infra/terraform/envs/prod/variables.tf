@@ -2096,6 +2096,17 @@ variable "feature_creator_insights_percent" {
   }
 }
 
+variable "creator_insights_stats_since" {
+  description = "CREATOR_INSIGHTS_STATS_SINCE: the IST day (yyyymmdd) from which users/{uid}/dailyStats is complete, that is the day FEATURE_CREATOR_INSIGHTS left off (or last left off again after being globally off). GetCreatorInsights answers no % change while the previous window starts before it. Empty = not configured. Set it in the same apply that moves the flag off \"off\"."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^([0-9]{8})?$", var.creator_insights_stats_since))
+    error_message = "creator_insights_stats_since must be empty or a yyyymmdd day."
+  }
+}
+
 variable "media_screen_mode" {
   description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API (default) | remote = the private media-screen Cloud Run service. Switch to remote only after a media-screen revision is deployed."
   type        = string

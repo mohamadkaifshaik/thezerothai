@@ -116,84 +116,86 @@ class _InsightsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return AppMainColumn(
-      showVerticalBorders: false,
-      child: ColoredBox(
-        color: colors.surface,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            AppFullBleed(
-              interactive: true,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: Theme.of(context).brightness == Brightness.light
-                          ? AppPalette.lightContainerHighest
-                          : colors.outlineVariant,
+    return InsightsScope(
+      child: AppMainColumn(
+        showVerticalBorders: false,
+        child: ColoredBox(
+          color: colors.surface,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppFullBleed(
+                interactive: true,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? AppPalette.lightContainerHighest
+                            : colors.outlineVariant,
+                      ),
                     ),
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 16, 12, 17),
-                  child: Row(
-                    spacing: 6,
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => CreatorStudioScreen._back(context),
-                        iconSize: 22,
-                        style: IconButton.styleFrom(
-                          fixedSize: const Size.square(44),
-                          minimumSize: const Size.square(44),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 16, 12, 17),
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        IconButton(
+                          tooltip: 'Back',
+                          onPressed: () => CreatorStudioScreen._back(context),
+                          iconSize: 22,
+                          style: IconButton.styleFrom(
+                            fixedSize: const Size.square(44),
+                            minimumSize: const Size.square(44),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          icon: const Icon(Icons.chevron_left),
                         ),
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: const Text(
-                            CreatorStudioScreen.title,
-                            style: TextStyle(
-                              fontSize: 22,
-                              letterSpacing: -0.4,
-                              fontWeight: FontWeight.w800,
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: const Text(
+                              CreatorStudioScreen.title,
+                              style: TextStyle(
+                                fontSize: 22,
+                                letterSpacing: -0.4,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  14,
-                  16,
-                  24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const InsightsPanel(),
-                    const SizedBox(height: 18),
-                    Text(
-                      CreatorStudioScreen.footnote,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colors.onSurfaceVariant,
+              Expanded(
+                child: Builder(
+                  builder: (context) => InsightsRefresh(
+                    child: SingleChildScrollView(
+                      key: const ValueKey('insights-scroll'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        14,
+                        16,
+                        24 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      child: const Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InsightsPanel(),
+                          SizedBox(height: 18),
+                          InsightsUpdatedLine(),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

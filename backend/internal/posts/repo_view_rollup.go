@@ -65,7 +65,7 @@ type ViewRollupRepo interface {
 	// FoldViews reads the shards of postIDs (at most ViewRollupPage; one GetAll) and sets each post's viewCount to the
 	// sum in one batch. A post that is gone gets its shards deleted instead. It reports how many posts it folded and how
 	// many were gone.
-	FoldViews(ctx context.Context, postIDs []string) (folded, gone int, err error)
+	FoldViews(ctx context.Context, postIDs []string, days map[string]string) (folded, gone int, err error)
 	// DirtyCounterMarkers is Q-V2: up to limit engagement counter markers of windows before window, oldest first.
 	DirtyCounterMarkers(ctx context.Context, window int64, limit int) ([]ViewMarker, error)
 	// FoldCounters folds the engagement counter shards of postIDs (at most ViewRollupPage) into their posts, one
@@ -156,7 +156,7 @@ func (r *FirestoreRepo) dirtyMarkers(ctx context.Context, k markerKind, window i
 var viewFold = shardcount.Fold{From: viewShardField, To: firestore.FieldPath{"viewCount"}}
 
 // FoldViews implements ViewRollupRepo.
-func (r *FirestoreRepo) FoldViews(ctx context.Context, postIDs []string) (int, int, error) {
+func (r *FirestoreRepo) FoldViews(ctx context.Context, postIDs []string, days map[string]string) (int, int, error) {
 	if len(postIDs) == 0 {
 		return 0, 0, nil
 	}
@@ -181,7 +181,7 @@ func (r *FirestoreRepo) FoldViews(ctx context.Context, postIDs []string) (int, i
 	for i, ref := range refs {
 		shardcount.StageFold(b, ref, totals[i], viewFold)
 	}
-	r.stageImpressions(b, before, totals, postIDs, -1)
+	r.stageImpressions(b, before, totals, postIDs, days, -1)
 	err = b.Commit(ctx)
 	switch {
 	case err == nil:
@@ -194,7 +194,7 @@ func (r *FirestoreRepo) FoldViews(ctx context.Context, postIDs []string) (int, i
 	for i, ref := range refs {
 		sb := store.NewFirestoreBatch(r.client)
 		shardcount.StageFold(sb, ref, totals[i], viewFold)
-		r.stageImpressions(sb, before, totals, postIDs, i)
+		r.stageImpressions(sb, before, totals, postIDs, days, i)
 		switch err := sb.Commit(ctx); {
 		case err == nil:
 			folded++
@@ -255,7 +255,7 @@ func (r *FirestoreRepo) readViewsBefore(ctx context.Context, refs []*firestore.D
 // The delta reads viewCount outside the fold's write: it is exact because views runs never overlap (the
 // AcquireViewRollup gate admits one per MinInterval, and nothing else writes viewCount), so no other fold can move it
 // between this read and the commit. A redelivered fold reads the folded value and adds 0.
-func impressionDeltas(before []viewBefore, totals []shardcount.Totals, postIDs []string, only int) []impressionGroup {
+func impressionDeltas(before []viewBefore, totals []shardcount.Totals, postIDs []string, days map[string]string, today string, only int) []impressionGroup {
 	var out []impressionGroup
 	at := map[string]int{}
 	for i, b := range before {
@@ -266,29 +266,59 @@ func impressionDeltas(before []viewBefore, totals []shardcount.Totals, postIDs [
 		if d <= 0 {
 			continue
 		}
-		k := b.author + "\x00" + strconv.Itoa(identity.StatsShard(postIDs[i]))
+		day := days[postIDs[i]]
+		if day == "" {
+			day = today
+		}
+		k := b.author + "\x00" + strconv.Itoa(identity.StatsShard(postIDs[i])) + "\x00" + day
 		j, ok := at[k]
 		if !ok {
 			j = len(out)
 			at[k] = j
-			out = append(out, impressionGroup{author: b.author, shardKey: postIDs[i]})
+			out = append(out, impressionGroup{author: b.author, shardKey: postIDs[i], day: day})
 		}
 		out[j].n += d
 	}
 	return out
 }
 
-// impressionGroup is one impressions stage: an author's views on one dailyStats shard.
+// impressionGroup is one impressions stage: an author's views on one dailyStats shard of one IST day.
 type impressionGroup struct {
-	author, shardKey string
-	n                int64
+	author, shardKey, day string
+	n                     int64
 }
 
-// stageImpressions stages one impressions Increment per author and shard of the fold (so a batch never writes one doc
-// twice), on today's day. It rides the batch of the viewCount Updates, whose Exists keeps a gone post's author out.
-func (r *FirestoreRepo) stageImpressions(b store.Batch, before []viewBefore, totals []shardcount.Totals, postIDs []string, only int) {
-	for _, g := range impressionDeltas(before, totals, postIDs, only) {
-		r.stageStats(b, g.author, g.shardKey, identity.DailyDelta{Impressions: g.n})
+// viewDaysOf maps each post of a page of view markers to the IST day of its last marker's window: the day its pending
+// views were (last) recorded, so a fold that runs after IST midnight, or after a stalled rollup, stages the views on
+// their own day rather than the fold's. Windows are 5 minutes and IST midnight is a window boundary, so a window never
+// spans two days. Views pending across several days land on the last one (only a long rollup outage does that).
+// Counter markers are not views and are skipped.
+func viewDaysOf(markers []ViewMarker) map[string]string {
+	last := map[string]int64{}
+	for _, m := range markers {
+		if m.Counter {
+			continue
+		}
+		if w, ok := last[m.PostID]; !ok || m.Window > w {
+			last[m.PostID] = m.Window
+		}
+	}
+	out := make(map[string]string, len(last))
+	for id, w := range last {
+		out[id] = identity.StatsDay(time.Unix(w*int64(ViewWindow/time.Second), 0))
+	}
+	return out
+}
+
+// stageImpressions stages one impressions Increment per author, shard and view day of the fold (so a batch never
+// writes one doc twice). days is viewDaysOf the fold's markers; a post without one stages on today. It rides the batch
+// of the viewCount Updates, whose Exists keeps a gone post's author out.
+func (r *FirestoreRepo) stageImpressions(b store.Batch, before []viewBefore, totals []shardcount.Totals, postIDs []string, days map[string]string, only int) {
+	if r.w.Stats == nil {
+		return
+	}
+	for _, g := range impressionDeltas(before, totals, postIDs, days, identity.StatsDay(r.clock()), only) {
+		r.stageStatsOn(b, g.author, g.shardKey, g.day, identity.DailyDelta{Impressions: g.n})
 	}
 }
 

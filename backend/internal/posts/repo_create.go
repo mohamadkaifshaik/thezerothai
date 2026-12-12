@@ -137,7 +137,15 @@ func (r *FirestoreRepo) stageStats(b store.Batch, uid, shardKey string, d identi
 	if r.w.Stats == nil || uid == "" {
 		return
 	}
-	r.w.Stats.StageDaily(b, uid, identity.StatsDay(r.clock()), shardKey, d)
+	r.stageStatsOn(b, uid, shardKey, identity.StatsDay(r.clock()), d)
+}
+
+// stageStatsOn is stageStats on a given IST day (the view rollup stages impressions on the day of the views).
+func (r *FirestoreRepo) stageStatsOn(b store.Batch, uid, shardKey, day string, d identity.DailyDelta) {
+	if r.w.Stats == nil || uid == "" {
+		return
+	}
+	r.w.Stats.StageDaily(b, uid, day, shardKey, d)
 }
 
 // statsOn reports whether a stat staged now would be written (Stats wired and FEATURE_CREATOR_INSIGHTS not globally

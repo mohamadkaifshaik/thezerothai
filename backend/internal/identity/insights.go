@@ -3,7 +3,7 @@
 // caller's posts by lifetime view count (posts owns them: TopPostsReader, the consumer-side seam wired in apiserver).
 //
 // Reads per call: one range query over 2 x window days (56 at the default 28; one read per stored shard doc, at most
-// DailyStatsShards a day) and one top-posts query (Limit 5). Writes none.
+// DailyStatsShards a day) and one top-posts query (at most 15 rows read for 5 returned). Writes none.
 // Caller only: the service takes the uid from the token, there is no target. The flag is checked before any read.
 package identity
 
@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -49,7 +50,8 @@ type DailyStatsReader interface {
 	ReadDailyStats(ctx context.Context, uid string, days []string) ([]DailyStats, error)
 }
 
-// InsightsTotals are sums over a window; every day is clamped at 0 per field before it is added.
+// InsightsTotals are sums over a window: the window's days are summed as stored (an undo on a later day nets out the
+// gain it undoes), then each field is clamped at 0.
 type InsightsTotals struct {
 	Impressions     int64
 	Engagements     int64
@@ -65,7 +67,8 @@ type CreatorInsights struct {
 	// Days are the window's days, oldest first, ending today, each clamped at 0.
 	Days     []DailyStats
 	TopPosts []TopPost
-	// ImpressionsChangePct and EngagementsChangePct are (current - previous) / previous x 100; nil when previous is 0.
+	// ImpressionsChangePct and EngagementsChangePct are (current - previous) / previous x 100; nil when previous is 0 or
+	// the previous window starts before InsightsDeps.StatsSince (an incomplete baseline).
 	ImpressionsChangePct *float64
 	EngagementsChangePct *float64
 }
@@ -84,6 +87,11 @@ type InsightsDeps struct {
 	TopPosts TopPostsReader
 	// Now is the clock (nil = time.Now).
 	Now func() time.Time
+	// StatsSince is the IST day key (yyyymmdd) from which users/{uid}/dailyStats is complete in this project
+	// (CREATOR_INSIGHTS_STATS_SINCE: the day collection started, or last resumed after the flag was globally off). A
+	// previous window that starts before it is incomplete, so no % change is answered. Empty = not configured (% change
+	// always answered).
+	StatsSince string
 }
 
 type creatorInsights struct{ d InsightsDeps }
@@ -118,6 +126,11 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 		return CreatorInsights{}, logger.RedactErr(fmt.Errorf("identity: creator insights: %w", err), uid)
 	}
 	out := aggregateInsights(stats, window)
+	if s.d.StatsSince != "" && len(days) > 0 && days[0] < s.d.StatsSince {
+		// yyyymmdd keys order as strings. The previous window predates collection: its totals undercount, so a % change
+		// would read as growth that is only missing data.
+		out.ImpressionsChangePct, out.EngagementsChangePct = nil, nil
+	}
 	if s.d.TopPosts != nil {
 		top, err := s.d.TopPosts.TopPostsByViews(ctx, uid, MaxTopPosts)
 		switch {
@@ -157,20 +170,22 @@ func insightsDays(now time.Time, n int) []string {
 	return out
 }
 
-// aggregateInsights splits 2 x window days (oldest first) into the previous and the current window, clamps every day
-// at 0 per field (an undo-heavy day never subtracts from the others) and computes the % changes. Pure.
+// aggregateInsights splits 2 x window days (oldest first) into the previous and the current window, sums each window's
+// days as stored and clamps each total at 0 per field (a like and its undo on a later day of the window cancel out;
+// clamping each day first counted the like and dropped the undo), clamps every day of Days at 0 for the chart, and
+// computes the % changes. An undo whose gain fell in the previous window still lowers the current one, down to 0. Pure.
 func aggregateInsights(stats []DailyStats, window int) CreatorInsights {
 	out := CreatorInsights{WindowDays: window}
 	split := max(len(stats)-window, 0)
 	for i, d := range stats {
-		d = clampDay(d)
 		if i < split {
 			out.Previous.add(d)
 			continue
 		}
 		out.Current.add(d)
-		out.Days = append(out.Days, d)
+		out.Days = append(out.Days, clampDay(d))
 	}
+	out.Previous, out.Current = out.Previous.clamped(), out.Current.clamped()
 	out.ImpressionsChangePct = changePct(out.Current.Impressions, out.Previous.Impressions)
 	out.EngagementsChangePct = changePct(out.Current.Engagements, out.Previous.Engagements)
 	return out
@@ -182,11 +197,32 @@ func clampDay(d DailyStats) DailyStats {
 	return d
 }
 
+// clamped is t with every field clamped at 0.
+func (t InsightsTotals) clamped() InsightsTotals {
+	return InsightsTotals{
+		Impressions: max(t.Impressions, 0), Engagements: max(t.Engagements, 0),
+		FollowersGained: max(t.FollowersGained, 0), FollowersLost: max(t.FollowersLost, 0),
+	}
+}
+
 func (t *InsightsTotals) add(d DailyStats) {
-	t.Impressions += d.Impressions
-	t.Engagements += d.Engagements
-	t.FollowersGained += d.FollowersGained
-	t.FollowersLost += d.FollowersLost
+	t.Impressions = satAdd(t.Impressions, d.Impressions)
+	t.Engagements = satAdd(t.Engagements, d.Engagements)
+	t.FollowersGained = satAdd(t.FollowersGained, d.FollowersGained)
+	t.FollowersLost = satAdd(t.FollowersLost, d.FollowersLost)
+}
+
+// satAdd is a + b saturated at the int64 limits: a wrapped sum would turn a huge total negative, and the clamp would
+// then show it as 0.
+func satAdd(a, b int64) int64 {
+	s := a + b
+	switch {
+	case a > 0 && b > 0 && s < 0:
+		return math.MaxInt64
+	case a < 0 && b < 0 && s >= 0:
+		return math.MinInt64
+	}
+	return s
 }
 
 // changePct is (cur - prev) / prev x 100, nil when prev is 0 (no baseline).
@@ -194,6 +230,6 @@ func changePct(cur, prev int64) *float64 {
 	if prev <= 0 {
 		return nil
 	}
-	v := float64(cur-prev) / float64(prev) * 100
+	v := (float64(cur) - float64(prev)) / float64(prev) * 100
 	return &v
 }

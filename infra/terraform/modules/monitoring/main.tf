@@ -847,3 +847,31 @@ resource "google_monitoring_alert_policy" "rankings_rollup_missing" {
     auto_close = "3600s"
   }
 }
+
+// F2 creator insights staging cost (identity/daily_stats.go, stage report). dailyStats is written for every author once
+// FEATURE_CREATOR_INSIGHTS leaves off, not only for the authors who can see insights, so they have history when they get
+// it. Each api instance logs creator_insights_stats_staged once per 1000 dailyStats writes of an audience (enabled or
+// not_enabled): this metric x 1000 is about the extra Firestore writes. No alert; read it on a dashboard when the flag
+// ramps. The metric is free.
+resource "google_logging_metric" "creator_insights_stats_staged" {
+  project     = var.project_id
+  name        = "creator_insights_stats_staged"
+  description = "Batches of 1000 creator dailyStats writes, by whether the author can see insights."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"creator_insights_stats_staged\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "audience"
+      value_type  = "STRING"
+      description = "enabled (the author can see insights) or not_enabled."
+    }
+  }
+
+  label_extractors = {
+    "audience" = "EXTRACT(jsonPayload.audience)"
+  }
+}

@@ -486,6 +486,7 @@ locals {
     { name = "FEATURE_CREATOR_INSIGHTS", value = var.feature_creator_insights },
     { name = "FEATURE_CREATOR_INSIGHTS_ALLOWLIST", value = var.feature_creator_insights_allowlist },
     { name = "FEATURE_CREATOR_INSIGHTS_PERCENT", value = tostring(var.feature_creator_insights_percent) },
+    { name = "CREATOR_INSIGHTS_STATS_SINCE", value = var.creator_insights_stats_since },
     { name = "FEATURE_READ_RECEIPTS", value = var.feature_read_receipts },
     { name = "FEATURE_READ_RECEIPTS_ALLOWLIST", value = var.feature_read_receipts_allowlist },
     { name = "FEATURE_READ_RECEIPTS_PERCENT", value = tostring(var.feature_read_receipts_percent) },
@@ -788,4 +789,18 @@ module "apikeys" {
   ]
 
   depends_on = [module.project_services]
+}
+
+# F2 creator insights: users/{uid}/dailyStats is written for every author once FEATURE_CREATOR_INSIGHTS is not "off", and
+# only the TTL policy bounds its retention. Planning the flag above "off" fails while the module has no dailyStats TTL,
+# so the policy is created in the same apply (it is part of module.firestore) and can never be dropped silently.
+resource "terraform_data" "creator_insights_ttl_guard" {
+  input = var.feature_creator_insights
+
+  lifecycle {
+    precondition {
+      condition     = var.feature_creator_insights == "off" || contains(module.firestore.ttl_collections, "dailyStats")
+      error_message = "FEATURE_CREATOR_INSIGHTS is not off, but module.firestore has no dailyStats TTL policy (ttl_fields.daily_stats_expire_at). Restore it before rolling the flag out."
+    }
+  }
 }

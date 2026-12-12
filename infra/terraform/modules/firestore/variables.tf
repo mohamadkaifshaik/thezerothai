@@ -108,7 +108,8 @@ variable "ttl_fields" {
     }
     # A creator's daily stats (users/{uid}/dailyStats/{yyyymmdd IST}, F2 Creator Studio insights); expireAt = the IST
     # day's start + 400 days. Collection-group key. The account erasure deletes them outright; the TTL bounds retention.
-    # Edited only, not applied: apply it before FEATURE_CREATOR_INSIGHTS leaves off in a project.
+    # Edited only, not applied: apply it before FEATURE_CREATOR_INSIGHTS leaves off in a project. The envs'
+    # creator_insights_ttl_guard fails the plan if the flag leaves off while this entry is missing.
     daily_stats_expire_at = {
       collection = "dailyStats"
       field      = "expireAt"
