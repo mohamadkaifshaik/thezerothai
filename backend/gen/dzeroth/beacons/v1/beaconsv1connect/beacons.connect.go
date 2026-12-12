@@ -196,7 +196,7 @@ type BeaconServiceClient interface {
 	// One beacon as the caller may see it (audience, blocks and hidden applied; header). The organiser row is live
 	// (identity directory, 60 s); the viewer state is computed from the caller's participant row (1 read).
 	GetBeacon(context.Context, *connect.Request[v1.GetBeaconRequest]) (*connect.Response[v1.GetBeaconResponse], error)
-	// OPEN and FULL beacons of one audience whose start_at >= from (default now), soonest first, optionally of one
+	// OPEN and FULL beacons of one audience whose start_at >= max(from, now - 30 min) and that have not ended, soonest first, optionally of one
 	// activity (UNSPECIFIED = every activity; a value outside the enum => VALIDATION "activity", before any lookup).
 	// Hidden beacons and beacons across a block with the caller are dropped (the caller's graph snapshot, 60 s). A
 	// community audience needs the caller JOINED (FORBIDDEN "not_member"). limit is clamped (0 = 20, above 50 = 50);
@@ -259,7 +259,7 @@ type BeaconServiceClient interface {
 	// opaque signed cursor bound to the caller and the peer, VALIDATION "page_token" when invalid or expired. Shares the
 	// RATE_LIMIT_BEACONS_READ_PER_MIN bucket.
 	ListSharedBeacons(context.Context, *connect.Request[v1.ListSharedBeaconsRequest]) (*connect.Response[v1.ListSharedBeaconsResponse], error)
-	// Public OPEN and FULL beacons whose start_at >= now in one area, soonest first (Explore Nearby; place-based: the
+	// Public OPEN and FULL beacons whose start_at >= now - 30 min and that have not ended, in one area, soonest first (Explore Nearby; place-based: the
 	// match is on the plan's organiser-chosen area, never on a person).
 	//   - NEARBY_SCOPE_AREA (the default): the area's beacons plus those of its catalogue neighbours.
 	//   - NEARBY_SCOPE_CITY: every beacon in the area's city. A CITY-kind area always uses this scope, whatever was sent.
@@ -527,7 +527,7 @@ type BeaconServiceHandler interface {
 	// One beacon as the caller may see it (audience, blocks and hidden applied; header). The organiser row is live
 	// (identity directory, 60 s); the viewer state is computed from the caller's participant row (1 read).
 	GetBeacon(context.Context, *connect.Request[v1.GetBeaconRequest]) (*connect.Response[v1.GetBeaconResponse], error)
-	// OPEN and FULL beacons of one audience whose start_at >= from (default now), soonest first, optionally of one
+	// OPEN and FULL beacons of one audience whose start_at >= max(from, now - 30 min) and that have not ended, soonest first, optionally of one
 	// activity (UNSPECIFIED = every activity; a value outside the enum => VALIDATION "activity", before any lookup).
 	// Hidden beacons and beacons across a block with the caller are dropped (the caller's graph snapshot, 60 s). A
 	// community audience needs the caller JOINED (FORBIDDEN "not_member"). limit is clamped (0 = 20, above 50 = 50);
@@ -590,7 +590,7 @@ type BeaconServiceHandler interface {
 	// opaque signed cursor bound to the caller and the peer, VALIDATION "page_token" when invalid or expired. Shares the
 	// RATE_LIMIT_BEACONS_READ_PER_MIN bucket.
 	ListSharedBeacons(context.Context, *connect.Request[v1.ListSharedBeaconsRequest]) (*connect.Response[v1.ListSharedBeaconsResponse], error)
-	// Public OPEN and FULL beacons whose start_at >= now in one area, soonest first (Explore Nearby; place-based: the
+	// Public OPEN and FULL beacons whose start_at >= now - 30 min and that have not ended, in one area, soonest first (Explore Nearby; place-based: the
 	// match is on the plan's organiser-chosen area, never on a person).
 	//   - NEARBY_SCOPE_AREA (the default): the area's beacons plus those of its catalogue neighbours.
 	//   - NEARBY_SCOPE_CITY: every beacon in the area's city. A CITY-kind area always uses this scope, whatever was sent.
