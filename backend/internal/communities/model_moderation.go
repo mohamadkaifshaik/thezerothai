@@ -33,6 +33,30 @@ type Moderation interface {
 	SetMemberRole(ctx context.Context, uid string, in RoleInput) (RoleResult, error)
 	// ListModerationLog is one page of the log, newest first, for the owner and moderators (FORBIDDEN not_moderator otherwise).
 	ListModerationLog(ctx context.Context, uid string, in LogInput) (LogPage, error)
+	// ListHiddenCommunityPosts is one page of the posts and replies still hidden in the community that a moderator may restore, post id
+	// ascending, for the owner and moderators (FORBIDDEN not_moderator otherwise).
+	ListHiddenCommunityPosts(ctx context.Context, uid string, in HiddenInput) (HiddenPostsPage, error)
+}
+
+// HiddenInput is a ListHiddenCommunityPosts request after the transport layer. PageSize 0 is HiddenPageDefault; over HiddenPageMax is
+// HiddenPageMax.
+type HiddenInput struct {
+	CommunityID string
+	PageSize    int32
+	PageToken   string
+}
+
+// HiddenPostsPage is one page of ListHiddenCommunityPosts. Items never hold a Moderated or Other row.
+type HiddenPostsPage struct {
+	Items         []HiddenRow
+	NextPageToken string
+}
+
+// HiddenRowsReader reads one page of a community's hidden posts and replies after the post id `after`, outside any transaction and
+// without reading the community. n is the rows the query read (Moderated and Other rows included) and last the id of the last one.
+// FirestoreRepo implements it over the posts seam wired with WithHiddenPosts.
+type HiddenRowsReader interface {
+	ListHiddenRows(ctx context.Context, cid, after string, limit int) (rows []HiddenRow, last string, n int, err error)
 }
 
 // PostActionInput is a HideCommunityPost or RestoreCommunityPost request after the transport layer.

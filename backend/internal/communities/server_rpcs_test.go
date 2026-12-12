@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -45,6 +46,8 @@ type fakeService struct {
 	logs     []LogInput
 	roleRes  RoleResult
 	logPage  LogPage
+	hiddenIn []HiddenInput
+	hidden   HiddenPostsPage
 }
 
 func (s *fakeService) JoinCommunity(_ context.Context, uid string, in MembershipInput) (View, error) {
@@ -331,6 +334,13 @@ func (s *fakeService) ListModerationLog(_ context.Context, uid string, in LogInp
 	return s.logPage, s.err
 }
 
+func (s *fakeService) ListHiddenCommunityPosts(_ context.Context, uid string, in HiddenInput) (HiddenPostsPage, error) {
+	s.modMu.Lock()
+	defer s.modMu.Unlock()
+	s.hiddenIn, s.gotUser = append(s.hiddenIn, in), uid
+	return s.hidden, s.err
+}
+
 func TestServer_CreateAndUpdateCategory(t *testing.T) {
 	v := sampleView()
 	v.Community.Category = CategoryGaming
@@ -368,5 +378,28 @@ func TestServer_CreateAndUpdateCategory(t *testing.T) {
 				t.Errorf("category = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestServer_ListHiddenCommunityPostsMapsRows(t *testing.T) {
+	at := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
+	svc := &fakeService{hidden: HiddenPostsPage{Items: []HiddenRow{
+		{PostID: "0000000000000000901", HiddenAt: at},
+		{PostID: "0000000000000000902", Reply: true},
+	}, NextPageToken: "tok"}}
+	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
+	resp, err := s.ListHiddenCommunityPosts(authedCtx("u1"), connect.NewRequest(&communitiesv1.ListHiddenCommunityPostsRequest{
+		CommunityId: testCID, PageSize: 5, PageToken: "p",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := resp.Msg.GetPosts()
+	if len(got) != 2 || got[0].GetPostId() != "0000000000000000901" || !got[0].GetHiddenAt().AsTime().Equal(at) || got[0].GetIsReply() ||
+		!got[1].GetIsReply() || got[1].GetHiddenAt() != nil || resp.Msg.GetNextPageToken() != "tok" {
+		t.Errorf("response = %v", resp.Msg)
+	}
+	if in := svc.hiddenIn[0]; in != (HiddenInput{CommunityID: testCID, PageSize: 5, PageToken: "p"}) || svc.gotUser != "u1" {
+		t.Errorf("input = %+v uid=%s", in, svc.gotUser)
 	}
 }

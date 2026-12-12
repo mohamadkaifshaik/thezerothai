@@ -451,8 +451,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	listsReader := listsSvc.(lists.Reader)
 	// Communities: the repo is built here because the account-lifecycle registration below needs it (the eraser step
 	// and export section are registered whether or not FEATURE_COMMUNITIES is on); the service and routes are wired with the lists routes.
+	postModerator := posts.NewCommunityModerator(fsClient)
 	communitiesRepo := communities.NewFirestoreRepo(fsClient, idempotency.New(fsClient)).
-		WithPostModerator(posts.NewCommunityModerator(fsClient)) // the Hide / Restore post write (A12)
+		WithPostModerator(postModerator). // the Hide / Restore post write (A12)
+		WithHiddenPosts(postModerator)    // the Hidden posts queue (ListHiddenCommunityPosts)
 	// F-03: every feed drops rows whose author is not ACTIVE through identity's Directory (the page fails closed without it),
 	// so a wiring regression refuses to start instead.
 	timelineDir := identitySvc.(identity.Directory)

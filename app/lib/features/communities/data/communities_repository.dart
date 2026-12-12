@@ -57,6 +57,15 @@ class ModerationLogPage {
   bool get hasMore => nextPageToken.isNotEmpty;
 }
 
+/// One page of [CommunitiesRepository.listHiddenPosts].
+class HiddenPostsPage {
+  const HiddenPostsPage({required this.posts, this.nextPageToken = ''});
+
+  final List<pb.HiddenCommunityPost> posts;
+  final String nextPageToken;
+  bool get hasMore => nextPageToken.isNotEmpty;
+}
+
 /// Safely reads [CommunitiesRepository.changes], returning `null` for test
 /// mocks that did not stub the getter.
 Stream<pb.Community>? communityChangesOf(CommunitiesRepository repo) {
@@ -495,6 +504,30 @@ class CommunitiesRepository {
     );
     return ModerationLogPage(
       entries: r.entries.toList(),
+      nextPageToken: r.nextPageToken,
+    );
+  }
+
+  /// One page of the posts and replies still hidden in [communityId] that a
+  /// moderator may restore (owner and moderators only: FORBIDDEN
+  /// `not_moderator` otherwise). Ids and hide times only; a page may be
+  /// short while [HiddenPostsPage.hasMore].
+  Future<HiddenPostsPage> listHiddenPosts({
+    required String communityId,
+    int pageSize = 0,
+    String pageToken = '',
+  }) async {
+    final r = await _call(
+      () => _apiClient.communities.listHiddenCommunityPosts(
+        pb.ListHiddenCommunityPostsRequest(
+          communityId: communityId,
+          pageSize: pageSize,
+          pageToken: pageToken,
+        ),
+      ),
+    );
+    return HiddenPostsPage(
+      posts: r.posts.toList(),
       nextPageToken: r.nextPageToken,
     );
   }
