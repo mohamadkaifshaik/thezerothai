@@ -965,6 +965,69 @@ final $typed_data.Uint8List listModerationLogResponseDescriptor = $convert.base6
     'NvbW11bml0aWVzLnYxLk1vZGVyYXRpb25Mb2dFbnRyeVIHZW50cmllcxImCg9uZXh0X3BhZ2Vf'
     'dG9rZW4YAiABKAlSDW5leHRQYWdlVG9rZW4=');
 
+@$core.Deprecated('Use listHiddenCommunityPostsRequestDescriptor instead')
+const ListHiddenCommunityPostsRequest$json = {
+  '1': 'ListHiddenCommunityPostsRequest',
+  '2': [
+    {'1': 'community_id', '3': 1, '4': 1, '5': 9, '10': 'communityId'},
+    {'1': 'page_size', '3': 2, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 3, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListHiddenCommunityPostsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listHiddenCommunityPostsRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9MaXN0SGlkZGVuQ29tbXVuaXR5UG9zdHNSZXF1ZXN0EiEKDGNvbW11bml0eV9pZBgBIAEoCV'
+        'ILY29tbXVuaXR5SWQSGwoJcGFnZV9zaXplGAIgASgFUghwYWdlU2l6ZRIdCgpwYWdlX3Rva2Vu'
+        'GAMgASgJUglwYWdlVG9rZW4=');
+
+@$core.Deprecated('Use hiddenCommunityPostDescriptor instead')
+const HiddenCommunityPost$json = {
+  '1': 'HiddenCommunityPost',
+  '2': [
+    {'1': 'post_id', '3': 1, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'is_reply', '3': 2, '4': 1, '5': 8, '10': 'isReply'},
+    {
+      '1': 'hidden_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'hiddenAt'
+    },
+  ],
+};
+
+/// Descriptor for `HiddenCommunityPost`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List hiddenCommunityPostDescriptor = $convert.base64Decode(
+    'ChNIaWRkZW5Db21tdW5pdHlQb3N0EhcKB3Bvc3RfaWQYASABKAlSBnBvc3RJZBIZCghpc19yZX'
+    'BseRgCIAEoCFIHaXNSZXBseRI3CgloaWRkZW5fYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYu'
+    'VGltZXN0YW1wUghoaWRkZW5BdA==');
+
+@$core.Deprecated('Use listHiddenCommunityPostsResponseDescriptor instead')
+const ListHiddenCommunityPostsResponse$json = {
+  '1': 'ListHiddenCommunityPostsResponse',
+  '2': [
+    {
+      '1': 'posts',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.communities.v1.HiddenCommunityPost',
+      '10': 'posts'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListHiddenCommunityPostsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listHiddenCommunityPostsResponseDescriptor =
+    $convert.base64Decode(
+        'CiBMaXN0SGlkZGVuQ29tbXVuaXR5UG9zdHNSZXNwb25zZRJBCgVwb3N0cxgBIAMoCzIrLmR6ZX'
+        'JvdGguY29tbXVuaXRpZXMudjEuSGlkZGVuQ29tbXVuaXR5UG9zdFIFcG9zdHMSJgoPbmV4dF9w'
+        'YWdlX3Rva2VuGAIgASgJUg1uZXh0UGFnZVRva2Vu');
+
 const $core.Map<$core.String, $core.dynamic> CommunityServiceBase$json = {
   '1': 'CommunityService',
   '2': [
@@ -1039,6 +1102,12 @@ const $core.Map<$core.String, $core.dynamic> CommunityServiceBase$json = {
       '3': '.dzeroth.communities.v1.ListModerationLogResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'ListHiddenCommunityPosts',
+      '2': '.dzeroth.communities.v1.ListHiddenCommunityPostsRequest',
+      '3': '.dzeroth.communities.v1.ListHiddenCommunityPostsResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -1095,6 +1164,11 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.communities.v1.ListModerationLogResponse':
       ListModerationLogResponse$json,
   '.dzeroth.communities.v1.ModerationLogEntry': ModerationLogEntry$json,
+  '.dzeroth.communities.v1.ListHiddenCommunityPostsRequest':
+      ListHiddenCommunityPostsRequest$json,
+  '.dzeroth.communities.v1.ListHiddenCommunityPostsResponse':
+      ListHiddenCommunityPostsResponse$json,
+  '.dzeroth.communities.v1.HiddenCommunityPost': HiddenCommunityPost$json,
 };
 
 /// Descriptor for `CommunityService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1127,4 +1201,7 @@ final $typed_data.Uint8List communityServiceDescriptor = $convert.base64Decode(
     'R6ZXJvdGguY29tbXVuaXRpZXMudjEuU2V0TWVtYmVyUm9sZVJlcXVlc3QaLS5kemVyb3RoLmNv'
     'bW11bml0aWVzLnYxLlNldE1lbWJlclJvbGVSZXNwb25zZRJ9ChFMaXN0TW9kZXJhdGlvbkxvZx'
     'IwLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdE1vZGVyYXRpb25Mb2dSZXF1ZXN0GjEuZHpl'
-    'cm90aC5jb21tdW5pdGllcy52MS5MaXN0TW9kZXJhdGlvbkxvZ1Jlc3BvbnNlIgOQAgE=');
+    'cm90aC5jb21tdW5pdGllcy52MS5MaXN0TW9kZXJhdGlvbkxvZ1Jlc3BvbnNlIgOQAgESkgEKGE'
+    'xpc3RIaWRkZW5Db21tdW5pdHlQb3N0cxI3LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdEhp'
+    'ZGRlbkNvbW11bml0eVBvc3RzUmVxdWVzdBo4LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdE'
+    'hpZGRlbkNvbW11bml0eVBvc3RzUmVzcG9uc2UiA5ACAQ==');

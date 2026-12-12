@@ -184,6 +184,9 @@ class _CommunityScreenState extends State<CommunityScreen> {
     );
   }
 
+  void _openHiddenPosts() =>
+      context.push(AppRouter.communityHiddenPostsPath(widget.communityId));
+
   /// The "Post" entry: the header's own rule plus the caller's flags.
   bool _canCompose(BuildContext context, CommunityDetailState state) {
     final profile = context.read<OnboardingBloc>().state.profile;
@@ -474,6 +477,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
                         showReport ||
                             shareInMenu ||
                             canEdit ||
+                            canModerate ||
                             logInMenu ||
                             composeInMenu ||
                             pinInMenu
@@ -516,6 +520,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   child: const AppMenuItemRow(
                                     icon: Icons.shield_outlined,
                                     label: 'Moderation log',
+                                  ),
+                                ),
+                              if (canModerate)
+                                PopupMenuItem(
+                                  value: _openHiddenPosts,
+                                  child: const AppMenuItemRow(
+                                    icon: Icons.visibility_off_outlined,
+                                    label: 'Hidden posts',
                                   ),
                                 ),
                               if (pinInMenu)

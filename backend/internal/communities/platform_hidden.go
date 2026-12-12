@@ -91,17 +91,33 @@ func (r *FirestoreRepo) ListHidden(ctx context.Context, cid, after string, limit
 	if _, err := r.Get(ctx, cid); err != nil {
 		return nil, "", redactHidden(fmt.Errorf("communities: list hidden: %w", err), cid)
 	}
-	n, last, err := r.hidden.ListHidden(ctx, cid, after, limit, func(id string, reply bool, at time.Time, moderated, other bool) bool {
-		rows = append(rows, HiddenRow{PostID: id, Reply: reply, HiddenAt: at, Moderated: moderated, Other: other})
-		return false
-	})
+	rows, last, n, err := r.ListHiddenRows(ctx, cid, after, limit)
 	if err != nil {
-		return nil, "", redactHidden(fmt.Errorf("communities: list hidden: %w", err), cid)
+		return nil, "", err
 	}
 	if n >= limit {
 		next = last
 	}
 	return rows, next, nil
+}
+
+// ListHiddenRows implements HiddenRowsReader: the posts query alone (one read per row, at least one), no community read. The service
+// has already loaded and authorized the community.
+func (r *FirestoreRepo) ListHiddenRows(ctx context.Context, cid, after string, limit int) (rows []HiddenRow, last string, n int, err error) {
+	if err := r.needClient(); err != nil {
+		return nil, "", 0, err
+	}
+	if r.hidden == nil {
+		return nil, "", 0, errors.New("communities: repo has no hidden-posts reader")
+	}
+	n, last, err = r.hidden.ListHidden(ctx, cid, after, limit, func(id string, reply bool, at time.Time, moderated, other bool) bool {
+		rows = append(rows, HiddenRow{PostID: id, Reply: reply, HiddenAt: at, Moderated: moderated, Other: other})
+		return false
+	})
+	if err != nil {
+		return nil, "", 0, redactHidden(fmt.Errorf("communities: list hidden: %w", err), cid)
+	}
+	return rows, last, n, nil
 }
 
 // RestoreHidden restores one page of hidden posts in ONE transaction with the community document: the community fresh (any status), the

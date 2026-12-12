@@ -79,6 +79,9 @@ type Deps struct {
 	Flags FlagChecker
 	// Handles is the shared handle-prefix cache SearchCommunityMembers reads candidates from (search.PrefixCache).
 	Handles HandlePrefixReader
+	// Hidden reads a page of the hidden posts for ListHiddenCommunityPosts; nil = Repo when it implements HiddenRowsReader (FirestoreRepo
+	// does, once WithHiddenPosts is wired).
+	Hidden HiddenRowsReader
 	// Events hears about each committed role change (ban, unban, moderator added or removed); nil tells nobody.
 	Events Events
 	Limits Limits

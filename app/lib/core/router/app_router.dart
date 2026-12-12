@@ -227,6 +227,8 @@ class AppRouter {
       '${communityPath(communityId)}/edit';
   static String communityModerationLogPath(String communityId) =>
       '${communityPath(communityId)}/moderation-log';
+  static String communityHiddenPostsPath(String communityId) =>
+      '${communityPath(communityId)}/hidden-posts';
   static String communityMembersPath(
     String communityId, {
     bool showLog = false,

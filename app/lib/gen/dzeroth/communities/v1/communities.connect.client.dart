@@ -378,4 +378,31 @@ extension type CommunityServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// The posts and replies the owner or a moderator hid in this community and that are still hidden: the review queue
+  /// behind "Hidden posts". Owner and moderators only, else FORBIDDEN "not_moderator" (the role is read cache-first,
+  /// up to 60 s stale, like ListModerationLog); missing or SUSPENDED => NOT_FOUND. ARCHIVED is readable.
+  /// Rows carry ids and the hide time only (no text): the client shows each post through PostService.GetPost and offers
+  /// RestoreCommunityPost. A post the platform removed (taken down, or its author suspended), a REPOST and a root labelled
+  /// with another community are never listed: a moderator cannot restore them. Order: post id ascending (oldest post
+  /// first), one query on the posts collection's automatic indexes (no composite index).
+  /// Paging: page_size 0 => 20, max 50 (clamped); a page may be short (rows that are never listed are skipped);
+  /// page_token is sealed, bound to the caller and the community, and expires after 24 h (expired, foreign or tampered =>
+  /// VALIDATION "page_token", before any lookup). "" => no more.
+  Future<dzerothcommunitiesv1communities.ListHiddenCommunityPostsResponse> listHiddenCommunityPosts(
+    dzerothcommunitiesv1communities.ListHiddenCommunityPostsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.CommunityService.listHiddenCommunityPosts,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

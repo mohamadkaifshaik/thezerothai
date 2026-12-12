@@ -195,6 +195,9 @@ const (
 	// CommunityServiceListModerationLogProcedure is the fully-qualified name of the CommunityService's
 	// ListModerationLog RPC.
 	CommunityServiceListModerationLogProcedure = "/dzeroth.communities.v1.CommunityService/ListModerationLog"
+	// CommunityServiceListHiddenCommunityPostsProcedure is the fully-qualified name of the
+	// CommunityService's ListHiddenCommunityPosts RPC.
+	CommunityServiceListHiddenCommunityPostsProcedure = "/dzeroth.communities.v1.CommunityService/ListHiddenCommunityPosts"
 )
 
 // CommunityServiceClient is a client for the dzeroth.communities.v1.CommunityService service.
@@ -364,6 +367,17 @@ type CommunityServiceClient interface {
 	// Paging: page_size 0 => 25, max 25 (clamped); page_token is sealed, bound to the caller and the community, carries
 	// the last seq returned, and expires after 24 h (expired, foreign or tampered => VALIDATION "page_token", before any lookup).
 	ListModerationLog(context.Context, *connect.Request[v1.ListModerationLogRequest]) (*connect.Response[v1.ListModerationLogResponse], error)
+	// The posts and replies the owner or a moderator hid in this community and that are still hidden: the review queue
+	// behind "Hidden posts". Owner and moderators only, else FORBIDDEN "not_moderator" (the role is read cache-first,
+	// up to 60 s stale, like ListModerationLog); missing or SUSPENDED => NOT_FOUND. ARCHIVED is readable.
+	// Rows carry ids and the hide time only (no text): the client shows each post through PostService.GetPost and offers
+	// RestoreCommunityPost. A post the platform removed (taken down, or its author suspended), a REPOST and a root labelled
+	// with another community are never listed: a moderator cannot restore them. Order: post id ascending (oldest post
+	// first), one query on the posts collection's automatic indexes (no composite index).
+	// Paging: page_size 0 => 20, max 50 (clamped); a page may be short (rows that are never listed are skipped);
+	// page_token is sealed, bound to the caller and the community, and expires after 24 h (expired, foreign or tampered =>
+	// VALIDATION "page_token", before any lookup). "" => no more.
+	ListHiddenCommunityPosts(context.Context, *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error)
 }
 
 // NewCommunityServiceClient constructs a client for the dzeroth.communities.v1.CommunityService
@@ -461,24 +475,32 @@ func NewCommunityServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listHiddenCommunityPosts: connect.NewClient[v1.ListHiddenCommunityPostsRequest, v1.ListHiddenCommunityPostsResponse](
+			httpClient,
+			baseURL+CommunityServiceListHiddenCommunityPostsProcedure,
+			connect.WithSchema(communityServiceMethods.ByName("ListHiddenCommunityPosts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // communityServiceClient implements CommunityServiceClient.
 type communityServiceClient struct {
-	createCommunity        *connect.Client[v1.CreateCommunityRequest, v1.CreateCommunityResponse]
-	updateCommunity        *connect.Client[v1.UpdateCommunityRequest, v1.UpdateCommunityResponse]
-	getCommunity           *connect.Client[v1.GetCommunityRequest, v1.GetCommunityResponse]
-	listCommunities        *connect.Client[v1.ListCommunitiesRequest, v1.ListCommunitiesResponse]
-	listMyCommunities      *connect.Client[v1.ListMyCommunitiesRequest, v1.ListMyCommunitiesResponse]
-	joinCommunity          *connect.Client[v1.JoinCommunityRequest, v1.JoinCommunityResponse]
-	leaveCommunity         *connect.Client[v1.LeaveCommunityRequest, v1.LeaveCommunityResponse]
-	listCommunityMembers   *connect.Client[v1.ListCommunityMembersRequest, v1.ListCommunityMembersResponse]
-	searchCommunityMembers *connect.Client[v1.SearchCommunityMembersRequest, v1.SearchCommunityMembersResponse]
-	hideCommunityPost      *connect.Client[v1.HideCommunityPostRequest, v1.HideCommunityPostResponse]
-	restoreCommunityPost   *connect.Client[v1.RestoreCommunityPostRequest, v1.RestoreCommunityPostResponse]
-	setMemberRole          *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
-	listModerationLog      *connect.Client[v1.ListModerationLogRequest, v1.ListModerationLogResponse]
+	createCommunity          *connect.Client[v1.CreateCommunityRequest, v1.CreateCommunityResponse]
+	updateCommunity          *connect.Client[v1.UpdateCommunityRequest, v1.UpdateCommunityResponse]
+	getCommunity             *connect.Client[v1.GetCommunityRequest, v1.GetCommunityResponse]
+	listCommunities          *connect.Client[v1.ListCommunitiesRequest, v1.ListCommunitiesResponse]
+	listMyCommunities        *connect.Client[v1.ListMyCommunitiesRequest, v1.ListMyCommunitiesResponse]
+	joinCommunity            *connect.Client[v1.JoinCommunityRequest, v1.JoinCommunityResponse]
+	leaveCommunity           *connect.Client[v1.LeaveCommunityRequest, v1.LeaveCommunityResponse]
+	listCommunityMembers     *connect.Client[v1.ListCommunityMembersRequest, v1.ListCommunityMembersResponse]
+	searchCommunityMembers   *connect.Client[v1.SearchCommunityMembersRequest, v1.SearchCommunityMembersResponse]
+	hideCommunityPost        *connect.Client[v1.HideCommunityPostRequest, v1.HideCommunityPostResponse]
+	restoreCommunityPost     *connect.Client[v1.RestoreCommunityPostRequest, v1.RestoreCommunityPostResponse]
+	setMemberRole            *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	listModerationLog        *connect.Client[v1.ListModerationLogRequest, v1.ListModerationLogResponse]
+	listHiddenCommunityPosts *connect.Client[v1.ListHiddenCommunityPostsRequest, v1.ListHiddenCommunityPostsResponse]
 }
 
 // CreateCommunity calls dzeroth.communities.v1.CommunityService.CreateCommunity.
@@ -544,6 +566,11 @@ func (c *communityServiceClient) SetMemberRole(ctx context.Context, req *connect
 // ListModerationLog calls dzeroth.communities.v1.CommunityService.ListModerationLog.
 func (c *communityServiceClient) ListModerationLog(ctx context.Context, req *connect.Request[v1.ListModerationLogRequest]) (*connect.Response[v1.ListModerationLogResponse], error) {
 	return c.listModerationLog.CallUnary(ctx, req)
+}
+
+// ListHiddenCommunityPosts calls dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts.
+func (c *communityServiceClient) ListHiddenCommunityPosts(ctx context.Context, req *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error) {
+	return c.listHiddenCommunityPosts.CallUnary(ctx, req)
 }
 
 // CommunityServiceHandler is an implementation of the dzeroth.communities.v1.CommunityService
@@ -714,6 +741,17 @@ type CommunityServiceHandler interface {
 	// Paging: page_size 0 => 25, max 25 (clamped); page_token is sealed, bound to the caller and the community, carries
 	// the last seq returned, and expires after 24 h (expired, foreign or tampered => VALIDATION "page_token", before any lookup).
 	ListModerationLog(context.Context, *connect.Request[v1.ListModerationLogRequest]) (*connect.Response[v1.ListModerationLogResponse], error)
+	// The posts and replies the owner or a moderator hid in this community and that are still hidden: the review queue
+	// behind "Hidden posts". Owner and moderators only, else FORBIDDEN "not_moderator" (the role is read cache-first,
+	// up to 60 s stale, like ListModerationLog); missing or SUSPENDED => NOT_FOUND. ARCHIVED is readable.
+	// Rows carry ids and the hide time only (no text): the client shows each post through PostService.GetPost and offers
+	// RestoreCommunityPost. A post the platform removed (taken down, or its author suspended), a REPOST and a root labelled
+	// with another community are never listed: a moderator cannot restore them. Order: post id ascending (oldest post
+	// first), one query on the posts collection's automatic indexes (no composite index).
+	// Paging: page_size 0 => 20, max 50 (clamped); a page may be short (rows that are never listed are skipped);
+	// page_token is sealed, bound to the caller and the community, and expires after 24 h (expired, foreign or tampered =>
+	// VALIDATION "page_token", before any lookup). "" => no more.
+	ListHiddenCommunityPosts(context.Context, *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error)
 }
 
 // NewCommunityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -807,6 +845,13 @@ func NewCommunityServiceHandler(svc CommunityServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	communityServiceListHiddenCommunityPostsHandler := connect.NewUnaryHandler(
+		CommunityServiceListHiddenCommunityPostsProcedure,
+		svc.ListHiddenCommunityPosts,
+		connect.WithSchema(communityServiceMethods.ByName("ListHiddenCommunityPosts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.communities.v1.CommunityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommunityServiceCreateCommunityProcedure:
@@ -835,6 +880,8 @@ func NewCommunityServiceHandler(svc CommunityServiceHandler, opts ...connect.Han
 			communityServiceSetMemberRoleHandler.ServeHTTP(w, r)
 		case CommunityServiceListModerationLogProcedure:
 			communityServiceListModerationLogHandler.ServeHTTP(w, r)
+		case CommunityServiceListHiddenCommunityPostsProcedure:
+			communityServiceListHiddenCommunityPostsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -894,4 +941,8 @@ func (UnimplementedCommunityServiceHandler) SetMemberRole(context.Context, *conn
 
 func (UnimplementedCommunityServiceHandler) ListModerationLog(context.Context, *connect.Request[v1.ListModerationLogRequest]) (*connect.Response[v1.ListModerationLogResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.ListModerationLog is not implemented"))
+}
+
+func (UnimplementedCommunityServiceHandler) ListHiddenCommunityPosts(context.Context, *connect.Request[v1.ListHiddenCommunityPostsRequest]) (*connect.Response[v1.ListHiddenCommunityPostsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts is not implemented"))
 }

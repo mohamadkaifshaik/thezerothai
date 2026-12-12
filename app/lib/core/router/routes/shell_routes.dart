@@ -11,6 +11,7 @@ import '../../../features/engagement/presentation/bookmarks_screen.dart';
 import '../../../features/communities/presentation/communities_screen.dart';
 import '../../../features/communities/presentation/community_members_screen.dart';
 import '../../../features/communities/presentation/community_moderation_log_screen.dart';
+import '../../../features/communities/presentation/community_hidden_posts_screen.dart';
 import '../../../features/communities/presentation/community_screen.dart';
 import '../../../features/communities/presentation/create_community_screen.dart';
 import '../../../features/communities/presentation/edit_community_screen.dart';
@@ -229,6 +230,14 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       path: '/communities/:id/moderation-log',
       builder: (context, state) => AuthGate(
         child: CommunityModerationLogScreen(
+          communityId: state.pathParameters['id']!,
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/communities/:id/hidden-posts',
+      builder: (context, state) => AuthGate(
+        child: CommunityHiddenPostsScreen(
           communityId: state.pathParameters['id']!,
         ),
       ),

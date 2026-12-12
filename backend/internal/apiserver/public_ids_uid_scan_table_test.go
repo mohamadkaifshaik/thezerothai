@@ -290,6 +290,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		communitiesv1connect.CommunityServiceListModerationLogProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &communitiesv1.ListModerationLogRequest{CommunityId: w.KF, PageSize: 20}
 		}},
+		communitiesv1connect.CommunityServiceListHiddenCommunityPostsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &communitiesv1.ListHiddenCommunityPostsRequest{CommunityId: w.KF, PageSize: 20}
+		}},
 
 		// ---- engagement ----
 		engagementv1connect.EngagementServiceLikePostProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {

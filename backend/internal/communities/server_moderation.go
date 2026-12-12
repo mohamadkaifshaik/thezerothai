@@ -103,6 +103,30 @@ func (s *Server) ListModerationLog(ctx context.Context, req *connect.Request[com
 	return connect.NewResponse(out), nil
 }
 
+// ListHiddenCommunityPosts is gated by FEATURE_COMMUNITIES; owner and moderators only (reason=not_moderator after the community read).
+// Ids and hide times only: the client shows each post through GetPost.
+func (s *Server) ListHiddenCommunityPosts(ctx context.Context, req *connect.Request[communitiesv1.ListHiddenCommunityPostsRequest]) (*connect.Response[communitiesv1.ListHiddenCommunityPostsResponse], error) {
+	ctx, cancel, uid, err := s.entry(ctx, "ListHiddenCommunityPosts")
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	m := req.Msg
+	page, err := s.svc.ListHiddenCommunityPosts(ctx, uid, HiddenInput{CommunityID: m.GetCommunityId(), PageSize: m.GetPageSize(), PageToken: m.GetPageToken()})
+	if err != nil {
+		return nil, err
+	}
+	out := &communitiesv1.ListHiddenCommunityPostsResponse{Posts: make([]*communitiesv1.HiddenCommunityPost, len(page.Items)), NextPageToken: page.NextPageToken}
+	for i, r := range page.Items {
+		p := &communitiesv1.HiddenCommunityPost{PostId: r.PostID, IsReply: r.Reply}
+		if !r.HiddenAt.IsZero() {
+			p.HiddenAt = timestamppb.New(r.HiddenAt)
+		}
+		out.Posts[i] = p
+	}
+	return connect.NewResponse(out), nil
+}
+
 // logPerson is the live row of a person in the log: the graph lists' AuthorSnapshot builder, with the lock badge unset (the log shows a
 // name, not an account's privacy).
 func logPerson(p *identity.Profile) *commonv1.AuthorSnapshot {

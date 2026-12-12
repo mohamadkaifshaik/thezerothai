@@ -2635,6 +2635,258 @@ class ListModerationLogResponse extends $pb.GeneratedMessage {
   void clearNextPageToken() => $_clearField(2);
 }
 
+class ListHiddenCommunityPostsRequest extends $pb.GeneratedMessage {
+  factory ListHiddenCommunityPostsRequest({
+    $core.String? communityId,
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListHiddenCommunityPostsRequest._();
+    if (communityId != null) result.communityId = communityId;
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListHiddenCommunityPostsRequest._();
+
+  factory ListHiddenCommunityPostsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHiddenCommunityPostsRequest()..mergeFromBuffer(data, registry);
+  factory ListHiddenCommunityPostsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHiddenCommunityPostsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListHiddenCommunityPostsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: ListHiddenCommunityPostsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'communityId')
+    ..aI(2, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(3, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHiddenCommunityPostsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHiddenCommunityPostsRequest copyWith(
+          void Function(ListHiddenCommunityPostsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListHiddenCommunityPostsRequest))
+          as ListHiddenCommunityPostsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListHiddenCommunityPostsRequest() / ListHiddenCommunityPostsRequest.new instead')
+  static ListHiddenCommunityPostsRequest create() =>
+      ListHiddenCommunityPostsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListHiddenCommunityPostsRequest._();
+  @$core.override
+  ListHiddenCommunityPostsRequest createEmptyInstance() =>
+      ListHiddenCommunityPostsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListHiddenCommunityPostsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHiddenCommunityPostsRequest>(
+          ListHiddenCommunityPostsRequest.$_createMessage);
+  static ListHiddenCommunityPostsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get communityId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set communityId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommunityId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommunityId() => $_clearField(1);
+
+  /// 0 => 20; max 50 (clamped).
+  @$pb.TagNumber(2)
+  $core.int get pageSize => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set pageSize($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageSize() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageSize() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get pageToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set pageToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPageToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPageToken() => $_clearField(3);
+}
+
+/// One hidden post or reply of a community.
+class HiddenCommunityPost extends $pb.GeneratedMessage {
+  factory HiddenCommunityPost({
+    $core.String? postId,
+    $core.bool? isReply,
+    $0.Timestamp? hiddenAt,
+  }) {
+    final result = HiddenCommunityPost._();
+    if (postId != null) result.postId = postId;
+    if (isReply != null) result.isReply = isReply;
+    if (hiddenAt != null) result.hiddenAt = hiddenAt;
+    return result;
+  }
+
+  HiddenCommunityPost._();
+
+  factory HiddenCommunityPost.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HiddenCommunityPost()..mergeFromBuffer(data, registry);
+  factory HiddenCommunityPost.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      HiddenCommunityPost()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'HiddenCommunityPost',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: HiddenCommunityPost.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'postId')
+    ..aOB(2, _omitFieldNames ? '' : 'isReply')
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'hiddenAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HiddenCommunityPost clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  HiddenCommunityPost copyWith(void Function(HiddenCommunityPost) updates) =>
+      super.copyWith((message) => updates(message as HiddenCommunityPost))
+          as HiddenCommunityPost;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use HiddenCommunityPost() / HiddenCommunityPost.new instead')
+  static HiddenCommunityPost create() => HiddenCommunityPost._();
+  static $pb.GeneratedMessage $_createMessage() => HiddenCommunityPost._();
+  @$core.override
+  HiddenCommunityPost createEmptyInstance() => HiddenCommunityPost._();
+  @$core.pragma('dart2js:noInline')
+  static HiddenCommunityPost getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<HiddenCommunityPost>(
+          HiddenCommunityPost.$_createMessage);
+  static HiddenCommunityPost? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get postId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set postId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPostId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPostId() => $_clearField(1);
+
+  /// A reply in a community conversation (else a root post).
+  @$pb.TagNumber(2)
+  $core.bool get isReply => $_getBF(1);
+  @$pb.TagNumber(2)
+  set isReply($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasIsReply() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearIsReply() => $_clearField(2);
+
+  /// When it was hidden; unset for a post hidden before the hide time was recorded.
+  @$pb.TagNumber(3)
+  $0.Timestamp get hiddenAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set hiddenAt($0.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHiddenAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHiddenAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $0.Timestamp ensureHiddenAt() => $_ensure(2);
+}
+
+class ListHiddenCommunityPostsResponse extends $pb.GeneratedMessage {
+  factory ListHiddenCommunityPostsResponse({
+    $core.Iterable<HiddenCommunityPost>? posts,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListHiddenCommunityPostsResponse._();
+    if (posts != null) result.posts.addAll(posts);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListHiddenCommunityPostsResponse._();
+
+  factory ListHiddenCommunityPostsResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHiddenCommunityPostsResponse()..mergeFromBuffer(data, registry);
+  factory ListHiddenCommunityPostsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListHiddenCommunityPostsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListHiddenCommunityPostsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: ListHiddenCommunityPostsResponse.$_createMessage)
+    ..pPM<HiddenCommunityPost>(1, _omitFieldNames ? '' : 'posts',
+        subBuilder: HiddenCommunityPost.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHiddenCommunityPostsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListHiddenCommunityPostsResponse copyWith(
+          void Function(ListHiddenCommunityPostsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListHiddenCommunityPostsResponse))
+          as ListHiddenCommunityPostsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListHiddenCommunityPostsResponse() / ListHiddenCommunityPostsResponse.new instead')
+  static ListHiddenCommunityPostsResponse create() =>
+      ListHiddenCommunityPostsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListHiddenCommunityPostsResponse._();
+  @$core.override
+  ListHiddenCommunityPostsResponse createEmptyInstance() =>
+      ListHiddenCommunityPostsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListHiddenCommunityPostsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListHiddenCommunityPostsResponse>(
+          ListHiddenCommunityPostsResponse.$_createMessage);
+  static ListHiddenCommunityPostsResponse? _defaultInstance;
+
+  /// Post id ascending.
+  @$pb.TagNumber(1)
+  $pb.PbList<HiddenCommunityPost> get posts => $_getList(0);
+
+  /// "" => no more.
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
 class CommunityServiceApi {
   final $pb.RpcClient _client;
 
@@ -2854,6 +3106,25 @@ class CommunityServiceApi {
           $pb.ClientContext? ctx, ListModerationLogRequest request) =>
       _client.invoke<ListModerationLogResponse>(ctx, 'CommunityService',
           'ListModerationLog', request, ListModerationLogResponse());
+
+  /// The posts and replies the owner or a moderator hid in this community and that are still hidden: the review queue
+  /// behind "Hidden posts". Owner and moderators only, else FORBIDDEN "not_moderator" (the role is read cache-first,
+  /// up to 60 s stale, like ListModerationLog); missing or SUSPENDED => NOT_FOUND. ARCHIVED is readable.
+  /// Rows carry ids and the hide time only (no text): the client shows each post through PostService.GetPost and offers
+  /// RestoreCommunityPost. A post the platform removed (taken down, or its author suspended), a REPOST and a root labelled
+  /// with another community are never listed: a moderator cannot restore them. Order: post id ascending (oldest post
+  /// first), one query on the posts collection's automatic indexes (no composite index).
+  /// Paging: page_size 0 => 20, max 50 (clamped); a page may be short (rows that are never listed are skipped);
+  /// page_token is sealed, bound to the caller and the community, and expires after 24 h (expired, foreign or tampered =>
+  /// VALIDATION "page_token", before any lookup). "" => no more.
+  $async.Future<ListHiddenCommunityPostsResponse> listHiddenCommunityPosts(
+          $pb.ClientContext? ctx, ListHiddenCommunityPostsRequest request) =>
+      _client.invoke<ListHiddenCommunityPostsResponse>(
+          ctx,
+          'CommunityService',
+          'ListHiddenCommunityPosts',
+          request,
+          ListHiddenCommunityPostsResponse());
 }
 
 const $core.bool _omitFieldNames =
