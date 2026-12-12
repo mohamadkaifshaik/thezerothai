@@ -37,6 +37,7 @@ class SearchResultsState {
     this.note = SearchResultsNote.none,
     this.error,
     this.notice,
+    this.pagingPaused = false,
   });
 
   final SearchResultsStatus status;
@@ -58,6 +59,12 @@ class SearchResultsState {
   /// A refresh or next page failed while rows are on screen.
   final AppException? notice;
 
+  /// Several next pages in a row added no row while a token remains (a
+  /// sparse tag on MEDIA or "People you follow"): automatic paging stops and
+  /// the screen offers a button that asks for more
+  /// ([SearchResultsCubit.showMore]).
+  final bool pagingPaused;
+
   bool get hasMore => nextPageToken != null;
 
   SearchResultsState copyWith({
@@ -65,6 +72,7 @@ class SearchResultsState {
     List<PostView>? posts,
     AppException? notice,
     bool clearNotice = false,
+    bool? pagingPaused,
   }) {
     return SearchResultsState(
       status: status ?? this.status,
@@ -74,6 +82,7 @@ class SearchResultsState {
       note: note,
       error: error,
       notice: clearNotice ? null : (notice ?? this.notice),
+      pagingPaused: pagingPaused ?? this.pagingPaused,
     );
   }
 }

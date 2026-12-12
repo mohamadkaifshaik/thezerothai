@@ -392,7 +392,7 @@ type Directory interface {
 	// SearchHandles lists users whose handleLower starts with prefix (lower-cased by the service), in handleLower
 	// order so an exact match comes first, raw profiles including status (SUSPENDED and DELETING included;
 	// filtering is the caller's job, as with posts.Reader). limit is clamped to 1..20. It never writes, and an
-	// empty prefix returns nothing without a query. Not cached here; the search module caches by (prefix, limit) for 60 s.
+	// empty prefix returns nothing without a query. Not cached here; the search module caches by prefix for 60 s.
 	SearchHandles(ctx context.Context, prefix string, limit int) ([]Profile, error)
 	Forget(uids ...string)
 	// ForgetUnread evicts only uid's cached unread count (and pending follow request count), leaving the profile

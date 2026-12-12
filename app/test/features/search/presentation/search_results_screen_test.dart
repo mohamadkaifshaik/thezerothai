@@ -430,6 +430,54 @@ void main() {
       // Automatic paging stopped: one failed try, not a loop.
       expect(search.postsPageTokens, [null, 't1']);
     });
+
+    testWidgets('Media pauses after three empty pages and offers Show more', (
+      tester,
+    ) async {
+      // A sparse tag: page 1 has one row, then the scans keep finding
+      // nothing while a token remains.
+      search = _PagedSearch([
+        page([1], token: 'm1'),
+        page([], token: 'm2'),
+        page([], token: 'm3'),
+        page([], token: 'm4'),
+        page([], token: 'm5'),
+        page([6]),
+      ]);
+      await open(tester, tab: SearchResultsTab.media);
+      await tester.pumpAndSettle();
+
+      // Three empty pages, then no more calls on their own.
+      expect(search.postsPageTokens, [null, 'm1', 'm2', 'm3']);
+      expect(find.text('Show more results'), findsOneWidget);
+
+      await tester.tap(find.text('Show more results'));
+      await tester.pumpAndSettle();
+
+      expect(search.postsPageTokens, [null, 'm1', 'm2', 'm3', 'm4', 'm5']);
+      expect(find.byType(PostCard), findsNWidgets(2));
+      expect(find.text('Show more results'), findsNothing);
+    });
+
+    testWidgets('a page that adds rows keeps paging automatic', (
+      tester,
+    ) async {
+      search = _PagedSearch([
+        page([1], token: 't1'),
+        page([], token: 't2'),
+        page([], token: 't3'),
+        page([2], token: 't4'),
+        page([], token: 't5'),
+        page([3]),
+      ]);
+      await open(tester, tab: SearchResultsTab.latest);
+      await tester.pumpAndSettle();
+
+      // Never three empty pages in a row: followed to the end on its own.
+      expect(search.postsPageTokens, [null, 't1', 't2', 't3', 't4', 't5']);
+      expect(find.text('Show more results'), findsNothing);
+      expect(find.byType(SearchResultsPhonePost), findsNWidgets(3));
+    });
   });
 
   group('People', () {

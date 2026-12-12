@@ -33,6 +33,8 @@ String communitiesErrorMessage(AppException error) {
     LimitReachedException(quota: kCommunityModeratorsLimit) =>
       'This community has the most moderators it can have '
           '($kMaxCommunityModerators). Remove one first.',
+    LimitReachedException(quota: kCommunityPinsLimit) =>
+      'A Community can pin up to $kMaxCommunityPins posts. Unpin one first.',
     LimitReachedException() => "You've reached the limit for this action.",
     QuotaExceededException() =>
       "You've hit today's limit for this action. It resets tomorrow.",

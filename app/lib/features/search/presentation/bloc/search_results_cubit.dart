@@ -40,7 +40,11 @@ AppException searchErrorToApp(Object error) {
 ///   or non-handle query, posts for `@handle` or a phrase ([SearchQuery]).
 /// - **Short pages.** MEDIA pages can be short or empty while a token exists;
 ///   only an empty token ends the list, so [loadMore] follows it and the
-///   screen asks again when the rows do not fill it.
+///   screen asks again when the rows do not fill it. After
+///   [maxEmptyPagesInARow] next pages in a row that add no row, automatic
+///   paging pauses (`state.pagingPaused`) until the user asks for more
+///   ([showMore]): a sparse tag would otherwise be walked to its end, one
+///   server scan a call, until the rate limit stops it.
 /// - A failed refresh or next page keeps the rows under a banner and halts
 ///   automatic paging until [retry].
 class SearchResultsCubit extends Cubit<SearchResultsState> {
@@ -71,6 +75,9 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
       if (changed) _applyFilters();
     });
   }
+
+  /// Next pages in a row that may add no row before automatic paging pauses.
+  static const maxEmptyPagesInARow = 3;
 
   final SearchRepository _repository;
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
@@ -107,6 +114,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
   int _round = 0;
   bool _busy = false;
   bool _pagingHalted = false;
+  int _emptyPages = 0;
   bool _noticeFromPaging = false;
 
   /// The last banner came from a next page: the screen shows it at the end.
@@ -142,6 +150,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     _busy = false;
     _pagingHalted = false;
     _noticeFromPaging = false;
+    _emptyPages = 0;
     final blocked = _blockedNote;
     if (blocked != SearchResultsNote.none) {
       emit(
@@ -162,6 +171,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     }
     _pagingHalted = false;
     _noticeFromPaging = false;
+    _emptyPages = 0;
     await _fetchFirst();
   }
 
@@ -221,6 +231,7 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     final token = state.nextPageToken;
     if (_busy ||
         _pagingHalted ||
+        state.pagingPaused ||
         token == null ||
         state.status != SearchResultsStatus.ready ||
         tab == SearchResultsTab.people) {
@@ -239,15 +250,19 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
       );
       if (isClosed || round != _round) return;
       final known = {for (final v in state.posts) v.post.postId};
+      final added = [
+        for (final v in _filterPosts(page.posts))
+          if (known.add(v.post.postId)) v,
+      ];
+      _emptyPages = added.isEmpty ? _emptyPages + 1 : 0;
+      final nextToken = page.nextPageToken;
       emit(
         SearchResultsState(
           status: SearchResultsStatus.ready,
-          posts: [
-            ...state.posts,
-            for (final v in _filterPosts(page.posts))
-              if (known.add(v.post.postId)) v,
-          ],
-          nextPageToken: page.nextPageToken,
+          posts: [...state.posts, ...added],
+          nextPageToken: nextToken,
+          pagingPaused:
+              nextToken != null && _emptyPages >= maxEmptyPagesInARow,
         ),
       );
     } catch (error, stack) {
@@ -256,6 +271,15 @@ class SearchResultsCubit extends Cubit<SearchResultsState> {
     } finally {
       if (round == _round) _busy = false;
     }
+  }
+
+  /// The "Show more results" button of a paused list: the next page now, and
+  /// automatic paging again until [maxEmptyPagesInARow] more empty pages.
+  Future<void> showMore() async {
+    if (!state.pagingPaused) return;
+    _emptyPages = 0;
+    emit(state.copyWith(pagingPaused: false));
+    await loadMore();
   }
 
   /// The banner's Retry: the failed refresh or page again.

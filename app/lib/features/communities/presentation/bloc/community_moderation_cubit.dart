@@ -79,6 +79,30 @@ class CommunityModerationCubit extends Cubit<CommunityModerationState> {
     ),
   );
 
+  /// Pins ([pinned] true) or unpins [postId]; returns the stored pin order
+  /// (newest first) or the failure.
+  Future<({List<String>? pins, AppException? error})> setPin(
+    String postId, {
+    required bool pinned,
+  }) async {
+    final action = pinned ? 'pin' : 'unpin';
+    _setBusy(postId, true);
+    try {
+      final c = await _communities.setPin(
+        idempotencyKey: _key(action, postId),
+        communityId: communityId,
+        postId: postId,
+        pinned: pinned,
+      );
+      _keys.remove('$action:$postId');
+      return (pins: c.pinnedPostIds.toList(), error: null);
+    } on AppException catch (error) {
+      return (pins: null, error: error);
+    } finally {
+      _setBusy(postId, false);
+    }
+  }
+
   /// Runs one [pb.MemberRoleAction]; returns the new role or the failure.
   Future<({RoleChange? change, AppException? error})> setRole(
     String userId,

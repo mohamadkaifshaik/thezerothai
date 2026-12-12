@@ -198,6 +198,7 @@ void main() {
       kCommunitiesCreatedDailyLimit,
       kCommunitiesJoinedLimit,
       kCommunityModeratorsLimit,
+      kCommunityPinsLimit,
     ]) {
       test('LIMIT_REACHED $limit', () {
         final e = mapConnectError(

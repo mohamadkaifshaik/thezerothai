@@ -3,11 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/network/app_exception.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
 import '../../../../shared/widgets/post/menus/post_pin_control.dart';
+import '../../../../shared/widgets/post/pinned_post_label.dart';
 import '../../../engagement/domain/engagement_feature_flag.dart';
 import '../../../graph/domain/graph_feature_flag.dart';
 import '../../../moderation/domain/reports_feature_flag.dart';
@@ -87,7 +87,7 @@ class PinnedPostSection extends StatelessWidget {
           key: const ValueKey('pinned-post-section'),
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [const _PinnedLabel(), body],
+          children: [const PinnedPostLabel(), body],
         );
       },
     );
@@ -104,55 +104,4 @@ String pinnedPostErrorMessage(AppException error) {
     DegradedModeException() => "The pinned post can't be loaded right now.",
     _ => "Couldn't load the pinned post.",
   };
-}
-
-/// "Pinned" with a muted pin icon, aligned with the avatar column of the card
-/// below (the same geometry as the "X reposted" line).
-class _PinnedLabel extends StatelessWidget {
-  const _PinnedLabel();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      container: true,
-      label: 'Pinned post',
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(
-          start: AppSpacing.md,
-          end: AppSpacing.md,
-          top: AppSpacing.sm,
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: AppSpacing.minTapTarget,
-              child: Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Icon(
-                  Icons.push_pin_outlined,
-                  size: AppIconSize.sm,
-                  color: muted,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                'Pinned',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: muted,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
