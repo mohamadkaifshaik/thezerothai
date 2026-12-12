@@ -134,7 +134,10 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           focusedBorder: InputBorder.none,
                         ),
                       ),
-                      for (var i = 0; i < _blocks.length; i++) _blockEditor(i),
+                      for (final (i, number) in articleListNumbers(
+                        _blocks.map((b) => b.kind),
+                      ).indexed)
+                        _blockEditor(i, number: number),
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: AppPillButton(

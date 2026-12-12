@@ -41,7 +41,8 @@ type repository interface {
 	// saveDraft is change for SaveArticle: fn may call drafts() to count uid's unpublished drafts, up to
 	// maxDraftsPerAuthor+1, as a read of the same transaction (before any write).
 	saveDraft(ctx context.Context, id, uid string, fn func(current *record, drafts func() (int, error)) (*record, error)) (*record, error)
-	list(context.Context, string, bool, int, string) ([]*record, error)
+	// list returns uid's articles, newest first (updatedAt, then id, descending), after the cursor when it is set.
+	list(ctx context.Context, uid string, published bool, n int, after *listCursor) ([]*record, error)
 }
 type firestoreRepo struct{ client *firestore.Client }
 
@@ -126,10 +127,12 @@ func (r *firestoreRepo) transact(ctx context.Context, id string, fn func(*firest
 	})
 	return out, err
 }
-func (r *firestoreRepo) list(ctx context.Context, uid string, published bool, n int, after string) ([]*record, error) {
-	q := r.client.Collection("articles").Where("authorId", "==", uid).Where("published", "==", published).OrderBy(firestore.DocumentID, firestore.Asc).Limit(n)
-	if after != "" {
-		q = q.StartAfter(after)
+func (r *firestoreRepo) list(ctx context.Context, uid string, published bool, n int, after *listCursor) ([]*record, error) {
+	// Served by the (authorId, published, updatedAt desc, __name__ desc) composite index.
+	q := r.client.Collection("articles").Where("authorId", "==", uid).Where("published", "==", published).
+		OrderBy("updatedAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).Limit(n)
+	if after != nil {
+		q = q.StartAfter(after.UpdatedAt, after.ID)
 	}
 	docs, err := q.Documents(ctx).GetAll()
 	if err != nil {
