@@ -229,4 +229,56 @@ void main() {
     expect(keys.length, 2);
     expect(keys[0], keys[1]);
   });
+
+  testWidgets('a picked category is sent; none picked sends none', (
+    tester,
+  ) async {
+    when(
+      () => repo.createCommunity(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        name: any(named: 'name'),
+        description: any(named: 'description'),
+        rules: any(named: 'rules'),
+        category: any(named: 'category'),
+      ),
+    ).thenAnswer((_) => Completer<pb.CreateCommunityResponse>().future);
+    await open(tester);
+    await fillName(tester);
+    final music = find.byKey(
+      const ValueKey('category-COMMUNITY_CATEGORY_MUSIC'),
+    );
+    await tester.ensureVisible(music);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(music).height, greaterThanOrEqualTo(46));
+    await tester.tap(music);
+    await tester.pump();
+    final create = find.widgetWithText(AppPillButton, 'Create');
+    await tester.ensureVisible(create);
+    await tester.pumpAndSettle();
+    await tester.tap(create);
+    await tester.pump();
+    verify(
+      () => repo.createCommunity(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        name: 'Chess club',
+        description: any(named: 'description'),
+        rules: any(named: 'rules'),
+        category: pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC,
+      ),
+    ).called(1);
+  });
+
+  forEachThemeAndWidth('the category pills wrap and fit', (tester, env) async {
+    await open(tester, env: env);
+    final picker = find.byType(CommunityCategoryPicker);
+    await tester.ensureVisible(picker);
+    await tester.pumpAndSettle();
+    expectNoOverflow(tester);
+    for (final label in ['Sports', 'Learning', 'Other']) {
+      expect(
+        find.descendant(of: picker, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+  }, textScales: kMatrixTextScalesLarge);
 }

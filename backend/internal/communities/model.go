@@ -125,6 +125,8 @@ type Community struct {
 	ModlogSeq           int64
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	// Category is the owner's pick; "" for a community written before categories.
+	Category Category
 }
 
 // RoleOf is the community-doc half of the role (D4): OWNER, MODERATOR or, for everyone else, none (the member doc decides).
@@ -159,6 +161,8 @@ type CreateInput struct {
 	Name        string
 	Description string
 	Rules       []Rule
+	// Category "" is none (an older client); anything else must be Valid.
+	Category Category
 }
 
 // UpdateInput is an UpdateCommunity request: a nil field is unchanged; Rules non-nil replaces every rule (an empty list removes them
@@ -169,6 +173,8 @@ type UpdateInput struct {
 	Name        *string
 	Description *string
 	Rules       *[]Rule
+	// Category nil is unchanged; set, it must be Valid (a category cannot be cleared).
+	Category *Category
 }
 
 // View is a community as one caller sees it: the document and the caller's role.
@@ -216,9 +222,9 @@ type Service interface {
 	// ListMyCommunities lists the communities uid is JOINED in, newest join first (not paged at Stage 0). Community documents that are
 	// not cached are read.
 	ListMyCommunities(ctx context.Context, uid, pageToken string) (MyCommunities, error)
-	// ListCommunities is the directory: ACTIVE communities, most members first, from the shared Directory entry (5 min) with the caller's role per row
-	// (memberships cached 60 s).
-	ListCommunities(ctx context.Context, uid, pageToken string) ([]View, error)
+	// ListCommunities is one directory page: ACTIVE communities in the order in.Sort names, the first page from the shared Directory
+	// entry (5 min), later pages from the Repo, with the caller's role per row (memberships cached 60 s).
+	ListCommunities(ctx context.Context, uid string, in DirectoryInput) (DirectoryPage, error)
 	// ListCommunityMembers is one member page (BANNED for the owner and moderators only).
 	ListCommunityMembers(ctx context.Context, uid string, in MembersInput) (MembersPage, error)
 	// SearchCommunities is ACTIVE communities whose folded name starts with prefix (F21, search.SearchCommunities), in
@@ -271,6 +277,7 @@ type CreateParams struct {
 	UID, ID, IdemKey, RequestHash string
 	Name, Description             string
 	Rules                         []Rule
+	Category                      Category
 	MaxOwned, MaxJoined           int
 }
 
@@ -285,6 +292,7 @@ type UpdateParams struct {
 	UID, ID, IdemKey, RequestHash string
 	Name, Description             *string
 	Rules                         *[]Rule
+	Category                      *Category
 	ModlogMax                     int
 }
 
@@ -356,8 +364,12 @@ type Repo interface {
 	Memberships(ctx context.Context, uid string) (Memberships, error)
 	// GetMany reads the community documents with one GetAll. Missing ids are absent from the map.
 	GetMany(ctx context.Context, ids []string) (map[string]Community, error)
-	// ListByMemberCount is the directory query (memberCount DESC, __name__ DESC, Limit <= 50); Status is not filtered.
-	ListByMemberCount(ctx context.Context, limit int) ([]Community, error)
+	// ListByMemberCount is the TOP directory query (memberCount DESC, __name__ DESC, Limit <= 50), in category ("" : all),
+	// starting after after (nil: the first page); Status is not filtered.
+	ListByMemberCount(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error)
+	// ListNewest is the NEW directory query (createdAt DESC, __name__ DESC, Limit <= 50), in category ("": all), starting after
+	// after (nil: the first page); Status is not filtered.
+	ListNewest(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error)
 	// ListMembers is one member page (joinedAt or bannedAt DESC, __name__ DESC; presence of the field is the filter).
 	ListMembers(ctx context.Context, q MembersQuery) ([]MemberRow, error)
 	// MembersByUID reads the member docs of uids in communityID with one GetAll (at most maxMembersByUID uids). A uid

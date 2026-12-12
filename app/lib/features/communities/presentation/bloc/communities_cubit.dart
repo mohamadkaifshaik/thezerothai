@@ -7,11 +7,13 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../data/communities_repository.dart';
 import '../../domain/community_role.dart';
+import '../../domain/community_search.dart';
 import 'communities_state.dart';
 
 /// `/communities`: the caller's communities and the directory, one
 /// RPC each per [load] (ListMyCommunities, ListCommunities; nothing else on
-/// open).
+/// open). The directory pages on [loadMoreDirectory] and switches order on
+/// [setSort] (one ListCommunities each).
 ///
 /// - **Independent.** Each list has its own status and error; one failing (or
 ///   not being served yet) never blanks the other.
@@ -34,6 +36,11 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
   final Map<String, String> _joinKeys = {};
   StreamSubscription<pb.Community>? _changesSub;
   int _generation = 0;
+
+  /// Bumped by every first directory page (load, sort): a later page of an
+  /// older list is dropped.
+  int _directoryGeneration = 0;
+  String _directoryToken = '';
 
   void _onCommunityChanged(pb.Community updated) {
     if (isClosed) return;
@@ -117,26 +124,115 @@ class CommunitiesCubit extends Cubit<CommunitiesState> {
     }
   }
 
-  Future<void> _loadDirectory(int generation) async {
+  /// The first directory page in the current sort. [generation] is [load]'s
+  /// (null: a sort switch, which does not touch "mine").
+  Future<void> _loadDirectory(int? generation) async {
+    final round = ++_directoryGeneration;
+    final sort = state.sort;
+    final category = state.category;
     try {
-      final r = await _repository.listCommunities(pageSize: _pageSize);
-      if (_stale(generation)) return;
+      final r = await _repository.listCommunities(
+        pageSize: _pageSize,
+        sort: sort == CommunitiesSort.top ? null : sort.wire,
+        category: category == CommunityTopic.forYou ? null : category.wire,
+      );
+      if (_directoryStale(round, generation)) return;
+      _directoryToken = r.nextPageToken;
       emit(
         state.copyWith(
           directoryStatus: CommunitiesLoad.ready,
           directory: r.communities,
           directoryHasMore: r.hasMore,
+          directoryLoadingMore: false,
         ),
       );
     } on AppException catch (error) {
-      if (_stale(generation)) return;
+      if (_directoryStale(round, generation)) return;
+      _directoryToken = '';
       emit(
         state.copyWith(
           directoryStatus: CommunitiesLoad.error,
           directory: const [],
           directoryError: error,
+          directoryHasMore: false,
+          directoryLoadingMore: false,
         ),
       );
+    }
+  }
+
+  bool _directoryStale(int round, int? generation) =>
+      isClosed ||
+      round != _directoryGeneration ||
+      (generation != null && generation != _generation);
+
+  /// Switches the directory's order: the skeleton, then its first page.
+  Future<void> setSort(CommunitiesSort sort) {
+    if (sort == state.sort) return Future.value();
+    return _switchDirectory(state.copyWith(sort: sort));
+  }
+
+  /// Switches the directory's category filter (a server query per
+  /// category): the skeleton, then its first page.
+  Future<void> setCategory(CommunityTopic category) {
+    if (category == state.category) return Future.value();
+    return _switchDirectory(state.copyWith(category: category));
+  }
+
+  Future<void> _switchDirectory(CommunitiesState next) {
+    _directoryToken = '';
+    emit(
+      next.copyWith(
+        directoryStatus: CommunitiesLoad.loading,
+        directory: const [],
+        directoryHasMore: false,
+        directoryLoadingMore: false,
+        clearDirectoryError: true,
+      ),
+    );
+    return _loadDirectory(null);
+  }
+
+  /// The directory's next page ("Show more"), appended without repeats (a
+  /// member count may move a community between pages). Returns the failure
+  /// for the screen's snackbar (the list and its token stay), or null.
+  Future<AppException?> loadMoreDirectory() async {
+    final token = _directoryToken;
+    if (token.isEmpty ||
+        state.directoryLoadingMore ||
+        state.directoryStatus != CommunitiesLoad.ready) {
+      return null;
+    }
+    final round = _directoryGeneration;
+    final sort = state.sort;
+    final category = state.category;
+    emit(state.copyWith(directoryLoadingMore: true));
+    try {
+      final r = await _repository.listCommunities(
+        pageSize: _pageSize,
+        pageToken: token,
+        sort: sort == CommunitiesSort.top ? null : sort.wire,
+        category: category == CommunityTopic.forYou ? null : category.wire,
+      );
+      if (isClosed || round != _directoryGeneration) return null;
+      _directoryToken = r.nextPageToken;
+      final known = {for (final c in state.directory) c.communityId};
+      emit(
+        state.copyWith(
+          directory: [
+            ...state.directory,
+            for (final c in r.communities)
+              if (known.add(c.communityId)) c,
+          ],
+          directoryHasMore: r.hasMore,
+          directoryLoadingMore: false,
+        ),
+      );
+      return null;
+    } on AppException catch (error) {
+      if (isClosed || round != _directoryGeneration) return null;
+      emit(state.copyWith(directoryLoadingMore: false));
+      return error;
     }
   }
 

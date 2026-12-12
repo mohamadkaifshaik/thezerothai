@@ -72,6 +72,47 @@ final $typed_data.Uint8List communityVisibilityDescriptor = $convert.base64Decod
     'ChNDb21tdW5pdHlWaXNpYmlsaXR5EiQKIENPTU1VTklUWV9WSVNJQklMSVRZX1VOU1BFQ0lGSU'
     'VEEAASHwobQ09NTVVOSVRZX1ZJU0lCSUxJVFlfUFVCTElDEAE=');
 
+@$core.Deprecated('Use communityCategoryDescriptor instead')
+const CommunityCategory$json = {
+  '1': 'CommunityCategory',
+  '2': [
+    {'1': 'COMMUNITY_CATEGORY_UNSPECIFIED', '2': 0},
+    {'1': 'COMMUNITY_CATEGORY_SPORTS', '2': 1},
+    {'1': 'COMMUNITY_CATEGORY_TECH', '2': 2},
+    {'1': 'COMMUNITY_CATEGORY_FOOD', '2': 3},
+    {'1': 'COMMUNITY_CATEGORY_ART', '2': 4},
+    {'1': 'COMMUNITY_CATEGORY_MUSIC', '2': 5},
+    {'1': 'COMMUNITY_CATEGORY_GAMING', '2': 6},
+    {'1': 'COMMUNITY_CATEGORY_LEARNING', '2': 7},
+    {'1': 'COMMUNITY_CATEGORY_OTHER', '2': 8},
+  ],
+};
+
+/// Descriptor for `CommunityCategory`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List communityCategoryDescriptor = $convert.base64Decode(
+    'ChFDb21tdW5pdHlDYXRlZ29yeRIiCh5DT01NVU5JVFlfQ0FURUdPUllfVU5TUEVDSUZJRUQQAB'
+    'IdChlDT01NVU5JVFlfQ0FURUdPUllfU1BPUlRTEAESGwoXQ09NTVVOSVRZX0NBVEVHT1JZX1RF'
+    'Q0gQAhIbChdDT01NVU5JVFlfQ0FURUdPUllfRk9PRBADEhoKFkNPTU1VTklUWV9DQVRFR09SWV'
+    '9BUlQQBBIcChhDT01NVU5JVFlfQ0FURUdPUllfTVVTSUMQBRIdChlDT01NVU5JVFlfQ0FURUdP'
+    'UllfR0FNSU5HEAYSHwobQ09NTVVOSVRZX0NBVEVHT1JZX0xFQVJOSU5HEAcSHAoYQ09NTVVOSV'
+    'RZX0NBVEVHT1JZX09USEVSEAg=');
+
+@$core.Deprecated('Use communityDirectorySortDescriptor instead')
+const CommunityDirectorySort$json = {
+  '1': 'CommunityDirectorySort',
+  '2': [
+    {'1': 'COMMUNITY_DIRECTORY_SORT_UNSPECIFIED', '2': 0},
+    {'1': 'COMMUNITY_DIRECTORY_SORT_TOP', '2': 1},
+    {'1': 'COMMUNITY_DIRECTORY_SORT_NEW', '2': 2},
+  ],
+};
+
+/// Descriptor for `CommunityDirectorySort`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List communityDirectorySortDescriptor = $convert.base64Decode(
+    'ChZDb21tdW5pdHlEaXJlY3RvcnlTb3J0EigKJENPTU1VTklUWV9ESVJFQ1RPUllfU09SVF9VTl'
+    'NQRUNJRklFRBAAEiAKHENPTU1VTklUWV9ESVJFQ1RPUllfU09SVF9UT1AQARIgChxDT01NVU5J'
+    'VFlfRElSRUNUT1JZX1NPUlRfTkVXEAI=');
+
 @$core.Deprecated('Use communityMemberFilterDescriptor instead')
 const CommunityMemberFilter$json = {
   '1': 'CommunityMemberFilter',
@@ -211,6 +252,14 @@ const Community$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createdAt'
     },
+    {
+      '1': 'category',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityCategory',
+      '10': 'category'
+    },
   ],
 };
 
@@ -223,7 +272,8 @@ final $typed_data.Uint8List communityDescriptor = $convert.base64Decode(
     'LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbXVuaXR5VmlzaWJpbGl0eVIKdmlzaWJpbGl0eR'
     'JGCgt2aWV3ZXJfcm9sZRgHIAEoDjIlLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbXVuaXR5'
     'Um9sZVIKdmlld2VyUm9sZRI5CgpjcmVhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLl'
-    'RpbWVzdGFtcFIJY3JlYXRlZEF0');
+    'RpbWVzdGFtcFIJY3JlYXRlZEF0EkUKCGNhdGVnb3J5GAkgASgOMikuZHplcm90aC5jb21tdW5p'
+    'dGllcy52MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnk=');
 
 @$core.Deprecated('Use communityMemberDescriptor instead')
 const CommunityMember$json = {
@@ -322,6 +372,14 @@ const CreateCommunityRequest$json = {
       '6': '.dzeroth.communities.v1.CommunityRule',
       '10': 'rules'
     },
+    {
+      '1': 'category',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityCategory',
+      '10': 'category'
+    },
   ],
 };
 
@@ -330,7 +388,8 @@ final $typed_data.Uint8List createCommunityRequestDescriptor = $convert.base64De
     'ChZDcmVhdGVDb21tdW5pdHlSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaWRlbX'
     'BvdGVuY3lLZXkSEgoEbmFtZRgCIAEoCVIEbmFtZRIgCgtkZXNjcmlwdGlvbhgDIAEoCVILZGVz'
     'Y3JpcHRpb24SOwoFcnVsZXMYBCADKAsyJS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bm'
-    'l0eVJ1bGVSBXJ1bGVz');
+    'l0eVJ1bGVSBXJ1bGVzEkUKCGNhdGVnb3J5GAUgASgOMikuZHplcm90aC5jb21tdW5pdGllcy52'
+    'MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnk=');
 
 @$core.Deprecated('Use createCommunityResponseDescriptor instead')
 const CreateCommunityResponse$json = {
@@ -385,10 +444,21 @@ const UpdateCommunityRequest$json = {
       '6': '.dzeroth.communities.v1.CommunityRuleList',
       '10': 'rules'
     },
+    {
+      '1': 'category',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityCategory',
+      '9': 2,
+      '10': 'category',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_name'},
     {'1': '_description'},
+    {'1': '_category'},
   ],
 };
 
@@ -398,7 +468,9 @@ final $typed_data.Uint8List updateCommunityRequestDescriptor = $convert.base64De
     'BvdGVuY3lLZXkSIQoMY29tbXVuaXR5X2lkGAIgASgJUgtjb21tdW5pdHlJZBIXCgRuYW1lGAMg'
     'ASgJSABSBG5hbWWIAQESJQoLZGVzY3JpcHRpb24YBCABKAlIAVILZGVzY3JpcHRpb26IAQESPw'
     'oFcnVsZXMYBSABKAsyKS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bml0eVJ1bGVMaXN0'
-    'UgVydWxlc0IHCgVfbmFtZUIOCgxfZGVzY3JpcHRpb24=');
+    'UgVydWxlcxJKCghjYXRlZ29yeRgGIAEoDjIpLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbX'
+    'VuaXR5Q2F0ZWdvcnlIAlIIY2F0ZWdvcnmIAQFCBwoFX25hbWVCDgoMX2Rlc2NyaXB0aW9uQgsK'
+    'CV9jYXRlZ29yeQ==');
 
 @$core.Deprecated('Use updateCommunityResponseDescriptor instead')
 const UpdateCommunityResponse$json = {
@@ -495,14 +567,32 @@ const ListCommunitiesRequest$json = {
   '2': [
     {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
     {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+    {
+      '1': 'sort',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityDirectorySort',
+      '10': 'sort'
+    },
+    {
+      '1': 'category',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityCategory',
+      '10': 'category'
+    },
   ],
 };
 
 /// Descriptor for `ListCommunitiesRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List listCommunitiesRequestDescriptor =
-    $convert.base64Decode(
-        'ChZMaXN0Q29tbXVuaXRpZXNSZXF1ZXN0EhsKCXBhZ2Vfc2l6ZRgBIAEoBVIIcGFnZVNpemUSHQ'
-        'oKcGFnZV90b2tlbhgCIAEoCVIJcGFnZVRva2Vu');
+final $typed_data.Uint8List listCommunitiesRequestDescriptor = $convert.base64Decode(
+    'ChZMaXN0Q29tbXVuaXRpZXNSZXF1ZXN0EhsKCXBhZ2Vfc2l6ZRgBIAEoBVIIcGFnZVNpemUSHQ'
+    'oKcGFnZV90b2tlbhgCIAEoCVIJcGFnZVRva2VuEkIKBHNvcnQYAyABKA4yLi5kemVyb3RoLmNv'
+    'bW11bml0aWVzLnYxLkNvbW11bml0eURpcmVjdG9yeVNvcnRSBHNvcnQSRQoIY2F0ZWdvcnkYBC'
+    'ABKA4yKS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bml0eUNhdGVnb3J5UghjYXRlZ29y'
+    'eQ==');
 
 @$core.Deprecated('Use listCommunitiesResponseDescriptor instead')
 const ListCommunitiesResponse$json = {

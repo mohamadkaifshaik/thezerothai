@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,29 +30,41 @@ const (
 	cursorBindingLabel = "community_members"
 )
 
-// sharedDirectory is the Stage 0 Directory: one Firestore query behind one instance entry for DirectoryTTL. Concurrent cold callers
-// share one refill (singleflight), so a burst on a cold instance costs one refill, not one per request. The refill runs detached from
-// the first caller's cancellation (a follower must not inherit a canceled context) but keeps its values.
+// sharedDirectory is the Stage 0 Directory: one Firestore query per sort behind one instance entry for DirectoryTTL. Concurrent
+// cold callers of a sort share one refill (singleflight), so a burst on a cold instance costs one refill, not one per request. The
+// refill runs detached from the first caller's cancellation (a follower must not inherit a canceled context) but keeps its values.
 type sharedDirectory struct {
 	repo Repo
 	now  func() time.Time
 
-	mu   sync.Mutex
-	list []Community
+	mu      sync.Mutex
+	entries map[directoryKey]directoryEntry
+	sf      singleflight.Group
+}
+
+// directoryKey names one shared first page: a sort in a category ("" : all).
+type directoryKey struct {
+	sort     DirectorySort
+	category Category
+}
+
+func (k directoryKey) String() string { return k.sort.String() + "|" + string(k.category) }
+
+type directoryEntry struct {
+	page DirectorySlice
 	at   time.Time
-	ok   bool
-	sf   singleflight.Group
 }
 
 var _ Directory = (*sharedDirectory)(nil)
 
-func (d *sharedDirectory) warm() ([]Community, bool) {
+func (d *sharedDirectory) warm(key directoryKey) (DirectorySlice, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if !d.ok || d.now().Sub(d.at) >= DirectoryTTL {
-		return nil, false
+	e, ok := d.entries[key]
+	if !ok || d.now().Sub(e.at) >= DirectoryTTL {
+		return DirectorySlice{}, false
 	}
-	return cloneAll(d.list), true
+	return cloneSlice(e.page), true
 }
 
 func cloneAll(in []Community) []Community {
@@ -61,34 +75,66 @@ func cloneAll(in []Community) []Community {
 	return out
 }
 
-// Top implements Directory. Staleness bound: DirectoryTTL.
-func (d *sharedDirectory) Top(ctx context.Context) ([]Community, bool, error) {
-	if l, ok := d.warm(); ok {
-		return l, true, nil
+func cloneSlice(in DirectorySlice) DirectorySlice {
+	out := DirectorySlice{Active: cloneAll(in.Active)}
+	if in.Next != nil {
+		n := *in.Next
+		out.Next = &n
 	}
-	v, err, _ := d.sf.Do("top", func() (any, error) {
+	return out
+}
+
+// directoryQuery runs one directory query of DirectoryMax rows for key, after the anchor (nil: the first page).
+func directoryQuery(ctx context.Context, repo Repo, key directoryKey, after *DirectoryAnchor) ([]Community, error) {
+	if key.sort == SortNew {
+		return repo.ListNewest(ctx, key.category, DirectoryMax, after)
+	}
+	return repo.ListByMemberCount(ctx, key.category, DirectoryMax, after)
+}
+
+// sliceOf keeps the ACTIVE rows (a SUSPENDED or ARCHIVED community is not listed; a short page is fine) and anchors the next
+// page on the last row queried when the query returned a full page.
+func sliceOf(rows []Community) DirectorySlice {
+	out := DirectorySlice{Active: make([]Community, 0, len(rows))}
+	for _, c := range rows {
+		if c.Status == StatusActive {
+			out.Active = append(out.Active, c)
+		}
+	}
+	if len(rows) >= DirectoryMax {
+		last := rows[len(rows)-1]
+		out.Next = &DirectoryAnchor{MemberCount: last.MemberCount, CreatedAt: last.CreatedAt, CommunityID: last.ID}
+	}
+	return out
+}
+
+// First implements Directory. Staleness bound: DirectoryTTL.
+func (d *sharedDirectory) First(ctx context.Context, sort DirectorySort, category Category) (DirectorySlice, bool, error) {
+	key := directoryKey{sort: sort, category: category}
+	if p, ok := d.warm(key); ok {
+		return p, true, nil
+	}
+	v, err, _ := d.sf.Do(key.String(), func() (any, error) {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		rows, err := d.repo.ListByMemberCount(rctx, DirectoryMax)
+		rows, err := directoryQuery(rctx, d.repo, key, nil)
 		if err != nil {
 			return nil, err
 		}
-		active := make([]Community, 0, len(rows))
-		for _, c := range rows {
-			if c.Status == StatusActive { // a SUSPENDED or ARCHIVED community is not listed (a short list is fine)
-				active = append(active, c)
-			}
-		}
+		page := sliceOf(rows)
 		d.mu.Lock()
-		d.list, d.at, d.ok = active, d.now(), true
+		if d.entries == nil {
+			d.entries = map[directoryKey]directoryEntry{}
+		}
+		d.entries[key] = directoryEntry{page: page, at: d.now()}
 		d.mu.Unlock()
-		return active, nil
+		return page, nil
 	})
 	if err != nil {
-		return nil, false, err
+		return DirectorySlice{}, false, err
 	}
-	list, _ := v.([]Community)
-	return cloneAll(list), false, nil
+	page, _ := v.(DirectorySlice)
+	return cloneSlice(page), false, nil
 }
 
 // membershipsCached is the caller's communityMemberships for the directory's viewer_role only, cached 60 s per uid (staleness bound:
@@ -106,27 +152,92 @@ func (s *service) membershipsCached(ctx context.Context, uid string) (Membership
 	return m, nil
 }
 
-// ListCommunities implements Service. Not paged at Stage 0: a non-empty page_token is VALIDATION "page_token" before
-// any lookup. The list is the shared Directory entry (ACTIVE only, no block filtering: D7); viewer_role comes from the community doc
-// (OWNER, MODERATOR) and the caller's memberships (MEMBER, BANNED), cached 60 s.
-func (s *service) ListCommunities(ctx context.Context, uid, pageToken string) ([]View, error) {
-	begin(ctx, "directory")
-	if pageToken != "" {
-		return nil, mapErr(ctx, "directory", uid, "", apierr.Validation("page_token", "page_token must be empty: this list is not paged"))
+const directoryTokenVersion = "v1"
+
+func directoryBinding(uid string, key directoryKey) string {
+	b := "communities|directory|" + uid + "|" + key.sort.String()
+	if key.category != "" { // a page of every category keeps the binding it had before categories
+		b += "|" + string(key.category)
 	}
-	ranked, warm, err := s.listing.Top(ctx)
+	return b
+}
+
+func directoryTokenDoc(a DirectoryAnchor) string {
+	return directoryTokenVersion + ":" + strconv.FormatInt(a.MemberCount, 10) + ":" + strconv.FormatInt(a.CreatedAt.UnixNano(), 10) + ":" + a.CommunityID
+}
+
+// decodeDirectoryAnchor opens a directory page token sealed to binding: nil for "" (the first page), VALIDATION "page_token"
+// for a tampered, expired, foreign or other-sort token.
+func decodeDirectoryAnchor(key []byte, binding, token string, now time.Time) (*DirectoryAnchor, error) {
+	if token == "" {
+		return nil, nil
+	}
+	cur, err := cursor.DecodeAt(key, binding, token, now)
+	if err != nil || cursor.IsFirstPage(cur) {
+		return nil, errPageToken()
+	}
+	parts := strings.Split(cur.DocID, ":")
+	if len(parts) != 4 || parts[0] != directoryTokenVersion || !ids.ValidPostID(parts[3]) {
+		return nil, errPageToken()
+	}
+	n, err := strconv.ParseInt(parts[1], 10, 64)
+	if err != nil || n < 0 {
+		return nil, errPageToken()
+	}
+	at, err := strconv.ParseInt(parts[2], 10, 64)
 	if err != nil {
-		return nil, mapErr(ctx, "directory", uid, "", err)
+		return nil, errPageToken()
 	}
-	logger.SetRequestField(ctx, fieldCacheHit, warm)
+	return &DirectoryAnchor{MemberCount: n, CreatedAt: time.Unix(0, at).UTC(), CommunityID: parts[3]}, nil
+}
+
+// ListCommunities implements Service. Order, cheapest first: the category, the sealed page token (a tampered, expired, foreign,
+// other-sort or other-category token stops here, before any lookup), the page (the first from the shared Directory entry, a later one from one Repo query of
+// DirectoryMax), then the caller's memberships (cached 60 s) for viewer_role. ACTIVE rows only, no block filtering (D7); the role
+// comes from the community doc (OWNER, MODERATOR) and the memberships (MEMBER, BANNED). The token is issued whenever the query
+// returned a full page, anchored on the last row queried (so a page may be short while the token is set).
+func (s *service) ListCommunities(ctx context.Context, uid string, in DirectoryInput) (DirectoryPage, error) {
+	begin(ctx, "directory")
+	logger.SetRequestField(ctx, "sort", in.Sort.String())
+	if in.Category != "" && !in.Category.Valid() {
+		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", apierr.Validation("category", "category is not a known value"))
+	}
+	logger.SetRequestField(ctx, "category", string(in.Category))
+	key := directoryKey{sort: in.Sort, category: in.Category}
+	binding := directoryBinding(uid, key)
+	if in.PageToken != "" && len(s.d.CursorKey) == 0 {
+		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", errors.New("communities: page tokens are not wired (no CursorKey)"))
+	}
+	after, err := decodeDirectoryAnchor(s.d.CursorKey, binding, in.PageToken, s.now())
+	if err != nil {
+		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", err)
+	}
+	var page DirectorySlice
+	if after == nil {
+		var warm bool
+		page, warm, err = s.listing.First(ctx, in.Sort, in.Category)
+		logger.SetRequestField(ctx, fieldCacheHit, warm)
+	} else {
+		var rows []Community
+		rows, err = directoryQuery(ctx, s.d.Repo, key, after)
+		page = sliceOf(rows)
+	}
+	if err != nil {
+		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", err)
+	}
 	ms, err := s.membershipsCached(ctx, uid)
 	if err != nil {
-		return nil, mapErr(ctx, "directory", uid, "", err)
+		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", err)
 	}
 	joined, banned := setOf(ms.Joined), setOf(ms.Banned)
-	out := make([]View, 0, len(ranked))
-	for _, c := range ranked {
-		out = append(out, View{Community: c, Role: viewerRole(c, uid, joined, banned)})
+	out := DirectoryPage{Views: make([]View, 0, len(page.Active))}
+	for _, c := range page.Active {
+		out.Views = append(out.Views, View{Community: c, Role: viewerRole(c, uid, joined, banned)})
+	}
+	// Without a CursorKey (a test wiring) the list ends at the first page rather than issuing an unsealed token.
+	if page.Next != nil && len(s.d.CursorKey) > 0 {
+		now := s.now()
+		out.NextPageToken = cursor.EncodeAt(s.d.CursorKey, binding, cursor.Cursor{CreatedAt: now, DocID: directoryTokenDoc(*page.Next)}, now)
 	}
 	return out, nil
 }

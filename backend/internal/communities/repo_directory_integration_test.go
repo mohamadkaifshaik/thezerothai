@@ -26,7 +26,13 @@ func newListEnv(t *testing.T) *env {
 // seedDirCommunity writes one community document with an explicit memberCount and status.
 func (e *env) seedDirCommunity(t *testing.T, cid string, n int64, st Status) {
 	t.Helper()
-	e.seedCommunity(t, Community{ID: cid, Name: "Dir " + cid[len(cid)-3:], OwnerID: "owner", MemberCount: n, Status: st}, nil)
+	e.seedDirCommunityAt(t, cid, n, st, time.Time{})
+}
+
+// seedDirCommunityAt is seedDirCommunity with an explicit createdAt (zero: the seed's default).
+func (e *env) seedDirCommunityAt(t *testing.T, cid string, n int64, st Status, at time.Time) {
+	t.Helper()
+	e.seedCommunity(t, Community{ID: cid, Name: "Dir " + cid[len(cid)-3:], OwnerID: "owner", MemberCount: n, Status: st, CreatedAt: at}, nil)
 }
 
 // seedMemberAt writes a member doc with its state timestamp, i minutes before base.
@@ -54,7 +60,7 @@ func TestDirectory_OrderFilterAndWarmEntry(t *testing.T) {
 	e.seedDirCommunity(t, cids[4], 30, StatusActive)
 	e.seedMemberships(t, "member", Memberships{Joined: []string{cids[2]}, Banned: []string{cids[4]}})
 
-	got, err := e.svc.ListCommunities(context.Background(), "member", "")
+	got, err := listTop(e.svc, "member")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +81,7 @@ func TestDirectory_OrderFilterAndWarmEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, uid := range []string{"member", "stranger"} {
-		warm, err := e.svc.ListCommunities(context.Background(), uid, "")
+		warm, err := listTop(e.svc, uid)
 		if err != nil || len(warm) != 3 {
 			t.Fatalf("warm directory for %s = %d rows, %v, want the cached 3", uid, len(warm), err)
 		}
@@ -90,7 +96,7 @@ func TestDirectory_RowsStopAtTheDirectoryMax(t *testing.T) {
 				e.seedDirCommunity(t, fmt.Sprintf("%019d", 900+i), int64(1000-i), StatusActive)
 			}
 			rows := min(n+5, DirectoryMax)
-			got, err := e.svc.ListCommunities(context.Background(), "member", "")
+			got, err := listTop(e.svc, "member")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,14 +111,14 @@ func TestDirectory_SuspendedAfterTheTTLDisappears(t *testing.T) {
 	e := newListEnv(t)
 	cid := "0000000000000000811"
 	e.seedDirCommunity(t, cid, 5, StatusActive)
-	if got, _ := e.svc.ListCommunities(context.Background(), "member", ""); len(got) != 1 {
+	if got, _ := listTop(e.svc, "member"); len(got) != 1 {
 		t.Fatalf("rows = %d", len(got))
 	}
 	if _, err := e.repo.ref(cid).Update(context.Background(), []firestore.Update{{Path: "status", Value: string(StatusSuspended)}}); err != nil {
 		t.Fatal(err)
 	}
 	e.svc.now = func() time.Time { return time.Now().Add(DirectoryTTL + time.Second) }
-	if got, _ := e.svc.ListCommunities(context.Background(), "member", ""); len(got) != 0 {
+	if got, _ := listTop(e.svc, "member"); len(got) != 0 {
 		t.Errorf("rows = %d after the entry expired, want the suspended community gone", len(got))
 	}
 }
@@ -245,5 +251,139 @@ func TestMembers_BlocksAndTamperedToken(t *testing.T) {
 			_, err := e.svc.ListCommunityMembers(context.Background(), "viewer", MembersInput{CommunityID: cid, PageSize: 3, PageToken: tok})
 			wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "page_token"})
 		})
+	}
+}
+
+// pageAll walks every directory page of sort for uid and returns the ids in order.
+func pageAll(t *testing.T, e *env, uid string, sort DirectorySort) []string {
+	t.Helper()
+	var ids []string
+	tok := ""
+	for range 10 {
+		p, err := e.svc.ListCommunities(context.Background(), uid, DirectoryInput{Sort: sort, PageToken: tok})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, v := range p.Views {
+			ids = append(ids, v.Community.ID)
+		}
+		if tok = p.NextPageToken; tok == "" {
+			return ids
+		}
+	}
+	t.Fatal("paging did not end")
+	return nil
+}
+
+func TestDirectory_PagesTopAndNewOnTheEmulator(t *testing.T) {
+	e := newListEnv(t)
+	n := DirectoryMax + 7
+	base := time.Now().Add(-48 * time.Hour).Truncate(time.Millisecond).UTC()
+	for i := range n {
+		st := StatusActive
+		if i == 3 || i == DirectoryMax+2 {
+			st = StatusArchived
+		}
+		// ids ascend with i (newer), member counts descend with i, with a tie at the page boundary
+		count := int64(1000 - i)
+		if i == DirectoryMax {
+			count = int64(1000 - (DirectoryMax - 1))
+		}
+		// createdAt ascends with i, with a tie at the page boundary too (the id breaks it)
+		at := base.Add(time.Duration(i) * time.Minute)
+		if i == n-DirectoryMax {
+			at = base.Add(time.Duration(i-1) * time.Minute)
+		}
+		e.seedDirCommunityAt(t, fmt.Sprintf("%019d", 2000+i), count, st, at)
+	}
+	top := pageAll(t, e, "member", SortTop)
+	newest := pageAll(t, e, "member", SortNew)
+	if len(top) != n-2 || len(newest) != n-2 {
+		t.Fatalf("rows: top %d, new %d, want %d each (2 ARCHIVED absent)", len(top), len(newest), n-2)
+	}
+	seen := map[string]bool{}
+	for i, id := range top {
+		if seen[id] {
+			t.Fatalf("top repeats %s", id)
+		}
+		seen[id] = true
+		if i > 0 {
+			a, _ := e.repo.Get(context.Background(), top[i-1])
+			b, _ := e.repo.Get(context.Background(), id)
+			if a.MemberCount < b.MemberCount || (a.MemberCount == b.MemberCount && a.ID < b.ID) {
+				t.Errorf("top row %d (%s, %d) is out of order after %s (%d)", i, id, b.MemberCount, a.ID, a.MemberCount)
+			}
+		}
+	}
+	for i := 1; i < len(newest); i++ {
+		if newest[i-1] <= newest[i] {
+			t.Fatalf("new row %d: %s after %s, want id descending", i, newest[i], newest[i-1])
+		}
+	}
+	if newest[0] != fmt.Sprintf("%019d", 2000+n-1) {
+		t.Errorf("newest first = %s", newest[0])
+	}
+}
+
+func TestCategories_StoredUpdatedAndFilteredOnTheEmulator(t *testing.T) {
+	e := newListEnv(t)
+	ctx := context.Background()
+	tech, err := e.svc.CreateCommunity(ctx, "owner", CreateInput{Key: key(1), Name: "Gophers", Category: CategoryTech})
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := e.svc.CreateCommunity(ctx, "owner", CreateInput{Key: key(2), Name: "Plain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := e.repo.ref(plain.Community.ID).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := raw.Data()[categoryField]; ok {
+		t.Error("a community created without a pick stores a category field")
+	}
+	if got, _ := e.repo.Get(ctx, tech.Community.ID); got.Category != CategoryTech {
+		t.Errorf("stored category = %q", got.Category)
+	}
+	n := DirectoryMax + 3
+	for i := range n {
+		e.seedDirCommunity(t, fmt.Sprintf("%019d", 3000+i), int64(500-i), StatusActive)
+		if _, err := e.repo.ref(fmt.Sprintf("%019d", 3000+i)).Update(ctx, []firestore.Update{{Path: categoryField, Value: string(CategoryFood)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, sort := range []DirectorySort{SortTop, SortNew} {
+		var ids []string
+		tok := ""
+		for range 5 {
+			p, err := e.svc.ListCommunities(ctx, "member", DirectoryInput{Sort: sort, Category: CategoryFood, PageToken: tok})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, v := range p.Views {
+				if v.Community.Category != CategoryFood {
+					t.Fatalf("%v: %s in %q", sort, v.Community.ID, v.Community.Category)
+				}
+				ids = append(ids, v.Community.ID)
+			}
+			if tok = p.NextPageToken; tok == "" {
+				break
+			}
+		}
+		if len(ids) != n {
+			t.Errorf("%v food rows = %d, want %d", sort, len(ids), n)
+		}
+		p, err := e.svc.ListCommunities(ctx, "member", DirectoryInput{Sort: sort, Category: CategoryTech})
+		if err != nil || len(p.Views) != 1 || p.Views[0].Community.ID != tech.Community.ID {
+			t.Errorf("%v tech = %d rows, %v", sort, len(p.Views), err)
+		}
+	}
+	moved, err := e.svc.UpdateCommunity(ctx, "owner", UpdateInput{Key: key(3), CommunityID: plain.Community.ID, Category: catPtr(CategoryTech)})
+	if err != nil || moved.Community.Category != CategoryTech {
+		t.Fatalf("update = %q, %v", moved.Community.Category, err)
+	}
+	if got, _ := e.repo.Get(ctx, plain.Community.ID); got.Category != CategoryTech || got.ModlogSeq != 1 {
+		t.Errorf("after update: category %q, modlogSeq %d (want an EDIT entry)", got.Category, got.ModlogSeq)
 	}
 }

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/feature_flags/feature_flags.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -10,8 +13,13 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/buttons/app_icon_button.dart';
+import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/user/user_list_skeleton.dart';
+import '../../search/data/search_repository.dart';
+import '../../search/domain/search_feature_flags.dart';
+import '../../search/domain/search_query.dart';
+import '../../search/presentation/bloc/search_communities_cubit.dart';
 import '../data/communities_repository.dart';
 import '../domain/community_role.dart';
 import '../domain/community_search.dart';
@@ -40,14 +48,25 @@ const kNoCommunitiesMatch = 'No Communities match.';
 /// a next page): it never claims that nothing exists (F37 v1).
 const kNoLoadedCommunitiesMatch = 'No matches among the Communities shown.';
 
+/// The heading over the server's name matches that the loaded rows do not
+/// already show.
+const kMoreCommunitiesTitle = 'More Communities';
+
+/// The directory's "next page" pill.
+const kShowMoreCommunities = 'Show more';
+
+/// How long the search field waits after the last keystroke before it asks
+/// the server.
+const kCommunitySearchDebounce = Duration(milliseconds: 300);
+
 /// The polite count line over a filtered list (F37, review item 8).
 String communitiesMatchLine(int n, String query) => n == 1
     ? '1 Community matches "${query.trim()}"'
     : '$n Communities match "${query.trim()}"';
 
-/// `/communities`: "My communities" and "Explore" (the directory, top 50)
-/// with Join pills, a "Search communities" filter and a Create entry for
-/// creators (R10).
+/// `/communities`: "My communities" and "Explore" (the directory, Top or
+/// New, 50 a page with "Show more") with Join pills, a "Search communities"
+/// field and a Create entry for creators (R10).
 ///
 /// - 1 `ListMyCommunities` + 1 `ListCommunities` per open ([CommunitiesCubit]);
 ///   each list loads, fails and retries on its own. Both load on open,
@@ -57,6 +76,10 @@ String communitiesMatchLine(int n, String query) => n == 1
 /// - The filter (F37 v1) narrows both loaded lists by name and description,
 ///   with no call. Over a list that may be cut short (50 rows, or a next
 ///   page) it never says that nothing exists.
+/// - Once the query is 2 or more characters (and `search_lists` is on), the
+///   server's name-prefix search (SearchCommunities, 300 ms after the last
+///   keystroke) adds the matches the loaded rows do not show under
+///   "More Communities", so a community outside the loaded pages can be found.
 /// - Create ("Create a community") only when the
 ///   server's `can_create` is true; it fails closed while loading or after an
 ///   error.
@@ -84,7 +107,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   final _searchFocus = FocusNode();
   String _shownQuery = '';
   bool _searchOpen = false;
-  CommunityTopic _topic = CommunityTopic.forYou;
+
+  /// The server search for the current query (null: none asked).
+  SearchCommunitiesCubit? _remote;
+  StreamSubscription<SearchCommunitiesState>? _remoteSub;
+  Timer? _remoteDebounce;
 
   _Tab _tab = _Tab.mine;
 
@@ -97,6 +124,60 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   void _onQuery() {
     if (_query.text == _shownQuery || !mounted) return;
     setState(() => _shownQuery = _query.text);
+    _remoteDebounce?.cancel();
+    if (_remoteQueryOf(_query.text) == null) {
+      _syncRemote();
+    } else {
+      _remoteDebounce = Timer(kCommunitySearchDebounce, _syncRemote);
+    }
+  }
+
+  /// The SearchCommunities query for [text]: its directory form, 2 or more
+  /// characters; null when the server is not asked.
+  static String? _remoteQueryOf(String text) {
+    final q = SearchQuery.parse(text).directoryQuery;
+    return q == null || q.runes.length < 2 ? null : q;
+  }
+
+  /// Whether this caller may ask the server (`search_lists` and a
+  /// [SearchRepository] in scope); false in a host without them.
+  bool _remoteAvailable() {
+    try {
+      context.read<SearchRepository>();
+      return featureEnabledSnapshot(context, kFeatureSearchLists);
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
+  void _syncRemote() {
+    if (!mounted) return;
+    final q = _remoteQueryOf(_query.text);
+    if (q != null && q == _remote?.query) return;
+    _closeRemote();
+    if (q == null || !_remoteAvailable()) {
+      setState(() {});
+      return;
+    }
+    final repository = context.read<CommunitiesRepository>();
+    final remote = SearchCommunitiesCubit(
+      repository: context.read<SearchRepository>(),
+      query: q,
+      communityChanges: communityChangesOf(repository),
+    );
+    _remote = remote;
+    _remoteSub = remote.stream.listen((_) {
+      if (mounted) setState(() {});
+    });
+    setState(() {});
+    unawaited(remote.load());
+  }
+
+  void _closeRemote() {
+    unawaited(_remoteSub?.cancel());
+    unawaited(_remote?.close());
+    _remoteSub = null;
+    _remote = null;
   }
 
   @override
@@ -105,6 +186,8 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
       ..removeListener(_onQuery)
       ..dispose();
     _searchFocus.dispose();
+    _remoteDebounce?.cancel();
+    _closeRemote();
     _cubit.close();
     super.dispose();
   }
@@ -230,10 +313,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
 
   Widget _phone(CommunitiesState state) {
     final mine = filterCommunities(state.mine, _shownQuery);
-    final directory = filterCommunities(
-      state.directory,
-      _shownQuery,
-    ).where(_topic.matches).toList();
+    final topic = state.category;
+    // The directory is already the server's page for this category; the
+    // server search rows are not, so they are narrowed here.
+    final directory = filterCommunities(state.directory, _shownQuery);
+    final more = _remoteExtra(directory, topic: topic);
     const horizontal = EdgeInsets.symmetric(horizontal: AppSpacing.md);
     return Column(
       children: [
@@ -291,22 +375,27 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                     child: Row(
                       spacing: AppSpacing.sm,
                       children: [
-                        for (final topic in CommunityTopic.values)
+                        _SortPills(sort: state.sort, onChanged: _setSort),
+                        const _PillDivider(),
+                        for (final t in CommunityTopic.values)
                           CommunityTopicPill(
-                            topic: topic,
-                            selected: _topic == topic,
-                            onTap: () => setState(() => _topic = topic),
+                            topic: t,
+                            selected: topic == t,
+                            onTap: () => _setCategory(t),
                           ),
                       ],
                     ),
                   ),
                 ),
                 if (state.directoryStatus == CommunitiesLoad.ready &&
-                    directory.isNotEmpty) ...[
-                  if (_shownQuery.trim().isNotEmpty)
+                    (directory.isNotEmpty || _remote != null)) ...[
+                  if (_shownQuery.trim().isNotEmpty && directory.isNotEmpty)
                     SliverToBoxAdapter(
                       child: _CountLine(
-                        communitiesMatchLine(directory.length, _shownQuery),
+                        communitiesMatchLine(
+                          directory.length + (more?.length ?? 0),
+                          _shownQuery,
+                        ),
                       ),
                     ),
                   SliverPadding(
@@ -318,9 +407,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                         return ExploreCommunityRow(
                           key: ValueKey('explore-${community.communityId}'),
                           community: community,
-                          topic: _topic == CommunityTopic.forYou
+                          topic: topic == CommunityTopic.forYou
                               ? CommunityTopic.of(community)
-                              : _topic,
+                              : topic,
                           joinState: _joinState(state, community),
                           onTap: () => _open(community),
                           onJoin: () => _join(community),
@@ -328,6 +417,29 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
                       },
                     ),
                   ),
+                  if (_shownQuery.trim().isEmpty)
+                    ..._showMore(state)
+                  else
+                    ..._remoteSlivers(
+                      state,
+                      more,
+                      localEmpty: directory.isEmpty,
+                      mayBeCut: communitiesMayBeCut(
+                        count: state.directory.length,
+                        hasMore: state.directoryHasMore,
+                      ),
+                      padding: horizontal,
+                      row: (community) => ExploreCommunityRow(
+                        key: ValueKey('more-${community.communityId}'),
+                        community: community,
+                        topic: topic == CommunityTopic.forYou
+                            ? CommunityTopic.of(community)
+                            : topic,
+                        joinState: _joinState(state, community),
+                        onTap: () => _open(community),
+                        onJoin: () => _join(community),
+                      ),
+                    ),
                 ] else
                   SliverToBoxAdapter(child: _phoneDirectoryStatus(state)),
                 const SliverToBoxAdapter(
@@ -405,13 +517,19 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         ),
         CommunitiesLoad.ready => _SectionNote(
           state.directory.isEmpty
-              ? 'No Communities to explore yet.'
+              ? _emptyDirectoryText(state)
               : _noMatchText(
                   count: state.directory.length,
                   hasMore: state.directoryHasMore,
                 ),
         ),
       };
+
+  /// The empty directory: none at all, or none in the chosen category.
+  String _emptyDirectoryText(CommunitiesState state) =>
+      state.category == CommunityTopic.forYou
+      ? 'No Communities to explore yet.'
+      : 'No ${state.category.label} Communities yet.';
 
   String _noMatchText({required int count, required bool hasMore}) =>
       communitiesMayBeCut(count: count, hasMore: hasMore)
@@ -552,9 +670,10 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
         return _SectionError(error: state.directoryError, onRetry: _cubit.load);
       case CommunitiesLoad.ready:
         if (state.directory.isEmpty) {
-          return const _SectionNote('No Communities to explore yet.');
+          return _SectionNote(_emptyDirectoryText(state));
         }
-        if (filterCommunities(state.directory, _query.text).isEmpty) {
+        if (filterCommunities(state.directory, _query.text).isEmpty &&
+            _remote == null) {
           return _noMatch(
             mayBeCut: communitiesMayBeCut(
               count: state.directory.length,
@@ -592,6 +711,153 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     );
   }
 
+  void _setSort(CommunitiesSort sort) => unawaited(_cubit.setSort(sort));
+
+  void _setCategory(CommunityTopic category) =>
+      unawaited(_cubit.setCategory(category));
+
+  Future<void> _loadMore() async {
+    final error = await _cubit.loadMoreDirectory();
+    if (error == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(communitiesErrorMessage(error))));
+  }
+
+  /// The directory's "Show more" pill while the server has a next page.
+  List<Widget> _showMore(CommunitiesState state) => [
+    if (state.directoryHasMore)
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.md),
+          child: Center(
+            child: AppPillButton(
+              key: const ValueKey('communities-show-more'),
+              label: kShowMoreCommunities,
+              variant: AppButtonVariant.outline,
+              busy: state.directoryLoadingMore,
+              busySemanticsLabel: 'Loading more Communities',
+              onPressed: _loadMore,
+            ),
+          ),
+        ),
+      ),
+  ];
+
+  /// The server's matches that [shown] does not hold (and that match
+  /// [topic] on phones); null while the server has not answered (or is not
+  /// asked).
+  List<pb.Community>? _remoteExtra(
+    List<pb.Community> shown, {
+    CommunityTopic topic = CommunityTopic.forYou,
+  }) {
+    final remote = _remote?.state;
+    if (remote == null || remote.status != SearchCommunitiesStatus.ready) {
+      return null;
+    }
+    final ids = {for (final c in shown) c.communityId};
+    return [
+      for (final c in remote.communities)
+        if (!ids.contains(c.communityId) && topic.matches(c)) c,
+    ];
+  }
+
+  /// The server search under the loaded matches: a one-row skeleton while
+  /// it asks, its error with Retry, then [more] under "More Communities"
+  /// with its own "Show more". With no loaded match ([localEmpty]) and none
+  /// from the server either, nothing matches at all.
+  List<Widget> _remoteSlivers(
+    CommunitiesState state,
+    List<pb.Community>? more, {
+    required bool localEmpty,
+    required bool mayBeCut,
+    required Widget Function(pb.Community community) row,
+    (_Tab, int)? other,
+    EdgeInsetsGeometry padding = EdgeInsets.zero,
+  }) {
+    final remote = _remote;
+    if (remote == null) {
+      // Not asked (one character, or search is off): the filter's own
+      // no-match.
+      return [
+        if (localEmpty)
+          SliverToBoxAdapter(
+            child: other == null
+                ? _SectionNote(
+                    mayBeCut ? kNoLoadedCommunitiesMatch : kNoCommunitiesMatch,
+                  )
+                : _noMatch(mayBeCut: mayBeCut, other: other),
+          ),
+      ];
+    }
+    final rs = remote.state;
+    switch (rs.status) {
+      case SearchCommunitiesStatus.loading:
+        return const [
+          SliverToBoxAdapter(
+            child: UserListSkeleton(
+              rows: 1,
+              semanticsLabel: 'Searching all Communities',
+            ),
+          ),
+        ];
+      case SearchCommunitiesStatus.error:
+        return [
+          SliverToBoxAdapter(
+            child: _SectionError(error: rs.error, onRetry: remote.load),
+          ),
+        ];
+      case SearchCommunitiesStatus.ready:
+        final rows = more ?? const <pb.Community>[];
+        if (rows.isEmpty) {
+          if (!localEmpty) return const [];
+          return [
+            SliverToBoxAdapter(
+              child: other == null
+                  ? const _SectionNote(kNoCommunitiesMatch)
+                  : _noMatch(mayBeCut: false, other: other),
+            ),
+          ];
+        }
+        return [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              child: CommunitiesPhoneHeading(kMoreCommunitiesTitle),
+            ),
+          ),
+          SliverPadding(
+            padding: padding,
+            sliver: SliverList.builder(
+              itemCount: rows.length,
+              itemBuilder: (context, i) => row(rows[i]),
+            ),
+          ),
+          if (rs.nextPageToken != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.md),
+                child: Center(
+                  child: AppPillButton(
+                    key: const ValueKey('communities-search-more'),
+                    label: kShowMoreCommunities,
+                    variant: AppButtonVariant.outline,
+                    busy: rs.loadingMore,
+                    busySemanticsLabel: 'Loading more Communities',
+                    onPressed: remote.loadMore,
+                  ),
+                ),
+              ),
+            ),
+        ];
+    }
+  }
+
   CommunityJoinState _joinState(
     CommunitiesState state,
     pb.Community community,
@@ -600,7 +866,11 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     if (state.banned.contains(id) || community.role == CommunityRole.banned) {
       return CommunityJoinState.banned;
     }
-    return state.joining.contains(id) || community.role.isMember
+    // A server search row keeps the role it was found with: "mine" says
+    // whether it was joined since.
+    return state.joining.contains(id) ||
+            community.role.isMember ||
+            state.mine.any((c) => c.communityId == id)
         ? CommunityJoinState.joined
         : CommunityJoinState.join;
   }
@@ -610,21 +880,112 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     CommunitiesState state, {
     required bool wide,
   }) {
+    final sortRow = SliverToBoxAdapter(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: Row(
+          spacing: AppSpacing.sm,
+          children: [
+            _SortPills(sort: state.sort, onChanged: _setSort),
+            const _PillDivider(),
+            for (final t in CommunityTopic.values)
+              CommunityTopicPill(
+                topic: t,
+                selected: state.category == t,
+                onTap: () => _setCategory(t),
+              ),
+          ],
+        ),
+      ),
+    );
     final status = _directoryStatus(context, state);
-    if (status != null) return [SliverToBoxAdapter(child: status)];
+    if (status != null) return [sortRow, SliverToBoxAdapter(child: status)];
     final rows = filterCommunities(state.directory, _query.text);
+    final more = _remoteExtra(rows, topic: state.category);
+    final searching = _query.text.trim().isNotEmpty;
     return [
-      if (_query.text.trim().isNotEmpty)
+      sortRow,
+      if (searching && rows.isNotEmpty)
         SliverToBoxAdapter(
-          child: _CountLine(communitiesMatchLine(rows.length, _query.text)),
+          child: _CountLine(
+            communitiesMatchLine(
+              rows.length + (more?.length ?? 0),
+              _query.text,
+            ),
+          ),
         ),
       SliverList.builder(
         itemCount: rows.length,
         itemBuilder: (context, i) =>
             _exploreRow(context, state, rows[i], wide: wide),
       ),
+      if (!searching)
+        ..._showMore(state)
+      else
+        ..._remoteSlivers(
+          state,
+          more,
+          localEmpty: rows.isEmpty,
+          mayBeCut: communitiesMayBeCut(
+            count: state.directory.length,
+            hasMore: state.directoryHasMore,
+          ),
+          other: (_Tab.mine, _otherCount(state, _Tab.mine)),
+          row: (community) =>
+              _exploreRow(context, state, community, wide: wide),
+        ),
     ];
   }
+}
+
+/// The directory's order as two choice pills ("Top", "New").
+class _SortPills extends StatelessWidget {
+  const _SortPills({required this.sort, required this.onChanged});
+
+  final CommunitiesSort sort;
+  final ValueChanged<CommunitiesSort> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    label: 'Sort Communities',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: AppSpacing.sm,
+      children: [
+        for (final s in CommunitiesSort.values)
+          CommunityChoicePill(
+            key: ValueKey('sort-${s.name}'),
+            label: s.label,
+            semanticLabel: s == CommunitiesSort.top
+                ? 'Top: most members first'
+                : 'New: newest first',
+            selected: s == sort,
+            onTap: () => onChanged(s),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The thin rule between the sort pills and the topic pills on phones.
+class _PillDivider extends StatelessWidget {
+  const _PillDivider();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    // Centred on the 34 dp pill, above its extra touch area.
+    padding: const EdgeInsets.only(bottom: 12),
+    child: SizedBox(
+      height: 20,
+      child: VerticalDivider(
+        width: 1,
+        thickness: 1,
+        color: Theme.of(context).colorScheme.outlineVariant,
+      ),
+    ),
+  );
 }
 
 /// A muted sentence under a section header (empty section).

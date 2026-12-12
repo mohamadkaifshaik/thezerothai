@@ -2,10 +2,23 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/communities/v1/communities.pb.dart' as pb;
+import '../../domain/community_search.dart';
 
 /// [loading] nothing to show yet (skeleton), [ready] rows or the empty state,
 /// [error] the call failed and there is nothing to show.
 enum CommunitiesLoad { loading, ready, error }
+
+/// The order of the directory ("Explore"): most members first, or newest
+/// first.
+enum CommunitiesSort {
+  top('Top', pb.CommunityDirectorySort.COMMUNITY_DIRECTORY_SORT_TOP),
+  newest('New', pb.CommunityDirectorySort.COMMUNITY_DIRECTORY_SORT_NEW);
+
+  const CommunitiesSort(this.label, this.wire);
+
+  final String label;
+  final pb.CommunityDirectorySort wire;
+}
 
 /// The `/communities` screen. My Communities and the directory load
 /// and fail independently: the directory RPC (ListCommunities) may be missing
@@ -24,6 +37,9 @@ class CommunitiesState {
     this.banned = const {},
     this.mineHasMore = false,
     this.directoryHasMore = false,
+    this.sort = CommunitiesSort.top,
+    this.category = CommunityTopic.forYou,
+    this.directoryLoadingMore = false,
   });
 
   final CommunitiesLoad mineStatus;
@@ -44,11 +60,19 @@ class CommunitiesState {
   /// A Join the server refused as banned: the row says so.
   final Set<String> banned;
 
-  /// The server said there is a next page of "mine" / the directory (never
-  /// at Stage 0). The page loads only the first, so a filter over it (F37)
-  /// cannot say nothing matches.
+  /// The server said there is a next page of "mine" / the directory. A
+  /// filter over a list with more to load (F37) cannot say nothing matches.
   final bool mineHasMore;
   final bool directoryHasMore;
+
+  /// The directory's order.
+  final CommunitiesSort sort;
+
+  /// The directory's category filter ([CommunityTopic.forYou]: all).
+  final CommunityTopic category;
+
+  /// The directory's next page is in flight ("Show more" is busy).
+  final bool directoryLoadingMore;
 
   CommunitiesState copyWith({
     CommunitiesLoad? mineStatus,
@@ -64,6 +88,9 @@ class CommunitiesState {
     Set<String>? banned,
     bool? mineHasMore,
     bool? directoryHasMore,
+    CommunitiesSort? sort,
+    CommunityTopic? category,
+    bool? directoryLoadingMore,
   }) => CommunitiesState(
     mineStatus: mineStatus ?? this.mineStatus,
     mine: mine ?? this.mine,
@@ -78,5 +105,8 @@ class CommunitiesState {
     banned: banned ?? this.banned,
     mineHasMore: mineHasMore ?? this.mineHasMore,
     directoryHasMore: directoryHasMore ?? this.directoryHasMore,
+    sort: sort ?? this.sort,
+    category: category ?? this.category,
+    directoryLoadingMore: directoryLoadingMore ?? this.directoryLoadingMore,
   );
 }

@@ -10,6 +10,10 @@ import (
 // listingState is the fakeRepo's directory and member-page data (guarded by fakeRepo.mu).
 type listingState struct {
 	rank       []Community            // ListByMemberCount answers these, in this order
+	newest     []Community            // ListNewest answers these, in this order
+	dirAfter   []*DirectoryAnchor     // the anchor of each ListByMemberCount call
+	newAfter   []*DirectoryAnchor     // the anchor of each ListNewest call
+	dirCats    []Category             // the category of each directory query
 	pages      map[string][]MemberRow // cid|filter -> rows, newest first
 	dirCalls   int
 	memberQs   []MembersQuery
@@ -26,18 +30,68 @@ func pageKey(cid string, banned bool) string {
 	return cid + "|joined"
 }
 
-func (r *fakeRepo) ListByMemberCount(ctx context.Context, limit int) ([]Community, error) {
+func (r *fakeRepo) ListByMemberCount(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.lst.dirCalls++
+	r.lst.dirAfter = append(r.lst.dirAfter, after)
+	r.lst.dirCats = append(r.lst.dirCats, category)
 	if r.lst.dirErr != nil {
 		return nil, r.lst.dirErr
 	}
-	out := append([]Community(nil), r.lst.rank...)
-	if len(out) > limit {
-		out = out[:limit]
+	rows := inCategory(r.lst.rank, category)
+	if after != nil {
+		rows = afterID(rows, after.CommunityID)
 	}
-	return out, nil
+	return firstN(rows, limit), nil
+}
+
+func (r *fakeRepo) ListNewest(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.lst.dirCalls++
+	r.lst.newAfter = append(r.lst.newAfter, after)
+	r.lst.dirCats = append(r.lst.dirCats, category)
+	if r.lst.dirErr != nil {
+		return nil, r.lst.dirErr
+	}
+	rows := inCategory(r.lst.newest, category)
+	if after != nil {
+		rows = afterID(rows, after.CommunityID)
+	}
+	return firstN(rows, limit), nil
+}
+
+// inCategory is the rows in category ("": all of them).
+func inCategory(rows []Community, category Category) []Community {
+	if category == "" {
+		return rows
+	}
+	var out []Community
+	for _, c := range rows {
+		if c.Category == category {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// afterID is the rows after the one with id (none when id is absent).
+func afterID(rows []Community, id string) []Community {
+	for i, c := range rows {
+		if c.ID == id {
+			return rows[i+1:]
+		}
+	}
+	return nil
+}
+
+func firstN(rows []Community, n int) []Community {
+	out := append([]Community(nil), rows...)
+	if len(out) > n {
+		out = out[:n]
+	}
+	return out
 }
 
 func (r *fakeRepo) ListMembers(ctx context.Context, q MembersQuery) ([]MemberRow, error) {
@@ -79,11 +133,11 @@ func (r *fakeRepo) MembersByUID(ctx context.Context, cid string, uids []string) 
 	return out, nil
 }
 
-func (s *fakeService) ListCommunities(_ context.Context, uid, token string) ([]View, error) {
+func (s *fakeService) ListCommunities(_ context.Context, uid string, in DirectoryInput) (DirectoryPage, error) {
 	s.dirCalls++
 	s.gotUser = uid
-	_ = token
-	return s.dirViews, s.err
+	s.dirIn = append(s.dirIn, in)
+	return DirectoryPage{Views: s.dirViews, NextPageToken: s.dirNext}, s.err
 }
 
 func (s *fakeService) SearchCommunityMembers(_ context.Context, uid string, in SearchInput) ([]MemberItem, error) {

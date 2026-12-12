@@ -17,8 +17,7 @@ class CommunitiesPage {
 
   final List<pb.Community> communities;
 
-  /// Always empty at Stage 0 (the directory is not paged); kept so a paged
-  /// server needs no client change.
+  /// The next directory page's token for the same sort; empty on the last.
   final String nextPageToken;
   bool get hasMore => nextPageToken.isNotEmpty;
 }
@@ -201,6 +200,7 @@ class CommunitiesRepository {
     required String name,
     String description = '',
     List<pb.CommunityRule> rules = const [],
+    pb.CommunityCategory? category,
   }) async {
     final r = await _call(
       () => _apiClient.communities.createCommunity(
@@ -209,6 +209,7 @@ class CommunitiesRepository {
           name: name,
           description: description,
           rules: rules,
+          category: category,
         ),
       ),
     );
@@ -228,6 +229,7 @@ class CommunitiesRepository {
     String? name,
     String? description,
     List<pb.CommunityRule>? rules,
+    pb.CommunityCategory? category,
   }) {
     final request = pb.UpdateCommunityRequest(
       idempotencyKey: idempotencyKey,
@@ -236,6 +238,7 @@ class CommunitiesRepository {
     if (name != null) request.name = name;
     if (description != null) request.description = description;
     if (rules != null) request.rules = pb.CommunityRuleList(rules: rules);
+    if (category != null) request.category = category;
     return _call(() => _apiClient.communities.updateCommunity(request))
         .then((r) {
           _noteJoined(r.community);
@@ -264,14 +267,22 @@ class CommunitiesRepository {
     if (community.communityId.isNotEmpty) _onCommunitySeen?.call(community);
   }
 
-  /// The directory (at most 50, by member count; not paged at Stage 0).
+  /// One directory page. [sort] null is the server's default (TOP);
+  /// [category] null is every category.
   Future<CommunitiesPage> listCommunities({
     int pageSize = 0,
     String pageToken = '',
+    pb.CommunityDirectorySort? sort,
+    pb.CommunityCategory? category,
   }) async {
     final r = await _call(
       () => _apiClient.communities.listCommunities(
-        pb.ListCommunitiesRequest(pageSize: pageSize, pageToken: pageToken),
+        pb.ListCommunitiesRequest(
+          pageSize: pageSize,
+          pageToken: pageToken,
+          sort: sort,
+          category: category,
+        ),
       ),
     );
     return CommunitiesPage(

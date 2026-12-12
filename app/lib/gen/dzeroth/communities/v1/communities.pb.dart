@@ -168,6 +168,7 @@ class Community extends $pb.GeneratedMessage {
     CommunityVisibility? visibility,
     CommunityRole? viewerRole,
     $0.Timestamp? createdAt,
+    CommunityCategory? category,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -178,6 +179,7 @@ class Community extends $pb.GeneratedMessage {
     if (visibility != null) result.visibility = visibility;
     if (viewerRole != null) result.viewerRole = viewerRole;
     if (createdAt != null) result.createdAt = createdAt;
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -207,6 +209,8 @@ class Community extends $pb.GeneratedMessage {
         enumValues: CommunityRole.values)
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aE<CommunityCategory>(9, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -308,6 +312,16 @@ class Community extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(8);
   @$pb.TagNumber(8)
   $0.Timestamp ensureCreatedAt() => $_ensure(7);
+
+  /// UNSPECIFIED for a community whose owner has not picked one (written before categories); show it as Other.
+  @$pb.TagNumber(9)
+  CommunityCategory get category => $_getN(8);
+  @$pb.TagNumber(9)
+  set category(CommunityCategory value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCategory() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCategory() => $_clearField(9);
 }
 
 /// One row of a community's member page.
@@ -557,12 +571,14 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     $core.Iterable<CommunityRule>? rules,
+    CommunityCategory? category,
   }) {
     final result = CreateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (rules != null) result.rules.addAll(rules);
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -585,6 +601,8 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'description')
     ..pPM<CommunityRule>(4, _omitFieldNames ? '' : 'rules',
         subBuilder: CommunityRule.$_createMessage)
+    ..aE<CommunityCategory>(5, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -643,6 +661,16 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
   /// At most 10, in display order.
   @$pb.TagNumber(4)
   $pb.PbList<CommunityRule> get rules => $_getList(3);
+
+  /// UNSPECIFIED => none (an older client); any other value this server does not know => VALIDATION "category".
+  @$pb.TagNumber(5)
+  CommunityCategory get category => $_getN(4);
+  @$pb.TagNumber(5)
+  set category(CommunityCategory value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCategory() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCategory() => $_clearField(5);
 }
 
 class CreateCommunityResponse extends $pb.GeneratedMessage {
@@ -723,6 +751,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? description,
     CommunityRuleList? rules,
+    CommunityCategory? category,
   }) {
     final result = UpdateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -730,6 +759,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     if (name != null) result.name = name;
     if (description != null) result.description = description;
     if (rules != null) result.rules = rules;
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -753,6 +783,8 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'description')
     ..aOM<CommunityRuleList>(5, _omitFieldNames ? '' : 'rules',
         subBuilder: CommunityRuleList.$_createMessage)
+    ..aE<CommunityCategory>(6, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -828,6 +860,17 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
   void clearRules() => $_clearField(5);
   @$pb.TagNumber(5)
   CommunityRuleList ensureRules() => $_ensure(4);
+
+  /// Set => the community's category. A category cannot be cleared: UNSPECIFIED, or a value this server does not know,
+  /// => VALIDATION "category".
+  @$pb.TagNumber(6)
+  CommunityCategory get category => $_getN(5);
+  @$pb.TagNumber(6)
+  set category(CommunityCategory value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCategory() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCategory() => $_clearField(6);
 }
 
 class UpdateCommunityResponse extends $pb.GeneratedMessage {
@@ -1058,10 +1101,14 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   factory ListCommunitiesRequest({
     $core.int? pageSize,
     $core.String? pageToken,
+    CommunityDirectorySort? sort,
+    CommunityCategory? category,
   }) {
     final result = ListCommunitiesRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (sort != null) result.sort = sort;
+    if (category != null) result.category = category;
     return result;
   }
 
@@ -1081,6 +1128,10 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListCommunitiesRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'pageSize')
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..aE<CommunityDirectorySort>(3, _omitFieldNames ? '' : 'sort',
+        enumValues: CommunityDirectorySort.values)
+    ..aE<CommunityCategory>(4, _omitFieldNames ? '' : 'category',
+        enumValues: CommunityCategory.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1107,7 +1158,7 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
           ListCommunitiesRequest.$_createMessage);
   static ListCommunitiesRequest? _defaultInstance;
 
-  /// Ignored at Stage 0 (the directory is one response of at most 50).
+  /// Ignored: every directory page is one query of 50.
   @$pb.TagNumber(1)
   $core.int get pageSize => $_getIZ(0);
   @$pb.TagNumber(1)
@@ -1117,7 +1168,7 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   void clearPageSize() => $_clearField(1);
 
-  /// Must be "" at Stage 0.
+  /// "" for the first page, else the previous response's next_page_token for the same sort.
   @$pb.TagNumber(2)
   $core.String get pageToken => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -1126,6 +1177,27 @@ class ListCommunitiesRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearPageToken() => $_clearField(2);
+
+  /// UNSPECIFIED is TOP.
+  @$pb.TagNumber(3)
+  CommunityDirectorySort get sort => $_getN(2);
+  @$pb.TagNumber(3)
+  set sort(CommunityDirectorySort value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSort() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSort() => $_clearField(3);
+
+  /// UNSPECIFIED => every category; any other => only communities in it (a community with no category is only in the
+  /// unfiltered list). A value this server does not know => VALIDATION "category".
+  @$pb.TagNumber(4)
+  CommunityCategory get category => $_getN(3);
+  @$pb.TagNumber(4)
+  set category(CommunityCategory value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCategory() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCategory() => $_clearField(4);
 }
 
 class ListCommunitiesResponse extends $pb.GeneratedMessage {
@@ -1185,7 +1257,7 @@ class ListCommunitiesResponse extends $pb.GeneratedMessage {
   @$pb.TagNumber(1)
   $pb.PbList<Community> get communities => $_getList(0);
 
-  /// Always "" at Stage 0.
+  /// "" on the last page.
   @$pb.TagNumber(2)
   $core.String get nextPageToken => $_getSZ(1);
   @$pb.TagNumber(2)
@@ -2606,13 +2678,22 @@ class CommunityServiceApi {
       _client.invoke<GetCommunityResponse>(ctx, 'CommunityService',
           'GetCommunity', request, GetCommunityResponse());
 
-  /// The directory (F10): the ACTIVE communities with the most members, at most 50, by member_count descending (ties
-  /// by id descending). Query `communities ORDER BY memberCount DESC, __name__ DESC LIMIT 50` on the automatic index;
-  /// non-ACTIVE rows are dropped in memory, so the list may hold fewer than 50. No categories, no search. No block
-  /// filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
-  /// Not paged at Stage 0: every row comes back in one response, whatever page_size is, and next_page_token is "". A
-  /// non-empty page_token => VALIDATION "page_token", before any lookup.
-  /// Cached: one shared directory entry per instance, 5 min; the caller's memberships 60 s.
+  /// The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names, in one `category` or all
+  /// of them. No search.
+  /// No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
+  /// - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
+  ///   __name__ DESC LIMIT 50` on the automatic index.
+  /// - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
+  ///   __name__ DESC LIMIT 50` on the automatic index.
+  /// - With a category, each query adds `category == <name>` on the composite indexes (category ASC, memberCount DESC,
+  ///   __name__ DESC) and (category ASC, createdAt DESC, __name__ DESC).
+  /// Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
+  /// ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
+  /// to the caller, the sort and the category. A tampered, expired or foreign token, or one of another sort or
+  /// category => VALIDATION "page_token" before any lookup. A sort or category this server does not know => VALIDATION
+  /// "sort" or "category".
+  /// Cached: the first page of each sort and category is one shared entry per instance, 5 min; later pages are read on
+  /// each call. The caller's memberships 60 s.
   $async.Future<ListCommunitiesResponse> listCommunities(
           $pb.ClientContext? ctx, ListCommunitiesRequest request) =>
       _client.invoke<ListCommunitiesResponse>(ctx, 'CommunityService',

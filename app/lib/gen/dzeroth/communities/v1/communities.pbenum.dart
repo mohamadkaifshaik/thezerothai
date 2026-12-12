@@ -111,6 +111,82 @@ class CommunityVisibility extends $pb.ProtobufEnum {
 }
 
 /// Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
+/// A community's topic, picked by the owner from this fixed list.
+class CommunityCategory extends $pb.ProtobufEnum {
+  /// None picked (a community written before categories).
+  static const CommunityCategory COMMUNITY_CATEGORY_UNSPECIFIED =
+      CommunityCategory._(
+          0, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_UNSPECIFIED');
+  static const CommunityCategory COMMUNITY_CATEGORY_SPORTS =
+      CommunityCategory._(1, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_SPORTS');
+  static const CommunityCategory COMMUNITY_CATEGORY_TECH =
+      CommunityCategory._(2, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_TECH');
+  static const CommunityCategory COMMUNITY_CATEGORY_FOOD =
+      CommunityCategory._(3, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_FOOD');
+  static const CommunityCategory COMMUNITY_CATEGORY_ART =
+      CommunityCategory._(4, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_ART');
+  static const CommunityCategory COMMUNITY_CATEGORY_MUSIC =
+      CommunityCategory._(5, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_MUSIC');
+  static const CommunityCategory COMMUNITY_CATEGORY_GAMING =
+      CommunityCategory._(6, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_GAMING');
+  static const CommunityCategory COMMUNITY_CATEGORY_LEARNING =
+      CommunityCategory._(
+          7, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_LEARNING');
+  static const CommunityCategory COMMUNITY_CATEGORY_OTHER =
+      CommunityCategory._(8, _omitEnumNames ? '' : 'COMMUNITY_CATEGORY_OTHER');
+
+  static const $core.List<CommunityCategory> values = <CommunityCategory>[
+    COMMUNITY_CATEGORY_UNSPECIFIED,
+    COMMUNITY_CATEGORY_SPORTS,
+    COMMUNITY_CATEGORY_TECH,
+    COMMUNITY_CATEGORY_FOOD,
+    COMMUNITY_CATEGORY_ART,
+    COMMUNITY_CATEGORY_MUSIC,
+    COMMUNITY_CATEGORY_GAMING,
+    COMMUNITY_CATEGORY_LEARNING,
+    COMMUNITY_CATEGORY_OTHER,
+  ];
+
+  static final $core.List<CommunityCategory?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
+  static CommunityCategory? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommunityCategory._(super.value, super.name);
+}
+
+/// The order of the ListCommunities directory.
+class CommunityDirectorySort extends $pb.ProtobufEnum {
+  /// TOP.
+  static const CommunityDirectorySort COMMUNITY_DIRECTORY_SORT_UNSPECIFIED =
+      CommunityDirectorySort._(
+          0, _omitEnumNames ? '' : 'COMMUNITY_DIRECTORY_SORT_UNSPECIFIED');
+
+  /// Most members first.
+  static const CommunityDirectorySort COMMUNITY_DIRECTORY_SORT_TOP =
+      CommunityDirectorySort._(
+          1, _omitEnumNames ? '' : 'COMMUNITY_DIRECTORY_SORT_TOP');
+
+  /// Newest first.
+  static const CommunityDirectorySort COMMUNITY_DIRECTORY_SORT_NEW =
+      CommunityDirectorySort._(
+          2, _omitEnumNames ? '' : 'COMMUNITY_DIRECTORY_SORT_NEW');
+
+  static const $core.List<CommunityDirectorySort> values =
+      <CommunityDirectorySort>[
+    COMMUNITY_DIRECTORY_SORT_UNSPECIFIED,
+    COMMUNITY_DIRECTORY_SORT_TOP,
+    COMMUNITY_DIRECTORY_SORT_NEW,
+  ];
+
+  static final $core.List<CommunityDirectorySort?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static CommunityDirectorySort? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommunityDirectorySort._(super.value, super.name);
+}
+
 class CommunityMemberFilter extends $pb.ProtobufEnum {
   /// Same as JOINED.
   static const CommunityMemberFilter COMMUNITY_MEMBER_FILTER_UNSPECIFIED =
