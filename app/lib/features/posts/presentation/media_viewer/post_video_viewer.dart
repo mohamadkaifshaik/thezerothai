@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../rankings/data/content_signal_reporter.dart';
 import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/session/user_ids.dart';
@@ -159,6 +160,10 @@ class _WarmClip {
 }
 
 class _PostVideoViewerState extends State<PostVideoViewer> {
+  /// Reports a clip watched to 85% for the creator's regional ranking.
+  late final ContentSignalReporter? _signals = ContentSignalReporter.maybeOf(
+    context,
+  );
   late final _VideoFeed _feed;
   final _pages = PageController();
   var _current = 0;
@@ -309,6 +314,14 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   void _tick() {
     final player = _player;
     if (player == null) return;
+    final value = player.value;
+    if (ContentSignalReporter.reachedWatchThreshold(
+          value.position,
+          value.duration,
+        ) &&
+        _current < _feed.state.length) {
+      _signals?.videoWatched(_feed.state[_current].postId);
+    }
     if (!player.value.isCompleted) {
       _ended = false;
       return;

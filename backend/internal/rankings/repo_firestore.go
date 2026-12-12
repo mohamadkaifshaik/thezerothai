@@ -211,110 +211,247 @@ func (r *FirestoreRepo) ClearProfile(ctx context.Context, uid, idemKey, reqHash 
 
 type eventCapDoc struct {
 	Count    int       `firestore:"count"`
+	Points   int64     `firestore:"points,omitempty"`
+	Beacons  []string  `firestore:"beacons,omitempty"`
 	ExpireAt time.Time `firestore:"expireAt"`
 }
 
+// RecordScoreEvent awards one deduplicated, capped event in one transaction. The creator's profile is read first: a
+// creator who is not opted in costs one read and no writes.
 func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParams) (bool, error) {
 	var recorded bool
 	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-		evRef := r.client.Collection(colEvents).Doc(p.EventKey)
-		if _, err := tx.Get(evRef); err == nil {
-			// Already awarded (deduplicated).
-			return nil
+		recorded = false
+		var creator *RankingProfile
+		if snap, err := tx.Get(r.client.Collection(colProfiles).Doc(p.CreatorUID)); err == nil {
+			var prof RankingProfile
+			if err := snap.DataTo(&prof); err != nil {
+				return err
+			}
+			creator = &prof
 		} else if status.Code(err) != codes.NotFound {
 			return err
 		}
-
-		// Optional anti-gaming daily cap check (e.g. max 3 plan check-ins per attendee/day).
-		var dailyCapRef *firestore.DocumentRef
-		var dailyCapCount int
-		if p.DailyCapKey != "" && p.DailyCapLimit > 0 {
-			dailyCapRef = r.client.Collection(colEvents).Doc(p.DailyCapKey)
-			if snap, err := tx.Get(dailyCapRef); err == nil {
-				var c eventCapDoc
-				_ = snap.DataTo(&c)
-				if c.Count >= p.DailyCapLimit {
-					return nil
-				}
-				dailyCapCount = c.Count
-			} else if status.Code(err) != codes.NotFound {
-				return err
-			}
+		if creator == nil || !creator.OptedIn {
+			return nil
 		}
 
-		// Optional per-plan cap check (e.g. max 10 checked-in attendees per plan).
-		var planCapRef *firestore.DocumentRef
-		var planCapCount int
-		if p.PlanCapKey != "" && p.PlanCapLimit > 0 {
-			planCapRef = r.client.Collection(colEvents).Doc(p.PlanCapKey)
-			if snap, err := tx.Get(planCapRef); err == nil {
-				var c eventCapDoc
-				_ = snap.DataTo(&c)
-				if c.Count >= p.PlanCapLimit {
-					return nil
-				}
-				planCapCount = c.Count
-			} else if status.Code(err) != codes.NotFound {
-				return err
-			}
+		evRef := r.client.Collection(colEvents).Doc(p.EventKey)
+		var ledger *LedgerEntry
+		if snap, err := tx.Get(evRef); err == nil {
+			var le LedgerEntry
+			_ = snap.DataTo(&le)
+			ledger = &le
+		} else if status.Code(err) != codes.NotFound {
+			return err
+		}
+		if ledger != nil && !ledger.Revoked {
+			return nil
 		}
 
-		// Read creator's current daily doc (and optional profile for geo tags).
-		dailyID := fmt.Sprintf("%s_%s", p.CreatorUID, p.Day)
-		dailyRef := r.client.Collection(colDaily).Doc(dailyID)
+		var caps CapState
+		readCap := func(key string) (*firestore.DocumentRef, eventCapDoc, error) {
+			if key == "" {
+				return nil, eventCapDoc{}, nil
+			}
+			ref := r.client.Collection(colEvents).Doc(key)
+			var c eventCapDoc
+			snap, err := tx.Get(ref)
+			if err == nil {
+				_ = snap.DataTo(&c)
+				return ref, c, nil
+			}
+			if status.Code(err) == codes.NotFound {
+				return ref, c, nil
+			}
+			return nil, c, err
+		}
+		dailyRef, dailyCap, err := readCap(capKeyIf(p.DailyCapKey, p.DailyCapLimit > 0))
+		if err != nil {
+			return err
+		}
+		planRef, planCap, err := readCap(capKeyIf(p.PlanCapKey, p.PlanCapLimit > 0))
+		if err != nil {
+			return err
+		}
+		pairRef, pairCap, err := readCap(capKeyIf(p.PairCapKey, p.PairCapLimit > 0))
+		if err != nil {
+			return err
+		}
+		orgRef, orgCap, err := readCap(capKeyIf(p.OrgCapKey, p.OrgCapLimit > 0))
+		if err != nil {
+			return err
+		}
+		caps = CapState{Daily: dailyCap.Count, Plan: planCap.Count, PairPoints: pairCap.Points, OrgPlans: orgCap.Beacons}
+		if !AwardAllowed(p, creator, ledger, caps) {
+			return nil
+		}
+
+		dailyRefDoc := r.client.Collection(colDaily).Doc(fmt.Sprintf("%s_%s", p.CreatorUID, p.Day))
 		var daily DailyScore
-		if snap, err := tx.Get(dailyRef); err == nil {
+		if snap, err := tx.Get(dailyRefDoc); err == nil {
 			_ = snap.DataTo(&daily)
 		} else if status.Code(err) != codes.NotFound {
 			return err
-		} else {
-			daily = DailyScore{
-				UID: p.CreatorUID,
-				Day: p.Day,
-			}
-			if profSnap, err := tx.Get(r.client.Collection(colProfiles).Doc(p.CreatorUID)); err == nil {
-				var prof RankingProfile
-				if err := profSnap.DataTo(&prof); err == nil && prof.OptedIn {
-					daily.CountryCode = prof.CountryCode
-					daily.StateCode = prof.StateCode
-					daily.DistrictCode = prof.DistrictCode
-				}
-			}
 		}
-
+		daily.UID, daily.Day = p.CreatorUID, p.Day
+		// The profile was just read: tag the day with the creator's current region.
+		daily.CountryCode, daily.StateCode, daily.DistrictCode = creator.CountryCode, creator.StateCode, creator.DistrictCode
 		daily.Breakdown.Add(p.Delta)
 		daily.UpdatedAt = p.Now.UTC()
 		daily.ExpireAt = p.Now.UTC().Add(DailyScoreTTL)
 
-		if err := tx.Set(evRef, map[string]any{
-			"at":       p.Now.UTC(),
-			"expireAt": p.Now.UTC().Add(EventLedgerTTL),
+		now := p.Now.UTC()
+		if err := tx.Set(evRef, LedgerEntry{
+			At: now, ExpireAt: now.Add(EventLedgerTTL),
+			CreatorUID: p.CreatorUID, ActorUID: p.ActorUID, ContentID: p.ContentID, SourceID: p.SourceID,
+			Kind: p.Kind, Day: p.Day, Delta: p.Delta,
 		}); err != nil {
 			return err
 		}
-		if dailyCapRef != nil {
-			if err := tx.Set(dailyCapRef, eventCapDoc{
-				Count:    dailyCapCount + 1,
-				ExpireAt: p.Now.UTC().Add(48 * time.Hour),
-			}); err != nil {
+		if dailyRef != nil {
+			if err := tx.Set(dailyRef, eventCapDoc{Count: dailyCap.Count + 1, ExpireAt: now.Add(48 * time.Hour)}); err != nil {
 				return err
 			}
 		}
-		if planCapRef != nil {
-			if err := tx.Set(planCapRef, eventCapDoc{
-				Count:    planCapCount + 1,
-				ExpireAt: p.Now.UTC().Add(EventLedgerTTL),
-			}); err != nil {
+		if planRef != nil {
+			if err := tx.Set(planRef, eventCapDoc{Count: planCap.Count + 1, ExpireAt: now.Add(EventLedgerTTL)}); err != nil {
 				return err
 			}
 		}
-		if err := tx.Set(dailyRef, daily); err != nil {
+		if pairRef != nil {
+			// Revocations never refund the pair cap: like/unlike loops burn it instead of farming points.
+			if err := tx.Set(pairRef, eventCapDoc{Points: pairCap.Points + p.Delta.TotalPoints, ExpireAt: now.Add(48 * time.Hour)}); err != nil {
+				return err
+			}
+		}
+		if orgRef != nil && !containsStr(orgCap.Beacons, p.ContentID) {
+			if err := tx.Set(orgRef, eventCapDoc{Beacons: append(orgCap.Beacons, p.ContentID), ExpireAt: now.Add(48 * time.Hour)}); err != nil {
+				return err
+			}
+		}
+		if err := tx.Set(dailyRefDoc, daily); err != nil {
 			return err
 		}
 		recorded = true
 		return nil
 	})
 	return recorded, err
+}
+
+func capKeyIf(key string, on bool) string {
+	if !on {
+		return ""
+	}
+	return key
+}
+
+// RevokeScoreEvent takes back the first live award among eventKeys whose kind is in kinds.
+func (r *FirestoreRepo) RevokeScoreEvent(ctx context.Context, eventKeys []string, kinds []EventKind) (bool, error) {
+	var revoked bool
+	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		revoked = false
+		for _, key := range eventKeys {
+			ref := r.client.Collection(colEvents).Doc(key)
+			snap, err := tx.Get(ref)
+			if status.Code(err) == codes.NotFound {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			var le LedgerEntry
+			if err := snap.DataTo(&le); err != nil {
+				return err
+			}
+			if le.Revoked || le.CreatorUID == "" || !kindIn(le.Kind, kinds) {
+				continue
+			}
+			ok, err := r.revokeInTx(tx, ref, le)
+			revoked = ok
+			return err
+		}
+		return nil
+	})
+	return revoked, err
+}
+
+// RevokeContentEvents takes back every live award carried by postID (as content or as source). At most 500 per
+// field: a post rarely has more live awards inside the 35-day ledger TTL, and the rest expire with it.
+func (r *FirestoreRepo) RevokeContentEvents(ctx context.Context, postID string) (int, error) {
+	if postID == "" {
+		return 0, nil
+	}
+	var refs []*firestore.DocumentRef
+	for _, field := range []string{"contentId", "sourceId"} {
+		docs, err := r.client.Collection(colEvents).Where(field, "==", postID).Limit(500).Documents(ctx).GetAll()
+		if err != nil {
+			return 0, fmt.Errorf("rankings: list awards of a post: %w", err)
+		}
+		for _, d := range docs {
+			refs = append(refs, d.Ref)
+		}
+	}
+	n := 0
+	for _, ref := range refs {
+		var done bool
+		err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+			done = false
+			snap, err := tx.Get(ref)
+			if status.Code(err) == codes.NotFound {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			var le LedgerEntry
+			if err := snap.DataTo(&le); err != nil || le.Revoked || le.CreatorUID == "" {
+				return err
+			}
+			done, err = r.revokeInTx(tx, ref, le)
+			return err
+		})
+		if err != nil {
+			return n, err
+		}
+		if done {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// revokeInTx subtracts le.Delta from its day and marks the ledger entry revoked. Reads the day first (all reads
+// before writes).
+func (r *FirestoreRepo) revokeInTx(tx *firestore.Transaction, ref *firestore.DocumentRef, le LedgerEntry) (bool, error) {
+	dailyRef := r.client.Collection(colDaily).Doc(fmt.Sprintf("%s_%s", le.CreatorUID, le.Day))
+	snap, err := tx.Get(dailyRef)
+	if err != nil && status.Code(err) != codes.NotFound {
+		return false, err
+	}
+	if err == nil {
+		var daily DailyScore
+		if err := snap.DataTo(&daily); err != nil {
+			return false, err
+		}
+		daily.Breakdown.Sub(le.Delta)
+		if err := tx.Set(dailyRef, daily); err != nil {
+			return false, err
+		}
+	}
+	if err := tx.Update(ref, []firestore.Update{{Path: "revoked", Value: true}}); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func kindIn(k EventKind, kinds []EventKind) bool {
+	for _, v := range kinds {
+		if v == k {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *FirestoreRepo) GetCreatorWindowScore(ctx context.Context, uid string, days []string) (ScoreBreakdown, error) {

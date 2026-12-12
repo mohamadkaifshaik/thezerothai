@@ -59,12 +59,27 @@ type EngagementInput struct {
 	ContentID  string
 	Kind       EventKind
 	At         time.Time
+	// SourceID is the post that carries the engagement when it is not ContentID itself (a reply's own id for a
+	// comment), so deleting that post revokes the points. Optional.
+	SourceID string
+}
+
+// RevokeInput undoes an earlier award: an unlike, an undone repost, a removed bookmark.
+type RevokeInput struct {
+	ActorUID  string
+	ContentID string
+	// Action is the engagement action being undone: "like", "repost" or "bookmark".
+	Action string
 }
 
 // ScoreWriter is the cross-module seam used by beacons, engagement, and posts to feed the ranking engine.
 // Implementations must be best-effort and never block or fail the primary user action.
 type ScoreWriter interface {
 	RecordEngagement(ctx context.Context, in EngagementInput) error
+	// RevokeEngagement takes back the points of an undone action. Best-effort like RecordEngagement.
+	RevokeEngagement(ctx context.Context, in RevokeInput) error
+	// RevokeContent takes back every award carried by a deleted post (as the content or as the source).
+	RevokeContent(ctx context.Context, postID string) error
 }
 
 // ActivePlanInfo is the minimal public plan preview shown on a ranked creator's breakdown card.

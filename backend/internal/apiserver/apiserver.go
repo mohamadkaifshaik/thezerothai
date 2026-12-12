@@ -328,6 +328,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		inlinePostDeleteJobs = bo.inlinePostDeleteJobs(inlinePostDeleteJobs)
 	}
 	var subscriptionPostLimit func(context.Context, string) (int, error)
+	// Rankings scores replies and revokes deleted posts' points through the post events; the writer and the parent
+	// reader are filled in once rankings and posts exist.
+	rankSlot := &rankingWriterSlot{}
+	rankPostMeta := &rankingsPostMetaAdapter{}
 	postsSvc := posts.New(posts.Deps{
 		PostTextLimit: func(ctx context.Context, uid string) (int, error) {
 			if subscriptionPostLimit == nil {
@@ -335,7 +339,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			}
 			return subscriptionPostLimit(ctx, uid)
 		},
-		Repo: postsRepo, Cache: postsCache, Events: postNotifier{slot: notifSlot},
+		Repo: postsRepo, Cache: postsCache, Events: postEventsTee{postNotifier{slot: notifSlot}, rankingPostEvents{slot: rankSlot, meta: rankPostMeta}},
 		Jobs:      inlinePostDeleteJobs,
 		Outbox:    ob,
 		Directory: identitySvc.(identity.Directory),
@@ -397,7 +401,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := requireAuthorStatusSeams([]protectedSeam{{"engagement.Deps.Directory (identity.Directory)", engagementDir}}); err != nil {
 		return nil, nil, err
 	}
-	rankSlot := &rankingWriterSlot{}
+	rankPostMeta.reader = postsSvc
 	engagementMod, err := engagement.New(engagement.Deps{
 		Repo: engagementRepo, Posts: postsSvc.(posts.Engagement), Reader: postsSvc, Directory: engagementDir,
 		Events:   engagementNotifier{slot: notifSlot},

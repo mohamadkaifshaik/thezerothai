@@ -34,6 +34,11 @@ func (s *rankingWriterSlot) onEngagement(ctx context.Context, creatorUID, actorU
 	if s == nil || s.w == nil {
 		return
 	}
+	switch action {
+	case "unlike", "unrepost", "unbookmark":
+		_ = s.w.RevokeEngagement(ctx, rankings.RevokeInput{ActorUID: actorUID, ContentID: postID, Action: action[2:]})
+		return
+	}
 	var kind rankings.EventKind
 	switch action {
 	case "like":
@@ -54,7 +59,7 @@ func (s *rankingWriterSlot) onEngagement(ctx context.Context, creatorUID, actorU
 		if hasVideo {
 			kind = rankings.EventVideoShare
 		} else {
-			kind = rankings.EventPostSave
+			kind = rankings.EventPostShare
 		}
 	case "comment":
 		if hasVideo {
@@ -72,6 +77,62 @@ func (s *rankingWriterSlot) onEngagement(ctx context.Context, creatorUID, actorU
 		Kind:       kind,
 		At:         at,
 	})
+}
+
+// rankingPostEvents scores replies as comments on their parent and takes back the points a deleted post carried.
+// Best-effort: it never fails or slows the post write beyond one cached parent read for a reply.
+type rankingPostEvents struct {
+	slot *rankingWriterSlot
+	meta *rankingsPostMetaAdapter
+}
+
+var _ posts.PostEvents = rankingPostEvents{}
+
+func (e rankingPostEvents) Created(ctx context.Context, p *posts.Post) {
+	if e.slot == nil || e.slot.w == nil || p == nil || !p.IsReply || p.ReplyToID == "" || p.ReplyToAuthorID == "" || p.ReplyToAuthorID == p.AuthorID {
+		return
+	}
+	hasVideo := false
+	if e.meta == nil {
+		return
+	}
+	if m, err := e.meta.RankingPostMeta(ctx, p.ReplyToID); err == nil && m != nil {
+		hasVideo = m.HasVideo
+	}
+	kind := rankings.EventPostComment
+	if hasVideo {
+		kind = rankings.EventVideoComment
+	}
+	_ = e.slot.w.RecordEngagement(ctx, rankings.EngagementInput{
+		CreatorUID: p.ReplyToAuthorID,
+		ActorUID:   p.AuthorID,
+		ContentID:  p.ReplyToID,
+		SourceID:   p.ID,
+		Kind:       kind,
+		At:         p.CreatedAt,
+	})
+}
+
+func (e rankingPostEvents) Deleted(ctx context.Context, postID, _ string) {
+	if e.slot == nil || e.slot.w == nil || postID == "" {
+		return
+	}
+	_ = e.slot.w.RevokeContent(ctx, postID)
+}
+
+// postEventsTee fans one posts.PostEvents call out to several listeners, in order.
+type postEventsTee []posts.PostEvents
+
+func (t postEventsTee) Created(ctx context.Context, p *posts.Post) {
+	for _, e := range t {
+		e.Created(ctx, p)
+	}
+}
+
+func (t postEventsTee) Deleted(ctx context.Context, postID, authorID string) {
+	for _, e := range t {
+		e.Deleted(ctx, postID, authorID)
+	}
 }
 
 type rankingsPostMetaAdapter struct {

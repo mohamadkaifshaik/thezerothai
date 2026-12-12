@@ -439,17 +439,44 @@ func (s *Service) RecordContentSignal(ctx context.Context, callerUID, postID str
 		return false, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post has no article")
 	}
 
-	params, ok := ScoreDeltaFor(EngagementInput{
+	return s.score(ctx, EngagementInput{
 		CreatorUID: meta.AuthorID,
 		ActorUID:   callerUID,
 		ContentID:  postID,
 		Kind:       kind,
 		At:         s.now(),
 	})
+}
+
+// score applies the actor rules, then records the award. recorded is false for anything that does not score.
+func (s *Service) score(ctx context.Context, in EngagementInput) (bool, error) {
+	params, ok := ScoreDeltaFor(in)
 	if !ok {
 		return false, nil
 	}
+	eligible, err := s.eligibleActor(ctx, in.ActorUID, in.At)
+	if err != nil || !eligible {
+		return false, err
+	}
 	return s.repo.RecordScoreEvent(ctx, params)
+}
+
+// eligibleActor: only an ACTIVE account at least MinActorAccountAge old earns anyone points. Uses the identity
+// directory's 60 s cache, which the engagement path has usually just filled for the same actor. With no directory
+// wired (unit tests only) every actor is eligible.
+func (s *Service) eligibleActor(ctx context.Context, uid string, now time.Time) (bool, error) {
+	if s.directory == nil {
+		return true, nil
+	}
+	profs, err := s.directory.GetProfiles(ctx, []string{uid})
+	if err != nil {
+		return false, err
+	}
+	p, ok := profs[uid]
+	if !ok || p.Status != identity.AccountStatusActive || p.CreatedAt.IsZero() {
+		return false, nil
+	}
+	return now.Sub(p.CreatedAt) >= MinActorAccountAge, nil
 }
 
 // RecordEngagement implements ScoreWriter for beacons, engagement, and posts modules.
@@ -463,12 +490,42 @@ func (s *Service) RecordEngagement(ctx context.Context, in EngagementInput) erro
 	if in.At.IsZero() {
 		in.At = s.now()
 	}
-	params, ok := ScoreDeltaFor(in)
+	if _, err := s.score(ctx, in); err != nil {
+		slog.WarnContext(ctx, "rankings_record_engagement_failed", "kind", string(in.Kind), "err", err)
+		return err
+	}
+	return nil
+}
+
+// RevokeEngagement implements ScoreWriter: an unlike, undone repost or removed bookmark takes its points back.
+func (s *Service) RevokeEngagement(ctx context.Context, in RevokeInput) error {
+	if s == nil || s.repo == nil {
+		return nil
+	}
+	if s.flags != nil && s.flags.GloballyOff(FlagName) {
+		return nil
+	}
+	keys, kinds, ok := RevokeKeysFor(in)
 	if !ok {
 		return nil
 	}
-	if _, err := s.repo.RecordScoreEvent(ctx, params); err != nil {
-		slog.WarnContext(ctx, "rankings_record_engagement_failed", "kind", string(in.Kind), "err", err)
+	if _, err := s.repo.RevokeScoreEvent(ctx, keys, kinds); err != nil {
+		slog.WarnContext(ctx, "rankings_revoke_engagement_failed", "action", in.Action, "err", err)
+		return err
+	}
+	return nil
+}
+
+// RevokeContent implements ScoreWriter: a deleted post takes back every award it carried.
+func (s *Service) RevokeContent(ctx context.Context, postID string) error {
+	if s == nil || s.repo == nil {
+		return nil
+	}
+	if s.flags != nil && s.flags.GloballyOff(FlagName) {
+		return nil
+	}
+	if _, err := s.repo.RevokeContentEvents(ctx, postID); err != nil {
+		slog.WarnContext(ctx, "rankings_revoke_content_failed", "err", err)
 		return err
 	}
 	return nil
