@@ -197,12 +197,13 @@ func TestCreatorInsights_TopPosts(t *testing.T) {
 
 // recordingInsights records the uid the handler passes.
 type recordingInsights struct {
-	uid    string
-	window int
+	uid     string
+	window  int
+	refresh bool
 }
 
-func (r *recordingInsights) GetCreatorInsights(_ context.Context, uid string, w int) (CreatorInsights, error) {
-	r.uid, r.window = uid, w
+func (r *recordingInsights) GetCreatorInsights(ctx context.Context, uid string, w int) (CreatorInsights, error) {
+	r.uid, r.window, r.refresh = uid, w, isInsightsRefresh(ctx)
 	pct := 12.5
 	return CreatorInsights{
 		WindowDays: 28, Current: InsightsTotals{Impressions: 9}, ImpressionsChangePct: &pct,

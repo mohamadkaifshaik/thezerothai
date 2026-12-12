@@ -98,3 +98,23 @@ func TestWrap_PreflightAllowsTheTicksCapabilityHeader(t *testing.T) {
 		t.Errorf("Access-Control-Allow-Headers = %q, want it to contain x-dz-ticks", allowed)
 	}
 }
+
+// TestWrap_PreflightAllowsTheInsightsRefreshHeader: a manual refresh of creator insights from the web app sends
+// X-Dz-Refresh; a local cross-origin call must not be refused at the preflight.
+func TestWrap_PreflightAllowsTheInsightsRefreshHeader(t *testing.T) {
+	h := httpcors.Wrap([]string{"https://app.example.com"}, okHandler())
+	req := httptest.NewRequest(http.MethodOptions, "/dzeroth.identity.v1.IdentityService/GetCreatorInsights", nil)
+	req.Header.Set("Origin", "https://app.example.com")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "x-dz-refresh")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://app.example.com" {
+		t.Errorf("Access-Control-Allow-Origin = %q, want the origin (a refused preflight sets none)", got)
+	}
+	allowed := strings.ToLower(strings.Join(rec.Header().Values("Access-Control-Allow-Headers"), ","))
+	if !slices.Contains(strings.Split(strings.ReplaceAll(allowed, " ", ""), ","), "x-dz-refresh") {
+		t.Errorf("Access-Control-Allow-Headers = %q, want it to contain x-dz-refresh", allowed)
+	}
+}
