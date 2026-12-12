@@ -1,7 +1,8 @@
 // One dashboard (5 charts from free-tier-budget §5), one uptime check, and a
 // small handful of alert policies. Free at Stage 0 volumes, with approved exceptions: the auth-admin log-based metric +
 // alert policy (~$0.40/month), and the prod ops alerts for dead-lettered messages, failing Scheduler jobs and the
-// daily-maintenance heartbeat (founder-approved 2026-11-04), and the media-screen saturation alert (KK, 2026-12-10). Pending the owner's cost approval: the session-revoke failure
+// daily-maintenance heartbeat (founder-approved 2026-11-04), the media-screen saturation alert (KK, 2026-12-10), and the
+// creator insights staging budget alert (KK, 2026-12-12, prod). Pending the owner's cost approval: the session-revoke failure
 // alert (prod) and the E2EE epoch order fallback alert (dev and prod), sections 10 and 11. Each billable resource carries
 // a cost-approved marker.
 
@@ -851,8 +852,9 @@ resource "google_monitoring_alert_policy" "rankings_rollup_missing" {
 // F2 creator insights staging cost (identity/daily_stats.go, stage report). dailyStats is written for every author once
 // FEATURE_CREATOR_INSIGHTS leaves off, not only for the authors who can see insights, so they have history when they get
 // it. Each api instance logs creator_insights_stats_staged once per 1000 dailyStats writes of an audience (enabled or
-// not_enabled): this metric x 1000 is about the extra Firestore writes. No alert; read it on a dashboard when the flag
-// ramps. The metric is free.
+// not_enabled): this metric x 1000 is about the extra Firestore writes. The metric is free. The budget alert below is
+// on in prod (enable_creator_insights_staging_alert); the go/no-go numbers for the global rollout are in
+// docs/runbooks/creator-insights-rollout.md.
 resource "google_logging_metric" "creator_insights_stats_staged" {
   project     = var.project_id
   name        = "creator_insights_stats_staged"
@@ -873,5 +875,42 @@ resource "google_logging_metric" "creator_insights_stats_staged" {
 
   label_extractors = {
     "audience" = "EXTRACT(jsonPayload.audience)"
+  }
+}
+
+// F2 creator insights staging budget (P1-5). Fires when the api staged more than creator_insights_staged_per_day x 1000
+// extra dailyStats writes in a day, across both audiences: the rollout runbook's stop line. ~$0.20/month (one
+// condition), prod only: enable_creator_insights_staging_alert defaults to false and prod turns it on.
+resource "google_monitoring_alert_policy" "creator_insights_stats_staged_budget" { # cost-approved: KK 2026-12-12 (creator insights staging budget)
+  count        = var.enable_creator_insights_staging_alert ? 1 : 0
+  project      = var.project_id
+  display_name = "Creator insights staging > ${var.creator_insights_staged_per_day}k writes/day (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "creator_insights_stats_staged, 24 h sum > ${var.creator_insights_staged_per_day}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.creator_insights_stats_staged.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.creator_insights_staged_per_day
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "86400s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Creator insights staged more extra Firestore writes than the rollout budget allows (each point is 1000 dailyStats writes; audience=not_enabled are writes for authors who cannot see insights yet). Follow docs/runbooks/creator-insights-rollout.md: hold the ramp, or set FEATURE_CREATOR_INSIGHTS globally off to stop all staging (CREATOR_INSIGHTS_STATS_SINCE must then move to the day it resumes)."
+  }
+
+  alert_strategy {
+    auto_close = "86400s"
   }
 }
