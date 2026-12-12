@@ -1000,7 +1000,12 @@ mod tests {
         let c = commit_change(&alice.state, &g, &[kp(&mut bob)], &[]).unwrap();
         let info = describe(&c.group_state).unwrap();
         let printed = format!("{c:?} {info:?} {:?}", info.members[0]);
-        assert!(!printed.contains("171"), "group id bytes leaked: {printed}");
+        // The id is 32 bytes of 0xAB (171): leaked, they print as "171, 171, ...". A bare "171" is no evidence: it
+        // appears inside a length whenever one happens to contain those digits (group_state_len: 13171).
+        assert!(
+            !printed.contains("171, 171"),
+            "group id bytes leaked: {printed}"
+        );
         assert!(!printed.contains('['), "a byte list leaked: {printed}");
         assert!(printed.contains("member_count: 1"));
     }
