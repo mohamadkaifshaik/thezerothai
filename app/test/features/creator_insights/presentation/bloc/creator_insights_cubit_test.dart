@@ -94,12 +94,14 @@ void main() {
   );
 
   group('per-window cache', () {
+    late DateTime start;
     late DateTime now;
     CreatorInsightsCubit cached() =>
         CreatorInsightsCubit(repository: repo, clock: () => now);
 
     setUp(() {
-      now = DateTime(2026, 12, 12, 18);
+      start = DateTime.now();
+      now = start;
       when(() => repo.load(windowDays: 28))
           .thenAnswer((_) async => insightsResponse());
       when(() => repo.load(windowDays: 7))
@@ -123,7 +125,7 @@ void main() {
       ],
       verify: (c) {
         verify(() => repo.load(windowDays: 28)).called(1);
-        expect(c.fetchedAt(28), DateTime(2026, 12, 12, 18));
+        expect(c.fetchedAt(28), start);
       },
     );
 
@@ -154,7 +156,7 @@ void main() {
       ],
       verify: (c) {
         verify(() => repo.load(windowDays: 28)).called(2);
-        expect(c.fetchedAt(28), DateTime(2026, 12, 12, 18, 1));
+        expect(c.fetchedAt(28), start.add(const Duration(minutes: 1)));
       },
     );
   });
