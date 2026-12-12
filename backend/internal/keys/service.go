@@ -93,6 +93,9 @@ type Deps struct {
 	// Push is notifications' push registrations (PushRegistrations), dropped when a REMOTE removal carries a session cut;
 	// newKeysModule fails when nil. Nil here drops nothing (unit rigs).
 	Push PushRegistrations
+	// Groups takes a removed device out of the caller's encrypted groups before the device is deleted (GroupDevices);
+	// newKeysModule fails when nil. Nil here removes from no group (unit rigs).
+	Groups GroupDevices
 	// SignInTrust checks whether the caller's signing method is confirmed in the account's authBaseline before a REMOTE
 	// removal marks or cuts; nil skips the check (unit rigs).
 	SignInTrust SignInTrust
@@ -113,6 +116,7 @@ type service struct {
 	revokeCap     *ratelimit.DailyCap
 	cutCap        *ratelimit.DailyCap
 	push          PushRegistrations
+	groups        GroupDevices
 	signInTrust   SignInTrust
 }
 
@@ -128,7 +132,7 @@ func New(d Deps) Service {
 	}
 	return &service{repo: d.Repo, now: now, perm: d.Permission, flags: d.Flags, claimCap: d.ClaimCap, chargeLookups: d.ChargeLookups,
 		convID: d.ConversationID, log: log, reauthMaxAge: d.ReauthMaxAge, sessions: d.Sessions, revoke: d.Revoke, revokeCap: d.RevokeCap,
-		cutCap: ratelimit.NewDailyCap(RevokesPerCutPerDay).WithClock(now), push: d.Push, signInTrust: d.SignInTrust}
+		cutCap: ratelimit.NewDailyCap(RevokesPerCutPerDay).WithClock(now), push: d.Push, groups: d.Groups, signInTrust: d.SignInTrust}
 }
 
 var _ Service = (*service)(nil)
@@ -308,6 +312,11 @@ func (s *service) RemoveDevice(ctx context.Context, uid, deviceID string, reason
 		res.OtherSessionsEnded = st.CutDone
 		logger.SetRequestField(ctx, fieldSessionsEnded, res.OtherSessionsEnded)
 	}
+	// (5a) Both reasons: the device leaves the caller's encrypted groups (queued for an MLS removal commit) before its
+	// keys go, so a failure leaves the device for the retry and a removed device never gets a later epoch's keys.
+	if err := s.leaveGroups(ctx, uid, deviceID); err != nil {
+		return RemoveResult{}, err
+	}
 	if err := s.repo.Remove(ctx, uid, deviceID); err != nil {
 		return RemoveResult{}, s.mapErr(ctx, "remove", uid, err)
 	}
@@ -482,6 +491,30 @@ func revokeCutCapKey(uid string, cut time.Time) string {
 // list (no longer showing the stamped device: "removed", never resent); a plain UNAVAILABLE maps to NetworkException, so
 // the stored intent stays and the next pass sends it again. The retry needs no sign-in (the id is marked) and finishes the
 // cut, the drop and the sweep.
+// fieldGroupsLeft is the request-line count of encrypted groups a removal took the device out of; fieldGroupsLeaveFailed
+// is set when that failed. Counts and bools only.
+const (
+	fieldGroupsLeft        = "groups_left"
+	fieldGroupsLeaveFailed = "groups_leave_failed"
+)
+
+// leaveGroups takes deviceID out of uid's encrypted groups (GroupDevices). A failure is a retryable UNAVAILABLE before
+// the delete; the retry runs it again (idempotent).
+func (s *service) leaveGroups(ctx context.Context, uid, deviceID string) error {
+	if s.groups == nil {
+		return nil
+	}
+	n, err := s.groups.RemoveGroupDevice(ctx, uid, deviceID)
+	if err == nil {
+		logger.SetRequestField(ctx, fieldGroupsLeft, n)
+		return nil
+	}
+	logger.SetRequestField(ctx, fieldGroupsLeaveFailed, true)
+	logger.SetRequestField(ctx, fieldOutcome, "groups_leave_failed")
+	s.log.WarnContext(ctx, "keys_groups_leave_failed", "grpc_code", grpcCode(err).String())
+	return removalRetryable()
+}
+
 func removalRetryable() error {
 	return connect.NewError(connect.CodeUnavailable, errors.New("temporarily busy, please retry"))
 }

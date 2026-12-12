@@ -15,13 +15,14 @@ import (
 
 // Deps wires the webpreview Handler.
 type Deps struct {
-	Origin   string
-	Plans    PlanReader
-	Posts    PostReader
-	Rankings RankingsReader
-	Flags    FlagChecker
-	Log      *slog.Logger
-	CacheTTL time.Duration
+	Origin      string
+	Plans       PlanReader
+	Posts       PostReader
+	Communities CommunityReader
+	Rankings    RankingsReader
+	Flags       FlagChecker
+	Log         *slog.Logger
+	CacheTTL    time.Duration
 }
 
 // Handler serves unauthenticated SSR preview pages and dynamic Open Graph PNG cards.
@@ -29,6 +30,7 @@ type Handler struct {
 	origin    string
 	plans     PlanReader
 	posts     PostReader
+	comms     CommunityReader
 	rankings  RankingsReader
 	flags     FlagChecker
 	log       *slog.Logger
@@ -55,6 +57,7 @@ func NewHandler(d Deps) *Handler {
 		origin:    origin,
 		plans:     d.Plans,
 		posts:     d.Posts,
+		comms:     d.Communities,
 		rankings:  d.Rankings,
 		flags:     d.Flags,
 		log:       log,
@@ -99,6 +102,24 @@ func (h *Handler) ServePost(w http.ResponseWriter, r *http.Request) {
 			Kind: "post",
 			Meta: buildPostMeta(h.origin, post),
 			Post: post,
+		}, nil
+	})
+}
+
+// ServeCommunity handles GET /communities/<19-digit-community-id>.
+func (h *Handler) ServeCommunity(w http.ResponseWriter, r *http.Request) {
+	h.serveByID(w, r, "/communities/", "webpreview_community_error", h.comms != nil, func(ctx context.Context, id string) (pageData, error) {
+		c, err := h.comms.GetPublicCommunity(ctx, id)
+		if err != nil {
+			return pageData{}, err
+		}
+		if c == nil {
+			return pageData{}, ErrNotFound
+		}
+		return pageData{
+			Kind:      "community",
+			Meta:      buildCommunityMeta(h.origin, c),
+			Community: c,
 		}, nil
 	})
 }
@@ -204,6 +225,7 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 //   - /og/default.png
 //   - /og/plan/<19-digit-id>.png
 //   - /og/post/<19-digit-id>.png
+//   - /og/community/<19-digit-id>.png
 //   - /og/rankings/<scope>/<geo>/<window>/<category>.png
 //   - /og/creator/<handle>/<window>.png
 func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
@@ -248,6 +270,11 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 		post, pErr := h.posts.GetPublicPost(r.Context(), parts[1])
 		if pErr == nil && post != nil {
 			pngBytes, err = RenderPostCard(post)
+		}
+	case len(parts) == 2 && parts[0] == "community" && ids.ValidPostID(parts[1]) && h.comms != nil:
+		c, cErr := h.comms.GetPublicCommunity(r.Context(), parts[1])
+		if cErr == nil && c != nil {
+			pngBytes, err = RenderCommunityCard(c)
 		}
 	case len(parts) == 5 && parts[0] == "rankings" && h.rankings != nil:
 		lb, lErr := h.rankings.GetPublicLeaderboard(r.Context(), parts[1], parts[2], parts[3], parts[4])

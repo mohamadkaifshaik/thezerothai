@@ -164,6 +164,11 @@ func validateEncrypted(req *messagingv1.SendMessageRequest) (*encSend, error) {
 	if in == nil {
 		return out, nil
 	}
+	// A control message (delete, receipt, timer, edit, reaction) acts on a conversation that exists: it never opens one,
+	// so it never reaches the new-conversation quota, the request rules or a preview through mls_init.
+	if out.ControlMessage {
+		return nil, apierr.Validation("control_message", "a control message can't start encryption")
+	}
 	if n := len(in.GetCommit()); n < 1 || n > MaxCommitBytes {
 		return nil, apierr.Validation("commit", "commit must be 1-"+strconv.Itoa(MaxCommitBytes)+" bytes")
 	}

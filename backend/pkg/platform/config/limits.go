@@ -78,6 +78,13 @@ type RateLimitConfig struct {
 	// Worst case per account: 300 x 6 instances = 1,800 messages a day. The new-account value is Messaging.NewAccountSendsPerDay.
 	MessagesSendsPerDay int64
 
+	// MessagesControlPerDay is the in-memory daily cap on encrypted control messages (SendMessage and SendGroupMessage with
+	// control_message: delete, receipt, timer, edit, reaction), one counter per uid per instance shared by both RPCs, env
+	// MESSAGES_CONTROL_PER_DAY, default 1000, logged as limit_name "messages_control_daily". Control messages do not draw
+	// on MessagesSendsPerDay or its new-account tier, so delivery receipts can't use up a person's sends. Sized for receipts:
+	// up to two per message received, plus edits, unsends and reactions.
+	MessagesControlPerDay int64
+
 	// MessagesShareChecksPerDay is the in-memory daily cap on CheckPostShare calls (one counter per uid per instance,
 	// ratelimit.DailyCap), env MESSAGES_SHARE_CHECKS_PER_DAY, default 300 (= MessagesSendsPerDay), logged as limit_name
 	// "messages_share_checks_daily". One number per procedure: there is no new-account tier (owner decision 2026-11-20).

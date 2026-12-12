@@ -16,6 +16,7 @@ import 'package:dzeroth/features/communities/presentation/community_members_scre
 import 'package:dzeroth/features/communities/presentation/community_moderation_log_screen.dart';
 import 'package:dzeroth/features/communities/presentation/community_screen.dart';
 import 'package:dzeroth/features/communities/presentation/create_community_screen.dart';
+import 'package:dzeroth/features/communities/presentation/edit_community_screen.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
@@ -77,8 +78,9 @@ void main() {
   Future<(String, _MockCommunities)> openAt(
     WidgetTester tester,
     Set<String> flags,
-    String location,
-  ) async {
+    String location, {
+    pb.CommunityRole role = pb.CommunityRole.COMMUNITY_ROLE_UNSPECIFIED,
+  }) async {
     final auth = _MockAuthBloc();
     final onboarding = _MockOnboardingBloc();
     final communities = _MockCommunities();
@@ -128,7 +130,12 @@ void main() {
         .thenAnswer((_) async => const TimelineSnapshot());
     when(() => communities.getCommunity(any())).thenAnswer(
       (_) async => pb.GetCommunityResponse(
-        community: pb.Community(communityId: '77', name: 'Chess club'),
+        community: pb.Community(
+          communityId: '77',
+          name: 'Chess club',
+          viewerRole: role,
+          status: pb.CommunityStatus.COMMUNITY_STATUS_ACTIVE,
+        ),
       ),
     );
     when(
@@ -193,6 +200,7 @@ void main() {
     expect(AppRouter.communityPath('12'), '/communities/12');
     expect(AppRouter.communityPath('a b'), '/communities/a%20b');
     expect(AppRouter.communityMembersPath('12'), '/communities/12/members');
+    expect(AppRouter.communityEditPath('12'), '/communities/12/edit');
     expect(
       AppRouter.communityModerationLogPath('12'),
       '/communities/12/moderation-log',
@@ -208,6 +216,7 @@ void main() {
       '/communities/1',
       '/communities/1/members',
       '/communities/1/moderation-log',
+      '/communities/1/edit',
     ]) {
       final (path, communities) = await openAt(tester, const {}, location);
       expect(path, AppRouter.homePath, reason: location);
@@ -260,5 +269,34 @@ void main() {
     }, '/communities/77/moderation-log');
     expect(path, '/communities/77/moderation-log');
     expect(find.byType(CommunityModerationLogScreen), findsOneWidget);
+  });
+
+  testWidgets('communities on: /communities/77/edit opened by a link reads '
+      'the community and shows the form to its owner', (tester) async {
+    final (path, communities) = await openAt(
+      tester,
+      const {'communities'},
+      '/communities/77/edit',
+      role: pb.CommunityRole.COMMUNITY_ROLE_OWNER,
+    );
+    expect(path, '/communities/77/edit');
+    verify(() => communities.getCommunity('77')).called(1);
+    expect(find.byType(CreateCommunityScreen), findsOneWidget);
+    expect(find.text('Edit community'), findsWidgets);
+    expect(find.byType(CommunityScreen), findsNothing);
+  });
+
+  testWidgets('communities on: /communities/77/edit is refused to a member, '
+      'with no form', (tester) async {
+    final (path, _) = await openAt(
+      tester,
+      const {'communities'},
+      '/communities/77/edit',
+      role: pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+    );
+    expect(path, '/communities/77/edit');
+    expect(find.byType(EditCommunityScreen), findsOneWidget);
+    expect(find.byType(CreateCommunityScreen), findsNothing);
+    expect(find.text(kEditCommunityNotAllowed), findsOneWidget);
   });
 }

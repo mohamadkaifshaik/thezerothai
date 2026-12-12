@@ -28,7 +28,7 @@ const (
 
 // CommitGroup implements the RPC: both flags on for the caller, a verified email, the key, the group id and the change
 // before any read; the membership pre-read and the welcome devices; then one transaction (UpdateGroupMLS): a member, the
-// pair rule (applyGroupCommit), the pending removals it clears. A replay answers the current pair and writes nothing.
+// removal authority (commitRemovalsAllowed), the pair rule (applyGroupCommit), the pending removals it clears. A replay answers the current pair and writes nothing.
 func (s *service) CommitGroup(ctx context.Context, uid string, req *messagingv1.CommitGroupRequest) (*messagingv1.CommitGroupResponse, error) {
 	gid := req.GetGroupId()
 	if err := s.groupWriteGate(ctx, uid, perCaller, kindCommitGroup, "changing a group's encryption", req.GetIdempotencyKey(), &gid); err != nil {
@@ -52,6 +52,9 @@ func (s *service) CommitGroup(ctx context.Context, uid string, req *messagingv1.
 	g, replay, err := s.d.Groups.UpdateGroupMLS(ctx, gid, newGroupMlsWrite(uid, gid, mls, now), func(g *GroupDoc, found bool) ([]GroupMsgRow, bool, error) {
 		if !found || !g.isMember(uid) {
 			return nil, false, ErrNotFound
+		}
+		if !commitRemovalsAllowed(g, uid, mls.Removed) {
+			return nil, false, errNotGroupAdmin
 		}
 		if err := applyGroupCommit(g, uid, mls, nil); err != nil {
 			return nil, false, err

@@ -362,6 +362,8 @@ jobs:
           RECAPTCHA_SITE_KEY: ${{ vars.PROD_RECAPTCHA_SITE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.PROD_GOOGLE_WEB_CLIENT_ID }}
           BILLING_STATUS_ENABLED: ${{ vars.PROD_BILLING_CONFIG_ENABLED }}
+          APP_LINK_ANDROID_SHA256: ${{ vars.PROD_APP_LINK_ANDROID_SHA256 }}
+          APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
           flutter build web --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" --release \
             --dart-define=USE_EMULATORS=false \
@@ -370,6 +372,8 @@ jobs:
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}"
           bash ../scripts/prepare-web-landing.sh build/web
+          # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): a warning while unset.
+          bash ../scripts/ci/fill-app-link-ids.sh build/web
 
       - name: Verify source of stage-10 evidence
         if: steps.stage.outputs.stage == '100'

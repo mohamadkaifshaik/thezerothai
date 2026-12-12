@@ -1,43 +1,130 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
 
-/// The groups list of the Messages screen.
+/// The groups of the Messages inbox: every loaded `ListGroups` page (most
+/// recent activity first) and, for encrypted groups, this device's newest
+/// decrypted message (local store only).
 class GroupListState {
   const GroupListState({
     this.loading = true,
     this.groups = const [],
+    this.previews = const {},
+    this.nextPageToken = '',
+    this.loadingMore = false,
     this.error,
   });
 
   final bool loading;
   final List<pb.Group> groups;
+
+  /// Group id => the local newest message (encrypted groups only).
+  final Map<String, GroupLocalPreview> previews;
+
+  /// "" when every page is loaded.
+  final String nextPageToken;
+  final bool loadingMore;
   final String? error;
+
+  bool get hasMore => nextPageToken.isNotEmpty;
+
+  GroupListState copyWith({
+    bool? loading,
+    List<pb.Group>? groups,
+    Map<String, GroupLocalPreview>? previews,
+    String? nextPageToken,
+    bool? loadingMore,
+    String? error,
+    bool clearError = false,
+  }) => GroupListState(
+    loading: loading ?? this.loading,
+    groups: groups ?? this.groups,
+    previews: previews ?? this.previews,
+    nextPageToken: nextPageToken ?? this.nextPageToken,
+    loadingMore: loadingMore ?? this.loadingMore,
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 class GroupListCubit extends Cubit<GroupListState> {
   GroupListCubit(this._chats) : super(const GroupListState());
 
   final GroupChats _chats;
+  int _generation = 0;
 
+  /// The first page again (on open, a push, a refresh); later pages load on
+  /// scroll ([loadMore]).
   Future<void> load() async {
-    emit(GroupListState(groups: state.groups));
+    final generation = ++_generation;
+    emit(state.copyWith(loading: true));
     try {
       final resp = await _chats.listGroups();
-      if (isClosed) return;
-      emit(GroupListState(loading: false, groups: resp.groups));
-    } on Object catch (e) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
+      final previews = await _previews(resp.groups);
+      if (isClosed || generation != _generation) return;
       emit(
         GroupListState(
           loading: false,
-          groups: state.groups,
-          error: groupErrorMessage(e),
+          groups: resp.groups,
+          previews: previews,
+          nextPageToken: resp.nextPageToken,
         ),
       );
+    } on Object catch (e) {
+      if (isClosed || generation != _generation) return;
+      emit(state.copyWith(loading: false, error: groupErrorMessage(e)));
     }
+  }
+
+  /// The next page, when there is one and none is loading.
+  Future<void> loadMore() async {
+    // After a failed page, only a reload (pull, push, re-show) retries: the
+    // viewport fill must not loop on an error.
+    if (!state.hasMore ||
+        state.loadingMore ||
+        state.loading ||
+        state.error != null) {
+      return;
+    }
+    final generation = _generation;
+    emit(state.copyWith(loadingMore: true));
+    try {
+      final resp = await _chats.listGroups(pageToken: state.nextPageToken);
+      if (isClosed || generation != _generation) return;
+      final seen = {for (final g in state.groups) g.id};
+      final added = [
+        for (final g in resp.groups)
+          if (!seen.contains(g.id)) g,
+      ];
+      final previews = await _previews(added);
+      if (isClosed || generation != _generation) return;
+      emit(
+        state.copyWith(
+          loadingMore: false,
+          groups: [...state.groups, ...added],
+          previews: {...state.previews, ...previews},
+          nextPageToken: resp.nextPageToken,
+        ),
+      );
+    } on Object catch (e) {
+      if (isClosed || generation != _generation) return;
+      emit(state.copyWith(loadingMore: false, error: groupErrorMessage(e)));
+    }
+  }
+
+  Future<Map<String, GroupLocalPreview>> _previews(
+    List<pb.Group> groups,
+  ) async {
+    final out = <String, GroupLocalPreview>{};
+    for (final g in groups) {
+      if (g.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) continue;
+      final p = await _chats.localPreview(g.id);
+      if (p != null) out[g.id] = p;
+    }
+    return out;
   }
 }
 

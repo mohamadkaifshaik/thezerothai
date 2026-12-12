@@ -80,6 +80,9 @@ type GroupDoc struct {
 	MlsEpoch       int64               `firestore:"mlsEpoch,omitempty"`
 	PendingDevices []string            `firestore:"pendingDevices,omitempty"`
 	Devices        map[string][]string `firestore:"devices,omitempty"`
+	// Rejoin is, per member, the devices that lost their group state and asked to be added again (RejoinGroup); a commit
+	// that welcomes one clears it, and a member who leaves takes theirs along.
+	Rejoin map[string][]string `firestore:"rejoin,omitempty"`
 }
 
 // GroupMsgDoc is groups/{gid}/groupMessages/{msgId}: a text message (Event "text") or a system line. UpdatedAt moves on

@@ -63,7 +63,10 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     pinWriteUnavailable: _tabs.writeUnavailable,
   );
 
-  Future<void> load() async {
+  /// Reads the header, rules, owner and moderators. Returns the failure of a
+  /// refresh that kept the header it had (for the screen's snackbar), else
+  /// null; a first load that fails shows the error state instead.
+  Future<AppException?> load() async {
     final generation = ++_generation;
     if (state.community == null) {
       emit(
@@ -72,7 +75,7 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     }
     try {
       final r = await _communities.getCommunity(communityId);
-      if (isClosed || generation != _generation) return;
+      if (isClosed || generation != _generation) return null;
       emit(
         state.copyWith(
           status: CommunityDetailStatus.ready,
@@ -83,14 +86,17 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
           clearError: true,
         ),
       );
+      return null;
     } on NotFoundException {
-      if (isClosed || generation != _generation) return;
+      if (isClosed || generation != _generation) return null;
       emit(state.copyWith(status: CommunityDetailStatus.unavailable));
+      return null;
     } on AppException catch (error) {
-      if (isClosed || generation != _generation) return;
-      // A refresh that fails keeps the header it has.
-      if (state.community != null) return;
+      if (isClosed || generation != _generation) return null;
+      // A refresh that fails keeps the header it has, and says so.
+      if (state.community != null) return error;
       emit(state.copyWith(status: CommunityDetailStatus.error, error: error));
+      return null;
     }
   }
 

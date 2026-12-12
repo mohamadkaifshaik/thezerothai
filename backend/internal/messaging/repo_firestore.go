@@ -298,7 +298,7 @@ func (r *FirestoreRepo) sendTx(ctx context.Context, tx *firestore.Transaction, p
 		res.Conv = *conv
 		// Not a participant, or a participant of a conversation whose peer is gone: refused before the graph read.
 		if !conv.hasParticipant(p.UID) || len(conv.Gone) > 0 {
-			_, derr := decideSend(conv, p.UID, false, p.MaxUnanswered)
+			_, derr := decideSend(conv, p.UID, false, p.MaxUnanswered, p.control())
 			return res, derr
 		}
 	}
@@ -322,7 +322,7 @@ func (r *FirestoreRepo) sendTx(ctx context.Context, tx *firestore.Transaction, p
 		return res, errDMPolicy
 	}
 
-	dec, derr := decideSend(conv, p.UID, res.Mutual, p.MaxUnanswered)
+	dec, derr := decideSend(conv, p.UID, res.Mutual, p.MaxUnanswered, p.control())
 	if errors.Is(derr, ErrRequestLimit) {
 		// The refused send may be the replay of the last allowed message of this key: answer it as a replay.
 		return r.replayOrRefuse(ctx, tx, p, res, derr)

@@ -73,6 +73,9 @@ type keysModule struct {
 // push is notifications' push registrations (keys.PushRegistrations, the notifications repository), dropped by a REMOTE
 // removal that carries a session cut (lane D PR 5); required, like the session cutter.
 //
+// groups is messaging's group devices (keys.GroupDevices, the messaging repository): every removal takes the device out
+// of the caller's encrypted groups before deleting it (audit P0, PR 1.2); required, like push.
+//
 // sessions is identity's session cut and its refresh-token revoke (security audit H1), one value (Build passes
 // newIdentityKeysSessions): a REMOTE removal writes the cut, then revokes. One value, so the revoke can never be wired
 // to a different identity than the cut.
@@ -82,15 +85,15 @@ type keysModule struct {
 // always applies), so unlike the claim cap it is not required.
 //
 // serverOpts configure the handler (Build passes the app version floor, keys.WithClientFloor).
-func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permission, convID func(a, b string) string, claimCap *ratelimit.DailyCap, chargeLookups func(context.Context, string, int) error, reauthMaxAge time.Duration, sessions sessionCutRevoker, revokeCap *ratelimit.DailyCap, push keys.PushRegistrations, log *slog.Logger, serverOpts ...keys.ServerOption) (keysModule, error) {
-	if repo == nil || perm == nil || convID == nil || claimCap == nil || chargeLookups == nil || sessions == nil || push == nil {
-		return keysModule{}, errors.New("keys: missing repository, permission, conversation id function, claim cap, lookup cap, session cutter or push registrations")
+func newKeysModule(repo keys.Repo, fc keys.FlagChecker, perm messaging.Permission, convID func(a, b string) string, claimCap *ratelimit.DailyCap, chargeLookups func(context.Context, string, int) error, reauthMaxAge time.Duration, sessions sessionCutRevoker, revokeCap *ratelimit.DailyCap, push keys.PushRegistrations, groups keys.GroupDevices, log *slog.Logger, serverOpts ...keys.ServerOption) (keysModule, error) {
+	if repo == nil || perm == nil || convID == nil || claimCap == nil || chargeLookups == nil || sessions == nil || push == nil || groups == nil {
+		return keysModule{}, errors.New("keys: missing repository, permission, conversation id function, claim cap, lookup cap, session cutter, push registrations or group devices")
 	}
 	if reauthMaxAge <= 0 {
 		return keysModule{}, errors.New("keys: missing reauth max age")
 	}
 	svc := keys.New(keys.Deps{Repo: repo, Permission: keysPermission{m: perm}, Flags: fc, ClaimCap: claimCap, ChargeLookups: chargeLookups,
-		ConversationID: convID, Log: log, ReauthMaxAge: reauthMaxAge, Sessions: sessions, Revoke: sessions, RevokeCap: revokeCap, Push: push, SignInTrust: sessions})
+		ConversationID: convID, Log: log, ReauthMaxAge: reauthMaxAge, Sessions: sessions, Revoke: sessions, RevokeCap: revokeCap, Push: push, Groups: groups, SignInTrust: sessions})
 	return keysModule{svc: svc, server: keys.NewServer(fc, svc, serverOpts...)}, nil
 }
 
@@ -263,6 +266,7 @@ type keysDeps struct {
 	sharedCaps   ratelimit.SharedCounter
 	isNewActor   func(uid string) bool
 	notifRepo    *notifications.FirestoreRepo
+	groupDevices keys.GroupDevices
 	floors       clientinfo.Floors
 	keyDevices   *lateKeyDevices
 }
@@ -272,6 +276,7 @@ type keysDeps struct {
 func registerKeys(routes *routeTable, cfg config.Config, log *slog.Logger, d keysDeps) error {
 	keysRepo, messagingSvc, identitySvc, featureFlags, sharedCaps := d.keysRepo, d.messagingSvc, d.identitySvc, d.featureFlags, d.sharedCaps
 	isNewActor, notifRepo, floors, keyDevices := d.isNewActor, d.notifRepo, d.floors, d.keyDevices
+	groupDevices := d.groupDevices
 
 	// messaging.Permission). All six routes are mounted behind FEATURE_E2EE_DM (default off), so the interceptor chain
 	// covers them; the handler runs the flag class per RPC.
@@ -295,7 +300,7 @@ func registerKeys(routes *routeTable, cfg config.Config, log *slog.Logger, d key
 	// (KEYS_SESSION_REVOKES_PER_DAY, default 50, 0 = backstop off; H1 review L6, fix round 2). Over either cap the removal
 	// succeeds, sweeps the device and is never replayed; the cut still guards our API, while pre-cut refresh tokens stay
 	// valid at Firebase until an operator runs the manual revoke follow-up (WARN keys_session_revoke_capped).
-	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, keysRevokeCap(cfg.RateLimit.KeysSessionRevokesPerDay), notifRepo, log, keys.WithClientFloor(floors))
+	keysMod, err := newKeysModule(keysRepo, featureFlags, messagingPermission, messaging.ConversationID, keysClaimCap, lookupCap, cfg.AccountDeleteReauthMaxAge, keysSessions, keysRevokeCap(cfg.RateLimit.KeysSessionRevokesPerDay), notifRepo, groupDevices, log, keys.WithClientFloor(floors))
 	if err != nil {
 		return err
 	}

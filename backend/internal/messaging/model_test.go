@@ -132,25 +132,33 @@ func TestDecideSend(t *testing.T) {
 		conv    *ConvDoc
 		uid     string
 		mutual  bool
+		control bool
 		want    sendDecision
 		wantErr error
 	}{
-		{"new, mutual", nil, "a", true, sendDecision{CreateConv: true, State: stateAccepted}, nil},
-		{"new, not mutual", nil, "a", false, sendDecision{CreateConv: true, State: stateRequest, RecipientInRequests: true}, nil},
-		{"accepted continues", conv(stateAccepted, 0), "a", false, sendDecision{State: stateAccepted}, nil},
-		{"accepted, the other side", conv(stateAccepted, 0), "b", false, sendDecision{State: stateAccepted}, nil},
-		{"request, 1st follow-up", conv(stateRequest, 1), "a", false, sendDecision{State: stateRequest, IncRequest: true, RecipientInRequests: true}, nil},
-		{"request, 3rd message is the last allowed", conv(stateRequest, 2), "a", false, sendDecision{State: stateRequest, IncRequest: true, RecipientInRequests: true}, nil},
-		{"request, 4th message", conv(stateRequest, max), "a", false, sendDecision{}, ErrRequestLimit},
-		{"request, the recipient replies = accepts", conv(stateRequest, max), "b", false, sendDecision{State: stateAccepted, AcceptNow: true}, nil},
-		{"gone conversation", conv(stateAccepted, 0, "b"), "a", true, sendDecision{}, ErrCannotMessage},
-		{"gone conversation, request", conv(stateRequest, 1, "a"), "b", false, sendDecision{}, ErrCannotMessage},
-		{"not a participant", conv(stateAccepted, 0), "z", true, sendDecision{}, ErrNotFound},
+		{"new, mutual", nil, "a", true, false, sendDecision{CreateConv: true, State: stateAccepted}, nil},
+		{"new, not mutual", nil, "a", false, false, sendDecision{CreateConv: true, State: stateRequest, RecipientInRequests: true}, nil},
+		{"accepted continues", conv(stateAccepted, 0), "a", false, false, sendDecision{State: stateAccepted}, nil},
+		{"accepted, the other side", conv(stateAccepted, 0), "b", false, false, sendDecision{State: stateAccepted}, nil},
+		{"request, 1st follow-up", conv(stateRequest, 1), "a", false, false, sendDecision{State: stateRequest, IncRequest: true, RecipientInRequests: true}, nil},
+		{"request, 3rd message is the last allowed", conv(stateRequest, 2), "a", false, false, sendDecision{State: stateRequest, IncRequest: true, RecipientInRequests: true}, nil},
+		{"request, 4th message", conv(stateRequest, max), "a", false, false, sendDecision{}, ErrRequestLimit},
+		{"request, the recipient replies = accepts", conv(stateRequest, max), "b", false, false, sendDecision{State: stateAccepted, AcceptNow: true}, nil},
+		{"gone conversation", conv(stateAccepted, 0, "b"), "a", true, false, sendDecision{}, ErrCannotMessage},
+		{"gone conversation, request", conv(stateRequest, 1, "a"), "b", false, false, sendDecision{}, ErrCannotMessage},
+		{"not a participant", conv(stateAccepted, 0), "z", true, false, sendDecision{}, ErrNotFound},
+		// Control messages (receipt, reaction, edit, unsend, timer) move no request state (audit P1-1).
+		{"control from the recipient does not accept", conv(stateRequest, 1), "b", false, true, sendDecision{State: stateRequest}, nil},
+		{"control from the requester is not counted", conv(stateRequest, 1), "a", false, true, sendDecision{State: stateRequest, RecipientInRequests: true}, nil},
+		{"control from the requester at the limit", conv(stateRequest, max), "a", false, true, sendDecision{State: stateRequest, RecipientInRequests: true}, nil},
+		{"control in an accepted conversation", conv(stateAccepted, 0), "b", false, true, sendDecision{State: stateAccepted}, nil},
+		{"control, gone conversation", conv(stateRequest, 1, "a"), "b", false, true, sendDecision{}, ErrCannotMessage},
+		{"control, not a participant", conv(stateRequest, 1), "z", false, true, sendDecision{}, ErrNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := decideSend(tt.conv, tt.uid, tt.mutual, max)
+			got, err := decideSend(tt.conv, tt.uid, tt.mutual, max, tt.control)
 			if !errors.Is(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}

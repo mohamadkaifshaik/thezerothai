@@ -9,6 +9,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/message_composer.
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
@@ -120,7 +121,7 @@ void main() {
         );
         expect(avatar.width, phone ? 52 : 50);
         final time = tester.getRect(
-          find.descendant(of: row, matching: find.text('1m')),
+          find.descendant(of: row, matching: find.byKey(InboxChatRow.timeKey)),
         );
         expect(time.right, greaterThan(tester.getRect(row).right - 24));
         // New message: the gradient button on a phone, the header action on

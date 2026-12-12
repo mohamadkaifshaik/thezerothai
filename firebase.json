@@ -33,6 +33,13 @@
         }
       },
       {
+        "regex": "^/communities/[0-9]{19}$",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
         "regex": "^/post/[0-9]{19}$",
         "run": {
           "serviceId": "api",

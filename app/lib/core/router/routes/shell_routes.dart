@@ -13,6 +13,7 @@ import '../../../features/communities/presentation/community_members_screen.dart
 import '../../../features/communities/presentation/community_moderation_log_screen.dart';
 import '../../../features/communities/presentation/community_screen.dart';
 import '../../../features/communities/presentation/create_community_screen.dart';
+import '../../../features/communities/presentation/edit_community_screen.dart';
 import '../../../features/beacons/presentation/beacon_people_screen.dart';
 import '../../../features/beacons/presentation/beacon_screen.dart';
 import '../../../features/beacons/presentation/beacons_screen.dart';
@@ -202,6 +203,17 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       path: '/communities/:id',
       builder: (context, state) => AuthGate(
         child: CommunityScreen(communityId: state.pathParameters['id']!),
+      ),
+    ),
+    GoRoute(
+      path: '/communities/:id/edit',
+      builder: (context, state) => AuthGate(
+        child: EditCommunityScreen(
+          communityId: state.pathParameters['id']!,
+          args: state.extra is EditCommunityArgs
+              ? state.extra! as EditCommunityArgs
+              : null,
+        ),
       ),
     ),
     GoRoute(

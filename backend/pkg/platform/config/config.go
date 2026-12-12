@@ -879,6 +879,9 @@ func Load() (Config, error) {
 	}{
 		{&rl.MessagesMarkReadPerDay, "MESSAGES_MARK_READ_PER_DAY", 500},
 		{&rl.MessagesMutationsPerDay, "MESSAGES_MUTATIONS_PER_DAY", 500},
+		// Encrypted control messages (SendMessage and SendGroupMessage with control_message), limit_name
+		// "messages_control_daily": their own cap instead of the send cap.
+		{&rl.MessagesControlPerDay, "MESSAGES_CONTROL_PER_DAY", 1000},
 		// CommitConversation per uid ("messages_commits_daily", every call), per (uid, conversation)
 		// ("messages_commits_per_conversation_daily", drawn on by the messaging service) and its resets
 		// ("messages_resets_daily", drawn on by the messaging service); a reset counts against all three.

@@ -1,9 +1,11 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
-import 'package:dzeroth/features/messages/presentation/messages_list_detail.dart' show kNewMessageLabel;
+import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart'
+    show kNewGroupTitle;
+import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/inbox_chat_row.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/inbox_controls.dart';
-import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/fixtures/messages_tablet_fixtures.dart';
 import '../../../support/rigs/messaging_flow_rig.dart';
 import '../groups/fake_group_chats.dart';
+
 import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 
 /// Roadmap P1-6 (W3): the inbox has one control set at every width: the
@@ -20,6 +23,8 @@ import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 /// rows as they narrow the conversations.
 void main() {
   final trip = 'ab12' * 8;
+  // Newer than every conversation: the group rows sort to the top.
+  final recent = DateTime.now().add(const Duration(minutes: 1));
   final team = 'cd34' * 8;
   const sizes = <String, Size>{
     'phone': Size(390, 844),
@@ -36,8 +41,8 @@ void main() {
   }) async {
     final chats = FakeGroupChats()
       ..groups.addAll([
-        aGroup(id: trip, name: 'Trip', unread: 2),
-        aGroup(id: team, name: 'Team'),
+        aGroup(id: trip, name: 'Trip', unread: 2, lastAt: recent),
+        aGroup(id: team, name: 'Team', lastAt: recent),
       ]);
     final rig = MessagingFlowRig(
       server: directChats ? tabletServer() : FakeMessagingServer(),
@@ -66,7 +71,7 @@ void main() {
     of: controls(),
     matching: find.widgetWithText(AppFilterPill, label),
   );
-  Finder groupRow(String name) => find.widgetWithText(ListTile, name);
+  Finder groupRow(String name) => find.widgetWithText(GroupInboxRow, name);
   Finder peerRow(int n) => conversationRow(inboxId(n));
 
   Future<void> tapChip(WidgetTester tester, String label) async {
@@ -146,29 +151,53 @@ void main() {
         await done(tester);
       });
 
-      // Roadmap P2-1 (W7): with groups listed, the inbox is not empty; and
-      // the New message button follows the empty view's alignment.
-      testWidgets('groups but no direct chats: "No direct messages yet"', (
+      // Unified inbox: with groups listed the inbox is not empty, and
+      // there is no "direct messages" sub-state.
+      testWidgets('groups but no direct chats: the groups are the inbox', (
         tester,
       ) async {
         await open(tester, size, directChats: false);
         expect(groupRow('Trip'), findsOneWidget);
+        expect(groupRow('Team'), findsOneWidget);
         expect(find.text('Welcome to your inbox'), findsNothing);
-        final title = find.text('No direct messages yet');
-        expect(title, findsOneWidget);
-        final button = find.widgetWithText(AppPillButton, kNewMessageLabel);
-        expect(button, findsOneWidget);
-        if (name == 'phone') {
+        expect(find.text('No direct messages yet'), findsNothing);
+        await done(tester);
+      });
+
+      testWidgets('one list: no Groups header, no inline New group, groups '
+          'and chats share the row geometry', (tester) async {
+        await open(tester, size);
+        expect(find.text('Groups'), findsOneWidget); // the filter pill only
+        expect(find.text(kNewGroupTitle), findsNothing);
+        expect(find.byIcon(Icons.lock_outline), findsNothing);
+        final group = tester.getRect(groupRow('Trip'));
+        final peer = tester.getRect(
+          find.descendant(of: peerRow(0), matching: find.byType(InboxChatRow)),
+        );
+        expect(group.height, peer.height);
+        expect(group.height, greaterThanOrEqualTo(48));
+        expect(group.width, peer.width);
+        expect(group.left, peer.left);
+        Rect avatarOf(Finder row) => tester.getRect(
+          find.descendant(of: row, matching: find.byType(CircleAvatar)).first,
+        );
+        expect(avatarOf(groupRow('Trip')).size, avatarOf(peerRow(0)).size);
+        expect(avatarOf(groupRow('Trip')).left, avatarOf(peerRow(0)).left);
+        final groupTime = find.descendant(
+          of: groupRow('Trip'),
+          matching: find.byKey(InboxChatRow.timeKey),
+        );
+        final peerTime = find.descendant(
+          of: peerRow(0),
+          matching: find.byKey(InboxChatRow.timeKey),
+        );
+        if (groupTime.evaluate().isNotEmpty) {
           expect(
-            tester.getCenter(button).dx,
-            moreOrLessEquals(tester.getCenter(title).dx, epsilon: 1),
-          );
-        } else {
-          expect(
-            tester.getTopLeft(button).dx,
-            moreOrLessEquals(tester.getTopLeft(title).dx, epsilon: 1),
+            tester.getRect(groupTime).right,
+            moreOrLessEquals(tester.getRect(peerTime).right, epsilon: 0.5),
           );
         }
+        expect(tester.takeException(), isNull);
         await done(tester);
       });
 

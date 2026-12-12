@@ -104,6 +104,7 @@ func TestValidateEncrypted_Fields(t *testing.T) {
 		{"epoch overflow", encReq(func(r *messagingv1.SendMessageRequest) { r.MlsEpoch = math.MaxUint64 }), "mls_epoch"},
 		{"init generation 2", initReq(func(r *messagingv1.SendMessageRequest) { r.MlsGeneration = 2 }), "mls_generation"},
 		{"init epoch 2", initReq(func(r *messagingv1.SendMessageRequest) { r.MlsEpoch = 2 }), "mls_epoch"},
+		{"control message with init", initReq(func(r *messagingv1.SendMessageRequest) { r.ControlMessage = true }), "control_message"},
 		{"init commit empty", initReq(func(r *messagingv1.SendMessageRequest) { r.MlsInit.Commit = nil }), "commit"},
 		{"init commit too big", initReq(func(r *messagingv1.SendMessageRequest) { r.MlsInit.Commit = big(MaxCommitBytes + 1) }), "commit"},
 		{"init welcome empty", initReq(func(r *messagingv1.SendMessageRequest) { r.MlsInit.Welcome = nil }), "welcome"},

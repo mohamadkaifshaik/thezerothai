@@ -5168,12 +5168,14 @@ class GroupMember extends $pb.GeneratedMessage {
     $core.bool? admin,
     $1.Timestamp? joinedAt,
     $core.Iterable<$core.String>? deviceIds,
+    $core.Iterable<$core.String>? rejoinDeviceIds,
   }) {
     final result = GroupMember._();
     if (user != null) result.user = user;
     if (admin != null) result.admin = admin;
     if (joinedAt != null) result.joinedAt = joinedAt;
     if (deviceIds != null) result.deviceIds.addAll(deviceIds);
+    if (rejoinDeviceIds != null) result.rejoinDeviceIds.addAll(rejoinDeviceIds);
     return result;
   }
 
@@ -5197,6 +5199,7 @@ class GroupMember extends $pb.GeneratedMessage {
     ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'joinedAt',
         subBuilder: $1.Timestamp.$_createMessage)
     ..pPS(4, _omitFieldNames ? '' : 'deviceIds')
+    ..pPS(5, _omitFieldNames ? '' : 'rejoinDeviceIds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5258,6 +5261,13 @@ class GroupMember extends $pb.GeneratedMessage {
   /// member and is not pending removal means the group cannot be trusted.
   @$pb.TagNumber(4)
   $pb.PbList<$core.String> get deviceIds => $_getList(3);
+
+  /// MLS only: the member's devices that lost their group state (a gap past commit retention, a removal they did not
+  /// ask for, a reinstall) and asked to be added again (RejoinGroup). Any member's client adds them with a commit and a
+  /// welcome (CommitGroup, welcome_device_ids); a welcome to one clears it here. A device listed here that is still in the
+  /// tree is also in Group.pending_removal_device_ids, so its stale leaf is removed first.
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get rejoinDeviceIds => $_getList(4);
 }
 
 class Group extends $pb.GeneratedMessage {
@@ -8578,6 +8588,151 @@ class AckGroupWelcomesResponse extends $pb.GeneratedMessage {
   static AckGroupWelcomesResponse? _defaultInstance;
 }
 
+class RejoinGroupRequest extends $pb.GeneratedMessage {
+  factory RejoinGroupRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? deviceId,
+  }) {
+    final result = RejoinGroupRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (deviceId != null) result.deviceId = deviceId;
+    return result;
+  }
+
+  RejoinGroupRequest._();
+
+  factory RejoinGroupRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejoinGroupRequest()..mergeFromBuffer(data, registry);
+  factory RejoinGroupRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejoinGroupRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RejoinGroupRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: RejoinGroupRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'deviceId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejoinGroupRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejoinGroupRequest copyWith(void Function(RejoinGroupRequest) updates) =>
+      super.copyWith((message) => updates(message as RejoinGroupRequest))
+          as RejoinGroupRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RejoinGroupRequest() / RejoinGroupRequest.new instead')
+  static RejoinGroupRequest create() => RejoinGroupRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RejoinGroupRequest._();
+  @$core.override
+  RejoinGroupRequest createEmptyInstance() => RejoinGroupRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RejoinGroupRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RejoinGroupRequest>(
+          RejoinGroupRequest.$_createMessage);
+  static RejoinGroupRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  /// One of the caller's registered devices.
+  @$pb.TagNumber(3)
+  $core.String get deviceId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set deviceId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDeviceId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDeviceId() => $_clearField(3);
+}
+
+class RejoinGroupResponse extends $pb.GeneratedMessage {
+  factory RejoinGroupResponse({
+    Group? group,
+  }) {
+    final result = RejoinGroupResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  RejoinGroupResponse._();
+
+  factory RejoinGroupResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejoinGroupResponse()..mergeFromBuffer(data, registry);
+  factory RejoinGroupResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejoinGroupResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RejoinGroupResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: RejoinGroupResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejoinGroupResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejoinGroupResponse copyWith(void Function(RejoinGroupResponse) updates) =>
+      super.copyWith((message) => updates(message as RejoinGroupResponse))
+          as RejoinGroupResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RejoinGroupResponse() / RejoinGroupResponse.new instead')
+  static RejoinGroupResponse create() => RejoinGroupResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RejoinGroupResponse._();
+  @$core.override
+  RejoinGroupResponse createEmptyInstance() => RejoinGroupResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RejoinGroupResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RejoinGroupResponse>(
+          RejoinGroupResponse.$_createMessage);
+  static RejoinGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
 class MessagingServiceApi {
   final $pb.RpcClient _client;
 
@@ -9175,6 +9330,17 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, AckGroupWelcomesRequest request) =>
       _client.invoke<AckGroupWelcomesResponse>(ctx, 'MessagingService',
           'AckGroupWelcomes', request, AckGroupWelcomesResponse());
+
+  /// Asks the other members to add one of the caller's devices to an encrypted group again, after it lost its group state
+  /// (a gap past commit retention, a removal, a reinstall). The device must be a registered device of the caller. If the
+  /// group still lists it, it becomes a pending removal (its stale leaf must go before anyone sends); either way it is
+  /// listed in GroupMember.rejoin_device_ids until a commit welcomes it. Already listed is a success that writes nothing.
+  /// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
+  /// out stay unreadable on it. Rate limit: "messages_mutation_daily".
+  $async.Future<RejoinGroupResponse> rejoinGroup(
+          $pb.ClientContext? ctx, RejoinGroupRequest request) =>
+      _client.invoke<RejoinGroupResponse>(ctx, 'MessagingService',
+          'RejoinGroup', request, RejoinGroupResponse());
 }
 
 const $core.bool _omitFieldNames =

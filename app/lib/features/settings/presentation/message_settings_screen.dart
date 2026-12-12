@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/feature_flags/feature_flags.dart';
@@ -10,6 +11,8 @@ import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
+import '../../messages/groups/groups_feature_flag.dart';
+import '../../messages/groups/presentation/group_copy.dart' show kNewGroupTitle;
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
 import '../../messages/domain/messaging_feature_gate.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -22,9 +25,9 @@ import 'settings_up.dart';
 import 'widgets/message_privacy_rows.dart';
 
 /// Settings > Message settings (`/settings/messages`, also the Messages
-/// gear): "Who can message you" (F9) and "Read receipts" (F3), each shown by
-/// its own rule (flag, or the undo rule while it is set). With neither, a
-/// "not available" line. 0 RPCs to open: the values are the server's answer
+/// gear): "New group" (flag `groups`, messaging on), "Who can message you"
+/// (F9) and "Read receipts" (F3), each shown by its own rule (flag, or the
+/// undo rule while it is set). With none, a "not available" line. 0 RPCs to open: the values are the server's answer
 /// already in [MessagePrivacyScope]'s store.
 class MessageSettingsScreen extends StatelessWidget {
   const MessageSettingsScreen({super.key});
@@ -68,6 +71,19 @@ class MessageSettingsScreen extends StatelessWidget {
       context,
       messagingOn: messagingOn,
     );
+    final newGroup = messagingOn && isFeatureEnabled(context, kFeatureGroups)
+        ? SettingsGroup(
+            rows: [
+              SettingsRow(
+                key: const ValueKey('message-settings-new-group'),
+                icon: Icons.group_add_outlined,
+                title: kNewGroupTitle,
+                subtitle: 'An end-to-end encrypted group chat',
+                onTap: () => context.push(AppRouter.groupNewPath),
+              ),
+            ],
+          )
+        : null;
     if (!visible.any) {
       // A flag is on but this session has no server answer yet (a refresh
       // running, or failed): a placeholder or the error, never "not
@@ -108,6 +124,16 @@ class MessageSettingsScreen extends StatelessWidget {
           ],
         );
       }
+      // Only New group to offer (groups on, no privacy row).
+      if (newGroup != null) {
+        return ListView(
+          padding: EdgeInsets.only(
+            top: AppSpacing.md,
+            bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [newGroup],
+        );
+      }
       return ListView(
         padding:
             const EdgeInsets.all(AppSpacing.md) + shellBottomInsets(context),
@@ -127,6 +153,8 @@ class MessageSettingsScreen extends StatelessWidget {
         bottom: AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
+        ?newGroup,
+        if (newGroup != null) const SizedBox(height: AppSpacing.md),
         SettingsGroup(
           rows: [
             if (visible.whoCanMessage)

@@ -22,7 +22,13 @@ type sendDecision struct {
 // decideSend applies the D4 routing rules. conv is nil when the document is missing. mutual says both follow each
 // other (only used when the conversation is created). Errors: ErrCannotMessage (the conversation is gone),
 // ErrNotFound (the caller is not a participant), ErrRequestLimit (the requester sent maxUnanswered messages already).
-func decideSend(conv *ConvDoc, uid string, mutual bool, maxUnanswered int64) (sendDecision, error) {
+//
+// control is an encrypted control message (delete, receipt, timer, edit, reaction): it moves no request state. From
+// the request's recipient it does not accept the request (a receipt or a reaction is not a reply), and from the
+// requester it neither counts toward maxUnanswered nor is refused by it (unsending a request message stays possible).
+// It never opens a conversation (validateEncrypted refuses a control with mls_init; a control into no conversation is
+// answered by encGate). Its volume is bounded by its own daily cap (messages_control_daily) instead.
+func decideSend(conv *ConvDoc, uid string, mutual bool, maxUnanswered int64, control bool) (sendDecision, error) {
 	if conv == nil {
 		if mutual {
 			return sendDecision{CreateConv: true, State: stateAccepted}, nil
@@ -37,6 +43,9 @@ func decideSend(conv *ConvDoc, uid string, mutual bool, maxUnanswered int64) (se
 	}
 	if conv.State != stateRequest {
 		return sendDecision{State: stateAccepted}, nil
+	}
+	if control {
+		return sendDecision{State: stateRequest, RecipientInRequests: uid != conv.RequestTo}, nil
 	}
 	if uid == conv.RequestTo {
 		return sendDecision{State: stateAccepted, AcceptNow: true}, nil

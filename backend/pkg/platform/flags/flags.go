@@ -200,6 +200,36 @@ func (r *Registry) GloballyOff(name string) bool {
 	return false
 }
 
+// GloballyOn reports whether the named flag is effectively on for every caller (Enabled(uid, name) is true for every
+// uid): its own spec and the spec of every flag it requires are On, retired, or Percent 100 or more. Allowlist and any
+// smaller Percent are rollouts, so they are not globally on. A public, unauthenticated surface (a web preview) uses it
+// to fail closed while a feature is still in a staged rollout. It never reports true where Enabled is false for some uid.
+func (r *Registry) GloballyOn(name string) bool {
+	if r == nil || !r.rawGloballyOn(name) {
+		return false
+	}
+	for _, a := range r.ancestors[name] {
+		if !r.rawGloballyOn(a) {
+			return false
+		}
+	}
+	return true
+}
+
+func (r *Registry) rawGloballyOn(name string) bool {
+	if r.broken[name] {
+		return false
+	}
+	s, ok := r.specs[name]
+	if !ok {
+		return false
+	}
+	if s.retired || s.Mode == On {
+		return true
+	}
+	return s.Mode == Percent && s.Percent >= 100
+}
+
 func (r *Registry) rawGloballyOff(name string) bool {
 	if r.broken[name] {
 		return true

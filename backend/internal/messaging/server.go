@@ -233,3 +233,8 @@ func (s *Server) ListGroupWelcomes(ctx context.Context, req *connect.Request[mes
 func (s *Server) AckGroupWelcomes(ctx context.Context, req *connect.Request[messagingv1.AckGroupWelcomesRequest]) (*connect.Response[messagingv1.AckGroupWelcomesResponse], error) {
 	return call(ctx, s.floor, req, s.svc.AckGroupWelcomes)
 }
+
+// RejoinGroup implements the RPC; the rules are Service.RejoinGroup (groups_rejoin.go).
+func (s *Server) RejoinGroup(ctx context.Context, req *connect.Request[messagingv1.RejoinGroupRequest]) (*connect.Response[messagingv1.RejoinGroupResponse], error) {
+	return call(ctx, s.floor, req, s.svc.RejoinGroup)
+}

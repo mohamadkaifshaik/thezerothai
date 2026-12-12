@@ -47,9 +47,11 @@
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/plans/" />
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/post/" />
                 <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/rankings/" />
+                <data android:scheme="https" android:host="dzeroth.com" android:pathPrefix="/communities/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/plans/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/post/" />
                 <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/rankings/" />
+                <data android:scheme="https" android:host="dzeroth-dev.web.app" android:pathPrefix="/communities/" />
             </intent-filter>
         </activity>
         <!-- Channel the backend names in every push (fcm.go ChannelID); it is

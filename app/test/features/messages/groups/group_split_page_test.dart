@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_side_boxes.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/new_group_screen.dart';
@@ -23,6 +26,8 @@ import 'fake_group_chats.dart';
 /// shared [MessageInputBar].
 void main() {
   final trip = 'ab12' * 8;
+  // Newer than every conversation: the group rows sort to the top.
+  final recent = DateTime.now().add(const Duration(minutes: 1));
   final team = 'cd34' * 8;
   const flags = {...kMessagesTabletFlags, 'groups'};
 
@@ -33,8 +38,8 @@ void main() {
   }) async {
     final chats = FakeGroupChats()
       ..groups.addAll([
-        aGroup(id: trip, name: 'Trip'),
-        aGroup(id: team, name: 'Team'),
+        aGroup(id: trip, name: 'Trip', lastAt: recent),
+        aGroup(id: team, name: 'Team', lastAt: recent),
       ])
       ..thread = GroupThread(
         group: aGroup(id: trip),
@@ -54,7 +59,7 @@ void main() {
   Future<void> done(WidgetTester tester) => tester.pumpWidget(const SizedBox());
 
   Finder groupRow(String name) =>
-      inMessagesPane(find.widgetWithText(ListTile, name));
+      inMessagesPane(find.widgetWithText(GroupInboxRow, name));
 
   Finder shellAround(Type page) =>
       find.ancestor(of: find.byType(page), matching: find.byType(MainShell));
@@ -67,8 +72,8 @@ void main() {
     expect(shellAround(GroupThreadScreen), findsOneWidget);
     expect(find.byType(AppNavRail), findsOneWidget);
     expect(findMessagesPane(), findsOneWidget);
-    expect(tester.widget<ListTile>(groupRow('Trip')).selected, isTrue);
-    expect(tester.widget<ListTile>(groupRow('Team')).selected, isFalse);
+    expect(tester.widget<GroupInboxRow>(groupRow('Trip')).selected, isTrue);
+    expect(tester.widget<GroupInboxRow>(groupRow('Team')).selected, isFalse);
     // The group is the detail: after the rail and the list.
     final list = ShellGeometry.listPaneWidthFor(1024 - 80);
     expect(tester.getRect(find.byType(GroupThreadScreen)).left, 80 + list + 1);
@@ -86,7 +91,7 @@ void main() {
     await tester.tap(groupRow('Team'));
     await tester.pumpAndSettle();
     expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupPath(team)]);
-    expect(tester.widget<ListTile>(groupRow('Team')).selected, isTrue);
+    expect(tester.widget<GroupInboxRow>(groupRow('Team')).selected, isTrue);
 
     await tester.tap(groupRow('Team'));
     await tester.pumpAndSettle();
@@ -94,9 +99,12 @@ void main() {
     await done(tester);
   });
 
-  testWidgets('1024: New group opens beside the list', (tester) async {
+  testWidgets('1024: New group (from Message settings) opens beside the '
+      'list', (tester) async {
     final (rig, _) = await open(tester, location: AppRouter.messagesPath);
-    await tester.tap(inMessagesPane(find.text(kNewGroupTitle)));
+    // No inline New group in the inbox any more.
+    expect(inMessagesPane(find.text(kNewGroupTitle)), findsNothing);
+    unawaited(rig.appRouter.router.push(AppRouter.groupNewPath));
     await tester.pumpAndSettle();
 
     expect(rig.stack, [AppRouter.messagesPath, AppRouter.groupNewPath]);
@@ -122,7 +130,7 @@ void main() {
 
     expect(shellAround(GroupThreadScreen), findsOneWidget);
     expect(findMessagesPane(), findsOneWidget);
-    expect(tester.widget<ListTile>(groupRow('Trip')).selected, isTrue);
+    expect(tester.widget<GroupInboxRow>(groupRow('Trip')).selected, isTrue);
     expect(tester.takeException(), isNull);
     await done(tester);
   });

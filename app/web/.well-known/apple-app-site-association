@@ -17,6 +17,10 @@
           {
             "/": "/rankings/*",
             "comment": "Shared Regional Rankings and Creator Rank Cards"
+          },
+          {
+            "/": "/communities/*",
+            "comment": "Shared Communities"
           }
         ]
       }

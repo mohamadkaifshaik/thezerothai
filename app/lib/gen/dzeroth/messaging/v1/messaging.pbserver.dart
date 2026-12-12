@@ -15,151 +15,155 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'messaging.pb.dart' as $4;
+import 'messaging.pb.dart' as $5;
 import 'messaging.pbjson.dart';
 
 export 'messaging.pb.dart';
 
 abstract class MessagingServiceBase extends $pb.GeneratedService {
-  $async.Future<$4.SendMessageResponse> sendMessage(
-      $pb.ServerContext ctx, $4.SendMessageRequest request);
-  $async.Future<$4.CheckPostShareResponse> checkPostShare(
-      $pb.ServerContext ctx, $4.CheckPostShareRequest request);
-  $async.Future<$4.ListConversationsResponse> listConversations(
-      $pb.ServerContext ctx, $4.ListConversationsRequest request);
-  $async.Future<$4.ListMessagesResponse> listMessages(
-      $pb.ServerContext ctx, $4.ListMessagesRequest request);
-  $async.Future<$4.MarkConversationReadResponse> markConversationRead(
-      $pb.ServerContext ctx, $4.MarkConversationReadRequest request);
-  $async.Future<$4.AcceptMessageRequestResponse> acceptMessageRequest(
-      $pb.ServerContext ctx, $4.AcceptMessageRequestRequest request);
-  $async.Future<$4.DeleteConversationResponse> deleteConversation(
-      $pb.ServerContext ctx, $4.DeleteConversationRequest request);
-  $async.Future<$4.ListMessageSuggestionsResponse> listMessageSuggestions(
-      $pb.ServerContext ctx, $4.ListMessageSuggestionsRequest request);
-  $async.Future<$4.CommitConversationResponse> commitConversation(
-      $pb.ServerContext ctx, $4.CommitConversationRequest request);
-  $async.Future<$4.ListConversationCommitsResponse> listConversationCommits(
-      $pb.ServerContext ctx, $4.ListConversationCommitsRequest request);
-  $async.Future<$4.ListEpochMessagesResponse> listEpochMessages(
-      $pb.ServerContext ctx, $4.ListEpochMessagesRequest request);
-  $async.Future<$4.ListWelcomesResponse> listWelcomes(
-      $pb.ServerContext ctx, $4.ListWelcomesRequest request);
-  $async.Future<$4.AckWelcomesResponse> ackWelcomes(
-      $pb.ServerContext ctx, $4.AckWelcomesRequest request);
-  $async.Future<$4.ListMessageTombstonesResponse> listMessageTombstones(
-      $pb.ServerContext ctx, $4.ListMessageTombstonesRequest request);
-  $async.Future<$4.TombstoneOwnMessageResponse> tombstoneOwnMessage(
-      $pb.ServerContext ctx, $4.TombstoneOwnMessageRequest request);
-  $async.Future<$4.CreateRealtimeTicketResponse> createRealtimeTicket(
-      $pb.ServerContext ctx, $4.CreateRealtimeTicketRequest request);
-  $async.Future<$4.EditMessageResponse> editMessage(
-      $pb.ServerContext ctx, $4.EditMessageRequest request);
-  $async.Future<$4.SetMessageTimerResponse> setMessageTimer(
-      $pb.ServerContext ctx, $4.SetMessageTimerRequest request);
-  $async.Future<$4.CreateGroupResponse> createGroup(
-      $pb.ServerContext ctx, $4.CreateGroupRequest request);
-  $async.Future<$4.GetGroupResponse> getGroup(
-      $pb.ServerContext ctx, $4.GetGroupRequest request);
-  $async.Future<$4.ListGroupsResponse> listGroups(
-      $pb.ServerContext ctx, $4.ListGroupsRequest request);
-  $async.Future<$4.RenameGroupResponse> renameGroup(
-      $pb.ServerContext ctx, $4.RenameGroupRequest request);
-  $async.Future<$4.AddGroupMembersResponse> addGroupMembers(
-      $pb.ServerContext ctx, $4.AddGroupMembersRequest request);
-  $async.Future<$4.RemoveGroupMemberResponse> removeGroupMember(
-      $pb.ServerContext ctx, $4.RemoveGroupMemberRequest request);
-  $async.Future<$4.SetGroupAdminResponse> setGroupAdmin(
-      $pb.ServerContext ctx, $4.SetGroupAdminRequest request);
-  $async.Future<$4.SendGroupMessageResponse> sendGroupMessage(
-      $pb.ServerContext ctx, $4.SendGroupMessageRequest request);
-  $async.Future<$4.ListGroupMessagesResponse> listGroupMessages(
-      $pb.ServerContext ctx, $4.ListGroupMessagesRequest request);
-  $async.Future<$4.MarkGroupReadResponse> markGroupRead(
-      $pb.ServerContext ctx, $4.MarkGroupReadRequest request);
-  $async.Future<$4.EditGroupMessageResponse> editGroupMessage(
-      $pb.ServerContext ctx, $4.EditGroupMessageRequest request);
-  $async.Future<$4.UnsendGroupMessageResponse> unsendGroupMessage(
-      $pb.ServerContext ctx, $4.UnsendGroupMessageRequest request);
-  $async.Future<$4.CommitGroupResponse> commitGroup(
-      $pb.ServerContext ctx, $4.CommitGroupRequest request);
-  $async.Future<$4.ListGroupCommitsResponse> listGroupCommits(
-      $pb.ServerContext ctx, $4.ListGroupCommitsRequest request);
-  $async.Future<$4.ListGroupWelcomesResponse> listGroupWelcomes(
-      $pb.ServerContext ctx, $4.ListGroupWelcomesRequest request);
-  $async.Future<$4.AckGroupWelcomesResponse> ackGroupWelcomes(
-      $pb.ServerContext ctx, $4.AckGroupWelcomesRequest request);
+  $async.Future<$5.SendMessageResponse> sendMessage(
+      $pb.ServerContext ctx, $5.SendMessageRequest request);
+  $async.Future<$5.CheckPostShareResponse> checkPostShare(
+      $pb.ServerContext ctx, $5.CheckPostShareRequest request);
+  $async.Future<$5.ListConversationsResponse> listConversations(
+      $pb.ServerContext ctx, $5.ListConversationsRequest request);
+  $async.Future<$5.ListMessagesResponse> listMessages(
+      $pb.ServerContext ctx, $5.ListMessagesRequest request);
+  $async.Future<$5.MarkConversationReadResponse> markConversationRead(
+      $pb.ServerContext ctx, $5.MarkConversationReadRequest request);
+  $async.Future<$5.AcceptMessageRequestResponse> acceptMessageRequest(
+      $pb.ServerContext ctx, $5.AcceptMessageRequestRequest request);
+  $async.Future<$5.DeleteConversationResponse> deleteConversation(
+      $pb.ServerContext ctx, $5.DeleteConversationRequest request);
+  $async.Future<$5.ListMessageSuggestionsResponse> listMessageSuggestions(
+      $pb.ServerContext ctx, $5.ListMessageSuggestionsRequest request);
+  $async.Future<$5.CommitConversationResponse> commitConversation(
+      $pb.ServerContext ctx, $5.CommitConversationRequest request);
+  $async.Future<$5.ListConversationCommitsResponse> listConversationCommits(
+      $pb.ServerContext ctx, $5.ListConversationCommitsRequest request);
+  $async.Future<$5.ListEpochMessagesResponse> listEpochMessages(
+      $pb.ServerContext ctx, $5.ListEpochMessagesRequest request);
+  $async.Future<$5.ListWelcomesResponse> listWelcomes(
+      $pb.ServerContext ctx, $5.ListWelcomesRequest request);
+  $async.Future<$5.AckWelcomesResponse> ackWelcomes(
+      $pb.ServerContext ctx, $5.AckWelcomesRequest request);
+  $async.Future<$5.ListMessageTombstonesResponse> listMessageTombstones(
+      $pb.ServerContext ctx, $5.ListMessageTombstonesRequest request);
+  $async.Future<$5.TombstoneOwnMessageResponse> tombstoneOwnMessage(
+      $pb.ServerContext ctx, $5.TombstoneOwnMessageRequest request);
+  $async.Future<$5.CreateRealtimeTicketResponse> createRealtimeTicket(
+      $pb.ServerContext ctx, $5.CreateRealtimeTicketRequest request);
+  $async.Future<$5.EditMessageResponse> editMessage(
+      $pb.ServerContext ctx, $5.EditMessageRequest request);
+  $async.Future<$5.SetMessageTimerResponse> setMessageTimer(
+      $pb.ServerContext ctx, $5.SetMessageTimerRequest request);
+  $async.Future<$5.CreateGroupResponse> createGroup(
+      $pb.ServerContext ctx, $5.CreateGroupRequest request);
+  $async.Future<$5.GetGroupResponse> getGroup(
+      $pb.ServerContext ctx, $5.GetGroupRequest request);
+  $async.Future<$5.ListGroupsResponse> listGroups(
+      $pb.ServerContext ctx, $5.ListGroupsRequest request);
+  $async.Future<$5.RenameGroupResponse> renameGroup(
+      $pb.ServerContext ctx, $5.RenameGroupRequest request);
+  $async.Future<$5.AddGroupMembersResponse> addGroupMembers(
+      $pb.ServerContext ctx, $5.AddGroupMembersRequest request);
+  $async.Future<$5.RemoveGroupMemberResponse> removeGroupMember(
+      $pb.ServerContext ctx, $5.RemoveGroupMemberRequest request);
+  $async.Future<$5.SetGroupAdminResponse> setGroupAdmin(
+      $pb.ServerContext ctx, $5.SetGroupAdminRequest request);
+  $async.Future<$5.SendGroupMessageResponse> sendGroupMessage(
+      $pb.ServerContext ctx, $5.SendGroupMessageRequest request);
+  $async.Future<$5.ListGroupMessagesResponse> listGroupMessages(
+      $pb.ServerContext ctx, $5.ListGroupMessagesRequest request);
+  $async.Future<$5.MarkGroupReadResponse> markGroupRead(
+      $pb.ServerContext ctx, $5.MarkGroupReadRequest request);
+  $async.Future<$5.EditGroupMessageResponse> editGroupMessage(
+      $pb.ServerContext ctx, $5.EditGroupMessageRequest request);
+  $async.Future<$5.UnsendGroupMessageResponse> unsendGroupMessage(
+      $pb.ServerContext ctx, $5.UnsendGroupMessageRequest request);
+  $async.Future<$5.CommitGroupResponse> commitGroup(
+      $pb.ServerContext ctx, $5.CommitGroupRequest request);
+  $async.Future<$5.ListGroupCommitsResponse> listGroupCommits(
+      $pb.ServerContext ctx, $5.ListGroupCommitsRequest request);
+  $async.Future<$5.ListGroupWelcomesResponse> listGroupWelcomes(
+      $pb.ServerContext ctx, $5.ListGroupWelcomesRequest request);
+  $async.Future<$5.AckGroupWelcomesResponse> ackGroupWelcomes(
+      $pb.ServerContext ctx, $5.AckGroupWelcomesRequest request);
+  $async.Future<$5.RejoinGroupResponse> rejoinGroup(
+      $pb.ServerContext ctx, $5.RejoinGroupRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'SendMessage':
-        return $4.SendMessageRequest();
+        return $5.SendMessageRequest();
       case 'CheckPostShare':
-        return $4.CheckPostShareRequest();
+        return $5.CheckPostShareRequest();
       case 'ListConversations':
-        return $4.ListConversationsRequest();
+        return $5.ListConversationsRequest();
       case 'ListMessages':
-        return $4.ListMessagesRequest();
+        return $5.ListMessagesRequest();
       case 'MarkConversationRead':
-        return $4.MarkConversationReadRequest();
+        return $5.MarkConversationReadRequest();
       case 'AcceptMessageRequest':
-        return $4.AcceptMessageRequestRequest();
+        return $5.AcceptMessageRequestRequest();
       case 'DeleteConversation':
-        return $4.DeleteConversationRequest();
+        return $5.DeleteConversationRequest();
       case 'ListMessageSuggestions':
-        return $4.ListMessageSuggestionsRequest();
+        return $5.ListMessageSuggestionsRequest();
       case 'CommitConversation':
-        return $4.CommitConversationRequest();
+        return $5.CommitConversationRequest();
       case 'ListConversationCommits':
-        return $4.ListConversationCommitsRequest();
+        return $5.ListConversationCommitsRequest();
       case 'ListEpochMessages':
-        return $4.ListEpochMessagesRequest();
+        return $5.ListEpochMessagesRequest();
       case 'ListWelcomes':
-        return $4.ListWelcomesRequest();
+        return $5.ListWelcomesRequest();
       case 'AckWelcomes':
-        return $4.AckWelcomesRequest();
+        return $5.AckWelcomesRequest();
       case 'ListMessageTombstones':
-        return $4.ListMessageTombstonesRequest();
+        return $5.ListMessageTombstonesRequest();
       case 'TombstoneOwnMessage':
-        return $4.TombstoneOwnMessageRequest();
+        return $5.TombstoneOwnMessageRequest();
       case 'CreateRealtimeTicket':
-        return $4.CreateRealtimeTicketRequest();
+        return $5.CreateRealtimeTicketRequest();
       case 'EditMessage':
-        return $4.EditMessageRequest();
+        return $5.EditMessageRequest();
       case 'SetMessageTimer':
-        return $4.SetMessageTimerRequest();
+        return $5.SetMessageTimerRequest();
       case 'CreateGroup':
-        return $4.CreateGroupRequest();
+        return $5.CreateGroupRequest();
       case 'GetGroup':
-        return $4.GetGroupRequest();
+        return $5.GetGroupRequest();
       case 'ListGroups':
-        return $4.ListGroupsRequest();
+        return $5.ListGroupsRequest();
       case 'RenameGroup':
-        return $4.RenameGroupRequest();
+        return $5.RenameGroupRequest();
       case 'AddGroupMembers':
-        return $4.AddGroupMembersRequest();
+        return $5.AddGroupMembersRequest();
       case 'RemoveGroupMember':
-        return $4.RemoveGroupMemberRequest();
+        return $5.RemoveGroupMemberRequest();
       case 'SetGroupAdmin':
-        return $4.SetGroupAdminRequest();
+        return $5.SetGroupAdminRequest();
       case 'SendGroupMessage':
-        return $4.SendGroupMessageRequest();
+        return $5.SendGroupMessageRequest();
       case 'ListGroupMessages':
-        return $4.ListGroupMessagesRequest();
+        return $5.ListGroupMessagesRequest();
       case 'MarkGroupRead':
-        return $4.MarkGroupReadRequest();
+        return $5.MarkGroupReadRequest();
       case 'EditGroupMessage':
-        return $4.EditGroupMessageRequest();
+        return $5.EditGroupMessageRequest();
       case 'UnsendGroupMessage':
-        return $4.UnsendGroupMessageRequest();
+        return $5.UnsendGroupMessageRequest();
       case 'CommitGroup':
-        return $4.CommitGroupRequest();
+        return $5.CommitGroupRequest();
       case 'ListGroupCommits':
-        return $4.ListGroupCommitsRequest();
+        return $5.ListGroupCommitsRequest();
       case 'ListGroupWelcomes':
-        return $4.ListGroupWelcomesRequest();
+        return $5.ListGroupWelcomesRequest();
       case 'AckGroupWelcomes':
-        return $4.AckGroupWelcomesRequest();
+        return $5.AckGroupWelcomesRequest();
+      case 'RejoinGroup':
+        return $5.RejoinGroupRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -169,80 +173,82 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $core.String methodName, $pb.GeneratedMessage request) {
     switch (methodName) {
       case 'SendMessage':
-        return sendMessage(ctx, request as $4.SendMessageRequest);
+        return sendMessage(ctx, request as $5.SendMessageRequest);
       case 'CheckPostShare':
-        return checkPostShare(ctx, request as $4.CheckPostShareRequest);
+        return checkPostShare(ctx, request as $5.CheckPostShareRequest);
       case 'ListConversations':
-        return listConversations(ctx, request as $4.ListConversationsRequest);
+        return listConversations(ctx, request as $5.ListConversationsRequest);
       case 'ListMessages':
-        return listMessages(ctx, request as $4.ListMessagesRequest);
+        return listMessages(ctx, request as $5.ListMessagesRequest);
       case 'MarkConversationRead':
         return markConversationRead(
-            ctx, request as $4.MarkConversationReadRequest);
+            ctx, request as $5.MarkConversationReadRequest);
       case 'AcceptMessageRequest':
         return acceptMessageRequest(
-            ctx, request as $4.AcceptMessageRequestRequest);
+            ctx, request as $5.AcceptMessageRequestRequest);
       case 'DeleteConversation':
-        return deleteConversation(ctx, request as $4.DeleteConversationRequest);
+        return deleteConversation(ctx, request as $5.DeleteConversationRequest);
       case 'ListMessageSuggestions':
         return listMessageSuggestions(
-            ctx, request as $4.ListMessageSuggestionsRequest);
+            ctx, request as $5.ListMessageSuggestionsRequest);
       case 'CommitConversation':
-        return commitConversation(ctx, request as $4.CommitConversationRequest);
+        return commitConversation(ctx, request as $5.CommitConversationRequest);
       case 'ListConversationCommits':
         return listConversationCommits(
-            ctx, request as $4.ListConversationCommitsRequest);
+            ctx, request as $5.ListConversationCommitsRequest);
       case 'ListEpochMessages':
-        return listEpochMessages(ctx, request as $4.ListEpochMessagesRequest);
+        return listEpochMessages(ctx, request as $5.ListEpochMessagesRequest);
       case 'ListWelcomes':
-        return listWelcomes(ctx, request as $4.ListWelcomesRequest);
+        return listWelcomes(ctx, request as $5.ListWelcomesRequest);
       case 'AckWelcomes':
-        return ackWelcomes(ctx, request as $4.AckWelcomesRequest);
+        return ackWelcomes(ctx, request as $5.AckWelcomesRequest);
       case 'ListMessageTombstones':
         return listMessageTombstones(
-            ctx, request as $4.ListMessageTombstonesRequest);
+            ctx, request as $5.ListMessageTombstonesRequest);
       case 'TombstoneOwnMessage':
         return tombstoneOwnMessage(
-            ctx, request as $4.TombstoneOwnMessageRequest);
+            ctx, request as $5.TombstoneOwnMessageRequest);
       case 'CreateRealtimeTicket':
         return createRealtimeTicket(
-            ctx, request as $4.CreateRealtimeTicketRequest);
+            ctx, request as $5.CreateRealtimeTicketRequest);
       case 'EditMessage':
-        return editMessage(ctx, request as $4.EditMessageRequest);
+        return editMessage(ctx, request as $5.EditMessageRequest);
       case 'SetMessageTimer':
-        return setMessageTimer(ctx, request as $4.SetMessageTimerRequest);
+        return setMessageTimer(ctx, request as $5.SetMessageTimerRequest);
       case 'CreateGroup':
-        return createGroup(ctx, request as $4.CreateGroupRequest);
+        return createGroup(ctx, request as $5.CreateGroupRequest);
       case 'GetGroup':
-        return getGroup(ctx, request as $4.GetGroupRequest);
+        return getGroup(ctx, request as $5.GetGroupRequest);
       case 'ListGroups':
-        return listGroups(ctx, request as $4.ListGroupsRequest);
+        return listGroups(ctx, request as $5.ListGroupsRequest);
       case 'RenameGroup':
-        return renameGroup(ctx, request as $4.RenameGroupRequest);
+        return renameGroup(ctx, request as $5.RenameGroupRequest);
       case 'AddGroupMembers':
-        return addGroupMembers(ctx, request as $4.AddGroupMembersRequest);
+        return addGroupMembers(ctx, request as $5.AddGroupMembersRequest);
       case 'RemoveGroupMember':
-        return removeGroupMember(ctx, request as $4.RemoveGroupMemberRequest);
+        return removeGroupMember(ctx, request as $5.RemoveGroupMemberRequest);
       case 'SetGroupAdmin':
-        return setGroupAdmin(ctx, request as $4.SetGroupAdminRequest);
+        return setGroupAdmin(ctx, request as $5.SetGroupAdminRequest);
       case 'SendGroupMessage':
-        return sendGroupMessage(ctx, request as $4.SendGroupMessageRequest);
+        return sendGroupMessage(ctx, request as $5.SendGroupMessageRequest);
       case 'ListGroupMessages':
-        return listGroupMessages(ctx, request as $4.ListGroupMessagesRequest);
+        return listGroupMessages(ctx, request as $5.ListGroupMessagesRequest);
       case 'MarkGroupRead':
-        return markGroupRead(ctx, request as $4.MarkGroupReadRequest);
+        return markGroupRead(ctx, request as $5.MarkGroupReadRequest);
       case 'EditGroupMessage':
-        return editGroupMessage(ctx, request as $4.EditGroupMessageRequest);
+        return editGroupMessage(ctx, request as $5.EditGroupMessageRequest);
       case 'UnsendGroupMessage':
-        return unsendGroupMessage(ctx, request as $4.UnsendGroupMessageRequest);
+        return unsendGroupMessage(ctx, request as $5.UnsendGroupMessageRequest);
       case 'CommitGroup':
-        return commitGroup(ctx, request as $4.CommitGroupRequest);
+        return commitGroup(ctx, request as $5.CommitGroupRequest);
       case 'ListGroupCommits':
-        return listGroupCommits(ctx, request as $4.ListGroupCommitsRequest);
+        return listGroupCommits(ctx, request as $5.ListGroupCommitsRequest);
       case 'ListGroupWelcomes':
-        return listGroupWelcomes(ctx, request as $4.ListGroupWelcomesRequest);
+        return listGroupWelcomes(ctx, request as $5.ListGroupWelcomesRequest);
       case 'AckGroupWelcomes':
-        return ackGroupWelcomes(ctx, request as $4.AckGroupWelcomesRequest);
+        return ackGroupWelcomes(ctx, request as $5.AckGroupWelcomesRequest);
+      case 'RejoinGroup':
+        return rejoinGroup(ctx, request as $5.RejoinGroupRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

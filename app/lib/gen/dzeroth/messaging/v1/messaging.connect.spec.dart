@@ -679,4 +679,17 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.AckGroupWelcomesRequest.new,
     dzerothmessagingv1messaging.AckGroupWelcomesResponse.new,
   );
+
+  /// Asks the other members to add one of the caller's devices to an encrypted group again, after it lost its group state
+  /// (a gap past commit retention, a removal, a reinstall). The device must be a registered device of the caller. If the
+  /// group still lists it, it becomes a pending removal (its stale leaf must go before anyone sends); either way it is
+  /// listed in GroupMember.rejoin_device_ids until a commit welcomes it. Already listed is a success that writes nothing.
+  /// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
+  /// out stay unreadable on it. Rate limit: "messages_mutation_daily".
+  static const rejoinGroup = connect.Spec(
+    '/$name/RejoinGroup',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.RejoinGroupRequest.new,
+    dzerothmessagingv1messaging.RejoinGroupResponse.new,
+  );
 }
