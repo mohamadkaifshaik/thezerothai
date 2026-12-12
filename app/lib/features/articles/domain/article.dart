@@ -228,9 +228,8 @@ class ArticleDraft {
       .where((text) => text.isNotEmpty)
       .join('\n');
 
-  /// Whitespace-delimited count; scripts without spaces are not segmented.
-  int get wordCount =>
-      RegExp(r'\S+', unicode: true).allMatches(plainText).length;
+  /// Its words for the reading time ([articleWordCount]).
+  int get wordCount => articleWordCount(plainText);
 
   String excerpt({int maxCodePoints = 160}) {
     if (maxCodePoints < 0) throw RangeError.value(maxCodePoints);
@@ -283,7 +282,7 @@ class ArticleDraft {
     }
     if (blocks.any(
       (block) =>
-          block.altText.runes.length > 1000 ||
+          block.altText.runes.length > articleMaxImageAltCodePoints ||
           _controls.hasMatch(block.altText),
     )) {
       errors.add('altText');
@@ -389,6 +388,31 @@ T _enum<T extends Enum>(List<T> values, Object? name) {
   }
   throw const FormatException('Unknown article enum value');
 }
+
+/// The words of [text] for its reading time, counted as the server counts
+/// them: whitespace-separated words, except that scripts written without
+/// spaces between words (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) count
+/// one word per two of their characters, rounded up. Any other letters or
+/// digits in a field add one word; a field of neither is one word.
+int articleWordCount(String text) {
+  var words = 0;
+  for (final field in _field.allMatches(text)) {
+    final token = field[0]!;
+    final dense = _unspaced.allMatches(token).length;
+    final other =
+        dense == 0 || _letterOrDigit.hasMatch(token.replaceAll(_unspaced, ''));
+    words += (dense + 1) ~/ 2 + (other ? 1 : 0);
+  }
+  return words;
+}
+
+final _field = RegExp(r'\S+', unicode: true);
+final _unspaced = RegExp(
+  r'[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}'
+  r'\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]',
+  unicode: true,
+);
+final _letterOrDigit = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
 /// The reading time of [words] words in whole minutes, as the server computes
 /// a published article's `read_minutes` (230 words a minute, rounded up, at

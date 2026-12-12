@@ -46,15 +46,18 @@ extension _ArticlesReader on _ArticlesScreenState {
             ),
             const SizedBox(height: 8),
           ],
-          Text(
-            record.draft.title,
-            style: TextStyle(
-              fontFamily: AppFonts.body,
-              fontSize: wide ? 40 : 28,
-              height: wide ? 48 / 40 : 34 / 28,
-              fontWeight: FontWeight.w800,
-              letterSpacing: wide ? -1 : -.6,
-              color: _readerInk(context),
+          ArticleTextDirectionality(
+            text: record.draft.title,
+            child: Text(
+              record.draft.title,
+              style: TextStyle(
+                fontFamily: AppFonts.body,
+                fontSize: wide ? 40 : 28,
+                height: wide ? 48 / 40 : 34 / 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: wide ? -1 : -.6,
+                color: _readerInk(context),
+              ),
             ),
           ),
           if (record.authorName.isNotEmpty ||
@@ -437,16 +440,29 @@ extension _ArticlesReader on _ArticlesScreenState {
         ),
       );
     }
-    if (block.kind != ArticleBlockKind.quote) return text;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: BorderDirectional(
-          start: BorderSide(color: AppPalette.teal, width: 3),
+    final plain = block.runs.map((run) => run.text).join();
+    if (block.kind == ArticleBlockKind.heading1 ||
+        block.kind == ArticleBlockKind.heading2) {
+      return ArticleTextDirectionality(
+        text: plain,
+        child: Semantics(header: true, child: text),
+      );
+    }
+    if (block.kind != ArticleBlockKind.quote) {
+      return ArticleTextDirectionality(text: plain, child: text);
+    }
+    return ArticleTextDirectionality(
+      text: plain,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: BorderDirectional(
+            start: BorderSide(color: AppPalette.teal, width: 3),
+          ),
         ),
-      ),
-      child: Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(wide ? 23 : 19, 4, 0, 4),
-        child: text,
+        child: Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(wide ? 23 : 19, 4, 0, 4),
+          child: text,
+        ),
       ),
     );
   }

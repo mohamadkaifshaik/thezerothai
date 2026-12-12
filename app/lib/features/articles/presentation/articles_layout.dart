@@ -18,7 +18,7 @@ extension _ArticlesLayout on _ArticlesScreenState {
       );
     }
     final theme = Theme.of(context);
-    final words = '${_draft.wordCount} words';
+    final words = '$_words words';
     final muted = theme.textTheme.labelMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );

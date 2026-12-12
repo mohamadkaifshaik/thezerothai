@@ -357,7 +357,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       if (errors.contains('bodySize')) ?_sizeError(errors),
       if (errors.contains('cover')) 'Choose the cover image again.',
       if (errors.contains('altText'))
-        'Shorten image alt text to $kMaxAltTextLength characters.',
+        'Shorten image alt text to $articleMaxImageAltCodePoints characters.',
       if (errors.contains('caption'))
         'Shorten image captions to $articleMaxImageCaptionCodePoints '
             'characters.',

@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
+    show TargetPlatform, defaultTargetPlatform, listEquals;
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:flutter/services.dart'
     show
@@ -72,6 +72,7 @@ import '../data/article_local_drafts.dart';
 import '../domain/article.dart';
 import '../domain/articles_repository.dart';
 import 'article_text_controller.dart';
+import 'article_text_direction.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -83,7 +84,6 @@ import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/post/card/post_action_bar.dart';
 import '../../../shared/widgets/user/follow_button.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
-import '../../media/domain/media_feature_flag.dart' show kMaxAltTextLength;
 import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import 'widgets/article_cover_placeholder.dart';
 import 'widgets/article_image_block.dart';
@@ -199,7 +199,11 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   final _imageUploads = <_PendingImage>[];
   int _generation = 0;
   int _active = 0;
-  String _contentSnapshot = '';
+  /// The content as last seen by [_changed] ([_contentStamp]).
+  List<Object?> _contentSnapshot = const [];
+
+  /// The header's word count, counted again after typing pauses.
+  int _words = 0;
   String? _coverMediaId;
   Uint8List? _coverBytes;
   UploadJob? _coverJob;
@@ -434,7 +438,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
           _conflict = null;
           _active = 0;
         });
-        _contentSnapshot = _contentKey;
+        _contentSnapshot = _contentStamp;
         if (!widget.reader && !widget.preview && restoreLocal) {
           await _restoreLocal(record, loadGeneration);
           if (!mounted || loadGeneration != _loadGeneration) return;
@@ -475,7 +479,8 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   ) {
     _coverMediaId = coverMediaId;
     _title.removeListener(_changed);
-    _title.text = title;
+    // A title is one line (an older one may hold a line break).
+    _title.text = title.replaceAll(RegExp(r'[\r\n]+'), ' ');
     _title.addListener(_changed);
     for (final block in _blocks) {
       block.dispose();
@@ -494,7 +499,16 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     }
     _active = 0;
     _hoveredBlock = null;
+    _words = _wordCount;
   }
+
+  /// The body's words, as [ArticleDraft.wordCount] counts them.
+  int get _wordCount => articleWordCount(
+    _blocks
+        .map((b) => b.value.plainText)
+        .where((text) => text.isNotEmpty)
+        .join('\n'),
+  );
 
   /// The copy for a body over a server limit, or null. Both limits are shown
   /// so the author knows how much to cut.
@@ -548,25 +562,45 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         _record!.published) {
       return;
     }
-    final content = _contentKey;
-    if (content == _contentSnapshot) return;
+    // Every keystroke and caret move lands here: compare a cheap stamp, and
+    // rebuild the page only when its state changes (the word count follows
+    // once typing pauses), so a long article types without lag.
+    final content = _contentStamp;
+    if (listEquals(content, _contentSnapshot)) return;
     _contentSnapshot = content;
     _generation++;
     _debounce?.cancel();
-    setState(() {
-      _dirty = true;
-      _error = null;
-    });
+    if (!_dirty || _error != null) {
+      setState(() {
+        _dirty = true;
+        _error = null;
+      });
+    }
     _debounce = Timer(
       const Duration(milliseconds: 800),
       () => unawaited(_save()),
     );
     _localWrite?.cancel();
-    _localWrite = Timer(
-      const Duration(milliseconds: 250),
-      () => unawaited(_writeLocal()),
-    );
+    _localWrite = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted || _record == null) return;
+      setState(() => _words = _wordCount);
+      unawaited(_writeLocal());
+    });
   }
+
+  /// What [_changed] compares: the title, the cover and each block's
+  /// identity, style, text version, alt text and caption. No encoding.
+  List<Object?> get _contentStamp => [
+    _title.text,
+    _coverMediaId,
+    for (final block in _blocks) ...[
+      block,
+      block.kind,
+      block.controller.version,
+      block.alt.text,
+      block.caption.text,
+    ],
+  ];
 
   @override
   Widget build(BuildContext context) {

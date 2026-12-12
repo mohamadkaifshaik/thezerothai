@@ -331,7 +331,11 @@ void main() {
                 textScale: scale,
                 brightness: brightness,
               );
-              expect(find.text('Alt text (optional)'), findsWidgets);
+              // Built lazily: at a large text scale it is past the screen.
+              expect(
+                find.text('Alt text (optional)', skipOffstage: false),
+                findsWidgets,
+              );
               expect(tester.takeException(), isNull);
             });
           }

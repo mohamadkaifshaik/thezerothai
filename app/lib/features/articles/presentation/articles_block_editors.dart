@@ -61,7 +61,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
           maxLines: 5,
           controller: block.alt,
           onTap: () => _activate(index),
-          inputFormatters: [_CodePointLimit(kMaxAltTextLength)],
+          inputFormatters: [_CodePointLimit(articleMaxImageAltCodePoints)],
           decoration: const InputDecoration(
             labelText: 'Alt text (optional)',
             alignLabelWithHint: true,
@@ -79,8 +79,9 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
             ValueListenableBuilder<TextEditingValue>(
               valueListenable: block.alt,
               builder: (_, value, _) => CharacterCounter(
-                remaining: kMaxAltTextLength - value.text.runes.length,
-                limit: kMaxAltTextLength,
+                remaining:
+                    articleMaxImageAltCodePoints - value.text.runes.length,
+                limit: articleMaxImageAltCodePoints,
               ),
             ),
           ],
@@ -157,46 +158,53 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
     int number,
     Widget removeButton,
   ) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (block.kind == ArticleBlockKind.bulletedListItem) const Text('• '),
-        if (block.kind == ArticleBlockKind.numberedListItem) Text('$number. '),
-        Expanded(
-          child: block.kind == ArticleBlockKind.divider
-              ? const Divider()
-              : block.kind == ArticleBlockKind.unknown
-              ? Text(
-                  'Content this app cannot edit. It is kept as it is.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                )
-              : Focus(
-                  onFocusChange: (focused) {
-                    if (focused) _activate(index);
-                  },
-                  child: TextField(
-                    key: ValueKey(block),
-                    controller: block.controller,
-                    focusNode: block.focus,
-                    onChanged: (_) => _splitOnNewline(block),
-                    maxLines: null,
-                    style: _blockStyle(context, block.kind),
-                    decoration: InputDecoration(
-                      hintText: index == 0
-                          ? 'Start writing'
-                          : 'Continue writing',
-                      border: InputBorder.none,
-                      filled: false,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
+    // The block reads in its own text's direction, updated as it is typed.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: block.controller,
+      builder: (context, value, row) =>
+          ArticleTextDirectionality(text: value.text, child: row!),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (block.kind == ArticleBlockKind.bulletedListItem) const Text('• '),
+          if (block.kind == ArticleBlockKind.numberedListItem)
+            Text('$number. '),
+          Expanded(
+            child: block.kind == ArticleBlockKind.divider
+                ? const Divider()
+                : block.kind == ArticleBlockKind.unknown
+                ? Text(
+                    'Content this app cannot edit. It is kept as it is.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                : Focus(
+                    onFocusChange: (focused) {
+                      if (focused) _activate(index);
+                    },
+                    child: TextField(
+                      key: ValueKey(block),
+                      controller: block.controller,
+                      focusNode: block.focus,
+                      onChanged: (_) => _splitOnNewline(block),
+                      maxLines: null,
+                      style: _blockStyle(context, block.kind),
+                      decoration: InputDecoration(
+                        hintText: index == 0
+                            ? 'Start writing'
+                            : 'Continue writing',
+                        border: InputBorder.none,
+                        filled: false,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
                     ),
                   ),
-                ),
-        ),
-        removeButton,
-      ],
+          ),
+          removeButton,
+        ],
+      ),
     );
   }
 }
@@ -270,24 +278,82 @@ extension _ArticlesPendingImages on _ArticlesScreenState {
     );
   }
 
-  /// The block editors, with each uploading image's card where it will go.
-  List<Widget> _blockEditorsWithUploads() {
+  /// The editor's page as a list built lazily: the header (cover and
+  /// title), one item per block and per uploading image (its card where the
+  /// image will go), then "Add paragraph". Only what is near the screen is
+  /// built and laid out, so a long article stays smooth to type in. Items are
+  /// keyed by their block, so inserting or removing one keeps the others'
+  /// state.
+  Widget _editorList({required bool phone, required Widget header}) {
     final numbers = articleListNumbers(_blocks.map((b) => b.kind));
+    final blockIndex = {for (final (i, b) in _blocks.indexed) b: i};
+    final items = <Object>[_EditorItem.header];
     final placed = <_PendingImage>{};
-    List<Widget> cardsAfter(_EditableBlock? anchor) => [
-      for (final pending in _imageUploads)
-        if (pending.after == anchor && placed.add(pending))
-          _pendingImageCard(pending),
-    ];
-    return [
-      ...cardsAfter(null),
-      for (final (i, number) in numbers.indexed) ...[
-        _blockEditor(i, number: number),
-        ...cardsAfter(_blocks[i]),
-      ],
-      // The block it followed was removed: at the end.
-      for (final pending in _imageUploads)
-        if (placed.add(pending)) _pendingImageCard(pending),
-    ];
+    void uploadsAfter(_EditableBlock? anchor) {
+      for (final pending in _imageUploads) {
+        if (pending.after == anchor && placed.add(pending)) items.add(pending);
+      }
+    }
+
+    uploadsAfter(null);
+    for (final block in _blocks) {
+      items.add(block);
+      uploadsAfter(block);
+    }
+    // The block an upload followed was removed: at the end.
+    for (final pending in _imageUploads) {
+      if (placed.add(pending)) items.add(pending);
+    }
+    items.add(_EditorItem.addParagraph);
+    final itemIndex = {for (final (i, item) in items.indexed) item: i};
+    return ListView.builder(
+      key: const ValueKey('article-editor-list'),
+      // A screen or two past the edges stays built, so a short article is
+      // whole and scrolling a long one never shows a block being built.
+      scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
+      itemCount: items.length,
+      findChildIndexCallback: (key) =>
+          key is ObjectKey ? itemIndex[key.value] : null,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final child = switch (item) {
+          _EditorItem.header => header,
+          _EditorItem.addParagraph => Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppPillButton(
+              label: 'Add paragraph',
+              icon: Icons.add,
+              compact: true,
+              variant: AppButtonVariant.outline,
+              onPressed: () => _append(ArticleBlockKind.paragraph),
+            ),
+          ),
+          final _PendingImage pending => _pendingImageCard(pending),
+          final _EditableBlock block => _blockEditor(
+            blockIndex[block]!,
+            number: numbers[blockIndex[block]!],
+          ),
+          _ => const SizedBox.shrink(),
+        };
+        return KeyedSubtree(
+          key: ObjectKey(item),
+          child: AppMainColumn(
+            showVerticalBorders: !phone,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppArticlesLayout.gutter,
+                index == 0 ? AppArticlesLayout.gutter : 0,
+                AppArticlesLayout.gutter,
+                index == items.length - 1 ? AppArticlesLayout.gutter : 0,
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
   }
 }
+
+/// The editor list's items that are not blocks.
+enum _EditorItem { header, addParagraph }
