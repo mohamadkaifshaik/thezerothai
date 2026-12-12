@@ -41,6 +41,9 @@ func (s *Server) GetCreatorInsights(ctx context.Context, req *connect.Request[id
 		}
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("identity: GetCreatorInsights is not wired"))
 	}
+	if req.Header().Get(InsightsRefreshHeader) == "1" {
+		ctx = WithInsightsRefresh(ctx)
+	}
 	out, err := s.insights.GetCreatorInsights(ctx, uid, int(req.Msg.GetWindowDays()))
 	if err != nil {
 		return nil, err

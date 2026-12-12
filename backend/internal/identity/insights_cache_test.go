@@ -5,6 +5,11 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"connectrpc.com/connect"
+
+	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 )
 
 // cachedInsights is newInsights with the answer cache on and a movable clock.
@@ -132,5 +137,64 @@ func TestCreatorInsightsCache_OffByDefault(t *testing.T) {
 	}
 	if len(st.calls) != 2 {
 		t.Fatalf("stats reads = %d, want 2", len(st.calls))
+	}
+}
+
+// TestCreatorInsightsCache_RefreshReadsOncePerAnswer: a manual refresh skips an answer a plain call cached, and the
+// answer it builds serves later refreshes until the TTL ends, so repeating the header costs no extra reads.
+func TestCreatorInsightsCache_RefreshReadsOncePerAnswer(t *testing.T) {
+	st := &fakeDailyStats{}
+	now := insightsNow
+	svc := cachedInsights(st, nil, insightsFlags{"u1": true}, &now)
+	plain, refresh := context.Background(), WithInsightsRefresh(context.Background())
+	call := func(ctx context.Context) {
+		t.Helper()
+		if _, err := svc.GetCreatorInsights(ctx, "u1", 7); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call(plain)
+	call(plain)
+	if len(st.calls) != 1 {
+		t.Fatalf("stats reads after two plain calls = %d, want 1", len(st.calls))
+	}
+	now = now.Add(5 * time.Second)
+	call(refresh)
+	if len(st.calls) != 2 {
+		t.Fatalf("stats reads after a refresh = %d, want 2 (a refresh skips a plain answer)", len(st.calls))
+	}
+	now = now.Add(5 * time.Second)
+	call(refresh)
+	call(plain)
+	if len(st.calls) != 2 {
+		t.Fatalf("stats reads after a second refresh and a plain call = %d, want 2", len(st.calls))
+	}
+	now = now.Add(InsightsCacheTTL)
+	call(refresh)
+	if len(st.calls) != 3 {
+		t.Fatalf("stats reads after the TTL = %d, want 3", len(st.calls))
+	}
+}
+
+// TestServer_GetCreatorInsights_RefreshHeader: X-Dz-Refresh: 1 marks the call as a manual refresh; no header or any
+// other value does not.
+func TestServer_GetCreatorInsights_RefreshHeader(t *testing.T) {
+	rec := &recordingInsights{}
+	srv := NewServer(nil, WithCreatorInsights(rec))
+	ctx := authn.WithClaims(context.Background(), authn.Claims{UID: "caller"})
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", false}, {"1", true}, {"yes", false}} {
+		req := connect.NewRequest(&identityv1.GetCreatorInsightsRequest{WindowDays: 7})
+		if tc.value != "" {
+			req.Header().Set(InsightsRefreshHeader, tc.value)
+		}
+		if _, err := srv.GetCreatorInsights(ctx, req); err != nil {
+			t.Fatal(err)
+		}
+		if rec.refresh != tc.want {
+			t.Fatalf("header %q: refresh = %v, want %v", tc.value, rec.refresh, tc.want)
+		}
 	}
 }

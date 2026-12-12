@@ -36,7 +36,10 @@ class ScriptedInsightsRepository implements CreatorInsightsRepository {
   Duration get timeout => kInsightsRequestTimeout;
 
   @override
-  Future<pb.GetCreatorInsightsResponse> load({int windowDays = 28}) async {
+  Future<pb.GetCreatorInsightsResponse> load({
+    int windowDays = 28,
+    bool refresh = false,
+  }) async {
     calls.add(windowDays);
     if (offline) throw const NetworkException('offline');
     return _response(windowDays);

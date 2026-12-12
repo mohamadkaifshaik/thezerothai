@@ -28,6 +28,24 @@ import (
 // caches for longer, so a minute of staleness is invisible while it caps a looping client's reads.
 const InsightsCacheTTL = 60 * time.Second
 
+// InsightsRefreshHeader is the request header of a manual refresh (pull to refresh, the error view's Retry): "1" asks
+// for an answer newer than a cached one. It is honoured once per cached answer: an answer that a refresh built is
+// served to the next refresh too until the TTL ends, so a client sending it on every call still costs at most two full
+// reads per uid, window and instance a TTL.
+const InsightsRefreshHeader = "X-Dz-Refresh"
+
+type insightsRefreshKey struct{}
+
+// WithInsightsRefresh marks ctx as a manual refresh (the handler sets it from InsightsRefreshHeader).
+func WithInsightsRefresh(ctx context.Context) context.Context {
+	return context.WithValue(ctx, insightsRefreshKey{}, true)
+}
+
+func isInsightsRefresh(ctx context.Context) bool {
+	v, _ := ctx.Value(insightsRefreshKey{}).(bool)
+	return v
+}
+
 // insightsCacheCapacity bounds the answer cache (one entry per creator, window and day). An entry is about 1 KB at
 // the default window, so the cap keeps it near 10 MB per instance.
 const insightsCacheCapacity = 10_000
@@ -120,6 +138,8 @@ type creatorInsights struct {
 type insightsEntry struct {
 	out CreatorInsights
 	at  time.Time
+	// refreshed: a manual refresh built it, so another refresh gets it too (see InsightsRefreshHeader).
+	refreshed bool
 }
 
 // insightsKey names one cached answer. day is the IST day key of the request: the window ends today, so a new day is
@@ -162,8 +182,9 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 	}
 	t := now()
 	key := insightsKey{uid: uid, window: window, day: StatsDay(t)}
+	refresh := isInsightsRefresh(ctx)
 	if s.answers != nil {
-		if e, ok := s.answers.Get(key); ok && t.Sub(e.at) < s.d.CacheTTL && !t.Before(e.at) {
+		if e, ok := s.answers.Get(key); ok && t.Sub(e.at) < s.d.CacheTTL && !t.Before(e.at) && (!refresh || e.refreshed) {
 			return e.out, nil
 		}
 	}
@@ -174,7 +195,7 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 	if s.answers != nil {
 		// The cached value shares its slices with every later caller: they are read-only (the handler only copies
 		// them into the response).
-		s.answers.Set(key, insightsEntry{out: out, at: t})
+		s.answers.Set(key, insightsEntry{out: out, at: t, refreshed: refresh})
 	}
 	return out, nil
 }

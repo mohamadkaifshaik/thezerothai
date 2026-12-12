@@ -17,14 +17,17 @@ insights, not what they **cost**. The write cost starts in full at the first non
 | View rollup and hot-post fold | fold batch, author and shard | at most 1 write |
 | `GetCreatorInsights`, 28-day window | call that misses the cache | up to 224 dailyStats docs (2 × 28 days × 4 shards) + up to 15 post rows |
 | `GetCreatorInsights`, repeat within 60 s | call that hits the cache | 0 reads |
+| `GetCreatorInsights`, first manual refresh of a cached answer | call that skips the cache | same as a miss |
 
 ### Reads (P1-3)
 
 The per-user limit (`RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN`, 10) is kept per instance, so a client looping on the call
 could reach about 60 calls a minute across 6 instances, about 14,000 reads a minute. Each instance now keeps the answer
-for 60 s, keyed by user, window and IST day (`identity.InsightsCacheTTL`). The same loop now costs at most one full read
-per instance, window and minute: about 1,400 reads a minute for one window on 6 instances, a tenth of before. A shared
-limiter would close the rest, but there is no shared store at Stage 0.
+for 60 s, keyed by user, window and IST day (`identity.InsightsCacheTTL`). A manual refresh (`X-Dz-Refresh: 1`, sent by
+pull to refresh and Retry) skips an answer that a plain call cached, but not one that another refresh built. So the same
+loop now costs at most two full reads per instance, window and minute: about 2,900 reads a minute for one window on 6
+instances, a fifth of before (half that without the header). A shared limiter would close the rest, but there is no
+shared store at Stage 0.
 
 ### Writes (P1-5)
 

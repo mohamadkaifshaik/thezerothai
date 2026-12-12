@@ -8,6 +8,7 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../shared/format/joined_date.dart';
+import '../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -36,6 +37,12 @@ class CreatorStudioScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Until GetMe answers, the flags are unknown: a neutral skeleton, so the
+    // page does not draw the account overview and then flip to insights.
+    final pending = context.select<OnboardingBloc, bool>(
+      (bloc) => bloc.state.featuresPending,
+    );
+    if (pending) return const _PendingPage();
     if (isFeatureEnabled(context, kFeatureCreatorInsights)) {
       return const _InsightsPage();
     }
@@ -100,6 +107,50 @@ class CreatorStudioScreen extends StatelessWidget {
                     padding: side,
                     child: Text(footnote, style: muted),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The page while the feature flags are unknown: the header and grey blocks,
+/// with nothing that belongs to either the overview or the insights.
+class _PendingPage extends StatelessWidget {
+  const _PendingPage();
+
+  static const skeletonKey = ValueKey('creator-studio-pending');
+
+  @override
+  Widget build(BuildContext context) {
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
+    return AppMainColumn(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppBackHeader(
+            title: CreatorStudioScreen.title,
+            verticalPadding: phone ? 14 : AppSpacing.sm,
+            onBack: () => CreatorStudioScreen._back(context),
+          ),
+          Padding(
+            key: skeletonKey,
+            padding: EdgeInsets.symmetric(
+              horizontal: phone
+                  ? AppStudioLayout.pagePaddingPhone
+                  : AppStudioLayout.pagePaddingWide,
+              vertical: AppSpacing.md,
+            ),
+            child: const AppSkeletonScope(
+              semanticsLabel: 'Loading Creator Studio',
+              child: Column(
+                children: [
+                  AppSkeletonBlock(height: 84, radius: AppRadius.card),
+                  SizedBox(height: AppStudioLayout.statGap),
+                  AppSkeletonBlock(height: 84, radius: AppRadius.card),
                 ],
               ),
             ),
