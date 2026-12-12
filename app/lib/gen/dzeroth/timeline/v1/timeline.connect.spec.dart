@@ -140,6 +140,9 @@ abstract final class TimelineService {
   /// (removalsTruncatedAt), the refresh is rejected exactly as an expired token is (above), before any post is read.
   /// community is the header (communities.v1.Community, with viewer_role) on every response, read with the community and
   /// the caller's member doc: the client labels the community's Home tab from it.
+  /// pinned: on a first load and on a since_token refresh (never on older or gap pages), the community's pinned posts
+  /// (pinned_post_ids, newest pin first) through the same filters as the feed; a pinned post that is gone, hidden or
+  /// filtered is left out. The client replaces its pinned section with it. Pinned posts are not repeated in posts.
   /// Flags: FEATURE_COMMUNITIES (wire name "communities", else FAILED_PRECONDITION + FEATURE_DISABLED,
   /// metadata["feature"] = "communities", before any lookup) and FEATURE_POSTS as for Home.
   /// Rate limit: RATE_LIMIT_COMMUNITY_TIMELINE_PER_MIN, 12 calls/min/uid per instance (72 with 6 instances). Deadline 10 s.

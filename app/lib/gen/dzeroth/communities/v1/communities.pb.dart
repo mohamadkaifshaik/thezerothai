@@ -171,6 +171,7 @@ class Community extends $pb.GeneratedMessage {
     CommunityCategory? category,
     $core.String? avatarUrl,
     $core.String? avatarThumbUrl,
+    $core.Iterable<$core.String>? pinnedPostIds,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -184,6 +185,7 @@ class Community extends $pb.GeneratedMessage {
     if (category != null) result.category = category;
     if (avatarUrl != null) result.avatarUrl = avatarUrl;
     if (avatarThumbUrl != null) result.avatarThumbUrl = avatarThumbUrl;
+    if (pinnedPostIds != null) result.pinnedPostIds.addAll(pinnedPostIds);
     return result;
   }
 
@@ -217,6 +219,7 @@ class Community extends $pb.GeneratedMessage {
         enumValues: CommunityCategory.values)
     ..aOS(10, _omitFieldNames ? '' : 'avatarUrl')
     ..aOS(11, _omitFieldNames ? '' : 'avatarThumbUrl')
+    ..pPS(12, _omitFieldNames ? '' : 'pinnedPostIds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -349,6 +352,11 @@ class Community extends $pb.GeneratedMessage {
   $core.bool hasAvatarThumbUrl() => $_has(10);
   @$pb.TagNumber(11)
   void clearAvatarThumbUrl() => $_clearField(11);
+
+  /// The pinned root posts, newest pin first, at most 3 (SetCommunityPin). An id may name a post that has since been
+  /// deleted or removed: GetCommunityTimeline's pinned list is what to show.
+  @$pb.TagNumber(12)
+  $pb.PbList<$core.String> get pinnedPostIds => $_getList(11);
 }
 
 /// One row of a community's member page.
@@ -2929,6 +2937,168 @@ class ListHiddenCommunityPostsResponse extends $pb.GeneratedMessage {
   void clearNextPageToken() => $_clearField(2);
 }
 
+class SetCommunityPinRequest extends $pb.GeneratedMessage {
+  factory SetCommunityPinRequest({
+    $core.String? idempotencyKey,
+    $core.String? communityId,
+    $core.String? postId,
+    $core.bool? pinned,
+  }) {
+    final result = SetCommunityPinRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (communityId != null) result.communityId = communityId;
+    if (postId != null) result.postId = postId;
+    if (pinned != null) result.pinned = pinned;
+    return result;
+  }
+
+  SetCommunityPinRequest._();
+
+  factory SetCommunityPinRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetCommunityPinRequest()..mergeFromBuffer(data, registry);
+  factory SetCommunityPinRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetCommunityPinRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetCommunityPinRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: SetCommunityPinRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'communityId')
+    ..aOS(3, _omitFieldNames ? '' : 'postId')
+    ..aOB(4, _omitFieldNames ? '' : 'pinned')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetCommunityPinRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetCommunityPinRequest copyWith(
+          void Function(SetCommunityPinRequest) updates) =>
+      super.copyWith((message) => updates(message as SetCommunityPinRequest))
+          as SetCommunityPinRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetCommunityPinRequest() / SetCommunityPinRequest.new instead')
+  static SetCommunityPinRequest create() => SetCommunityPinRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetCommunityPinRequest._();
+  @$core.override
+  SetCommunityPinRequest createEmptyInstance() => SetCommunityPinRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetCommunityPinRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetCommunityPinRequest>(
+          SetCommunityPinRequest.$_createMessage);
+  static SetCommunityPinRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get communityId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set communityId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCommunityId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCommunityId() => $_clearField(2);
+
+  /// 19-digit post id.
+  @$pb.TagNumber(3)
+  $core.String get postId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set postId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPostId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPostId() => $_clearField(3);
+
+  /// true pins, false unpins.
+  @$pb.TagNumber(4)
+  $core.bool get pinned => $_getBF(3);
+  @$pb.TagNumber(4)
+  set pinned($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPinned() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPinned() => $_clearField(4);
+}
+
+class SetCommunityPinResponse extends $pb.GeneratedMessage {
+  factory SetCommunityPinResponse({
+    Community? community,
+  }) {
+    final result = SetCommunityPinResponse._();
+    if (community != null) result.community = community;
+    return result;
+  }
+
+  SetCommunityPinResponse._();
+
+  factory SetCommunityPinResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetCommunityPinResponse()..mergeFromBuffer(data, registry);
+  factory SetCommunityPinResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetCommunityPinResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetCommunityPinResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: SetCommunityPinResponse.$_createMessage)
+    ..aOM<Community>(1, _omitFieldNames ? '' : 'community',
+        subBuilder: Community.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetCommunityPinResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetCommunityPinResponse copyWith(
+          void Function(SetCommunityPinResponse) updates) =>
+      super.copyWith((message) => updates(message as SetCommunityPinResponse))
+          as SetCommunityPinResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetCommunityPinResponse() / SetCommunityPinResponse.new instead')
+  static SetCommunityPinResponse create() => SetCommunityPinResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetCommunityPinResponse._();
+  @$core.override
+  SetCommunityPinResponse createEmptyInstance() => SetCommunityPinResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetCommunityPinResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetCommunityPinResponse>(
+          SetCommunityPinResponse.$_createMessage);
+  static SetCommunityPinResponse? _defaultInstance;
+
+  /// The community as stored after the call, with the caller's viewer_role.
+  @$pb.TagNumber(1)
+  Community get community => $_getN(0);
+  @$pb.TagNumber(1)
+  set community(Community value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommunity() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommunity() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Community ensureCommunity() => $_ensure(0);
+}
+
 class CommunityServiceApi {
   final $pb.RpcClient _client;
 
@@ -3174,6 +3344,20 @@ class CommunityServiceApi {
           'ListHiddenCommunityPosts',
           request,
           ListHiddenCommunityPostsResponse());
+
+  /// Pin (pinned=true) or unpin a root post or quote at the top of the community's feed. Owner and moderators only, else
+  /// FORBIDDEN "not_moderator"; missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived".
+  /// A pin needs a root post or quote created into this community and listed there now (not hidden, not removed by the
+  /// platform), else NOT_FOUND "post not found"; an unpin accepts any id on the list (the post may be gone). At most
+  /// COMMUNITY_MAX_PINS (3) pins, newest first: a fourth => LIMIT_REACHED "community_pins". Already in the wanted state =>
+  /// success, the idempotency doc only. One transaction: idempotency doc, the community (fresh), the actor's
+  /// memberships, the post (fresh, pins only), then the community (pinned_post_ids and a PIN or UNPIN log entry) and
+  /// idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
+  /// "community_mod_actions_daily". Returns the community as stored.
+  $async.Future<SetCommunityPinResponse> setCommunityPin(
+          $pb.ClientContext? ctx, SetCommunityPinRequest request) =>
+      _client.invoke<SetCommunityPinResponse>(ctx, 'CommunityService',
+          'SetCommunityPin', request, SetCommunityPinResponse());
 }
 
 const $core.bool _omitFieldNames =

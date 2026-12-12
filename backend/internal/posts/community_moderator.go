@@ -37,6 +37,9 @@ import (
 // staleness bound, CACHE_TTL); the community feed does not depend on it (it drops the post through the community's recentRemovals).
 type CommunityModerator interface {
 	SetCommunityListing(ctx context.Context, tx *firestore.Transaction, postID, cid string, listed bool, guard func(authorID string) error) (changed, found, reply bool, err error)
+	// ListedRoot reads the post FRESH inside tx and reports whether it is a root POST or QUOTE whose community.id is cid, listed now
+	// (communityId == cid) and without `moderation`. Missing is false with no error. It writes nothing (the pin check, communities.SetPin).
+	ListedRoot(ctx context.Context, tx *firestore.Transaction, postID, cid string) (bool, error)
 	// ListHidden and RestoreHiddenPage are the platform's side; see community_hidden.go.
 	ListHidden(ctx context.Context, cid, after string, limit int, each HiddenRowFunc) (rows int, last string, err error)
 	RestoreHiddenPage(ctx context.Context, tx *firestore.Transaction, cid, after string, limit int, want HiddenRowFunc) (res HiddenPageResult, err error)
@@ -105,6 +108,26 @@ func (m *firestoreModerator) SetCommunityListing(ctx context.Context, tx *firest
 		return false, true, reply, fmt.Errorf("posts: set community listing: %w", err)
 	}
 	return true, true, reply, nil
+}
+
+// ListedRoot implements CommunityModerator.
+func (m *firestoreModerator) ListedRoot(ctx context.Context, tx *firestore.Transaction, postID, cid string) (bool, error) {
+	if m == nil || m.client == nil {
+		return false, errors.New("posts: moderator has no firestore client")
+	}
+	snap, err := tx.Get(m.client.Collection(postsCollection).Doc(postID))
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return false, nil
+		}
+		return false, fmt.Errorf("posts: get post for pin: %w", err)
+	}
+	var d listingDoc
+	if err := snap.DataTo(&d); err != nil {
+		return false, fmt.Errorf("posts: decode post for pin: %w", err)
+	}
+	root := d.Kind != string(KindReply) && d.Kind != string(KindRepost)
+	return root && d.Community != nil && d.Community.ID == cid && d.CommunityID == cid && d.Moderation == "", nil
 }
 
 // listingUpdates are the field-level updates of one hide (listed=false) or restore (listed=true), shared by SetCommunityListing and the

@@ -24,6 +24,9 @@ var _ ModerationRepo = (*FirestoreRepo)(nil)
 // that is missing, is a REPOST or plain post, is a root not created into cid, or is a reply whose conversationCommunityId is not cid. reply is true for a reply of the conversation: its hide sets communityHidden and communityHiddenAt, a restore deletes both, and ModeratePost writes no recentRemovals entry for it. Also found=false: a post carrying `moderation` (a platform removal). guard is the F16 check, called with the post's authorId before any write. apiserver hands posts.NewCommunityModerator to WithPostModerator.
 type PostModerator interface {
 	SetCommunityListing(ctx context.Context, tx *firestore.Transaction, postID, cid string, listed bool, guard func(authorID string) error) (changed, found, reply bool, err error)
+	// ListedRoot reads the post fresh in tx and reports whether it is a root POST or QUOTE created into cid and listed there now (not
+	// hidden, no `moderation`). It writes nothing. SetPin calls it last among its reads.
+	ListedRoot(ctx context.Context, tx *firestore.Transaction, postID, cid string) (bool, error)
 }
 
 // WithPostModerator wires the posts-side moderation seam (apiserver at startup; the integration tests). Without it Hide and Restore fail closed.
@@ -156,6 +159,9 @@ func (r *FirestoreRepo) ModeratePost(ctx context.Context, p ModeratePostParams) 
 				if !next.RemovalsTruncatedAt.Equal(c.RemovalsTruncatedAt) {
 					ups = append(ups, firestore.Update{Path: "removalsTruncatedAt", Value: next.RemovalsTruncatedAt})
 				}
+			}
+			if !reply && !p.Restore {
+				ups = append(ups, unpinUpdate(&next, p.PostID)...) // a hidden post leaves the pins in the same write
 			}
 			log, seq := appendLog(c, LogEntry{At: now, Actor: p.UID, Action: action, PostID: p.PostID}, p.ModlogMax)
 			b.Update(r.ref(p.ID), append(ups, logUpdates(&next, now, log, seq)...))
