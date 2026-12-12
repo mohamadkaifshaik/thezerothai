@@ -86,7 +86,11 @@ func TestRetire_CommunityAvatar(t *testing.T) {
 		{"no community id: invalid", config.ProfileMediaRetireAll, func(*retireEnv, *fakeCommunityImages) {},
 			communityRetireMsg(uidA, "", idAvatarOld, at), "dropped:invalid_message", 0},
 		{"a community id on a profile message: invalid", config.ProfileMediaRetireAll, func(*retireEnv, *fakeCommunityImages) {},
-			func() RetireMessage { m := retireMsg(uidA, PurposeAvatar, idAvatarOld, at); m.CommunityID = retireCID; return m }(),
+			func() RetireMessage {
+				m := retireMsg(uidA, PurposeAvatar, idAvatarOld, at)
+				m.CommunityID = retireCID
+				return m
+			}(),
 			"dropped:invalid_message", 0},
 		{"switch off: disabled", config.ProfileMediaRetireOff, func(e *retireEnv, _ *fakeCommunityImages) {
 			seedCommunityAvatar(e, idAvatarOld, uidA, retireCID)
