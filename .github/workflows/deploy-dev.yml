@@ -138,6 +138,10 @@ jobs:
       - name: Fail closed on unacknowledged fieldOverrides changes
         run: bash scripts/promotion/checks/check-field-overrides.sh firebase/firestore.indexes.json firebase/field-overrides.ack
 
+      # The dailyStats TTL must exist before FEATURE_CREATOR_INSIGHTS leaves off (local file check, no credentials).
+      - name: Fail closed if the dailyStats TTL or its guard is gone
+        run: bash scripts/promotion/checks/check-ttl-before-flag.sh infra/terraform
+
       - uses: ./.github/actions/setup-firebase
         if: steps.mode.outputs.dry_run == 'false'
 
