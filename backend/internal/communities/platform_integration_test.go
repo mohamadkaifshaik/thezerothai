@@ -80,7 +80,7 @@ func TestPlatform_SuspendRestoreAndEffects(t *testing.T) {
 		t.Errorf("owner GetCommunity = %+v, %v", v, err)
 	}
 	gate := NewPostGate(fresh, e.repo, nil)
-	if _, err := gate.Admit(ctx, platCID); err == nil {
+	if _, _, err := gate.Admit(ctx, platCID); err == nil {
 		t.Error("CreatePost's gate admitted a post into a SUSPENDED community")
 	}
 

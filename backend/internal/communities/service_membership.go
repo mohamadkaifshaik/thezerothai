@@ -104,6 +104,10 @@ func (s *service) JoinCommunity(ctx context.Context, uid string, in MembershipIn
 	if c.Status == StatusArchived {
 		return View{}, mapErr(ctx, "join", uid, c.ID, ErrArchived)
 	}
+	if c.Private() { // join requests (6c-2) replace this refusal; until then only the owner is a member
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:private")
+		return View{}, Forbidden(ReasonPrivate)
+	}
 	if err := s.requireProfile(ctx, uid); err != nil {
 		return View{}, mapErr(ctx, "join", uid, c.ID, err)
 	}

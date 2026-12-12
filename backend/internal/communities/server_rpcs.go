@@ -23,7 +23,7 @@ func (s *Server) CreateCommunity(ctx context.Context, req *connect.Request[commu
 	m := req.Msg
 	v, err := s.svc.CreateCommunity(ctx, uid, CreateInput{
 		Key: m.GetIdempotencyKey(), Name: m.GetName(), Description: m.GetDescription(), Rules: rulesFromProto(m.GetRules()),
-		Category: categoryFromProto(m.GetCategory()),
+		Category: categoryFromProto(m.GetCategory()), Visibility: visibilityFromProto(m.GetVisibility()),
 	})
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 	c := v.Community
 	return &communitiesv1.Community{
 		CommunityId: c.ID, Name: c.Name, Description: c.Description, MemberCount: c.MemberCount,
-		Status: statusToProto(c.Status), Visibility: communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC,
+		Status: statusToProto(c.Status), Visibility: visibilityToProto(c.Visibility),
 		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
 		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL, PinnedPostIds: slices.Clone(c.PinnedPostIDs),
 	}
@@ -220,4 +220,27 @@ func (s *Server) membership(ctx context.Context, rpc string, in MembershipInput,
 	}
 	defer cancel()
 	return call(s.svc, ctx, uid, in)
+}
+
+// visibilityFromProto maps CreateCommunityRequest.visibility: UNSPECIFIED is "" (PUBLIC), an unknown value is kept as a
+// marker the service refuses with VALIDATION "visibility".
+func visibilityFromProto(v communitiesv1.CommunityVisibility) string {
+	switch v {
+	case communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_UNSPECIFIED:
+		return ""
+	case communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC:
+		return VisibilityPublic
+	case communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PRIVATE:
+		return VisibilityPrivate
+	}
+	return "unknown"
+}
+
+// visibilityToProto is the stored visibility on the wire; anything but PRIVATE is PUBLIC (every community written before
+// 6c is PUBLIC).
+func visibilityToProto(v string) communitiesv1.CommunityVisibility {
+	if v == VisibilityPrivate {
+		return communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PRIVATE
+	}
+	return communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC
 }

@@ -95,6 +95,8 @@ func TestRecordShare(t *testing.T) {
 		{name: "the author is never counted", uid: "author", post: pidA, wantCount: 3},
 		{name: "a protected author's post is not counted", uid: "viewer", post: pidA, wantCount: 3,
 			setup: func(e *env, _ *fakeShareRepo) { e.posts.shareRefused = map[string]bool{"author": true} }},
+		{name: "a private community's post is not counted", uid: "viewer", post: pidA, wantCount: 3,
+			setup: func(e *env, _ *fakeShareRepo) { e.posts.privateShare = true }},
 		{name: "hidden post is the one NOT_FOUND", uid: "viewer", post: pidA, wantCode: connect.CodeNotFound,
 			setup: func(e *env, _ *fakeShareRepo) { e.posts.hidden[pidA] = true }},
 		{name: "post deleted before the commit", uid: "viewer", post: pidA, wantCode: connect.CodeNotFound, wantCreate: 1, wantReads: 1,

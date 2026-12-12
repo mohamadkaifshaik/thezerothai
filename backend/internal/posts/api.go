@@ -160,6 +160,11 @@ type Post struct {
 	CommunityID             string
 	Community               *CommunityLabel
 	ConversationCommunityID string
+	// PrivateCommunityID is the conversation's community when that community is PRIVATE: set on the root post or quote created
+	// into it and inherited by every reply, like ConversationCommunityID, and never changed (visibility is fixed at creation).
+	// Audience.Decide shows such a post to the community's members and its author only, and RefuseShare refuses every copy.
+	// Absent = not private, no backfill.
+	PrivateCommunityID string
 	// CommunityHidden is the label switch only: a moderator hide sets it, a restore clears it. It never feeds Hidden() or
 	// the audience; ToView drops the community label while it is true. Absent = false.
 	CommunityHidden bool
@@ -192,6 +197,9 @@ type Post struct {
 type CommunityLabel struct {
 	ID   string
 	Name string
+	// Private is the community's visibility when the post was admitted (never stored on the label: it becomes the post's
+	// PrivateCommunityID).
+	Private bool
 }
 
 // Hidden reports whether a moderator action hides the post from every viewer.

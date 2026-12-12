@@ -27,6 +27,51 @@ import (
 type Audience struct {
 	authors   identity.ProtectedAuthors // nil: no loader wired, nobody is protected (the earlier state)
 	blockedBy func(ctx context.Context, snap graph.Snapshot, viewer, other string) (bool, error)
+	// members answers the private-community rule (Post.PrivateCommunityID). Nil (not wired yet) fails closed: a private
+	// community's post is shown to its author only.
+	members CommunityMembers
+}
+
+// CommunityMembers is the private-community seam of Audience, implemented by the communities module (communities.PostGate):
+// whether uid is JOINED in cid, from the 60 s member cache. Declared here so posts never imports communities.
+type CommunityMembers interface {
+	IsMember(ctx context.Context, uid, cid string) (bool, error)
+}
+
+// SetCommunityMembers wires the private-community rule. Set once at startup, before ListenAndServe (communities is built
+// after posts, timeline and search), on every Audience that decides rows.
+func (a *Audience) SetCommunityMembers(m CommunityMembers) {
+	if a != nil {
+		a.members = m
+	}
+}
+
+// fieldAudience is the request-line field of a refusal by Audience: an enum, never an id.
+const fieldAudience = "audience"
+
+// privateMember reports whether viewer may read p under the private-community rule: always for a post outside a private
+// community and for its author; otherwise only a JOINED member (60 s cache). Unwired fails closed. A lookup error is
+// UNAVAILABLE, never "member".
+func (a *Audience) privateMember(ctx context.Context, viewer string, p *Post) (bool, error) {
+	if p.PrivateCommunityID == "" || p.AuthorID == viewer {
+		return true, nil
+	}
+	if a.members == nil || viewer == "" {
+		return false, nil
+	}
+	ok, err := a.members.IsMember(ctx, viewer, p.PrivateCommunityID)
+	if err != nil {
+		logger.SetRequestField(ctx, fieldAudience, "community_unavailable")
+		return false, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "temporarily busy, please retry").
+			WithCause(fmt.Errorf("posts: community member: %w", err))
+	}
+	return ok, nil
+}
+
+// CanReadPrivate is the private-community rule alone, for a path that decides visibility without Decide (a notification
+// recipient, a web preview with no viewer): true for a post outside a private community or for its author.
+func (a *Audience) CanReadPrivate(ctx context.Context, viewer string, p *Post) (bool, error) {
+	return a.privateMember(ctx, viewer, p)
 }
 
 // Surface is where a post is shown; it decides what a refusal means.
@@ -117,6 +162,19 @@ func (a *Audience) Decide(ctx context.Context, viewer string, snap graph.Snapsho
 	}
 	listLike := surface == SurfaceList || surface == SurfaceOwnList
 	if !p.Visible() {
+		return refuse, nil
+	}
+	// A private community's post: members and its author only. The caller's own Likes and Bookmarks keep the row as a
+	// withheld placeholder, so a member who left can still unlike or unbookmark it.
+	member, err := a.privateMember(ctx, viewer, p)
+	if err != nil {
+		return Decision{}, err
+	}
+	if !member {
+		logger.SetRequestField(ctx, fieldAudience, "private_community")
+		if surface == SurfaceOwnList {
+			return Decision{Verdict: Withheld}, nil
+		}
 		return refuse, nil
 	}
 	if p.AuthorID != viewer {
@@ -246,9 +304,15 @@ func (a *Audience) ProtectedStatus(ctx context.Context, viewer, author string, f
 }
 
 // RefuseShare is the D5 write rule for RepostPost and CreatePost(quote_of_post_id): p is the post the caller may
-// already see (Viewable passed). A protected author's post can be shared only by that author; an approved caller
-// gets FAILED_PRECONDITION PROTECTED_ACCOUNT and nothing is written. A set error is UNAVAILABLE.
+// already see (Viewable passed). A private community's post is never shared, by anyone, its author included (a copy would
+// carry it out of the community): FAILED_PRECONDITION COMMUNITY_STATE reason=private_community. A protected author's post
+// can be shared only by that author; an approved caller gets FAILED_PRECONDITION PROTECTED_ACCOUNT and nothing is
+// written. A set error is UNAVAILABLE.
 func (a *Audience) RefuseShare(ctx context.Context, caller string, p *Post) error {
+	if p.PrivateCommunityID != "" {
+		logger.SetRequestField(ctx, fieldAudience, "private_community")
+		return ErrPrivateCommunityShare()
+	}
 	if !a.Enabled() || p.AuthorID == caller {
 		return nil
 	}
@@ -262,6 +326,13 @@ func (a *Audience) RefuseShare(ctx context.Context, caller string, p *Post) erro
 			"this account's posts are protected")
 	}
 	return nil
+}
+
+// ErrPrivateCommunityShare is the refusal to repost, quote or share a private community's post: FAILED_PRECONDITION +
+// COMMUNITY_STATE, metadata["reason"] = "private_community" (communities.proto).
+func ErrPrivateCommunityShare() *apierr.Error {
+	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_COMMUNITY_STATE, "posts in a private community cannot be shared").
+		WithMeta("reason", "private_community")
 }
 
 func setUnavailable(ctx context.Context, err error) error {

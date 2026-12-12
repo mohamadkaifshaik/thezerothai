@@ -148,7 +148,7 @@ func (s *Server) listTimeline(ctx context.Context, uid string, req *timelinev1.G
 	// Home's embed rule and the audience decision, which here can drop a protected member's rows.
 	af := s.newAudienceFilter(ctx, uid, snap)
 	keep := func(p *posts.Post) bool {
-		return listAuthorAllowed(uid, snap, p.AuthorID) && embedAllowed(snap, uid, p) && af.keep(p)
+		return offFeed(p) && listAuthorAllowed(uid, snap, p.AuthorID) && embedAllowed(snap, uid, p) && af.keep(p)
 	}
 	page := Merge(res.sources, limit, keep)
 	if err := af.finish(); err != nil {

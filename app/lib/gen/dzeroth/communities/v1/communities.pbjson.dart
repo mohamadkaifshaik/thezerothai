@@ -64,13 +64,15 @@ const CommunityVisibility$json = {
   '2': [
     {'1': 'COMMUNITY_VISIBILITY_UNSPECIFIED', '2': 0},
     {'1': 'COMMUNITY_VISIBILITY_PUBLIC', '2': 1},
+    {'1': 'COMMUNITY_VISIBILITY_PRIVATE', '2': 2},
   ],
 };
 
 /// Descriptor for `CommunityVisibility`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List communityVisibilityDescriptor = $convert.base64Decode(
     'ChNDb21tdW5pdHlWaXNpYmlsaXR5EiQKIENPTU1VTklUWV9WSVNJQklMSVRZX1VOU1BFQ0lGSU'
-    'VEEAASHwobQ09NTVVOSVRZX1ZJU0lCSUxJVFlfUFVCTElDEAE=');
+    'VEEAASHwobQ09NTVVOSVRZX1ZJU0lCSUxJVFlfUFVCTElDEAESIAocQ09NTVVOSVRZX1ZJU0lC'
+    'SUxJVFlfUFJJVkFURRAC');
 
 @$core.Deprecated('Use communityCategoryDescriptor instead')
 const CommunityCategory$json = {
@@ -392,6 +394,14 @@ const CreateCommunityRequest$json = {
       '6': '.dzeroth.communities.v1.CommunityCategory',
       '10': 'category'
     },
+    {
+      '1': 'visibility',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityVisibility',
+      '10': 'visibility'
+    },
   ],
 };
 
@@ -401,7 +411,8 @@ final $typed_data.Uint8List createCommunityRequestDescriptor = $convert.base64De
     'BvdGVuY3lLZXkSEgoEbmFtZRgCIAEoCVIEbmFtZRIgCgtkZXNjcmlwdGlvbhgDIAEoCVILZGVz'
     'Y3JpcHRpb24SOwoFcnVsZXMYBCADKAsyJS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bm'
     'l0eVJ1bGVSBXJ1bGVzEkUKCGNhdGVnb3J5GAUgASgOMikuZHplcm90aC5jb21tdW5pdGllcy52'
-    'MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnk=');
+    'MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnkSSwoKdmlzaWJpbGl0eRgGIAEoDjIrLmR6ZX'
+    'JvdGguY29tbXVuaXRpZXMudjEuQ29tbXVuaXR5VmlzaWJpbGl0eVIKdmlzaWJpbGl0eQ==');
 
 @$core.Deprecated('Use createCommunityResponseDescriptor instead')
 const CreateCommunityResponse$json = {

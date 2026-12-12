@@ -492,7 +492,8 @@ message Post {
   // with CreatePostRequest.community_id, while a community moderator has not hidden it and FEATURE_COMMUNITIES is not
   // globally off (with it globally off community posts render as ordinary posts). Never on a reply, a REPOST row or an
   // embed. Set on every surface that returns the post (Home, profile, lists, search, GetPost, GetThread, bookmarks),
-  // whatever the viewer's own flag. Unset on a withheld row. The label is not an access boundary: the post is public.
+  // whatever the viewer's own flag. Unset on a withheld row. The label is not an access boundary for a PUBLIC community: the post is
+  // public. A PRIVATE community's posts carry community_members_only.
   CommunityRef community = 22;
   ArticlePreview article = 23;
   // The plan this post shares (CreatePostRequest.beacon_id), decided for the viewer of this response (BeaconPreview).
@@ -535,6 +536,11 @@ message Post {
   // embedded.story), on a withheld row, and everywhere while FEATURE_FULL_STORY is globally off. Clients use it only
   // when GetMe.enabled_features lists "full_story". Additive.
   dzeroth.stories.v1.StorySummary story = 31;
+  // True when the post belongs to a private community's conversation (a root post or quote created into one, or a reply at
+  // any depth under one). Only that community's members, and the author, ever receive it: every surface that returns a
+  // post decides it per viewer. It cannot be reposted or quoted (FAILED_PRECONDITION + COMMUNITY_STATE
+  // reason "private_community"); clients hide Repost, Quote and the share sheet, and a copied link opens the community.
+  bool community_members_only = 32;
 }
 
 // Bounded summary only. The reader fetches the authorized body separately.

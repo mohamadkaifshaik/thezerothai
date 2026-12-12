@@ -60,6 +60,9 @@ type Limits struct {
 type Creation struct {
 	Open          bool
 	MinAccountAge time.Duration
+	// Private is COMMUNITY_PRIVATE: CreateCommunity accepts visibility PRIVATE. Reads of a private community are gated
+	// whatever it says.
+	Private bool
 }
 
 // CreateGap is the open-creation spacing: one CreateCommunity per account per 24 h.
@@ -201,10 +204,13 @@ func rulesCanon(rules []Rule) string {
 
 // createHash and updateHash leave category out when it is not set, so a request from a client without categories hashes as
 // it did before them.
-func createHash(name, description string, rules []Rule, category Category) string {
+func createHash(name, description string, rules []Rule, category Category, visibility string) string {
 	s := fmt.Sprintf("name=%q|description=%q|rules=%s", name, description, rulesCanon(rules))
 	if category != "" {
 		s += "|category=" + string(category)
+	}
+	if visibility == VisibilityPrivate { // appended only when private: a public request hashes as before
+		s += "|visibility=" + visibility
 	}
 	return idempotency.HashRequest(s)
 }
@@ -360,6 +366,10 @@ func (s *service) CreateCommunity(ctx context.Context, uid string, in CreateInpu
 	if in.Category != "" && !in.Category.Valid() {
 		return View{}, mapErr(ctx, "create", uid, "", errCategory())
 	}
+	visibility, err := s.createVisibility(ctx, in.Visibility)
+	if err != nil {
+		return View{}, err
+	}
 	var gap time.Duration
 	if s.d.Creation.Open {
 		if gap, err = s.openGate(ctx, uid); err != nil {
@@ -368,8 +378,8 @@ func (s *service) CreateCommunity(ctx context.Context, uid string, in CreateInpu
 	}
 	res, err := s.d.Repo.Create(ctx, CreateParams{
 		UID: uid, ID: s.d.IDs.Generate(), IdemKey: idempotency.Key(uid, rpcCreateCommunity, in.Key),
-		RequestHash: createHash(name, description, rules, in.Category), Name: name, Description: description, Rules: rules,
-		Category: in.Category,
+		RequestHash: createHash(name, description, rules, in.Category, visibility), Name: name, Description: description, Rules: rules,
+		Category: in.Category, Visibility: visibility,
 		MaxOwned: s.d.Limits.MaxOwned, MaxJoined: s.d.Limits.MaxJoined, MinGap: gap,
 	})
 	if cr := (*CreatedRecentlyError)(nil); errors.As(err, &cr) {
@@ -388,6 +398,24 @@ func (s *service) CreateCommunity(ctx context.Context, uid string, in CreateInpu
 		s.cache.forgetMemberships(uid)
 	}
 	return View{Community: res.Community, Role: res.Community.RoleOf(uid)}, nil
+}
+
+// createVisibility checks CreateInput.Visibility before any lookup: "" (an older client) is PUBLIC, PRIVATE needs
+// COMMUNITY_PRIVATE (else FEATURE_DISABLED feature=private_communities), anything else is VALIDATION "visibility".
+func (s *service) createVisibility(ctx context.Context, want string) (string, error) {
+	if want == "" || want == VisibilityPublic {
+		return VisibilityPublic, nil
+	}
+	if want != VisibilityPrivate {
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:validation")
+		return "", apierr.Validation("visibility", "visibility must be PUBLIC or PRIVATE")
+	}
+	if !s.d.Creation.Private {
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:private_disabled")
+		return "", apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_FEATURE_DISABLED, "private communities are not available yet").
+			WithMeta("feature", FeaturePrivate)
+	}
+	return VisibilityPrivate, nil
 }
 
 // UpdateCommunity implements Service. A replay answers with the community as stored now and leaves the cache alone; a write refreshes

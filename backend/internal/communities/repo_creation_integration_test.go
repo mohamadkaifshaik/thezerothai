@@ -49,3 +49,26 @@ func TestCreate_GapIsExactAndRecordsLastCreatedAt(t *testing.T) {
 		t.Errorf("after a create on the existing doc: owned %d, lastCreatedAt %v (first %v)", len(ms.Owned), ms.LastCreatedAt, firstAt)
 	}
 }
+
+// TestCreate_StoresVisibility: PRIVATE is stored as asked and reads back private; anything else stores PUBLIC.
+func TestCreate_StoresVisibility(t *testing.T) {
+	e := newEnv(t, 100)
+	ctx := context.Background()
+	for n, v := range []string{VisibilityPrivate, VisibilityPublic, ""} {
+		id := e.node.Generate()
+		_, err := e.repo.Create(ctx, CreateParams{
+			UID: "owner", ID: id, IdemKey: idempotency.Key("owner", rpcCreateCommunity, key(10+n)), RequestHash: "h" + key(10+n),
+			Name: "Club " + id, MaxOwned: 5, MaxJoined: 50, Visibility: v,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := e.repo.Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := v == VisibilityPrivate; c.Private() != want || (c.Visibility != VisibilityPrivate && c.Visibility != VisibilityPublic) {
+			t.Errorf("visibility %q: stored %q, private %v", v, c.Visibility, c.Private())
+		}
+	}
+}

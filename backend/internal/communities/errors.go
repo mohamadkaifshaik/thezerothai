@@ -27,7 +27,13 @@ const (
 	// ReasonAccountTooNew: CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE;
 	// metadata["eligible_at"] is when it can (RFC 3339, UTC).
 	ReasonAccountTooNew ForbiddenReason = "account_too_new"
+	// ReasonPrivate: a non-member reads a PRIVATE community's feed or member list, or anyone joins one (join requests come
+	// later).
+	ReasonPrivate ForbiddenReason = "private_community"
 )
+
+// FeaturePrivate is metadata["feature"] of FEATURE_DISABLED when CreateCommunity asks for PRIVATE while COMMUNITY_PRIVATE is off.
+const FeaturePrivate = "private_communities"
 
 // StateReason is the metadata["reason"] of FAILED_PRECONDITION + ERROR_REASON_COMMUNITY_STATE.
 type StateReason string
@@ -74,3 +80,7 @@ func LimitReached(limit string) *apierr.Error {
 	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED, "limit reached").
 		WithMeta("limit", limit)
 }
+
+// PrivateCommunityError is the refusal of a PRIVATE community's posts or members to a non-member: FORBIDDEN
+// private_community. GetCommunityTimeline (timeline) answers it too.
+func PrivateCommunityError() *apierr.Error { return Forbidden(ReasonPrivate) }
