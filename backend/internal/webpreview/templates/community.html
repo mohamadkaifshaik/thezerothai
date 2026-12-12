@@ -1,0 +1,15 @@
+{{define "community_body"}}
+<article class="card">
+  <div class="pill-row">
+    <span class="pill pill-navy">Community</span>
+    {{if .Archived}}<span class="pill">Archived</span>{{end}}
+    <span class="pill pill-teal">{{compact .MemberCount}} member{{if ne .MemberCount 1}}s{{end}}</span>
+  </div>
+
+  <h1 class="h1">{{.Name}}</h1>
+
+  {{if .Description}}
+    <div class="body-text" style="margin-top:16px;">{{.Description}}</div>
+  {{end}}
+</article>
+{{end}}

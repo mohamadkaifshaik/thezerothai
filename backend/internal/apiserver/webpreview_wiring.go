@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
+	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
@@ -15,6 +16,41 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 )
+
+// webPreviewCommunityAdapter serves the public header of a community (name, description, member count, archived) and
+// nothing about its people. It fails closed with the one ErrNotFound unless Communities is on for every caller (a staged
+// rollout stays private), and for a missing or SUSPENDED community.
+type webPreviewCommunityAdapter struct {
+	reader communities.Reader
+	flags  *flags.Registry
+}
+
+func (a webPreviewCommunityAdapter) GetPublicCommunity(ctx context.Context, communityID string) (*webpreview.CommunityPreview, error) {
+	if a.reader == nil || !a.flags.GloballyOn(communities.FlagName) {
+		return nil, webpreview.ErrNotFound
+	}
+	if communities.ValidateCommunityID(communityID) != nil {
+		return nil, webpreview.ErrNotFound
+	}
+	c, err := a.reader.Get(ctx, communityID)
+	if err != nil {
+		if errors.Is(err, communities.ErrNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	// Every community is PUBLIC at Stage 0 (F6); a restricted visibility would need its own check here.
+	if c.Status != communities.StatusActive && c.Status != communities.StatusArchived {
+		return nil, webpreview.ErrNotFound
+	}
+	return &webpreview.CommunityPreview{
+		CommunityID: c.ID,
+		Name:        c.Name,
+		Description: c.Description,
+		MemberCount: max(c.MemberCount, 0),
+		Archived:    c.Status == communities.StatusArchived,
+	}, nil
+}
 
 type webPreviewPlanAdapter struct {
 	reader beacons.PublicReader
@@ -374,9 +410,10 @@ type webPreviewDeps struct {
 	protectedAuthors *identity.ProtectedSetLoader
 	featureFlags     *flags.Registry
 	rankingsSvc      *rankings.Service
+	communities      communities.Reader
 }
 
-// registerWebPreview mounts the public server-rendered previews (/plans/, /post/, /rankings/, /og/). Extracted from
+// registerWebPreview mounts the public server-rendered previews (/plans/, /post/, /communities/, /rankings/, /og/). Extracted from
 // build (review 2026-12-09); the routes are public, so each is listed in publicRoutes.
 func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger, d webPreviewDeps) {
 	beaconsSvc, postsSvc, identitySvc, protectedAuthors, featureFlags, rankingsSvc := d.beaconsSvc, d.postsSvc, d.identitySvc, d.protectedAuthors, d.featureFlags, d.rankingsSvc
@@ -399,13 +436,15 @@ func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger,
 			flags:          featureFlags,
 			viewsThreshold: cfg.PostViewsPublicThreshold,
 		},
-		Rankings: webPreviewRankingsAdapter{svc: rankingsSvc},
-		Flags:    featureFlags,
-		Log:      log,
-		CacheTTL: 5 * time.Minute,
+		Communities: webPreviewCommunityAdapter{reader: d.communities, flags: featureFlags},
+		Rankings:    webPreviewRankingsAdapter{svc: rankingsSvc},
+		Flags:       featureFlags,
+		Log:         log,
+		CacheTTL:    5 * time.Minute,
 	})
 	routes.public("/plans/", http.HandlerFunc(webPreviewHandler.ServePlan))
 	routes.public("/post/", http.HandlerFunc(webPreviewHandler.ServePost))
+	routes.public("/communities/", http.HandlerFunc(webPreviewHandler.ServeCommunity))
 	routes.public("/rankings/", http.HandlerFunc(webPreviewHandler.ServeRankings))
 	routes.public("/og/", http.HandlerFunc(webPreviewHandler.ServeOGImage))
 }

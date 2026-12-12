@@ -32,6 +32,11 @@ class ShareLinks {
   /// route, nothing else.
   String planUrl(String beaconId) => '$origin${AppRouter.planPath(beaconId)}';
 
+  /// The shareable link of the community [communityId]: [origin] plus the
+  /// in-app community route, nothing else.
+  String communityUrl(String communityId) =>
+      '$origin${AppRouter.communityPath(communityId)}';
+
   String articleUrl(String articleId) =>
       '$origin${AppRouter.articlePath(articleId)}';
 

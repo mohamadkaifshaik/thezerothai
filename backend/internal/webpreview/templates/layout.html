@@ -144,6 +144,7 @@
   <main class="wrap">
     {{if eq .Kind "plan"}}{{template "plan_body" .Plan}}
     {{else if eq .Kind "post"}}{{template "post_body" .Post}}
+    {{else if eq .Kind "community"}}{{template "community_body" .Community}}
     {{else if eq .Kind "rankings"}}{{template "rankings_body" .Leaderboard}}
     {{else if eq .Kind "creator_rank"}}{{template "creator_rank_body" .CreatorRank}}
     {{else}}{{template "not_found_body" .}}

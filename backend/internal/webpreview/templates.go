@@ -9,12 +9,13 @@ import (
 var templateFS embed.FS
 
 type pageData struct {
-	Kind        string // "plan", "post", "rankings", "creator_rank", "not_found"
+	Kind        string // "plan", "post", "community", "rankings", "creator_rank", "not_found"
 	Meta        PageMeta
 	Plan        *PlanPreview
 	Post        *PostPreview
 	Leaderboard *LeaderboardPreview
 	CreatorRank *CreatorRankPreview
+	Community   *CommunityPreview
 }
 
 var pageTemplates = template.Must(template.New("layout").Funcs(template.FuncMap{

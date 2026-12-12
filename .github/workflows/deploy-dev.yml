@@ -202,6 +202,8 @@ jobs:
           # DEV_BILLING_STATUS_ENABLED shows subscription status without RevenueCat (needed for BILLING_DEV_PLUS_UIDS
           # testers to get the long-post limit in the app); DEV_BILLING_CONFIG_ENABLED also deploys real billing.
           BILLING_STATUS_ENABLED: ${{ vars.DEV_BILLING_CONFIG_ENABLED == 'true' || vars.DEV_BILLING_STATUS_ENABLED == 'true' }}
+          APP_LINK_ANDROID_SHA256: ${{ vars.DEV_APP_LINK_ANDROID_SHA256 }}
+          APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
           flutter build web --release \
             --dart-define=USE_EMULATORS=false \
@@ -211,6 +213,8 @@ jobs:
             --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
             --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}"
           bash ../scripts/prepare-web-landing.sh build/web
+          # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): a warning while unset.
+          bash ../scripts/ci/fill-app-link-ids.sh build/web
 
       - name: Build + push image with ko
         id: build
