@@ -60,7 +60,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
           minLines: 2,
           maxLines: 5,
           controller: block.alt,
-          onTap: () => _active = index,
+          onTap: () => _activate(index),
           inputFormatters: [_CodePointLimit(kMaxAltTextLength)],
           decoration: const InputDecoration(
             labelText: 'Alt text (optional)',
@@ -90,7 +90,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
           minLines: 1,
           maxLines: 5,
           controller: block.caption,
-          onTap: () => _active = index,
+          onTap: () => _activate(index),
           inputFormatters: [_CodePointLimit(articleMaxImageCaptionCodePoints)],
           decoration: const InputDecoration(labelText: 'Caption (optional)'),
         ),
@@ -98,22 +98,58 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
     );
   }
 
+  /// Makes block [index] the one the toolbar acts on (and shows its remove
+  /// button).
+  void _activate(int index) {
+    if (_active != index) setState(() => _active = index);
+  }
+
   Widget _blockEditor(int index) {
     final block = _blocks[index];
     final removeButton = IconButton(
-      tooltip: 'Remove block',
-      onPressed: () {
-        setState(() {
-          _blocks.removeAt(index).dispose();
-          _active = 0;
-        });
-        _changed();
-      },
+      tooltip: block.kind == ArticleBlockKind.image
+          ? 'Remove image'
+          : 'Remove block',
+      onPressed: () => _removeBlock(index),
       icon: const Icon(Icons.close, size: AppIconSize.sm),
     );
     if (block.kind == ArticleBlockKind.image) {
       return _imageEditor(index, block, removeButton);
     }
+    final textBlock =
+        block.kind != ArticleBlockKind.divider &&
+        block.kind != ArticleBlockKind.unknown;
+    // A text block's remove button shows only on the block being edited or
+    // under the mouse, so a stray tap beside the text never removes it; its
+    // room is kept, so the text does not reflow. Nothing to remove when the
+    // article is a single empty paragraph.
+    final soleEmpty =
+        _blocks.length == 1 && textBlock && block.controller.text.isEmpty;
+    final removeShown =
+        !soleEmpty &&
+        (!textBlock || _active == index || _hoveredBlock == index);
+    return MouseRegion(
+      onEnter: (_) {
+        if (_hoveredBlock != index) setState(() => _hoveredBlock = index);
+      },
+      onExit: (_) {
+        if (_hoveredBlock == index) setState(() => _hoveredBlock = null);
+      },
+      child: _blockRow(
+        index,
+        block,
+        Visibility(
+          visible: removeShown,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: removeButton,
+        ),
+      ),
+    );
+  }
+
+  Widget _blockRow(int index, _EditableBlock block, Widget removeButton) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -132,7 +168,7 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                 )
               : Focus(
                   onFocusChange: (focused) {
-                    if (focused) _active = index;
+                    if (focused) _activate(index);
                   },
                   child: TextField(
                     key: ValueKey(block),
