@@ -591,6 +591,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		identity.WithCreatorInsights(identity.NewCreatorInsights(identity.InsightsDeps{
 			Flags: featureFlags, Stats: dailyStats, TopPosts: topPostsAdapter{src: postsRepo},
 			StatsSince: cfg.CreatorInsightsStatsSince, // no % change while the previous window predates collection
+			CacheTTL:   identity.InsightsCacheTTL,     // a repeat call within a minute reads nothing (P1-3)
 		})),
 		identity.WithLifecycle(lifecycle), identity.WithReauthMaxAge(cfg.AccountDeleteReauthMaxAge))
 	graphServer := graph.NewServer(graphSvc)
