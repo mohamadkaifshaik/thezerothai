@@ -257,6 +257,7 @@ func (r *FirestoreRepo) Request(ctx context.Context, p RequestParams) (Participa
 		b.Set(r.participantRef(p.BeaconID, p.UID), pd)
 		b.Set(r.membershipRef(p.UID, p.BeaconID), membershipDoc{
 			BeaconID: p.BeaconID, Role: RoleRequester, State: PStateRequested, PendingUntil: d.EndAt, CommunityID: d.CommunityID, StartAt: d.StartAt, EndAt: d.EndAt,
+			ExpireAt: d.ExpireAt,
 		})
 		r.putIdemResult(b, p.Now, p.UID, p.IdemKey, rpcRequestToJoin, p.RequestHash, idemResult(p.BeaconID, p.UID))
 		if err := b.Err(); err != nil {

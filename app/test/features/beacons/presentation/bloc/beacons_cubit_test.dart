@@ -444,8 +444,8 @@ void main() {
       expect(cubit.state.views.map((v) => v.beacon.beaconId), ['c1', 'c2']);
     });
 
-    test('a filtered page left empty that has more keeps its token (Load '
-        'more, not the empty state)', () async {
+    test('a filtered page left empty that has more is followed on its own '
+        '(never the empty state while rows exist)', () async {
       stubActivity(
         (_, token) => token.isEmpty
             ? BeaconsPage(views: [act('w1', walk)], nextPageToken: 't1')
@@ -457,10 +457,45 @@ void main() {
 
       await cubit.selectActivity(coffee);
       expect(cubit.state.status, BeaconsLoad.ready);
-      expect(cubit.state.views, isEmpty);
-      expect(cubit.state.hasMore, isTrue);
-      await cubit.loadMore();
       expect(cubit.state.views.single.beacon.beaconId, 'c1');
+      expect(cubit.state.hasMore, isFalse);
+    });
+
+    test('a run of fast chip taps sends one ListBeacons, for the last chip '
+        '(debounced)', () async {
+      stubActivity((a, _) => BeaconsPage(views: [act('x', a)]));
+      final cubit = BeaconsCubit(repository: beacons);
+      addTearDown(cubit.close);
+      await cubit.load();
+      sent.clear();
+
+      unawaited(cubit.selectActivity(coffee));
+      unawaited(cubit.selectActivity(walk));
+      await cubit.selectActivity(coffee);
+
+      expect(sent, hasLength(1));
+      expect(sent.single.activity, coffee);
+      expect(cubit.state.status, BeaconsLoad.ready);
+    });
+
+    test('a plan seen on an earlier page is not listed twice', () async {
+      stubActivity(
+        (_, token) => token.isEmpty
+            ? BeaconsPage(
+                views: [act('a', coffee), act('b', coffee)],
+                nextPageToken: 't1',
+              )
+            : BeaconsPage(views: [act('b', coffee), act('c', coffee)]),
+      );
+      final cubit = BeaconsCubit(repository: beacons);
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.loadMore();
+
+      expect(
+        [for (final v in cubit.state.views) v.beacon.beaconId],
+        ['a', 'b', 'c'],
+      );
     });
 
     test('a stale answer of the previous activity is ignored', () async {

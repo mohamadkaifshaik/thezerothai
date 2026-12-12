@@ -110,7 +110,7 @@ extension type BeaconServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// OPEN and FULL beacons of one audience whose start_at >= from (default now), soonest first, optionally of one
+  /// OPEN and FULL beacons of one audience whose start_at >= max(from, now - 30 min) and that have not ended, soonest first, optionally of one
   /// activity (UNSPECIFIED = every activity; a value outside the enum => VALIDATION "activity", before any lookup).
   /// Hidden beacons and beacons across a block with the caller are dropped (the caller's graph snapshot, 60 s). A
   /// community audience needs the caller JOINED (FORBIDDEN "not_member"). limit is clamped (0 = 20, above 50 = 50);
@@ -317,7 +317,7 @@ extension type BeaconServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// Public OPEN and FULL beacons whose start_at >= now in one area, soonest first (Explore Nearby; place-based: the
+  /// Public OPEN and FULL beacons whose start_at >= now - 30 min and that have not ended, in one area, soonest first (Explore Nearby; place-based: the
   /// match is on the plan's organiser-chosen area, never on a person).
   ///   - NEARBY_SCOPE_AREA (the default): the area's beacons plus those of its catalogue neighbours.
   ///   - NEARBY_SCOPE_CITY: every beacon in the area's city. A CITY-kind area always uses this scope, whatever was sent.

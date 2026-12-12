@@ -12,6 +12,7 @@ import '../../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../../../shared/format/scheduled_time.dart';
 import '../../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../beacons/presentation/widgets/shared/refresh_on_resume.dart';
 import '../../../../beacons/presentation/beacons_error_messages.dart';
 import '../../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../../beacons/presentation/widgets/cards/beacon_row.dart';
@@ -90,6 +91,15 @@ class ExploreNearbySection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return RefreshOnResume(
+      onRefresh: () {
+        if (!cubit.isClosed) unawaited(cubit.load());
+      },
+      child: _sliver(context),
+    );
+  }
+
+  Widget _sliver(BuildContext context) {
     return BlocBuilder<NearbyPlansCubit, NearbyPlansState>(
       bloc: cubit,
       builder: (context, state) {
