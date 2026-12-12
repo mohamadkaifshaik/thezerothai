@@ -25,6 +25,16 @@ const kGroupMessageWaiting = 'Decrypting…';
 const kGroupMessageUnverified = 'Couldn\'t verify who sent this message';
 const kGroupDeletedMember = 'Deleted account';
 
+/// A plaintext group action refused because messages must be end-to-end
+/// encrypted (`e2ee_required`).
+const kGroupPlainRefused =
+    'Messages must be end-to-end encrypted, and this group isn\'t. Start a new group to keep chatting.';
+
+/// The new-group note while `e2ee_required` applies and this device can't
+/// encrypt yet.
+const kGroupCreateNeedsEncryption =
+    'Encryption isn\'t ready on this device yet, so new groups can\'t be created. Try again in a moment.';
+
 /// The text of an error from a group action.
 String groupErrorMessage(Object error) {
   if (error is GroupCryptoException) {
@@ -33,6 +43,7 @@ String groupErrorMessage(Object error) {
         'Encryption isn\'t ready on this device yet. Try again in a moment.',
       GroupCryptoFailure.notJoined => kGroupWaitingForWelcome,
       GroupCryptoFailure.memberHasNoDevice => 'Someone you picked can\'t receive encrypted messages yet. Remove them and try again.',
+      GroupCryptoFailure.encryptionRequired => kGroupPlainRefused,
       GroupCryptoFailure.untrusted => kGroupUntrusted,
       GroupCryptoFailure.busy => 'The group changed while sending. Try again.',
     };

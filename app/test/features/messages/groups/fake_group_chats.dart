@@ -72,9 +72,10 @@ GroupThreadItem textItem(
 
 /// An in-memory [GroupChats] for screen tests: records each call.
 class FakeGroupChats implements GroupChats {
-  FakeGroupChats({this.encrypts = false});
+  FakeGroupChats({this.encrypts = false, this.blocksCreate = false});
 
   bool encrypts;
+  bool blocksCreate;
   final List<pb.Group> groups = [];
   GroupThread? thread;
   Object? failNext;
@@ -101,6 +102,9 @@ class FakeGroupChats implements GroupChats {
 
   @override
   bool get createsEncrypted => encrypts;
+
+  @override
+  bool get createBlocked => blocksCreate;
 
   @override
   Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>

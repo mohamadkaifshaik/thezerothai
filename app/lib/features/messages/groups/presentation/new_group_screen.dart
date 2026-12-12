@@ -39,7 +39,10 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
   }
 
   bool get _ready =>
-      _name.text.trim().isNotEmpty && _members.isNotEmpty && !_creating;
+      _name.text.trim().isNotEmpty &&
+      _members.isNotEmpty &&
+      !_creating &&
+      !widget.chats.createBlocked;
 
   Future<void> _pick() async {
     final picked = await widget.pickPeople(
@@ -115,6 +118,8 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
             title: Text(
               widget.chats.createsEncrypted
                   ? 'End-to-end encrypted. Everyone you add needs the app with encryption turned on.'
+                  : widget.chats.createBlocked
+                  ? kGroupCreateNeedsEncryption
                   : kGroupPlainNote,
               style: theme.textTheme.bodySmall,
             ),

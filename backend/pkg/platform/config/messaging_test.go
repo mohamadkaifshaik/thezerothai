@@ -20,6 +20,9 @@ func TestLoad_MessagingDefaults(t *testing.T) {
 	if rl := cfg.RateLimit; rl.MessagesMarkReadPerDay != 500 || rl.MessagesMutationsPerDay != 500 {
 		t.Errorf("message daily caps (mark read, accept + delete) = %d/%d, want 500/500", rl.MessagesMarkReadPerDay, rl.MessagesMutationsPerDay)
 	}
+	if got := cfg.RateLimit.MessagesControlPerDay; got != 1000 {
+		t.Errorf("MessagesControlPerDay = %d, want 1000", got)
+	}
 	if q := cfg.Quota; q.DMNewConversationsPerDay != 20 || q.NewAccountDMNewConversationsPerDay != 5 {
 		t.Errorf("dm new quota = %d/%d, want 20/5", q.DMNewConversationsPerDay, q.NewAccountDMNewConversationsPerDay)
 	}

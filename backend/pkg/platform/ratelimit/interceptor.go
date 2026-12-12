@@ -68,6 +68,20 @@ type NamedDailyCap struct {
 	// empty result (a key func can never merge callers into one shared "" counter). It must do no I/O (a cache peek at
 	// most) and its key is never logged.
 	Key func(ctx context.Context, uid string) string
+	// Route, when set, may send a request to another cap instead of this one (for example a messaging control message,
+	// which has its own cap rather than the send cap). It must do no I/O: it reads the decoded request message only.
+	// A nil result keeps this cap.
+	Route func(req connect.AnyRequest) *NamedDailyCap
+}
+
+// routed is the cap a request draws on: Route's choice when it makes one, else n.
+func (n NamedDailyCap) routed(req connect.AnyRequest) NamedDailyCap {
+	if n.Route != nil {
+		if alt := n.Route(req); alt != nil {
+			return *alt
+		}
+	}
+	return n
 }
 
 // key is the counter key of uid for this cap.
@@ -126,8 +140,9 @@ func Interceptor(cfg Config) connect.UnaryInterceptorFunc {
 			}
 
 			if cfg.DailyCaps != nil && hasUID {
-				if named, ok := cfg.DailyCaps[procedure]; ok && named.Cap != nil {
-					if !named.Cap.AllowCtx(ctx, named.key(ctx, uid)) {
+				if named, ok := cfg.DailyCaps[procedure]; ok {
+					named = named.routed(req)
+					if named.Cap != nil && !named.Cap.AllowCtx(ctx, named.key(ctx, uid)) {
 						return nil, rejectDaily(ctx, named.Name, named.Cap)
 					}
 				}

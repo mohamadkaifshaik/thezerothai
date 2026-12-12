@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"connectrpc.com/connect"
+
 	articlesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
 	beaconsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
 	communitiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
@@ -156,6 +158,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// ListMessageSuggestions (F30) has its own bucket (RATE_LIMIT_DM_SUGGESTIONS_PER_MIN, 10/min); no daily cap (a read).
 	rlDMSuggestions := ratelimit.NewLimiter(cfg.RateLimit.DMSuggestionsPerUserPerMinute, idleBucketTTL)
 	messagesDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.MessagesSendsPerDay)
+	// Encrypted control messages (delete, receipt, timer, edit, reaction) on SendMessage and SendGroupMessage draw on their
+	// own cap (MESSAGES_CONTROL_PER_DAY, "messages_control_daily") instead of messages_daily (audit P1-1).
+	messagesControl := &ratelimit.NamedDailyCap{Name: messagesControlDailyName, Cap: ratelimit.NewDailyCap(cfg.RateLimit.MessagesControlPerDay)}
 	messagesMarkReadDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.MessagesMarkReadPerDay)
 	messagesMutationDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.MessagesMutationsPerDay)
 	// CheckPostShare (a read that answers a share's verdict without a recipient) has its own bucket
@@ -406,13 +411,13 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			engagementv1connect.EngagementServiceRecordPostShareProcedure:   {Name: "shares_daily", Cap: sharesDailyCap},
 			engagementv1connect.EngagementServiceRecordImpressionsProcedure: {Name: "impressions_daily", Cap: impressionsDailyCap},
 
-			messagingv1connect.MessagingServiceSendMessageProcedure:          {Name: "messages_daily", Cap: messagesDailyCap},
+			messagingv1connect.MessagingServiceSendMessageProcedure:          {Name: "messages_daily", Cap: messagesDailyCap, Route: controlRoute(messagesControl)},
 			messagingv1connect.MessagingServiceMarkConversationReadProcedure: {Name: "messages_mark_read_daily", Cap: messagesMarkReadDailyCap},
 			messagingv1connect.MessagingServiceAcceptMessageRequestProcedure: {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceDeleteConversationProcedure:   {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceEditMessageProcedure:          {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceSetMessageTimerProcedure:      {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
-			messagingv1connect.MessagingServiceSendGroupMessageProcedure:     {Name: "messages_daily", Cap: messagesDailyCap},
+			messagingv1connect.MessagingServiceSendGroupMessageProcedure:     {Name: "messages_daily", Cap: messagesDailyCap, Route: controlRoute(messagesControl)},
 			messagingv1connect.MessagingServiceMarkGroupReadProcedure:        {Name: "messages_mark_read_daily", Cap: messagesMarkReadDailyCap},
 			messagingv1connect.MessagingServiceCreateGroupProcedure:          {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceRenameGroupProcedure:          {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
@@ -509,4 +514,18 @@ func profileExemptProcedures() map[string]struct{} {
 		// same verified-identity gate, no profile needed.
 		identityv1connect.IdentityServiceSuggestHandlesProcedure,
 	)
+}
+
+// messagesControlDailyName is the limit_name of the control-message cap.
+const messagesControlDailyName = "messages_control_daily"
+
+// controlRoute sends a SendMessage or SendGroupMessage that carries control_message to the control cap. It reads only
+// the decoded request.
+func controlRoute(control *ratelimit.NamedDailyCap) func(connect.AnyRequest) *ratelimit.NamedDailyCap {
+	return func(req connect.AnyRequest) *ratelimit.NamedDailyCap {
+		if m, ok := req.Any().(interface{ GetControlMessage() bool }); ok && m.GetControlMessage() {
+			return control
+		}
+		return nil
+	}
 }
