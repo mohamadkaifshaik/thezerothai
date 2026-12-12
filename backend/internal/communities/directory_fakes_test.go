@@ -13,6 +13,7 @@ type listingState struct {
 	newest     []Community            // ListNewest answers these, in this order
 	dirAfter   []*DirectoryAnchor     // the anchor of each ListByMemberCount call
 	newAfter   []*DirectoryAnchor     // the anchor of each ListNewest call
+	dirCats    []Category             // the category of each directory query
 	pages      map[string][]MemberRow // cid|filter -> rows, newest first
 	dirCalls   int
 	memberQs   []MembersQuery
@@ -29,34 +30,50 @@ func pageKey(cid string, banned bool) string {
 	return cid + "|joined"
 }
 
-func (r *fakeRepo) ListByMemberCount(ctx context.Context, limit int, after *DirectoryAnchor) ([]Community, error) {
+func (r *fakeRepo) ListByMemberCount(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.lst.dirCalls++
 	r.lst.dirAfter = append(r.lst.dirAfter, after)
+	r.lst.dirCats = append(r.lst.dirCats, category)
 	if r.lst.dirErr != nil {
 		return nil, r.lst.dirErr
 	}
-	rows := r.lst.rank
+	rows := inCategory(r.lst.rank, category)
 	if after != nil {
 		rows = afterID(rows, after.CommunityID)
 	}
 	return firstN(rows, limit), nil
 }
 
-func (r *fakeRepo) ListNewest(ctx context.Context, limit int, after *DirectoryAnchor) ([]Community, error) {
+func (r *fakeRepo) ListNewest(ctx context.Context, category Category, limit int, after *DirectoryAnchor) ([]Community, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.lst.dirCalls++
 	r.lst.newAfter = append(r.lst.newAfter, after)
+	r.lst.dirCats = append(r.lst.dirCats, category)
 	if r.lst.dirErr != nil {
 		return nil, r.lst.dirErr
 	}
-	rows := r.lst.newest
+	rows := inCategory(r.lst.newest, category)
 	if after != nil {
 		rows = afterID(rows, after.CommunityID)
 	}
 	return firstN(rows, limit), nil
+}
+
+// inCategory is the rows in category ("": all of them).
+func inCategory(rows []Community, category Category) []Community {
+	if category == "" {
+		return rows
+	}
+	var out []Community
+	for _, c := range rows {
+		if c.Category == category {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // afterID is the rows after the one with id (none when id is absent).

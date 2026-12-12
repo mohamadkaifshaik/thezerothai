@@ -11,7 +11,8 @@ import (
 )
 
 // ListCommunities is gated by FEATURE_COMMUNITIES. One directory page of ACTIVE communities in the order sort names (UNSPECIFIED
-// is TOP); a sort this server does not know is VALIDATION "sort" after the gate, and a tampered, expired, foreign or other-sort
+// is TOP), in one category or all (UNSPECIFIED); a sort this server does not know is VALIDATION "sort" after the gate, an unknown
+// category VALIDATION "category", and a tampered, expired, foreign or other-sort
 // page_token is VALIDATION "page_token" before any lookup. page_size is ignored (every page is one query of 50).
 func (s *Server) ListCommunities(ctx context.Context, req *connect.Request[communitiesv1.ListCommunitiesRequest]) (*connect.Response[communitiesv1.ListCommunitiesResponse], error) {
 	ctx, cancel, uid, err := s.entry(ctx, "ListCommunities")
@@ -19,7 +20,7 @@ func (s *Server) ListCommunities(ctx context.Context, req *connect.Request[commu
 		return nil, err
 	}
 	defer cancel()
-	in := DirectoryInput{PageToken: req.Msg.GetPageToken()}
+	in := DirectoryInput{PageToken: req.Msg.GetPageToken(), Category: categoryFromProto(req.Msg.GetCategory())}
 	switch req.Msg.GetSort() {
 	case communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_UNSPECIFIED, communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_TOP:
 	case communitiesv1.CommunityDirectorySort_COMMUNITY_DIRECTORY_SORT_NEW:

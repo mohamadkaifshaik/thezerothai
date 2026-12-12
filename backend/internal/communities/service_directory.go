@@ -38,9 +38,17 @@ type sharedDirectory struct {
 	now  func() time.Time
 
 	mu      sync.Mutex
-	entries map[DirectorySort]directoryEntry
+	entries map[directoryKey]directoryEntry
 	sf      singleflight.Group
 }
+
+// directoryKey names one shared first page: a sort in a category ("" : all).
+type directoryKey struct {
+	sort     DirectorySort
+	category Category
+}
+
+func (k directoryKey) String() string { return k.sort.String() + "|" + string(k.category) }
 
 type directoryEntry struct {
 	page DirectorySlice
@@ -49,10 +57,10 @@ type directoryEntry struct {
 
 var _ Directory = (*sharedDirectory)(nil)
 
-func (d *sharedDirectory) warm(sort DirectorySort) (DirectorySlice, bool) {
+func (d *sharedDirectory) warm(key directoryKey) (DirectorySlice, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	e, ok := d.entries[sort]
+	e, ok := d.entries[key]
 	if !ok || d.now().Sub(e.at) >= DirectoryTTL {
 		return DirectorySlice{}, false
 	}
@@ -76,12 +84,12 @@ func cloneSlice(in DirectorySlice) DirectorySlice {
 	return out
 }
 
-// directoryQuery runs one directory query of DirectoryMax rows for sort, after the anchor (nil: the first page).
-func directoryQuery(ctx context.Context, repo Repo, sort DirectorySort, after *DirectoryAnchor) ([]Community, error) {
-	if sort == SortNew {
-		return repo.ListNewest(ctx, DirectoryMax, after)
+// directoryQuery runs one directory query of DirectoryMax rows for key, after the anchor (nil: the first page).
+func directoryQuery(ctx context.Context, repo Repo, key directoryKey, after *DirectoryAnchor) ([]Community, error) {
+	if key.sort == SortNew {
+		return repo.ListNewest(ctx, key.category, DirectoryMax, after)
 	}
-	return repo.ListByMemberCount(ctx, DirectoryMax, after)
+	return repo.ListByMemberCount(ctx, key.category, DirectoryMax, after)
 }
 
 // sliceOf keeps the ACTIVE rows (a SUSPENDED or ARCHIVED community is not listed; a short page is fine) and anchors the next
@@ -101,23 +109,24 @@ func sliceOf(rows []Community) DirectorySlice {
 }
 
 // First implements Directory. Staleness bound: DirectoryTTL.
-func (d *sharedDirectory) First(ctx context.Context, sort DirectorySort) (DirectorySlice, bool, error) {
-	if p, ok := d.warm(sort); ok {
+func (d *sharedDirectory) First(ctx context.Context, sort DirectorySort, category Category) (DirectorySlice, bool, error) {
+	key := directoryKey{sort: sort, category: category}
+	if p, ok := d.warm(key); ok {
 		return p, true, nil
 	}
-	v, err, _ := d.sf.Do(sort.String(), func() (any, error) {
+	v, err, _ := d.sf.Do(key.String(), func() (any, error) {
 		rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		rows, err := directoryQuery(rctx, d.repo, sort, nil)
+		rows, err := directoryQuery(rctx, d.repo, key, nil)
 		if err != nil {
 			return nil, err
 		}
 		page := sliceOf(rows)
 		d.mu.Lock()
 		if d.entries == nil {
-			d.entries = map[DirectorySort]directoryEntry{}
+			d.entries = map[directoryKey]directoryEntry{}
 		}
-		d.entries[sort] = directoryEntry{page: page, at: d.now()}
+		d.entries[key] = directoryEntry{page: page, at: d.now()}
 		d.mu.Unlock()
 		return page, nil
 	})
@@ -145,8 +154,12 @@ func (s *service) membershipsCached(ctx context.Context, uid string) (Membership
 
 const directoryTokenVersion = "v1"
 
-func directoryBinding(uid string, sort DirectorySort) string {
-	return "communities|directory|" + uid + "|" + sort.String()
+func directoryBinding(uid string, key directoryKey) string {
+	b := "communities|directory|" + uid + "|" + key.sort.String()
+	if key.category != "" { // a page of every category keeps the binding it had before categories
+		b += "|" + string(key.category)
+	}
+	return b
 }
 
 func directoryTokenDoc(a DirectoryAnchor) string {
@@ -178,15 +191,20 @@ func decodeDirectoryAnchor(key []byte, binding, token string, now time.Time) (*D
 	return &DirectoryAnchor{MemberCount: n, CreatedAt: time.Unix(0, at).UTC(), CommunityID: parts[3]}, nil
 }
 
-// ListCommunities implements Service. Order, cheapest first: the sealed page token (a tampered, expired, foreign or other-sort
-// token stops here, before any lookup), the page (the first from the shared Directory entry, a later one from one Repo query of
+// ListCommunities implements Service. Order, cheapest first: the category, the sealed page token (a tampered, expired, foreign,
+// other-sort or other-category token stops here, before any lookup), the page (the first from the shared Directory entry, a later one from one Repo query of
 // DirectoryMax), then the caller's memberships (cached 60 s) for viewer_role. ACTIVE rows only, no block filtering (D7); the role
 // comes from the community doc (OWNER, MODERATOR) and the memberships (MEMBER, BANNED). The token is issued whenever the query
 // returned a full page, anchored on the last row queried (so a page may be short while the token is set).
 func (s *service) ListCommunities(ctx context.Context, uid string, in DirectoryInput) (DirectoryPage, error) {
 	begin(ctx, "directory")
 	logger.SetRequestField(ctx, "sort", in.Sort.String())
-	binding := directoryBinding(uid, in.Sort)
+	if in.Category != "" && !in.Category.Valid() {
+		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", apierr.Validation("category", "category is not a known value"))
+	}
+	logger.SetRequestField(ctx, "category", string(in.Category))
+	key := directoryKey{sort: in.Sort, category: in.Category}
+	binding := directoryBinding(uid, key)
 	if in.PageToken != "" && len(s.d.CursorKey) == 0 {
 		return DirectoryPage{}, mapErr(ctx, "directory", uid, "", errors.New("communities: page tokens are not wired (no CursorKey)"))
 	}
@@ -197,11 +215,11 @@ func (s *service) ListCommunities(ctx context.Context, uid string, in DirectoryI
 	var page DirectorySlice
 	if after == nil {
 		var warm bool
-		page, warm, err = s.listing.First(ctx, in.Sort)
+		page, warm, err = s.listing.First(ctx, in.Sort, in.Category)
 		logger.SetRequestField(ctx, fieldCacheHit, warm)
 	} else {
 		var rows []Community
-		rows, err = directoryQuery(ctx, s.d.Repo, in.Sort, after)
+		rows, err = directoryQuery(ctx, s.d.Repo, key, after)
 		page = sliceOf(rows)
 	}
 	if err != nil {

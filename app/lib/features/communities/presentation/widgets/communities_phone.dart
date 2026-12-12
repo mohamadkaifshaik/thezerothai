@@ -321,7 +321,9 @@ class CommunityChoicePill extends StatelessWidget {
   final String label;
   final String? semanticLabel;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// Null: disabled.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => _Pill(
@@ -379,10 +381,13 @@ class ExploreCommunityRow extends StatelessWidget {
             topHitPadding: 6,
           );
     final colors = switch (topic) {
-      CommunityTopic.sports => AppCommunitiesPhone.greenTile,
-      CommunityTopic.tech => AppCommunitiesPhone.blueTile,
+      CommunityTopic.sports ||
+      CommunityTopic.learning => AppCommunitiesPhone.greenTile,
+      CommunityTopic.tech ||
+      CommunityTopic.gaming => AppCommunitiesPhone.blueTile,
       CommunityTopic.food ||
-      CommunityTopic.art => AppCommunitiesPhone.amberTile,
+      CommunityTopic.art ||
+      CommunityTopic.music => AppCommunitiesPhone.amberTile,
       CommunityTopic.forYou => AppCommunitiesPhone.tealTile,
     };
     final description = community.description.trim();

@@ -72,41 +72,63 @@ List<pb.Community> filterCommunities(List<pb.Community> list, String query) {
   ];
 }
 
-/// Local topic filters over directory copy. Communities can match several
-/// topics, and entries without a match still appear in For you.
+/// A community's category as people read it; null for none
+/// (UNSPECIFIED, or a value this build does not know).
+String? communityCategoryLabel(pb.CommunityCategory category) =>
+    switch (category) {
+      pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS => 'Sports',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_TECH => 'Tech',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD => 'Food',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_ART => 'Art',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC => 'Music',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_GAMING => 'Gaming',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING => 'Learning',
+      pb.CommunityCategory.COMMUNITY_CATEGORY_OTHER => 'Other',
+      _ => null,
+    };
+
+/// The owner's choices on Create and Edit, in display order.
+const kCommunityCategoryChoices = [
+  pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_TECH,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_ART,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_GAMING,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING,
+  pb.CommunityCategory.COMMUNITY_CATEGORY_OTHER,
+];
+
+/// The directory's category filter: "For you" (every category) or one
+/// server category (`ListCommunities.category`). "Other" is a pick, not a
+/// filter.
 enum CommunityTopic {
-  forYou('For you', ''),
-  sports(
-    'Sports',
-    r'sports?|running|runners?|runs?|races?|fitness|football|cricket|basketball|cycling|tennis',
-  ),
-  tech(
-    'Tech',
-    r'tech(?:nology)?|flutter|software|developers?|programming|coding|apps?',
-  ),
-  food('Food', r'food(?:ie[s]?)?|cooking|baking|recipes?|restaurants?|cuisine'),
-  art(
-    'Art',
-    r'arts?|sketch(?:es|ing)?|draw(?:ing)?|paint(?:ing)?|illustration|photography|sculpture',
-  );
+  forYou(pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED),
+  sports(pb.CommunityCategory.COMMUNITY_CATEGORY_SPORTS),
+  tech(pb.CommunityCategory.COMMUNITY_CATEGORY_TECH),
+  food(pb.CommunityCategory.COMMUNITY_CATEGORY_FOOD),
+  art(pb.CommunityCategory.COMMUNITY_CATEGORY_ART),
+  music(pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC),
+  gaming(pb.CommunityCategory.COMMUNITY_CATEGORY_GAMING),
+  learning(pb.CommunityCategory.COMMUNITY_CATEGORY_LEARNING);
 
-  const CommunityTopic(this.label, this._terms);
+  const CommunityTopic(this.wire);
 
-  final String label;
-  final String _terms;
+  /// UNSPECIFIED for [forYou]: every category.
+  final pb.CommunityCategory wire;
 
-  static final _patterns = {
-    for (final topic in values.skip(1))
-      topic: RegExp('\\b(?:${topic._terms})\\b', caseSensitive: false),
-  };
+  String get label => communityCategoryLabel(wire) ?? 'For you';
 
+  /// Whether [community] belongs under this filter (every one under
+  /// [forYou]). Used for rows the directory query did not filter (search).
   bool matches(pb.Community community) =>
-      _patterns[this]?.hasMatch('${community.name} ${community.description}') ??
-      true;
+      this == forYou || community.category == wire;
 
+  /// The filter [community]'s category falls under; [forYou] for none or
+  /// Other.
   static CommunityTopic of(pb.Community community) => values
       .skip(1)
-      .firstWhere((topic) => topic.matches(community), orElse: () => forYou);
+      .firstWhere((t) => t.wire == community.category, orElse: () => forYou);
 }
 
 /// Whether a loaded list of [count] rows may be missing rows (a next page,

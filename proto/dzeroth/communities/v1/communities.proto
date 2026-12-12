@@ -164,18 +164,22 @@ service CommunityService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+  // The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names, in one `category` or all
+  // of them. No search.
   // No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
   // - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
   //   __name__ DESC LIMIT 50` on the automatic index.
   // - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
   //   __name__ DESC LIMIT 50` on the automatic index.
+  // - With a category, each query adds `category == <name>` on the composite indexes (category ASC, memberCount DESC,
+  //   __name__ DESC) and (category ASC, createdAt DESC, __name__ DESC).
   // Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
   // ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
-  // to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
-  // any lookup. A sort value this server does not know => VALIDATION "sort".
-  // Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
-  // caller's memberships 60 s.
+  // to the caller, the sort and the category. A tampered, expired or foreign token, or one of another sort or
+  // category => VALIDATION "page_token" before any lookup. A sort or category this server does not know => VALIDATION
+  // "sort" or "category".
+  // Cached: the first page of each sort and category is one shared entry per instance, 5 min; later pages are read on
+  // each call. The caller's memberships 60 s.
   rpc ListCommunities(ListCommunitiesRequest) returns (ListCommunitiesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -344,6 +348,20 @@ enum CommunityVisibility {
 }
 
 // Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
+// A community's topic, picked by the owner from this fixed list.
+enum CommunityCategory {
+  // None picked (a community written before categories).
+  COMMUNITY_CATEGORY_UNSPECIFIED = 0;
+  COMMUNITY_CATEGORY_SPORTS = 1;
+  COMMUNITY_CATEGORY_TECH = 2;
+  COMMUNITY_CATEGORY_FOOD = 3;
+  COMMUNITY_CATEGORY_ART = 4;
+  COMMUNITY_CATEGORY_MUSIC = 5;
+  COMMUNITY_CATEGORY_GAMING = 6;
+  COMMUNITY_CATEGORY_LEARNING = 7;
+  COMMUNITY_CATEGORY_OTHER = 8;
+}
+
 // The order of the ListCommunities directory.
 enum CommunityDirectorySort {
   // TOP.
@@ -439,6 +457,8 @@ message Community {
   // The caller's role in this community.
   CommunityRole viewer_role = 7;
   google.protobuf.Timestamp created_at = 8;
+  // UNSPECIFIED for a community whose owner has not picked one (written before categories); show it as Other.
+  CommunityCategory category = 9;
 }
 
 // One row of a community's member page.
@@ -480,6 +500,8 @@ message CreateCommunityRequest {
   string description = 3;
   // At most 10, in display order.
   repeated CommunityRule rules = 4;
+  // UNSPECIFIED => none (an older client); any other value this server does not know => VALIDATION "category".
+  CommunityCategory category = 5;
 }
 
 message CreateCommunityResponse {
@@ -497,6 +519,9 @@ message UpdateCommunityRequest {
   optional string description = 4;
   // Set => replaces every rule (an empty list removes them all); unset => the rules stay.
   CommunityRuleList rules = 5;
+  // Set => the community's category. A category cannot be cleared: UNSPECIFIED, or a value this server does not know,
+  // => VALIDATION "category".
+  optional CommunityCategory category = 6;
 }
 
 message UpdateCommunityResponse {
@@ -526,6 +551,9 @@ message ListCommunitiesRequest {
   string page_token = 2;
   // UNSPECIFIED is TOP.
   CommunityDirectorySort sort = 3;
+  // UNSPECIFIED => every category; any other => only communities in it (a community with no category is only in the
+  // unfiltered list). A value this server does not know => VALIDATION "category".
+  CommunityCategory category = 4;
 }
 
 message ListCommunitiesResponse {

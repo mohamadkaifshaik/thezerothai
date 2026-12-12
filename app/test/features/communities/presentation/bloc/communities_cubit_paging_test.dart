@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
+import 'package:dzeroth/features/communities/domain/community_search.dart';
 import 'package:dzeroth/features/communities/presentation/bloc/communities_cubit.dart';
 import 'package:dzeroth/features/communities/presentation/bloc/communities_state.dart';
 import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart' as pb;
@@ -145,5 +146,67 @@ void main() {
         sort: any(named: 'sort'),
       ),
     ).called(1);
+  });
+
+  test('a category asks the server for it and pages within it', () async {
+    stubPage(rows: [_c(1), _c(2)]);
+    const tech = pb.CommunityCategory.COMMUNITY_CATEGORY_TECH;
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: '',
+        category: tech,
+      ),
+    ).thenAnswer(
+      (_) async => CommunitiesPage(communities: [_c(2)], nextPageToken: 'k1'),
+    );
+    when(
+      () => repo.listCommunities(
+        pageSize: any(named: 'pageSize'),
+        pageToken: 'k1',
+        category: tech,
+      ),
+    ).thenAnswer((_) async => CommunitiesPage(communities: [_c(5)]));
+    final cubit = CommunitiesCubit(repository: repo);
+    addTearDown(cubit.close);
+    await cubit.load();
+
+    await cubit.setCategory(CommunityTopic.tech);
+    expect(cubit.state.category, CommunityTopic.tech);
+    expect(cubit.state.directory.map((c) => c.communityId), ['c2']);
+    await cubit.loadMoreDirectory();
+    expect(cubit.state.directory.map((c) => c.communityId), ['c2', 'c5']);
+
+    await cubit.setCategory(CommunityTopic.forYou);
+    expect(cubit.state.directory.map((c) => c.communityId), ['c1', 'c2']);
+  });
+
+  test('labels and filters follow the wire category', () {
+    final music = pb.Community(
+      communityId: 'm',
+      category: pb.CommunityCategory.COMMUNITY_CATEGORY_MUSIC,
+    );
+    final other = pb.Community(
+      communityId: 'o',
+      category: pb.CommunityCategory.COMMUNITY_CATEGORY_OTHER,
+    );
+    expect(CommunityTopic.of(music), CommunityTopic.music);
+    expect(CommunityTopic.of(other), CommunityTopic.forYou);
+    expect(CommunityTopic.of(pb.Community()), CommunityTopic.forYou);
+    expect(CommunityTopic.music.matches(music), isTrue);
+    expect(CommunityTopic.tech.matches(music), isFalse);
+    expect(CommunityTopic.forYou.matches(other), isTrue);
+    expect(CommunityTopic.forYou.label, 'For you');
+    expect(
+      communityCategoryLabel(pb.CommunityCategory.COMMUNITY_CATEGORY_OTHER),
+      'Other',
+    );
+    expect(
+      communityCategoryLabel(
+        pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED,
+      ),
+      isNull,
+    );
+    expect(kCommunityCategoryChoices, hasLength(8));
   });
 }
