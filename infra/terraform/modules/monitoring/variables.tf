@@ -81,3 +81,18 @@ variable "enable_rankings_rollup_alert" {
   type        = bool
   default     = false
 }
+
+variable "enable_creator_insights_staging_alert" {
+  description = "Create the creator insights staging budget alert (billable, ~$0.20/month; cost-approved by KK 2026-12-12). Prod turns it on."
+  type        = bool
+  default     = false
+}
+
+# 20 = 20,000 extra dailyStats writes a day, as much as the whole Firestore free write quota. See
+# docs/runbooks/creator-insights-rollout.md for why, and when to move it.
+variable "creator_insights_staged_per_day" {
+  description = "Creator insights staging budget: batches of 1000 dailyStats writes per day, summed over instances and audiences, above which the staging alert fires."
+  type        = number
+  default     = 20
+}
+

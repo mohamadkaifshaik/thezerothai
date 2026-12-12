@@ -3,7 +3,10 @@
 // caller's posts by lifetime view count (posts owns them: TopPostsReader, the consumer-side seam wired in apiserver).
 //
 // Reads per call: one range query over 2 x window days (56 at the default 28; one read per stored shard doc, at most
-// DailyStatsShards a day) and one top-posts query (at most 15 rows read for 5 returned). Writes none.
+// DailyStatsShards a day) and one top-posts query (at most 15 rows read for 5 returned). Writes none. With
+// InsightsDeps.CacheTTL set (apiserver: InsightsCacheTTL), a repeat call for the same uid, window and IST day within the
+// TTL is answered from this instance's memory with no reads, so a client looping on the call costs at most one full read
+// per instance per TTL instead of one per call (the per-instance rate limit alone let 6 instances x 10/min through).
 // Caller only: the service takes the uid from the token, there is no target. The flag is checked before any read.
 package identity
 
@@ -16,9 +19,18 @@ import (
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
+
+// InsightsCacheTTL is how long apiserver keeps an answer in memory. The chart moves by the day and the client already
+// caches for longer, so a minute of staleness is invisible while it caps a looping client's reads.
+const InsightsCacheTTL = 60 * time.Second
+
+// insightsCacheCapacity bounds the answer cache (one entry per creator, window and day). An entry is about 1 KB at
+// the default window, so the cap keeps it near 10 MB per instance.
+const insightsCacheCapacity = 10_000
 
 // MaxTopPosts is the length of CreatorInsights.TopPosts.
 const MaxTopPosts = 5
@@ -92,12 +104,40 @@ type InsightsDeps struct {
 	// previous window that starts before it is incomplete, so no % change is answered. Empty = not configured (% change
 	// always answered).
 	StatsSince string
+	// CacheTTL > 0 keeps each answer in this instance's memory for that long, keyed by uid, window and IST day. Errors
+	// are never kept, and the flag is checked before the cache, so turning the flag off takes effect at once. 0 = no
+	// cache.
+	CacheTTL time.Duration
 }
 
-type creatorInsights struct{ d InsightsDeps }
+type creatorInsights struct {
+	d       InsightsDeps
+	answers *cache.LRU[insightsKey, insightsEntry]
+}
+
+// insightsEntry is a cached answer and when it was built, by the service's clock (the LRU's own TTL runs on the wall
+// clock and only bounds memory; freshness is judged here, so tests can move the clock).
+type insightsEntry struct {
+	out CreatorInsights
+	at  time.Time
+}
+
+// insightsKey names one cached answer. day is the IST day key of the request: the window ends today, so a new day is
+// a new answer.
+type insightsKey struct {
+	uid    string
+	window int
+	day    string
+}
 
 // NewCreatorInsights builds the service.
-func NewCreatorInsights(d InsightsDeps) CreatorInsightsService { return &creatorInsights{d: d} }
+func NewCreatorInsights(d InsightsDeps) CreatorInsightsService {
+	s := &creatorInsights{d: d}
+	if d.CacheTTL > 0 {
+		s.answers = cache.New[insightsKey, insightsEntry](insightsCacheCapacity, d.CacheTTL)
+	}
+	return s
+}
 
 // GetCreatorInsights implements CreatorInsightsService.
 func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, windowDays int) (CreatorInsights, error) {
@@ -120,7 +160,29 @@ func (s *creatorInsights) GetCreatorInsights(ctx context.Context, uid string, wi
 	if s.d.Now != nil {
 		now = s.d.Now
 	}
-	days := insightsDays(now(), 2*window)
+	t := now()
+	key := insightsKey{uid: uid, window: window, day: StatsDay(t)}
+	if s.answers != nil {
+		if e, ok := s.answers.Get(key); ok && t.Sub(e.at) < s.d.CacheTTL && !t.Before(e.at) {
+			return e.out, nil
+		}
+	}
+	out, err := s.read(ctx, uid, window, t)
+	if err != nil {
+		return CreatorInsights{}, err
+	}
+	if s.answers != nil {
+		// The cached value shares its slices with every later caller: they are read-only (the handler only copies
+		// them into the response).
+		s.answers.Set(key, insightsEntry{out: out, at: t})
+	}
+	return out, nil
+}
+
+// read builds the answer from Firestore: the daily stats of 2 x window days ending at now's IST day, then the top
+// posts.
+func (s *creatorInsights) read(ctx context.Context, uid string, window int, now time.Time) (CreatorInsights, error) {
+	days := insightsDays(now, 2*window)
 	stats, err := s.d.Stats.ReadDailyStats(ctx, uid, days)
 	if err != nil {
 		return CreatorInsights{}, logger.RedactErr(fmt.Errorf("identity: creator insights: %w", err), uid)

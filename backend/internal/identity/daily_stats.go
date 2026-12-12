@@ -30,7 +30,8 @@
 // writes per second sustained per creator, if the actors spread over the shards. DailyStatsShards is the constant to
 // raise (more shards cost more reads per insights call; existing docs keep their ids, so raising it is safe, lowering it
 // strands the high shards). Hot posts also move their engagements to the rollup (HOT_COUNTER_THRESHOLD), which writes
-// the day once per fold.
+// the day once per fold. The load test (loadtest/scenarios/creator_hot.js) and when to raise the shards are in
+// docs/runbooks/creator-insights-rollout.md.
 //
 // Retention: expireAt is the IST day's start + DailyStatsTTL (400 days) on every write of every shard, so the TTL policy
 // (infra/terraform/modules/firestore, collection group dailyStats) deletes each shard about 400 days later. The account
