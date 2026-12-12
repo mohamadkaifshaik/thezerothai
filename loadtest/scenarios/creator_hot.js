@@ -107,6 +107,7 @@ export function setup() {
 
 export function like(d) {
   const i = exec.scenario.iterationInTest;
+  if (i >= d.fans.length * d.posts.length) return; // the executor can start one more than rate x duration
   const fan = d.fans[i % d.fans.length];
   const post = d.posts[Math.floor(i / d.fans.length) % d.posts.length];
   const res = rpcCall(ENG, 'LikePost', { idempotencyKey: `crhot-${d.run}-like-${i}-0123456789`.slice(0, 64), postId: post }, fan, 'LikePost');
@@ -120,6 +121,7 @@ export function like(d) {
 
 export function follow(d) {
   const i = exec.scenario.iterationInTest;
+  if (i >= d.fans.length) return; // as in like: no fan is left for the extra iteration
   const res = rpcCall(GRAPH, 'Follow', { idempotencyKey: `crhot-${d.run}-follow-${i}-0123456789`.slice(0, 64), userId: d.creator.uid }, d.fans[i], 'Follow');
   if (res.status === 200) followOk.add(1);
   else if (contention(res)) followUnavailable.add(1);
