@@ -47,7 +47,9 @@ type Article struct {
 	// image the reader can show: a block whose media was deleted, withheld or is not usable is simply absent, and the
 	// client shows a placeholder for it. Match an entry to its block by media_id. The alt text and caption stay in
 	// body_json. Never sent by SaveArticle; the server ignores it on input.
-	Images        []*v11.MediaRef `protobuf:"bytes,14,rep,name=images,proto3" json:"images,omitempty"`
+	Images []*v11.MediaRef `protobuf:"bytes,14,rep,name=images,proto3" json:"images,omitempty"`
+	// When the published article was last changed by UpdateArticle; unset when it never was (and on drafts).
+	EditedAt      *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=edited_at,json=editedAt,proto3" json:"edited_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -176,6 +178,13 @@ func (x *Article) GetExcerpt() string {
 func (x *Article) GetImages() []*v11.MediaRef {
 	if x != nil {
 		return x.Images
+	}
+	return nil
+}
+
+func (x *Article) GetEditedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EditedAt
 	}
 	return nil
 }
@@ -700,11 +709,131 @@ func (x *PublishArticleResponse) GetPost() *v1.PostView {
 	return nil
 }
 
+type UpdateArticleRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ArticleId        string                 `protobuf:"bytes,1,opt,name=article_id,json=articleId,proto3" json:"article_id,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	Title            string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	BodyJson         string                 `protobuf:"bytes,4,opt,name=body_json,json=bodyJson,proto3" json:"body_json,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *UpdateArticleRequest) Reset() {
+	*x = UpdateArticleRequest{}
+	mi := &file_dzeroth_articles_v1_articles_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateArticleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateArticleRequest) ProtoMessage() {}
+
+func (x *UpdateArticleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_articles_v1_articles_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateArticleRequest.ProtoReflect.Descriptor instead.
+func (*UpdateArticleRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_articles_v1_articles_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *UpdateArticleRequest) GetArticleId() string {
+	if x != nil {
+		return x.ArticleId
+	}
+	return ""
+}
+
+func (x *UpdateArticleRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *UpdateArticleRequest) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *UpdateArticleRequest) GetBodyJson() string {
+	if x != nil {
+		return x.BodyJson
+	}
+	return ""
+}
+
+type UpdateArticleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Article       *Article               `protobuf:"bytes,1,opt,name=article,proto3" json:"article,omitempty"`
+	Post          *v1.PostView           `protobuf:"bytes,2,opt,name=post,proto3" json:"post,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateArticleResponse) Reset() {
+	*x = UpdateArticleResponse{}
+	mi := &file_dzeroth_articles_v1_articles_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateArticleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateArticleResponse) ProtoMessage() {}
+
+func (x *UpdateArticleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_articles_v1_articles_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateArticleResponse.ProtoReflect.Descriptor instead.
+func (*UpdateArticleResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_articles_v1_articles_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *UpdateArticleResponse) GetArticle() *Article {
+	if x != nil {
+		return x.Article
+	}
+	return nil
+}
+
+func (x *UpdateArticleResponse) GetPost() *v1.PostView {
+	if x != nil {
+		return x.Post
+	}
+	return nil
+}
+
 var File_dzeroth_articles_v1_articles_proto protoreflect.FileDescriptor
 
 const file_dzeroth_articles_v1_articles_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/articles/v1/articles.proto\x12\x13dzeroth.articles.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1cdzeroth/posts/v1/posts.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x04\n" +
+	"\"dzeroth/articles/v1/articles.proto\x12\x13dzeroth.articles.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1cdzeroth/posts/v1/posts.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x04\n" +
 	"\aArticle\x12\x1d\n" +
 	"\n" +
 	"article_id\x18\x01 \x01(\tR\tarticleId\x12!\n" +
@@ -722,7 +851,8 @@ const file_dzeroth_articles_v1_articles_proto_rawDesc = "" +
 	"\x13publication_caption\x18\v \x01(\tR\x12publicationCaption\x12W\n" +
 	"\x18publication_reply_policy\x18\f \x01(\x0e2\x1d.dzeroth.posts.v1.ReplyPolicyR\x16publicationReplyPolicy\x12\x18\n" +
 	"\aexcerpt\x18\r \x01(\tR\aexcerpt\x123\n" +
-	"\x06images\x18\x0e \x03(\v2\x1b.dzeroth.common.v1.MediaRefR\x06images\"2\n" +
+	"\x06images\x18\x0e \x03(\v2\x1b.dzeroth.common.v1.MediaRefR\x06images\x127\n" +
+	"\tedited_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\beditedAt\"2\n" +
 	"\x11GetArticleRequest\x12\x1d\n" +
 	"\n" +
 	"article_id\x18\x01 \x01(\tR\tarticleId\"|\n" +
@@ -756,14 +886,24 @@ const file_dzeroth_articles_v1_articles_proto_rawDesc = "" +
 	"\freply_policy\x18\x05 \x01(\x0e2\x1d.dzeroth.posts.v1.ReplyPolicyR\vreplyPolicy\"\x80\x01\n" +
 	"\x16PublishArticleResponse\x126\n" +
 	"\aarticle\x18\x01 \x01(\v2\x1c.dzeroth.articles.v1.ArticleR\aarticle\x12.\n" +
-	"\x04post\x18\x02 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post2\x93\x04\n" +
+	"\x04post\x18\x02 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post\"\x95\x01\n" +
+	"\x14UpdateArticleRequest\x12\x1d\n" +
+	"\n" +
+	"article_id\x18\x01 \x01(\tR\tarticleId\x12+\n" +
+	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1b\n" +
+	"\tbody_json\x18\x04 \x01(\tR\bbodyJson\"\x7f\n" +
+	"\x15UpdateArticleResponse\x126\n" +
+	"\aarticle\x18\x01 \x01(\v2\x1c.dzeroth.articles.v1.ArticleR\aarticle\x12.\n" +
+	"\x04post\x18\x02 \x01(\v2\x1a.dzeroth.posts.v1.PostViewR\x04post2\xfb\x04\n" +
 	"\x0eArticleService\x12b\n" +
 	"\n" +
 	"GetArticle\x12&.dzeroth.articles.v1.GetArticleRequest\x1a'.dzeroth.articles.v1.GetArticleResponse\"\x03\x90\x02\x01\x12h\n" +
 	"\fListArticles\x12(.dzeroth.articles.v1.ListArticlesRequest\x1a).dzeroth.articles.v1.ListArticlesResponse\"\x03\x90\x02\x01\x12`\n" +
 	"\vSaveArticle\x12'.dzeroth.articles.v1.SaveArticleRequest\x1a(.dzeroth.articles.v1.SaveArticleResponse\x12f\n" +
 	"\rDeleteArticle\x12).dzeroth.articles.v1.DeleteArticleRequest\x1a*.dzeroth.articles.v1.DeleteArticleResponse\x12i\n" +
-	"\x0ePublishArticle\x12*.dzeroth.articles.v1.PublishArticleRequest\x1a+.dzeroth.articles.v1.PublishArticleResponseBGZEgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1;articlesv1b\x06proto3"
+	"\x0ePublishArticle\x12*.dzeroth.articles.v1.PublishArticleRequest\x1a+.dzeroth.articles.v1.PublishArticleResponse\x12f\n" +
+	"\rUpdateArticle\x12).dzeroth.articles.v1.UpdateArticleRequest\x1a*.dzeroth.articles.v1.UpdateArticleResponseBGZEgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1;articlesv1b\x06proto3"
 
 var (
 	file_dzeroth_articles_v1_articles_proto_rawDescOnce sync.Once
@@ -777,7 +917,7 @@ func file_dzeroth_articles_v1_articles_proto_rawDescGZIP() []byte {
 	return file_dzeroth_articles_v1_articles_proto_rawDescData
 }
 
-var file_dzeroth_articles_v1_articles_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_dzeroth_articles_v1_articles_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_dzeroth_articles_v1_articles_proto_goTypes = []any{
 	(*Article)(nil),                // 0: dzeroth.articles.v1.Article
 	(*GetArticleRequest)(nil),      // 1: dzeroth.articles.v1.GetArticleRequest
@@ -790,38 +930,45 @@ var file_dzeroth_articles_v1_articles_proto_goTypes = []any{
 	(*DeleteArticleResponse)(nil),  // 8: dzeroth.articles.v1.DeleteArticleResponse
 	(*PublishArticleRequest)(nil),  // 9: dzeroth.articles.v1.PublishArticleRequest
 	(*PublishArticleResponse)(nil), // 10: dzeroth.articles.v1.PublishArticleResponse
-	(*timestamppb.Timestamp)(nil),  // 11: google.protobuf.Timestamp
-	(v1.ReplyPolicy)(0),            // 12: dzeroth.posts.v1.ReplyPolicy
-	(*v11.MediaRef)(nil),           // 13: dzeroth.common.v1.MediaRef
-	(*v1.PostView)(nil),            // 14: dzeroth.posts.v1.PostView
+	(*UpdateArticleRequest)(nil),   // 11: dzeroth.articles.v1.UpdateArticleRequest
+	(*UpdateArticleResponse)(nil),  // 12: dzeroth.articles.v1.UpdateArticleResponse
+	(*timestamppb.Timestamp)(nil),  // 13: google.protobuf.Timestamp
+	(v1.ReplyPolicy)(0),            // 14: dzeroth.posts.v1.ReplyPolicy
+	(*v11.MediaRef)(nil),           // 15: dzeroth.common.v1.MediaRef
+	(*v1.PostView)(nil),            // 16: dzeroth.posts.v1.PostView
 }
 var file_dzeroth_articles_v1_articles_proto_depIdxs = []int32{
-	11, // 0: dzeroth.articles.v1.Article.updated_at:type_name -> google.protobuf.Timestamp
-	12, // 1: dzeroth.articles.v1.Article.publication_reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	13, // 2: dzeroth.articles.v1.Article.images:type_name -> dzeroth.common.v1.MediaRef
-	0,  // 3: dzeroth.articles.v1.GetArticleResponse.article:type_name -> dzeroth.articles.v1.Article
-	14, // 4: dzeroth.articles.v1.GetArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
-	0,  // 5: dzeroth.articles.v1.ListArticlesResponse.articles:type_name -> dzeroth.articles.v1.Article
-	0,  // 6: dzeroth.articles.v1.SaveArticleRequest.article:type_name -> dzeroth.articles.v1.Article
-	0,  // 7: dzeroth.articles.v1.SaveArticleResponse.article:type_name -> dzeroth.articles.v1.Article
-	12, // 8: dzeroth.articles.v1.PublishArticleRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
-	0,  // 9: dzeroth.articles.v1.PublishArticleResponse.article:type_name -> dzeroth.articles.v1.Article
-	14, // 10: dzeroth.articles.v1.PublishArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
-	1,  // 11: dzeroth.articles.v1.ArticleService.GetArticle:input_type -> dzeroth.articles.v1.GetArticleRequest
-	3,  // 12: dzeroth.articles.v1.ArticleService.ListArticles:input_type -> dzeroth.articles.v1.ListArticlesRequest
-	5,  // 13: dzeroth.articles.v1.ArticleService.SaveArticle:input_type -> dzeroth.articles.v1.SaveArticleRequest
-	7,  // 14: dzeroth.articles.v1.ArticleService.DeleteArticle:input_type -> dzeroth.articles.v1.DeleteArticleRequest
-	9,  // 15: dzeroth.articles.v1.ArticleService.PublishArticle:input_type -> dzeroth.articles.v1.PublishArticleRequest
-	2,  // 16: dzeroth.articles.v1.ArticleService.GetArticle:output_type -> dzeroth.articles.v1.GetArticleResponse
-	4,  // 17: dzeroth.articles.v1.ArticleService.ListArticles:output_type -> dzeroth.articles.v1.ListArticlesResponse
-	6,  // 18: dzeroth.articles.v1.ArticleService.SaveArticle:output_type -> dzeroth.articles.v1.SaveArticleResponse
-	8,  // 19: dzeroth.articles.v1.ArticleService.DeleteArticle:output_type -> dzeroth.articles.v1.DeleteArticleResponse
-	10, // 20: dzeroth.articles.v1.ArticleService.PublishArticle:output_type -> dzeroth.articles.v1.PublishArticleResponse
-	16, // [16:21] is the sub-list for method output_type
-	11, // [11:16] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	13, // 0: dzeroth.articles.v1.Article.updated_at:type_name -> google.protobuf.Timestamp
+	14, // 1: dzeroth.articles.v1.Article.publication_reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	15, // 2: dzeroth.articles.v1.Article.images:type_name -> dzeroth.common.v1.MediaRef
+	13, // 3: dzeroth.articles.v1.Article.edited_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: dzeroth.articles.v1.GetArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	16, // 5: dzeroth.articles.v1.GetArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
+	0,  // 6: dzeroth.articles.v1.ListArticlesResponse.articles:type_name -> dzeroth.articles.v1.Article
+	0,  // 7: dzeroth.articles.v1.SaveArticleRequest.article:type_name -> dzeroth.articles.v1.Article
+	0,  // 8: dzeroth.articles.v1.SaveArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	14, // 9: dzeroth.articles.v1.PublishArticleRequest.reply_policy:type_name -> dzeroth.posts.v1.ReplyPolicy
+	0,  // 10: dzeroth.articles.v1.PublishArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	16, // 11: dzeroth.articles.v1.PublishArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
+	0,  // 12: dzeroth.articles.v1.UpdateArticleResponse.article:type_name -> dzeroth.articles.v1.Article
+	16, // 13: dzeroth.articles.v1.UpdateArticleResponse.post:type_name -> dzeroth.posts.v1.PostView
+	1,  // 14: dzeroth.articles.v1.ArticleService.GetArticle:input_type -> dzeroth.articles.v1.GetArticleRequest
+	3,  // 15: dzeroth.articles.v1.ArticleService.ListArticles:input_type -> dzeroth.articles.v1.ListArticlesRequest
+	5,  // 16: dzeroth.articles.v1.ArticleService.SaveArticle:input_type -> dzeroth.articles.v1.SaveArticleRequest
+	7,  // 17: dzeroth.articles.v1.ArticleService.DeleteArticle:input_type -> dzeroth.articles.v1.DeleteArticleRequest
+	9,  // 18: dzeroth.articles.v1.ArticleService.PublishArticle:input_type -> dzeroth.articles.v1.PublishArticleRequest
+	11, // 19: dzeroth.articles.v1.ArticleService.UpdateArticle:input_type -> dzeroth.articles.v1.UpdateArticleRequest
+	2,  // 20: dzeroth.articles.v1.ArticleService.GetArticle:output_type -> dzeroth.articles.v1.GetArticleResponse
+	4,  // 21: dzeroth.articles.v1.ArticleService.ListArticles:output_type -> dzeroth.articles.v1.ListArticlesResponse
+	6,  // 22: dzeroth.articles.v1.ArticleService.SaveArticle:output_type -> dzeroth.articles.v1.SaveArticleResponse
+	8,  // 23: dzeroth.articles.v1.ArticleService.DeleteArticle:output_type -> dzeroth.articles.v1.DeleteArticleResponse
+	10, // 24: dzeroth.articles.v1.ArticleService.PublishArticle:output_type -> dzeroth.articles.v1.PublishArticleResponse
+	12, // 25: dzeroth.articles.v1.ArticleService.UpdateArticle:output_type -> dzeroth.articles.v1.UpdateArticleResponse
+	20, // [20:26] is the sub-list for method output_type
+	14, // [14:20] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_articles_v1_articles_proto_init() }
@@ -835,7 +982,7 @@ func file_dzeroth_articles_v1_articles_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_articles_v1_articles_proto_rawDesc), len(file_dzeroth_articles_v1_articles_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

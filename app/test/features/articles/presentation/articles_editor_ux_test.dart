@@ -49,6 +49,12 @@ ArticleBlock _text(ArticleBlockKind kind, String text, {bool bold = false}) =>
     );
 
 class _Repo implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   _Repo(this.record);
   ArticleRecord record;
   final saved = <ArticleDraft>[];

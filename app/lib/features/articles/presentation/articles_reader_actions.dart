@@ -119,6 +119,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
       iconSize: 22,
       onSelected: (action) => switch (action) {
         _ReaderAction.copyLink => unawaited(_copyArticleLink(shareUrl!)),
+        _ReaderAction.edit => unawaited(_editPublished(record)),
         _ReaderAction.delete => unawaited(_delete(record)),
         _ReaderAction.report => unawaited(_reportArticle(record)),
       },
@@ -134,12 +135,26 @@ extension _ArticleReaderActions on _ArticlesScreenState {
             child: Text('Report article'),
           ),
         if (mine)
+          const PopupMenuItem(
+            value: _ReaderAction.edit,
+            child: Text('Edit article'),
+          ),
+        if (mine)
           PopupMenuItem(
             value: _ReaderAction.delete,
             child: Text('Delete', style: TextStyle(color: colors.error)),
           ),
       ],
     );
+  }
+
+  /// Opens the editor over the reader; an Update brings the reader back
+  /// with the new version.
+  Future<void> _editPublished(ArticleRecord record) async {
+    final updated = await context.push<bool>(
+      AppRouter.articleUpdatePath(record.draft.id),
+    );
+    if (updated == true && mounted) await _load(restoreLocal: false);
   }
 
   Future<void> _reportArticle(ArticleRecord record) async {
@@ -153,7 +168,7 @@ extension _ArticleReaderActions on _ArticlesScreenState {
   }
 }
 
-enum _ReaderAction { copyLink, report, delete }
+enum _ReaderAction { copyLink, edit, report, delete }
 
 class _ArticleFollow extends StatefulWidget {
   const _ArticleFollow({

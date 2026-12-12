@@ -40,6 +40,7 @@ type Server struct {
 	publishingAccess func(context.Context, string) error
 	images           ImageResolver
 	attacher         ImageAttacher
+	editor           posts.ArticleEditor
 }
 
 // WithImages wires inline image blocks: resolver answers reads (nil leaves images out of every response), attacher claims
@@ -66,7 +67,7 @@ type Audience interface {
 var _ Audience = (posts.Service)(nil)
 
 func NewServer(client *firestore.Client, p posts.Service, f posts.FlagChecker, coverResolver ...func(context.Context, string, string) (string, error)) *Server {
-	s := &Server{repo: &firestoreRepo{client}, posts: p, audience: p, flags: f, now: time.Now}
+	s := &Server{repo: &firestoreRepo{client}, posts: p, audience: p, flags: f, now: time.Now, editor: posts.EditorOf(p)}
 	if len(coverResolver) > 0 {
 		s.resolveCover = coverResolver[0]
 	}
@@ -124,7 +125,11 @@ func own(a *record, uid string) error {
 	return nil
 }
 func wire(a *record) *av.Article {
-	return &av.Article{ArticleId: a.ID, AuthorId: a.AuthorID, Revision: a.Revision, Title: a.Title, BodyJson: a.Body, CoverMediaId: a.CoverMediaID, PostId: a.PostID, UpdatedAt: timestamppb.New(a.UpdatedAt), PublicationPending: a.PendingKey != "" && !a.Published, PublicationCaption: a.Caption, PublicationReplyPolicy: pv.ReplyPolicy(a.ReplyPolicy), Excerpt: excerptOf(a.Body)}
+	out := &av.Article{ArticleId: a.ID, AuthorId: a.AuthorID, Revision: a.Revision, Title: a.Title, BodyJson: a.Body, CoverMediaId: a.CoverMediaID, PostId: a.PostID, UpdatedAt: timestamppb.New(a.UpdatedAt), PublicationPending: a.PendingKey != "" && !a.Published, PublicationCaption: a.Caption, PublicationReplyPolicy: pv.ReplyPolicy(a.ReplyPolicy), Excerpt: excerptOf(a.Body)}
+	if a.EditedAt != nil {
+		out.EditedAt = timestamppb.New(*a.EditedAt)
+	}
+	return out
 }
 
 // audienceErr maps an Audience refusal. Every visibility refusal (missing, deleted, hidden, blocked or

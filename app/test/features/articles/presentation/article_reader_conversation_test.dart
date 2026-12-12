@@ -469,6 +469,7 @@ void main() {
     expect(find.text('Copy link'), findsOneWidget);
     expect(find.text('Report article'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
+    expect(find.text('Edit article'), findsNothing);
   });
 
   testWidgets('the author’s menu: Copy link and Delete, no Report', (
@@ -485,6 +486,7 @@ void main() {
     expect(find.text('Copy link'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Report article'), findsNothing);
+    expect(find.text('Edit article'), findsOneWidget);
     // Delete asks first, and says what goes with it.
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();

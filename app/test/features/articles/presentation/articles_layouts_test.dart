@@ -48,6 +48,12 @@ class _Processor extends Mock implements ImageProcessor {}
 class _Media extends Mock implements MediaRepository {}
 
 class _Repo implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   late final record = ArticleRecord(
     draft: ArticleDraft(
       id: 'draft',

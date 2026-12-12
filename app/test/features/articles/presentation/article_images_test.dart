@@ -54,6 +54,12 @@ common.MediaRef _ref() => common.MediaRef(
 );
 
 class _Repo implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   _Repo({this.withMatch = true});
   final bool withMatch;
   final saved = <ArticleDraft>[];

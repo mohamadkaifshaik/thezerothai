@@ -67,7 +67,8 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           borderRadius: BorderRadius.circular(AppRadius.card),
                           child: AspectRatio(aspectRatio: 5 / 2, child: cover),
                         )
-                      else ...[
+                      // An update keeps the published cover.
+                      else if (!_updating) ...[
                         ArticleCoverPlaceholder(
                           height: phone
                               ? AppArticlesLayout.phoneCoverHeight
@@ -83,7 +84,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           ),
                         ),
                       ],
-                      if (cover != null || _coverJob != null)
+                      if (!_updating && (cover != null || _coverJob != null))
                         Wrap(
                           children: [
                             if (cover != null)

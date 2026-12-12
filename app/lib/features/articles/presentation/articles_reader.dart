@@ -277,8 +277,13 @@ extension _ArticlesReader on _ArticlesScreenState {
                 ),
               ),
               Text(
-                DateFormat('d MMM y')
-                    .format((record.publishedAt ?? record.updatedAt).toLocal()),
+                [
+                  DateFormat(
+                    'd MMM y',
+                  ).format((record.publishedAt ?? record.updatedAt).toLocal()),
+                  if (record.editedAt case final edited?)
+                    'Updated ${DateFormat('d MMM y').format(edited.toLocal())}',
+                ].join(' · '),
                 style: TextStyle(
                   fontFamily: AppFonts.body,
                   fontSize: 12,

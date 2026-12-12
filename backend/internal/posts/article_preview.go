@@ -17,6 +17,9 @@ type ArticlePreview struct {
 	// ReadMinutes is the reading time frozen at publish (whole minutes, at least 1); 0 on a post published before the
 	// field existed, which the wire carries as "unknown".
 	ReadMinutes int32 `firestore:"readMinutes,omitempty"`
+	// TextIsTitle is set by an update that changed the title of an article published without a caption: the post's text
+	// is the old title, which cards hide as they hide a text equal to the title.
+	TextIsTitle bool `firestore:"textIsTitle,omitempty"`
 }
 
 func cloneArticle(a *ArticlePreview) *ArticlePreview {
@@ -31,7 +34,7 @@ func articleToProto(a *ArticlePreview) *postsv1.ArticlePreview {
 	if a == nil {
 		return nil
 	}
-	return &postsv1.ArticlePreview{ArticleId: a.ArticleID, Title: a.Title, Excerpt: a.Excerpt, CoverUrl: a.CoverURL, ReadMinutes: a.ReadMinutes}
+	return &postsv1.ArticlePreview{ArticleId: a.ArticleID, Title: a.Title, Excerpt: a.Excerpt, CoverUrl: a.CoverURL, ReadMinutes: a.ReadMinutes, TextIsTitle: a.TextIsTitle}
 }
 
 // Legacy requests retain their exact hash. Internal publications include every

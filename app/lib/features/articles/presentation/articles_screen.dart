@@ -95,6 +95,7 @@ part 'articles_library.dart';
 part 'articles_layout.dart';
 part 'articles_editor.dart';
 part 'articles_toolbar.dart';
+part 'articles_update.dart';
 part 'articles_block_editors.dart';
 part 'articles_reader.dart';
 part 'articles_reader_actions.dart';
@@ -144,11 +145,17 @@ class ArticlesScreen extends StatefulWidget {
     this.preview = false,
     this.focus = false,
     this.reader = false,
+    this.update = false,
   });
   final String? articleId;
   final bool preview;
   final bool focus;
   final bool reader;
+
+  /// Edit a published article: the editor, whose Update replaces the
+  /// published version (no autosave to the server: edits stay on this device
+  /// until Update).
+  final bool update;
 
   @override
   State<ArticlesScreen> createState() => _ArticlesScreenState();
@@ -559,7 +566,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     if (_record == null ||
         widget.reader ||
         widget.preview ||
-        _record!.published) {
+        (_record!.published && !_updating)) {
       return;
     }
     // Every keystroke and caret move lands here: compare a cheap stamp, and
@@ -576,10 +583,14 @@ class _ArticlesScreenState extends State<ArticlesScreen>
         _error = null;
       });
     }
-    _debounce = Timer(
-      const Duration(milliseconds: 800),
-      () => unawaited(_save()),
-    );
+    // An update goes to the server only with Update; until then the edits
+    // are kept on this device.
+    if (!_updating) {
+      _debounce = Timer(
+        const Duration(milliseconds: 800),
+        () => unawaited(_save()),
+      );
+    }
     _localWrite?.cancel();
     _localWrite = Timer(const Duration(milliseconds: 250), () {
       if (!mounted || _record == null) return;
@@ -607,7 +618,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     final read =
         widget.preview ||
         widget.reader ||
-        (_record?.published ?? false) ||
+        ((_record?.published ?? false) && !_updating) ||
         (_record?.publicationPending ?? false);
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     // The reader has its own bar, which scrolls away, at every width.
@@ -671,6 +682,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                     ),
                   if (_record != null && !_record!.published)
                     ..._draftActions(phone: phone, read: read),
+                  if (_updating) ..._updateActions(),
                 ],
               ),
         body: _ScrollAwayBar(
@@ -724,7 +736,9 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                       _error == _draftLimitText ||
                           _error == articleDraftLimitMessage
                       ? null
-                      : () => _record != null && _dirty ? _save() : _load(),
+                      : () => _record != null && _dirty
+                            ? (_updating ? _update() : _save())
+                            : _load(),
                   actionLabel:
                       _error == _draftLimitText ||
                           _error == articleDraftLimitMessage

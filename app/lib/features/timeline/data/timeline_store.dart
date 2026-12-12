@@ -388,6 +388,43 @@ class TimelineStore {
     });
   }
 
+  /// Writes an updated article preview into every cached copy of the post
+  /// [postId] (its author changed the published article). Quotes and reposts
+  /// keep the preview they embedded, as they keep the rest of the post.
+  Future<void> patchArticle({
+    required String postId,
+    required pb.ArticlePreview article,
+    required int session,
+  }) {
+    return _tx(session, () async {
+      if (postId.isEmpty) return;
+      final rows = await (_db.select(
+        _db.timelineItemEntries,
+      )..where((t) => t.itemKey.equals(postId) & t.payload.isNotNull())).get();
+      for (final row in rows) {
+        final payload = row.payload;
+        if (payload == null) continue;
+        final pb.PostView view;
+        try {
+          view = pb.PostView.fromBuffer(payload);
+        } catch (_) {
+          continue; // [read] drops it.
+        }
+        if (view.post.postId != postId || !view.post.hasArticle()) continue;
+        view.post.article = article;
+        await (_db.update(_db.timelineItemEntries)..where(
+              (t) =>
+                  t.feedKey.equals(row.feedKey) & t.itemKey.equals(row.itemKey),
+            ))
+            .write(
+              TimelineItemEntriesCompanion(
+                payload: Value(Uint8List.fromList(view.writeToBuffer())),
+              ),
+            );
+      }
+    });
+  }
+
   /// Forgets a feed entirely (its user is gone, or blocks the caller).
   Future<void> removeFeed(FeedKey feed) {
     return _db.transaction(() async {

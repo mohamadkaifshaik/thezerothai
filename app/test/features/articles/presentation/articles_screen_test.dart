@@ -134,6 +134,12 @@ Future<void> _capture(
 }
 
 class _Repository implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   ArticleRecord record = ArticleRecord(
     draft: ArticleDraft(id: 'draft', authorId: 'owner'),
     updatedAt: DateTime.now().toUtc(),

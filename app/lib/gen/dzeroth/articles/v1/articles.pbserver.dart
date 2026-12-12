@@ -31,6 +31,8 @@ abstract class ArticleServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $4.DeleteArticleRequest request);
   $async.Future<$4.PublishArticleResponse> publishArticle(
       $pb.ServerContext ctx, $4.PublishArticleRequest request);
+  $async.Future<$4.UpdateArticleResponse> updateArticle(
+      $pb.ServerContext ctx, $4.UpdateArticleRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -44,6 +46,8 @@ abstract class ArticleServiceBase extends $pb.GeneratedService {
         return $4.DeleteArticleRequest();
       case 'PublishArticle':
         return $4.PublishArticleRequest();
+      case 'UpdateArticle':
+        return $4.UpdateArticleRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -62,6 +66,8 @@ abstract class ArticleServiceBase extends $pb.GeneratedService {
         return deleteArticle(ctx, request as $4.DeleteArticleRequest);
       case 'PublishArticle':
         return publishArticle(ctx, request as $4.PublishArticleRequest);
+      case 'UpdateArticle':
+        return updateArticle(ctx, request as $4.UpdateArticleRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
