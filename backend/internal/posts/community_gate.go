@@ -26,8 +26,8 @@ type CommunityGate interface {
 	// Admit checks the community's status from the 60 s instance cache (staleness bound 60 s, so a suspension
 	// or archive on another instance reaches this path within a minute) and returns the community's name for the label snapshot. A
 	// missing or SUSPENDED community is the one byte-identical NOT_FOUND; ARCHIVED is FAILED_PRECONDITION COMMUNITY_STATE
-	// community_archived.
-	Admit(ctx context.Context, cid string) (name string, err error)
+	// community_archived. private reports a PRIVATE community: the post then carries PrivateCommunityID.
+	Admit(ctx context.Context, cid string) (name string, private bool, err error)
 	// CheckMember reads uid's member doc FRESH inside tx (never cached: a ban on another instance stops the next post at
 	// once). JOINED returns nil; BANNED is FORBIDDEN banned; no doc is FORBIDDEN not_member. A missing doc is never an error of
 	// the transaction (CreatePost would read a NotFound as a vanished parent).
@@ -140,13 +140,13 @@ func (s *service) admitCommunity(ctx context.Context, author identity.Profile, c
 		return nil, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_PROTECTED_ACCOUNT,
 			"a protected account cannot post in a community")
 	}
-	name, err := s.community.Admit(ctx, cid)
+	name, private, err := s.community.Admit(ctx, cid)
 	if err != nil {
 		logger.SetRequestField(ctx, fieldCommunityGate, gateRefused)
 		return nil, err
 	}
 	logger.SetRequestField(ctx, fieldCommunityGate, gateAdmitted)
-	return &CommunityLabel{ID: cid, Name: name}, nil
+	return &CommunityLabel{ID: cid, Name: name, Private: private}, nil
 }
 
 // applyCommunity turns a root-post or quote draft into a community post: the feed key, the label snapshot and the conversation's
@@ -155,6 +155,9 @@ func (s *service) applyCommunity(p *CreateParams, label *CommunityLabel, author 
 	p.Draft.CommunityID = label.ID
 	p.Draft.Community = label
 	p.Draft.ConversationCommunityID = label.ID
+	if label.Private {
+		p.Draft.PrivateCommunityID = label.ID
+	}
 	p.Community = &CommunityPost{Gate: s.community}
 }
 

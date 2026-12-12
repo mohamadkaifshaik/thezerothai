@@ -15,7 +15,7 @@ extension type CommunityServiceClient (connect.Transport _transport) {
   /// skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
   /// "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
   /// One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
-  /// communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
+  /// communities/{id} with a fresh Snowflake id (status ACTIVE, the requested visibility, memberCount 1), the owner's member
   /// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
   /// "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
   Future<dzerothcommunitiesv1communities.CreateCommunityResponse> createCommunity(

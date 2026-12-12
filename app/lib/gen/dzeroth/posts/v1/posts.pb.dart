@@ -595,6 +595,7 @@ class Post extends $pb.GeneratedMessage {
     $core.int? threadLength,
     $core.String? topReplyId,
     $2.StorySummary? story,
+    $core.bool? communityMembersOnly,
   }) {
     final result = Post._();
     if (postId != null) result.postId = postId;
@@ -628,6 +629,8 @@ class Post extends $pb.GeneratedMessage {
     if (threadLength != null) result.threadLength = threadLength;
     if (topReplyId != null) result.topReplyId = topReplyId;
     if (story != null) result.story = story;
+    if (communityMembersOnly != null)
+      result.communityMembersOnly = communityMembersOnly;
     return result;
   }
 
@@ -689,6 +692,7 @@ class Post extends $pb.GeneratedMessage {
     ..aOS(30, _omitFieldNames ? '' : 'topReplyId')
     ..aOM<$2.StorySummary>(31, _omitFieldNames ? '' : 'story',
         subBuilder: $2.StorySummary.$_createMessage)
+    ..aOB(32, _omitFieldNames ? '' : 'communityMembersOnly')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -905,7 +909,8 @@ class Post extends $pb.GeneratedMessage {
   /// with CreatePostRequest.community_id, while a community moderator has not hidden it and FEATURE_COMMUNITIES is not
   /// globally off (with it globally off community posts render as ordinary posts). Never on a reply, a REPOST row or an
   /// embed. Set on every surface that returns the post (Home, profile, lists, search, GetPost, GetThread, bookmarks),
-  /// whatever the viewer's own flag. Unset on a withheld row. The label is not an access boundary: the post is public.
+  /// whatever the viewer's own flag. Unset on a withheld row. The label is not an access boundary for a PUBLIC community: the post is
+  /// public. A PRIVATE community's posts carry community_members_only.
   @$pb.TagNumber(22)
   CommunityRef get community => $_getN(21);
   @$pb.TagNumber(22)
@@ -1035,6 +1040,19 @@ class Post extends $pb.GeneratedMessage {
   void clearStory() => $_clearField(31);
   @$pb.TagNumber(31)
   $2.StorySummary ensureStory() => $_ensure(30);
+
+  /// True when the post belongs to a private community's conversation (a root post or quote created into one, or a reply at
+  /// any depth under one). Only that community's members, and the author, ever receive it: every surface that returns a
+  /// post decides it per viewer. It cannot be reposted or quoted (FAILED_PRECONDITION + COMMUNITY_STATE
+  /// reason "private_community"); clients hide Repost, Quote and the share sheet, and a copied link opens the community.
+  @$pb.TagNumber(32)
+  $core.bool get communityMembersOnly => $_getBF(31);
+  @$pb.TagNumber(32)
+  set communityMembersOnly($core.bool value) => $_setBool(31, value);
+  @$pb.TagNumber(32)
+  $core.bool hasCommunityMembersOnly() => $_has(31);
+  @$pb.TagNumber(32)
+  void clearCommunityMembersOnly() => $_clearField(32);
 }
 
 /// Bounded summary only. The reader fetches the authorized body separately.

@@ -120,6 +120,12 @@ func (s *Server) communityTimeline(ctx context.Context, uid string, req *timelin
 	if err != nil {
 		return nil, communityErr(err, uid, cid)
 	}
+	// A PRIVATE community's feed is for its members (the owner and moderators included): anyone else gets FORBIDDEN
+	// private_community before any post read, and the client shows the locked state with the header from GetCommunity.
+	if c.Private() && role != communities.RoleOwner && role != communities.RoleModerator && role != communities.RoleMember {
+		logger.SetRequestField(ctx, fieldViewerRole, "locked")
+		return nil, communities.PrivateCommunityError()
+	}
 	out := &timelinev1.GetCommunityTimelineResponse{Community: communities.HeaderProto(c, role)}
 	logger.SetRequestField(ctx, fieldViewerRole, out.Community.GetViewerRole().String())
 	if tok.Reached {

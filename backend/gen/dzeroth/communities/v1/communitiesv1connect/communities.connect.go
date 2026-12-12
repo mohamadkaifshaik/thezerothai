@@ -19,10 +19,20 @@
 // time-ordered and therefore guessable, so authorization never relies on it. A community_id that is not 19 digits =>
 // INVALID_ARGUMENT + VALIDATION, metadata["field"] = "community_id", before any lookup.
 //
-// Visibility (F6): every community is PUBLIC (CommunityVisibility holds PUBLIC only). Any signed-in user reads a
-// community, its feed, its members and the directory; only members post into it and reply in its conversations (F8).
-// Community posts are ordinary public posts: they also show on the author's profile and in followers' Home (F7). A
-// protected account may join and read a community but not post into one (CreatePost: PROTECTED_ACCOUNT).
+// Visibility (F6), fixed at creation:
+//   - PUBLIC: any signed-in user reads the community, its feed, its members and the directory; only members post into it and
+//     reply in its conversations (F8). Its posts are ordinary public posts: they also show on the author's profile and in
+//     followers' Home (F7).
+//   - PRIVATE: the community itself stays listed and readable by everyone (GetCommunity, the directory, search), but its
+//     posts and member list are for members only. Every post in its conversations (root posts, quotes and replies at any
+//     depth) carries dzeroth.posts.v1.Post.community_members_only, and every surface that returns a post decides it per
+//     viewer through posts.Audience: a viewer who is not JOINED (60 s member cache) never receives it (GetPost and GetThread
+//     answer "post not found"; feeds, lists and search drop the row), its author excepted. Such a post cannot be reposted
+//     or quoted. GetCommunityTimeline, ListCommunityMembers and SearchCommunityMembers by a non-member => FORBIDDEN
+//     "private_community" (the owner and moderators are members). JoinCommunity => FORBIDDEN "private_community" until
+//     join requests ship.
+//
+// A protected account may join and read a community but not post into one (CreatePost: PROTECTED_ACCOUNT).
 //
 // Status:
 //   - ACTIVE.
@@ -89,7 +99,7 @@
 //
 // Errors (clients branch on ErrorDetail.reason, then its metadata):
 //   - INVALID_ARGUMENT + VALIDATION, metadata["field"] in community_id | name | description | rules | post_id |
-//     user_id | action | filter | page_token | idempotency_key; before any lookup unless stated.
+//     user_id | action | filter | visibility | page_token | idempotency_key; before any lookup unless stated.
 //   - FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "communities" (above).
 //   - NOT_FOUND "community not found": one message for every cause in Status above. Two other NOT_FOUNDs keep the bytes
 //     of their own RPCs: a post or reply that is missing, not in this community, or removed by the platform (Hide and
@@ -106,13 +116,15 @@
 //   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS in allowlist mode (before any lookup).
 //     UpdateCommunity never answers it: the owner may edit whether or not they are in the list (an owner by hand-over
 //     usually is not);
+//   - "private_community": a non-member reads a PRIVATE community's feed or member list, or anyone joins one (Visibility);
 //   - "account_too_new": CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE
 //     (7 days); metadata["eligible_at"] is when it can (RFC 3339, UTC).
 //     Do not retry. Show a fixed message per reason.
 //   - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
 //   - "owner": the owner leaves (the owner cannot leave; transfer ownership to a moderator first);
 //   - "moderator": the owner bans a moderator (remove the role first);
-//   - "community_archived": a write to an ARCHIVED community (Status above).
+//   - "community_archived": a write to an ARCHIVED community (Status above);
+//   - "private_community": a repost or quote of a post in a PRIVATE community (RepostPost, CreatePost quote_of_post_id).
 //     Nothing is written.
 //   - FAILED_PRECONDITION + PROTECTED_ACCOUNT: a protected caller posts into a community (CreatePost, F6), before any lookup,
 //     or creates one in open mode.
@@ -219,7 +231,7 @@ type CommunityServiceClient interface {
 	// skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
 	// "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
 	// One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
-	// communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
+	// communities/{id} with a fresh Snowflake id (status ACTIVE, the requested visibility, memberCount 1), the owner's member
 	// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
 	// "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
 	CreateCommunity(context.Context, *connect.Request[v1.CreateCommunityRequest]) (*connect.Response[v1.CreateCommunityResponse], error)
@@ -622,7 +634,7 @@ type CommunityServiceHandler interface {
 	// skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
 	// "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
 	// One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
-	// communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
+	// communities/{id} with a fresh Snowflake id (status ACTIVE, the requested visibility, memberCount 1), the owner's member
 	// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
 	// "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
 	CreateCommunity(context.Context, *connect.Request[v1.CreateCommunityRequest]) (*connect.Response[v1.CreateCommunityResponse], error)

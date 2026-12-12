@@ -607,6 +607,7 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
     $core.String? description,
     $core.Iterable<CommunityRule>? rules,
     CommunityCategory? category,
+    CommunityVisibility? visibility,
   }) {
     final result = CreateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -614,6 +615,7 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
     if (description != null) result.description = description;
     if (rules != null) result.rules.addAll(rules);
     if (category != null) result.category = category;
+    if (visibility != null) result.visibility = visibility;
     return result;
   }
 
@@ -638,6 +640,8 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
         subBuilder: CommunityRule.$_createMessage)
     ..aE<CommunityCategory>(5, _omitFieldNames ? '' : 'category',
         enumValues: CommunityCategory.values)
+    ..aE<CommunityVisibility>(6, _omitFieldNames ? '' : 'visibility',
+        enumValues: CommunityVisibility.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -706,6 +710,18 @@ class CreateCommunityRequest extends $pb.GeneratedMessage {
   $core.bool hasCategory() => $_has(4);
   @$pb.TagNumber(5)
   void clearCategory() => $_clearField(5);
+
+  /// UNSPECIFIED or PUBLIC => PUBLIC; PRIVATE => a private community, accepted only while COMMUNITY_PRIVATE=true (else
+  /// FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "private_communities", before any lookup); any other
+  /// value => VALIDATION "visibility". Fixed for the community's life: UpdateCommunity never changes it.
+  @$pb.TagNumber(6)
+  CommunityVisibility get visibility => $_getN(5);
+  @$pb.TagNumber(6)
+  set visibility(CommunityVisibility value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasVisibility() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearVisibility() => $_clearField(6);
 }
 
 class CreateCommunityResponse extends $pb.GeneratedMessage {
@@ -3111,7 +3127,7 @@ class CommunityServiceApi {
   /// skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
   /// "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
   /// One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
-  /// communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
+  /// communities/{id} with a fresh Snowflake id (status ACTIVE, the requested visibility, memberCount 1), the owner's member
   /// doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
   /// "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
   $async.Future<CreateCommunityResponse> createCommunity(

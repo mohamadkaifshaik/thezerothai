@@ -232,7 +232,7 @@ void main() {
             as List;
 
     test('row count (keep in step with the Go test)', () {
-      expect(cases.length, 38);
+      expect(cases.length, 65);
     });
 
     for (final raw in cases) {

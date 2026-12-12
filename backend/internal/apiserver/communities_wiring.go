@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -37,6 +38,17 @@ type communitiesDeps struct {
 	postsSvc        posts.Service
 	sharedCaps      ratelimit.SharedCounter
 	notifSlot       *emitterSlot
+	// audiences are every posts.Audience that decides rows for a viewer (posts' own, which engagement shares, the timelines'
+	// and search's). Each gets the private-community rule from the posting gate; a nil one refuses startup.
+	audiences []namedAudience
+	// privateMembers is postNotifier's late seam: a private post notifies members only.
+	privateMembers *privateMembersSlot
+}
+
+// namedAudience names one posts.Audience for the startup check.
+type namedAudience struct {
+	name string
+	aud  *posts.Audience
 }
 
 // communityNotifier implements communities.Events: each committed role change notifies its target, the actor being the
@@ -90,6 +102,7 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 		Creators: cfg.Communities.Creators, CursorKey: cfg.CursorHMACKey,
 		Creation: communities.Creation{
 			Open: cfg.Communities.Creation == config.CommunityCreationOpen, MinAccountAge: cfg.Communities.CreateMinAccountAge,
+			Private: cfg.Communities.PrivateEnabled,
 		},
 		// FEATURE_COMMUNITY_MEMBER_SEARCH and the candidate reader of SearchCommunityMembers.
 		Flags: featureFlags, Handles: handlePrefixes, Events: events,
@@ -106,8 +119,18 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 		return nil, nil, errors.New("communities service does not implement CommunityReporter")
 	}
 	lateCommunities.R = communityReporter
-	postsSvc.(interface{ SetCommunityGate(posts.CommunityGate) }).SetCommunityGate(communities.NewPostGate(
-		communitiesSvc.(communities.Reader), communitiesRepo, ratelimit.NewDailyCap(cfg.RateLimit.CommunityPostsPerCommunityPerDay).WithShared(sharedCaps, communities.LimitPostsPerCommunityDaily)))
+	gate := communities.NewPostGate(
+		communitiesSvc.(communities.Reader), communitiesRepo, ratelimit.NewDailyCap(cfg.RateLimit.CommunityPostsPerCommunityPerDay).WithShared(sharedCaps, communities.LimitPostsPerCommunityDaily))
+	postsSvc.(interface{ SetCommunityGate(posts.CommunityGate) }).SetCommunityGate(gate)
+	// The private-community rule of every Audience: a PRIVATE community's posts reach its members (the gate's 60 s member cache)
+	// and their authors only. An unwired Audience would fail closed (authors only), so a missing one refuses startup instead of
+	// silently hiding every private post.
+	if err := wirePrivateCommunities(d.audiences, gate); err != nil {
+		return nil, nil, err
+	}
+	if d.privateMembers != nil {
+		d.privateMembers.m = gate
+	}
 	// GetCommunityTimeline and the COMMUNITY kind of SetHomeTabs read communities through the same Reader; set before
 	// ListenAndServe because communities is built after the timeline.
 	timelineServer.SetCommunities(communitiesSvc.(communities.Reader), cfg.Communities.FeedCacheEntries)
@@ -116,4 +139,15 @@ func registerCommunities(routes *routeTable, cfg config.Config, d communitiesDep
 		return communitiesv1connect.NewCommunityServiceHandler(communitiesServer, o...)
 	})
 	return communitiesSvc, handlePrefixes, nil
+}
+
+// wirePrivateCommunities hands m to every Audience; a nil Audience is a wiring regression and refuses startup.
+func wirePrivateCommunities(auds []namedAudience, m posts.CommunityMembers) error {
+	for _, a := range auds {
+		if a.aud == nil {
+			return fmt.Errorf("apiserver: %s is nil: the private-community rule cannot be wired", a.name)
+		}
+		a.aud.SetCommunityMembers(m)
+	}
+	return nil
 }

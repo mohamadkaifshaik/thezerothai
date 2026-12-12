@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -39,6 +40,9 @@ type CommunitiesConfig struct {
 	// CreateMinAccountAge is how old an account must be to create a community in open mode (COMMUNITY_CREATE_MIN_ACCOUNT_AGE,
 	// default 168h = 7 days, must be > 0). COMMUNITY_CREATORS skip it.
 	CreateMinAccountAge time.Duration
+	// PrivateEnabled is COMMUNITY_PRIVATE (default false): whether CreateCommunity accepts visibility PRIVATE. Reads of a
+	// private community are gated whatever it says, so turning it off never exposes one that exists.
+	PrivateEnabled bool
 	// MaxOwned is the most communities one account owns, lifetime (COMMUNITIES_MAX_OWNED, default 2), checked exactly against the
 	// memberships doc in the CreateCommunity transaction.
 	MaxOwned int
@@ -60,7 +64,7 @@ type CommunitiesConfig struct {
 	MembersCacheEntries int
 }
 
-// loadCommunities reads and validates COMMUNITY_CREATORS, COMMUNITY_CREATION, COMMUNITY_CREATE_MIN_ACCOUNT_AGE and the community count keys. An invalid uid, more than
+// loadCommunities reads and validates COMMUNITY_CREATORS, COMMUNITY_CREATION, COMMUNITY_CREATE_MIN_ACCOUNT_AGE, COMMUNITY_PRIVATE and the community count keys. An invalid uid, more than
 // MaxCommunityCreators uids, or a count <= 0 fails startup naming the key. The error never echoes a uid.
 func loadCommunities() (CommunitiesConfig, error) {
 	var c CommunitiesConfig
@@ -89,6 +93,9 @@ func loadCommunities() (CommunitiesConfig, error) {
 		return CommunitiesConfig{}, fmt.Errorf("config: COMMUNITY_CREATE_MIN_ACCOUNT_AGE must be > 0 (got %v)", age)
 	}
 	c.CreateMinAccountAge = age
+	if c.PrivateEnabled, err = strconv.ParseBool(getenv("COMMUNITY_PRIVATE", "false")); err != nil {
+		return CommunitiesConfig{}, fmt.Errorf("config: COMMUNITY_PRIVATE must be true or false")
+	}
 	seen := map[string]struct{}{}
 	for _, uid := range splitCSV(getenv("COMMUNITY_CREATORS", "")) {
 		if !ids.ValidUID(uid) {

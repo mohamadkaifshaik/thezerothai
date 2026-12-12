@@ -93,7 +93,30 @@ func (f followNotifier) Followed(ctx context.Context, followerUID, followeeUID s
 // notifies the author of the quoted post, and a REPLY notifies the parent post's author
 // (Post.ReplyToAuthorID, already read by the reply validation: 0 extra reads). Precedence, one row per user per
 // post: quote/reply beats mention, so a mention of the quoted or parent author is dropped from the mention event.
-type postNotifier struct{ slot *emitterSlot }
+//
+// A private community's post (Post.PrivateCommunityID) notifies only recipients who are members of that community now:
+// the others could not open it. The members seam is wired late (communities is built after posts); while it is unset such
+// a post notifies nobody (fail closed).
+type postNotifier struct {
+	slot    *emitterSlot
+	members *privateMembersSlot
+}
+
+// privateMembersSlot holds the private-community membership seam for consumers built before communities (postNotifier).
+type privateMembersSlot struct{ m posts.CommunityMembers }
+
+// keep reports whether uid may be told about post: always outside a private community, else only a JOINED member.
+// An unwired seam or a lookup error drops the recipient.
+func (s *privateMembersSlot) keep(ctx context.Context, post *posts.Post, uid string) bool {
+	if post.PrivateCommunityID == "" {
+		return true
+	}
+	if s == nil || s.m == nil {
+		return false
+	}
+	ok, err := s.m.IsMember(ctx, uid, post.PrivateCommunityID)
+	return err == nil && ok
+}
 
 var _ posts.PostEvents = postNotifier{}
 
@@ -112,7 +135,7 @@ func (p postNotifier) Created(ctx context.Context, post *posts.Post) {
 	case post.IsReply && post.ReplyToAuthorID != "":
 		covered, typ = post.ReplyToAuthorID, notifications.TypeReply // a reply is never a quote
 	}
-	if covered != "" && covered != post.AuthorID { // quoting or replying to yourself notifies nobody
+	if covered != "" && covered != post.AuthorID && p.members.keep(ctx, post, covered) { // quoting or replying to yourself notifies nobody
 		p.slot.emit(ctx, notifications.Event{
 			Type: typ, ActorID: post.AuthorID, RecipientIDs: []string{covered}, PostID: post.ID, At: post.CreatedAt,
 		})
@@ -120,7 +143,7 @@ func (p postNotifier) Created(ctx context.Context, post *posts.Post) {
 	// A mention of the quoted or parent author is covered by that notification: one row per user per post.
 	recipients := make([]string, 0, len(post.Mentions))
 	for _, m := range post.Mentions {
-		if m.UserID != covered {
+		if m.UserID != covered && p.members.keep(ctx, post, m.UserID) {
 			recipients = append(recipients, m.UserID)
 		}
 	}

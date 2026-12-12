@@ -100,7 +100,7 @@ func (s *Server) home(ctx context.Context, uid string, req *timelinev1.GetHomeTi
 	// (audienceFilter), per viewer and after the author-recent entries, so a shared cache never leaks.
 	af := s.newAudienceFilter(ctx, uid, snap)
 	keep := func(p *posts.Post) bool {
-		return (p.AuthorID == uid || allowedAuthor(snap, p.AuthorID)) && embedAllowed(snap, uid, p) && af.keep(p)
+		return offFeed(p) && (p.AuthorID == uid || allowedAuthor(snap, p.AuthorID)) && embedAllowed(snap, uid, p) && af.keep(p)
 	}
 	page := Merge(res.sources, limit, keep)
 	if err := af.finish(); err != nil {
@@ -416,13 +416,17 @@ func (s *Server) toViews(ctx context.Context, uid string, following, blocked map
 // filterEmbeds applies embedAllowed and the audience rules to a profile page: a REPOST of a
 // protected author's post the caller may not see is dropped, a QUOTE of one is kept with a PROTECTED embed state. The
 // caller's graph snapshot is the one checkVisible just read (cached), so the filter reads nothing more. A page with no
-// REPOST or QUOTE skips it. A caller viewing their own profile skips embedAllowed (their own copies are kept, D13) but
+// REPOST or QUOTE, and no private community's post by someone else, skips it. A caller viewing their own profile skips embedAllowed (their own copies are kept, D13) but
 // not the audience rule: a copy of a post whose author protected since stays hidden from its copier. That case reads
 // the caller's graph (cached 60 s) only when the page holds a copy of someone else's post.
 func (s *Server) filterEmbeds(ctx context.Context, caller, target string, ps []*posts.Post) ([]*posts.Post, map[string]postsv1.EmbedViewerState, error) {
 	need := false
 	for _, p := range ps {
 		if (p.Kind == posts.KindRepost || p.Kind == posts.KindQuote) && (caller != target || (s.aud.Enabled() && p.EmbeddedAuthor() != "" && p.EmbeddedAuthor() != caller)) {
+			need = true
+			break
+		}
+		if p.PrivateCommunityID != "" && p.AuthorID != caller { // a private community's post: members only (Decide)
 			need = true
 			break
 		}

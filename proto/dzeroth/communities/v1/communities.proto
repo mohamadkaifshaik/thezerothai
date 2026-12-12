@@ -17,10 +17,19 @@ syntax = "proto3";
 // time-ordered and therefore guessable, so authorization never relies on it. A community_id that is not 19 digits =>
 // INVALID_ARGUMENT + VALIDATION, metadata["field"] = "community_id", before any lookup.
 //
-// Visibility (F6): every community is PUBLIC (CommunityVisibility holds PUBLIC only). Any signed-in user reads a
-// community, its feed, its members and the directory; only members post into it and reply in its conversations (F8).
-// Community posts are ordinary public posts: they also show on the author's profile and in followers' Home (F7). A
-// protected account may join and read a community but not post into one (CreatePost: PROTECTED_ACCOUNT).
+// Visibility (F6), fixed at creation:
+// - PUBLIC: any signed-in user reads the community, its feed, its members and the directory; only members post into it and
+//   reply in its conversations (F8). Its posts are ordinary public posts: they also show on the author's profile and in
+//   followers' Home (F7).
+// - PRIVATE: the community itself stays listed and readable by everyone (GetCommunity, the directory, search), but its
+//   posts and member list are for members only. Every post in its conversations (root posts, quotes and replies at any
+//   depth) carries dzeroth.posts.v1.Post.community_members_only, and every surface that returns a post decides it per
+//   viewer through posts.Audience: a viewer who is not JOINED (60 s member cache) never receives it (GetPost and GetThread
+//   answer "post not found"; feeds, lists and search drop the row), its author excepted. Such a post cannot be reposted
+//   or quoted. GetCommunityTimeline, ListCommunityMembers and SearchCommunityMembers by a non-member => FORBIDDEN
+//   "private_community" (the owner and moderators are members). JoinCommunity => FORBIDDEN "private_community" until
+//   join requests ship.
+// A protected account may join and read a community but not post into one (CreatePost: PROTECTED_ACCOUNT).
 //
 // Status:
 // - ACTIVE.
@@ -86,7 +95,7 @@ syntax = "proto3";
 //
 // Errors (clients branch on ErrorDetail.reason, then its metadata):
 // - INVALID_ARGUMENT + VALIDATION, metadata["field"] in community_id | name | description | rules | post_id |
-//   user_id | action | filter | page_token | idempotency_key; before any lookup unless stated.
+//   user_id | action | filter | visibility | page_token | idempotency_key; before any lookup unless stated.
 // - FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "communities" (above).
 // - NOT_FOUND "community not found": one message for every cause in Status above. Two other NOT_FOUNDs keep the bytes
 //   of their own RPCs: a post or reply that is missing, not in this community, or removed by the platform (Hide and
@@ -103,13 +112,15 @@ syntax = "proto3";
 //   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS in allowlist mode (before any lookup).
 //     UpdateCommunity never answers it: the owner may edit whether or not they are in the list (an owner by hand-over
 //     usually is not);
+//   - "private_community": a non-member reads a PRIVATE community's feed or member list, or anyone joins one (Visibility);
 //   - "account_too_new": CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE
 //     (7 days); metadata["eligible_at"] is when it can (RFC 3339, UTC).
 //   Do not retry. Show a fixed message per reason.
 // - FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"]:
 //   - "owner": the owner leaves (the owner cannot leave; transfer ownership to a moderator first);
 //   - "moderator": the owner bans a moderator (remove the role first);
-//   - "community_archived": a write to an ARCHIVED community (Status above).
+//   - "community_archived": a write to an ARCHIVED community (Status above);
+//   - "private_community": a repost or quote of a post in a PRIVATE community (RepostPost, CreatePost quote_of_post_id).
 //   Nothing is written.
 // - FAILED_PRECONDITION + PROTECTED_ACCOUNT: a protected caller posts into a community (CreatePost, F6), before any lookup,
 //   or creates one in open mode.
@@ -146,7 +157,7 @@ service CommunityService {
   // skip it); and in the transaction, a create less than 24 h after the caller's last one => LIMIT_REACHED
   // "communities_created_daily" (creators skip it). The owned cap is exact and lifetime (there is no delete).
   // One transaction: idempotency doc, the caller's communityMemberships (the owned and joined caps), then Create
-  // communities/{id} with a fresh Snowflake id (status ACTIVE, visibility PUBLIC, memberCount 1), the owner's member
+  // communities/{id} with a fresh Snowflake id (status ACTIVE, the requested visibility, memberCount 1), the owner's member
   // doc (JOINED) and the memberships doc (owned and joined += id). At COMMUNITIES_MAX_OWNED (2) => LIMIT_REACHED
   // "communities_owned"; at COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined"; both write nothing.
   rpc CreateCommunity(CreateCommunityRequest) returns (CreateCommunityResponse);
@@ -386,11 +397,14 @@ enum CommunityStatus {
   COMMUNITY_STATUS_SUSPENDED = 3;
 }
 
-// Who may read a community (F6). PUBLIC is the only value at Stage 0; restricted or private communities need their own
-// ADR (a members-only filter on every read path) and would add a value here.
+// Who may read a community's posts and members (F6). Fixed at creation (CreateCommunityRequest.visibility).
 enum CommunityVisibility {
   COMMUNITY_VISIBILITY_UNSPECIFIED = 0;
+  // Anyone signed in reads the feed, the posts and the member list.
   COMMUNITY_VISIBILITY_PUBLIC = 1;
+  // The community itself (name, description, avatar, rules, member count, role holders) is listed and readable by
+  // everyone, but its posts, their replies and its member list are for members only (Visibility above).
+  COMMUNITY_VISIBILITY_PRIVATE = 2;
 }
 
 // Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
@@ -566,6 +580,10 @@ message CreateCommunityRequest {
   repeated CommunityRule rules = 4;
   // UNSPECIFIED => none (an older client); any other value this server does not know => VALIDATION "category".
   CommunityCategory category = 5;
+  // UNSPECIFIED or PUBLIC => PUBLIC; PRIVATE => a private community, accepted only while COMMUNITY_PRIVATE=true (else
+  // FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "private_communities", before any lookup); any other
+  // value => VALIDATION "visibility". Fixed for the community's life: UpdateCommunity never changes it.
+  CommunityVisibility visibility = 6;
 }
 
 message CreateCommunityResponse {

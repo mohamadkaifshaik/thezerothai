@@ -955,7 +955,8 @@ type Post struct {
 	// with CreatePostRequest.community_id, while a community moderator has not hidden it and FEATURE_COMMUNITIES is not
 	// globally off (with it globally off community posts render as ordinary posts). Never on a reply, a REPOST row or an
 	// embed. Set on every surface that returns the post (Home, profile, lists, search, GetPost, GetThread, bookmarks),
-	// whatever the viewer's own flag. Unset on a withheld row. The label is not an access boundary: the post is public.
+	// whatever the viewer's own flag. Unset on a withheld row. The label is not an access boundary for a PUBLIC community: the post is
+	// public. A PRIVATE community's posts carry community_members_only.
 	Community *CommunityRef   `protobuf:"bytes,22,opt,name=community,proto3" json:"community,omitempty"`
 	Article   *ArticlePreview `protobuf:"bytes,23,opt,name=article,proto3" json:"article,omitempty"`
 	// The plan this post shares (CreatePostRequest.beacon_id), decided for the viewer of this response (BeaconPreview).
@@ -974,10 +975,11 @@ type Post struct {
 	// reported through dzeroth.engagement.v1.EngagementService.RecordImpressions, the author's own views never counted. Presence is
 	// the visibility signal: the field is SET only when this response's viewer may see the count, and unset (has_view_count
 	// false) otherwise; clients render a count only when it is set. The hybrid rule:
-	// - the author always gets their own count (GetPost: the exact live sum of the counter shards; every other surface: the
-	//   value rolled up into posts/{id}.viewCount by the view rollup, at most about 20 minutes behind);
-	// - anyone else gets the rolled-up count only once it is at least the server's POST_VIEWS_PUBLIC_THRESHOLD (default
-	//   1000) AND the author is not protected; a protected author's count is the author's only, always.
+	//   - the author always gets their own count (GetPost: the exact live sum of the counter shards; every other surface: the
+	//     value rolled up into posts/{id}.viewCount by the view rollup, at most about 20 minutes behind);
+	//   - anyone else gets the rolled-up count only once it is at least the server's POST_VIEWS_PUBLIC_THRESHOLD (default
+	//     1000) AND the author is not protected; a protected author's count is the author's only, always.
+	//
 	// Unset on a REPOST row (read the embed's original), on an embed, on a withheld row, on surfaces that do not decide the
 	// author's protected state, and everywhere while FEATURE_POST_VIEWS is globally off. Never says who viewed. Additive.
 	ViewCount *int64 `protobuf:"varint,26,opt,name=view_count,json=viewCount,proto3,oneof" json:"view_count,omitempty"`
@@ -997,9 +999,14 @@ type Post struct {
 	// carries nodes (open them with dzeroth.stories.v1.StoryService.GetStory). Unset on a REPOST row (read
 	// embedded.story), on a withheld row, and everywhere while FEATURE_FULL_STORY is globally off. Clients use it only
 	// when GetMe.enabled_features lists "full_story". Additive.
-	Story         *v11.StorySummary `protobuf:"bytes,31,opt,name=story,proto3" json:"story,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Story *v11.StorySummary `protobuf:"bytes,31,opt,name=story,proto3" json:"story,omitempty"`
+	// True when the post belongs to a private community's conversation (a root post or quote created into one, or a reply at
+	// any depth under one). Only that community's members, and the author, ever receive it: every surface that returns a
+	// post decides it per viewer. It cannot be reposted or quoted (FAILED_PRECONDITION + COMMUNITY_STATE
+	// reason "private_community"); clients hide Repost, Quote and the share sheet, and a copied link opens the community.
+	CommunityMembersOnly bool `protobuf:"varint,32,opt,name=community_members_only,json=communityMembersOnly,proto3" json:"community_members_only,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Post) Reset() {
@@ -1247,6 +1254,13 @@ func (x *Post) GetStory() *v11.StorySummary {
 		return x.Story
 	}
 	return nil
+}
+
+func (x *Post) GetCommunityMembersOnly() bool {
+	if x != nil {
+		return x.CommunityMembersOnly
+	}
+	return false
 }
 
 // Bounded summary only. The reader fetches the authorized body separately.
@@ -3217,8 +3231,7 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\x04poll\x18\n" +
 	" \x01(\v2\x16.dzeroth.posts.v1.PollR\x04poll\x12:\n" +
 	"\aarticle\x18\v \x01(\v2 .dzeroth.posts.v1.ArticlePreviewR\aarticle\x126\n" +
-	"\x05story\x18\f \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\"\xe5\n" +
-	"\n" +
+	"\x05story\x18\f \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\"\x9b\v\n" +
 	"\x04Post\x12\x17\n" +
 	"\apost_id\x18\x01 \x01(\tR\x06postId\x129\n" +
 	"\x06author\x18\x02 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06author\x12.\n" +
@@ -3261,7 +3274,8 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\rthread_length\x18\x1d \x01(\x05R\fthreadLength\x12 \n" +
 	"\ftop_reply_id\x18\x1e \x01(\tR\n" +
 	"topReplyId\x126\n" +
-	"\x05story\x18\x1f \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05storyB\r\n" +
+	"\x05story\x18\x1f \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\x124\n" +
+	"\x16community_members_only\x18  \x01(\bR\x14communityMembersOnlyB\r\n" +
 	"\v_view_count\"\x9f\x01\n" +
 	"\x0eArticlePreview\x12\x1d\n" +
 	"\n" +
