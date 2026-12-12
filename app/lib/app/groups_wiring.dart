@@ -36,6 +36,7 @@ GroupChats buildGroupChats({
   required CryptoEngine Function() engine,
   required PushCubit pushCubit,
   required bool vaultSupported,
+  bool Function()? encryptionRequired,
   void Function(Object error, StackTrace stack)? onUnexpectedError,
 }) {
   const uuid = Uuid();
@@ -71,6 +72,7 @@ GroupChats buildGroupChats({
     canEncrypt: () =>
         vaultSession.status.value == VaultStatus.ready &&
         onboardingBloc.state.enabledFeatures.contains(kFeatureE2eeDm),
+    encryptionRequired: encryptionRequired ?? e2eeRequiredOf(onboardingBloc),
     newKey: newKey,
   );
   if (crypto != null) {
