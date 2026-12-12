@@ -328,6 +328,8 @@ locals {
     { name = "FEATURE_COMMUNITIES_ALLOWLIST", value = var.feature_communities_allowlist },
     { name = "FEATURE_COMMUNITIES_PERCENT", value = tostring(var.feature_communities_percent) },
     { name = "COMMUNITY_CREATORS", value = var.community_creators },
+    { name = "COMMUNITY_CREATION", value = var.community_creation },
+    { name = "COMMUNITY_CREATE_MIN_ACCOUNT_AGE", value = "168h" },
     { name = "COMMUNITIES_MAX_OWNED", value = "2" },
     { name = "COMMUNITIES_MAX_JOINED", value = "50" },
     { name = "COMMUNITY_MAX_MODERATORS", value = "10" },

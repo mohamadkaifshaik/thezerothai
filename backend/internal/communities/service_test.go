@@ -76,6 +76,9 @@ func (r *fakeRepo) Create(_ context.Context, p CreateParams) (CreateResult, erro
 	if r.createErr != nil {
 		return CreateResult{}, r.createErr
 	}
+	if last := r.mships[p.UID].LastCreatedAt; p.MinGap > 0 && !last.IsZero() && testNow.Sub(last) < p.MinGap {
+		return CreateResult{}, &CreatedRecentlyError{Until: last.Add(p.MinGap)}
+	}
 	r.idem[p.IdemKey] = p.RequestHash
 	c := Community{ID: p.ID, Name: p.Name, Description: p.Description, Rules: p.Rules, OwnerID: p.UID, MemberCount: 1,
 		Status: StatusActive, Visibility: VisibilityPublic, CreatedAt: testNow, UpdatedAt: testNow, Category: p.Category}
