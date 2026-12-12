@@ -111,6 +111,38 @@ class CommunityVisibility extends $pb.ProtobufEnum {
 }
 
 /// Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
+/// The order of the ListCommunities directory.
+class CommunityDirectorySort extends $pb.ProtobufEnum {
+  /// TOP.
+  static const CommunityDirectorySort COMMUNITY_DIRECTORY_SORT_UNSPECIFIED =
+      CommunityDirectorySort._(
+          0, _omitEnumNames ? '' : 'COMMUNITY_DIRECTORY_SORT_UNSPECIFIED');
+
+  /// Most members first.
+  static const CommunityDirectorySort COMMUNITY_DIRECTORY_SORT_TOP =
+      CommunityDirectorySort._(
+          1, _omitEnumNames ? '' : 'COMMUNITY_DIRECTORY_SORT_TOP');
+
+  /// Newest first.
+  static const CommunityDirectorySort COMMUNITY_DIRECTORY_SORT_NEW =
+      CommunityDirectorySort._(
+          2, _omitEnumNames ? '' : 'COMMUNITY_DIRECTORY_SORT_NEW');
+
+  static const $core.List<CommunityDirectorySort> values =
+      <CommunityDirectorySort>[
+    COMMUNITY_DIRECTORY_SORT_UNSPECIFIED,
+    COMMUNITY_DIRECTORY_SORT_TOP,
+    COMMUNITY_DIRECTORY_SORT_NEW,
+  ];
+
+  static final $core.List<CommunityDirectorySort?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static CommunityDirectorySort? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommunityDirectorySort._(super.value, super.name);
+}
+
 class CommunityMemberFilter extends $pb.ProtobufEnum {
   /// Same as JOINED.
   static const CommunityMemberFilter COMMUNITY_MEMBER_FILTER_UNSPECIFIED =

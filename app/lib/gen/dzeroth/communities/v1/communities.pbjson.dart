@@ -72,6 +72,22 @@ final $typed_data.Uint8List communityVisibilityDescriptor = $convert.base64Decod
     'ChNDb21tdW5pdHlWaXNpYmlsaXR5EiQKIENPTU1VTklUWV9WSVNJQklMSVRZX1VOU1BFQ0lGSU'
     'VEEAASHwobQ09NTVVOSVRZX1ZJU0lCSUxJVFlfUFVCTElDEAE=');
 
+@$core.Deprecated('Use communityDirectorySortDescriptor instead')
+const CommunityDirectorySort$json = {
+  '1': 'CommunityDirectorySort',
+  '2': [
+    {'1': 'COMMUNITY_DIRECTORY_SORT_UNSPECIFIED', '2': 0},
+    {'1': 'COMMUNITY_DIRECTORY_SORT_TOP', '2': 1},
+    {'1': 'COMMUNITY_DIRECTORY_SORT_NEW', '2': 2},
+  ],
+};
+
+/// Descriptor for `CommunityDirectorySort`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List communityDirectorySortDescriptor = $convert.base64Decode(
+    'ChZDb21tdW5pdHlEaXJlY3RvcnlTb3J0EigKJENPTU1VTklUWV9ESVJFQ1RPUllfU09SVF9VTl'
+    'NQRUNJRklFRBAAEiAKHENPTU1VTklUWV9ESVJFQ1RPUllfU09SVF9UT1AQARIgChxDT01NVU5J'
+    'VFlfRElSRUNUT1JZX1NPUlRfTkVXEAI=');
+
 @$core.Deprecated('Use communityMemberFilterDescriptor instead')
 const CommunityMemberFilter$json = {
   '1': 'CommunityMemberFilter',
@@ -495,14 +511,22 @@ const ListCommunitiesRequest$json = {
   '2': [
     {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
     {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+    {
+      '1': 'sort',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityDirectorySort',
+      '10': 'sort'
+    },
   ],
 };
 
 /// Descriptor for `ListCommunitiesRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List listCommunitiesRequestDescriptor =
-    $convert.base64Decode(
-        'ChZMaXN0Q29tbXVuaXRpZXNSZXF1ZXN0EhsKCXBhZ2Vfc2l6ZRgBIAEoBVIIcGFnZVNpemUSHQ'
-        'oKcGFnZV90b2tlbhgCIAEoCVIJcGFnZVRva2Vu');
+final $typed_data.Uint8List listCommunitiesRequestDescriptor = $convert.base64Decode(
+    'ChZMaXN0Q29tbXVuaXRpZXNSZXF1ZXN0EhsKCXBhZ2Vfc2l6ZRgBIAEoBVIIcGFnZVNpemUSHQ'
+    'oKcGFnZV90b2tlbhgCIAEoCVIJcGFnZVRva2VuEkIKBHNvcnQYAyABKA4yLi5kemVyb3RoLmNv'
+    'bW11bml0aWVzLnYxLkNvbW11bml0eURpcmVjdG9yeVNvcnRSBHNvcnQ=');
 
 @$core.Deprecated('Use listCommunitiesResponseDescriptor instead')
 const ListCommunitiesResponse$json = {

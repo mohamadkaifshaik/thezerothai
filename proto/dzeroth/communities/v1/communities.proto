@@ -164,13 +164,18 @@ service CommunityService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // The directory (F10): the ACTIVE communities with the most members, at most 50, by member_count descending (ties
-  // by id descending). Query `communities ORDER BY memberCount DESC, __name__ DESC LIMIT 50` on the automatic index;
-  // non-ACTIVE rows are dropped in memory, so the list may hold fewer than 50. No categories, no search. No block
-  // filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
-  // Not paged at Stage 0: every row comes back in one response, whatever page_size is, and next_page_token is "". A
-  // non-empty page_token => VALIDATION "page_token", before any lookup.
-  // Cached: one shared directory entry per instance, 5 min; the caller's memberships 60 s.
+  // The directory (F10): ACTIVE communities in pages of at most 50, in the order `sort` names. No categories, no search.
+  // No block filtering (D7). viewer_role per row comes from the caller's communityMemberships and each doc's moderatorIds.
+  // - TOP (and UNSPECIFIED): member_count descending, ties by id descending. Query `communities ORDER BY memberCount DESC,
+  //   __name__ DESC LIMIT 50` on the automatic index.
+  // - NEW: newest first, by created_at descending (ties by id descending). Query `communities ORDER BY createdAt DESC,
+  //   __name__ DESC LIMIT 50` on the automatic index.
+  // Non-ACTIVE rows are dropped in memory, so a page may hold fewer than 50 while next_page_token is set. page_size is
+  // ignored (every page is one query of 50). next_page_token is set whenever the query returned a full 50; it is sealed
+  // to the caller and the sort, and a tampered, expired, foreign or other-sort token => VALIDATION "page_token" before
+  // any lookup. A sort value this server does not know => VALIDATION "sort".
+  // Cached: the first page of each sort is one shared entry per instance, 5 min; later pages are read on each call. The
+  // caller's memberships 60 s.
   rpc ListCommunities(ListCommunitiesRequest) returns (ListCommunitiesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -339,6 +344,16 @@ enum CommunityVisibility {
 }
 
 // Which rows ListCommunityMembers returns. Named after the member doc's state, not a role.
+// The order of the ListCommunities directory.
+enum CommunityDirectorySort {
+  // TOP.
+  COMMUNITY_DIRECTORY_SORT_UNSPECIFIED = 0;
+  // Most members first.
+  COMMUNITY_DIRECTORY_SORT_TOP = 1;
+  // Newest first.
+  COMMUNITY_DIRECTORY_SORT_NEW = 2;
+}
+
 enum CommunityMemberFilter {
   // Same as JOINED.
   COMMUNITY_MEMBER_FILTER_UNSPECIFIED = 0;
@@ -505,15 +520,17 @@ message GetCommunityResponse {
 }
 
 message ListCommunitiesRequest {
-  // Ignored at Stage 0 (the directory is one response of at most 50).
+  // Ignored: every directory page is one query of 50.
   int32 page_size = 1;
-  // Must be "" at Stage 0.
+  // "" for the first page, else the previous response's next_page_token for the same sort.
   string page_token = 2;
+  // UNSPECIFIED is TOP.
+  CommunityDirectorySort sort = 3;
 }
 
 message ListCommunitiesResponse {
   repeated Community communities = 1;
-  // Always "" at Stage 0.
+  // "" on the last page.
   string next_page_token = 2;
 }
 

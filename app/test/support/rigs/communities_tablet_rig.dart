@@ -200,6 +200,7 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
   Future<CommunitiesPage> listCommunities({
     int pageSize = 0,
     String pageToken = '',
+    pb.CommunityDirectorySort? sort,
   }) async {
     calls.add('directory');
     return CommunitiesPage(communities: List.of(directory));

@@ -110,6 +110,9 @@ func (e *env) seedCommunity(t *testing.T, c Community, members map[string]Member
 		MemberCount: c.MemberCount, Status: string(c.Status), Visibility: VisibilityPublic, RecentRemovals: []removalDoc{},
 		Modlog: logDocs(c.Modlog), ModlogSeq: c.ModlogSeq, CreatedAt: now, UpdatedAt: now,
 	}
+	if !c.CreatedAt.IsZero() {
+		doc.CreatedAt = c.CreatedAt.UTC()
+	}
 	if _, err := e.repo.ref(c.ID).Set(ctx, doc); err != nil {
 		t.Fatal(err)
 	}
