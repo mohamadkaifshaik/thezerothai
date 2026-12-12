@@ -83,7 +83,7 @@ variable "enable_rankings_rollup_alert" {
 }
 
 variable "enable_creator_insights_staging_alert" {
-  description = "Create the creator insights staging budget alert (billable, ~$0.20/month; cost approval pending). Off until the owner approves it."
+  description = "Create the creator insights staging budget alert (billable, ~$0.20/month; cost-approved by KK 2026-12-12). Prod turns it on."
   type        = bool
   default     = false
 }

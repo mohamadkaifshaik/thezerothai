@@ -34,8 +34,8 @@ the same name is on the monitoring module.
 
 The budget alert `creator_insights_stats_staged_budget` fires when one day's sum is above
 `creator_insights_staged_per_day` batches (default 20, so 20,000 extra writes a day, the size of the whole Firestore
-free write quota). It is **off** (`enable_creator_insights_staging_alert = false`) until its cost (about $0.20 a month
-for one condition) is approved and the resource line carries a `cost-approved` marker.
+free write quota). It is created only where `enable_creator_insights_staging_alert` is true, since its cost (about $0.20 a month
+for one condition) is approved. KK approved it on 2026-12-12 and prod turns it on; dev leaves it off.
 
 ## Go / no-go
 
