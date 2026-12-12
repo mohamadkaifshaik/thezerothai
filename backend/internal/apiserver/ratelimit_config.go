@@ -242,9 +242,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlKeysClaim := ratelimit.NewLimiter(cfg.RateLimit.KeysClaimPerUserPerMinute, idleBucketTTL)
 	keysClaimsDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.KeysClaimsPerDay)
 
-	// The seven community mutations (CreateCommunity, UpdateCommunity, JoinCommunity, LeaveCommunity,
-	// HideCommunityPost, RestoreCommunityPost, SetMemberRole) share one per-user bucket (RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN, 20/min per
-	// instance). HideCommunityPost and SetMemberRole (bans go through it) also share one per-uid daily cap, limit_name
+	// The eight community mutations (CreateCommunity, UpdateCommunity, JoinCommunity, LeaveCommunity,
+	// HideCommunityPost, RestoreCommunityPost, SetMemberRole, SetCommunityPin) share one per-user bucket (RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN, 20/min per
+	// instance). HideCommunityPost, SetMemberRole (bans go through it) and SetCommunityPin also share one per-uid daily cap, limit_name
 	// "community_mod_actions_daily" (COMMUNITY_MOD_ACTIONS_PER_DAY, 200 per actor); RestoreCommunityPost is left uncapped so an
 	// owner can always undo hidden posts. GetCommunity, ListCommunities, ListMyCommunities,
 	// ListCommunityMembers and ListModerationLog share a read bucket (RATE_LIMIT_COMMUNITIES_READ_PER_MIN, 30/min);
@@ -364,6 +364,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			communitiesv1connect.CommunityServiceHideCommunityPostProcedure:      rlCommunitiesWrite,
 			communitiesv1connect.CommunityServiceRestoreCommunityPostProcedure:   rlCommunitiesWrite,
 			communitiesv1connect.CommunityServiceSetMemberRoleProcedure:          rlCommunitiesWrite,
+			communitiesv1connect.CommunityServiceSetCommunityPinProcedure:        rlCommunitiesWrite,
 			communitiesv1connect.CommunityServiceGetCommunityProcedure:           rlCommunitiesRead,
 			communitiesv1connect.CommunityServiceListCommunitiesProcedure:        rlCommunitiesRead,
 			communitiesv1connect.CommunityServiceListMyCommunitiesProcedure:      rlCommunitiesRead,
@@ -438,6 +439,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 			communitiesv1connect.CommunityServiceHideCommunityPostProcedure: {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
 			communitiesv1connect.CommunityServiceSetMemberRoleProcedure:     {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
+			communitiesv1connect.CommunityServiceSetCommunityPinProcedure:   {Name: communities.LimitModActionsDaily, Cap: communityModActionsDailyCap},
 
 			searchv1connect.SearchServiceSearchPeopleProcedure:      {Name: "search_people_daily", Cap: searchPeopleDailyCap},
 			searchv1connect.SearchServiceMarkNotInterestedProcedure: {Name: "explore_hidden_daily", Cap: exploreHiddenDailyCap},

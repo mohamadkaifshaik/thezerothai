@@ -290,6 +290,10 @@ func uidScanCaseTable() map[string]uidScanCase {
 		communitiesv1connect.CommunityServiceListModerationLogProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &communitiesv1.ListModerationLogRequest{CommunityId: w.KF, PageSize: 20}
 		}},
+		// An unpin: it needs no listed post, so the scan's order of hides and restores cannot change its answer.
+		communitiesv1connect.CommunityServiceSetCommunityPinProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &communitiesv1.SetCommunityPinRequest{IdempotencyKey: uidScanKey("cpin"), CommunityId: w.KF, PostId: w.KFPost}
+		}},
 		communitiesv1connect.CommunityServiceListHiddenCommunityPostsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &communitiesv1.ListHiddenCommunityPostsRequest{CommunityId: w.KF, PageSize: 20}
 		}},

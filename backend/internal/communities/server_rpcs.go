@@ -1,6 +1,8 @@
 package communities
 
 import (
+	"slices"
+
 	"context"
 
 	"connectrpc.com/connect"
@@ -106,7 +108,7 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 		CommunityId: c.ID, Name: c.Name, Description: c.Description, MemberCount: c.MemberCount,
 		Status: statusToProto(c.Status), Visibility: communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC,
 		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
-		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL,
+		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL, PinnedPostIds: slices.Clone(c.PinnedPostIDs),
 	}
 }
 

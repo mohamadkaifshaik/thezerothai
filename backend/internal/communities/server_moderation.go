@@ -158,6 +158,10 @@ func logActionToProto(a string) communitiesv1.ModerationLogAction {
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_MODERATOR_LEFT
 	case ActionOwnerHandover:
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_OWNER_HANDOVER
+	case ActionPin:
+		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_PIN
+	case ActionUnpin:
+		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_UNPIN
 	case ActionRemoveMember:
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_REMOVE_MEMBER
 	}

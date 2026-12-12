@@ -707,7 +707,9 @@ type GetCommunityTimelineResponse struct {
 	// The community's header with the caller's viewer_role, current as of this call (member_count up to 60 s stale): the
 	// client refreshes the tab's label and the Join / Joined state from it. Rules, owner and moderators come from
 	// CommunityService.GetCommunity.
-	Community     *v12.Community `protobuf:"bytes,6,opt,name=community,proto3" json:"community,omitempty"`
+	Community *v12.Community `protobuf:"bytes,6,opt,name=community,proto3" json:"community,omitempty"`
+	// First load and refresh only: the pinned posts to show above the feed, newest pin first, at most 3.
+	Pinned        []*v1.PostView `protobuf:"bytes,7,rep,name=pinned,proto3" json:"pinned,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -780,6 +782,13 @@ func (x *GetCommunityTimelineResponse) GetRemovedIds() []string {
 func (x *GetCommunityTimelineResponse) GetCommunity() *v12.Community {
 	if x != nil {
 		return x.Community
+	}
+	return nil
+}
+
+func (x *GetCommunityTimelineResponse) GetPinned() []*v1.PostView {
+	if x != nil {
+		return x.Pinned
 	}
 	return nil
 }
@@ -941,7 +950,7 @@ const file_dzeroth_timeline_v1_timeline_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\x12\x1f\n" +
 	"\vsince_token\x18\x04 \x01(\tR\n" +
-	"sinceToken\"\xa1\x02\n" +
+	"sinceToken\"\xd5\x02\n" +
 	"\x1cGetCommunityTimelineResponse\x120\n" +
 	"\x05posts\x18\x01 \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\x05posts\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\x1f\n" +
@@ -950,7 +959,8 @@ const file_dzeroth_timeline_v1_timeline_proto_rawDesc = "" +
 	"\x0egap_page_token\x18\x04 \x01(\tR\fgapPageToken\x12\x1f\n" +
 	"\vremoved_ids\x18\x05 \x03(\tR\n" +
 	"removedIds\x12?\n" +
-	"\tcommunity\x18\x06 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity\"m\n" +
+	"\tcommunity\x18\x06 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity\x122\n" +
+	"\x06pinned\x18\a \x03(\v2\x1a.dzeroth.posts.v1.PostViewR\x06pinned\"m\n" +
 	"\x12SetHomeTabsRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12.\n" +
 	"\x04tabs\x18\x02 \x03(\v2\x1a.dzeroth.common.v1.HomeTabR\x04tabs\"E\n" +
@@ -1009,23 +1019,24 @@ var file_dzeroth_timeline_v1_timeline_proto_depIdxs = []int32{
 	12, // 4: dzeroth.timeline.v1.GetListTimelineResponse.list:type_name -> dzeroth.lists.v1.ListInfo
 	11, // 5: dzeroth.timeline.v1.GetCommunityTimelineResponse.posts:type_name -> dzeroth.posts.v1.PostView
 	13, // 6: dzeroth.timeline.v1.GetCommunityTimelineResponse.community:type_name -> dzeroth.communities.v1.Community
-	14, // 7: dzeroth.timeline.v1.SetHomeTabsRequest.tabs:type_name -> dzeroth.common.v1.HomeTab
-	14, // 8: dzeroth.timeline.v1.SetHomeTabsResponse.tabs:type_name -> dzeroth.common.v1.HomeTab
-	1,  // 9: dzeroth.timeline.v1.TimelineService.GetHomeTimeline:input_type -> dzeroth.timeline.v1.GetHomeTimelineRequest
-	3,  // 10: dzeroth.timeline.v1.TimelineService.GetUserTimeline:input_type -> dzeroth.timeline.v1.GetUserTimelineRequest
-	5,  // 11: dzeroth.timeline.v1.TimelineService.GetListTimeline:input_type -> dzeroth.timeline.v1.GetListTimelineRequest
-	7,  // 12: dzeroth.timeline.v1.TimelineService.GetCommunityTimeline:input_type -> dzeroth.timeline.v1.GetCommunityTimelineRequest
-	9,  // 13: dzeroth.timeline.v1.TimelineService.SetHomeTabs:input_type -> dzeroth.timeline.v1.SetHomeTabsRequest
-	2,  // 14: dzeroth.timeline.v1.TimelineService.GetHomeTimeline:output_type -> dzeroth.timeline.v1.GetHomeTimelineResponse
-	4,  // 15: dzeroth.timeline.v1.TimelineService.GetUserTimeline:output_type -> dzeroth.timeline.v1.GetUserTimelineResponse
-	6,  // 16: dzeroth.timeline.v1.TimelineService.GetListTimeline:output_type -> dzeroth.timeline.v1.GetListTimelineResponse
-	8,  // 17: dzeroth.timeline.v1.TimelineService.GetCommunityTimeline:output_type -> dzeroth.timeline.v1.GetCommunityTimelineResponse
-	10, // 18: dzeroth.timeline.v1.TimelineService.SetHomeTabs:output_type -> dzeroth.timeline.v1.SetHomeTabsResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	11, // 7: dzeroth.timeline.v1.GetCommunityTimelineResponse.pinned:type_name -> dzeroth.posts.v1.PostView
+	14, // 8: dzeroth.timeline.v1.SetHomeTabsRequest.tabs:type_name -> dzeroth.common.v1.HomeTab
+	14, // 9: dzeroth.timeline.v1.SetHomeTabsResponse.tabs:type_name -> dzeroth.common.v1.HomeTab
+	1,  // 10: dzeroth.timeline.v1.TimelineService.GetHomeTimeline:input_type -> dzeroth.timeline.v1.GetHomeTimelineRequest
+	3,  // 11: dzeroth.timeline.v1.TimelineService.GetUserTimeline:input_type -> dzeroth.timeline.v1.GetUserTimelineRequest
+	5,  // 12: dzeroth.timeline.v1.TimelineService.GetListTimeline:input_type -> dzeroth.timeline.v1.GetListTimelineRequest
+	7,  // 13: dzeroth.timeline.v1.TimelineService.GetCommunityTimeline:input_type -> dzeroth.timeline.v1.GetCommunityTimelineRequest
+	9,  // 14: dzeroth.timeline.v1.TimelineService.SetHomeTabs:input_type -> dzeroth.timeline.v1.SetHomeTabsRequest
+	2,  // 15: dzeroth.timeline.v1.TimelineService.GetHomeTimeline:output_type -> dzeroth.timeline.v1.GetHomeTimelineResponse
+	4,  // 16: dzeroth.timeline.v1.TimelineService.GetUserTimeline:output_type -> dzeroth.timeline.v1.GetUserTimelineResponse
+	6,  // 17: dzeroth.timeline.v1.TimelineService.GetListTimeline:output_type -> dzeroth.timeline.v1.GetListTimelineResponse
+	8,  // 18: dzeroth.timeline.v1.TimelineService.GetCommunityTimeline:output_type -> dzeroth.timeline.v1.GetCommunityTimelineResponse
+	10, // 19: dzeroth.timeline.v1.TimelineService.SetHomeTabs:output_type -> dzeroth.timeline.v1.SetHomeTabsResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_timeline_v1_timeline_proto_init() }

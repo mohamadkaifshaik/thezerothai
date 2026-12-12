@@ -27,6 +27,7 @@ const (
 	opCommunity          = "community"
 	fieldCommunityRemove = "removed"
 	fieldViewerRole      = "viewer_role"
+	fieldCommunityPinned = "pinned"
 )
 
 const (
@@ -132,7 +133,9 @@ func (s *Server) communityTimeline(ctx context.Context, uid string, req *timelin
 	out.RemovedIds = removed
 	logger.SetRequestField(ctx, fieldCommunityRemove, len(removed))
 	logger.SetRequestField(ctx, fieldCacheHit, res.cacheHit)
-	if res.empty() {
+	// Pinned posts ride on a first load and a refresh only (the client replaces its pinned section); never on older or gap pages.
+	wantPins := (md == modeCold || md == modeRefresh) && len(c.PinnedPostIDs) > 0
+	if res.empty() && !wantPins {
 		// Nothing to filter or hydrate: no graph and no userLikes read (an empty refresh is the one query read).
 		it := s.tokens(f, md, tok, Page{}, res.entries, start)
 		out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap
@@ -160,10 +163,30 @@ func (s *Server) communityTimeline(ctx context.Context, uid string, req *timelin
 	keep := func(p *posts.Post) bool {
 		return p.Visible() && !listed[p.ID] && !p.CommunityHidden && communityAuthorAllowed(uid, snap, mod, p.AuthorID) && embedAllowed(snap, uid, p) && af.keep(p)
 	}
-	page := Merge(res.sources, limit, keep)
+	pinnedIDs := make(map[string]bool, len(c.PinnedPostIDs))
+	for _, id := range c.PinnedPostIDs {
+		pinnedIDs[id] = true
+	}
+	var pinned []*posts.Post
+	if wantPins {
+		if pinned, err = s.communityPins(ctx, c, keep); err != nil {
+			return nil, err
+		}
+	}
+	// A pinned post shows in the pinned section only, never again in the feed below it.
+	page := Merge(res.sources, limit, func(p *posts.Post) bool { return !pinnedIDs[p.ID] && keep(p) })
 	if err := af.finish(); err != nil {
 		return nil, err
 	}
+	if len(pinned) > 0 {
+		pinItems, err := s.activeOnly(ctx, uid, pinned, af.embed)
+		if err != nil {
+			return nil, err
+		}
+		out.Pinned = s.toViews(ctx, uid, snap.Following, nil, pinItems, af.embed)
+		applyCommunityReplyHint(out.Pinned, pinItems, c, role)
+	}
+	logger.SetRequestField(ctx, fieldCommunityPinned, len(out.Pinned))
 	// Author status (F-03), for moderators too (a suspension is not F14). Tokens stay on the raw window.
 	items, err := s.activeOnly(ctx, uid, page.Items, af.embed)
 	if err != nil {
@@ -388,4 +411,21 @@ func applyCommunityReplyHint(views []*postsv1.PostView, items []*posts.Post, c c
 func (c *communityFeedState) hasEntry(cid string) bool {
 	_, ok := c.entries.Get(cid)
 	return ok
+}
+
+// communityPins reads the community's pinned posts (posts.Reader.GetMany: cache-first, at most communities.MaxPins ids) in pin order,
+// newest pin first, and keeps those still listed in this community (communityId == cid: a hidden post has lost it) that pass keep, the
+// feed's own per-viewer rule. A pinned post that is gone is skipped.
+func (s *Server) communityPins(ctx context.Context, c communities.Community, keep func(*posts.Post) bool) ([]*posts.Post, error) {
+	m, err := s.deps.Posts.GetMany(ctx, c.PinnedPostIDs)
+	if err != nil {
+		return nil, fmt.Errorf("timeline: community pins: %w", err)
+	}
+	out := make([]*posts.Post, 0, len(c.PinnedPostIDs))
+	for _, id := range c.PinnedPostIDs {
+		if p, ok := m[id]; ok && p.CommunityID == c.ID && keep(p) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }

@@ -38,10 +38,11 @@ const (
 // max(rows, 1).
 type commPosts struct {
 	*fakePosts
-	mu    sync.Mutex
-	rows  map[string][]*posts.Post
-	calls []commCall
-	seq   int64
+	mu        sync.Mutex
+	rows      map[string][]*posts.Post
+	calls     []commCall
+	seq       int64
+	manyCalls int
 }
 
 type commCall struct {
