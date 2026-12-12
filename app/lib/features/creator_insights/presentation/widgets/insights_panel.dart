@@ -109,6 +109,21 @@ class _ReloadOnResumeState extends State<_ReloadOnResume> {
 
 /// The freshness line under the panel: when the numbers on screen were
 /// fetched. Nothing until the first answer.
+/// Pull to refresh for the insights under [InsightsScope]: a quiet reload of
+/// the selected window. Kept here so the Creator Studio shell reads no bloc
+/// itself (shells_zero_rpc_test).
+class InsightsRefresh extends StatelessWidget {
+  const InsightsRefresh({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: () => context.read<CreatorInsightsCubit>().refresh(),
+    child: child,
+  );
+}
+
 class InsightsUpdatedLine extends StatelessWidget {
   const InsightsUpdatedLine({super.key});
 

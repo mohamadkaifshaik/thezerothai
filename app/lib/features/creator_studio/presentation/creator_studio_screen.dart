@@ -12,7 +12,6 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../creator_insights/domain/creator_insights_feature_flag.dart';
-import '../../creator_insights/presentation/bloc/creator_insights_cubit.dart';
 import '../../creator_insights/presentation/widgets/insights_panel.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_state.dart';
@@ -173,9 +172,7 @@ class _InsightsPage extends StatelessWidget {
               ),
               Expanded(
                 child: Builder(
-                  builder: (context) => RefreshIndicator(
-                    onRefresh: () =>
-                        context.read<CreatorInsightsCubit>().refresh(),
+                  builder: (context) => InsightsRefresh(
                     child: SingleChildScrollView(
                       key: const ValueKey('insights-scroll'),
                       physics: const AlwaysScrollableScrollPhysics(),
