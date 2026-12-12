@@ -72,20 +72,54 @@ func TestImpressionDeltas(t *testing.T) {
 		{author: "a", views: 0},  // +2, another shard: its own group
 	}
 	totals := viewTotals(15, 4, 3, 8, 5, 7, 2)
-	got := impressionDeltas(before, totals, ids, -1)
-	want := []impressionGroup{{"a", p0, 6}, {"b", "pb2", 7}, {"a", other, 2}}
+	got := impressionDeltas(before, totals, ids, nil, "T", -1)
+	want := []impressionGroup{{"a", p0, "T", 6}, {"b", "pb2", "T", 7}, {"a", other, "T", 2}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("groups = %+v, want %+v", got, want)
 	}
-	if got := impressionDeltas(before, totals, ids, 2); !reflect.DeepEqual(got, []impressionGroup{{"a", same, 1}}) {
+	if got := impressionDeltas(before, totals, ids, nil, "T", 2); !reflect.DeepEqual(got, []impressionGroup{{"a", same, "T", 1}}) {
 		t.Fatalf("only post 2 = %+v", got)
 	}
 	// A redelivered fold reads the folded value: nothing.
-	if got := impressionDeltas([]viewBefore{{author: "a", views: 15}}, viewTotals(15), []string{p0}, -1); len(got) != 0 {
+	if got := impressionDeltas([]viewBefore{{author: "a", views: 15}}, viewTotals(15), []string{p0}, nil, "T", -1); len(got) != 0 {
 		t.Fatalf("redelivery staged %v", got)
 	}
-	if got := impressionDeltas(nil, totals, ids, -1); len(got) != 0 {
+	if got := impressionDeltas(nil, totals, ids, nil, "T", -1); len(got) != 0 {
 		t.Fatal("no before (stats off) staged something")
+	}
+	// The views of p0 and same share a shard but were viewed on different days: one group per day, each on its own day;
+	// a post with no day (no view marker) falls back to today.
+	days := map[string]string{p0: "D1", same: "D2"}
+	got = impressionDeltas(before, totals, ids, days, "T", -1)
+	want = []impressionGroup{{"a", p0, "D1", 5}, {"a", same, "D2", 1}, {"b", "pb2", "T", 7}, {"a", other, "T", 2}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("by day = %+v, want %+v", got, want)
+	}
+}
+
+// TestViewDaysOf: each post's day is the IST day of its LAST view marker window (counter markers are not views), so a
+// rollup that runs after IST midnight still puts the evening's views on the evening's day.
+func TestViewDaysOf(t *testing.T) {
+	w := func(ts time.Time) int64 { return viewWindow(ts) }
+	evening := time.Date(2026, 11, 15, 18, 20, 0, 0, time.UTC) // 23:50 IST on the 15th
+	later := time.Date(2026, 11, 15, 18, 35, 0, 0, time.UTC)   // 00:05 IST on the 16th
+	got := viewDaysOf([]ViewMarker{
+		{PostID: "p", Window: w(evening)},
+		{PostID: "q", Window: w(evening)},
+		{PostID: "q", Window: w(later)},
+		{PostID: "c", Window: w(later), Counter: true},
+	})
+	want := map[string]string{"p": "20261115", "q": "20261116"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("days = %v, want %v", got, want)
+	}
+	// IST midnight is a window boundary: the window that starts at 00:00 IST is the new day.
+	mid := time.Date(2026, 11, 15, 18, 30, 0, 0, time.UTC)
+	if d := viewDaysOf([]ViewMarker{{PostID: "m", Window: w(mid)}})["m"]; d != "20261116" {
+		t.Fatalf("midnight window day = %s", d)
+	}
+	if d := viewDaysOf([]ViewMarker{{PostID: "m", Window: w(mid) - 1}})["m"]; d != "20261115" {
+		t.Fatalf("last window before midnight day = %s", d)
 	}
 }
 
@@ -96,12 +130,18 @@ func TestStageImpressions(t *testing.T) {
 	st := &recStats{}
 	r := &FirestoreRepo{now: func() time.Time { return now }}
 	r.w.Stats = st
-	r.stageImpressions(nil, []viewBefore{{author: "a"}, {author: "a", views: 1}}, viewTotals(2, 3), []string{"x1", same}, -1)
+	r.stageImpressions(nil, []viewBefore{{author: "a"}, {author: "a", views: 1}}, viewTotals(2, 3), []string{"x1", same}, nil, -1)
 	want := []stagedStat{{"a", "20261116", "x1", identity.DailyDelta{Impressions: 4}}}
 	if !reflect.DeepEqual(st.calls, want) {
 		t.Fatalf("calls = %+v, want %+v", st.calls, want)
 	}
-	(&FirestoreRepo{}).stageImpressions(nil, []viewBefore{{author: "a"}}, viewTotals(2), []string{"x1"}, -1) // nil Stats: no panic
+	// With the view days known, each stage lands on its view's day, not today.
+	st.calls = nil
+	r.stageImpressions(nil, []viewBefore{{author: "a"}}, viewTotals(2), []string{"x1"}, map[string]string{"x1": "20261115"}, -1)
+	if want := []stagedStat{{"a", "20261115", "x1", identity.DailyDelta{Impressions: 2}}}; !reflect.DeepEqual(st.calls, want) {
+		t.Fatalf("calls = %+v, want %+v", st.calls, want)
+	}
+	(&FirestoreRepo{}).stageImpressions(nil, []viewBefore{{author: "a"}}, viewTotals(2), []string{"x1"}, nil, -1) // nil Stats: no panic
 }
 
 // TestStatsOn: no Stats or Stats off means no stat-only read (readViewsBefore, releaseParent's parent read).

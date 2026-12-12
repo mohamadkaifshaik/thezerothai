@@ -7,7 +7,8 @@
 // causes them (the Counters pattern), so a stat moves exactly when its cause commits:
 //
 //   - impressions: the view rollup (posts, FoldViews) adds each post's view delta (new total - old viewCount) on the
-//     author's day, at most one write per author and shard per fold batch;
+//     author's day (the IST day of the views' last 5-minute marker window, not the fold's), at most one write per
+//     author, shard and day per fold batch;
 //   - engagements: a like, repost, reply or quote received from another account adds 1 on the cold path (and an undo
 //     subtracts 1 on the day of the undo); on a hot post the counter rollup (FoldCounters) adds the folded delta;
 //   - followersGained / followersLost: graph's follow, accept, go-public, unfollow and block paths, on the followee.
