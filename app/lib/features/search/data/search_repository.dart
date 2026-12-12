@@ -179,29 +179,70 @@ abstract class SearchRepository {
   void clearSession();
 }
 
+/// One [RateLimitHold] per server bucket the search RPCs are charged to, so a
+/// RATE_LIMITED answer only holds back the reads that share its bucket.
+///
+/// The server's buckets (ratelimit_config.go): SearchPeople has its own
+/// per-minute bucket and the only daily cap (`search_people_daily`, held until
+/// IST midnight); SearchPosts, ExploreMedia, ExplorePosts and ExploreFeed share
+/// one; SearchLists and SearchCommunities share one; GetTrends is on the
+/// default per-user bucket. A per-minute RATE_LIMITED answer carries no limit
+/// name, so the hold is chosen by the RPC that got it, never by the answer.
+class SearchRateLimitHolds {
+  SearchRateLimitHolds({Duration Function()? monotonic})
+    : people = RateLimitHold(monotonic: monotonic),
+      posts = RateLimitHold(monotonic: monotonic),
+      directory = RateLimitHold(monotonic: monotonic),
+      trends = RateLimitHold(monotonic: monotonic);
+
+  /// SearchPeople (per-minute bucket and the daily cap).
+  final RateLimitHold people;
+
+  /// SearchPosts, ExploreMedia, ExplorePosts and ExploreFeed.
+  final RateLimitHold posts;
+
+  /// SearchLists and SearchCommunities.
+  final RateLimitHold directory;
+
+  /// GetTrends.
+  final RateLimitHold trends;
+
+  /// Forgets every hold (sign-out or a switch of account).
+  void clear() {
+    people.clear();
+    posts.clear();
+    directory.clear();
+    trends.clear();
+  }
+}
+
 class ConnectSearchRepository implements SearchRepository {
+  /// [rateLimitHolds] is shared with the ExploreFeed repository (which takes
+  /// its `posts` hold); without one the repository keeps its own.
   ConnectSearchRepository({
     required ApiClient apiClient,
-    RateLimitHold? rateLimitHold,
+    SearchRateLimitHolds? rateLimitHolds,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _apiClient = apiClient,
-       _hold = rateLimitHold ?? RateLimitHold(),
+       _holds = rateLimitHolds ?? SearchRateLimitHolds(),
        _onUnexpectedError = onUnexpectedError;
 
   final ApiClient _apiClient;
-  final RateLimitHold _hold;
+  final SearchRateLimitHolds _holds;
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
 
   @override
-  void clearSession() => _hold.clear();
+  void clearSession() => _holds.clear();
 
-  Future<T> _read<T>(Future<T> Function() call) async {
-    final held = _hold.check();
+  /// Sends [call] unless [hold] is still holding back a RATE_LIMITED answer,
+  /// and records a new one on [hold] alone.
+  Future<T> _read<T>(RateLimitHold hold, Future<T> Function() call) async {
+    final held = hold.check();
     if (held != null) throw mapSearchError(held);
     try {
       return await guardApiCall(call);
     } on RateLimitedException catch (error) {
-      _hold.record(error);
+      hold.record(error);
       throw mapSearchError(error);
     } on UnknownApiException catch (error, stack) {
       _onUnexpectedError?.call(error, stack);
@@ -214,6 +255,7 @@ class ConnectSearchRepository implements SearchRepository {
   @override
   Future<SearchPeopleResult> searchPeople(String query, {int limit = 5}) async {
     final response = await _read(
+      _holds.people,
       () => _apiClient.search.searchPeople(
         pb.SearchPeopleRequest(query: query, limit: limit),
       ),
@@ -233,6 +275,7 @@ class ConnectSearchRepository implements SearchRepository {
     bool fromFollowing = false,
   }) async {
     final response = await _read(
+      _holds.posts,
       () => _apiClient.search.searchPosts(
         pb.SearchPostsRequest(
           query: query,
@@ -260,6 +303,7 @@ class ConnectSearchRepository implements SearchRepository {
     int pageSize = 20,
   }) async {
     final response = await _read(
+      _holds.posts,
       () => _apiClient.search.exploreMedia(
         pb.ExploreMediaRequest(pageSize: pageSize, pageToken: pageToken ?? ''),
       ),
@@ -279,6 +323,7 @@ class ConnectSearchRepository implements SearchRepository {
     int pageSize = 20,
   }) async {
     final response = await _read(
+      _holds.directory,
       () => _apiClient.search.searchLists(
         pb.SearchListsRequest(
           query: query,
@@ -302,6 +347,7 @@ class ConnectSearchRepository implements SearchRepository {
     int pageSize = 20,
   }) async {
     final response = await _read(
+      _holds.directory,
       () => _apiClient.search.searchCommunities(
         pb.SearchCommunitiesRequest(
           query: query,
@@ -321,6 +367,7 @@ class ConnectSearchRepository implements SearchRepository {
   @override
   Future<TrendsResult> getTrends({int limit = 10, String prefix = ''}) async {
     final response = await _read(
+      _holds.trends,
       () => _apiClient.search.getTrends(
         pb.GetTrendsRequest(limit: limit, prefix: prefix),
       ),
