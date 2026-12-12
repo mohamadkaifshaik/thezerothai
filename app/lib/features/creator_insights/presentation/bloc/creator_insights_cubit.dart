@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
@@ -15,6 +17,10 @@ const kInsightsCacheTtl = Duration(minutes: 5);
 /// answer is kept for [kInsightsCacheTtl], so toggling 7 and 28 days does not
 /// refetch (up to about 225 doc reads a call). A generation counter drops a
 /// stale answer. The cubit belongs to one account: the panel keys it by uid.
+///
+/// A refresh that fails while numbers are on screen keeps them: the state
+/// stays ready and the failure goes to [refreshErrors] (the panel shows a
+/// snackbar). Only a load with nothing to show turns into the error state.
 class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   CreatorInsightsCubit({
     required CreatorInsightsRepository repository,
@@ -28,7 +34,11 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   final CreatorInsightsRepository _repository;
   final DateTime Function() _clock;
   final _cache = <int, ({DateTime at, pb.GetCreatorInsightsResponse data})>{};
+  final _refreshErrors = StreamController<AppException>.broadcast();
   int _generation = 0;
+
+  /// Failures of a quiet refresh, while the last numbers stay on screen.
+  Stream<AppException> get refreshErrors => _refreshErrors.stream;
 
   int get windowDays => state.windowDays;
 
@@ -39,9 +49,14 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   Future<void> load() => _show(state.windowDays);
 
   /// Fetches the shown window again. The numbers stay on screen while it
-  /// runs (no skeleton); a failure shows the error with a retry.
+  /// runs (no skeleton) and after a failure, which goes to [refreshErrors].
+  /// With nothing on screen a failure shows the error with a retry.
   Future<void> refresh() =>
       _fetch(state.windowDays, quiet: state is CreatorInsightsReady);
+
+  /// The error view's Retry: always asks the server again, even when the
+  /// window has a fresh cached answer.
+  Future<void> retry() => _fetch(state.windowDays);
 
   /// Shows [days] (7 or 28); a no-op for the window already shown.
   Future<void> selectWindow(int days) async {
@@ -78,7 +93,17 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
       failure = UnknownApiException('$error');
     }
     if (isClosed || generation != _generation) return;
+    if (quiet && state is CreatorInsightsReady) {
+      if (!_refreshErrors.isClosed) _refreshErrors.add(failure);
+      return;
+    }
     emit(CreatorInsightsState.error(windowDays: days, error: failure));
+  }
+
+  @override
+  Future<void> close() async {
+    await super.close();
+    await _refreshErrors.close();
   }
 
   static CreatorInsightsState _stateOf(

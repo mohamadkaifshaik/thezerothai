@@ -263,6 +263,74 @@ void main() {
     expect(find.byType(InsightsMetricTile), findsNWidgets(4));
   });
 
+  testWidgets('a failed pull to refresh keeps the numbers and says so', (
+    tester,
+  ) async {
+    final (repo, _) = await _pump(tester);
+    expect(find.byType(InsightsMetricTile), findsNWidgets(4));
+    when(() => repo.load(windowDays: 28))
+        .thenThrow(const NetworkException('offline'));
+    await tester.fling(
+      find.byKey(const ValueKey('insights-scroll')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(InsightsMetricTile), findsNWidgets(4));
+    expect(find.textContaining('No connection'), findsNothing);
+    expect(
+      find.text("You're offline. Showing saved insights."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no Updated line under the error view', (tester) async {
+    final (repo, _) = await _pump(tester);
+    when(() => repo.load(windowDays: 7))
+        .thenAnswer((_) async => emptyInsights());
+    await tester.tap(find.text('7 days'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('Updated '), findsOneWidget);
+    when(() => repo.load(windowDays: 7))
+        .thenThrow(const NetworkException('offline'));
+    await tester.fling(
+      find.byKey(const ValueKey('insights-scroll')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No connection'), findsOneWidget);
+    expect(find.textContaining('Updated '), findsNothing);
+  });
+
+  testWidgets('Retry asks the server again for a cached window', (
+    tester,
+  ) async {
+    final (repo, _) = await _pump(tester);
+    when(() => repo.load(windowDays: 7))
+        .thenAnswer((_) async => emptyInsights());
+    await tester.tap(find.text('7 days'));
+    await tester.pump();
+    await tester.pump();
+    when(() => repo.load(windowDays: 7))
+        .thenThrow(const NetworkException('offline'));
+    await tester.fling(
+      find.byKey(const ValueKey('insights-scroll')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    clearInteractions(repo);
+    when(() => repo.load(windowDays: 7))
+        .thenAnswer((_) async => insightsResponse(days: 7));
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    verify(() => repo.load(windowDays: 7)).called(1);
+    expect(find.byType(InsightsMetricTile), findsNWidgets(4));
+  });
+
   testWidgets('tapping a top post opens it', (tester) async {
     await _pump(tester);
     await tester.ensureVisible(find.text('My best post'));
