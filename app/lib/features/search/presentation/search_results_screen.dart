@@ -752,6 +752,9 @@ class _PostsBody extends StatelessWidget {
               : null,
           onRefresh: cubit.refresh,
           onLoadMore: () => unawaited(cubit.loadMore()),
+          onShowMore: state.pagingPaused
+              ? () => unawaited(cubit.showMore())
+              : null,
           onReload: cubit.load,
           onRetryNotice: cubit.retry,
         );
