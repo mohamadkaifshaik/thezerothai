@@ -2,6 +2,7 @@ package quota
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -103,7 +104,7 @@ func TestCheckAndReserve(t *testing.T) {
 				if err != nil {
 					t.Fatalf("err = %v", err)
 				}
-				if len(b.sets) != 1 || b.sets[0].(Record) != tt.wantRec {
+				if len(b.sets) != 1 || !reflect.DeepEqual(b.sets[0].(Record), tt.wantRec) {
 					t.Fatalf("sets = %+v, want one Set of %+v", b.sets, tt.wantRec)
 				}
 				return
@@ -137,7 +138,69 @@ func TestTouch(t *testing.T) {
 	rec := Record{Day: "d", Reports: 3, DMNew: 2, Seq: 7}
 	Touch(b, ref, rec)
 	want := Record{Day: "d", Reports: 3, DMNew: 2, Seq: 8}
-	if len(b.sets) != 1 || b.sets[0].(Record) != want {
+	if len(b.sets) != 1 || !reflect.DeepEqual(b.sets[0].(Record), want) {
 		t.Fatalf("sets = %+v, want one Set of %+v", b.sets, want)
+	}
+}
+
+// TestReservePost: under the limit it counts one post, appends the text key (keeping only the last RecentPostKeysKept),
+// and writes once; at the limit it writes nothing and answers QUOTA_EXCEEDED for posts. An empty key adds no key.
+func TestReservePost(t *testing.T) {
+	ref := (&firestore.Client{}).Collection("quotas").Doc("uid-1")
+
+	b := &fakeBatch{}
+	if err := ReservePost(b, ref, Record{Day: "2026-01-01", Posts: 2, Reports: 4}, 3, "k1"); err != nil {
+		t.Fatalf("ReservePost under the limit: %v", err)
+	}
+	if len(b.sets) != 1 {
+		t.Fatalf("sets = %d, want 1", len(b.sets))
+	}
+	got := b.sets[0].(Record)
+	if got.Posts != 3 || got.Reports != 4 || got.Day != "2026-01-01" || len(got.RecentPostKeys) != 1 || got.RecentPostKeys[0] != "k1" {
+		t.Errorf("written record = %+v", got)
+	}
+
+	b = &fakeBatch{}
+	err := ReservePost(b, ref, Record{Posts: 3}, 3, "k2")
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED || ae.Metadata["quota"] != string(Posts) {
+		t.Fatalf("at the limit: err = %v, want QUOTA_EXCEEDED for posts", err)
+	}
+	if len(b.sets) != 0 {
+		t.Errorf("at the limit wrote %d records, want 0", len(b.sets))
+	}
+
+	full := make([]string, RecentPostKeysKept)
+	for i := range full {
+		full[i] = string(rune('a' + i))
+	}
+	b = &fakeBatch{}
+	if err := ReservePost(b, ref, Record{RecentPostKeys: full}, 100, "new"); err != nil {
+		t.Fatal(err)
+	}
+	keys := b.sets[0].(Record).RecentPostKeys
+	if len(keys) != RecentPostKeysKept || keys[0] != "b" || keys[len(keys)-1] != "new" {
+		t.Errorf("keys after a full list = %v, want the oldest dropped and the new one last", keys)
+	}
+	if full[0] != "a" {
+		t.Error("ReservePost changed the caller's slice")
+	}
+
+	b = &fakeBatch{}
+	if err := ReservePost(b, ref, Record{}, 1, ""); err != nil {
+		t.Fatal(err)
+	}
+	if r := b.sets[0].(Record); r.Posts != 1 || len(r.RecentPostKeys) != 0 {
+		t.Errorf("empty key: record = %+v, want one post and no key", r)
+	}
+}
+
+func TestRecord_HasRecentPost(t *testing.T) {
+	r := Record{RecentPostKeys: []string{"x", "y"}}
+	if !r.HasRecentPost("y") || r.HasRecentPost("z") || r.HasRecentPost("") {
+		t.Error("HasRecentPost: want y found, z and the empty key not")
+	}
+	if (Record{RecentPostKeys: []string{""}}).HasRecentPost("") {
+		t.Error("the empty key must never match")
 	}
 }

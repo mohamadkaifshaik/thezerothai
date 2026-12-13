@@ -365,4 +365,11 @@ type QuotaConfig struct {
 	// SignInMethodRemovalsPerDay caps IdentityService.RemoveSignInMethod per IST day (quota.SignInMethodRemovals),
 	// env QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY (default 10).
 	SignInMethodRemovalsPerDay int
+
+	// PostsPerDay/NewAccountPostsPerDay are the daily CreatePost spam caps per IST day (quota.Posts), env
+	// POSTS_DAILY_CAP (300) and POSTS_DAILY_CAP_NEW_ACCOUNT (50, accounts younger than NewAccountWindow). Set
+	// well above normal use: they stop a runaway script, not a busy poster. The same cap carries the same-day
+	// repeat-text check on root posts.
+	PostsPerDay           int
+	NewAccountPostsPerDay int
 }
