@@ -49,6 +49,9 @@ func (e *gifRefusal) Error() string { return "media: gif refused: " + e.why }
 func refuseLarge(why string) error   { return &gifRefusal{reason: reasonGifLarge, why: why} }
 func refuseInvalid(why string) error { return &gifRefusal{reason: reasonInvalid, why: why} }
 
+// refuseLocation rejects a clip whose container or stream tags carry a location (metascan.go).
+func refuseLocation(why string) error { return &gifRefusal{reason: reasonLocation, why: why} }
+
 // gifFrame is one image of the file: the byte range from the end of the previous image (so it carries the graphic
 // control extension that precedes it) to the end of its data, its rectangle, delay and disposal.
 type gifFrame struct {

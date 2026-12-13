@@ -77,8 +77,8 @@ func TestDMNew_Integration_CapAndDayReset(t *testing.T) {
 }
 
 // TestRecord_Integration_DropsRemovedCounters: a document written by an older revision, still holding the removed
-// counters (posts, follows, likes...), decodes into the current Record, and the next whole-record Set leaves only the
-// kept fields.
+// counters (follows, likes...), decodes into the current Record, and the next whole-record Set leaves only the kept
+// fields. posts is kept again (the daily post spam cap), so another module's write carries it over.
 func TestRecord_Integration_DropsRemovedCounters(t *testing.T) {
 	client := quotaTestClient(t)
 	s := New(client)
@@ -95,12 +95,12 @@ func TestRecord_Integration_DropsRemovedCounters(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := snap.Data()
-	for _, gone := range []string{"posts", "follows", "likes"} {
+	for _, gone := range []string{"follows", "likes"} {
 		if _, ok := got[gone]; ok {
 			t.Errorf("field %q survived the Set: %v", gone, got)
 		}
 	}
-	if got["reports"] != int64(2) || got["dmNew"] != int64(2) {
-		t.Errorf("record = %v, want reports 2 and dmNew 2", got)
+	if got["reports"] != int64(2) || got["dmNew"] != int64(2) || got["posts"] != int64(7) {
+		t.Errorf("record = %v, want reports 2, dmNew 2 and posts 7", got)
 	}
 }

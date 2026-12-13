@@ -99,8 +99,9 @@ func (s *service) replyParent(ctx context.Context, uid, parentID string) (*Post,
 }
 
 // releaseParent decrements a deleted reply's parent counter. It runs after the reply's own delete committed
-// (exactly one caller wins the Exists precondition, so it runs once per reply) and is best effort: a failure
-// leaves the count one too high, which is cosmetic, and is logged (no ids).
+// (exactly one caller wins the Exists precondition, so it runs once per reply). With a durable repo the release was
+// staged in the delete batch and applies at most once: a failure here is logged (no ids) and the post_delete job
+// finishes it (counter_release.go). Without one (unit-test fakes) it is the plain best-effort decrement.
 func (s *service) releaseParent(ctx context.Context, p *Post) {
 	if p.ReplyToID == "" {
 		return
@@ -113,7 +114,13 @@ func (s *service) releaseParent(ctx context.Context, p *Post) {
 			author = parent.AuthorID
 		}
 	}
-	if err := s.repo.AddReplyCount(ctx, p.ReplyToID, -1, author, p.AuthorID); err != nil {
+	var err error
+	if cr, ok := s.repo.(counterReleaser); ok {
+		_, err = cr.releaseCounter(ctx, p.ID, releaseReply, p.ReplyToID, author, p.AuthorID)
+	} else {
+		err = s.repo.AddReplyCount(ctx, p.ReplyToID, -1, author, p.AuthorID)
+	}
+	if err != nil {
 		slog.WarnContext(ctx, "posts_reply_count_release_failed", "error", logger.RedactErr(err, p.AuthorID).Error())
 	}
 	s.cache.DeletePost(p.ReplyToID) // its replyCount changed; other instances converge within the cache TTL
@@ -179,6 +186,7 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 	binding := threadSortBinding(callerUID, in.PostID, in.Sort)
 	var after *Position
 	var topAfter *TopReplyPosition
+	var topSeen []string // top sort inside the frozen window: the ids handed out so far (thread_top_seen.go)
 	if in.PageToken != "" {
 		cur, err := cursor.DecodeAt(s.cursorKey, binding, in.PageToken, s.now())
 		if err != nil || cursor.IsFirstPage(cur) {
@@ -186,6 +194,14 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		}
 		switch in.Sort {
 		case postsv1.ReplySort_REPLY_SORT_TOP:
+			if strings.HasPrefix(cur.DocID, topSeenPrefix) {
+				seen, ok := decodeTopSeen(cur.DocID)
+				if !ok {
+					return nil, apierr.Validation("page_token", "page_token is invalid or expired")
+				}
+				topSeen = seen
+				break
+			}
 			likes, docID, ok := decodeTopReplyDocID(cur.DocID)
 			if !ok {
 				return nil, apierr.Validation("page_token", "page_token is invalid or expired")
@@ -232,13 +248,27 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		authorErr  error
 	)
 
+	// Top sort inside the frozen window reads the list again from its start, one page past the replies handed out.
+	frozenTop := in.Sort == postsv1.ReplySort_REPLY_SORT_TOP && topAfter == nil
+	frozenFull := false
 	if structuredSort {
 		byLikes := in.Sort == postsv1.ReplySort_REPLY_SORT_TOP
 		var wg sync.WaitGroup
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			docs, replyErr = s.repo.TopLevelReplies(ctx, root, byLikes, topAfter, limit)
+			if !frozenTop {
+				docs, replyErr = s.repo.TopLevelReplies(ctx, root, byLikes, topAfter, limit)
+				return
+			}
+			read := len(topSeen) + limit
+			all, err := s.repo.TopLevelReplies(ctx, root, true, nil, read)
+			if err != nil {
+				replyErr = err
+				return
+			}
+			frozenFull = len(all) >= read
+			docs = takeUnseen(all, topSeen, limit)
 		}()
 		if wantAuthorThread {
 			wg.Add(1)
@@ -348,7 +378,13 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		out.Replies = append(out.Replies, p)
 	}
 	dropped := tally.total()
-	if len(docs) >= limit { // a full page always gets a next token, even when everything on it was dropped
+	if frozenTop {
+		token, err := s.nextFrozenTopToken(binding, topSeen, docs, frozenFull)
+		if err != nil {
+			return nil, logger.RedactErr(fmt.Errorf("posts: thread: %w", err), callerUID)
+		}
+		out.NextPageToken = token
+	} else if len(docs) >= limit { // a full page always gets a next token, even when everything on it was dropped
 		last := docs[len(docs)-1]
 		docID := last.ID
 		if in.Sort == postsv1.ReplySort_REPLY_SORT_TOP {
@@ -362,6 +398,31 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 	tally.note(ctx)
 	logger.SetRequestField(ctx, fieldOutcome, outcomeThread)
 	return out, nil
+}
+
+// nextFrozenTopToken is the next top-sort token after a page read inside the frozen window. A page that read the whole
+// list (fewer rows than asked) is the last one. Inside the window the token carries every id handed out, including rows
+// dropped for this caller, so they are not read again as new; once the window is full it falls back to the like-count
+// keyset from the last row.
+func (s *service) nextFrozenTopToken(binding string, seen []string, docs []*Post, more bool) (string, error) {
+	if !more || len(docs) == 0 {
+		return "", nil
+	}
+	last := docs[len(docs)-1]
+	handed := make([]string, 0, len(seen)+len(docs))
+	handed = append(handed, seen...)
+	for _, p := range docs {
+		handed = append(handed, p.ID)
+	}
+	docID := encodeTopReplyDocID(last.LikeCount, last.ID)
+	if len(handed) < ThreadTopFrozenReplies {
+		packed, err := encodeTopSeen(handed)
+		if err != nil {
+			return "", err
+		}
+		docID = packed
+	}
+	return cursor.EncodeAt(s.cursorKey, binding, cursor.Cursor{CreatedAt: last.CreatedAt, DocID: docID}, s.now()), nil
 }
 
 // ListSubReplies implements Service: paginated nested replies under a single top-level external reply (top_reply_id).

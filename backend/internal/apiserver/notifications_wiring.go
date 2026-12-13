@@ -269,6 +269,8 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 		// Separate per-recipient buckets so engagement bursts cannot starve direct social or DMs.
 		DirectPushLimit:  notifications.NewPushLimiter(int(cfg.RateLimit.NotificationDirectPushesPerRecipientPerHour)),
 		MessagePushLimit: notifications.NewPushLimiter(cfg.Messaging.PushesPerRecipientPerHour),
+		// Rows, not just pushes: one actor can raise at most this many mention rows in one recipient's inbox a day.
+		MentionRowLimit: notifications.NewMentionRowLimiter(notifications.MentionRowsPerActorPerRecipientPerDay),
 	})
 	switch cfg.NotificationsDelivery {
 	case "inline":

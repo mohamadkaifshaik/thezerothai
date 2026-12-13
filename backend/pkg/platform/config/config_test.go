@@ -18,6 +18,7 @@ func clearEnv(t *testing.T) {
 		"RATE_LIMIT_CHECK_HANDLE_PER_MIN", "RATE_LIMIT_LIKES_PER_MIN", "RATE_LIMIT_PER_IP_PER_MIN", "RATE_LIMIT_PRE_AUTH_IP_PER_MIN",
 		"QUOTA_POSTS_PER_DAY", "QUOTA_FOLLOWS_PER_DAY", "QUOTA_MEDIA_PER_DAY", "QUOTA_EXPORTS_PER_DAY",
 		"QUOTA_NEW_ACCOUNT_POSTS_PER_DAY", "QUOTA_NEW_ACCOUNT_FOLLOWS_PER_DAY", "QUOTA_NEW_ACCOUNT_MEDIA_PER_DAY",
+		"POSTS_DAILY_CAP", "POSTS_DAILY_CAP_NEW_ACCOUNT",
 		"INTERNAL_OIDC_AUDIENCE", "INTERNAL_OIDC_ALLOWED_EMAILS", "CORS_ALLOWED_ORIGINS", "TRUSTED_PROXY_HOPS", "RATE_LIMIT_SHARED_DAILY_CAPS",
 		"FEATURE_GRAPH", "FEATURE_GRAPH_ALLOWLIST", "FEATURE_GRAPH_PERCENT",
 		"FEATURE_POSTS", "FEATURE_POSTS_ALLOWLIST", "FEATURE_POSTS_PERCENT",
@@ -844,7 +845,8 @@ func TestLoad_ProfileUpdatesPerDay(t *testing.T) {
 }
 
 // TestLoad_RemovedQuotaKeysIgnored: the in-memory daily call caps on lists and search (replaced by new keys), handle checks, account operations, devices,
-// notification seen, suggestions, search, trends, poll votes and list and community mutations, and the daily quotas on posts, follows, uploads, exports, snapshot edits, blocks, likes,
+// notification seen, suggestions, search, trends, poll votes and list and community mutations, and the old daily quotas on posts (now
+// POSTS_DAILY_CAP, new key names so a stale old value is never picked up again), follows, uploads, exports, snapshot edits, blocks, likes,
 // schedules, bookmarks, privacy toggles, list creates and adds, community joins and community posts were removed, and so were the Vision monthly
 // cap and exhausted policy (every image is always screened; no value may switch screening off or change what is published). Their
 // env vars may still be set on a running service until the Terraform change lands, so a value that used to fail startup
@@ -1052,5 +1054,45 @@ func TestLoad_PostViews(t *testing.T) {
 	}
 	if cfg.PostViewsPublicThreshold != 25 || cfg.FeaturePostViews.Mode != flags.On {
 		t.Errorf("override: threshold %d mode %q, want 25 and on", cfg.PostViewsPublicThreshold, cfg.FeaturePostViews.Mode)
+	}
+}
+
+// TestLoad_PostsDailyCap: the CreatePost daily cap defaults to 300 and 50 for new accounts, reads its own keys (not the
+// removed QUOTA_*POSTS* ones), and refuses a new-account tier above the normal one or a value of 0 or below.
+func TestLoad_PostsDailyCap(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Quota.PostsPerDay != 300 || cfg.Quota.NewAccountPostsPerDay != 50 {
+		t.Errorf("defaults = %d / %d, want 300 / 50", cfg.Quota.PostsPerDay, cfg.Quota.NewAccountPostsPerDay)
+	}
+
+	clearEnv(t)
+	t.Setenv("QUOTA_POSTS_PER_DAY", "100")
+	t.Setenv("QUOTA_NEW_ACCOUNT_POSTS_PER_DAY", "20")
+	t.Setenv("POSTS_DAILY_CAP", "500")
+	t.Setenv("POSTS_DAILY_CAP_NEW_ACCOUNT", "60")
+	if cfg, err = Load(); err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Quota.PostsPerDay != 500 || cfg.Quota.NewAccountPostsPerDay != 60 {
+		t.Errorf("set = %d / %d, want 500 / 60 (old keys ignored)", cfg.Quota.PostsPerDay, cfg.Quota.NewAccountPostsPerDay)
+	}
+
+	for _, bad := range []map[string]string{
+		{"POSTS_DAILY_CAP": "40"}, // under the new-account default of 50
+		{"POSTS_DAILY_CAP": "0"},
+		{"POSTS_DAILY_CAP_NEW_ACCOUNT": "-1"},
+		{"POSTS_DAILY_CAP": "many"},
+	} {
+		clearEnv(t)
+		for k, v := range bad {
+			t.Setenv(k, v)
+		}
+		if _, err := Load(); err == nil {
+			t.Errorf("Load() with %v: want an error", bad)
+		}
 	}
 }

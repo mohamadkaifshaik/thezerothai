@@ -350,6 +350,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Directory: identitySvc.(identity.Directory),
 		Graph:     graphSvc,
 		CursorKey: cfg.CursorHMACKey,
+		// Daily post spam caps (quota.Posts) and the same-day repeat-text check; per-minute limits stay in ratelimit_config.go.
+		PostsPerDay: int64(cfg.Quota.PostsPerDay), NewAccountPostsPerDay: int64(cfg.Quota.NewAccountPostsPerDay),
+		NewAccountWindow: cfg.Quota.NewAccountWindow,
 		// Poll creation limits (config.Composer). The zero value would reject every poll.
 		Poll: posts.PollLimits{
 			MaxChoices: cfg.Composer.PollMaxChoices, ChoiceMaxCodepoints: cfg.Composer.PollChoiceMaxCodepoints,
@@ -572,6 +575,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		pins:  identity.NewPinJobs(identityRepo, postGone{postsRepo}, identitySvc.(identity.Directory).Forget),
 		// The article rooted at a post deleted through posts.Delete goes with it (no orphan library entry).
 		articles: articles.NewPostDeleteJobs(fsClient, postGone{postsRepo}),
+		// A reply's or quote's count release that DeletePost could not apply inline is finished here.
+		counters: posts.NewCounterReleaseJobs(postsRepo),
 	}
 	if err := lifecycle.RegisterJobHandler(media.JobKindPostDelete, postDeleteJob); err != nil {
 		return nil, nil, fmt.Errorf("post_delete job handler: %w", err)
