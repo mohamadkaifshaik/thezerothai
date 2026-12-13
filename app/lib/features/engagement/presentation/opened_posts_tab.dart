@@ -117,7 +117,7 @@ class _OpenedPostsView extends StatelessWidget {
               ? const SavedPhoneHint('Posts you opened on this device.')
               : hasRows
               ? Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(
                     onPressed: () async {
                       if (await confirmClearPostHistory(context) &&

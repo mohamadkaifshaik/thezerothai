@@ -2,6 +2,8 @@ package posts
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -198,10 +200,13 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 		hashtags = []string{}
 	}
 	snapshot, snapshotVersion := authorSnapshotOf(uid, author)
-	reqHash := requestHashWithPoll(parsed.Text, in.ReplyToPostID, in.QuoteOfPostID, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI, pollDraft)
-	if in.CommunityID != "" { // appended only when set: a request without one hashes byte-for-byte as before
-		reqHash = idempotency.HashRequest(requestHashBase(parsed.Text, in.ReplyToPostID, in.QuoteOfPostID, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI) + pollHashSuffix(pollDraft) + "|community=" + in.CommunityID)
+	// Same string requestHashWithPoll digests; the community is appended only when set, so a request without one
+	// hashes byte-for-byte as before.
+	hashBase := requestHashBase(parsed.Text, in.ReplyToPostID, in.QuoteOfPostID, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI) + pollHashSuffix(pollDraft)
+	if in.CommunityID != "" {
+		hashBase += "|community=" + in.CommunityID
 	}
+	reqHash := idempotency.HashRequest(hashBase)
 	reqHash = articleRequestHash(reqHash, in.Article)
 	reqHash = beaconRequestHash(reqHash, in.BeaconID)
 	params := CreateParams{
@@ -210,6 +215,7 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 		AuthorID:           uid,
 		IdemKey:            idempotency.Key(uid, createRPC, in.IdempotencyKey),
 		RequestHash:        reqHash,
+		QuotaLimit:         s.dailyPostLimit(author),
 		Poll:               pollDraft,
 		MediaIDs:           in.MediaIDs,
 		MediaAlts:          in.MediaAltTexts,
@@ -239,6 +245,9 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	if label != nil {
 		s.applyCommunity(&params, label, author)
 	}
+	if params.QuotaLimit > 0 && in.ReplyToPostID == "" && in.QuoteOfPostID == "" && in.Article == nil && params.ArticlePublication == nil {
+		params.PostTextKey = postTextKey(parsed.Text)
+	}
 	res, err := s.repo.Create(ctx, params)
 	noteTxnAttempts(ctx, res.Attempts)
 	if err != nil {
@@ -254,6 +263,14 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 		}
 		if errors.Is(err, ErrGifNotAlone) {
 			return nil, apierr.Validation("media_ids", "a GIF must be the only image in a post")
+		}
+		if errors.Is(err, ErrDuplicatePost) {
+			logger.SetRequestField(ctx, fieldPostLimit, postLimitDuplicate)
+			return nil, apierr.Validation("text", "you already posted this today").WithMeta("rule", "duplicate")
+		}
+		var limited *apierr.Error
+		if errors.As(err, &limited) && limited.Reason == commonv1.ErrorReason_ERROR_REASON_QUOTA_EXCEEDED {
+			logger.SetRequestField(ctx, fieldPostLimit, postLimitDaily)
 		}
 		if errors.Is(err, ErrParentGone) {
 			logger.SetRequestField(ctx, fieldOutcome, outcomeNotFound)
@@ -337,7 +354,36 @@ func (s *service) resolveMentions(ctx context.Context, uid string, candidates []
 	return out, nil
 }
 
-// requestHash is the canonical hash of the request body for IDEMPOTENCY_KEY_REUSED: the normalised text, the
+// dailyPostLimit is the caller's daily CreatePost cap: PostsPerDay, or NewAccountPostsPerDay while the account is younger
+// than NewAccountWindow. 0 (not configured) turns the cap and the repeat-text check off.
+func (s *service) dailyPostLimit(author identity.Profile) int64 {
+	if s.postsPerDay <= 0 {
+		return 0
+	}
+	if !author.CreatedAt.IsZero() && s.now().Sub(author.CreatedAt) < s.newAccountWindow && s.newAccountPostsPerDay > 0 {
+		return s.newAccountPostsPerDay
+	}
+	return s.postsPerDay
+}
+
+// postTextMinRunes is the shortest root-post text the repeat check looks at: "gm" or "Good morning!" twice a day is
+// fine, the same paragraph twice is the spam pattern.
+const postTextMinRunes = 20
+
+// postTextKey is the repeat-text key of a root post's normalised text: 16 hex characters of a SHA-256 over the text
+// folded to lower case with runs of whitespace collapsed, or "" for a text under postTextMinRunes. The quota record
+// keeps only this key, never the text.
+func postTextKey(text string) string {
+	folded := strings.ToLower(strings.Join(strings.Fields(text), " "))
+	if utf8.RuneCountInString(folded) < postTextMinRunes {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(folded))
+	return hex.EncodeToString(sum[:8])
+}
+
+// requestHash is the canonical hash of the request body (CreatePost itself builds it through requestHashBase so it
+// can append the poll and community; tests use this form) for IDEMPOTENCY_KEY_REUSED: the normalised text, the
 // reply target, media ids and alt texts in request order and the quote target, in a fixed order (D18). A
 // text-only root post hashes exactly as it did before then. The disclosure labels are appended
 // (`|pp=1`, `|ai=1`) ONLY when true, so a request without them hashes byte-for-byte as before the deploy and a
