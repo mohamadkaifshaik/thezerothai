@@ -57,14 +57,11 @@ extension _ArticlesEditor on _ArticlesScreenState {
         Expanded(
           child: CallbackShortcuts(
             bindings: _editorShortcuts(),
-            child: SingleChildScrollView(
-            child: AppMainColumn(
-              showVerticalBorders: !phone,
-              child: Padding(
-                padding: const EdgeInsets.all(AppArticlesLayout.gutter),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+            child: _editorList(
+              phone: phone,
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                       if (cover != null)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -142,7 +139,14 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           ),
                         ),
                       const SizedBox(height: AppSpacing.md),
-                      TextField(
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _title,
+                        builder: (context, value, field) =>
+                            ArticleTextDirectionality(
+                              text: value.text,
+                              child: field!,
+                            ),
+                        child: TextField(
                         key: const Key('article-title'),
                         controller: _title,
                         maxLength: articleMaxTitleCodePoints,
@@ -178,24 +182,12 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           focusedBorder: InputBorder.none,
                         ),
                       ),
-                      ..._blockEditorsWithUploads(),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: AppPillButton(
-                          label: 'Add paragraph',
-                          icon: Icons.add,
-                          compact: true,
-                          variant: AppButtonVariant.outline,
-                          onPressed: () => _append(ArticleBlockKind.paragraph),
-                        ),
                       ),
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
           ),
-          ),
+        ),
         if (phone) _toolbar(phone: true),
       ],
     );

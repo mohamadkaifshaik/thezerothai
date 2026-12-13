@@ -87,8 +87,11 @@ class _Repository implements ArticlesRepository {
   }) async => record;
 }
 
+// The editor builds its blocks lazily: one past the screen's edge is built
+// (and counts) but is offstage.
 Finder _bodyField() => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.controller is ArticleTextController,
+  skipOffstage: false,
 );
 
 ArticleTextController _body(WidgetTester tester, [int index = 0]) =>

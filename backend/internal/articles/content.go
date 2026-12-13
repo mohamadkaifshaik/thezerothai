@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -62,8 +63,7 @@ type contentInfo struct {
 const wordsPerMinute = 230
 
 // readMinutes is the estimated reading time of words words: whole minutes at wordsPerMinute, rounded up, at least 1
-// (an image-only or empty article still reads as "1 min"). Words are whitespace-separated, so text without spaces
-// between words (CJK) undercounts.
+// (an image-only or empty article still reads as "1 min"). Words are counted by countWords.
 func readMinutes(words int) int32 {
 	if words <= 0 {
 		return 1
@@ -159,7 +159,36 @@ func inspectContent(title, body string, publishing bool) (contentInfo, error) {
 	if len(excerpt) > maxPreviewExcerptRunes {
 		excerpt = excerpt[:maxPreviewExcerptRunes]
 	}
-	return contentInfo{Excerpt: string(excerpt), ImageIDs: imageIDs, Words: len(words)}, nil
+	return contentInfo{Excerpt: string(excerpt), ImageIDs: imageIDs, Words: countWords(words)}, nil
+}
+
+// countWords counts the words of the whitespace-separated fields for the reading time. Scripts written without spaces
+// between words (Chinese, Japanese, Thai, Lao, Khmer, Myanmar) count one word per two of their characters, rounded up,
+// so a long CJK article no longer reads as "1 min"; any other letters or digits in a field add one word, and a field of
+// neither is one word, as before. The app counts the same way (articleWordCount).
+func countWords(fields []string) int {
+	n := 0
+	for _, field := range fields {
+		dense, other := 0, false
+		for _, r := range field {
+			switch {
+			case unspaced(r):
+				dense++
+			case unicode.IsLetter(r) || unicode.IsDigit(r):
+				other = true
+			}
+		}
+		n += (dense + 1) / 2
+		if dense == 0 || other {
+			n++
+		}
+	}
+	return n
+}
+
+// unspaced reports whether r belongs to a script written without spaces between words.
+func unspaced(r rune) bool {
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
 }
 
 // imageIDsOf is the lenient reading of a stored body's image block ids, in body order (a row written under older rules

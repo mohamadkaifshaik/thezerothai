@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/article.dart';
@@ -12,6 +14,11 @@ class ArticleTextController extends TextEditingController {
   }
   List<ArticleTextRun> _runs;
   List<ArticleTextRun> get runs => List.unmodifiable(_runs);
+
+  /// Goes up with every change to the runs (text or formatting), never with
+  /// a caret move: a cheap way to tell an edit happened.
+  int get version => _version;
+  int _version = 0;
   String get _runText => _runs.map((r) => r.text).join();
   void _edited() {
     final before = _runText;
@@ -31,6 +38,7 @@ class ArticleTextController extends TextEditingController {
       newEnd--;
     }
     final inherited = _at(start > 0 ? start - 1 : start);
+    _version++;
     _runs = [
       ..._slice(0, start),
       if (newEnd > start)
@@ -105,6 +113,7 @@ class ArticleTextController extends TextEditingController {
 
   /// Replaces the text with [runs], the caret at [caret] (default: the end).
   void replaceRuns(List<ArticleTextRun> runs, {int? caret}) {
+    _version++;
     _runs = List.of(runs);
     final text = _runText;
     value = TextEditingValue(
@@ -124,6 +133,7 @@ class ArticleTextController extends TextEditingController {
     final middle = _slice(start, end);
     final remove =
         mark != null && middle.every((run) => run.marks.contains(mark));
+    _version++;
     _runs = [
       ..._slice(0, start),
       ...middle.map(
@@ -143,17 +153,53 @@ class ArticleTextController extends TextEditingController {
     return true;
   }
 
+  /// The runs with their marks; while an input method composes (CJK,
+  /// Korean), the composing range is underlined as in any text field.
   @override
   TextSpan buildTextSpan({
     required BuildContext context,
     TextStyle? style,
     required bool withComposing,
-  }) => TextSpan(
-    style: style,
-    children: _runs
-        .map((run) => TextSpan(text: run.text, style: articleRunStyle(run)))
-        .toList(),
-  );
+  }) {
+    final composing = value.composing;
+    final underline =
+        withComposing &&
+        value.isComposingRangeValid &&
+        !composing.isCollapsed &&
+        _runText == text;
+    final children = <TextSpan>[];
+    var cursor = 0;
+    for (final run in _runs) {
+      final start = cursor;
+      final end = cursor + run.text.length;
+      cursor = end;
+      final runStyle = articleRunStyle(run);
+      if (!underline || end <= composing.start || start >= composing.end) {
+        children.add(TextSpan(text: run.text, style: runStyle));
+        continue;
+      }
+      final a = math.max(start, composing.start) - start;
+      final b = math.min(end, composing.end) - start;
+      if (a > 0) {
+        children.add(TextSpan(text: run.text.substring(0, a), style: runStyle));
+      }
+      children.add(
+        TextSpan(
+          text: run.text.substring(a, b),
+          style: runStyle.copyWith(
+            decoration: TextDecoration.combine([
+              ?runStyle.decoration,
+              TextDecoration.underline,
+            ]),
+          ),
+        ),
+      );
+      if (b < run.text.length) {
+        children.add(TextSpan(text: run.text.substring(b), style: runStyle));
+      }
+    }
+    return TextSpan(style: style, children: children);
+  }
 }
 
 TextStyle articleRunStyle(ArticleTextRun run) => TextStyle(
