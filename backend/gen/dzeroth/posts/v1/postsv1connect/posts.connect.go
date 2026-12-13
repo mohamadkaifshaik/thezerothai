@@ -71,7 +71,7 @@ const (
 
 // PostServiceClient is a client for the dzeroth.posts.v1.PostService service.
 type PostServiceClient interface {
-	// Create a post, reply or quote. Text <= 280 code points after NFC; <= 4 READY media owned by the caller;
+	// Create a post, reply or quote. Text <= 280 code points after NFC; <= 20 READY media owned by the caller;
 	// <= 10 mentions (resolved via handles/*, cached), <= 10 hashtags (extracted server-side).
 	// Requires a verified email or a Google/Apple provider. No daily post quota: only the per-minute
 	// CreatePost bucket (10/min/uid per instance) limits how often a user posts.
@@ -469,7 +469,7 @@ func (c *postServiceClient) GetPostCounters(ctx context.Context, req *connect.Re
 
 // PostServiceHandler is an implementation of the dzeroth.posts.v1.PostService service.
 type PostServiceHandler interface {
-	// Create a post, reply or quote. Text <= 280 code points after NFC; <= 4 READY media owned by the caller;
+	// Create a post, reply or quote. Text <= 280 code points after NFC; <= 20 READY media owned by the caller;
 	// <= 10 mentions (resolved via handles/*, cached), <= 10 hashtags (extracted server-side).
 	// Requires a verified email or a Google/Apple provider. No daily post quota: only the per-minute
 	// CreatePost bucket (10/min/uid per instance) limits how often a user posts.

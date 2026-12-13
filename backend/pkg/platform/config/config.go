@@ -1017,7 +1017,21 @@ func Load() (Config, error) {
 	if q.SignInMethodRemovalsPerDay, err = getInt("QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY", 10); err != nil {
 		return Config{}, err
 	}
+	// 300 posts per IST day, 50 for accounts younger than the new-account window (quota.Posts). New key names: the old
+	// QUOTA_POSTS_PER_DAY and QUOTA_NEW_ACCOUNT_POSTS_PER_DAY (removed in PR 693) may still be set on a running service
+	// with their old, much lower values, and stay ignored.
+	if q.PostsPerDay, err = getInt("POSTS_DAILY_CAP", 300); err != nil {
+		return Config{}, err
+	}
+	if q.NewAccountPostsPerDay, err = getInt("POSTS_DAILY_CAP_NEW_ACCOUNT", 50); err != nil {
+		return Config{}, err
+	}
+	if q.NewAccountPostsPerDay > q.PostsPerDay {
+		return Config{}, fmt.Errorf("config: POSTS_DAILY_CAP_NEW_ACCOUNT (%d) must not exceed POSTS_DAILY_CAP (%d)", q.NewAccountPostsPerDay, q.PostsPerDay)
+	}
 	for name, v := range map[string]int{
+		"POSTS_DAILY_CAP":                                q.PostsPerDay,
+		"POSTS_DAILY_CAP_NEW_ACCOUNT":                    q.NewAccountPostsPerDay,
 		"QUOTA_DM_NEW_CONVERSATIONS_PER_DAY":             q.DMNewConversationsPerDay,
 		"QUOTA_NEW_ACCOUNT_DM_NEW_CONVERSATIONS_PER_DAY": q.NewAccountDMNewConversationsPerDay,
 		"QUOTA_SIGN_IN_METHOD_REMOVALS_PER_DAY":          q.SignInMethodRemovalsPerDay,

@@ -38,7 +38,13 @@ const (
 	DMNew Kind = "dmNew"
 	// SignInMethodRemovals counts IdentityService.RemoveSignInMethod calls per IST day.
 	SignInMethodRemovals Kind = "signInMethodRemovals"
+	// Posts counts CreatePost writes per IST day, a spam cap well above normal use. A replay is not charged, and a
+	// scheduled post publishing is not either (the scheduled window cap bounds it).
+	Posts Kind = "posts"
 )
+
+// RecentPostKeysKept is how many of today's root-post text keys Record keeps for the repeat-text check.
+const RecentPostKeysKept = 20
 
 // ist is the fixed IST (+05:30) offset the day boundary rolls over at.
 var ist = time.FixedZone("IST", 5*3600+30*60)
@@ -60,7 +66,7 @@ func UntilNextDay(t time.Time) time.Duration {
 }
 
 // Record is the quotas/{uid} document shape. Every write Sets the whole record, so counters that older revisions kept
-// on the doc (posts, follows, likes...) are dropped on the user's next write here.
+// on the doc (follows, likes...) are dropped on the user's next write here.
 type Record struct {
 	Day string `firestore:"day"`
 	// Reports counts ReportContent writes. Absent in older docs, so it decodes as 0.
@@ -69,6 +75,11 @@ type Record struct {
 	DMNew int64 `firestore:"dmNew"`
 	// SignInMethodRemovals counts RemoveSignInMethod calls. Absent in older docs, so it decodes as 0.
 	SignInMethodRemovals int64 `firestore:"signInMethodRemovals"`
+	// Posts counts CreatePost writes. Absent in docs written while posts had no daily cap, so it decodes as 0.
+	Posts int64 `firestore:"posts"`
+	// RecentPostKeys are short hashes of today's root-post texts (at most RecentPostKeysKept, oldest first), never the
+	// text itself. CreatePost refuses a root post whose key is already here.
+	RecentPostKeys []string `firestore:"recentPostKeys"`
 	// Seq is bumped by every Touch so the write always changes the doc. A Set that leaves the doc unchanged keeps its old
 	// update_time, and under optimistic concurrency a racing transaction that read it would then still commit.
 	Seq int64 `firestore:"seq"`
@@ -82,6 +93,8 @@ func (r Record) valueFor(k Kind) int64 {
 		return r.DMNew
 	case SignInMethodRemovals:
 		return r.SignInMethodRemovals
+	case Posts:
+		return r.Posts
 	default:
 		return 0
 	}
@@ -95,6 +108,8 @@ func (r *Record) increment(k Kind, n int64) {
 		r.DMNew += n
 	case SignInMethodRemovals:
 		r.SignInMethodRemovals += n
+	case Posts:
+		r.Posts += n
 	}
 }
 
@@ -140,6 +155,37 @@ func CheckAndReserve(b store.Batch, ref *firestore.DocumentRef, rec Record, kind
 		return ExceededError(kind, time.Now())
 	}
 	rec.increment(kind, 1)
+	b.Set(ref, rec)
+	return nil
+}
+
+// HasRecentPost reports whether key is one of today's root-post text keys. An empty key never matches.
+func (r Record) HasRecentPost(key string) bool {
+	if key == "" {
+		return false
+	}
+	for _, k := range r.RecentPostKeys {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
+// ReservePost is CheckAndReserve for Posts that also remembers key (a root post's text key; "" remembers nothing),
+// keeping the newest RecentPostKeysKept. The caller checks HasRecentPost first.
+func ReservePost(b store.Batch, ref *firestore.DocumentRef, rec Record, limit int64, key string) error {
+	if rec.Posts+1 > limit {
+		return ExceededError(Posts, time.Now())
+	}
+	rec.Posts++
+	if key != "" {
+		keys := append(append([]string(nil), rec.RecentPostKeys...), key)
+		if len(keys) > RecentPostKeysKept {
+			keys = keys[len(keys)-RecentPostKeysKept:]
+		}
+		rec.RecentPostKeys = keys
+	}
 	b.Set(ref, rec)
 	return nil
 }

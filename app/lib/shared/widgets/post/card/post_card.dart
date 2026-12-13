@@ -1209,7 +1209,7 @@ class PostCard extends StatelessWidget {
     // top has no such box, so it keeps the full 12dp above it.
     final dense = !asFocal;
     final padded = Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         bleedMedia ? 0 : gutter,
         threadReferenceStyle
             ? AppThread.rowTop
@@ -1218,7 +1218,7 @@ class PostCard extends StatelessWidget {
             : nestedReply && replyReferenceStyle
             ? 6
             : replyReferenceStyle || homeReferenceStyle
-            ? 12
+            ? AppSpacing.smd
             : dense && contextLabel == null
             ? kPostListTop
             // A tappable label's 24 dp target carries a little whitespace.
@@ -1227,11 +1227,11 @@ class PostCard extends StatelessWidget {
             : AppSpacing.smd,
         bleedMedia ? 0 : gutter,
         threadReferenceStyle
-            ? 4
+            ? AppSpacing.xs
             : postDetailReferenceStyle
             ? 0
             : replyReferenceStyle
-            ? (previewOnly ? 12 : 4)
+            ? (previewOnly ? AppSpacing.smd : AppSpacing.xs)
             : previewOnly
             ? 14
             : homeReferenceStyle
