@@ -24,7 +24,7 @@ func DeviceApprovalMessage(approverDeviceID, approvedDeviceID string, approvedKe
 	out = append(out, ApprovalLabel...)
 	out = append(out, 0)
 	for _, id := range []string{approverDeviceID, approvedDeviceID} {
-		out = append(out, byte(len(id)))
+		out = append(out, byte(min(len(id), 255))) // #nosec G115 -- ValidDeviceID caps ids at 64 bytes
 		out = append(out, id...)
 	}
 	return append(out, approvedKey...)
