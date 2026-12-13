@@ -275,8 +275,9 @@ func TestCreate_Integration_Replays(t *testing.T) {
 	}
 }
 
-// TestCreate_Integration_NoDailyQuota: a legacy quotas/{uid} showing the old daily limit used up (100, or 20 for a new
-// account) no longer blocks CreatePost, and the doc is left untouched.
+// TestCreate_Integration_NoDailyQuota: with the daily post cap off (no quotas store, no limit: how these instances are
+// wired) a quotas/{uid} showing a limit used up does not block CreatePost, and the doc is left untouched. The cap itself
+// is covered in daily_post_cap_integration_test.go.
 func TestCreate_Integration_NoDailyQuota(t *testing.T) {
 	client := newTestClient(t)
 	in := newCreateInstance(t, client)
@@ -295,11 +296,11 @@ func TestCreate_Integration_NoDailyQuota(t *testing.T) {
 	}
 }
 
-// assertNoQuotaDoc fails when quotas/{uid} exists: CreatePost no longer counts a daily quota.
+// assertNoQuotaDoc fails when quotas/{uid} exists: with the daily post cap off, CreatePost writes no quota doc.
 func assertNoQuotaDoc(t *testing.T, client *firestore.Client, uid string) {
 	t.Helper()
 	if _, err := client.Doc("quotas/" + uid).Get(context.Background()); err == nil {
-		t.Errorf("quotas/%s was written; posts no longer count a daily quota", uid)
+		t.Errorf("quotas/%s was written with the daily post cap off", uid)
 	}
 }
 
