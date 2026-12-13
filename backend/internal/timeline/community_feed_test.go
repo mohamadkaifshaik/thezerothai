@@ -301,7 +301,7 @@ func TestCommunity_RefillWithFullPageReplacesEntry(t *testing.T) {
 	c := newCommRig(t)
 	c.seed(30, 400)
 	c.must("", "", 20)
-	c.clock.Advance(5 * time.Minute) // entry past the TTL but inside the LRU max age
+	c.clock.Advance(4 * time.Minute) // entry past the TTL but inside the max age (5 min after the full read it is filled again)
 	var fresh []*posts.Post          // newest first
 	for i := 0; i < 25; i++ {
 		fresh = append(fresh, c.cp.add(testCID, "a2", c.ms(-time.Duration(i)*time.Second)))
