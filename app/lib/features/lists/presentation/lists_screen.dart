@@ -14,7 +14,7 @@ import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import '../../../shared/widgets/user/user_list_skeleton.dart';
+import 'widgets/list_row_skeleton.dart';
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' as pb;
 import '../../communities/data/communities_repository.dart';
 import '../../communities/domain/communities_feature_flag.dart';
@@ -182,7 +182,7 @@ class _ListsScreenState extends State<ListsScreen> {
         : null;
     switch (state.status) {
       case ListsStatus.loading:
-        return const UserListSkeleton(semanticsLabel: 'Loading Lists');
+        return const ListRowSkeleton();
       case ListsStatus.error:
         final error = state.error;
         if (error is FeatureDisabledException) {

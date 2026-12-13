@@ -9,7 +9,7 @@ import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/post/gates/protected_posts_view.dart';
-import '../../../shared/widgets/user/user_list_skeleton.dart';
+import 'widgets/list_row_skeleton.dart';
 import '../data/lists_repository.dart';
 import 'bloc/lists_cubit.dart';
 import 'bloc/lists_state.dart';
@@ -91,7 +91,7 @@ class _UserListsScreenState extends State<UserListsScreen> {
   Widget _body(BuildContext context, ListsState state) {
     switch (state.status) {
       case ListsStatus.loading:
-        return const UserListSkeleton(semanticsLabel: 'Loading Lists');
+        return const ListRowSkeleton();
       case ListsStatus.error:
         final error = state.error;
         if (error is FeatureDisabledException) {
