@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../domain/people_source.dart';
 
 /// Opens a people picker; answers the picked user ids (null when cancelled).
@@ -160,20 +161,11 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
                                 ? _picked[id] = p
                                 : _picked.remove(id),
                           ),
-                    secondary: CircleAvatar(
-                      backgroundImage: p.user.avatarUrl.isEmpty
-                          ? null
-                          : NetworkImage(p.user.avatarUrl),
-                      child: p.user.avatarUrl.isEmpty
-                          ? Text(
-                              (p.user.displayName.isEmpty
-                                          ? p.user.handle
-                                          : p.user.displayName)
-                                      .characters
-                                      .firstOrNull ??
-                                  '?',
-                            )
-                          : null,
+                    secondary: AppAvatar(
+                      url: p.user.avatarUrl,
+                      name: p.user.displayName.isEmpty
+                          ? p.user.handle
+                          : p.user.displayName,
                     ),
                     title: Text(
                       p.user.displayName.isEmpty

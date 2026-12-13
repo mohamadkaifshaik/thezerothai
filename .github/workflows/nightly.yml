@@ -9,6 +9,8 @@ name: Nightly
 # post-video-android       integration_test/post_video_test.dart on an Android emulator (media audit 4C.4): native WebM
 #                          to MP4 conversion, then inline playback, unmute and pause offscreen, once at full speed and
 #                          once with the clip served at 256 kbit/s (VIDEO_THROTTLE_KBPS) like a weak mobile link.
+# media-coverage           report-only line coverage of the app's media code from its own tests (media audit 4C.3),
+#                          in the run's summary. It fails only when the tests fail, never on a percentage.
 
 on:
   schedule:
@@ -162,3 +164,35 @@ jobs:
           script: |
             flutter test integration_test/post_video_test.dart -d emulator-5554
             flutter test integration_test/post_video_test.dart -d emulator-5554 --dart-define=VIDEO_THROTTLE_KBPS=256
+
+  media-coverage:
+    name: Media coverage report (Flutter, report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: flutter test --coverage (media tests)
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test --coverage test/features/media test/shared/widgets/post/media test/shared/media \
+            test/features/posts/presentation/media_viewer
+
+      - name: Coverage summary
+        working-directory: app
+        run: |
+          {
+            echo "### Media coverage (from the media tests alone)"
+            echo
+            bash ../scripts/ci/lcov-summary.sh coverage/lcov.info lib/features/media/ lib/shared/widgets/post/media/ \
+              lib/shared/media/ lib/features/posts/presentation/media_viewer/
+          } >>"$GITHUB_STEP_SUMMARY"
