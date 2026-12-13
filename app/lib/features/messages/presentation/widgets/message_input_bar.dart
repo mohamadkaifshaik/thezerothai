@@ -52,6 +52,7 @@ class MessageInputBar extends StatefulWidget {
     this.sendTooltip,
     this.sendIcon,
     this.header = const [],
+    this.focusNode,
   });
 
   /// Key of the text field.
@@ -81,16 +82,22 @@ class MessageInputBar extends StatefulWidget {
   final IconData? sendIcon;
   final List<Widget> header;
 
+  /// The field's focus, when the caller moves it (a reply focuses the
+  /// field); else the bar's own.
+  final FocusNode? focusNode;
+
   @override
   State<MessageInputBar> createState() => _MessageInputBarState();
 }
 
 class _MessageInputBarState extends State<MessageInputBar> {
-  final _focus = FocusNode(debugLabel: 'message composer');
+  final _ownFocus = FocusNode(debugLabel: 'message composer');
+
+  FocusNode get _focus => widget.focusNode ?? _ownFocus;
 
   @override
   void dispose() {
-    _focus.dispose();
+    _ownFocus.dispose();
     super.dispose();
   }
 

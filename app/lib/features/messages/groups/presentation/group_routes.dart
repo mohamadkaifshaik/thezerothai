@@ -116,12 +116,12 @@ class _GroupPage extends StatelessWidget {
     return BlocProvider(
       create: (context) =>
           GroupThreadCubit(context.read<GroupChats>(), groupId)..load(),
-      // A push or sync nudge for this group reloads it (the pipeline has
-      // already pulled; see GroupChats.onPush).
+      // A push or sync nudge for this group applies what changed (coalesced;
+      // the sync is shared with GroupChats.onPush's).
       child: BlocListener<PushCubit, PushState>(
         listenWhen: (a, b) =>
             b.groupPushes > a.groupPushes && b.lastGroupId == groupId,
-        listener: (context, _) => context.read<GroupThreadCubit>().load(),
+        listener: (context, _) => context.read<GroupThreadCubit>().onPush(),
         child: info
             ? GroupInfoScreen(
                 ownUserId: ownUserId,
