@@ -7,6 +7,9 @@ import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_sender_colors.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_reactions.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
+    show ReactionSummary;
 import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart'
     show GroupMessageLocalState;
@@ -569,6 +572,43 @@ void main() {
       await tester.pump(kGroupRefreshCoalesce);
       await tester.pumpAndSettle();
       expect(chats.calls, containsAllInOrder(['refresh', 'open $kGroupId']));
+    });
+
+    testWidgets('encrypted: reaction pills toggle; the sheet offers emoji', (
+      tester,
+    ) async {
+      final g = aGroup(encrypted: true);
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: g,
+          items: [
+            textItem('m1', 'dinner?').withReactions(const [
+              ReactionSummary(emoji: '👍', count: 2, mine: true),
+            ]),
+          ],
+        ),
+      );
+      expect(find.byKey(ReactionChips.chipsKey), findsOneWidget);
+      await tester.tap(find.text('👍'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('react m1 -'));
+      await tester.longPress(find.text('dinner?'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ReactionQuickBar.barKey), findsOneWidget);
+      await tester.tap(find.text('😂'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('react m1 😂'));
+    });
+
+    testWidgets('a plaintext group offers no reactions', (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: [textItem('m1', 'hi')]),
+      );
+      await tester.longPress(find.text('hi'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ReactionQuickBar.barKey), findsNothing);
     });
 
     testWidgets('scrolling up loads the older page', (tester) async {

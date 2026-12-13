@@ -116,6 +116,7 @@ class GroupStoredMessage {
     this.check = 'ok',
     this.senderDeviceId,
     this.editedAtMicros,
+    this.isReaction = false,
   });
 
   final String groupId;
@@ -132,6 +133,10 @@ class GroupStoredMessage {
   final String check;
   final Uint8List? senderDeviceId;
   final int? editedAtMicros;
+
+  /// A reaction control row ([content] holds its `MessageContent`): kept
+  /// apart from the feed, read by [GroupStateStore.reactions].
+  final bool isReaction;
 
   @override
   String toString() => 'GroupStoredMessage($groupId/$messageId)';
@@ -165,6 +170,9 @@ abstract interface class GroupStateStore {
   Future<GroupStoredMessage?> message(String groupId, String messageId);
   Future<void> putMessage(GroupStoredMessage message);
   Future<List<GroupStoredMessage>> messages(String groupId, {int limit = 50});
+
+  /// The newest [limit] reaction rows of [groupId] ([GroupStoredMessage.isReaction]).
+  Future<List<GroupStoredMessage>> reactions(String groupId, {int limit = 500});
   Future<GroupPendingCreate?> pendingCreate();
   Future<void> putPendingCreate(GroupPendingCreate? pending);
 }

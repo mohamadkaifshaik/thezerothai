@@ -111,6 +111,8 @@ class _Parts {
     );
     // Gate item 2: one receiver per session, the crypto's sink.
     crypto.sink = receiver;
+    receiver.onPeerMessageStored = (id, mid, at) =>
+        _p.onPeerMessageStored?.call(id, mid, at);
     // Gate items 17-19: late-bound, built before the runner.
     final wasRemovedByUser = wasRemovedByUserOf(() => _runner);
     sender = EncryptedSender(

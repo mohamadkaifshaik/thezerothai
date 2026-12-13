@@ -501,6 +501,28 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   /// The timer [disappearingTimer] answers, per conversation.
   final Map<String, int> timers = {};
 
+  /// Every [react] call: (conversation, message, emoji or '-' for remove).
+  final List<(String, String, String)> reactions = [];
+
+  @override
+  Future<MessageControlResult> react(
+    String conversationId,
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  }) async {
+    calls.add('react');
+    reactions.add((conversationId, messageId, remove ? '-' : emoji));
+    return MessageControlResult.done;
+  }
+
+  /// Every [noteRead] call, in order.
+  final List<(String, DateTime)> readNotes = [];
+
+  @override
+  void noteRead(String conversationId, DateTime upTo) =>
+      readNotes.add((conversationId, upTo));
+
   @override
   Future<MessageControlResult> editMessage(
     String conversationId,

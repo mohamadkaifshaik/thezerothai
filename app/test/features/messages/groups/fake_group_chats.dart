@@ -160,6 +160,14 @@ class FakeGroupChats implements GroupChats {
       _do('unsend $messageId', () {});
 
   @override
+  Future<void> react(
+    pb.Group group,
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  }) => _do('react $messageId ${remove ? '-' : emoji}', () {});
+
+  @override
   Future<void> markRead(String groupId) => _do('read $groupId', () {});
 
   @override

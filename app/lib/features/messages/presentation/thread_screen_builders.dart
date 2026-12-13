@@ -372,6 +372,15 @@ extension _ThreadViewBuilders on _ThreadViewState {
                             onOpenPost: _openPost,
                             onRetry: _retryEncrypted,
                             onDiscard: (id) => unawaited(_discardEncrypted(id)),
+                            onToggleReaction: _canReact(state, item.message)
+                                ? (emoji) => unawaited(
+                                    _toggleReaction(
+                                      cubit.conversationId,
+                                      item.message,
+                                      emoji,
+                                    ),
+                                  )
+                                : null,
                             onReport:
                                 reportsEnabled &&
                                     conversation != null &&

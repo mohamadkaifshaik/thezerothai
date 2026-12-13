@@ -197,8 +197,12 @@ bool get e2eeVaultSupported =>
 /// over [pipeline], one for the app's lifetime; null where no pipeline is
 /// built (a platform with no vault: the access is then `unsupported`, R11).
 /// Bootstrap holds it; 5b's Task 14 hands it to the widget tree.
-EncryptedMessaging? encryptedMessagingOver(E2eePipeline? pipeline) =>
-    pipeline == null ? null : EncryptedMessagingImpl(pipeline);
+EncryptedMessaging? encryptedMessagingOver(
+  E2eePipeline? pipeline, {
+  bool Function()? readReceiptsOn,
+}) => pipeline == null
+    ? null
+    : EncryptedMessagingImpl(pipeline, readReceiptsOn: readReceiptsOn);
 
 /// Awaits [run]; a failure is reported as `E2eePipelineError('wiring.<step>')`
 /// with its stack, never the raw error object (fix wave ruling 8, security

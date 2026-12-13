@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import '../../domain/e2ee/conversation/thread_view.dart'
+    show summarizeReactions;
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
+    show ReactionSummary, validReactionEmoji;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import '../data/groups_repository.dart';
 import 'group_crypto.dart';
@@ -36,6 +41,7 @@ class GroupThreadItem {
     this.edited = false,
     this.unverified = false,
     this.replyToMessageId = '',
+    this.reactions = const [],
   });
 
   final pb.GroupMessage message;
@@ -49,8 +55,68 @@ class GroupThreadItem {
   final bool unverified;
   final String replyToMessageId;
 
+  /// Reactions on this message (encrypted groups), most used first.
+  final List<ReactionSummary> reactions;
+
   String get id => message.id;
   bool get mine => message.fromSelf;
+
+  /// This item with [reactions] instead (none on a placeholder).
+  GroupThreadItem withReactions(List<ReactionSummary> reactions) =>
+      GroupThreadItem(
+        message: message,
+        kind: kind,
+        text: text,
+        edited: edited,
+        unverified: unverified,
+        replyToMessageId: replyToMessageId,
+        reactions: kind == GroupItemKind.text ? reactions : const [],
+      );
+}
+
+/// The reactions of a group from its reaction rows (any order), per target
+/// message id. A reactor is a member: the caller for an own row, else the
+/// member listing the row's sender device (the device id when none does). A
+/// reactor holds at most one reaction per message: the newest wins and a
+/// remove clears it.
+Map<String, List<ReactionSummary>> groupReactionsOf(
+  Iterable<GroupStoredMessage> rows,
+  pb.Group group,
+) {
+  final ownerOf = <String, String>{
+    for (final m in group.members)
+      for (final d in m.deviceIds) d: m.user.userId,
+  };
+  final ordered =
+      rows
+          .where(
+            (r) =>
+                r.isReaction &&
+                r.state == GroupMessageLocalState.visible &&
+                r.content != null,
+          )
+          .toList()
+        ..sort((a, b) => a.createdAtMicros.compareTo(b.createdAtMicros));
+  // target -> reactor -> (emoji, mine)
+  final current = <String, Map<String, ({String emoji, bool mine})>>{};
+  for (final r in ordered) {
+    final reaction = decodeMessageContentLenient(r.content!).reaction;
+    if (reaction == null || reaction.targetMessageId.isEmpty) continue;
+    final device = r.senderDeviceId == null
+        ? ''
+        : utf8.decode(r.senderDeviceId!, allowMalformed: true);
+    final reactor = r.mine ? '\u0000me' : (ownerOf[device] ?? 'dev:$device');
+    final byReactor = current.putIfAbsent(reaction.targetMessageId, () => {});
+    if (reaction.remove) {
+      byReactor.remove(reactor);
+    } else if (validReactionEmoji(reaction.emoji)) {
+      byReactor[reactor] = (emoji: reaction.emoji, mine: r.mine);
+    }
+  }
+  return {
+    for (final e in current.entries)
+      if (e.value.isNotEmpty) e.key: summarizeReactions(e.value.values),
+  };
 }
 
 /// The newest message of an encrypted group as this device holds it (the
@@ -258,9 +324,10 @@ class GroupChats {
     for (final m in first.messages.reversed) {
       items.add(await _item(groupId, m, encrypted));
     }
+    final reactions = await _reactions(group, encrypted);
     return GroupThread(
+      items: _withReactions(items, reactions),
       group: group,
-      items: items,
       trust: trust,
       joined: !encrypted || joined,
       nextPageToken: first.nextPageToken,
@@ -324,7 +391,10 @@ class GroupChats {
     for (final m in delta.messages) {
       byId[m.id] = await _item(groupId, m, encrypted);
     }
-    final items = byId.values.toList()..sort(compareGroupItems);
+    final items = _withReactions(
+      byId.values.toList()..sort(compareGroupItems),
+      await _reactions(group, encrypted),
+    );
     return GroupThread(
       group: group,
       items: items,
@@ -334,6 +404,45 @@ class GroupChats {
       sinceToken: delta.sinceToken.isEmpty
           ? current.sinceToken
           : delta.sinceToken,
+    );
+  }
+
+  /// The reactions of an encrypted [group] on this device (none for a
+  /// plaintext group, or when the store can't be read).
+  Future<Map<String, List<ReactionSummary>>> _reactions(
+    pb.Group group,
+    bool encrypted,
+  ) async {
+    final crypto = _crypto;
+    if (!encrypted || crypto == null) return const {};
+    try {
+      return groupReactionsOf(await crypto.reactions(group.id), group);
+    } on Object {
+      return const {};
+    }
+  }
+
+  static List<GroupThreadItem> _withReactions(
+    List<GroupThreadItem> items,
+    Map<String, List<ReactionSummary>> reactions,
+  ) => [for (final i in items) i.withReactions(reactions[i.id] ?? const [])];
+
+  /// Reacts to [messageId] in an encrypted [group] with [emoji], or takes
+  /// the caller's reaction back with [remove]. Plaintext groups have no
+  /// reactions.
+  Future<void> react(
+    pb.Group group,
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  }) async {
+    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return;
+    if (!remove && !validReactionEmoji(emoji)) return;
+    await _requireCrypto().sendReaction(
+      group.id,
+      messageId,
+      emoji,
+      remove: remove,
     );
   }
 
@@ -382,7 +491,10 @@ class GroupChats {
     for (final m in page.messages.reversed) {
       items.add(await _item(group.id, m, encrypted));
     }
-    return GroupPage(items: items, nextPageToken: page.nextPageToken);
+    return GroupPage(
+      items: _withReactions(items, await _reactions(group, encrypted)),
+      nextPageToken: page.nextPageToken,
+    );
   }
 
   Future<GroupThreadItem> _item(

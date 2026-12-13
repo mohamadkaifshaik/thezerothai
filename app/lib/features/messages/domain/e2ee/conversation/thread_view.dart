@@ -1,5 +1,6 @@
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../core/vault/secure_vault.dart';
+import '../../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../receiver/deferred_record.dart' show DeferredView;
 import '../pipeline/e2ee_types.dart';
 import '../pipeline/encrypted_messaging.dart';
@@ -93,7 +94,10 @@ ConversationSecurity securityOf(
 /// sentence stays). Text and shared post only for a visible row whose check
 /// is ok and whose bytes decode; `canReport` for the peer's visible row
 /// whose bytes are here.
-DecryptedMessage entryOfStored(StoredMessage row) {
+DecryptedMessage entryOfStored(
+  StoredMessage row, {
+  List<ReactionSummary> reactions = const [],
+}) {
   final state = _stateOf(row.state);
   final visible = state == EncryptedMessageState.visible;
   final content = row.content;
@@ -145,7 +149,82 @@ DecryptedMessage entryOfStored(StoredMessage row) {
     editedAt: row.editedAtMicros == null
         ? null
         : DateTime.fromMicrosecondsSinceEpoch(row.editedAtMicros!, isUtc: true),
+    reactions: visible ? reactions : const [],
   );
+}
+
+/// The reactions of a conversation from its reaction control rows (any
+/// order), per target message id. Each side (the caller's devices, the
+/// peer's) holds at most one reaction per message: the newest row wins and a
+/// remove clears it. Rows that are not visible, do not decode or carry an
+/// invalid emoji are skipped. Summaries are most used first, then by emoji.
+Map<String, List<ReactionSummary>> reactionsOfStored(
+  Iterable<StoredMessage> rows,
+) {
+  final ordered =
+      rows
+          .where(
+            (r) =>
+                r.state == StoredMessageState.visible &&
+                r.controlKind == StoredMessageControlKind.reaction &&
+                r.content != null,
+          )
+          .toList()
+        ..sort((a, b) => a.createdAtMicros.compareTo(b.createdAtMicros));
+  // target -> side (true = mine) -> emoji
+  final current = <String, Map<bool, String>>{};
+  for (final r in ordered) {
+    final pb.MessageContent content;
+    try {
+      content = pb.MessageContent.fromBuffer(r.content!);
+    } on Object {
+      continue;
+    }
+    if (!content.hasReaction()) continue;
+    final reaction = content.reaction;
+    final target = reaction.targetMessageId;
+    if (target.isEmpty) continue;
+    final sides = current.putIfAbsent(target, () => {});
+    if (reaction.remove) {
+      sides.remove(r.mine);
+    } else if (validReactionEmoji(reaction.emoji)) {
+      sides[r.mine] = reaction.emoji;
+    }
+  }
+  final out = <String, List<ReactionSummary>>{};
+  current.forEach((target, sides) {
+    if (sides.isEmpty) return;
+    out[target] = summarizeReactions([
+      for (final e in sides.entries) (emoji: e.value, mine: e.key),
+    ]);
+  });
+  return out;
+}
+
+/// Counts [reactions] (one per reactor) into summaries: most used first,
+/// then by emoji.
+List<ReactionSummary> summarizeReactions(
+  Iterable<({String emoji, bool mine})> reactions,
+) {
+  final counts = <String, int>{};
+  final mine = <String>{};
+  for (final r in reactions) {
+    counts[r.emoji] = (counts[r.emoji] ?? 0) + 1;
+    if (r.mine) mine.add(r.emoji);
+  }
+  final list =
+      [
+        for (final e in counts.entries)
+          ReactionSummary(
+            emoji: e.key,
+            count: e.value,
+            mine: mine.contains(e.key),
+          ),
+      ]..sort((a, b) {
+        final c = b.count.compareTo(a.count);
+        return c != 0 ? c : a.emoji.compareTo(b.emoji);
+      });
+  return list;
 }
 
 EncryptedMessageState _stateOf(String stored) => switch (stored) {

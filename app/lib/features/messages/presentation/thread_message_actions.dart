@@ -11,17 +11,23 @@ extension _ThreadMessageActions on _ThreadViewState {
 
   /// Shows the menu at [anchor] with [actions] (in that order) and answers
   /// the chosen one, or null (dismissed, or the screen went away).
-  Future<_MessageAction?> _chooseAction(
+  ///
+  /// With [react] the menu opens with [ReactionQuickBar] ([reacted] is the
+  /// caller's current reaction); picking an emoji answers that `String`.
+  Future<Object?> _chooseAction(
     Rect anchor,
-    List<_MessageAction> actions,
-  ) async {
-    if (actions.isEmpty) return null;
+    List<_MessageAction> actions, {
+    bool react = false,
+    String? reacted,
+  }) async {
+    if (actions.isEmpty && !react) return null;
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final choice = await showMenu<_MessageAction>(
+    final choice = await showMenu<Object>(
       context: context,
       position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
       items: [
+        if (react) ReactionMenuEntry(selected: reacted),
         for (final a in actions)
           PopupMenuItem(
             value: a,
@@ -84,7 +90,7 @@ extension _ThreadMessageActions on _ThreadViewState {
       anchor,
       _plainActions(state, message, canReport: canReport),
     );
-    if (choice == null || !mounted) return;
+    if (choice is! _MessageAction || !mounted) return;
     switch (choice) {
       case _MessageAction.copy:
         await _copyText(message.text);
@@ -136,6 +142,31 @@ extension _ThreadMessageActions on _ThreadViewState {
     ];
   }
 
+  /// Whether the caller can react to [message] now: a stored visible
+  /// message of a chat they can write to, with the port there.
+  bool _canReact(ThreadState state, DecryptedMessage message) =>
+      _encryptedPort != null &&
+      (state.conversation?.canReply ?? false) &&
+      message.state == EncryptedMessageState.visible &&
+      isConversationId(message.id) &&
+      message.progress == SendProgress.delivered;
+
+  /// Sets the caller's reaction on [message] to [emoji], or takes it back
+  /// when it already is [emoji].
+  Future<void> _toggleReaction(
+    String conversationId,
+    DecryptedMessage message,
+    String emoji,
+  ) async {
+    final port = _encryptedPort;
+    if (port == null) return;
+    unawaited(HapticFeedback.selectionClick());
+    final remove = ownReaction(message.reactions) == emoji;
+    _tellPortResult(
+      await port.react(conversationId, message.id, emoji, remove: remove),
+    );
+  }
+
   /// The long-press menu of a decrypted message, then what was chosen. The
   /// report payload is read only after "Report message" is chosen.
   Future<void> _encryptedMenu(
@@ -146,13 +177,21 @@ extension _ThreadMessageActions on _ThreadViewState {
     DecryptedMessage message, {
     required bool canReport,
   }) async {
+    final port = _encryptedPort;
+    final canReact = _canReact(state, message);
     final choice = await _chooseAction(
       anchor,
       _encryptedActions(state, message, canReport: canReport),
+      react: canReact,
+      reacted: ownReaction(message.reactions),
     );
-    if (choice == null || !mounted) return;
-    final port = _encryptedPort;
+    if (!mounted) return;
     final id = cubit.conversationId;
+    if (choice is String) {
+      await _toggleReaction(id, message, choice);
+      return;
+    }
+    if (choice is! _MessageAction) return;
     switch (choice) {
       case _MessageAction.copy:
         await _copyText(message.text);

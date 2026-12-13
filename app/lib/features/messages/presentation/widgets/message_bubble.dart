@@ -21,6 +21,7 @@ import '../e2ee/encryption_copy.dart';
 import '../e2ee/encryption_error_messages.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'conversation_row.dart';
+import 'message_reactions.dart';
 
 /// The words of a tombstone bubble, shared with the inbox row.
 const kMessageDeletedText = kConversationDeletedSnippet;
@@ -209,7 +210,9 @@ class MessageBubble extends StatelessWidget {
        quote = null,
        onOpenQuote = null,
        warning = null,
-       leading = null;
+       leading = null,
+       reactions = const [],
+       onToggleReaction = null;
 
   /// A decrypted message of an encrypted thread. Its side is `entry.mine`
   /// (never the server's `from_self`), except for an `undecryptable` row, which
@@ -235,9 +238,11 @@ class MessageBubble extends StatelessWidget {
     this.onOpenPost,
     this.onRetry,
     this.onDiscard,
+    this.onToggleReaction,
     DateTime? seenAt,
   }) : _data = _BubbleData.fromEntry(entry),
        seenAt = seenAt ?? entry.seenAt,
+       reactions = entry.reactions,
        senderLabel = null,
        senderColor = null,
        quote = null,
@@ -274,6 +279,8 @@ class MessageBubble extends StatelessWidget {
     this.onOpenQuote,
     this.warning,
     this.leading,
+    this.reactions = const [],
+    this.onToggleReaction,
   }) : _data = _BubbleData(
          id: id,
          own: own,
@@ -307,6 +314,13 @@ class MessageBubble extends StatelessWidget {
 
   /// Beside an incoming bubble (start side), bottom-aligned.
   final Widget? leading;
+
+  /// Reactions drawn as pills under the bubble ([ReactionChips]).
+  final List<ReactionSummary> reactions;
+
+  /// Toggles the caller's reaction to an emoji (a pill tap). Null: the pills
+  /// are read-only.
+  final ValueChanged<String>? onToggleReaction;
 
   /// What the build reads, from either source. Holds readable text: no
   /// `toString`.
@@ -591,6 +605,14 @@ class MessageBubble extends StatelessWidget {
                         },
                   child: core,
                 ),
+                if (reactions.isNotEmpty && !tombstone)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: ReactionChips(
+                      reactions: reactions,
+                      onToggle: onToggleReaction,
+                    ),
+                  ),
                 if (warning != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),

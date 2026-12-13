@@ -1032,6 +1032,11 @@ class E2eePipeline {
     if (!_changes.isClosed) _changes.add(conversationId);
   }
 
+  /// Told each time a peer's message is stored visible in any vault's
+  /// receiver (ids and time only): the port's delivered receipts.
+  void Function(String conversationId, String messageId, int createdAtMicros)?
+  onPeerMessageStored;
+
   /// Runs [body] in the root zone, unawaited: a repository callback or a
   /// lock holder never waits for it, and the work never reads as holding
   /// the caller's lock.

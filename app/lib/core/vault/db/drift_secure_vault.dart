@@ -265,6 +265,7 @@ class _DriftSecureVault implements SecureVault {
     String? beforeSortKey,
     bool includeControl = false,
     bool includeDeletedForMe = false,
+    int? onlyControlKind,
   }) async {
     _checkOpen();
     if (limit < 1) throw ArgumentError.value(limit, 'limit', 'must be >= 1');
@@ -274,7 +275,9 @@ class _DriftSecureVault implements SecureVault {
         if (beforeSortKey != null) {
           pred = pred & t.sortKey.isSmallerThanValue(beforeSortKey);
         }
-        if (!includeControl) {
+        if (onlyControlKind != null) {
+          pred = pred & t.controlKind.equals(onlyControlKind);
+        } else if (!includeControl) {
           pred = pred & t.controlKind.equals(StoredMessageControlKind.none);
         }
         if (!includeDeletedForMe) {

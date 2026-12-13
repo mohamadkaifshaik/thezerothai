@@ -1,0 +1,169 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
+    show ReactionSummary;
+
+/// The quick reactions of a message menu, in order.
+const kQuickReactions = <String>['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+/// The menu entry's semantics label prefix ("React with 👍").
+const kReactWithLabel = 'React with';
+
+/// A row of [kQuickReactions] (44 dp targets); the caller's current one is
+/// tinted, and picking it again takes it back.
+class ReactionQuickBar extends StatelessWidget {
+  const ReactionQuickBar({super.key, required this.onPick, this.selected});
+
+  /// The caller's current reaction on the message, if any.
+  final String? selected;
+  final ValueChanged<String> onPick;
+
+  /// Key of the bar.
+  static const barKey = ValueKey('reaction-quick-bar');
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.appColors.accentText;
+    return Row(
+      key: barKey,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final emoji in kQuickReactions)
+          Semantics(
+            button: true,
+            selected: emoji == selected,
+            label: '$kReactWithLabel $emoji',
+            excludeSemantics: true,
+            child: InkResponse(
+              onTap: () => onPick(emoji),
+              radius: 22,
+              child: Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: emoji == selected
+                    ? BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: accent.withValues(alpha: 0.16),
+                      )
+                    : null,
+                child: Text(emoji, style: const TextStyle(fontSize: 24)),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// [ReactionQuickBar] as the first entry of a popup menu: picking an emoji
+/// closes the menu with that emoji (a `String`) as its value.
+class ReactionMenuEntry extends PopupMenuEntry<Object> {
+  const ReactionMenuEntry({super.key, this.selected});
+
+  final String? selected;
+
+  @override
+  double get height => 52;
+
+  @override
+  bool represents(Object? value) => false;
+
+  @override
+  State<ReactionMenuEntry> createState() => _ReactionMenuEntryState();
+}
+
+class _ReactionMenuEntryState extends State<ReactionMenuEntry> {
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+    child: ReactionQuickBar(
+      selected: widget.selected,
+      onPick: (emoji) => Navigator.pop<Object>(context, emoji),
+    ),
+  );
+}
+
+/// The reactions under a bubble: one pill per emoji with its count (the
+/// caller's own in the accent). Tapping a pill toggles the caller's
+/// reaction to that emoji; null [onToggle]: read-only.
+class ReactionChips extends StatelessWidget {
+  const ReactionChips({super.key, required this.reactions, this.onToggle});
+
+  final List<ReactionSummary> reactions;
+  final ValueChanged<String>? onToggle;
+
+  /// Key of the chips row.
+  static const chipsKey = ValueKey('reaction-chips');
+
+  @override
+  Widget build(BuildContext context) {
+    if (reactions.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final accent = context.appColors.accentText;
+    return Wrap(
+      key: chipsKey,
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final r in reactions)
+          Semantics(
+            button: onToggle != null,
+            selected: r.mine,
+            label: '${r.emoji} ${r.count}${r.mine ? ', including you' : ''}',
+            excludeSemantics: true,
+            child: Material(
+              color: r.mine
+                  ? accent.withValues(alpha: 0.16)
+                  : colors.surfaceContainerHigh,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: r.mine ? accent : colors.outlineVariant,
+                  width: 1,
+                ),
+              ),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: onToggle == null ? null : () => onToggle!(r.emoji),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 32),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(r.emoji, style: const TextStyle(fontSize: 14)),
+                        if (r.count > 1) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            '${r.count}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: r.mine ? accent : colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The caller's emoji among [reactions], or null.
+String? ownReaction(List<ReactionSummary> reactions) {
+  for (final r in reactions) {
+    if (r.mine) return r.emoji;
+  }
+  return null;
+}

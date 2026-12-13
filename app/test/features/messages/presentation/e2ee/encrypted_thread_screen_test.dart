@@ -16,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/widgets/own_device_alert.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_reactions.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/not_encrypted_note.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/request_banner.dart';
@@ -1414,6 +1415,53 @@ void main() {
     testWidgets('access manage shows no such note', (tester) async {
       await open(tester, encryption: _none, extraFlags: const {});
       expect(find.text(kMessagesNotEncryptedText), findsNothing);
+    });
+  });
+
+  group('reactions (audit PR 3.2)', () {
+    final id = 'ab' * 16;
+    DecryptedMessage reacted(List<ReactionSummary> reactions) =>
+        DecryptedMessage(
+          id: id,
+          at: base,
+          mine: false,
+          text: 'dinner?',
+          reactions: reactions,
+        );
+
+    testWidgets('pills show under the bubble; tapping one toggles it', (
+      tester,
+    ) async {
+      final o = await open(
+        tester,
+        entries: [
+          reacted(const [
+            ReactionSummary(emoji: '👍', count: 2, mine: true),
+            ReactionSummary(emoji: '😂', count: 1),
+          ]),
+        ],
+      );
+      expect(find.byKey(ReactionChips.chipsKey), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      await tester.tap(find.text('👍'));
+      await tester.pumpAndSettle();
+      expect(o.port.reactions.single, (kThreadId, id, '-'));
+      await tester.tap(find.text('😂'));
+      await tester.pumpAndSettle();
+      expect(o.port.reactions.last, (kThreadId, id, '😂'));
+    });
+
+    testWidgets('the long-press menu opens with the quick reactions', (
+      tester,
+    ) async {
+      final o = await open(tester, entries: [reacted(const [])]);
+      await tester.longPress(find.text('dinner?'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(ReactionQuickBar.barKey), findsOneWidget);
+      await tester.tap(find.text('❤️'));
+      await tester.pumpAndSettle();
+      expect(o.port.reactions.single, (kThreadId, id, '❤️'));
+      expect(find.byKey(ReactionQuickBar.barKey), findsNothing);
     });
   });
 }

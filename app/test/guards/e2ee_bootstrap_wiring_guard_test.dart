@@ -126,7 +126,7 @@ final _required = <String, RegExp>{
   // Plan 5a Task 13b (controller ruling 1): the port, one for the app's
   // lifetime, over the pipeline (null where the pipeline is not built).
   'final encryptedMessaging = encryptedMessagingOver(e2eePipeline)': RegExp(
-    r'final\s+encryptedMessaging\s*=\s*encryptedMessagingOver\(\s*e2eePipeline\s*\)',
+    r'final\s+encryptedMessaging\s*=\s*encryptedMessagingOver\(\s*e2eePipeline\s*[,)]',
   ),
   // Plan 5b Task 14 (PR 14a): the one handing of the port to the widget tree.
   // This line REPLACES 5a's negative check ("the port is not passed to

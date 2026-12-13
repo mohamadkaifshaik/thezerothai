@@ -136,6 +136,7 @@ final class DecryptedMessage extends ThreadEntry {
     this.seenAt,
     this.expiresAt,
     this.editedAt,
+    this.reactions = const [],
   });
 
   /// Gate item 26 (owner decision b of 2026-11-20): [check] with its detail, so the report sheet can tell a real
@@ -167,6 +168,40 @@ final class DecryptedMessage extends ThreadEntry {
   final DateTime? seenAt;
   final DateTime? expiresAt;
   final DateTime? editedAt;
+
+  /// Reactions on this message, most used first (empty for placeholders).
+  final List<ReactionSummary> reactions;
+}
+
+/// One emoji's reactions on a message: how many, and whether one is the
+/// caller's.
+final class ReactionSummary {
+  const ReactionSummary({
+    required this.emoji,
+    required this.count,
+    this.mine = false,
+  });
+
+  final String emoji;
+  final int count;
+  final bool mine;
+}
+
+/// Whether [emoji] is acceptable as a reaction: 1 to 8 code points, at most
+/// 32 UTF-16 units, with no ASCII letter, digit or white space (a single
+/// emoji grapheme, its modifiers and joiners). Checked on send and receive.
+bool validReactionEmoji(String emoji) {
+  if (emoji.isEmpty || emoji.length > 32) return false;
+  final runes = emoji.runes.toList();
+  if (runes.length > 8) return false;
+  for (final r in runes) {
+    if (r < 0x80 && r != 0x23 && r != 0x2A) {
+      // ASCII is allowed only as a keycap base (#, *); digits are excluded
+      // with the rest.
+      return false;
+    }
+  }
+  return true;
 }
 
 final class SystemLineEntry extends ThreadEntry {
@@ -374,6 +409,23 @@ final class ResetRefusedException implements Exception {
 enum MessageControlResult { done, tooLate, unavailable }
 
 abstract interface class EncryptedMessaging {
+  /// Reacts to the stored visible message [messageId] of [conversationId]
+  /// with [emoji] ([validReactionEmoji]), or takes the caller's reaction back
+  /// with [remove]. Goes out as an encrypted control (one reaction per side
+  /// per message: a new one replaces the old).
+  Future<MessageControlResult> react(
+    String conversationId,
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  });
+
+  /// The person has seen [conversationId] up to a peer message sent at
+  /// [upTo] (the newest one shown). Sends a batched, encrypted READ receipt
+  /// when this account's read receipts are on; nothing otherwise, and
+  /// nothing for a request not accepted yet. Best effort, never throws.
+  void noteRead(String conversationId, DateTime upTo);
+
   // ----- this device -----
   /// R17: true once this device, after a confirmed registration, was missing from two consecutive successful
   /// ListMyKeyDevices answers. The pipeline has then stopped syncing, decrypting and sending. It returns to false

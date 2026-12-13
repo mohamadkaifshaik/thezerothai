@@ -153,6 +153,24 @@ abstract final class MlsEnvelopeBuilder {
     ),
   );
 
+  /// A reaction to [targetMessageId]: [emoji], or [remove] to take this
+  /// side's reaction back.
+  static pb.MessageContent reaction({
+    required String targetMessageId,
+    required String emoji,
+    required List<int> reportKey,
+    bool remove = false,
+  }) => pb.MessageContent(
+    reportKey: reportKey,
+    schemaVersion: kMlsEnvelopeSchemaVersion,
+    type: pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION,
+    reaction: pb.MessageReaction(
+      targetMessageId: targetMessageId,
+      emoji: emoji,
+      remove: remove,
+    ),
+  );
+
   static pb.MessageContent ttlUpdate({
     required int ttlSeconds,
     required List<int> reportKey,

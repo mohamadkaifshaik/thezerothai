@@ -54,6 +54,79 @@ extension _Controls on EncryptedMessagingImpl {
     return MessageControlResult.done;
   }
 
+  Future<MessageControlResult> _react(
+    String conversationId,
+    String messageId,
+    String emoji, {
+    required bool remove,
+  }) async {
+    if (!remove && !validReactionEmoji(emoji)) {
+      return MessageControlResult.unavailable;
+    }
+    final parts = _pipeline.parts;
+    if (parts == null ||
+        !isConversationId(conversationId) ||
+        !isConversationId(messageId)) {
+      return MessageControlResult.unavailable;
+    }
+    try {
+      final row = await parts.vault.message(conversationId, messageId);
+      if (row == null ||
+          row.kind != StoredMessageKind.message ||
+          row.controlKind != StoredMessageControlKind.none ||
+          row.state != StoredMessageState.visible ||
+          row.deletedForMe) {
+        return MessageControlResult.unavailable;
+      }
+      return await _enqueueControl(
+        parts,
+        conversationId,
+        MlsEnvelopeBuilder.reaction(
+          targetMessageId: messageId,
+          emoji: remove ? '' : emoji,
+          remove: remove,
+          reportKey: const [],
+        ),
+      );
+    } on Object catch (e, s) {
+      if (EncryptedMessagingImpl._isBug(e)) {
+        _pipeline.reportPortError('port.react', s);
+      }
+      return MessageControlResult.unavailable;
+    }
+  }
+
+  /// One batched receipt from [_receipts]: an encrypted RECEIPT control
+  /// through the sender's queue. Never for a request the person has not
+  /// accepted (no read or delivered signal to a stranger), nor while the
+  /// pipeline is stopped.
+  Future<void> _sendReceipt(
+    String conversationId,
+    pb.MessageReceiptKind kind,
+    List<String> messageIds,
+    int watermarkUnixMs,
+  ) async {
+    final parts = _pipeline.parts;
+    if (parts == null || !isConversationId(conversationId)) return;
+    try {
+      if (await parts.unacceptedIncoming(conversationId)) return;
+      await _enqueueControl(
+        parts,
+        conversationId,
+        MlsEnvelopeBuilder.receipt(
+          kind: kind,
+          reportKey: const [],
+          messageIds: messageIds,
+          watermarkUnixMs: watermarkUnixMs,
+        ),
+      );
+    } on Object catch (e, s) {
+      if (EncryptedMessagingImpl._isBug(e)) {
+        _pipeline.reportPortError('port.sendReceipt', s);
+      }
+    }
+  }
+
   Future<MessageControlResult> _editMessage(
     String conversationId,
     String messageId,

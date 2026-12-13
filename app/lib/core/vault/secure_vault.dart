@@ -114,12 +114,16 @@ abstract interface class SecureVault {
   /// content; it is never deleted. Never write such a message back with
   /// [VaultTx.putMessage]: its content is null and its time may be 0, so
   /// that would replace the stored ciphertext and sort key for good.
+  /// [onlyControlKind]: only control rows of that [StoredMessageControlKind]
+  /// (for example every reaction of a conversation), whatever
+  /// [includeControl] says.
   Future<List<StoredMessage>> messages(
     String conversationId, {
     int limit = 50,
     String? beforeSortKey,
     bool includeControl = false,
     bool includeDeletedForMe = false,
+    int? onlyControlKind,
   });
 
   /// Returns up to [limit] stored messages whose `expires_at` is <= [nowMicros]

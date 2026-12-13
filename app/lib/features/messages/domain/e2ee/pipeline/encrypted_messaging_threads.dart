@@ -7,6 +7,9 @@ part of 'encrypted_messaging_impl.dart';
 /// adds.
 const int kThreadPage = 50;
 
+/// How many of a conversation's newest reaction rows a thread read opens.
+const int kReactionRowsRead = 500;
+
 const EncryptedThread _emptyThread = EncryptedThread(
   security: ConversationSecurity(state: ConversationEncryptionState.ready),
 );
@@ -252,6 +255,15 @@ class _Thread {
     final lines =
         security.state != ConversationEncryptionState.pendingRequest &&
         !security.sentRequest;
+    // Reactions (audit PR 3.2): the conversation's reaction rows, newest
+    // [kReactionRowsRead] (sealed content opened only for these).
+    final reactions = reactionsOfStored(
+      await vault.messages(
+        id,
+        limit: kReactionRowsRead,
+        onlyControlKind: StoredMessageControlKind.reaction,
+      ),
+    );
     final entries = <ThreadEntry>[];
     final storedIds = <String>{};
     for (final r in page) {
@@ -261,7 +273,9 @@ class _Thread {
         final line = lines ? lineOfStored(r) : null;
         if (line != null) entries.add(line);
       } else {
-        entries.add(entryOfStored(r));
+        entries.add(
+          entryOfStored(r, reactions: reactions[r.messageId] ?? const []),
+        );
       }
     }
     // Gate item 27: the deferred rows inside the window (all of them when

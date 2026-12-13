@@ -19,6 +19,7 @@ import '../../domain/message_controls.dart' show kMessageTimerCopied;
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
+import '../../presentation/widgets/message_reactions.dart';
 import '../../presentation/widgets/swipe_to_reply.dart';
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
@@ -255,6 +256,14 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (isText && canReply && thread.encrypted)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: ReactionQuickBar(
+                  selected: ownReaction(item.reactions),
+                  onPick: (emoji) => Navigator.pop(context, 'react:$emoji'),
+                ),
+              ),
             if (isText && canReply)
               ListTile(
                 leading: const Icon(Icons.reply),
@@ -285,6 +294,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
       ),
     );
     if (!mounted) return;
+    if (choice != null && choice.startsWith('react:')) {
+      await _toggleReaction(cubit, item, choice.substring(6));
+      return;
+    }
     switch (choice) {
       case 'reply':
         _startReply(item);
@@ -313,6 +326,21 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         );
         if (confirmed && mounted) await cubit.unsend(item.id);
     }
+  }
+
+  /// Sets the caller's reaction on [item] to [emoji], or takes it back when
+  /// it already is [emoji].
+  Future<void> _toggleReaction(
+    GroupThreadCubit cubit,
+    GroupThreadItem item,
+    String emoji,
+  ) async {
+    unawaited(HapticFeedback.selectionClick());
+    await cubit.react(
+      item.id,
+      emoji,
+      remove: ownReaction(item.reactions) == emoji,
+    );
   }
 
   void _startReply(GroupThreadItem item) {
@@ -627,6 +655,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
           ? null
           : () => unawaited(_reveal(cubit, replyId)),
       warning: item.unverified ? kGroupMessageUnverified : null,
+      reactions: item.reactions,
+      onToggleReaction: thread.encrypted && !placeholder && _canSend(thread)
+          ? (emoji) => unawaited(_toggleReaction(cubit, item, emoji))
+          : null,
       onActions: placeholder && !item.mine
           ? null
           : (_) => unawaited(_actions(context, cubit, item)),
