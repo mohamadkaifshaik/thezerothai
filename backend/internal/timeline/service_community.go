@@ -40,7 +40,8 @@ const (
 	// communityEntryMaxAge is the LRU's hard expiry. An entry older than communityEntryTTL is not served but refilled incrementally from
 	// its newest row, so it has to outlive the TTL. STALENESS BOUND: a row that is no longer listed (a hide that recentRemovals has since
 	// dropped, or a restore that put a row back below the entry's range) is corrected within communityEntryMaxAge (5 min), when the
-	// entry expires and the next call cold-fills again.
+	// entry's rows are read again in full. The LRU's own expiry restarts with every refill, so in a community read at least once a
+	// minute it never fires: the full re-read is counted from filledAt instead, which an incremental refill carries over.
 	communityEntryMaxAge = 5 * time.Minute
 )
 
@@ -52,6 +53,9 @@ type communityEntry struct {
 	// exhaustive: the community has no post below the last row (the fill returned fewer rows than it asked for).
 	exhaustive bool
 	loadedAt   time.Time
+	// filledAt is when the rows below the newest refill were last read in full. Older rows keep the moderation state, text and
+	// counters they were read with, so after communityEntryMaxAge the entry is filled again rather than refilled incrementally.
+	filledAt time.Time
 }
 
 // communityFeedState is what GetCommunityTimeline needs beyond Deps. It is set once, before the server takes traffic (SetCommunities),
@@ -285,21 +289,24 @@ func (s *Server) communityRead(ctx context.Context, cid string, tok request, lim
 //   - no entry: ByCommunity(none, limit);
 //   - an expired entry: ByCommunity(After = the entry's settle watermark, limit). Fewer than limit rows come back: they are merged with
 //     the old rows. A full page: the rows in between are unknown, so they replace the entry;
+//   - an entry whose rows were last read in full communityEntryMaxAge ago: filled again as if missing;
 //   - the stored entry keeps the newest communityEntryMax rows; this call is served from everything it read.
 func (s *Server) communityEntryRows(ctx context.Context, cid string, limit int, start time.Time) (rows []*posts.Post, exhaustive bool, loadedAt time.Time, hit bool, err error) {
 	cs := s.community
 	e, ok := cs.entries.Get(cid)
+	filledAt := start
 	switch {
 	case ok && start.Sub(e.loadedAt) < communityEntryTTL:
 		return e.posts, e.exhaustive, e.loadedAt, true, nil
-	case ok:
+	case ok && start.Sub(e.filledAt) < communityEntryMaxAge:
+		filledAt = e.filledAt
 		w := Watermark(start, []time.Time{e.loadedAt}, s.settle) // A post that committed late is not missed
 		fresh, err := s.deps.Posts.ByCommunity(ctx, cid, posts.Window{After: &w}, limit)
 		if err != nil {
 			return nil, false, time.Time{}, false, logger.RedactErr(fmt.Errorf("timeline: community refill: %w", err), cid)
 		}
 		if len(fresh) >= limit {
-			rows, exhaustive = fresh, false
+			rows, exhaustive, filledAt = fresh, false, start // every row was just read
 		} else {
 			rows, exhaustive = mergeNewestFirst(fresh, e.posts), e.exhaustive
 		}
@@ -315,7 +322,7 @@ func (s *Server) communityEntryRows(ctx context.Context, cid string, limit int, 
 	if len(stored) > communityEntryMax {
 		stored, storedExhaustive = stored[:communityEntryMax], false
 	}
-	cs.entries.Set(cid, &communityEntry{posts: append([]*posts.Post(nil), stored...), exhaustive: storedExhaustive, loadedAt: start})
+	cs.entries.Set(cid, &communityEntry{posts: append([]*posts.Post(nil), stored...), exhaustive: storedExhaustive, loadedAt: start, filledAt: filledAt})
 	return rows, exhaustive, start, false, nil
 }
 
@@ -344,10 +351,15 @@ func removalIDs(c communities.Community) map[string]bool {
 	return m
 }
 
+// communityMaxRemovedIDs is the most ids one community removed_ids answer carries (the proto contract's 50).
+const communityMaxRemovedIDs = 50
+
 // communityRemovals is the community's removed_ids for a since refresh: the recentRemovals entries newer than the
-// token's cutoff (its issue time minus posts.RemovalLag, as Home), newest first, at most 50. The document is already held. A
-// removal the capped array has dropped since the cutoff (removalsTruncatedAt newer than it) cannot be listed, so the token is rejected
-// exactly like an expired one, before any post is read; the client cold-opens.
+// token's cutoff (its issue time minus posts.RemovalLag, as Home), newest first, at most communityMaxRemovedIDs. The document is
+// already held. A removal the capped array has dropped since the cutoff (removalsTruncatedAt newer than it) cannot be listed, and
+// neither can more than communityMaxRemovedIDs removals in one answer, so in both cases the token is rejected exactly like an expired
+// one, before any post is read; the client cold-opens. (Cutting the list instead would leave the cut removals on the client for good:
+// the next since token is newer than them.)
 func communityRemovals(ctx context.Context, c communities.Community, tok request) ([]string, error) {
 	if tok.Since == nil {
 		return nil, nil
@@ -363,10 +375,11 @@ func communityRemovals(ctx context.Context, c communities.Community, tok request
 			rs = append(rs, r)
 		}
 	}
-	sort.SliceStable(rs, func(i, j int) bool { return rs[i].At.After(rs[j].At) })
-	if len(rs) > 50 {
-		rs = rs[:50]
+	if len(rs) > communityMaxRemovedIDs {
+		logger.SetRequestField(ctx, fieldRemovedReset, true)
+		return nil, apierr.Validation(fieldSince, "since_token is invalid or expired")
 	}
+	sort.SliceStable(rs, func(i, j int) bool { return rs[i].At.After(rs[j].At) })
 	out := make([]string, len(rs))
 	for i, r := range rs {
 		out[i] = r.PostID

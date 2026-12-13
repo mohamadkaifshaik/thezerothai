@@ -1,7 +1,9 @@
 // removals.go is the read side of the moderation removal log: a bounded, instance-cached
 // view of postRemovals/{postId} that tells a refreshing timeline client which posts a moderator hid after the
 // client's since token was issued, so the client can drop those cards. The write side is in moderate.go (the
-// same transaction or batch as the moderation field, so a crash can never hide a post without logging it).
+// same transaction or batch as the moderation field, so a crash can never hide a post without logging it) and in
+// repo_delete.go (an author deleting their own post writes a REMOVED entry in the delete batch, so followers' cached
+// cards go too; a deleted post is never restored, so its entry stays REMOVED until it expires).
 //
 // Bounded: the instance holds at most removalKeep entries. Cold start: one query for the newest
 // RemovalMaxIDs entries (never more than 50). Warm: the cache serves from memory;
@@ -42,7 +44,7 @@ import (
 type RemovalState string
 
 const (
-	// RemovalRemoved: a moderator hid the post (TAKEN_DOWN or SUSPENDED_AUTHOR).
+	// RemovalRemoved: a moderator hid the post (TAKEN_DOWN or SUSPENDED_AUTHOR), or its author deleted it.
 	RemovalRemoved RemovalState = "REMOVED"
 	// RemovalRestored: a moderator un-hid the post. The entry overwrites the REMOVED one (same doc id) with a newer
 	// createdAt, which is how a warm instance that cached the removal learns it no longer applies (an incremental

@@ -362,3 +362,32 @@ func TestW536_LogFieldsNameNoIDs(t *testing.T) {
 		}
 	}
 }
+
+// A community read at least once a minute refills its entry incrementally on every read, which restarts the LRU's own expiry, so the
+// stale-row bound is counted from the last full read instead: communityEntryMaxAge after it, the entry is read in full and a row hidden
+// on another instance (no longer in the query, its removal dropped from the capped array) leaves the feed without any expiry or Forget.
+func TestW536_HotCommunityRereadsItsRowsAfterTheMaxAge(t *testing.T) {
+	t.Parallel()
+	c := newCommRig(t)
+	ps := c.seed(3, 100)
+	c.must("", "", 20)
+	hidden := ps[1]
+	hidden.CommunityID = "" // hidden on another instance; the removal is not listed
+
+	// Read every 61 s: each read refills incrementally and keeps the stale row while inside the max age.
+	for i := 0; i < 4; i++ {
+		c.clock.Advance(61 * time.Second)
+		if resp := c.must("", "", 20); !slices.Contains(commIDs(resp), hidden.ID) {
+			t.Fatalf("read %d (%v after the fill): the stale row left before the max age", i+1, time.Duration(i+1)*61*time.Second)
+		}
+	}
+	c.clock.Advance(61 * time.Second) // 5 min 5 s after the last full read
+	resp := c.must("", "", 20)
+	if slices.Contains(commIDs(resp), hidden.ID) || len(resp.GetPosts()) != 2 {
+		t.Fatalf("after the max age: ids = %v, want the 2 rows still in the community", commIDs(resp))
+	}
+	calls := c.cp.callsSnapshot()
+	if last := calls[len(calls)-1]; last.w.After != nil || last.w.Before != nil {
+		t.Fatalf("read after the max age used window %+v, want a full fill", last.w)
+	}
+}

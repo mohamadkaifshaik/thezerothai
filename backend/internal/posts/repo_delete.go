@@ -1,5 +1,8 @@
 // repo_delete.go is the DeletePost batch: the post doc is deleted with an Exists precondition and
 // users.postsCount decremented in the same atomic batch, so concurrent deletes of one post decrement exactly once.
+// The same batch writes a REMOVED postRemovals entry (removals.go), so followers' refreshing timelines are told to
+// drop the post's card: a since refresh only adds rows, and without the entry a deleted post stays in every
+// follower's cached Home, profile, list and community feed until a cold reload.
 package posts
 
 import (
@@ -34,6 +37,8 @@ func (r *FirestoreRepo) DeleteOwn(ctx context.Context, id, authorID string, stag
 			b.Delete(r.ref(id), firestore.Exists)
 			r.stageViewShardsDelete(b, id) // F1: the view shards go with the post (blind, no read)
 			r.w.Counters.AddPostsCount(b, authorID, -1)
+			// The removal log entry commits only if the delete does (a failed Exists precondition fails the batch).
+			r.setRemoval(b, id, authorID, RemovalRemoved, time.Now())
 			for _, st := range stage {
 				st(b)
 			}

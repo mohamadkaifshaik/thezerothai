@@ -223,6 +223,49 @@ void main() {
       verify(() => timeline.refresh(feed)).called(1);
     });
 
+    test('quiet refreshes double the wait, a new post resets it', () async {
+      stubRefresh(snapshotOf([2, 1]));
+      expect(cubit.autoRefreshWait, kAutoRefreshInterval);
+
+      // Two automatic refreshes that bring nothing: 60 s, then 2, then 4 min.
+      when(() => timeline.sinceRefreshAttempt(feed))
+          .thenReturn(const Duration(seconds: 61));
+      await cubit.refreshIfStale();
+      expect(cubit.autoRefreshWait, const Duration(minutes: 2));
+      await cubit.refreshIfStale(); // 61 s < 2 min: skipped
+      verify(() => timeline.refresh(feed)).called(1);
+
+      when(() => timeline.sinceRefreshAttempt(feed))
+          .thenReturn(const Duration(minutes: 3));
+      await cubit.refreshIfStale();
+      expect(cubit.autoRefreshWait, const Duration(minutes: 4));
+
+      // Capped at 8 minutes.
+      when(() => timeline.sinceRefreshAttempt(feed))
+          .thenReturn(const Duration(hours: 1));
+      await cubit.refreshIfStale();
+      await cubit.refreshIfStale();
+      await cubit.refreshIfStale();
+      expect(cubit.autoRefreshWait, const Duration(minutes: 8));
+
+      // A new post brings it back to 60 s.
+      stubRefresh(snapshotOf([3, 2, 1]));
+      await cubit.refreshIfStale();
+      expect(cubit.autoRefreshWait, kAutoRefreshInterval);
+    });
+
+    test('a pull resets the wait', () async {
+      stubRefresh(snapshotOf([2, 1]));
+      when(() => timeline.sinceRefreshAttempt(feed))
+          .thenReturn(const Duration(hours: 1));
+      await cubit.refreshIfStale();
+      await cubit.refreshIfStale();
+      expect(cubit.autoRefreshWait, const Duration(minutes: 4));
+
+      await cubit.refresh();
+      expect(cubit.autoRefreshWait, kAutoRefreshInterval);
+    });
+
     test('two refreshes returning the same new post count it once', () async {
       when(() => timeline.sinceRefreshAttempt(feed)).thenReturn(null);
       stubRefresh(snapshotOf([3, 2, 1]));
