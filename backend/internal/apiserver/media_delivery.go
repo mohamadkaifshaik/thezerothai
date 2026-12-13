@@ -38,8 +38,17 @@ type mediaDelivery struct {
 }
 
 const (
-	mediaSignedURLTTL   = 30 * time.Minute
-	mediaSignedCacheTTL = 25 * time.Minute
+	// mediaSignedURLTTL is how long one signed read stays valid. A URL is reused from the cache for at most
+	// mediaSignedCacheTTL, so every URL a client receives has at least mediaSignedURLTTL - mediaSignedCacheTTL
+	// (30 minutes) left: enough to finish a long video started late, and never less than the object's browser
+	// max-age (media.servingCacheControl, 30 minutes).
+	mediaSignedURLTTL   = 60 * time.Minute
+	mediaSignedCacheTTL = 30 * time.Minute
+	// mediaSignedMinRemaining is the shortest life a delivered URL may have left.
+	mediaSignedMinRemaining = 30 * time.Minute
+	// mediaSignCacheSize is the per-instance count of signed URLs kept (about 1 KiB each). A cold feed page signs
+	// 100-200 references, so 8192 keeps a few dozen viewers' worth of pages warm and saves the signBlob round trips.
+	mediaSignCacheSize = 8192
 	// mediaSignConcurrency bounds the signBlob calls one response makes at once.
 	mediaSignConcurrency = 8
 	// fieldMediaSignFailed is the request-log field counting references blanked because they could not be signed.
@@ -47,7 +56,7 @@ const (
 )
 
 func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error)) *mediaDelivery {
-	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](2048, mediaSignedCacheTTL)}
+	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](mediaSignCacheSize, mediaSignedCacheTTL)}
 }
 
 func walkMedia(m protoreflect.Message, visit func(protoreflect.Message, protoreflect.FieldDescriptor, string)) {

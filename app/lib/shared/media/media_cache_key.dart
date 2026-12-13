@@ -36,8 +36,8 @@ String? stableMediaCacheKey(String url) {
 ///
 /// The package's default on the web (`HtmlImage`) never evicts a failed load,
 /// and the image cache matches providers by the cache key, which ignores the
-/// signature. One expired link (saved feed rows keep theirs, valid for 30
-/// minutes) then failed every later load of the same object, fresh links
+/// signature. One expired link (saved feed rows keep theirs, valid for up to
+/// an hour) then failed every later load of the same object, fresh links
 /// included, for the rest of the session. `HttpGet` evicts a failed load, so a
 /// fresh link fetches again, and keeps the bytes in memory under the same key,
 /// as the disk cache does on Android and iOS. Ignored off the web.
