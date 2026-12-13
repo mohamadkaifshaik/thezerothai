@@ -16,7 +16,8 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/media/media_cache_key.dart';
 import '../../../../shared/media/media_prefetch.dart';
-import '../../../../shared/widgets/post/media/post_media.dart' show postPhotoHeroTag;
+import '../../../../shared/widgets/post/media/post_media.dart'
+    show postPhotoHeroTag;
 import '../../../../core/widgets/layout/tablet_layout.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
@@ -34,6 +35,7 @@ import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_pickers.dart';
 import '../thread/post_detail_screen.dart';
 import 'post_video_viewer.dart';
+import 'viewer_decode.dart';
 import '../../../search/domain/search_feature_flags.dart';
 import '../shared/loaded_post.dart';
 import 'photo_actions_sheet.dart';
@@ -221,8 +223,7 @@ class _PostPhotoScreenState extends State<PostPhotoScreen> {
                       alignment: AlignmentDirectional.topStart,
                       child: PhotoCloseButton(
                         phone: phone,
-                        onPressed: () =>
-                            closePostPhoto(context, widget.postId),
+                        onPressed: () => closePostPhoto(context, widget.postId),
                       ),
                     ),
                   ),
@@ -517,7 +518,7 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
 
   void _close() =>
       (widget.onClose ??
-          () => closePostPhoto(context, widget.view.post.postId))();
+      () => closePostPhoto(context, widget.view.post.postId))();
 
   @override
   void didUpdateWidget(covariant PostPhotoViewer oldWidget) {
@@ -1019,6 +1020,12 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
             cacheKey: stableMediaCacheKey(url),
             imageRenderMethodForWeb: kMediaRenderMethodForWeb,
             fit: BoxFit.contain,
+            memCacheWidth: viewerDecodeWidth(
+              viewport: MediaQuery.sizeOf(context),
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              width: item.width,
+              height: item.height,
+            ),
             placeholder: (_, _) =>
                 const Center(child: CircularProgressIndicator()),
             errorWidget: (_, _, _) => const Center(
