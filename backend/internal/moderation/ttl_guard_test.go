@@ -20,6 +20,7 @@ func TestModerationTTLPoliciesAreInTerraform(t *testing.T) {
 		"reports_expire_at":          reportsCollection,
 		"report_evidence_expire_at":  evidenceSubcollection,
 		"moderation_cases_expire_at": casesCollection,
+		"enforcements_expire_at":     enforcementsCollection,
 	} {
 		m := regexp.MustCompile(`(?s)` + key + `\s*=\s*\{\s*collection\s*=\s*"([^"]+)"\s*field\s*=\s*"([^"]+)"\s*\}`).FindSubmatch(raw)
 		if m == nil {

@@ -265,5 +265,106 @@ class ReporterAge extends $pb.ProtobufEnum {
   const ReporterAge._(super.value, super.name);
 }
 
+/// What an enforcement does. Restrictions are checked server-side on every call (60 s cache per instance).
+class EnforcementKind extends $pb.ProtobufEnum {
+  static const EnforcementKind ENFORCEMENT_KIND_UNSPECIFIED = EnforcementKind._(
+      0, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_UNSPECIFIED');
+
+  /// A recorded warning: no restriction.
+  static const EnforcementKind ENFORCEMENT_KIND_WARN =
+      EnforcementKind._(1, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_WARN');
+
+  /// No new posts, replies, reposts, articles, plans, lists, communities, story nodes or profile edits until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_RESTRICT_POSTING =
+      EnforcementKind._(
+          2, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_RESTRICT_POSTING');
+
+  /// No new direct or group messages (MLS control messages still pass) until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_RESTRICT_MESSAGING =
+      EnforcementKind._(
+          3, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_RESTRICT_MESSAGING');
+
+  /// Left out of every leaderboard rollup until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY =
+      EnforcementKind._(
+          4, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY');
+
+  /// Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_SUSPEND_TEMPORARY =
+      EnforcementKind._(
+          5, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_SUSPEND_TEMPORARY');
+
+  /// The account is suspended with `opsctl suspend-user` (its posts hidden) until an operator lifts it. No expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_BAN =
+      EnforcementKind._(6, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_BAN');
+
+  static const $core.List<EnforcementKind> values = <EnforcementKind>[
+    ENFORCEMENT_KIND_UNSPECIFIED,
+    ENFORCEMENT_KIND_WARN,
+    ENFORCEMENT_KIND_RESTRICT_POSTING,
+    ENFORCEMENT_KIND_RESTRICT_MESSAGING,
+    ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY,
+    ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
+    ENFORCEMENT_KIND_BAN,
+  ];
+
+  static final $core.List<EnforcementKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static EnforcementKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const EnforcementKind._(super.value, super.name);
+}
+
+class AppealState extends $pb.ProtobufEnum {
+  static const AppealState APPEAL_STATE_UNSPECIFIED =
+      AppealState._(0, _omitEnumNames ? '' : 'APPEAL_STATE_UNSPECIFIED');
+  static const AppealState APPEAL_STATE_NONE =
+      AppealState._(1, _omitEnumNames ? '' : 'APPEAL_STATE_NONE');
+  static const AppealState APPEAL_STATE_PENDING =
+      AppealState._(2, _omitEnumNames ? '' : 'APPEAL_STATE_PENDING');
+  static const AppealState APPEAL_STATE_UPHELD =
+      AppealState._(3, _omitEnumNames ? '' : 'APPEAL_STATE_UPHELD');
+  static const AppealState APPEAL_STATE_OVERTURNED =
+      AppealState._(4, _omitEnumNames ? '' : 'APPEAL_STATE_OVERTURNED');
+
+  static const $core.List<AppealState> values = <AppealState>[
+    APPEAL_STATE_UNSPECIFIED,
+    APPEAL_STATE_NONE,
+    APPEAL_STATE_PENDING,
+    APPEAL_STATE_UPHELD,
+    APPEAL_STATE_OVERTURNED,
+  ];
+
+  static final $core.List<AppealState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static AppealState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AppealState._(super.value, super.name);
+}
+
+class AppealDecision extends $pb.ProtobufEnum {
+  static const AppealDecision APPEAL_DECISION_UNSPECIFIED =
+      AppealDecision._(0, _omitEnumNames ? '' : 'APPEAL_DECISION_UNSPECIFIED');
+  static const AppealDecision APPEAL_DECISION_UPHOLD =
+      AppealDecision._(1, _omitEnumNames ? '' : 'APPEAL_DECISION_UPHOLD');
+  static const AppealDecision APPEAL_DECISION_OVERTURN =
+      AppealDecision._(2, _omitEnumNames ? '' : 'APPEAL_DECISION_OVERTURN');
+
+  static const $core.List<AppealDecision> values = <AppealDecision>[
+    APPEAL_DECISION_UNSPECIFIED,
+    APPEAL_DECISION_UPHOLD,
+    APPEAL_DECISION_OVERTURN,
+  ];
+
+  static final $core.List<AppealDecision?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static AppealDecision? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AppealDecision._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

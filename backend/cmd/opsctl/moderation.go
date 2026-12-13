@@ -148,6 +148,15 @@ func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out
 	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve, backfill-cases)", sub)
 }
 
+// banRule is the rule code of the BAN that suspend-user records.
+const banRule = "ACCOUNT_SUSPENDED"
+
+// banRecorder is moderation.FirestoreRepo's ban records.
+type banRecorder interface {
+	RecordBan(ctx context.Context, actor moderation.Actor, uid, rule string, now time.Time) (moderation.Enforcement, error)
+	LiftBans(ctx context.Context, actor moderation.Actor, uid string, now time.Time) (int, error)
+}
+
 // caseBackfiller is moderation.FirestoreRepo's BackfillCases.
 type caseBackfiller interface {
 	BackfillCases(ctx context.Context, after string, limit int) (next string, folded int, err error)
@@ -593,6 +602,15 @@ func suspendUser(ctx context.Context, b *backends, uid string, a modArgs, out io
 	} else {
 		fmt.Fprintln(out, "status: already SUSPENDED; continuing with the posts")
 	}
+	if b.bans != nil {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		e, err := b.bans.RecordBan(cctx, b.actor, uid, banRule, suspendedAt)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("record the ban (re-run suspend-user to resume): %w", err)
+		}
+		fmt.Fprintf(out, "enforcement: BAN %s recorded (the account sees it and can appeal it)\n", e.ID)
+	}
 	if err := driveLoop(ctx, out, posts.ModerationCheckpoint{},
 		func(ctx context.Context, cp posts.ModerationCheckpoint) (posts.ModerationCheckpoint, bool, error) {
 			return hideAuthorPage(ctx, b, uid, cp, now, &removals)
@@ -689,6 +707,15 @@ func unsuspendUser(ctx context.Context, b *backends, uid string, dryRun bool, ou
 		fmt.Fprintln(out, "status: SUSPENDED -> ACTIVE")
 	} else {
 		fmt.Fprintln(out, "status: already ACTIVE; continuing with the posts")
+	}
+	if b.bans != nil {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		n, err := b.bans.LiftBans(cctx, b.actor, uid, now())
+		cancel()
+		if err != nil {
+			return fmt.Errorf("lift the ban record (re-run unsuspend-user to resume): %w", err)
+		}
+		fmt.Fprintf(out, "enforcement: %d BAN record(s) lifted (a pending appeal is closed as overturned)\n", n)
 	}
 	if err := driveLoop(ctx, out, posts.ModerationCheckpoint{},
 		func(ctx context.Context, cp posts.ModerationCheckpoint) (posts.ModerationCheckpoint, bool, error) {

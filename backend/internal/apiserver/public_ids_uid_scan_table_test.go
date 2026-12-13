@@ -755,6 +755,26 @@ func uidScanCaseTable() map[string]uidScanCase {
 					RuleCode: "UIDSCAN", IdempotencyKey: uidScanKey("resolvecase")}
 			}},
 
+		moderationv1connect.ModerationAdminServiceEnforceAccountProcedure: {Phase: uidScanWrite, Want: "any", Why: "needs F's live claim on the case at that moment, which the claim sweeps move",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.EnforceAccountRequest{CaseId: w.Case, Kind: moderationv1.EnforcementKind_ENFORCEMENT_KIND_WARN, RuleCode: "UIDSCAN",
+					IdempotencyKey: uidScanKey("enforce")}
+			}},
+		moderationv1connect.ModerationAdminServiceListAppealsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &moderationv1.ListAppealsRequest{}
+		}},
+		moderationv1connect.ModerationAdminServiceResolveAppealProcedure: {Phase: uidScanWrite, Want: "error", Why: "no appeal of that id exists: the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.ResolveAppealRequest{EnforcementId: "00000000000000000000000000000000", Decision: moderationv1.AppealDecision_APPEAL_DECISION_UPHOLD}
+			}},
+		moderationv1connect.ModerationServiceGetMyEnforcementsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &moderationv1.GetMyEnforcementsRequest{}
+		}},
+		moderationv1connect.ModerationServiceSubmitAppealProcedure: {Phase: uidScanWrite, Want: "error", Why: "F has no enforcement of that id: the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.SubmitAppealRequest{EnforcementId: "00000000000000000000000000000000", Text: "scan", IdempotencyKey: uidScanKey("appeal")}
+			}},
+
 		// ---- notifications ----
 		notificationsv1connect.NotificationServiceListNotificationsProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &notificationsv1.ListNotificationsRequest{PageSize: 50}

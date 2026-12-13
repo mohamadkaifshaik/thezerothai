@@ -137,7 +137,7 @@ func validateAuditEntry(e AuditEntry) error {
 		if e.Actor.UID == "" || !e.Actor.Role.Valid() {
 			return errors.New("moderation: audit entry: staff actor needs a uid and a role")
 		}
-	case ActorReporter, ActorSystem:
+	case ActorReporter, ActorSystem, ActorSubject:
 		if e.Actor.UID != "" {
 			return errors.New("moderation: audit entry: only a staff actor carries a uid")
 		}
@@ -244,11 +244,11 @@ func reportState(st Status, res Resolution) string {
 const deletedAccount = "deleted"
 
 // purgeStaffAndAudit is the account-deletion part of the audit model (run by PurgeReporter once the account's reports
-// are anonymised). It deletes staffRoles/{uid}, purges the account from moderation cases (purgeCases), and in every
-// audit entry that names the account (as the staff actor, or as an ACCOUNT or STAFF target) replaces the uid with
-// "deleted". That is the only update any code path makes to an audit entry: the action, states, reason, note and time
-// stay, so the decision record survives without the identity. One page per kind per call; updated entries leave the
-// queries, so the step converges and is self-resuming.
+// are anonymised). It deletes staffRoles/{uid}, purges the account from moderation cases (purgeCases) and from
+// enforcements (purgeEnforcements), and in every audit entry that names the account (as the staff actor, or as an
+// ACCOUNT or STAFF target) replaces the uid with "deleted". That is the only update any code path makes to an audit
+// entry: the action, states, reason, note and time stay, so the decision record survives without the identity. One
+// page per kind per call; updated entries leave the queries, so the step converges and is self-resuming.
 func (r *FirestoreRepo) purgeStaffAndAudit(ctx context.Context, uid string, cp Checkpoint) (Checkpoint, bool, error) {
 	if _, err := r.client.Collection(staffCollection).Doc(uid).Delete(ctx); err != nil && status.Code(err) != codes.NotFound {
 		return cp, false, fmt.Errorf("moderation: purge staff role: %w", err)
@@ -288,5 +288,9 @@ func (r *FirestoreRepo) purgeStaffAndAudit(ctx context.Context, uid string, cp C
 	if err != nil {
 		return cp, false, err
 	}
-	return cp, done && casesDone, nil
+	enfDone, err := r.purgeEnforcements(ctx, uid)
+	if err != nil {
+		return cp, false, err
+	}
+	return cp, done && casesDone && enfDone, nil
 }

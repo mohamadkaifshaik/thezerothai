@@ -8,6 +8,7 @@ import (
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -90,7 +91,8 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		rateLimit:            rlCfg,
 		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
-		publicIDs: publicIDs,
+		restrictions: restrictionsInterceptor(moderation.NewRestrictionCache(moderation.NewFirestoreRepo(fsClient, nil), nil), time.Now),
+		publicIDs:    publicIDs,
 	}, ticksInterceptor(featureFlags, tickSource, log))
 	if cfg.Env == "prod" || cfg.Env == "dev" {
 		chain = append(chain, mediaMod.delivery.interceptor())

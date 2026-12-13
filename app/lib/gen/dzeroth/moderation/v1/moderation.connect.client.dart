@@ -43,6 +43,48 @@ extension type ModerationServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+  /// decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+  /// FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+  Future<dzerothmoderationv1moderation.GetMyEnforcementsResponse> getMyEnforcements(
+    dzerothmoderationv1moderation.GetMyEnforcementsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationService.getMyEnforcements,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+  /// characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+  /// was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+  /// idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+  /// suspended account.
+  Future<dzerothmoderationv1moderation.SubmitAppealResponse> submitAppeal(
+    dzerothmoderationv1moderation.SubmitAppealRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationService.submitAppeal,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }
 /// ModerationAdminService is the platform moderators' queue (the moderation console). Every RPC first reads the caller's
 /// staff role server-side (staffRoles/{uid}, never anything in the request) and refuses a caller whose role lacks the
@@ -166,6 +208,69 @@ extension type ModerationAdminServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.ModerationAdminService.resolveCase,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+  /// content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+  /// `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+  /// LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+  /// the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+  /// enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+  /// idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+  Future<dzerothmoderationv1moderation.EnforceAccountResponse> enforceAccount(
+    dzerothmoderationv1moderation.EnforceAccountRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.enforceAccount,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+  Future<dzerothmoderationv1moderation.ListAppealsResponse> listAppeals(
+    dzerothmoderationv1moderation.ListAppealsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.listAppeals,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+  /// moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+  /// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+  /// ERROR_REASON_MODERATION_CONFLICT.
+  Future<dzerothmoderationv1moderation.ResolveAppealResponse> resolveAppeal(
+    dzerothmoderationv1moderation.ResolveAppealRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.resolveAppeal,
       input,
       signal: signal,
       headers: headers,

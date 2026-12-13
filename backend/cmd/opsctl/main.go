@@ -71,6 +71,9 @@ type backends struct {
 	audit moderation.AuditLog
 	// cases serves reports backfill-cases.
 	cases caseBackfiller
+	// bans records the BAN enforcement of suspend-user (and lifts it in unsuspend-user), so the account sees the
+	// decision and can appeal it. nil skips the record (tests).
+	bans  banRecorder
 	actor moderation.Actor
 	// messages takes one direct message down (`opsctl messages takedown`).
 	messages messaging.Moderator
@@ -237,6 +240,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		staff:            moderationRepo,
 		audit:            moderationRepo,
 		cases:            moderationRepo,
+		bans:             moderationRepo,
 		messages:         msgRepo,
 		placeholder:      msgRepo,
 		plaintext:        msgRepo,

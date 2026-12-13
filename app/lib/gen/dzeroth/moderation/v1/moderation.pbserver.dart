@@ -23,11 +23,19 @@ export 'moderation.pb.dart';
 abstract class ModerationServiceBase extends $pb.GeneratedService {
   $async.Future<$1.ReportContentResponse> reportContent(
       $pb.ServerContext ctx, $1.ReportContentRequest request);
+  $async.Future<$1.GetMyEnforcementsResponse> getMyEnforcements(
+      $pb.ServerContext ctx, $1.GetMyEnforcementsRequest request);
+  $async.Future<$1.SubmitAppealResponse> submitAppeal(
+      $pb.ServerContext ctx, $1.SubmitAppealRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
       case 'ReportContent':
         return $1.ReportContentRequest();
+      case 'GetMyEnforcements':
+        return $1.GetMyEnforcementsRequest();
+      case 'SubmitAppeal':
+        return $1.SubmitAppealRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -38,6 +46,10 @@ abstract class ModerationServiceBase extends $pb.GeneratedService {
     switch (methodName) {
       case 'ReportContent':
         return reportContent(ctx, request as $1.ReportContentRequest);
+      case 'GetMyEnforcements':
+        return getMyEnforcements(ctx, request as $1.GetMyEnforcementsRequest);
+      case 'SubmitAppeal':
+        return submitAppeal(ctx, request as $1.SubmitAppealRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -62,6 +74,12 @@ abstract class ModerationAdminServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.ReleaseCaseRequest request);
   $async.Future<$1.ResolveCaseResponse> resolveCase(
       $pb.ServerContext ctx, $1.ResolveCaseRequest request);
+  $async.Future<$1.EnforceAccountResponse> enforceAccount(
+      $pb.ServerContext ctx, $1.EnforceAccountRequest request);
+  $async.Future<$1.ListAppealsResponse> listAppeals(
+      $pb.ServerContext ctx, $1.ListAppealsRequest request);
+  $async.Future<$1.ResolveAppealResponse> resolveAppeal(
+      $pb.ServerContext ctx, $1.ResolveAppealRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -77,6 +95,12 @@ abstract class ModerationAdminServiceBase extends $pb.GeneratedService {
         return $1.ReleaseCaseRequest();
       case 'ResolveCase':
         return $1.ResolveCaseRequest();
+      case 'EnforceAccount':
+        return $1.EnforceAccountRequest();
+      case 'ListAppeals':
+        return $1.ListAppealsRequest();
+      case 'ResolveAppeal':
+        return $1.ResolveAppealRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -97,6 +121,12 @@ abstract class ModerationAdminServiceBase extends $pb.GeneratedService {
         return releaseCase(ctx, request as $1.ReleaseCaseRequest);
       case 'ResolveCase':
         return resolveCase(ctx, request as $1.ResolveCaseRequest);
+      case 'EnforceAccount':
+        return enforceAccount(ctx, request as $1.EnforceAccountRequest);
+      case 'ListAppeals':
+        return listAppeals(ctx, request as $1.ListAppealsRequest);
+      case 'ResolveAppeal':
+        return resolveAppeal(ctx, request as $1.ResolveAppealRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

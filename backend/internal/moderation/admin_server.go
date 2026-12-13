@@ -55,7 +55,9 @@ type AdminDeps struct {
 	Audit   AuditLog
 	Posts   PostTakedown
 	Cleanup PostCopyCleanup
-	Now     func() time.Time
+	// Enforcements serves EnforceAccount, ListAppeals and ResolveAppeal.
+	Enforcements StaffEnforcementStore
+	Now          func() time.Time
 }
 
 // cleanupPages bounds the copy cleanup one ResolveCase runs; a post with more copies is finished by

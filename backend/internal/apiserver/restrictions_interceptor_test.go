@@ -1,0 +1,142 @@
+package apiserver
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
+	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1/moderationv1connect"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
+	"github.com/dzeroth/dzeroth/backend/internal/moderation"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+)
+
+type fixedRestrictions struct {
+	r   moderation.Restrictions
+	err error
+	n   int
+}
+
+func (f *fixedRestrictions) Get(context.Context, string) (moderation.Restrictions, error) {
+	f.n++
+	return f.r, f.err
+}
+
+var restrictNow = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+// callRestricted serves proc behind the restriction interceptor as uid and returns the call's error.
+func callRestricted(t *testing.T, rc restrictionGetter, uid, proc string, msg *messagingv1.SendMessageRequest) error {
+	t.Helper()
+	withUID := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			if uid != "" {
+				ctx = authn.WithClaims(ctx, authn.Claims{UID: uid, SignInProvider: authn.SignInProviderGoogle})
+			}
+			return next(ctx, req)
+		}
+	})
+	h := connect.NewUnaryHandler(proc, func(context.Context, *connect.Request[messagingv1.SendMessageRequest]) (*connect.Response[messagingv1.SendMessageRequest], error) {
+		return connect.NewResponse(&messagingv1.SendMessageRequest{}), nil
+	}, connect.WithInterceptors(withUID, restrictionsInterceptor(rc, func() time.Time { return restrictNow })))
+	mux := http.NewServeMux()
+	mux.Handle(proc, h)
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	client := connect.NewClient[messagingv1.SendMessageRequest, messagingv1.SendMessageRequest](srv.Client(), srv.URL+proc)
+	if msg == nil {
+		msg = &messagingv1.SendMessageRequest{}
+	}
+	_, err := client.CallUnary(context.Background(), connect.NewRequest(msg))
+	return err
+}
+
+func restrictedCode(err error) (connect.Code, string) {
+	var ce *connect.Error
+	if !errors.As(err, &ce) {
+		return connect.CodeUnknown, ""
+	}
+	return ce.Code(), ce.Message()
+}
+
+func TestRestrictions_PostingMessagingAndSuspension(t *testing.T) {
+	hour := time.Hour
+	posting := &fixedRestrictions{r: moderation.Restrictions{PostingUntil: restrictNow.Add(hour)}}
+	if err := callRestricted(t, posting, "u", postsv1connect.PostServiceCreatePostProcedure, nil); err == nil {
+		t.Fatal("CreatePost passed a posting restriction")
+	} else if code, msg := restrictedCode(err); code != connect.CodePermissionDenied || msg == "" {
+		t.Fatalf("CreatePost = %v %q", code, msg)
+	}
+	if err := callRestricted(t, posting, "u", messagingv1connect.MessagingServiceSendMessageProcedure, nil); err != nil {
+		t.Fatalf("SendMessage under a posting restriction = %v", err)
+	}
+	if err := callRestricted(t, posting, "u", graphv1connect.GraphServiceFollowProcedure, nil); err != nil {
+		t.Fatalf("Follow under a posting restriction = %v", err)
+	}
+
+	messaging := &fixedRestrictions{r: moderation.Restrictions{MessagingUntil: restrictNow.Add(hour)}}
+	if err := callRestricted(t, messaging, "u", messagingv1connect.MessagingServiceSendMessageProcedure, nil); err == nil {
+		t.Fatal("SendMessage passed a messaging restriction")
+	}
+	if err := callRestricted(t, messaging, "u", messagingv1connect.MessagingServiceSendMessageProcedure, &messagingv1.SendMessageRequest{ControlMessage: true}); err != nil {
+		t.Fatalf("an MLS control message was refused: %v", err)
+	}
+	if err := callRestricted(t, messaging, "u", postsv1connect.PostServiceCreatePostProcedure, nil); err != nil {
+		t.Fatalf("CreatePost under a messaging restriction = %v", err)
+	}
+
+	suspended := &fixedRestrictions{r: moderation.Restrictions{SuspendedUntil: restrictNow.Add(hour)}}
+	if err := callRestricted(t, suspended, "u", graphv1connect.GraphServiceFollowProcedure, nil); err == nil {
+		t.Fatal("Follow passed a temporary suspension")
+	}
+	for _, p := range enforcementReachable() {
+		if err := callRestricted(t, suspended, "u", p, nil); err != nil {
+			t.Fatalf("%s under a suspension = %v", p, err)
+		}
+	}
+	if suspended.n != 1 {
+		t.Fatalf("reads = %d: the reachable set must not read restrictions", suspended.n)
+	}
+
+	expired := &fixedRestrictions{r: moderation.Restrictions{PostingUntil: restrictNow.Add(-time.Second), SuspendedUntil: restrictNow}}
+	if err := callRestricted(t, expired, "u", postsv1connect.PostServiceCreatePostProcedure, nil); err != nil {
+		t.Fatalf("an expired restriction still applies: %v", err)
+	}
+}
+
+func TestRestrictions_FailClosedAndAnonymous(t *testing.T) {
+	broken := &fixedRestrictions{err: errors.New("firestore down")}
+	if err := callRestricted(t, broken, "u", graphv1connect.GraphServiceFollowProcedure, nil); err == nil {
+		t.Fatal("a failed restriction read let the call through")
+	}
+	if err := callRestricted(t, broken, "", identityv1connect.IdentityServiceCreateProfileProcedure, nil); err != nil {
+		t.Fatalf("a call without a uid = %v (the upstream gates own it)", err)
+	}
+}
+
+// Every procedure the restriction sets name is a registered one, so a rename cannot silently drop a restriction.
+func TestRestrictions_SetsNameRegisteredProcedures(t *testing.T) {
+	known := map[string]bool{}
+	procs, _ := uidScanProcedures()
+	for _, p := range procs {
+		known[p] = true
+	}
+	for _, set := range [][]string{postingProcedures(), messagingProcedures(), enforcementReachable()} {
+		for _, p := range set {
+			if !known[p] {
+				t.Errorf("%s is not a registered procedure", p)
+			}
+		}
+	}
+	if !known[moderationv1connect.ModerationServiceSubmitAppealProcedure] {
+		t.Fatal("the registered procedure list is broken")
+	}
+}
