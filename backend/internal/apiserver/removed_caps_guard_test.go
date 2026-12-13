@@ -14,6 +14,7 @@ import (
 	identityv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 	keysv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/keys/v1/keysv1connect"
 	messagingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1/messagingv1connect"
+	notificationsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/notifications/v1/notificationsv1connect"
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
 	rankingsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
@@ -62,6 +63,8 @@ var expectedDailyCaps = map[string][]string{
 	"profile_view_daily":  {identityv1connect.IdentityServiceGetProfileProcedure},
 	// MarkNotInterested (Explore feed RPC, EXPLORE_HIDDEN_PER_DAY): its own counter.
 	"explore_hidden_daily": {searchv1connect.SearchServiceMarkNotInterestedProcedure},
+	// UpdateNotificationPrefs (NOTIFICATION_PREFS_UPDATES_PER_DAY): every push settings save, a no-op one included.
+	"notification_prefs_update_daily": {notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure},
 	"follow_list_daily": {
 		graphv1connect.GraphServiceListFollowersProcedure, graphv1connect.GraphServiceListFollowingProcedure,
 	},

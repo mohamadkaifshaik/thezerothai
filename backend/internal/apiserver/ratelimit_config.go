@@ -153,6 +153,10 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// (rlBookmarks, RATE_LIMIT_BOOKMARKS_PER_MIN, 30/min) and has its own per-uid daily call cap, limit_name
 	// "explore_hidden_daily" (EXPLORE_HIDDEN_PER_DAY, default 300), counting every call, a repeat hide included.
 	exploreHiddenDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ExploreHiddenPerDay)
+	// UpdateNotificationPrefs (a full rewrite of users/{uid}/settings/notifications) keeps the default per-minute bucket and
+	// has its own per-uid daily call cap, limit_name "notification_prefs_update_daily" (NOTIFICATION_PREFS_UPDATES_PER_DAY,
+	// default 100), counting every call. GetNotificationPrefs is a read and has no daily cap.
+	notificationPrefsUpdateDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.NotificationPrefsUpdatesPerDay)
 
 	// SendMessage has its own per-user bucket (RATE_LIMIT_MESSAGES_SEND_PER_MIN, 20/min per instance) and a per-uid
 	// daily call cap (MESSAGES_SENDS_PER_DAY, limit_name "messages_daily"); ListConversations and ListMessages share one read
@@ -462,6 +466,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 			searchv1connect.SearchServiceSearchPeopleProcedure:      {Name: "search_people_daily", Cap: searchPeopleDailyCap},
 			searchv1connect.SearchServiceMarkNotInterestedProcedure: {Name: "explore_hidden_daily", Cap: exploreHiddenDailyCap},
+
+			notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure: {Name: "notification_prefs_update_daily", Cap: notificationPrefsUpdateDailyCap},
 
 			graphv1connect.GraphServiceListFollowersProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
 			graphv1connect.GraphServiceListFollowingProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
