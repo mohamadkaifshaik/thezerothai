@@ -4,7 +4,9 @@ syntax = "proto3";
 // backend/internal/media.
 // Collections owned: media/{mediaId} (TTL on expireAt while PENDING), admin/vision-{yyyymm} (SafeSearch usage counter: a cost meter, it never limits screening).
 // Bytes never pass through the API: clients PUT to a private upload bucket with V4 signed URLs; approved
-// objects are copied to the public-read media bucket (both us-central1).
+// objects are copied to the private media bucket (both us-central1) and served through short-lived signed GET URLs
+// (apiserver's media delivery). Names such as Deps.PublicBaseURL and publicObject in backend/internal/media predate the
+// private bucket and mean "the serving bucket".
 package dzeroth.media.v1;
 
 import "dzeroth/common/v1/common.proto";

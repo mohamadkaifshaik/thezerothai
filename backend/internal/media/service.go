@@ -235,9 +235,9 @@ func uploadObjects(d *Doc) []string {
 // nameSuffixLen is the number of random bytes behind a public object name suffix (128 bits).
 const nameSuffixLen = 16
 
-// newNameSuffix returns 128 bits from crypto/rand as 32 lowercase hex characters. The public bucket is public-read,
-// so a name that can be derived from the media id would let anyone who learns an id fetch an image whose post they
-// may not see; the suffix makes new names unguessable. The alphabet has no "_" and no "-",
+// newNameSuffix returns 128 bits from crypto/rand as 32 lowercase hex characters. The serving bucket is private now
+// (reads go through signed URLs after an audience check), but a signed URL can be passed on and older objects were
+// public-read, so names stay unguessable from the media id: defence in depth, not the access control itself. The alphabet has no "_" and no "-",
 // so the suffix can never be confused with the id separator or the thumbnail marker.
 func newNameSuffix() (string, error) {
 	var b [nameSuffixLen]byte
@@ -309,16 +309,12 @@ func (s *service) validateUploadItem(i int, p Purpose, it UploadItem) error {
 		return apierr.Validation(field("full_size_bytes"), fmt.Sprintf("the image must be at most %s after compression", byteSize(maxFull)))
 	case it.ThumbBytes <= 0 || it.ThumbBytes > maxThumb:
 		return apierr.Validation(field("thumb_size_bytes"), fmt.Sprintf("the thumbnail must be at most %s", byteSize(maxThumb)))
-	case it.Width <= 0 || it.Width > MaxDimension || it.Height <= 0 || it.Height > MaxDimension:
-		return apierr.Validation(field("width"), "width and height must be between 1 and 4096")
-	case it.ContentType == ContentTypeMP4 && (it.Width > 1920 || it.Height > 1920):
-		return apierr.Validation(field("width"), "videos can be up to 1920 pixels on each side")
-	case it.ContentType == ContentTypeGIF && (it.Width > s.gifMaxEdge() || it.Height > s.gifMaxEdge()):
-		return apierr.Validation(field("width"), fmt.Sprintf("a GIF can be at most %d pixels on each side", s.gifMaxEdge()))
-	case isStill(it.ContentType) && IsAvatarPurpose(p) && (it.Width != it.Height || it.Width > MaxAvatarEdge):
-		return apierr.Validation(field("width"), fmt.Sprintf("an avatar must be a square of at most %d pixels", MaxAvatarEdge))
-	case isStill(it.ContentType) && (it.Width > MaxPostImageEdge || it.Height > MaxPostImageEdge):
-		return apierr.Validation(field("width"), fmt.Sprintf("a photo can be at most %d pixels on each side", MaxPostImageEdge))
+	case it.Width <= 0 || it.Height <= 0:
+		return apierr.Validation(field("width"), "width and height must be at least 1 pixel")
+	case it.Width > s.maxEdge(p, it.ContentType) || it.Height > s.maxEdge(p, it.ContentType):
+		return apierr.Validation(field("width"), s.maxEdgeMessage(p, it.ContentType))
+	case isStill(it.ContentType) && IsAvatarPurpose(p) && it.Width != it.Height:
+		return apierr.Validation(field("width"), s.maxEdgeMessage(p, it.ContentType))
 	case len(it.PartMD5s) == 0 && it.FullCRC32C != "":
 		return apierr.Validation(field("full_crc32c"), "full_crc32c is only for an upload in parts")
 	case len(it.PartMD5s) == 0 && !md5b64Pattern.MatchString(it.FullMD5):
@@ -370,6 +366,34 @@ func validateThumbType(field string, it UploadItem) error {
 }
 
 // gifMaxEdge is GIF_MAX_EDGE, 1,280 when unset.
+// maxEdge is the largest width or height CreateUpload accepts for one item of contentType (already validated) uploaded
+// for p, never more than MaxDimension.
+func (s *service) maxEdge(p Purpose, contentType string) int {
+	switch {
+	case contentType == ContentTypeMP4:
+		return MaxVideoEdge
+	case contentType == ContentTypeGIF:
+		return min(s.gifMaxEdge(), MaxDimension)
+	case IsAvatarPurpose(p):
+		return MaxAvatarEdge
+	}
+	return MaxPostImageEdge
+}
+
+// maxEdgeMessage names the limit maxEdge applies, so a refusal tells the caller the cap that applies to this item
+// rather than the 4096 px frame (media audit M-21).
+func (s *service) maxEdgeMessage(p Purpose, contentType string) string {
+	switch {
+	case contentType == ContentTypeMP4:
+		return fmt.Sprintf("videos can be up to %d pixels on each side", MaxVideoEdge)
+	case contentType == ContentTypeGIF:
+		return fmt.Sprintf("a GIF can be at most %d pixels on each side", s.maxEdge(p, contentType))
+	case IsAvatarPurpose(p):
+		return fmt.Sprintf("an avatar must be a square of at most %d pixels", MaxAvatarEdge)
+	}
+	return fmt.Sprintf("a photo can be at most %d pixels on each side", MaxPostImageEdge)
+}
+
 func (s *service) gifMaxEdge() int {
 	if s.GifMaxEdge > 0 {
 		return s.GifMaxEdge
