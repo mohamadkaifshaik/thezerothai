@@ -58,7 +58,7 @@ func (f *fakeTrends) Unhide(ctx context.Context, tag string) (search.HideResult,
 func runTrends(f *fakeTrends, stdin string, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{trends: f, close: func() {}}, nil
+		return &backends{trends: f, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)

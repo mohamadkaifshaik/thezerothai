@@ -135,6 +135,8 @@ var lifecycleCollections = []collectionRow{
 	{Name: "userLikes", Disposition: erasedByStep, Step: "engagement", ExportNote: "a cache of the likes and reposts sections (post ids only)", Owner: "engagement", Cite: "ADR-0018 D7, ADR-0011 Q1"},
 	{Name: "media", Disposition: erasedByStep, Step: "media", Section: "media", Owner: "media", Cite: "ADR-0005, ADR-0011 Q1 (P4 media Eraser: objects first, then documents)"},
 	{Name: "reports", Disposition: erasedByStep, Step: "reports", Section: "reports", Owner: "moderation (P7)", Cite: "ADR-0016 D5 (reporterId cleared; reports about the user kept until resolved + 90 d), ADR-0011 Q1"},
+	{Name: "staffRoles", Disposition: erasedByStep, Step: "reports", ExportNote: "trust-and-safety staff role (role, grantedBy, grantedAt) deleted on account deletion; operational access record, not exported", Owner: "moderation", Cite: "runbook docs/runbooks/moderation-staff-and-audit.md; ADR-0011 Q1 erasure"},
+	{Name: "moderationAudit", Disposition: erasedByStep, Step: "reports", ExportNote: "append-only trust-and-safety decision log; the deleted account's uid is replaced with \"deleted\" as actor or target, the decision record stays; not exported", Owner: "moderation", Cite: "runbook docs/runbooks/moderation-staff-and-audit.md; ADR-0011 Q1 erasure"},
 	// A log keyed by post id (state, createdAt, expireAt) whose entries carry
 	// the post author's uid (authorId, a pseudonymous link) so readers can scope them per feed. The posts step deletes
 	// them by authorId (PurgeUser phase 2); the 32-day TTL is only the backstop, so no residue allowlist entry exists.

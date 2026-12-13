@@ -86,7 +86,7 @@ func (e *hiddenEnv) post(id, cid string, reply bool, at time.Time, moderation st
 func (e *hiddenEnv) cli(args ...string) (code int, stdout, stderr string) {
 	e.t.Helper()
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{communities: e.crepo, hidden: e.crepo, close: func() {}}, nil
+		return &backends{communities: e.crepo, hidden: e.crepo, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	var out, errOut bytes.Buffer
 	code = run(context.Background(), append(args, "--project", e.project), strings.NewReader(""), &out, &errOut, open, func() time.Time { return e.now })

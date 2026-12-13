@@ -252,6 +252,14 @@
       ]
     },
     {
+      "collectionGroup": "moderationAudit",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "targetKey", "order": "ASCENDING" },
+        { "fieldPath": "at", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "scheduled",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
