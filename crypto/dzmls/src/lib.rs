@@ -49,3 +49,6 @@ pub(crate) const LIFETIME_SECONDS: u64 = 157_680_000;
 
 /// Largest wire input (key package, Welcome, message) accepted before parsing.
 pub(crate) const MAX_WIRE_LEN: usize = 65536;
+
+/// Largest MLS epoch representable without precision loss across JS/WASM (`2^53 - 1`, `Number.MAX_SAFE_INTEGER`).
+pub const MAX_SAFE_EPOCH: u64 = (1u64 << 53) - 1;

@@ -61,9 +61,9 @@ final class SessionEndedInterceptor {
   final AuthTokenProvider _tokens;
   final SessionUidReader _sessionUid;
 
-  /// How many forced refreshes finished.
-  int _refreshes = 0;
-  Future<bool>? _refreshing;
+  /// How many forced refreshes finished per account uid.
+  final Map<String, int> _refreshesByUid = {};
+  final Map<String, Future<bool>> _refreshingByUid = {};
 
   /// The account whose end this burst already reported.
   String? _endedUid;
@@ -75,12 +75,15 @@ final class SessionEndedInterceptor {
       // Synchronous, before the first await: the account of this call.
       final uid = _sessionUid();
       if (_endedUid != null && uid != _endedUid) _endedUid = null;
-      final seen = _refreshes;
+      final seen = uid == null ? 0 : (_refreshesByUid[uid] ?? 0);
       final connect.Response<I, O> response;
       try {
         response = await next(request);
       } on connect.ConnectException catch (e) {
         if (uid == null || !isSessionEndedFailure(e)) rethrow;
+        // If another account signed in while this request was in flight, never
+        // refresh or report on the new user's session.
+        if (_sessionUid() != uid) throw const RequestSessionChangedException();
         // Already reported for this account: no refresh, no retry, but report
         // again (fix round ruling 3): if that sign-out failed, the user is
         // still signed in and this is its next try; the bloc drops the
@@ -94,11 +97,12 @@ final class SessionEndedInterceptor {
         // cut itself: it is reported (the bloc signs out with the removed
         // device's notice) and the refusal is rethrown, with no retry.
         // Stale-token race (n1): a call sent before a dead refresh finished
-        // (seen != _refreshes) skips this and retries once with the SDK's
-        // token; that retry is refused again and reports, so it costs one
+        // (seen != _refreshesByUid[uid]) skips this and retries once with the
+        // SDK's token; that retry is refused again and reports, so it costs one
         // extra request, never a missed end.
-        if (seen == _refreshes && await _refresh()) {
-          _report(uid);
+        if (seen == (_refreshesByUid[uid] ?? 0) && await _refresh(uid)) {
+          final current = _sessionUid();
+          if (current == uid || current == null) _report(uid);
           rethrow;
         }
         if (_sessionUid() != uid) throw const RequestSessionChangedException();
@@ -118,7 +122,10 @@ final class SessionEndedInterceptor {
     try {
       response = await next(request);
     } on connect.ConnectException catch (e) {
-      if (isSessionEndedFailure(e)) _report(uid);
+      if (isSessionEndedFailure(e)) {
+        final current = _sessionUid();
+        if (current == uid || current == null) _report(uid);
+      }
       rethrow;
     }
     if (_endedUid == uid) _endedUid = null;
@@ -132,25 +139,14 @@ final class SessionEndedInterceptor {
     _tokens.reportSessionEnded(uid);
   }
 
-  /// One forced refresh shared by every call refused while it runs. A failed
-  /// refresh, or one that takes longer than [kSessionEndedRefreshTimeout]
-  /// (security N-L6), is not an answer: the retry still goes (with whatever
-  /// token the SDK has) and decides.
-  ///
-  /// N1: `_refreshing` is assigned before the body can finish (the body
-  /// always suspends: [Future.sync] turns a synchronous throw into a failed
-  /// future), so a finished refresh never stays in place.
-  ///
-  /// N2: a second refresh within one burst is possible: a call that entered
-  /// after the first one finished and is refused before the end is reported
-  /// starts another. Bounded (one token call per such wave) and accepted.
-  ///
-  /// Answers true only when the refresh failed with [DeadSignInException]
-  /// (fix round 1, R1); every call that joined the refresh gets the same
-  /// answer.
-  Future<bool> _refresh() => _refreshing ??= _runRefresh();
+  /// One forced refresh per [uid] shared by every call of that account refused
+  /// while it runs. A failed refresh, or one that takes longer than
+  /// [kSessionEndedRefreshTimeout] (security N-L6), is not an answer: the retry
+  /// still goes (with whatever token the SDK has) and decides.
+  Future<bool> _refresh(String uid) =>
+      _refreshingByUid[uid] ??= _runRefresh(uid);
 
-  Future<bool> _runRefresh() async {
+  Future<bool> _runRefresh(String uid) async {
     try {
       await Future.sync(_tokens.refreshIdToken)
           .timeout(kSessionEndedRefreshTimeout);
@@ -161,8 +157,8 @@ final class SessionEndedInterceptor {
       // A failure or the timeout (TimeoutException): the retry decides.
       return false;
     } finally {
-      _refreshes++;
-      _refreshing = null;
+      _refreshesByUid[uid] = (_refreshesByUid[uid] ?? 0) + 1;
+      _refreshingByUid.remove(uid);
     }
   }
 }

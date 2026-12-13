@@ -1262,10 +1262,12 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final now = DateTime.now();
       final last = _lastResumeRefresh;
+      final delta = last == null ? null : now.difference(last);
       if (_accountUid != null &&
           widget.onboardingBloc.state.status == OnboardingStatus.ready &&
-          (last == null ||
-              now.difference(last) >= const Duration(seconds: 60))) {
+          (delta == null ||
+              delta.isNegative ||
+              delta >= const Duration(seconds: 60))) {
         _lastResumeRefresh = now;
         widget.onboardingBloc.add(const OnboardingRefreshRequested());
       }

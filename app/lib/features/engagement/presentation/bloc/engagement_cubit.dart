@@ -136,11 +136,12 @@ class EngagementCubit extends Cubit<EngagementState> {
   void adjustReplyCount(String postId, int delta) {
     if (isClosed || postId.isEmpty || delta == 0) return;
     final next = Map<String, int>.of(state.replyDeltas);
-    final updated = (next[postId] ?? 0) + delta;
-    if (updated == 0) {
-      next.remove(postId);
-    } else {
+    final updated = (next.remove(postId) ?? 0) + delta;
+    if (updated != 0) {
       next[postId] = updated;
+      while (next.length > maxTargets) {
+        next.remove(next.keys.first);
+      }
     }
     emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
   }
@@ -177,7 +178,11 @@ class EngagementCubit extends Cubit<EngagementState> {
           existing.shareCount != c.shareCount ||
           existing.viewCount != c.viewCount) {
         nextLive ??= Map<String, posts_pb.PostCounters>.of(state.liveCounters);
+        nextLive.remove(c.postId);
         nextLive[c.postId] = c;
+        while (nextLive.length > maxTargets) {
+          nextLive.remove(nextLive.keys.first);
+        }
       }
       if (state.replyDeltas.containsKey(c.postId)) {
         nextReplyDeltas ??= Map<String, int>.of(state.replyDeltas);

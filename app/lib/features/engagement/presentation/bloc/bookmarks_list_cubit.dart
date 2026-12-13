@@ -110,10 +110,11 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
   Future<void> refresh() async {
     if (_refreshing) return;
     _refreshing = true;
-    final round = _round;
+    _loadingMore = false;
+    final round = ++_round;
     _seenSession = _repository.sessionGeneration;
     try {
-      final result = await _fetch(token: '');
+      final result = await _fetch(token: '', round: round);
       if (isClosed || round != _round) return;
       if (result == null) return _sessionEnded();
       _noticeFromPaging = false;
@@ -174,6 +175,7 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
       final result = await _fetch(
         token: state.nextPageToken,
         known: state.items,
+        round: round,
       );
       if (isClosed || round != _round) return;
       if (result == null) return _sessionEnded();
@@ -250,18 +252,25 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
     }
   }
 
+  /// Maximum consecutive empty/filtered pages [_fetch] will skip in one round.
+  static const int _maxEmptyPages = 10;
+
   /// One request round: asks for [token] and keeps following the token while
   /// the pages bring no row the screen does not already have ([known]) -
   /// the server drops what the viewer may not see, so an empty page with a
   /// token is normal. Null: the session ended meanwhile.
   Future<({List<pb.PostView> items, String token})?> _fetch({
     required String token,
+    required int round,
     List<pb.PostView> known = const [],
   }) async {
     final seen = {for (final v in known) engagementTargetId(v.post)};
     final fresh = <pb.PostView>[];
     var next = token;
-    while (true) {
+    for (var pages = 0; pages < _maxEmptyPages; pages++) {
+      if (isClosed || round != _round) {
+        return (items: fresh, token: next);
+      }
       final page = await _repository.listBookmarks(
         pageToken: next,
         pageSize: pageSize,
@@ -280,6 +289,7 @@ class BookmarksListCubit extends Cubit<BookmarksListState> {
       }
       next = following;
     }
+    return (items: fresh, token: next);
   }
 
   void _onEvent(BookmarkEvent event) {

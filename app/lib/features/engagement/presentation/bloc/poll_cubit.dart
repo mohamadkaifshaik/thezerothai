@@ -191,9 +191,16 @@ class PollCubit extends Cubit<PollState> {
 
   /// "See final results": one `GetPost`.
   Future<void> refresh(String postId) async {
-    if (isClosed || postId.isEmpty || _entry(postId).refreshing) return;
-    _put(postId, _entry(postId).copyWith(refreshing: true));
-    await _reread(postId, _generation, reportFailure: true);
+    if (isClosed || postId.isEmpty) return;
+    final entry = _entry(postId);
+    if (entry.refreshing || entry.pendingChoice != null) return;
+    _put(postId, entry.copyWith(refreshing: true));
+    await _reread(
+      postId,
+      _generation,
+      expectedTap: _taps[postId] ?? 0,
+      reportFailure: true,
+    );
   }
 
   /// The failure was shown; clears it.
@@ -215,6 +222,7 @@ class PollCubit extends Cubit<PollState> {
   void reset() {
     _generation++;
     _keys.clear();
+    _taps.clear();
     _repository.reset();
     if (!isClosed) emit(const PollState());
   }
@@ -222,18 +230,21 @@ class PollCubit extends Cubit<PollState> {
   Future<void> _reread(
     String postId,
     int generation, {
+    int? expectedTap,
     required bool reportFailure,
   }) async {
+    final tap = expectedTap ?? (_taps[postId] ?? 0);
+    bool stale() => generation != _generation || (_taps[postId] ?? 0) != tap;
     try {
       final view = await _repository.refresh(postId);
-      if (generation != _generation) return;
+      if (stale()) return;
       // A re-read is the server's word on the block too: the view says it.
       _put(
         postId,
         _entry(postId).copyWith(refreshing: false, fresh: view, blocked: false),
       );
     } on AppException catch (error) {
-      if (generation != _generation) return;
+      if (stale()) return;
       _put(
         postId,
         _entry(postId).copyWith(refreshing: false),
@@ -248,7 +259,7 @@ class PollCubit extends Cubit<PollState> {
       );
     } catch (error, stack) {
       onUnexpectedError?.call(error, stack);
-      if (generation != _generation) return;
+      if (stale()) return;
       _put(postId, _entry(postId).copyWith(refreshing: false));
     }
   }

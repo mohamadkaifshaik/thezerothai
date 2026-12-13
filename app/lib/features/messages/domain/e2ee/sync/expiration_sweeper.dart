@@ -60,6 +60,10 @@ class ExpirationSweeper {
   bool _disposed = false;
   bool _running = false;
 
+  /// Backoff delay used when a sweep fails with a transient error so the
+  /// sweeper never permanently halts.
+  static const Duration kErrorRetryDelay = Duration(seconds: 30);
+
   /// Sweeps all currently expired messages and arms the timer for the next
   /// upcoming expiration. Safe to call on app launch, resume, thread open, or
   /// after sending/receiving a disappearing message.
@@ -69,6 +73,7 @@ class ExpirationSweeper {
     if (vault == null) return 0;
     _running = true;
     var totalExpired = 0;
+    var failed = false;
     try {
       final nowMicros = _now().toUtc().microsecondsSinceEpoch;
       final due = await vault.expiredMessages(nowMicros, limit: batchLimit);
@@ -95,11 +100,35 @@ class ExpirationSweeper {
           _onChanged(convId);
         }
       }
-      await _scheduleNext();
+      return totalExpired;
+    } on Object {
+      failed = true;
       return totalExpired;
     } finally {
       _running = false;
+      if (!_disposed) {
+        if (failed) {
+          _scheduleRetry();
+        } else {
+          try {
+            await _scheduleNext();
+          } on Object {
+            _scheduleRetry();
+          }
+        }
+      }
     }
+  }
+
+  void _scheduleRetry() {
+    _timer?.cancel();
+    _timer = null;
+    if (_disposed) return;
+    _timer = Timer(kErrorRetryDelay, () {
+      if (!_disposed) {
+        unawaited(sweepNow());
+      }
+    });
   }
 
   Future<void> _scheduleNext() async {

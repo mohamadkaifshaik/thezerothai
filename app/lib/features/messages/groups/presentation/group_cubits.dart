@@ -233,6 +233,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
 
   bool _refreshing = false;
   bool _refreshAgain = false;
+  int _loadGeneration = 0;
 
   /// A push or sync nudge for this group: one [refresh] after
   /// [kGroupRefreshCoalesce], however many arrive meanwhile.
@@ -260,6 +261,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
         await load();
         return;
       }
+      _loadGeneration++;
       final had = {for (final i in thread.items) i.id};
       final arrived = next.items.any(
         (i) => !had.contains(i.id) && !i.mine && i.kind != GroupItemKind.system,
@@ -285,16 +287,17 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   }
 
   Future<void> load() async {
+    final gen = ++_loadGeneration;
     try {
       final fresh = await _chats.open(groupId);
-      if (isClosed) return;
+      if (isClosed || gen != _loadGeneration) return;
       final thread = keepOlderPages(state.thread, fresh);
       emit(state.copyWith(loading: false, thread: thread));
       if (thread.group.unreadCount > 0) {
         await _chats.markRead(groupId).catchError((Object _) {});
       }
     } on Object catch (e) {
-      if (isClosed) return;
+      if (isClosed || gen != _loadGeneration) return;
       emit(state.copyWith(loading: false, error: groupErrorMessage(e)));
     }
   }
@@ -439,7 +442,10 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<bool> leave(String ownUserId) =>
       _run((g) => _chats.leave(g, ownUserId: ownUserId));
 
-  void clearNotice() => emit(state.copyWith(clearNotice: true));
+  void clearNotice() {
+    if (isClosed) return;
+    emit(state.copyWith(clearNotice: true));
+  }
 }
 
 /// [fresh] (the newest page again) with the older pages [previous] had

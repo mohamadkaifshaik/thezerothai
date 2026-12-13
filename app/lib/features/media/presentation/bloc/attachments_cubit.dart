@@ -490,8 +490,8 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     // A photo removed while it waited is skipped, never processed.
     for (var i = 0; i < accepted.length; i++) {
       if (isClosed) return;
-      _sources[ids[i]] = accepted[i];
       if (!state.items.any((a) => a.id == ids[i])) continue;
+      _sources[ids[i]] = accepted[i];
       await _process(ids[i], accepted[i]);
     }
   }

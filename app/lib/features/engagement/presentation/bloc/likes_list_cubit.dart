@@ -116,7 +116,8 @@ class LikesListCubit extends Cubit<LikesListState> {
   Future<void> refresh() async {
     if (_refreshing) return;
     _refreshing = true;
-    final round = _round;
+    _loadingMore = false;
+    final round = ++_round;
     _seenSession = _repository.sessionGeneration;
     try {
       final page = await _repository.fetchPage(pageSize: pageSize);

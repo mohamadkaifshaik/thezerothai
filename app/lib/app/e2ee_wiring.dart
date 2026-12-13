@@ -111,8 +111,12 @@ class E2eeResumeThrottle {
   bool takeResume() {
     final now = _now();
     final last = _last;
+    final delta = last == null ? null : now.difference(last);
     final due =
-        _paused || last == null || !now.isBefore(last.add(kE2eeResumeFloor));
+        _paused ||
+        delta == null ||
+        delta.isNegative ||
+        delta >= kE2eeResumeFloor;
     if (due) {
       _last = now;
       _paused = false;

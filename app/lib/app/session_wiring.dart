@@ -154,8 +154,10 @@ class ResumeFlagsRefresh {
   /// Whether the last successful `GetMe` is older than [maxAge] (Plan 6 PR
   /// 6-6, security L2: a claim kept on while offline is hidden after
   /// [kClaimFlagsMaxAge]).
-  bool answerOlderThan(Duration maxAge) =>
-      _now().difference(_lastAnswer) > maxAge;
+  bool answerOlderThan(Duration maxAge) {
+    final delta = _now().difference(_lastAnswer);
+    return delta.isNegative || delta > maxAge;
+  }
   late final StreamSubscription<OnboardingState> _sub;
 
   /// The app came back to the foreground.
@@ -170,7 +172,8 @@ class ResumeFlagsRefresh {
   void refreshIfStale() {
     if (_onboarding.currentUid == null) return;
     final now = _now();
-    if (now.difference(_last) < kResumeFlagsMaxAge) return;
+    final delta = now.difference(_last);
+    if (!delta.isNegative && delta < kResumeFlagsMaxAge) return;
     _last = now;
     _onboarding.add(const OnboardingRefreshRequested());
   }

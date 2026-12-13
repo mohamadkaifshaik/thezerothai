@@ -2,6 +2,10 @@ package billing
 
 import "time"
 
+// MaxFutureClockSkew bounds how far ahead of now a snapshot's VerifiedAt may be
+// before being rejected, tolerating minor NTP drift across Cloud Run instances.
+const MaxFutureClockSkew = 30 * time.Second
+
 // EffectiveTier fails closed for mismatched identities/environments and stale
 // verification. Expiry is exclusive. Premium inherits Plus even when only its
 // own entitlement is present. Unknown entitlement names grant nothing.
@@ -12,7 +16,7 @@ func EffectiveTier(binding Binding, snapshot Snapshot, now time.Time) (Tier, err
 	if snapshot.UID != binding.UID || snapshot.CustomerID != binding.CustomerID || snapshot.Environment != binding.Environment {
 		return TierFree, ErrOwnership
 	}
-	if snapshot.VerifiedAt.IsZero() || snapshot.VerifiedAt.After(now) || !now.Before(snapshot.VerifiedAt.Add(MaxVerificationAge)) {
+	if snapshot.VerifiedAt.IsZero() || snapshot.VerifiedAt.After(now.Add(MaxFutureClockSkew)) || !now.Before(snapshot.VerifiedAt.Add(MaxVerificationAge)) {
 		return TierFree, ErrUnavailable
 	}
 	tier := TierFree

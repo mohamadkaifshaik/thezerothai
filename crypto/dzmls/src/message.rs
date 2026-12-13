@@ -220,7 +220,11 @@ pub fn wire_epoch(wire: &[u8]) -> Result<u64, MlsError> {
     if message.wire_format() != WireFormat::PrivateMessage {
         return Err(MlsError::bad_input("message is not a private message"));
     }
-    Ok(message.epoch().as_u64())
+    let epoch = message.epoch().as_u64();
+    if epoch > crate::MAX_SAFE_EPOCH {
+        return Err(MlsError::bad_input("epoch out of range"));
+    }
+    Ok(epoch)
 }
 
 /// Size cap, then MLS decoding. Only protocol messages (private or public) pass; Welcomes, group infos and key
@@ -842,5 +846,10 @@ mod tests {
             Event::Message { plaintext, .. } => assert_eq!(plaintext, b"from epoch two"),
             Event::Commit { .. } => panic!("expected application message"),
         }
+    }
+
+    #[test]
+    fn max_safe_epoch_matches_js_safe_integer_limit() {
+        assert_eq!(crate::MAX_SAFE_EPOCH, 9_007_199_254_740_991);
     }
 }

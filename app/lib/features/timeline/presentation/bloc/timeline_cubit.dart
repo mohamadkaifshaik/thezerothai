@@ -150,7 +150,12 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   /// Opens the feed: cache first, then (throttled) one refresh.
   Future<void> load() async {
-    final cached = await _timeline.cached(_feed);
+    TimelineSnapshot cached;
+    try {
+      cached = await _timeline.cached(_feed);
+    } on Object {
+      cached = const TimelineSnapshot();
+    }
     if (isClosed) return;
     _snapshot = cached;
     _repostsByTarget = null;

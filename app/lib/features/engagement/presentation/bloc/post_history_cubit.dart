@@ -93,6 +93,14 @@ class PostHistoryCubit extends Cubit<PostHistoryState> {
     } on AppException catch (e) {
       if (isClosed || generation != _loadGeneration) return;
       emit(PostHistoryState(status: PostHistoryStatus.error, error: e));
+    } on Object {
+      if (isClosed || generation != _loadGeneration) return;
+      emit(
+        const PostHistoryState(
+          status: PostHistoryStatus.error,
+          error: UnknownApiException('Something went wrong.'),
+        ),
+      );
     }
   }
 

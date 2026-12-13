@@ -199,6 +199,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         // Never block sign-out on bookkeeping.
       }
     }
+    if (state.user?.uid != uid) {
+      if (_endingForOwnRemoval == uid) _endingForOwnRemoval = null;
+      if (_signingOutForOwnRemoval == uid) _signingOutForOwnRemoval = null;
+      return;
+    }
     try {
       await _authRepository.signOut();
     } catch (_) {
@@ -406,6 +411,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailSignUpRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state.isSubmitting) return;
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -427,6 +433,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state.isSubmitting) return;
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -448,6 +455,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthGoogleSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state.isSubmitting) return;
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -466,6 +474,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthAppleSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state.isSubmitting) return;
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -558,6 +567,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       } catch (_) {
         // Never block sign-out on bookkeeping.
       }
+    }
+    if (uid != null && state.user?.uid != uid) {
+      if (intent != null && _intent == intent) _intent = null;
+      emit(state.copyWith(isSigningOut: false));
+      return;
     }
     try {
       await _authRepository.signOut();

@@ -10,17 +10,28 @@
 use dzmls::{Event, MlsError, Party};
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::prelude::*;
+use zeroize::{Zeroize, Zeroizing};
 
 fn bytes(b: &[u8]) -> JsValue {
     Uint8Array::from(b).into()
+}
+
+/// Copies secret bytes into a JS `Uint8Array` and immediately wipes the WASM linear-memory copy.
+fn secret_bytes(mut b: Vec<u8>) -> JsValue {
+    let out: JsValue = Uint8Array::from(b.as_slice()).into();
+    b.zeroize();
+    out
 }
 
 fn bytes_list(items: &[Vec<u8>]) -> JsValue {
     items.iter().map(|b| bytes(b)).collect::<Array>().into()
 }
 
-fn num(n: u64) -> JsValue {
-    JsValue::from_f64(n as f64)
+fn num(n: u64) -> Result<JsValue, JsValue> {
+    if n > dzmls::MAX_SAFE_EPOCH {
+        return Err(bad_input("epoch out of range"));
+    }
+    Ok(JsValue::from_f64(n as f64))
 }
 
 fn object(fields: &[(&str, JsValue)]) -> JsValue {
@@ -88,7 +99,7 @@ fn members(list: &[dzmls::Member]) -> JsValue {
 pub fn create_device(device_id: &[u8]) -> Result<JsValue, JsValue> {
     let d = dzmls::create_device(device_id).map_err(fail)?;
     Ok(object(&[
-        ("deviceState", bytes(&d.device_state)),
+        ("deviceState", secret_bytes(d.device_state)),
         ("signaturePublicKey", bytes(&d.signature_public_key)),
     ]))
 }
@@ -96,13 +107,14 @@ pub fn create_device(device_id: &[u8]) -> Result<JsValue, JsValue> {
 /// `{ deviceState, keyPackages: Uint8Array[] }`
 #[wasm_bindgen(js_name = generateKeyPackages)]
 pub fn generate_key_packages(
-    device_state: &[u8],
+    device_state: Vec<u8>,
     count: u32,
     last_resort: bool,
 ) -> Result<JsValue, JsValue> {
-    let k = dzmls::generate_key_packages(device_state, count, last_resort).map_err(fail)?;
+    let device_state = Zeroizing::new(device_state);
+    let k = dzmls::generate_key_packages(&device_state, count, last_resort).map_err(fail)?;
     Ok(object(&[
-        ("deviceState", bytes(&k.device_state)),
+        ("deviceState", secret_bytes(k.device_state)),
         ("keyPackages", bytes_list(&k.key_packages)),
     ]))
 }
@@ -119,79 +131,99 @@ pub fn inspect_key_package(key_package: &[u8]) -> Result<JsValue, JsValue> {
 
 /// `{ groupState }`
 #[wasm_bindgen(js_name = createGroup)]
-pub fn create_group(device_state: &[u8], group_id: &[u8]) -> Result<JsValue, JsValue> {
-    let g = dzmls::create_group(device_state, group_id).map_err(fail)?;
-    Ok(object(&[("groupState", bytes(&g))]))
+pub fn create_group(device_state: Vec<u8>, group_id: &[u8]) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let g = dzmls::create_group(&device_state, group_id).map_err(fail)?;
+    Ok(object(&[("groupState", secret_bytes(g))]))
 }
 
 /// `{ groupState, commit, welcome: Uint8Array | null, epoch }`
 #[wasm_bindgen(js_name = commitChange)]
 pub fn commit_change(
-    device_state: &[u8],
-    group_state: &[u8],
+    device_state: Vec<u8>,
+    group_state: Vec<u8>,
     add_key_packages: &JsValue,
     remove_device_ids: &JsValue,
 ) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
     let adds = to_bytes_list(add_key_packages)?;
     let removes = to_bytes_list(remove_device_ids)?;
-    let c = dzmls::commit_change(device_state, group_state, &adds, &removes).map_err(fail)?;
-    Ok(commit_object(&c))
+    let c = dzmls::commit_change(&device_state, &group_state, &adds, &removes).map_err(fail)?;
+    commit_object(c)
 }
 
 /// `{ groupState, commit, welcome: null, epoch }`, the same shape as `commitChange`.
 #[wasm_bindgen(js_name = selfUpdate)]
-pub fn self_update(device_state: &[u8], group_state: &[u8]) -> Result<JsValue, JsValue> {
-    let c = dzmls::self_update(device_state, group_state).map_err(fail)?;
-    Ok(commit_object(&c))
+pub fn self_update(device_state: Vec<u8>, group_state: Vec<u8>) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
+    let c = dzmls::self_update(&device_state, &group_state).map_err(fail)?;
+    commit_object(c)
 }
 
-fn commit_object(c: &dzmls::Commit) -> JsValue {
-    object(&[
-        ("groupState", bytes(&c.group_state)),
+fn commit_object(c: dzmls::Commit) -> Result<JsValue, JsValue> {
+    let mut group_state = Zeroizing::new(c.group_state);
+    let epoch = num(c.epoch)?;
+    Ok(object(&[
+        ("groupState", secret_bytes(std::mem::take(&mut *group_state))),
         ("commit", bytes(&c.commit)),
         ("welcome", c.welcome.as_deref().map_or(JsValue::NULL, bytes)),
-        ("epoch", num(c.epoch)),
-    ])
+        ("epoch", epoch),
+    ]))
 }
 
 /// `{ groupState }`
 #[wasm_bindgen(js_name = confirmCommit)]
-pub fn confirm_commit(device_state: &[u8], group_state: &[u8]) -> Result<JsValue, JsValue> {
-    let g = dzmls::confirm_commit(device_state, group_state).map_err(fail)?;
-    Ok(object(&[("groupState", bytes(&g))]))
+pub fn confirm_commit(device_state: Vec<u8>, group_state: Vec<u8>) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
+    let g = dzmls::confirm_commit(&device_state, &group_state).map_err(fail)?;
+    Ok(object(&[("groupState", secret_bytes(g))]))
 }
 
 /// `{ groupState }`
 #[wasm_bindgen(js_name = discardCommit)]
-pub fn discard_commit(device_state: &[u8], group_state: &[u8]) -> Result<JsValue, JsValue> {
-    let g = dzmls::discard_commit(device_state, group_state).map_err(fail)?;
-    Ok(object(&[("groupState", bytes(&g))]))
+pub fn discard_commit(device_state: Vec<u8>, group_state: Vec<u8>) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
+    let g = dzmls::discard_commit(&device_state, &group_state).map_err(fail)?;
+    Ok(object(&[("groupState", secret_bytes(g))]))
 }
 
 /// `{ deviceState, groupState, groupId, epoch }`
 #[wasm_bindgen(js_name = joinFromWelcome)]
-pub fn join_from_welcome(device_state: &[u8], welcome: &[u8]) -> Result<JsValue, JsValue> {
-    let j = dzmls::join_from_welcome(device_state, welcome).map_err(fail)?;
+pub fn join_from_welcome(device_state: Vec<u8>, welcome: &[u8]) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let j = dzmls::join_from_welcome(&device_state, welcome).map_err(fail)?;
+    let mut out_device = Zeroizing::new(j.device_state);
+    let mut out_group = Zeroizing::new(j.group_state);
+    let epoch = num(j.epoch)?;
     Ok(object(&[
-        ("deviceState", bytes(&j.device_state)),
-        ("groupState", bytes(&j.group_state)),
+        ("deviceState", secret_bytes(std::mem::take(&mut *out_device))),
+        ("groupState", secret_bytes(std::mem::take(&mut *out_group))),
         ("groupId", bytes(&j.group_id)),
-        ("epoch", num(j.epoch)),
+        ("epoch", epoch),
     ]))
 }
 
 /// `{ groupState, ciphertext, epoch }`
 #[wasm_bindgen]
 pub fn encrypt(
-    device_state: &[u8],
-    group_state: &[u8],
-    plaintext: &[u8],
+    device_state: Vec<u8>,
+    group_state: Vec<u8>,
+    plaintext: Vec<u8>,
 ) -> Result<JsValue, JsValue> {
-    let e = dzmls::encrypt(device_state, group_state, plaintext).map_err(fail)?;
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
+    let plaintext = Zeroizing::new(plaintext);
+    let e = dzmls::encrypt(&device_state, &group_state, &plaintext).map_err(fail)?;
+    let mut out_group = Zeroizing::new(e.group_state);
+    let epoch = num(e.epoch)?;
     Ok(object(&[
-        ("groupState", bytes(&e.group_state)),
+        ("groupState", secret_bytes(std::mem::take(&mut *out_group))),
         ("ciphertext", bytes(&e.ciphertext)),
-        ("epoch", num(e.epoch)),
+        ("epoch", epoch),
     ]))
 }
 
@@ -200,16 +232,23 @@ pub fn encrypt(
 /// (`addedSignatureKeys` is parallel to `added`). An own message or commit throws `{ code: "own_leaf" }`, which is
 /// not authenticated (see `dzmls::ErrorCode::OwnLeaf`).
 #[wasm_bindgen]
-pub fn process(device_state: &[u8], group_state: &[u8], wire: &[u8]) -> Result<JsValue, JsValue> {
-    let p = dzmls::process(device_state, group_state, wire).map_err(fail)?;
-    let event = match &p.event {
+pub fn process(
+    device_state: Vec<u8>,
+    group_state: Vec<u8>,
+    wire: &[u8],
+) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let group_state = Zeroizing::new(group_state);
+    let p = dzmls::process(&device_state, &group_state, wire).map_err(fail)?;
+    let mut out_group = Zeroizing::new(p.group_state);
+    let event = match p.event {
         Event::Message {
             plaintext,
             sender_device_id,
         } => object(&[
             ("kind", JsValue::from_str("message")),
-            ("plaintext", bytes(plaintext)),
-            ("senderDeviceId", bytes(sender_device_id)),
+            ("plaintext", secret_bytes(plaintext)),
+            ("senderDeviceId", bytes(&sender_device_id)),
         ]),
         Event::Commit {
             epoch,
@@ -220,27 +259,28 @@ pub fn process(device_state: &[u8], group_state: &[u8], wire: &[u8]) -> Result<J
             self_removed,
         } => object(&[
             ("kind", JsValue::from_str("commit")),
-            ("epoch", num(*epoch)),
-            ("committerDeviceId", bytes(committer_device_id)),
-            ("added", bytes_list(added)),
-            ("addedSignatureKeys", bytes_list(added_signature_keys)),
-            ("removed", bytes_list(removed)),
-            ("selfRemoved", JsValue::from_bool(*self_removed)),
+            ("epoch", num(epoch)?),
+            ("committerDeviceId", bytes(&committer_device_id)),
+            ("added", bytes_list(&added)),
+            ("addedSignatureKeys", bytes_list(&added_signature_keys)),
+            ("removed", bytes_list(&removed)),
+            ("selfRemoved", JsValue::from_bool(self_removed)),
         ]),
     };
     Ok(object(&[
-        ("groupState", bytes(&p.group_state)),
+        ("groupState", secret_bytes(std::mem::take(&mut *out_group))),
         ("event", event),
     ]))
 }
 
 /// `{ groupId, epoch, members: { deviceId, signaturePublicKey }[], hasPendingCommit }`
 #[wasm_bindgen]
-pub fn describe(group_state: &[u8]) -> Result<JsValue, JsValue> {
-    let g = dzmls::describe(group_state).map_err(fail)?;
+pub fn describe(group_state: Vec<u8>) -> Result<JsValue, JsValue> {
+    let group_state = Zeroizing::new(group_state);
+    let g = dzmls::describe(&group_state).map_err(fail)?;
     Ok(object(&[
         ("groupId", bytes(&g.group_id)),
-        ("epoch", num(g.epoch)),
+        ("epoch", num(g.epoch)?),
         ("members", members(&g.members)),
         ("hasPendingCommit", JsValue::from_bool(g.has_pending_commit)),
     ]))
@@ -250,7 +290,7 @@ pub fn describe(group_state: &[u8]) -> Result<JsValue, JsValue> {
 #[wasm_bindgen(js_name = wireEpoch)]
 pub fn wire_epoch(wire: &[u8]) -> Result<JsValue, JsValue> {
     let epoch = dzmls::wire_epoch(wire).map_err(fail)?;
-    Ok(object(&[("epoch", num(epoch))]))
+    Ok(object(&[("epoch", num(epoch)?)]))
 }
 
 /// `a` and `b` are `{ userId: Uint8Array, deviceKeys: Uint8Array[] }`. Returns `{ code }`.
@@ -263,32 +303,56 @@ pub fn security_code(a: &JsValue, b: &JsValue) -> Result<JsValue, JsValue> {
 /// `{ signature }`: this device's 64-byte Ed25519 approval of another device of the same user (the new-device hold).
 #[wasm_bindgen(js_name = approveDevice)]
 pub fn approve_device(
-    device_state: &[u8],
+    device_state: Vec<u8>,
     approved_device_id: &[u8],
     approved_signature_key: &[u8],
 ) -> Result<JsValue, JsValue> {
-    let signature = dzmls::approve_device(device_state, approved_device_id, approved_signature_key)
+    let device_state = Zeroizing::new(device_state);
+    let signature = dzmls::approve_device(&device_state, approved_device_id, approved_signature_key)
         .map_err(fail)?;
     Ok(object(&[("signature", bytes(&signature))]))
 }
 
 /// `{ sealed }`: `nonce (12) || ciphertext || tag (16)` under a 32-byte key (AES-256-GCM, local storage).
 #[wasm_bindgen]
-pub fn seal(key: &[u8], aad: &[u8], plaintext: &[u8]) -> Result<JsValue, JsValue> {
-    let sealed = dzmls::seal(key, aad, plaintext).map_err(fail)?;
+pub fn seal(key: Vec<u8>, aad: &[u8], plaintext: Vec<u8>) -> Result<JsValue, JsValue> {
+    let key = Zeroizing::new(key);
+    let plaintext = Zeroizing::new(plaintext);
+    let sealed = dzmls::seal(&key, aad, &plaintext).map_err(fail)?;
     Ok(object(&[("sealed", bytes(&sealed))]))
 }
 
 /// `{ plaintext }`. A wrong key, wrong aad or altered bytes throw `bad_input`.
 #[wasm_bindgen]
-pub fn open(key: &[u8], aad: &[u8], sealed: &[u8]) -> Result<JsValue, JsValue> {
-    let plaintext = dzmls::open(key, aad, sealed).map_err(fail)?;
-    Ok(object(&[("plaintext", bytes(&plaintext))]))
+pub fn open(key: Vec<u8>, aad: &[u8], sealed: &[u8]) -> Result<JsValue, JsValue> {
+    let key = Zeroizing::new(key);
+    let plaintext = dzmls::open(&key, aad, sealed).map_err(fail)?;
+    Ok(object(&[("plaintext", secret_bytes(plaintext))]))
 }
 
 /// `{ bytes }`: `length` (1 to 64) random bytes.
 #[wasm_bindgen(js_name = randomBytes)]
 pub fn random_bytes(length: u32) -> Result<JsValue, JsValue> {
     let b = dzmls::random_bytes(length).map_err(fail)?;
-    Ok(object(&[("bytes", bytes(&b))]))
+    Ok(object(&[("bytes", secret_bytes(b))]))
+}
+
+#[cfg(all(test, target_arch = "wasm32"))]
+mod tests {
+    use super::*;
+    use wasm_bindgen_test::*;
+
+    #[wasm_bindgen_test]
+    fn num_enforces_max_safe_epoch() {
+        assert_eq!(
+            num(dzmls::MAX_SAFE_EPOCH).unwrap().as_f64().unwrap() as u64,
+            dzmls::MAX_SAFE_EPOCH
+        );
+        let err = num(dzmls::MAX_SAFE_EPOCH + 1).expect_err("epoch above 2^53 - 1 must fail");
+        let code = Reflect::get(&err, &JsValue::from_str("code"))
+            .unwrap()
+            .as_string()
+            .unwrap();
+        assert_eq!(code, "bad_input");
+    }
 }

@@ -98,4 +98,49 @@ void main() {
       async.flushMicrotasks();
     });
   });
+
+  test('rapid stop/start during connect closes stale socket without tearing down live socket', () {
+    fakeAsync((async) {
+      final firstCompleter = Completer<_FakeSocket>();
+      final secondCompleter = Completer<_FakeSocket>();
+      var calls = 0;
+
+      final mgr = RealtimeConnectionManager(
+        fetchTicket: () async => 'ticket-${++calls}',
+        connectSocket: (_) =>
+            calls == 1 ? firstCompleter.future : secondCompleter.future,
+        baseHttpUri: Uri.parse('https://api.dzeroth.test'),
+        onSyncHint: (_) {},
+        random: Random(0),
+      );
+
+      mgr.start();
+      async.flushMicrotasks();
+      expect(calls, 1);
+
+      // Rapid stop -> start while connect #1 is still awaiting connectSocket.
+      unawaited(mgr.stop());
+      mgr.start();
+      async.flushMicrotasks();
+      expect(calls, 2);
+
+      // Connect #2 finishes and becomes the live socket.
+      final sock2 = _FakeSocket();
+      secondCompleter.complete(sock2);
+      async.flushMicrotasks();
+      expect(mgr.isConnected.value, isTrue);
+
+      // Connect #1 finishes late: must be closed immediately and must not
+      // disconnect the live socket #2.
+      final sock1 = _FakeSocket();
+      firstCompleter.complete(sock1);
+      async.flushMicrotasks();
+      expect(sock1.closed, isTrue);
+      expect(sock2.closed, isFalse);
+      expect(mgr.isConnected.value, isTrue);
+
+      unawaited(mgr.dispose());
+      async.flushMicrotasks();
+    });
+  });
 }

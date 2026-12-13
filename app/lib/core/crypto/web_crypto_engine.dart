@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/crypto_engine.dart';
 import 'package:dzeroth/core/crypto/crypto_types.dart';
+import 'package:dzeroth/core/crypto/mls_pair.dart';
 
 // JS interop, private to this file --------------------------------------
 
@@ -104,9 +105,11 @@ class WebCryptoEngine implements CryptoEngine, EngineHealth {
       final code = _str(_field(data, 'code'));
       final message = _str(_field(data, 'message'));
       // An uncoded or unknown failure never carries its own text.
-      completer.completeError(
-        MlsException.fromEngineReply(code?.toDart, message?.toDart),
-      );
+      final error = MlsException.fromEngineReply(code?.toDart, message?.toDart);
+      completer.completeError(error);
+      if (_isTrue(_field(data, 'fatal'))) {
+        _fail(error);
+      }
     }
   }
 
@@ -215,7 +218,14 @@ class WebCryptoEngine implements CryptoEngine, EngineHealth {
   static int _int(JSObject object, String key) {
     final value = _num(_field(object, key));
     if (value == null) throw _malformed();
-    return value.toDartInt;
+    final n = value.toDartDouble;
+    if (!n.isFinite ||
+        n != n.truncateToDouble() ||
+        n < 0 ||
+        n > kMaxPairComponent) {
+      throw const MlsException(MlsErrorCode.badInput, 'epoch out of range');
+    }
+    return n.toInt();
   }
 
   static bool _bool(JSObject object, String key) {
@@ -258,6 +268,12 @@ class WebCryptoEngine implements CryptoEngine, EngineHealth {
     required int count,
     required bool lastResort,
   }) async {
+    if (count < 0 || count > 0xFFFFFFFF) {
+      throw const MlsException(
+        MlsErrorCode.badInput,
+        'key package count out of range',
+      );
+    }
     final r = await _call('generateKeyPackages', {
       'deviceState': _js(deviceState),
       'count': count.toJS,

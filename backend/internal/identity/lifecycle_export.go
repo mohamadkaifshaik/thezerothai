@@ -207,14 +207,19 @@ func leased(r jobResult) jobResult {
 	return r
 }
 
-// failExport sets the export FAILED (no object is left behind: the Writer is aborted on error and a DELETING or
-// missing user never started one) and acks.
+// failExport sets the export FAILED (preconditioned on doc.UpdateTime) before deleting any partial object so a
+// concurrent delivery that already transitioned the export to READY never has its live object deleted.
 func (l *Lifecycle) failExport(ctx context.Context, res jobResult, doc ExportDoc, why string) jobResult {
-	if err := l.objects.Delete(ctx, doc.ObjectPath); err != nil {
-		return retry(res, "error", err)
-	}
 	switch err := l.repo.SetExportStatus(ctx, doc.ID, ExportFailed, doc.UpdateTime); {
-	case err == nil, errors.Is(err, ErrJobConflict), isNotFound(err):
+	case err == nil:
+		if l.objects != nil && doc.ObjectPath != "" {
+			if derr := l.objects.Delete(ctx, doc.ObjectPath); derr != nil {
+				l.log.WarnContext(ctx, "export_object_delete_failed",
+					append([]any{"error", logger.ScrubErr(derr, doc.UID).Error()}, logger.TraceAttrs(ctx)...)...)
+			}
+		}
+		return ack(res, "failed:"+why)
+	case errors.Is(err, ErrJobConflict), isNotFound(err):
 		return ack(res, "failed:"+why)
 	default:
 		return retry(res, "error", fmt.Errorf("identity: set export FAILED: %w", err))

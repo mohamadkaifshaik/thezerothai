@@ -22,6 +22,13 @@ String groupVaultId(String groupId) => '$kGroupVaultPrefix$groupId';
 /// (sealed `{"v":1,"request":b64,"state":b64}`; the key holds no id).
 const String kVaultSettingGroupPendingCreate = 'messages.groups.pendingCreate';
 
+/// Prefix of the per-group vault setting holding pending sends whose MLS
+/// ratchet already advanced locally.
+const String kVaultSettingGroupPendingSendsPrefix =
+    'messages.groups.pendingSends.';
+
+const int _kMaxPendingSendsPerGroup = 32;
+
 /// [GroupStateStore] over the device's encrypted vault. [write] runs under the
 /// vault session's write mutex (shared with the one-to-one pipeline) in one
 /// vault transaction; every put must happen inside it.
@@ -256,6 +263,86 @@ class VaultGroupStateStore implements GroupStateStore {
             ),
           ),
   );
+
+  String _pendingSendsKey(String groupId) =>
+      '$kVaultSettingGroupPendingSendsPrefix$groupId';
+
+  @override
+  Future<List<GroupPendingSend>> pendingSends(String groupId) async {
+    final raw = await _vault.setting(_pendingSendsKey(groupId));
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(utf8.decode(raw));
+      if (decoded is! List) return const [];
+      final out = <GroupPendingSend>[];
+      for (final item in decoded) {
+        if (item is! Map<String, Object?> || item['v'] != 1) continue;
+        out.add(
+          GroupPendingSend(
+            idempotencyKey: item['key']! as String,
+            ciphertextDigest: item['digest']! as String,
+            content: base64Decode(item['content']! as String),
+            epoch: (item['epoch']! as num).toInt(),
+            senderDeviceId: base64Decode(item['device']! as String),
+            control: item['control'] as bool? ?? false,
+          ),
+        );
+      }
+      return out;
+    } on Object {
+      return const [];
+    }
+  }
+
+  Future<void> _writePendingSends(
+    String groupId,
+    List<GroupPendingSend> items,
+  ) => _tx.putSetting(
+    _pendingSendsKey(groupId),
+    items.isEmpty
+        ? Uint8List(0)
+        : Uint8List.fromList(
+            utf8.encode(
+              jsonEncode([
+                for (final s in items)
+                  {
+                    'v': 1,
+                    'key': s.idempotencyKey,
+                    'digest': s.ciphertextDigest,
+                    'content': base64Encode(s.content),
+                    'epoch': s.epoch,
+                    'device': base64Encode(s.senderDeviceId),
+                    'control': s.control,
+                  },
+              ]),
+            ),
+          ),
+  );
+
+  @override
+  Future<void> putPendingSend(String groupId, GroupPendingSend send) async {
+    final existing = await pendingSends(groupId);
+    final next = [
+      for (final s in existing)
+        if (s.idempotencyKey != send.idempotencyKey) s,
+      send,
+    ];
+    final trimmed = next.length > _kMaxPendingSendsPerGroup
+        ? next.sublist(next.length - _kMaxPendingSendsPerGroup)
+        : next;
+    await _writePendingSends(groupId, trimmed);
+  }
+
+  @override
+  Future<void> deletePendingSend(String groupId, String idempotencyKey) async {
+    final existing = await pendingSends(groupId);
+    final next = [
+      for (final s in existing)
+        if (s.idempotencyKey != idempotencyKey) s,
+    ];
+    if (next.length == existing.length) return;
+    await _writePendingSends(groupId, next);
+  }
 
   GroupStoredMessage _fromStored(String groupId, StoredMessage m) =>
       GroupStoredMessage(

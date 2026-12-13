@@ -536,14 +536,15 @@ func (l *Lifecycle) Backstop(ctx context.Context) (BackstopResult, error) {
 		for _, e := range pending {
 			if now.Sub(e.CreatedAt) >= exportFailAfter {
 				g.Go(mw.RecoverGo(ctx, l.log, backstopPublishOp, func() error {
-					// An export that sat PENDING may still have an object (the READY write failed after the Put).
-					if l.objects != nil && e.ObjectPath != "" {
-						if err := l.objects.Delete(ctx, e.ObjectPath); err != nil {
-							return logger.ScrubErr(fmt.Errorf("identity: backstop delete export object: %w", err), e.UID)
-						}
-					}
+					// Flip status to FAILED first so a concurrent READY transition never loses its live object.
 					switch err := l.repo.SetExportStatus(ctx, e.ID, ExportFailed, e.UpdateTime); {
 					case err == nil:
+						if l.objects != nil && e.ObjectPath != "" {
+							if derr := l.objects.Delete(ctx, e.ObjectPath); derr != nil {
+								l.log.WarnContext(ctx, "backstop_export_object_delete_failed",
+									append([]any{"error", logger.ScrubErr(derr, e.UID).Error()}, logger.TraceAttrs(ctx)...)...)
+							}
+						}
 						failed.Add(1)
 					case errors.Is(err, ErrJobConflict), isNotFound(err):
 						// Someone moved it on (READY or gone): nothing to do.

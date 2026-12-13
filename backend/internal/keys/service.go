@@ -178,6 +178,9 @@ func (s *service) Register(ctx context.Context, uid, deviceID string, signatureK
 	var stuck *StuckRemovalsError
 	if errors.As(err, &stuck) {
 		for _, id := range stuck.DeviceIDs {
+			if lerr := s.leaveGroups(ctx, uid, id); lerr != nil {
+				return Device{}, lerr
+			}
 			if rerr := s.repo.RemoveRemoving(ctx, uid, id); rerr != nil {
 				return Device{}, s.mapErr(ctx, "register", uid, logger.RedactErr(rerr, id))
 			}
@@ -187,9 +190,13 @@ func (s *service) Register(ctx context.Context, uid, deviceID string, signatureK
 	}
 	if errors.Is(err, ErrDeviceStamped) {
 		// The repository stamped a live document under a mark and committed. Finish that removal now, so its key material
-		// does not stay without a deadline. The answer is DEVICE_REMOVED either way: a failed finish leaves a stuck
-		// removal, which a Register at the cap finishes.
-		if rerr := s.repo.RemoveRemoving(ctx, uid, deviceID); rerr != nil {
+		// does not stay without a deadline. Queue MLS group removals before deleting the device document so peers remove
+		// it from groups. The answer is DEVICE_REMOVED either way: a failed finish leaves a stuck removal, which a
+		// Register at the cap finishes.
+		if lerr := s.leaveGroups(ctx, uid, deviceID); lerr != nil {
+			slog.WarnContext(ctx, "keys_stamped_leave_groups_failed", "uid_hash", logger.HashUID(uid),
+				"err", logger.RedactErr(lerr, uid, deviceID).Error())
+		} else if rerr := s.repo.RemoveRemoving(ctx, uid, deviceID); rerr != nil {
 			slog.WarnContext(ctx, "keys_stamped_finish_failed", "uid_hash", logger.HashUID(uid),
 				"err", logger.RedactErr(rerr, uid, deviceID).Error())
 		}

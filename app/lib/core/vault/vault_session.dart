@@ -744,7 +744,9 @@ class VaultSession {
       facts = await _hasVaultFacts(alias);
     } catch (_, stack) {
       _report('markers', stack);
-      return;
+      // Fail closed (matching noteAccountDeleted): assume local vault data may
+      // exist and proceed with the wipe rather than silently skipping it.
+      facts = true;
     }
     if (!facts) {
       // Nothing of [uid] on this device: no collaborator is called.
@@ -1076,6 +1078,10 @@ class VaultSession {
     // Right after the grant: the lost stream does not replay.
     _lostSub = owner.lost.listen((_) => _onLost(uid));
 
+    if (_lost || _ownedAlias != alias) {
+      return _fail(uid, VaultStatus.heldElsewhere);
+    }
+
     // 2. The cipher.
     final VaultCipher cipher;
     try {
@@ -1095,6 +1101,11 @@ class VaultSession {
       return _fail(uid, VaultStatus.unavailable);
     }
 
+    if (_lost || _ownedAlias != alias) {
+      await _closeCipher(cipher);
+      return _fail(uid, VaultStatus.heldElsewhere);
+    }
+
     // 3. The markers.
     final KnownVault? known;
     try {
@@ -1104,6 +1115,11 @@ class VaultSession {
       await _closeCipher(cipher);
       await _clearStreak(alias, quiet: true);
       return _fail(uid, VaultStatus.unavailable);
+    }
+
+    if (_lost || _ownedAlias != alias) {
+      await _closeCipher(cipher);
+      return _fail(uid, VaultStatus.heldElsewhere);
     }
 
     // 4. The vault; on the web the marker's storage is checked before
@@ -1146,7 +1162,7 @@ class VaultSession {
       return _fail(uid, VaultStatus.unavailable);
     }
 
-    if (_lost) {
+    if (_lost || _ownedAlias != alias) {
       // Another tab took the lock while this one was opening.
       await _closeQuietly(vault);
       return _fail(uid, VaultStatus.heldElsewhere);
