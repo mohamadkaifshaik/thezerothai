@@ -20,12 +20,14 @@ import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../auth/data/auth_repository.dart';
+import '../../auth/domain/auth_failure.dart';
 import '../../onboarding/data/identity_repository.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import 'bloc/sign_in_methods_cubit.dart';
 import 'settings_up.dart';
 import 'widgets/confirm_its_you.dart';
+import 'widgets/new_password_dialog.dart';
 
 /// Title of Settings > Sign-in methods.
 const kSignInMethodsTitle = 'Sign-in methods';
@@ -34,6 +36,10 @@ const kSignInMethodsTitle = 'Sign-in methods';
 const kSignInMethodRemoveMessage =
     'Removing a sign-in method signs you out everywhere else. '
     "You'll need to sign in again on your other devices.";
+
+/// Snackbar after a password change (Firebase ends the other sessions).
+const kPasswordChangedMessage =
+    "Password changed. You'll need to sign in again on your other devices.";
 
 /// Settings > Sign-in methods (`/settings/sign-in-methods`).
 ///
@@ -176,6 +182,38 @@ class _SignInMethodsBody extends StatelessWidget {
     _showResult(messenger, result, confirmed: false);
   }
 
+  /// Change password: the current password first (a fresh sign-in, so
+  /// Firebase accepts the change), then the new one twice. Nothing is sent
+  /// to the API; Firebase ends the account's other sessions.
+  Future<void> _changePassword(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthRepository>();
+    final confirmed = await confirmItsYou(
+      context,
+      auth,
+      body: 'Enter your current password to change it.',
+      allowedProviders: const ['password'],
+    );
+    if (!confirmed || !context.mounted) return;
+    final newPassword = await showNewPasswordDialog(context);
+    if (newPassword == null) return;
+    String text;
+    try {
+      await auth.updatePassword(newPassword);
+      text = kPasswordChangedMessage;
+    } on AuthCancelled {
+      return;
+    } on AuthFailure catch (failure) {
+      text = failure.message.isNotEmpty
+          ? failure.message
+          : "Couldn't change your password. Please try again.";
+    }
+    if (!messenger.mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
   void _showResult(
     ScaffoldMessengerState messenger,
     SignInMethodActionResult result, {
@@ -272,6 +310,14 @@ class _SignInMethodsBody extends StatelessWidget {
                       canRemove: canRemoveAny && !method.current,
                       onConfirm: () => unawaited(_confirm(context, cubit, method)),
                       onRemove: () => unawaited(_remove(context, cubit, method)),
+                      onChangePassword:
+                          method.providerId == 'password' &&
+                              method.state ==
+                                  identity
+                                      .SignInMethodState
+                                      .SIGN_IN_METHOD_STATE_CONFIRMED
+                          ? () => unawaited(_changePassword(context))
+                          : null,
                     ),
               ],
             ),
@@ -305,6 +351,7 @@ class _SignInMethodRow extends StatelessWidget {
     required this.canRemove,
     required this.onConfirm,
     required this.onRemove,
+    this.onChangePassword,
   });
 
   final identity.SignInMethod method;
@@ -313,6 +360,9 @@ class _SignInMethodRow extends StatelessWidget {
   final bool canRemove;
   final VoidCallback onConfirm;
   final VoidCallback onRemove;
+
+  /// Set on a confirmed email-and-password method only.
+  final VoidCallback? onChangePassword;
 
   @override
   Widget build(BuildContext context) {
@@ -401,7 +451,8 @@ class _SignInMethodRow extends StatelessWidget {
                 ),
             ],
           ),
-          if (!busy && (isUnconfirmed || canRemove)) ...[
+          if (!busy &&
+              (isUnconfirmed || canRemove || onChangePassword != null)) ...[
             const SizedBox(height: AppSpacing.xs),
             Padding(
               padding: const EdgeInsetsDirectional.only(
@@ -414,6 +465,11 @@ class _SignInMethodRow extends StatelessWidget {
                     FilledButton.tonal(
                       onPressed: anyBusy ? null : onConfirm,
                       child: const Text('Confirm'),
+                    ),
+                  if (onChangePassword != null)
+                    TextButton(
+                      onPressed: anyBusy ? null : onChangePassword,
+                      child: const Text('Change password'),
                     ),
                   if (canRemove)
                     TextButton(
