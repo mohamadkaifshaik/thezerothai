@@ -54,6 +54,8 @@ type postDeleteChain struct {
 	eng      jobHandler
 	pins     jobHandler
 	articles jobHandler
+	// counters finishes a deleted reply's or quote's pending replyCount or quoteCount release (posts.CounterReleaseJobs).
+	counters jobHandler
 }
 
 func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error) {
@@ -65,7 +67,12 @@ func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error
 	if c.articles != nil {
 		ao, aerr = c.articles.Handle(ctx, data)
 	}
-	if err := errors.Join(merr, eerr, perr, aerr); err != nil {
+	var co string
+	var cerr error
+	if c.counters != nil {
+		co, cerr = c.counters.Handle(ctx, data)
+	}
+	if err := errors.Join(merr, eerr, perr, aerr, cerr); err != nil {
 		return "", err
 	}
 	out := mo + "+" + eo
@@ -80,6 +87,10 @@ func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error
 	// Likewise only a deleted article is news.
 	if ao == "article_deleted" {
 		out += "+" + ao
+	}
+	// And only a release the inline attempt left behind.
+	if co == "counts_released" {
+		out += "+" + co
 	}
 	return out, nil
 }

@@ -209,7 +209,14 @@ func (s *service) releaseEngagement(ctx context.Context, p *Post) {
 			slog.WarnContext(ctx, "posts_repost_release_failed", "error", logger.RedactErr(err, p.AuthorID).Error())
 		}
 	case p.Kind == KindQuote && p.QuoteOfID != "":
-		if err := s.repo.AddQuoteCount(ctx, p.QuoteOfID, -1, p.EmbeddedAuthorID, p.AuthorID); err != nil {
+		// Durable like releaseParent: staged in the delete batch, finished by the post_delete job after a failure here.
+		var err error
+		if cr, ok := s.repo.(counterReleaser); ok {
+			_, err = cr.releaseCounter(ctx, p.ID, releaseQuote, p.QuoteOfID, p.EmbeddedAuthorID, p.AuthorID)
+		} else {
+			err = s.repo.AddQuoteCount(ctx, p.QuoteOfID, -1, p.EmbeddedAuthorID, p.AuthorID)
+		}
+		if err != nil {
 			slog.WarnContext(ctx, "posts_quote_count_release_failed", "error", logger.RedactErr(err, p.AuthorID).Error())
 		}
 		s.cache.AdjustCounts(p.QuoteOfID, 0, 0, -1)

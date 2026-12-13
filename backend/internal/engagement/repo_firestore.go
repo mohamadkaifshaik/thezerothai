@@ -25,6 +25,7 @@ import (
 
 const (
 	likesCollection     = "likes"
+	postsCollection     = "posts" // read only by Unlike's fallback, to tell "post gone" from "like absent"
 	repostsCollection   = "reposts"
 	userLikesCollection = "userLikes"
 
@@ -221,12 +222,13 @@ func (r *FirestoreRepo) retryConfig() store.RetryConfig {
 }
 
 // Unlike implements Repo: one blind batch (Delete with Exists, likeCount -1, ArrayRemove). A failed
-// precondition is ambiguous (the like is absent, or the post is gone), so it is retried once without the
-// counter; failing again is the correct 0-write no-op. On a hot post (known) the -1 is a shard write with no
-// precondition, so the like's Exists is the batch's only one: a failure means the like is absent, the retry fails the
-// same way (the 0-write no-op). A hot unlike of a post that is gone still commits: the like is deleted, and a shard -1
-// plus a counter marker are written under the gone post; the next rollup tick finds the post gone through that marker
-// and deletes its shards (the gone path), so nothing is left behind.
+// precondition is ambiguous (the like is absent, or the post is gone), so the post is read: while it exists the
+// unlike is the 0-write no-op, and only a gone post is retried once without the counter (failing again is the
+// no-op). On a hot post (known) the -1 is a shard write with no precondition, so the like's Exists is the batch's
+// only one: a failure means the like is absent, and the post read ends it as the same no-op. A hot unlike of a post
+// that is gone still commits: the like is deleted, and a shard -1 plus a counter marker are written under the gone
+// post; the next rollup tick finds the post gone through that marker and deletes its shards (the gone path), so
+// nothing is left behind.
 //
 // authorID is the post's author ("" when it was not found): their engagements for today move by -1 with the counter,
 // and the retry without the counter drops the stat too.
@@ -253,6 +255,15 @@ func (r *FirestoreRepo) Unlike(ctx context.Context, uid, postID string, known in
 	if res.Committed {
 		committed()
 		return true, nil
+	}
+	// The failed precondition is ambiguous, so settle it before the counter-less retry. While the post exists, the
+	// like was absent when the batch ran: that is the no-op. Retrying without the counter there would race a
+	// concurrent Like (it creates the doc and +1 in between, the retry deletes the doc and skips the -1), leaving
+	// likeCount one too high for good. Only a post that is gone takes the counter-less delete.
+	if _, gerr := r.client.Collection(postsCollection).Doc(postID).Get(ctx); gerr == nil {
+		return false, nil
+	} else if status.Code(gerr) != codes.NotFound {
+		return false, fmt.Errorf("engagement: unlike: read post: %w", gerr)
 	}
 	res, err = store.CommitWithRetry(ctx, r.newBatch, r.retryConfig(), func(b store.Batch) {
 		b.Delete(r.likeRef(postID, uid), firestore.Exists)
