@@ -391,6 +391,9 @@ const (
 	// MessagingServiceRejoinGroupProcedure is the fully-qualified name of the MessagingService's
 	// RejoinGroup RPC.
 	MessagingServiceRejoinGroupProcedure = "/dzeroth.messaging.v1.MessagingService/RejoinGroup"
+	// MessagingServiceUpdateGroupSettingsProcedure is the fully-qualified name of the
+	// MessagingService's UpdateGroupSettings RPC.
+	MessagingServiceUpdateGroupSettingsProcedure = "/dzeroth.messaging.v1.MessagingService/UpdateGroupSettings"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -813,7 +816,7 @@ type MessagingServiceClient interface {
 	GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error)
 	// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
 	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
-	// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+	// Renames the group (any member; admins only while info_admins_only, else PERMISSION_DENIED). Same name again writes nothing. Rate limit: "messages_mutation_daily".
 	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
 	// Adds 1-31 people (admins only, else PERMISSION_DENIED).
 	// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
@@ -858,6 +861,12 @@ type MessagingServiceClient interface {
 	// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
 	// out stay unreadable on it. Rate limit: "messages_mutation_daily".
 	RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error)
+	// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
+	// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
+	// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
+	// limit: "messages_mutation_daily".
+	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -1094,6 +1103,12 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("RejoinGroup")),
 			connect.WithClientOptions(opts...),
 		),
+		updateGroupSettings: connect.NewClient[v1.UpdateGroupSettingsRequest, v1.UpdateGroupSettingsResponse](
+			httpClient,
+			baseURL+MessagingServiceUpdateGroupSettingsProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("UpdateGroupSettings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1134,6 +1149,7 @@ type messagingServiceClient struct {
 	listGroupWelcomes       *connect.Client[v1.ListGroupWelcomesRequest, v1.ListGroupWelcomesResponse]
 	ackGroupWelcomes        *connect.Client[v1.AckGroupWelcomesRequest, v1.AckGroupWelcomesResponse]
 	rejoinGroup             *connect.Client[v1.RejoinGroupRequest, v1.RejoinGroupResponse]
+	updateGroupSettings     *connect.Client[v1.UpdateGroupSettingsRequest, v1.UpdateGroupSettingsResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -1309,6 +1325,11 @@ func (c *messagingServiceClient) AckGroupWelcomes(ctx context.Context, req *conn
 // RejoinGroup calls dzeroth.messaging.v1.MessagingService.RejoinGroup.
 func (c *messagingServiceClient) RejoinGroup(ctx context.Context, req *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error) {
 	return c.rejoinGroup.CallUnary(ctx, req)
+}
+
+// UpdateGroupSettings calls dzeroth.messaging.v1.MessagingService.UpdateGroupSettings.
+func (c *messagingServiceClient) UpdateGroupSettings(ctx context.Context, req *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error) {
+	return c.updateGroupSettings.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1732,7 +1753,7 @@ type MessagingServiceHandler interface {
 	GetGroup(context.Context, *connect.Request[v1.GetGroupRequest]) (*connect.Response[v1.GetGroupResponse], error)
 	// The caller's groups, most recent activity first, 20 per page (max 50). Rate limit: the messaging read bucket.
 	ListGroups(context.Context, *connect.Request[v1.ListGroupsRequest]) (*connect.Response[v1.ListGroupsResponse], error)
-	// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+	// Renames the group (any member; admins only while info_admins_only, else PERMISSION_DENIED). Same name again writes nothing. Rate limit: "messages_mutation_daily".
 	RenameGroup(context.Context, *connect.Request[v1.RenameGroupRequest]) (*connect.Response[v1.RenameGroupResponse], error)
 	// Adds 1-31 people (admins only, else PERMISSION_DENIED).
 	// Members already in the group are skipped. Rate limit: "messages_mutation_daily".
@@ -1777,6 +1798,12 @@ type MessagingServiceHandler interface {
 	// Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
 	// out stay unreadable on it. Rate limit: "messages_mutation_daily".
 	RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error)
+	// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
+	// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
+	// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
+	// limit: "messages_mutation_daily".
+	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2009,6 +2036,12 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("RejoinGroup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceUpdateGroupSettingsHandler := connect.NewUnaryHandler(
+		MessagingServiceUpdateGroupSettingsProcedure,
+		svc.UpdateGroupSettings,
+		connect.WithSchema(messagingServiceMethods.ByName("UpdateGroupSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -2081,6 +2114,8 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceAckGroupWelcomesHandler.ServeHTTP(w, r)
 		case MessagingServiceRejoinGroupProcedure:
 			messagingServiceRejoinGroupHandler.ServeHTTP(w, r)
+		case MessagingServiceUpdateGroupSettingsProcedure:
+			messagingServiceUpdateGroupSettingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2228,4 +2263,8 @@ func (UnimplementedMessagingServiceHandler) AckGroupWelcomes(context.Context, *c
 
 func (UnimplementedMessagingServiceHandler) RejoinGroup(context.Context, *connect.Request[v1.RejoinGroupRequest]) (*connect.Response[v1.RejoinGroupResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.RejoinGroup is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.UpdateGroupSettings is not implemented"))
 }

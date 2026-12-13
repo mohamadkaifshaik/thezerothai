@@ -32,6 +32,26 @@ const kGroupReplyNotLoaded = 'Tap to find it';
 /// A reply quote whose original is gone (older than the history kept).
 const kGroupReplyOriginalGone = 'That message is no longer in this chat.';
 
+/// Group info v2 (Phase 3.3).
+const kGroupDescriptionLabel = 'Description';
+const kGroupAddDescription = 'Add a group description';
+const kGroupMaxDescriptionLength = 512;
+const kGroupMuteTitle = 'Mute notifications';
+const kGroupMuteSubtitle =
+    'New messages arrive without a notification. The unread count still shows.';
+const kGroupInfoAdminsOnlyTitle = 'Only admins can edit group info';
+const kGroupInfoAdminsOnlySubtitle =
+    'Members can\'t change the name or the description.';
+const kGroupSecurityTitle = 'Encryption';
+const kGroupSearchMembers = 'Search members';
+const kGroupNoMemberMatch = 'No members match.';
+const kGroupDescriptionServerNote =
+    'The name and description are visible to DZEROTH\'s servers, like the member list. Messages are not.';
+
+/// The member count under the group's name.
+String groupMembersLine(int count) =>
+    'Group · $count ${count == 1 ? 'member' : 'members'}';
+
 /// The unsend confirmation.
 const kGroupUnsendTitle = 'Unsend message?';
 const kGroupUnsendBody =
@@ -102,6 +122,12 @@ String groupSystemLine(
     GroupEventKind.GROUP_EVENT_KIND_ADMIN_GRANTED => '$targets is now an admin',
     GroupEventKind.GROUP_EVENT_KIND_ADMIN_REVOKED =>
       '$targets is no longer an admin',
+    GroupEventKind.GROUP_EVENT_KIND_DESCRIPTION_CHANGED =>
+      '$actor changed the group description',
+    GroupEventKind.GROUP_EVENT_KIND_INFO_LOCKED =>
+      '$actor allowed only admins to edit group info',
+    GroupEventKind.GROUP_EVENT_KIND_INFO_UNLOCKED =>
+      '$actor allowed all members to edit group info',
     _ => '',
   };
 }
@@ -143,6 +169,15 @@ String groupInboxSnippet(
     case GroupEventKind.GROUP_EVENT_KIND_ADMIN_GRANTED:
     case GroupEventKind.GROUP_EVENT_KIND_ADMIN_REVOKED:
       return actor == null ? 'Admins changed' : '$actor changed the admins';
+    case GroupEventKind.GROUP_EVENT_KIND_DESCRIPTION_CHANGED:
+      return actor == null
+          ? 'Description changed'
+          : '$actor changed the description';
+    case GroupEventKind.GROUP_EVENT_KIND_INFO_LOCKED:
+    case GroupEventKind.GROUP_EVENT_KIND_INFO_UNLOCKED:
+      return actor == null
+          ? 'Group settings changed'
+          : '$actor changed the group settings';
     case GroupEventKind.GROUP_EVENT_KIND_TEXT:
       break;
     default:

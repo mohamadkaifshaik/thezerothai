@@ -59,6 +59,7 @@ class GroupInboxRow extends StatelessWidget {
         local: local,
       ),
       unreadCount: group.unreadCount.toInt(),
+      muted: group.callerMuted,
       selected: selected,
       phoneInbox: phoneInbox,
       onTap: onTap,

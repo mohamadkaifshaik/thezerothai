@@ -759,7 +759,7 @@ extension type MessagingServiceClient (connect.Transport _transport) {
     );
   }
 
-  /// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  /// Renames the group (any member; admins only while info_admins_only, else PERMISSION_DENIED). Same name again writes nothing. Rate limit: "messages_mutation_daily".
   Future<dzerothmessagingv1messaging.RenameGroupResponse> renameGroup(
     dzerothmessagingv1messaging.RenameGroupRequest input, {
     connect.Headers? headers,
@@ -1020,6 +1020,28 @@ extension type MessagingServiceClient (connect.Transport _transport) {
   }) {
     return connect.Client(_transport).unary(
       specs.MessagingService.rejoinGroup,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
+  /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
+  /// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  /// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
+  /// limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.UpdateGroupSettingsResponse> updateGroupSettings(
+    dzerothmessagingv1messaging.UpdateGroupSettingsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.updateGroupSettings,
       input,
       signal: signal,
       headers: headers,

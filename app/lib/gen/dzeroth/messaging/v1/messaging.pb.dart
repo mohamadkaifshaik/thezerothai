@@ -5288,6 +5288,9 @@ class Group extends $pb.GeneratedMessage {
     $fixnum.Int64? mlsGeneration,
     $fixnum.Int64? mlsEpoch,
     $core.Iterable<$core.String>? pendingRemovalDeviceIds,
+    $core.String? description,
+    $core.bool? infoAdminsOnly,
+    $core.bool? callerMuted,
   }) {
     final result = Group._();
     if (id != null) result.id = id;
@@ -5307,6 +5310,9 @@ class Group extends $pb.GeneratedMessage {
     if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
     if (pendingRemovalDeviceIds != null)
       result.pendingRemovalDeviceIds.addAll(pendingRemovalDeviceIds);
+    if (description != null) result.description = description;
+    if (infoAdminsOnly != null) result.infoAdminsOnly = infoAdminsOnly;
+    if (callerMuted != null) result.callerMuted = callerMuted;
     return result;
   }
 
@@ -5350,6 +5356,9 @@ class Group extends $pb.GeneratedMessage {
         15, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..pPS(16, _omitFieldNames ? '' : 'pendingRemovalDeviceIds')
+    ..aOS(17, _omitFieldNames ? '' : 'description')
+    ..aOB(18, _omitFieldNames ? '' : 'infoAdminsOnly')
+    ..aOB(19, _omitFieldNames ? '' : 'callerMuted')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5516,6 +5525,37 @@ class Group extends $pb.GeneratedMessage {
   /// MLS only: devices of people who left that a commit must remove before anyone can send.
   @$pb.TagNumber(16)
   $pb.PbList<$core.String> get pendingRemovalDeviceIds => $_getList(15);
+
+  /// Shown under the name in group info: 0-512 code points, may span lines. Like the name it is stored by the server
+  /// (not end-to-end encrypted).
+  @$pb.TagNumber(17)
+  $core.String get description => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set description($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasDescription() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearDescription() => $_clearField(17);
+
+  /// Only admins may rename the group or change its description (UpdateGroupSettings).
+  @$pb.TagNumber(18)
+  $core.bool get infoAdminsOnly => $_getBF(17);
+  @$pb.TagNumber(18)
+  set infoAdminsOnly($core.bool value) => $_setBool(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasInfoAdminsOnly() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearInfoAdminsOnly() => $_clearField(18);
+
+  /// The caller muted the group: its messages arrive without a push; the unread count still grows.
+  @$pb.TagNumber(19)
+  $core.bool get callerMuted => $_getBF(18);
+  @$pb.TagNumber(19)
+  set callerMuted($core.bool value) => $_setBool(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasCallerMuted() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearCallerMuted() => $_clearField(19);
 }
 
 class GroupMessage extends $pb.GeneratedMessage {
@@ -6359,6 +6399,184 @@ class RenameGroupResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<RenameGroupResponse>(
           RenameGroupResponse.$_createMessage);
   static RenameGroupResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Group get group => $_getN(0);
+  @$pb.TagNumber(1)
+  set group(Group value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGroup() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGroup() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Group ensureGroup() => $_ensure(0);
+}
+
+class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
+  factory UpdateGroupSettingsRequest({
+    $core.String? idempotencyKey,
+    $core.String? groupId,
+    $core.String? description,
+    $core.bool? infoAdminsOnly,
+    $core.bool? muted,
+  }) {
+    final result = UpdateGroupSettingsRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (groupId != null) result.groupId = groupId;
+    if (description != null) result.description = description;
+    if (infoAdminsOnly != null) result.infoAdminsOnly = infoAdminsOnly;
+    if (muted != null) result.muted = muted;
+    return result;
+  }
+
+  UpdateGroupSettingsRequest._();
+
+  factory UpdateGroupSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateGroupSettingsRequest()..mergeFromBuffer(data, registry);
+  factory UpdateGroupSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateGroupSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateGroupSettingsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: UpdateGroupSettingsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'description')
+    ..aOB(4, _omitFieldNames ? '' : 'infoAdminsOnly')
+    ..aOB(5, _omitFieldNames ? '' : 'muted')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateGroupSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateGroupSettingsRequest copyWith(
+          void Function(UpdateGroupSettingsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as UpdateGroupSettingsRequest))
+          as UpdateGroupSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateGroupSettingsRequest() / UpdateGroupSettingsRequest.new instead')
+  static UpdateGroupSettingsRequest create() => UpdateGroupSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateGroupSettingsRequest._();
+  @$core.override
+  UpdateGroupSettingsRequest createEmptyInstance() =>
+      UpdateGroupSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateGroupSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateGroupSettingsRequest>(
+          UpdateGroupSettingsRequest.$_createMessage);
+  static UpdateGroupSettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get description => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set description($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDescription() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDescription() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get infoAdminsOnly => $_getBF(3);
+  @$pb.TagNumber(4)
+  set infoAdminsOnly($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasInfoAdminsOnly() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearInfoAdminsOnly() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get muted => $_getBF(4);
+  @$pb.TagNumber(5)
+  set muted($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasMuted() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearMuted() => $_clearField(5);
+}
+
+class UpdateGroupSettingsResponse extends $pb.GeneratedMessage {
+  factory UpdateGroupSettingsResponse({
+    Group? group,
+  }) {
+    final result = UpdateGroupSettingsResponse._();
+    if (group != null) result.group = group;
+    return result;
+  }
+
+  UpdateGroupSettingsResponse._();
+
+  factory UpdateGroupSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateGroupSettingsResponse()..mergeFromBuffer(data, registry);
+  factory UpdateGroupSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateGroupSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateGroupSettingsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: UpdateGroupSettingsResponse.$_createMessage)
+    ..aOM<Group>(1, _omitFieldNames ? '' : 'group',
+        subBuilder: Group.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateGroupSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateGroupSettingsResponse copyWith(
+          void Function(UpdateGroupSettingsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as UpdateGroupSettingsResponse))
+          as UpdateGroupSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateGroupSettingsResponse() / UpdateGroupSettingsResponse.new instead')
+  static UpdateGroupSettingsResponse create() =>
+      UpdateGroupSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateGroupSettingsResponse._();
+  @$core.override
+  UpdateGroupSettingsResponse createEmptyInstance() =>
+      UpdateGroupSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateGroupSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateGroupSettingsResponse>(
+          UpdateGroupSettingsResponse.$_createMessage);
+  static UpdateGroupSettingsResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   Group get group => $_getN(0);
@@ -9241,7 +9459,7 @@ class MessagingServiceApi {
       _client.invoke<ListGroupsResponse>(
           ctx, 'MessagingService', 'ListGroups', request, ListGroupsResponse());
 
-  /// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  /// Renames the group (any member; admins only while info_admins_only, else PERMISSION_DENIED). Same name again writes nothing. Rate limit: "messages_mutation_daily".
   $async.Future<RenameGroupResponse> renameGroup(
           $pb.ClientContext? ctx, RenameGroupRequest request) =>
       _client.invoke<RenameGroupResponse>(ctx, 'MessagingService',
@@ -9341,6 +9559,16 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, RejoinGroupRequest request) =>
       _client.invoke<RejoinGroupResponse>(ctx, 'MessagingService',
           'RejoinGroup', request, RejoinGroupResponse());
+
+  /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
+  /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
+  /// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  /// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
+  /// limit: "messages_mutation_daily".
+  $async.Future<UpdateGroupSettingsResponse> updateGroupSettings(
+          $pb.ClientContext? ctx, UpdateGroupSettingsRequest request) =>
+      _client.invoke<UpdateGroupSettingsResponse>(ctx, 'MessagingService',
+          'UpdateGroupSettings', request, UpdateGroupSettingsResponse());
 }
 
 const $core.bool _omitFieldNames =

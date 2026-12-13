@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"time"
 
@@ -29,11 +30,14 @@ type ExportGroup struct {
 	ID       string
 	Name     string
 	JoinedAt time.Time
+	// Muted: the person muted the group (their own setting).
+	Muted bool
 }
 
 type exportGroup struct {
 	Name     string            `json:"name"`
 	JoinedAt time.Time         `json:"joinedAt"`
+	Muted    bool              `json:"muted,omitempty"`
 	Messages []exportGroupItem `json:"messages"`
 }
 
@@ -65,7 +69,7 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 				return fmt.Errorf("messaging: write messages export: %w", err)
 			}
 		}
-		item := exportGroup{Name: g.Name, JoinedAt: g.JoinedAt, Messages: []exportGroupItem{}}
+		item := exportGroup{Name: g.Name, JoinedAt: g.JoinedAt, Muted: g.Muted, Messages: []exportGroupItem{}}
 		after := ""
 		for {
 			page, err := src.ExportGroupMessages(ctx, uid, g.ID, after)
@@ -115,7 +119,7 @@ func (r *FirestoreRepo) ExportGroups(ctx context.Context, uid string) ([]ExportG
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ExportGroup{ID: d.Ref.ID, Name: g.Name, JoinedAt: g.JoinedAt[uid]})
+		out = append(out, ExportGroup{ID: d.Ref.ID, Name: g.Name, JoinedAt: g.JoinedAt[uid], Muted: slices.Contains(g.Muted, uid)})
 	}
 	return out, nil
 }

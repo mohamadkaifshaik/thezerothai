@@ -84,6 +84,11 @@ class GroupsRepository implements GroupApi {
     )).group,
   );
 
+  Future<pb.Group> updateSettings(pb.UpdateGroupSettingsRequest request) =>
+      _call(
+        () async => (await _api.messaging.updateGroupSettings(request)).group,
+      );
+
   @override
   Future<pb.Group> addMembers(pb.AddGroupMembersRequest request) =>
       _call(() async => (await _api.messaging.addGroupMembers(request)).group);

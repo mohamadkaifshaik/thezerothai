@@ -651,6 +651,10 @@ func uidScanCaseTable() map[string]uidScanCase {
 		messagingv1connect.MessagingServiceRenameGroupProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &messagingv1.RenameGroupRequest{IdempotencyKey: uidScanKey("grpname"), GroupId: w.Group, Name: "Scan group renamed"}
 		}},
+		messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			d := "Scan group description"
+			return &messagingv1.UpdateGroupSettingsRequest{IdempotencyKey: uidScanKey("grpsettings"), GroupId: w.Group, Description: &d}
+		}},
 		messagingv1connect.MessagingServiceAddGroupMembersProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true,
 			Why: "A is already a member: a success that writes nothing and answers the group",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
