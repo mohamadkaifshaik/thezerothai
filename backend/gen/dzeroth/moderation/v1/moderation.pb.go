@@ -70,6 +70,14 @@ const (
 	// (else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "beacons", before any lookup); the existing
 	// reports quota applies. Takedown is `opsctl beacon hide` (resolves the report TAKEDOWN).
 	ReportTargetType_REPORT_TARGET_TYPE_BEACON ReportTargetType = 6
+	// A group chat message. target_id = "<groupId>:<msgId>": the group id and the message id, 32 lower-case hex each,
+	// joined by ":" (else VALIDATION "target_id"). Only a current member who could see the message (sent after they
+	// joined) may report it, and only someone else's text message that is not unsent; every other case is the one
+	// NOT_FOUND "message not found"; the caller's own message is VALIDATION "target_id". Needs FEATURE_GROUPS not globally
+	// off (FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "groups"). Evidence: that one message's text, the
+	// sender's handle and its time, nothing else of the group. An encrypted group's message needs message_payload exactly
+	// as a direct message does (the same commitment check against the group message's report_commitment).
+	ReportTargetType_REPORT_TARGET_TYPE_GROUP_MESSAGE ReportTargetType = 7
 )
 
 // Enum value maps for ReportTargetType.
@@ -82,15 +90,17 @@ var (
 		4: "REPORT_TARGET_TYPE_LIST",
 		5: "REPORT_TARGET_TYPE_COMMUNITY",
 		6: "REPORT_TARGET_TYPE_BEACON",
+		7: "REPORT_TARGET_TYPE_GROUP_MESSAGE",
 	}
 	ReportTargetType_value = map[string]int32{
-		"REPORT_TARGET_TYPE_UNSPECIFIED": 0,
-		"REPORT_TARGET_TYPE_POST":        1,
-		"REPORT_TARGET_TYPE_ACCOUNT":     2,
-		"REPORT_TARGET_TYPE_MESSAGE":     3,
-		"REPORT_TARGET_TYPE_LIST":        4,
-		"REPORT_TARGET_TYPE_COMMUNITY":   5,
-		"REPORT_TARGET_TYPE_BEACON":      6,
+		"REPORT_TARGET_TYPE_UNSPECIFIED":   0,
+		"REPORT_TARGET_TYPE_POST":          1,
+		"REPORT_TARGET_TYPE_ACCOUNT":       2,
+		"REPORT_TARGET_TYPE_MESSAGE":       3,
+		"REPORT_TARGET_TYPE_LIST":          4,
+		"REPORT_TARGET_TYPE_COMMUNITY":     5,
+		"REPORT_TARGET_TYPE_BEACON":        6,
+		"REPORT_TARGET_TYPE_GROUP_MESSAGE": 7,
 	}
 )
 
@@ -2956,7 +2966,7 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\bdecision\x18\x02 \x01(\x0e2%.dzeroth.moderation.v1.AppealDecisionR\bdecision\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\"b\n" +
 	"\x15ResolveAppealResponse\x12I\n" +
-	"\venforcement\x18\x01 \x01(\v2'.dzeroth.moderation.v1.StaffEnforcementR\venforcement*\xf1\x01\n" +
+	"\venforcement\x18\x01 \x01(\v2'.dzeroth.moderation.v1.StaffEnforcementR\venforcement*\x97\x02\n" +
 	"\x10ReportTargetType\x12\"\n" +
 	"\x1eREPORT_TARGET_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REPORT_TARGET_TYPE_POST\x10\x01\x12\x1e\n" +
@@ -2964,7 +2974,8 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x1aREPORT_TARGET_TYPE_MESSAGE\x10\x03\x12\x1b\n" +
 	"\x17REPORT_TARGET_TYPE_LIST\x10\x04\x12 \n" +
 	"\x1cREPORT_TARGET_TYPE_COMMUNITY\x10\x05\x12\x1d\n" +
-	"\x19REPORT_TARGET_TYPE_BEACON\x10\x06*\x99\x03\n" +
+	"\x19REPORT_TARGET_TYPE_BEACON\x10\x06\x12$\n" +
+	" REPORT_TARGET_TYPE_GROUP_MESSAGE\x10\a*\x99\x03\n" +
 	"\fReportReason\x12\x1d\n" +
 	"\x19REPORT_REASON_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12REPORT_REASON_SPAM\x10\x01\x12\x1c\n" +

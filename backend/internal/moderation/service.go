@@ -108,9 +108,9 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		return ReportResult{}, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 characters of [A-Za-z0-9_-]")
 	}
 	switch in.TargetType {
-	case TargetPost, TargetAccount, TargetMessage, TargetList, TargetCommunity, TargetBeacon:
+	case TargetPost, TargetAccount, TargetMessage, TargetGroupMessage, TargetList, TargetCommunity, TargetBeacon:
 	default:
-		return ReportResult{}, apierr.Validation("target_type", "target_type must be POST, ACCOUNT, MESSAGE, LIST, COMMUNITY or BEACON")
+		return ReportResult{}, apierr.Validation("target_type", "target_type must be POST, ACCOUNT, MESSAGE, GROUP_MESSAGE, LIST, COMMUNITY or BEACON")
 	}
 	if in.Reason == "" {
 		return ReportResult{}, apierr.Validation("reason", "choose a reason")
@@ -131,6 +131,10 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		if _, _, ok := ParseMessageTarget(in.TargetID); !ok {
 			return ReportResult{}, apierr.Validation("target_id", "target_id must be a conversation id and a message id joined by a colon")
 		}
+	case TargetGroupMessage:
+		if _, _, ok := ParseMessageTarget(in.TargetID); !ok {
+			return ReportResult{}, apierr.Validation("target_id", "target_id must be a group id and a message id joined by a colon")
+		}
 	case TargetList:
 		if !postIDPattern.MatchString(in.TargetID) { // a list id is a Snowflake, the same 19 digits as a post id
 			return ReportResult{}, apierr.Validation("target_id", "target_id must be a 19-digit list id")
@@ -149,7 +153,7 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	if len(in.MessagePayload) > MaxMessagePayloadBytes {
 		return ReportResult{}, apierr.Validation("message_payload", "message_payload must be at most 8192 bytes")
 	}
-	if in.TargetType != TargetMessage && len(in.MessagePayload) > 0 {
+	if !in.TargetType.hasEvidenceChild() && len(in.MessagePayload) > 0 {
 		return ReportResult{}, apierr.Validation("message_payload", "message_payload must be empty for this target")
 	}
 	note, err := normalizeNote(in.Note)
@@ -232,8 +236,8 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		// profile_extras is globally off it holds no website. No field here holds a uid (media URLs are m/{mediaId}).
 		rep.Evidence = &Evidence{AuthorHandle: prof.Handle, DisplayName: prof.DisplayName, Bio: prof.Bio,
 			Location: prof.Location, Website: prof.Website, AvatarURL: prof.AvatarURL}
-	case TargetMessage:
-		m, err := s.reportedMessage(ctx, uid, in.TargetID, in.MessagePayload)
+	case TargetMessage, TargetGroupMessage:
+		m, err := s.reportedMessage(ctx, uid, in.TargetType, in.TargetID, in.MessagePayload)
 		if err != nil {
 			return ReportResult{}, err
 		}
@@ -329,12 +333,16 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 // reportedMessage asks the MessageLookup for the message of a MESSAGE target (already shape-checked). Every
 // "unreportable" cause is the one NOT_FOUND built here, so the bytes never say which rule refused; the caller's own
 // message is the VALIDATION target_id. Anything else is an internal error whose ids are redacted.
-func (s *service) reportedMessage(ctx context.Context, uid, targetID string, payload []byte) (ReportedMessage, error) {
+func (s *service) reportedMessage(ctx context.Context, uid string, t TargetType, targetID string, payload []byte) (ReportedMessage, error) {
 	if s.d.Messages == nil {
 		return ReportedMessage{}, errors.New("moderation: message reports are not wired")
 	}
 	convID, msgID, _ := ParseMessageTarget(targetID)
-	m, err := s.d.Messages.ReportableMessage(ctx, uid, convID, msgID, payload)
+	lookup := s.d.Messages.ReportableMessage
+	if t == TargetGroupMessage {
+		lookup = s.d.Messages.ReportableGroupMessage
+	}
+	m, err := lookup(ctx, uid, convID, msgID, payload)
 	switch {
 	case errors.Is(err, ErrOwnMessage):
 		return ReportedMessage{}, apierr.Validation("target_id", "you cannot report your own message")

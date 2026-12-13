@@ -56,6 +56,8 @@ type GroupRepo interface {
 	AckGroupWelcomes(ctx context.Context, uid, deviceID string, ids []string) error
 	// UpdateGroupMessage runs fn in a transaction: reads the group and the message (2), writes what fn changed.
 	UpdateGroupMessage(ctx context.Context, gid, msgID string, fn GroupMsgChange) (GroupDoc, GroupMsgDoc, error)
+	// GetGroupMessage reads one message (a report's lookup; never cached).
+	GetGroupMessage(ctx context.Context, gid, msgID string) (GroupMsgDoc, bool, error)
 	ListGroupMessages(ctx context.Context, gid string, q GroupMsgQuery) ([]GroupMsgRow, error)
 	// DeleteGroupTreePage deletes a page of a group's messages, then (a call that finds none) the group document.
 	DeleteGroupTreePage(ctx context.Context, gid string) (int, error)
@@ -240,6 +242,11 @@ func (r *FirestoreRepo) UpdateGroupMessage(ctx context.Context, gid, msgID strin
 		return nil
 	})
 	return outG, outM, err
+}
+
+// GetGroupMessage implements GroupRepo.
+func (r *FirestoreRepo) GetGroupMessage(ctx context.Context, gid, msgID string) (GroupMsgDoc, bool, error) {
+	return decodeGroupMsg(r.groupMsgRef(gid, msgID).Get(ctx))
 }
 
 // ListGroupMessages implements GroupRepo. A page: createdAt >= MinCreated ORDER BY createdAt DESC, __name__ DESC (the

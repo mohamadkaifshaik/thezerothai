@@ -28,6 +28,19 @@ func (l *LateMessageLookup) ReportableMessage(ctx context.Context, callerUID, co
 		return moderation.ReportedMessage{}, errors.New("message reports are not wired")
 	}
 	m, err := l.R.ReportableMessage(ctx, callerUID, convID, msgID)
+	return reported(m, err, payload)
+}
+
+// ReportableGroupMessage is ReportableMessage for a group chat message (the same mapping and the same verdict rule).
+func (l *LateMessageLookup) ReportableGroupMessage(ctx context.Context, callerUID, gid, msgID string, payload []byte) (moderation.ReportedMessage, error) {
+	if l.R == nil {
+		return moderation.ReportedMessage{}, errors.New("message reports are not wired")
+	}
+	m, err := l.R.ReportableGroupMessage(ctx, callerUID, gid, msgID)
+	return reported(m, err, payload)
+}
+
+func reported(m messaging.ReportedMessage, err error, payload []byte) (moderation.ReportedMessage, error) {
 	switch {
 	case errors.Is(err, messaging.ErrNotFound):
 		return moderation.ReportedMessage{}, moderation.ErrMessageNotFound

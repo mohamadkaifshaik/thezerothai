@@ -14,11 +14,16 @@ import (
 // parseTakedownMessageArgs validates `opsctl messages takedown <convId:msgId> [--report R] [--note N]` before anything is
 // opened or confirmed: the sub-command, the one target id (the moderation package's parser, the same one ReportContent
 // uses), --report (a 32-character report id) and --note (only meaningful with --report). A mistake is a usage error.
+//
+// `messages takedown-group <groupId:msgId>` takes the same flags; its target is a group and a message id.
 func parseTakedownMessageArgs(sub, target string, a modArgs) (convID, msgID string, err error) {
-	if sub != "takedown" {
-		return "", "", usageErr("messages needs the sub-command takedown")
+	if sub != "takedown" && sub != "takedown-group" {
+		return "", "", usageErr("messages needs the sub-command takedown or takedown-group")
 	}
 	convID, msgID, ok := moderation.ParseMessageTarget(target)
+	if !ok && sub == "takedown-group" {
+		return "", "", usageErr("messages takedown-group needs GROUP_ID:MESSAGE_ID as its first argument (32 lower-case hex characters each, joined by a colon: the target of the report)")
+	}
 	if !ok {
 		return "", "", usageErr("messages takedown needs CONVERSATION_ID:MESSAGE_ID as its first argument (32 lower-case hex characters each, joined by a colon: the target of the report)")
 	}
@@ -84,6 +89,53 @@ func takedownMessage(ctx context.Context, b *backends, project, convID, msgID st
 	fmt.Fprintf(out, "audit: messages takedown project=%s at=%s conversation_hash=%s message_hash=%s before=%s after=%s previews=%d wrote=%t dry_run=%t report=%s\n",
 		project, now().UTC().Format(time.RFC3339), conversationHashForAudit(convID), uidHashForAudit(msgID), res.Before, res.After, res.Entries, res.Wrote, a.dryRun, report)
 
+	if a.report != "" {
+		if a.dryRun {
+			fmt.Fprintf(out, "dry-run: would resolve report %s as %s\n", a.report, moderation.ResolutionTakedown)
+		} else if err := resolveReport(ctx, b, a.report, moderation.ResolutionTakedown, a.note, out, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// takedownGroupMessage is `opsctl messages takedown-group GROUP_ID:MESSAGE_ID`: it removes one group text message for
+// everyone (text, ciphertext and report commitment cleared, the message marked unsent and removed, the group preview
+// rewritten when it showed it) in one transaction; members' devices drop it at their next sync. --report R (checked
+// first: a GROUP_MESSAGE report of exactly this message) is resolved as TAKEDOWN after the write. A message already
+// unsent or removed is left alone and --report still resolves. Output never holds the text or a uid.
+func takedownGroupMessage(ctx context.Context, b *backends, project, gid, msgID string, a modArgs, out io.Writer, now func() time.Time) error {
+	if b.messages == nil {
+		return errors.New("messages takedown-group: no message moderator configured")
+	}
+	cctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	if a.report != "" {
+		if err := checkReport(cctx, b, a.report, moderation.TargetGroupMessage, moderation.MessageTargetID(gid, msgID), "", out); err != nil {
+			return err
+		}
+	}
+	res, err := b.messages.TakedownGroupMessage(cctx, gid, msgID, now(), a.dryRun)
+	if errors.Is(err, messaging.ErrNotFound) {
+		return errors.New("no such group text message (unknown group or message, or a system line)")
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case res.Before == res.After:
+		fmt.Fprintf(out, "message: already %s; nothing written\n", res.Before)
+	case a.dryRun:
+		fmt.Fprintf(out, "dry-run: would set the message %s -> %s (text cleared) (nothing written)\n", res.Before, res.After)
+	default:
+		fmt.Fprintf(out, "message: %s -> %s (text cleared); members see \"Removed by moderators\" at their next sync\n", res.Before, res.After)
+	}
+	report := "-"
+	if a.report != "" {
+		report = a.report
+	}
+	fmt.Fprintf(out, "audit: messages takedown-group project=%s at=%s group_hash=%s message_hash=%s before=%s after=%s wrote=%t dry_run=%t report=%s\n",
+		project, now().UTC().Format(time.RFC3339), conversationHashForAudit(gid), uidHashForAudit(msgID), res.Before, res.After, res.Wrote, a.dryRun, report)
 	if a.report != "" {
 		if a.dryRun {
 			fmt.Fprintf(out, "dry-run: would resolve report %s as %s\n", a.report, moderation.ResolutionTakedown)

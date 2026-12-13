@@ -36,6 +36,10 @@ func (f fakeReporter) ReportableMessage(context.Context, string, string, string)
 	return f.m, f.err
 }
 
+func (f fakeReporter) ReportableGroupMessage(context.Context, string, string, string) (messaging.ReportedMessage, error) {
+	return f.m, f.err
+}
+
 // TestLateMessageLookup: messaging's sentinels become moderation's (which builds the one wire answer), the evidence is
 // copied field by field, an encrypted message crosses as Encrypted plus the verdict over the payload (never the
 // commitment), an unbound adapter is an error and not a panic, and anything else passes through.

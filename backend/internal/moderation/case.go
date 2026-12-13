@@ -120,7 +120,7 @@ const (
 
 // reportsPerTx is how many OPEN reports of a case of type t one transaction resolves.
 func reportsPerTx(t TargetType) int {
-	if t == TargetMessage {
+	if t.hasEvidenceChild() {
 		return MaxCaseReports / 2
 	}
 	return MaxCaseReports

@@ -74,7 +74,7 @@ func moderatorCommand(cmd, sub string) (modCommand, bool) {
 	case "suspend-user", "unsuspend-user", "clear-profile-fields":
 		return modCommand{moderation.PermEnforceAccount, true, name}, true
 	case "messages":
-		if sub == "takedown" {
+		if sub == "takedown" || sub == "takedown-group" {
 			return modCommand{moderation.PermEnforceContent, true, name}, true
 		}
 	case "lists":
@@ -139,6 +139,9 @@ func auditTarget(cmd, sub string, ma modArgs, uid, msgTarget, listID, beaconID, 
 	case "suspend-user", "unsuspend-user", "clear-profile-fields":
 		return moderation.TargetAccount, uid
 	case "messages":
+		if sub == "takedown-group" {
+			return moderation.TargetGroupMessage, msgTarget
+		}
 		return moderation.TargetMessage, msgTarget
 	case "lists":
 		return moderation.TargetList, listID

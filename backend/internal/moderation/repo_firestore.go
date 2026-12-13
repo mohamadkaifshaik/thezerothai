@@ -223,7 +223,7 @@ func toDoc(r Report) reportDoc {
 			BeaconTitle: r.Evidence.BeaconTitle, BeaconDetails: r.Evidence.BeaconDetails, BeaconVenue: r.Evidence.BeaconVenue,
 			ArticleID: r.Evidence.ArticleID, ArticleTitle: r.Evidence.ArticleTitle, ArticleRevision: r.Evidence.ArticleRevision,
 			ArticleBody: r.Evidence.ArticleBody, ArticleBodyTruncated: r.Evidence.ArticleBodyTruncated}
-		if r.TargetType == TargetMessage {
+		if r.TargetType.hasEvidenceChild() {
 			d.Evidence.Text = "" // the text lives in the child document
 		}
 	}
@@ -352,7 +352,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		// The private text of a MESSAGE report goes to a child document with its own TTL (a full Set, so a reopen
 		// replaces the old copy and a leftover of a TTL-deleted parent cannot make the write fail). Under a
 		// preservation hold it has no expiry.
-		if p.Report.TargetType == TargetMessage && p.Report.Evidence != nil {
+		if p.Report.TargetType.hasEvidenceChild() && p.Report.Evidence != nil {
 			ev := p.Report.Evidence
 			var exp *time.Time
 			if !held {
@@ -517,7 +517,7 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (Report, error) {
 	}
 	rep := d.toReport(id)
 	// A MESSAGE report's text is in the child document; gone = its TTL ran.
-	if rep.TargetType == TargetMessage && rep.Evidence != nil {
+	if rep.TargetType.hasEvidenceChild() && rep.Evidence != nil {
 		cs, err := r.evidenceRef(id).Get(ctx)
 		switch {
 		case err == nil:
@@ -581,7 +581,7 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, actor Actor, id string, res
 		}
 		// Read the child before any write; it must not outlive the report (a TTL'd parent does not delete it).
 		var child *evidenceChild
-		if TargetType(d.TargetType) == TargetMessage {
+		if TargetType(d.TargetType).hasEvidenceChild() {
 			cs, err := tx.Get(r.evidenceRef(id))
 			switch {
 			case err == nil:
