@@ -17,7 +17,8 @@ func TestPush_CarriesIdsOnlyForEveryType(t *testing.T) {
 		fields = append(fields, rt.Field(i).Name)
 	}
 	// PublicIDs, ActorPublicID and Platform (reviewed): recipient flag, opaque id and platform enum, no text.
-	if got, want := strings.Join(fields, ","), "Type,NotificationID,PostID,ActorID,ConversationID,BeaconID,CommunityID,PublicIDs,ActorPublicID,Platform"; got != want {
+	// MessageID (reviewed, messaging 3.8): the random 32-hex id of a direct message, no text or sender.
+	if got, want := strings.Join(fields, ","), "Type,NotificationID,PostID,ActorID,ConversationID,MessageID,BeaconID,CommunityID,PublicIDs,ActorPublicID,Platform"; got != want {
 		t.Fatalf("Push fields = %s, want %s: a new field needs a review against 'a push carries no post text'", got, want)
 	}
 	for _, ty := range []Type{TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted} {
@@ -56,6 +57,34 @@ func TestPush_CarriesIdsOnlyForEveryType(t *testing.T) {
 		text := msg.Notification.Title + " " + msg.Notification.Body
 		if strings.Contains(text, "@") || strings.Contains(text, "http") {
 			t.Errorf("%s: title/body %q names an account or a link", ty, text)
+		}
+	}
+}
+
+// Messaging 3.8: a one-to-one message push names its message id (32 hex) on every platform, so the device shows that
+// message's decrypted text or a generic line; a group push and a sync nudge never carry one.
+func TestMessagePush_CarriesTheMessageIDOnly(t *testing.T) {
+	t.Parallel()
+	conv, msgID := strings.Repeat("a", 32), strings.Repeat("b", 32)
+	for _, platform := range []Platform{PlatformAndroid, PlatformIOS, PlatformWeb} {
+		msg := buildMessage("token", Push{Type: TypeMessage, ConversationID: conv, MessageID: msgID, Platform: platform})
+		if msg.Data["messageId"] != msgID || msg.Data["conversationId"] != conv || len(msg.Data) != 3 {
+			t.Errorf("%s: data = %v, want type, conversationId and messageId", platform, msg.Data)
+		}
+	}
+	for _, ty := range []Type{TypeGroupMessage, TypeMessageSync, TypeGroupSync, TypeMessageRead} {
+		msg := buildMessage("token", Push{Type: ty, ConversationID: conv, MessageID: msgID})
+		if _, ok := msg.Data["messageId"]; ok {
+			t.Errorf("%s: data = %v carries a message id", ty, msg.Data)
+		}
+	}
+	// The event side keeps a TypeMessage id of the right shape only.
+	if got := (Event{Type: TypeMessage, MessageID: msgID}).pushMessageID(); got != msgID {
+		t.Errorf("pushMessageID = %q", got)
+	}
+	for _, e := range []Event{{Type: TypeMessage, MessageID: "not-hex"}, {Type: TypeGroupMessage, MessageID: msgID}} {
+		if got := e.pushMessageID(); got != "" {
+			t.Errorf("%+v: pushMessageID = %q, want empty", e, got)
 		}
 	}
 }

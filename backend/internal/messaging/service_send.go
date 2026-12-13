@@ -347,7 +347,7 @@ func (s *service) afterSend(ctx context.Context, uid string, in sendInput, res S
 			})
 		} else {
 			if !res.RecipientInRequests && !res.Silent {
-				s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: in.peer, ConversationID: in.convID, At: res.Msg.CreatedAt})
+				s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: in.peer, ConversationID: in.convID, MessageID: MessageID(uid, in.key), At: res.Msg.CreatedAt})
 			}
 			// Notify the sender's other devices on encrypted sends (including mls_init).
 			if in.enc != nil {

@@ -19,7 +19,7 @@ enum PushPermission {
 
 /// The data fields of an FCM message (`type`, `notificationId`, `postId`, `actorId`; never post text).
 /// A direct-message push
-/// carries `type=message` and `conversationId` only.
+/// carries `type=message`, `conversationId` and `messageId` only.
 @immutable
 class PushMessage {
   const PushMessage({
@@ -30,6 +30,7 @@ class PushMessage {
     this.conversationId = '',
     this.beaconId = '',
     this.communityId = '',
+    this.messageId = '',
   });
 
   final String type;
@@ -43,6 +44,11 @@ class PushMessage {
 
   /// The community a community push names (`communityId`).
   final String communityId;
+
+  /// The delivered message a direct-message push names (`messageId`, 32 hex;
+  /// '' from an older server): a notification shows only this message's own
+  /// decrypted text, never an older one's.
+  final String messageId;
 
   /// A direct-message push (push-only: no notification row).
   bool get isMessage => type == kNotificationTypeMessage;
@@ -83,6 +89,7 @@ class PushMessage {
       conversationId: field('conversationId'),
       beaconId: field('beaconId'),
       communityId: field('communityId'),
+      messageId: field('messageId'),
     );
   }
 }

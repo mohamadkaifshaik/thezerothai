@@ -46,7 +46,17 @@ final class NotificationService: UNNotificationServiceExtension {
         // Group notifications per conversation in Notification Center.
         mutable.threadIdentifier = conversationId
 
-        if let resolved = resolveDecryptedPreview(conversationId: conversationId) {
+        // Messaging 3.8: only the pushed message's own text is shown. A push without its id (an older server) or a
+        // message this device has not decrypted yet keeps the generic text: never an older message's text.
+        guard
+            let messageId = userInfo["messageId"] as? String,
+            isValidConversationId(messageId)
+        else {
+            contentHandler(mutable)
+            return
+        }
+
+        if let resolved = resolveDecryptedPreview(conversationId: conversationId, messageId: messageId) {
             if !resolved.senderName.isEmpty {
                 mutable.title = resolved.senderName
             }
@@ -80,7 +90,7 @@ final class NotificationService: UNNotificationServiceExtension {
     /// on SQLite / MLS state, then decrypts the latest preview row using AES-256-GCM
     /// under the Keychain vault key. Falls back cleanly to nil ("New message") on
     /// lock contention, missing key, or undecryptable state.
-    private func resolveDecryptedPreview(conversationId: String) -> DecryptedPreview? {
+    private func resolveDecryptedPreview(conversationId: String, messageId: String) -> DecryptedPreview? {
         guard
             let containerURL = FileManager.default.containerURL(
                 forSecurityApplicationGroupIdentifier: Self.appGroupIdentifier
@@ -124,9 +134,9 @@ final class NotificationService: UNNotificationServiceExtension {
 
         let sql = """
             SELECT message_id, content FROM vault_messages
-            WHERE conversation_id = ? AND state = 'visible' AND deleted_for_me = 0
+            WHERE conversation_id = ? AND message_id = ? AND state = 'visible' AND deleted_for_me = 0
               AND control_kind = 0 AND content IS NOT NULL
-            ORDER BY sort_key DESC LIMIT 1
+            LIMIT 1
             """
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt = stmt else {
@@ -134,6 +144,7 @@ final class NotificationService: UNNotificationServiceExtension {
         }
         defer { sqlite3_finalize(stmt) }
         sqlite3_bind_text(stmt, 1, (conversationId as NSString).utf8String, -1, nil)
+        sqlite3_bind_text(stmt, 2, (messageId as NSString).utf8String, -1, nil)
 
         guard sqlite3_step(stmt) == SQLITE_ROW,
               let msgIdCStr = sqlite3_column_text(stmt, 0),
@@ -156,7 +167,13 @@ final class NotificationService: UNNotificationServiceExtension {
             let tag = sealed.suffix(16)
             let box = try AES.GCM.SealedBox(nonce: nonce, ciphertext: ciphertext, tag: tag)
             let plaintext = try AES.GCM.open(box, using: symmetricKey, authenticating: aad)
-            if let text = extractProtoTextField1(from: plaintext), !text.isEmpty {
+            guard let fields = scanMessageContent(plaintext) else { return nil }
+            let text = fields.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if fields.hasPhoto {
+                // An encrypted photo (MessageContent.media, field 14): its caption, or "Photo".
+                return DecryptedPreview(senderName: "", preview: "📷 " + (text.isEmpty ? "Photo" : text))
+            }
+            if !text.isEmpty {
                 return DecryptedPreview(senderName: "", preview: text)
             }
         } catch {
@@ -165,36 +182,51 @@ final class NotificationService: UNNotificationServiceExtension {
         return nil
     }
 
-    /// Minimal zero-dependency proto3 extractor for `MessageContent.text` (field 1, wire type 2).
-    private func extractProtoTextField1(from data: Data) -> String? {
-        var idx = 0
+    /// A zero-dependency scan of the top level of `MessageContent`: the text (field 1) and whether a photo (field 14)
+    /// is present. Every wire type is skipped properly; nil on malformed bytes.
+    private func scanMessageContent(_ data: Data) -> (text: String, hasPhoto: Bool)? {
         let bytes = [UInt8](data)
+        var idx = 0
+        func varint() -> UInt64? {
+            var value: UInt64 = 0
+            var shift: UInt64 = 0
+            while idx < bytes.count && shift < 64 {
+                let b = bytes[idx]
+                idx += 1
+                value |= UInt64(b & 0x7F) << shift
+                if b < 0x80 { return value }
+                shift += 7
+            }
+            return nil
+        }
+        var text = ""
+        var hasPhoto = false
         while idx < bytes.count {
-            let tag = bytes[idx]
-            idx += 1
-            let fieldNumber = tag >> 3
-            let wireType = tag & 0x07
-            if wireType == 2 {
-                var len = 0
-                var shift = 0
-                while idx < bytes.count {
-                    let b = bytes[idx]
-                    idx += 1
-                    len |= Int(b & 0x7F) << shift
-                    if b < 0x80 { break }
-                    shift += 7
-                }
-                guard idx + len <= bytes.count else { return nil }
-                if fieldNumber == 1 {
-                    return String(bytes: bytes[idx..<(idx + len)], encoding: .utf8)
+            guard let tag = varint() else { return nil }
+            let field = tag >> 3
+            switch tag & 0x07 {
+            case 0:
+                guard varint() != nil else { return nil }
+            case 1:
+                guard idx + 8 <= bytes.count else { return nil }
+                idx += 8
+            case 5:
+                guard idx + 4 <= bytes.count else { return nil }
+                idx += 4
+            case 2:
+                guard let len64 = varint(), len64 <= UInt64(bytes.count - idx) else { return nil }
+                let len = Int(len64)
+                if field == 1 {
+                    text = String(decoding: bytes[idx..<(idx + len)], as: UTF8.self)
+                } else if field == 14 {
+                    hasPhoto = true
                 }
                 idx += len
-            } else {
-                // Stop if non-length-delimited field appears before field 1.
+            default:
                 return nil
             }
         }
-        return nil
+        return (text, hasPhoto)
     }
 
     private func readVaultKeyFromKeychain() -> Data? {

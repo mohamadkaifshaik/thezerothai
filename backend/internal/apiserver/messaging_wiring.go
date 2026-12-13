@@ -44,11 +44,12 @@ func (n messageNotifier) emitAndBroadcast(
 	actorUID string,
 	recipients []string,
 	convID string,
+	msgID string,
 	at time.Time,
 ) {
 	n.slot.emit(ctx, notifications.Event{
 		Type: notifType, ActorID: actorUID, RecipientIDs: recipients,
-		ConversationID: convID, At: at,
+		ConversationID: convID, MessageID: msgID, At: at,
 	})
 	if n.hub != nil {
 		n.hub.Broadcast(ctx, recipients, realtime.Event{
@@ -64,7 +65,11 @@ func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEve
 	if e.Group {
 		typ = notifications.TypeGroupMessage
 	}
-	n.emitAndBroadcast(ctx, typ, realtime.EventMessage, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, e.At)
+	msgID := e.MessageID
+	if e.Group {
+		msgID = "" // group pushes stay generic (the iOS extension decrypts one-to-one pushes only)
+	}
+	n.emitAndBroadcast(ctx, typ, realtime.EventMessage, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, msgID, e.At)
 }
 
 func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.SyncEvent) {
@@ -72,11 +77,11 @@ func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.Syn
 	if e.Group {
 		typ = notifications.TypeGroupSync
 	}
-	n.emitAndBroadcast(ctx, typ, realtime.EventSync, e.ActorUID, e.RecipientUIDs, e.ConversationID, e.At)
+	n.emitAndBroadcast(ctx, typ, realtime.EventSync, e.ActorUID, e.RecipientUIDs, e.ConversationID, "", e.At)
 }
 
 func (n messageNotifier) ConversationRead(ctx context.Context, e messaging.MessageEvent) {
-	n.emitAndBroadcast(ctx, notifications.TypeMessageRead, realtime.EventSync, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, e.At)
+	n.emitAndBroadcast(ctx, notifications.TypeMessageRead, realtime.EventSync, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, "", e.At)
 }
 
 // postShareCheck implements messaging.PostShareCheck over posts.Engagement (shares design D3): the GetPost rules
