@@ -684,6 +684,34 @@ void main() {
     });
   });
 
+  group('mutes and blocks outlast a restart', () {
+    test('forgetAuthor drops the author\'s Home rows from the store, so the '
+        'next start does not show them', () async {
+      script[_home]!.add(
+        tl.GetHomeTimelineResponse(
+          posts: [
+            postView(3, authorId: 'muted'),
+            postView(2),
+            postView(1, authorId: 'muted'),
+          ],
+          sinceToken: 's1',
+        ),
+      );
+      await repo.refresh(home);
+
+      await repo.forgetAuthor('muted');
+
+      final restarted = TimelineRepository(
+        apiClient: ApiClient.withTransport(transport),
+        store: store,
+        gate: gate,
+      );
+      requests.clear();
+      expect(ids(await restarted.cached(home)), idsOf([2]));
+      expect(requests, isEmpty);
+    });
+  });
+
   group('rejected tokens (ADR-0010 D14)', () {
     setUp(() async {
       giveHome([5, 4, 3], next: 'older1', since: 's1');
@@ -858,6 +886,34 @@ void main() {
       giveHome(range(1200, 800), next: 't3');
       await repo.loadOlder(home);
       expect((requests.single as tl.GetHomeTimelineRequest).pageToken, 't2');
+    });
+
+    test('ten older pages stay for the session; the next session\'s first '
+        'read trims the feed under the hard cap', () async {
+      giveHome(range(2000, 1800), next: 't1', since: 's1');
+      await repo.refresh(home);
+      for (var page = 2; page <= 10; page++) {
+        final top = 2000 - 200 * (page - 1);
+        giveHome(range(top, top - 200), next: 't$page');
+        await repo.loadOlder(home);
+      }
+      expect((await store.read(home)).posts, hasLength(2000));
+
+      // The app starts again over the same database.
+      final restarted = TimelineRepository(
+        apiClient: ApiClient.withTransport(transport),
+        store: store,
+        gate: gate,
+      );
+      requests.clear();
+      final snap = await restarted.cached(home);
+
+      expect(requests, isEmpty, reason: 'trimming needs no RPC');
+      // Cut at the first page boundary at or past 500 rows: page 3.
+      expect(snap.posts, hasLength(600));
+      expect(snap.posts.length, lessThanOrEqualTo(kTimelineHardCap));
+      expect(snap.olderPageToken, 't3');
+      expect(snap.sinceToken, 's1');
     });
 
     test('exactly 500 posts are all kept with their scroll token', () async {

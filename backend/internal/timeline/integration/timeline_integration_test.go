@@ -1021,3 +1021,153 @@ func TestUser_Integration_MediaAndRepostsTabs(t *testing.T) {
 type noProfileTabs struct{}
 
 func (noProfileTabs) Enabled(_, name string) bool { return name != "profile_tabs" }
+
+// TestHome_Integration_AuthorDeleteReachesFollowers: an author's own delete reaches a follower whose Home is open.
+// The follower refreshes with the since token it had before the delete, on a fresh instance (cold removal-log
+// cache), and the deleted id is in removed_ids and not in the page; the author's other post is not listed.
+func TestHome_Integration_AuthorDeleteReachesFollowers(t *testing.T) {
+	client := newClient(t)
+	in := newInstance(t, client)
+	world(t, in, 1) // me follows f1
+	gone, kept := in.post(t, "f1", 1), in.post(t, "f1", 2)
+
+	cold, err := newInstance(t, client).home(t, "me", "", "", 20)
+	if err != nil || cold.GetSinceToken() == "" || !contains(homeIDs(cold), gone) {
+		t.Fatalf("cold home: err=%v ids=%v, want a since token and %s", err, homeIDs(cold), gone)
+	}
+
+	if err := in.posts.Delete(ctxFor("f1"), "f1", "delete-f1-post-1-key", gone); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+
+	resp, err := newInstance(t, client).home(t, "me", cold.GetSinceToken(), "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.GetRemovedIds(); !contains(got, gone) || contains(got, kept) {
+		t.Fatalf("removed_ids = %v, want %s and not %s", got, gone, kept)
+	}
+	if contains(homeIDs(resp), gone) {
+		t.Fatalf("refresh page %v still holds the deleted post", homeIDs(resp))
+	}
+}
+
+// TestHome_Integration_MuteResetsSinceToken: a Home since token carries the author-set fingerprint, so after the
+// viewer mutes a followee the token they had is VALIDATION since_token on any instance (the client reads Home again
+// and drops the muted author's cached rows), and the cold open that follows leaves the muted author out.
+func TestHome_Integration_MuteResetsSinceToken(t *testing.T) {
+	client := newClient(t)
+	in := newInstance(t, client)
+	in.signUp(t, "me")
+	ctx := context.Background()
+	for _, u := range []string{"f1", "f2"} {
+		in.signUp(t, u)
+		in.post(t, u, 1)
+		if err := in.followFn(ctx, "me", u); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cold, err := newInstance(t, client).home(t, "me", "", "", 20)
+	if err != nil || cold.GetSinceToken() == "" || len(cold.GetPosts()) != 2 {
+		t.Fatalf("cold home: err=%v posts=%d", err, len(cold.GetPosts()))
+	}
+	// Same author set: the token refreshes.
+	if _, err := newInstance(t, client).home(t, "me", cold.GetSinceToken(), "", 20); err != nil {
+		t.Fatalf("refresh before the mute: %v", err)
+	}
+
+	if err := in.muteFn(ctx, "me", "f1"); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = newInstance(t, client).home(t, "me", cold.GetSinceToken(), "", 20)
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_VALIDATION || ae.Metadata["field"] != "since_token" {
+		t.Fatalf("refresh after the mute: err=%v, want VALIDATION since_token", err)
+	}
+	again, err := newInstance(t, client).home(t, "me", "", "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range again.GetPosts() {
+		if v.GetPost().GetAuthor().GetUserId() == "f1" {
+			t.Fatalf("cold open after the mute still shows f1: %v", homeIDs(again))
+		}
+	}
+	if len(again.GetPosts()) != 1 {
+		t.Fatalf("cold open after the mute: %d posts, want f2's one", len(again.GetPosts()))
+	}
+}
+
+// TestHome_Integration_RefreshReadsAtFollowingCap: at 5,000 follows a refresh on a fresh instance (no author-recent
+// entries, graph warm) reads each 30-author chunk at most once when nothing is new, returns nothing, and is fast on
+// the emulator; a new post by one followee then shows up in the next refresh.
+func TestHome_Integration_RefreshReadsAtFollowingCap(t *testing.T) {
+	client := newClient(t)
+	in := newInstance(t, client)
+	in.signUp(t, "me")
+	following := make([]string, 0, 5000)
+	for i := 0; i < 5000; i++ {
+		following = append(following, fmt.Sprintf("ghost%05d", i))
+	}
+	for i := 0; i < 8; i++ {
+		u := fmt.Sprintf("real%d", i)
+		in.signUp(t, u)
+		in.post(t, u, 1)
+		following[i*600] = u
+	}
+	seedFollowing(t, client, "me", following)
+	// Home's authors are the followees plus the caller, read 30 to a query.
+	maxChunks := (len(following) + 1 + 29) / 30
+
+	cold, err := newInstance(t, client).home(t, "me", "", "", 50)
+	if err != nil || cold.GetSinceToken() == "" {
+		t.Fatalf("cold home: err=%v", err)
+	}
+	// The cold since is clamped to the settle watermark (the posts are seconds old): the first refresh, on clocks
+	// 5 minutes ahead, re-delivers them and moves since past them.
+	later := func() time.Time { return time.Now().Add(5 * time.Minute) }
+	first := newInstanceAt(t, client, later)
+	first.warm(t, "me")
+	moved, err := first.home(t, "me", cold.GetSinceToken(), "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	quiet := newInstanceAt(t, client, later)
+	quiet.warm(t, "me")
+	start := time.Now()
+	r0, err := quiet.home(t, "me", moved.GetSinceToken(), "", 50)
+	took := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r0.GetPosts()) != 0 {
+		t.Fatalf("refresh with nothing new returned %d posts", len(r0.GetPosts()))
+	}
+	chunks, _ := quiet.info.Get("timeline_chunks")
+	refills, _ := quiet.info.Get("timeline_refills")
+	t.Logf("quiet refresh at F=5000: %v chunk queries, %v refills, %v", chunks, refills, took)
+	var n int
+	if _, err := fmt.Sscan(fmt.Sprint(chunks), &n); err != nil || n < 1 || n > maxChunks {
+		t.Fatalf("timeline_chunks = %v, want 1..%d", chunks, maxChunks)
+	}
+	if fmt.Sprint(refills) != "0" {
+		t.Fatalf("timeline_refills = %v, want 0 for a refresh with nothing new", refills)
+	}
+	if took > 2*time.Second {
+		t.Fatalf("quiet refresh took %v on the emulator, want < 2 s", took)
+	}
+
+	newID := in.post(t, "real3", 2)
+	next := newInstanceAt(t, client, later)
+	next.warm(t, "me")
+	r1, err := next.home(t, "me", moved.GetSinceToken(), "", 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !contains(homeIDs(r1), newID) {
+		t.Fatalf("new post %s missing from the refresh: %v", newID, homeIDs(r1))
+	}
+}

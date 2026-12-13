@@ -116,6 +116,33 @@ void main() {
     });
   });
 
+  test('read() of a full feed (1,000 rows) stays within a time budget',
+      () async {
+    await store.applyRefresh(
+      home,
+      posts: [for (var i = kTimelineHardCap; i > 0; i--) postView(i)],
+      sinceToken: 's',
+      gapPageToken: '',
+      session: store.session,
+      trim: false,
+    );
+    expect((await store.read(home)).posts, hasLength(kTimelineHardCap));
+
+    // Generous for a CI runner: a regression to per-row queries or repeated
+    // decoding of every row shows up as seconds, not milliseconds.
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 5; i++) {
+      await store.read(home);
+    }
+    watch.stop();
+    expect(
+      watch.elapsed ~/ 5,
+      lessThan(const Duration(milliseconds: 750)),
+      reason: 'mean read() of $kTimelineHardCap rows took '
+          '${watch.elapsed.inMilliseconds ~/ 5} ms',
+    );
+  });
+
   group('removeAuthorPosts', () {
     test('drops the author\'s posts and reposts or quotes of them', () async {
       final other = FeedKey.user('u9');
