@@ -175,6 +175,10 @@ type FanoutDeps struct {
 	// separate from PushLimit so a chatty thread cannot starve follow or reply pushes and vice versa.
 	// Nil means unlimited. Keyed uid|message.
 	MessagePushLimit *ratelimit.Limiter
+	// MentionRowLimit caps the mention rows one actor can write into one recipient's inbox (NewMentionRowLimiter).
+	// Push limits alone left the rows unbounded: each post that names someone is a new mention_{postId} row, so one
+	// account could fill another's inbox. Keyed actor|recipient. Nil means unlimited.
+	MentionRowLimit *ratelimit.Limiter
 	// Prefs (F6) is the recipient's push preference lookup, cached 60 s (PrefsStore). It is consulted only for a
 	// recipient with FEATURE_NOTIFICATION_PREFS on, before the push limiter, and only when a push would be sent. Nil
 	// disables the check. A lookup error fails open (the push goes out): a settings blip must not drop pushes, and a
@@ -196,6 +200,26 @@ func NewPushLimiter(perHour int) *ratelimit.Limiter {
 	}
 	return ratelimit.NewLimiterWindow(perHour, time.Hour, pushLimiterIdleTTL)
 }
+
+// MentionRowsPerActorPerRecipientPerDay is how many mention rows one actor can create in one recipient's inbox per
+// day (per instance, the same approximation as the push limiters). Well above what a real conversation produces;
+// beyond it the mention still lives in the post, it just raises no new row.
+const MentionRowsPerActorPerRecipientPerDay = 10
+
+// mentionRowWindow is the refill window of the mention row cap.
+const mentionRowWindow = 24 * time.Hour
+
+// NewMentionRowLimiter builds the per (actor, recipient) mention row cap: perDay rows per pair per day. perDay <= 0
+// returns nil (unlimited).
+func NewMentionRowLimiter(perDay int) *ratelimit.Limiter {
+	if perDay <= 0 {
+		return nil
+	}
+	return ratelimit.NewLimiterWindow(perDay, mentionRowWindow, mentionRowWindow+time.Hour)
+}
+
+// mentionRowKey is the key of an (actor, recipient) pair in the mention row bucket.
+func mentionRowKey(actorID, recipient string) string { return actorID + "|" + recipient + "|mention" }
 
 // messageLimitKey is the key of a recipient in the message bucket (uid|message).
 func messageLimitKey(uid string) string { return uid + "|" + string(TypeMessage) }
@@ -226,6 +250,8 @@ type Outcome struct {
 	SuppressedProtected int
 	// Throttled counts recipients whose push was skipped by the per-recipient hourly limit (the row was written).
 	Throttled int
+	// MentionCapped counts recipients that got no mention row because the actor reached MentionRowLimit for them.
+	MentionCapped int
 	// PrefSuppressed counts pushes skipped because the recipient switched that type group's push off (F6). The row, if
 	// the type has one, was written.
 	PrefSuppressed int
@@ -349,6 +375,12 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 			// sends at most one more, which the device collapses on the `message` key.
 			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
 			continue
+		}
+		if e.Type == TypeMention && f.d.MentionRowLimit != nil {
+			if ok, _ := f.d.MentionRowLimit.Allow(mentionRowKey(e.ActorID, r)); !ok {
+				out.MentionCapped++
+				continue
+			}
 		}
 		now := f.d.Now().UTC().Truncate(time.Microsecond)
 		n := Notification{
@@ -526,7 +558,7 @@ func (f *Fanout) Handler() http.Handler {
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,
-			"dropped", out.Dropped, "pushed", out.Pushed, "pruned", out.Pruned, "push_throttled", out.Throttled, "push_pref_suppressed", out.PrefSuppressed,
+			"dropped", out.Dropped, "pushed", out.Pushed, "pruned", out.Pruned, "push_throttled", out.Throttled, "mention_capped", out.MentionCapped, "push_pref_suppressed", out.PrefSuppressed,
 			"rpc", fanoutRPC,
 			"elapsed_ms", f.d.Now().Sub(started).Milliseconds(),
 		}, logger.TraceAttrs(ctx)...)
