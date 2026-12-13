@@ -350,7 +350,7 @@ func (s *Server) ListPendingCommunityPosts(ctx context.Context, req *connect.Req
 	out := &communitiesv1.ListPendingCommunityPostsResponse{Posts: make([]*communitiesv1.PendingCommunityPost, len(page.Items)), NextPageToken: page.NextPageToken}
 	for i, it := range page.Items {
 		out.Posts[i] = &communitiesv1.PendingCommunityPost{
-			PostId: it.Row.ID, Author: logPerson(it.Author), Text: it.Row.Text, MediaCount: int32(min(it.Row.MediaCount, 1<<20)),
+			PostId: it.Row.ID, Author: logPerson(it.Author), Text: it.Row.Text, MediaCount: int32(min(it.Row.MediaCount, 1<<20)), // #nosec G115 -- clamped to 2^20 here; a post holds at most a few media
 			CreatedAt: timestamppb.New(it.Row.CreatedAt), IsQuote: it.Row.Quote,
 		}
 	}
