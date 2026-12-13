@@ -175,6 +175,10 @@ class _FollowingFeed extends StatelessWidget {
               : const PageStorageKey('home-following'),
           retapSignal: context.read<HomeRetapSignal?>(),
           homeReferenceStyle: true,
+          // A Home page can be short (muted and blocked authors are dropped,
+          // refill rounds are capped): follow the next page until the view
+          // can scroll, or it stalls with nothing to scroll.
+          fillViewport: true,
           // Under the two header rows (top bar + tab bar).
           newPostsPillTop: HomeTopBar.belowHeaders(context),
           headerSlivers: [

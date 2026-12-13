@@ -170,6 +170,45 @@ void main() {
     });
   });
 
+  group('new-posts pill', () {
+    test('posts held before their author was muted leave the count', () async {
+      stubCached(snapshotOf([2, 1]));
+      stubRefresh(
+        TimelineSnapshot(
+          entries: [
+            postEntry(4, authorId: 'muted'),
+            postEntry(3, authorId: 'u2'),
+            postEntry(2),
+            postEntry(1),
+          ],
+        ),
+      );
+      await cubit.load();
+      expect(cubit.state.newPosts, 2);
+
+      cubit.hideAuthor('muted');
+
+      expect(cubit.state.newPosts, 1);
+      expect([for (final a in cubit.state.newPostAuthors) a.userId], ['u2']);
+
+      cubit.restoreAuthor('muted');
+      expect(cubit.state.newPosts, 2);
+    });
+
+    test('a held post removed elsewhere leaves the count', () async {
+      stubCached(snapshotOf([2, 1]));
+      stubRefresh(snapshotOf([3, 2, 1], since: 's2'));
+      await cubit.load();
+      expect(cubit.state.newPosts, 1);
+
+      removed.add(postId(3));
+      await pumpEventQueue();
+
+      expect(cubit.state.newPosts, 0);
+      expect(cubit.state.newPostAuthors, isEmpty);
+    });
+  });
+
   group('removed posts (refresh removed_ids / replaced feed)', () {
     test('a removed post leaves the list and the new-posts pill', () async {
       stubCached(snapshotOf([2, 1]));
@@ -290,7 +329,7 @@ void main() {
     });
 
     test(
-      'skipped at the retention size (the store would trim the list)',
+      'past the retention size it still refreshes, keeping every row',
       () async {
         final big = snapshotOf([
           for (var i = kTimelineRetention; i >= 1; i--) i,
@@ -302,10 +341,18 @@ void main() {
         stubRefresh(big);
         await other.load();
         clearInteractions(timeline);
+        when(
+          () => timeline.refresh(feed, trim: false),
+        ).thenAnswer((_) async => big);
 
         await other.refreshIfStale();
 
+        verify(() => timeline.refresh(feed, trim: false)).called(1);
         verifyNever(() => timeline.refresh(feed));
+
+        // A pull may cut: the user is at the top.
+        await other.refresh();
+        verify(() => timeline.refresh(feed)).called(1);
       },
     );
   });

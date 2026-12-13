@@ -147,8 +147,11 @@ class TimelineFeedView extends StatefulWidget {
   /// than asked, or empty, and still carry a token (the server drops cards
   /// whose embedded author the caller blocks or mutes: the profile Reposts
   /// and Media tabs); a view that is not tall enough to scroll
-  /// would never ask for the next page. Off for Home and unfiltered Posts
-  /// timelines, whose pages are full.
+  /// would never ask for the next page. Home turns it on too: it drops the
+  /// posts of muted and blocked authors and stops after a few refill rounds,
+  /// so its pages can be short. Off for unfiltered Posts timelines, whose
+  /// pages are full. With no row at all, every feed asks for the next page
+  /// and shows the skeleton while one exists, whatever this says.
   final bool fillViewport;
 
   /// Pin / Unpin rows on the viewer's own posts: the own profile
@@ -196,9 +199,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     // A lazily mounted profile page may receive an already-loaded cubit.
     // Follow its remaining cursor after the first layout as well as after
     // later state changes, so short/empty filtered pages cannot get stuck.
-    if (widget.fillViewport) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _fillIfShort());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _fillIfShort());
   }
 
   @override
@@ -317,7 +318,8 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
   }
 
   /// After the rows changed and were laid out: asks for the next page while
-  /// the rows leave nothing to scroll (see [TimelineFeedView.fillViewport]).
+  /// there is no row, or (with [TimelineFeedView.fillViewport]) while the
+  /// rows leave nothing to scroll.
   /// The cubit ignores the ask while it is loading or after a failed page, so
   /// a failing page is retried by the user, not in a loop. While a
   /// RATE_LIMITED answer is held back the ask is skipped here too: the cubit
@@ -341,6 +343,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
       unawaited(cubit.loadMore());
       return;
     }
+    if (!widget.fillViewport) return;
     final position = _scrollPosition;
     if (position != null && position.maxScrollExtent <= 0) {
       unawaited(cubit.loadMore());
@@ -506,7 +509,6 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
               allowsScrollView: true,
               child: stack,
             );
-            if (!widget.fillViewport) return region;
             // After every change of the rows, once laid out.
             return BlocListener<TimelineCubit, TimelineState>(
               listener: (context, state) => WidgetsBinding.instance
@@ -558,7 +560,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
         child = AppErrorView(error: state.error!, onRetry: cubit.refresh);
       } else if (state.status == TimelineStatus.loading || state.refreshing) {
         child = const PostListSkeleton();
-      } else if (widget.fillViewport && state.hasMore) {
+      } else if (state.hasMore) {
         // No post yet but a next page exists: not empty, keep looking.
         child = state.loadMoreFailed
             ? _footer(cubit, state)
@@ -576,6 +578,9 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
       return [_inset(inset, SliverToBoxAdapter(child: child))];
     }
     final entries = state.entries;
+    // Built once per list, on the first lookup: the list asks for every
+    // keyed child after a change, and a scan per child was quadratic.
+    Map<String, int>? indexByKey;
     final custom = widget.entriesSliverBuilder?.call(
       context,
       entries,
@@ -594,10 +599,11 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
           itemCount: entries.length,
           findChildIndexCallback: (key) {
             if (key is! ValueKey<String>) return null;
-            final index = entries.indexWhere(
-              (e) => 'row-${e.itemKey}' == key.value,
-            );
-            return index < 0 ? null : index;
+            final index = indexByKey ??= {
+              for (var i = 0; i < entries.length; i++)
+                'row-${entries[i].itemKey}': i,
+            };
+            return index[key.value];
           },
           itemBuilder: (context, index) {
             final allowFullImages =

@@ -47,10 +47,12 @@ const kCountersRefreshInterval = Duration(seconds: 20);
 ///   [showNewPosts]. A pull ([refresh]) shows them directly. Posts are
 ///   counted by `post_id`, so a post returned by two refreshes (settle
 ///   window, D13) counts once.
-/// - Automatic refreshes are skipped once the list holds
-///   [kTimelineRetention] rows or more (the store trims there and the list
-///   would jump) and while the server asked us to wait (RATE_LIMITED): the
-///   cache stays visible under a non-blocking notice, with no retry storm.
+/// - Automatic refreshes go on however many rows are loaded. Once the list
+///   holds [kTimelineRetention] rows or more they keep every stored row (no
+///   retention cut under the reader); the cut waits for a pull or the next
+///   screen open. They are skipped while the server asked us to wait
+///   (RATE_LIMITED): the cache stays visible under a non-blocking notice,
+///   with no retry storm.
 /// - Errors with nothing cached are blocking ([TimelineStatus.error]);
 ///   otherwise they are a [TimelineState.notice].
 /// - Blocked/muted authors are hidden locally ([hideAuthor], D6) and a
@@ -177,11 +179,23 @@ class TimelineCubit extends Cubit<TimelineState> {
   /// permission, are out of date and a since-refresh never re-sends them.
   /// Drops the stored rows and tokens, then reads page one again. The rows
   /// on screen stay until the new page lands, and stay if it fails.
+  ///
+  /// A refresh already running would make the new one a no-op, and it reads
+  /// with the tokens being dropped: wait for it to end, then start over. A
+  /// refresh that starts while the feed is being forgotten is waited for too.
   Future<void> reloadFromServer() async {
-    if (isClosed) return;
-    await _timeline.forgetFeed(_feed);
-    if (isClosed) return;
-    await _refresh(userInitiated: true);
+    while (!isClosed) {
+      final running = _inFlight;
+      if (running != null) {
+        await running;
+        continue;
+      }
+      await _timeline.forgetFeed(_feed);
+      if (isClosed) return;
+      if (_inFlight != null) continue;
+      await _refresh(userInitiated: true);
+      return;
+    }
   }
 
   /// Resume / foreground tick: throttled, and held behind the pill.
@@ -192,7 +206,6 @@ class TimelineCubit extends Cubit<TimelineState> {
         state.loadingMore) {
       return;
     }
-    if (state.entries.length >= kTimelineRetention) return;
     if (_timeline.rateLimitedFor() != null) return;
     // Throttle on the last attempt, not the last success: during an outage the
     // tick must not retry every 30 s.
@@ -275,17 +288,37 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   /// Returns whether the refresh brought a post this cubit had not seen, or
   /// null when it was skipped or failed.
-  Future<bool?> _refresh({required bool userInitiated}) async {
-    if (isClosed || state.refreshing) return null;
+  Future<bool?> _refresh({required bool userInitiated}) {
+    if (isClosed || state.refreshing) return Future.value();
+    final run = _refreshNow(userInitiated: userInitiated);
+    _inFlight = run;
+    unawaited(
+      run.whenComplete(() {
+        if (identical(_inFlight, run)) _inFlight = null;
+      }),
+    );
+    return run;
+  }
+
+  /// The refresh running now, if any (see [reloadFromServer]).
+  Future<bool?>? _inFlight;
+
+  Future<bool?> _refreshNow({required bool userInitiated}) async {
     final limited = _timeline.rateLimitedFor();
     if (limited != null) {
       _holdBack(limited);
       return null;
     }
     final hadPosts = state.hasPosts;
+    // Deep in a long list an automatic refresh keeps every stored row: the
+    // retention cut would delete the rows the user is reading.
+    final keepRows =
+        !userInitiated && state.entries.length >= kTimelineRetention;
     emit(state.copyWith(refreshing: true));
     try {
-      final snapshot = await _timeline.refresh(_feed);
+      final snapshot = keepRows
+          ? await _timeline.refresh(_feed, trim: false)
+          : await _timeline.refresh(_feed);
       if (isClosed) return null;
       final fresh = _postIds(snapshot).any((id) => !_known.contains(id));
       if (userInitiated) {
@@ -526,25 +559,27 @@ class TimelineCubit extends Cubit<TimelineState> {
     _emitVisible();
   }
 
+  /// Whether [view] stays out of the list whether or not it is held: removed,
+  /// excluded, or by (or embedding) a hidden author.
+  bool _hiddenRow(pb.PostView view) {
+    final id = view.post.postId;
+    // A REPOST or QUOTE of a hidden author's post is a copy of their text:
+    // it leaves the list too.
+    final embeddedAuthor = view.post.hasEmbedded()
+        ? view.post.embedded.author.userId
+        : '';
+    return _removed.contains(id) ||
+        id == _excludedPostId ||
+        _hiddenAuthors.contains(view.post.author.userId) ||
+        (embeddedAuthor.isNotEmpty && _hiddenAuthors.contains(embeddedAuthor));
+  }
+
   List<TimelineEntry> _visible(TimelineSnapshot s) {
     final rows = <TimelineEntry>[];
     for (final e in s.entries) {
       final view = e.postView;
       if (view != null) {
-        final id = view.post.postId;
-        // A REPOST or QUOTE of a hidden author's post is a copy of their
-        // text: it leaves the list too.
-        final embeddedAuthor = view.post.hasEmbedded()
-            ? view.post.embedded.author.userId
-            : '';
-        if (_held.contains(id) ||
-            _removed.contains(id) ||
-            id == _excludedPostId ||
-            _hiddenAuthors.contains(view.post.author.userId) ||
-            (embeddedAuthor.isNotEmpty &&
-                _hiddenAuthors.contains(embeddedAuthor))) {
-          continue;
-        }
+        if (_held.contains(view.post.postId) || _hiddenRow(view)) continue;
       } else if (rows.isEmpty) {
         // A gap with nothing visible above it (its posts are held back).
         continue;
@@ -554,14 +589,25 @@ class TimelineCubit extends Cubit<TimelineState> {
     return rows;
   }
 
-  /// Distinct authors of the held posts, newest first, capped for the pill.
-  List<NewPostAuthor> _heldAuthors() {
+  /// The held posts that showing them would actually add: a post held before
+  /// its author was muted or blocked, or before it was removed, is neither
+  /// counted by the pill nor shown on it.
+  List<pb.PostView> _heldVisible() {
     if (_held.isEmpty) return const [];
+    return [
+      for (final e in _snapshot.entries)
+        if (e.postView case final view?
+            when _held.contains(view.post.postId) && !_hiddenRow(view))
+          view,
+    ];
+  }
+
+  /// Distinct authors of [held], newest first, capped for the pill.
+  List<NewPostAuthor> _heldAuthors(List<pb.PostView> held) {
+    if (held.isEmpty) return const [];
     final seen = <String>{};
     final out = <NewPostAuthor>[];
-    for (final e in _snapshot.entries) {
-      final view = e.postView;
-      if (view == null || !_held.contains(view.post.postId)) continue;
+    for (final view in held) {
       final author = view.post.author;
       if (!seen.add(author.userId)) continue;
       out.add(
@@ -578,12 +624,13 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   void _emitVisible() {
     if (isClosed) return;
+    final held = _heldVisible();
     emit(
       state.copyWith(
         entries: _visible(_snapshot),
         hasMore: _snapshot.hasMore,
-        newPosts: _held.length,
-        newPostAuthors: _heldAuthors(),
+        newPosts: held.length,
+        newPostAuthors: _heldAuthors(held),
         authorProtected: _snapshot.authorProtected,
       ),
     );

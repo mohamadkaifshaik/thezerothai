@@ -1,3 +1,5 @@
+import 'dart:convert' show utf8;
+
 import 'package:drift/drift.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter/foundation.dart' show listEquals;
@@ -13,6 +15,11 @@ const kTimelineRetention = 500;
 /// Past this many cached posts a feed is cut back to [kTimelineRetention]
 /// even without a page boundary.
 const kTimelineHardCap = 2 * kTimelineRetention;
+
+/// A feed other than Home that has not been loaded for this long is dropped
+/// from disk ([TimelineStore.evictUnusedFeeds]): every profile, List and
+/// community the user ever opened would otherwise stay stored for good.
+const kTimelineFeedEvictionAge = Duration(days: 14);
 
 /// One row of a cached feed: a post, or a gap marker between two runs of
 /// posts (the "show more" row).
@@ -146,8 +153,12 @@ class TimelineStore {
 
   /// Merges a `since_token` refresh response. A non-empty [gapPageToken]
   /// persists a gap row directly below the oldest returned post. Posts in
-  /// [removedIds] (moderation removals) are deleted from the
-  /// feed first; empty while the server flag is off.
+  /// [removedIds] (moderation removals and author deletes) are deleted from
+  /// the feed first; empty while the server flag is off.
+  ///
+  /// [trim] false skips the retention cut: an automatic refresh while the
+  /// user reads below the newest [kTimelineRetention] rows must not delete
+  /// the rows under them. The next trimmed refresh, or [trim], cuts later.
   Future<void> applyRefresh(
     FeedKey feed, {
     required List<pb.PostView> posts,
@@ -155,6 +166,7 @@ class TimelineStore {
     required String sinceToken,
     required String gapPageToken,
     required int session,
+    bool trim = true,
   }) {
     return _tx(session, () async {
       if (removedIds.isNotEmpty) await _deletePosts(feed, removedIds);
@@ -164,7 +176,79 @@ class TimelineStore {
         await _putGap(feed, sortKeyBelow(valid.last.post.postId), gapPageToken);
       }
       await _saveState(feed, sinceToken: sinceToken);
-      await _prune(feed);
+      if (trim) await _prune(feed);
+    });
+  }
+
+  /// Cuts [feed] back to [kTimelineRetention] rows (see [_prune]). Scrolling
+  /// adds older pages without a cut, so a long session can leave a feed far
+  /// past the hard cap; the repository trims each feed the first time it is
+  /// read in a session, before anything of it is on screen.
+  Future<void> trim(FeedKey feed, {required int session}) =>
+      _tx(session, () => _prune(feed));
+
+  /// Drops every feed whose state was last written before [before], except
+  /// the feeds in [keep] (Home). A feed's state is written by every refresh,
+  /// cold open and older page, so this is the last time it was loaded.
+  Future<void> evictUnusedFeeds({
+    required DateTime before,
+    Set<String> keep = const {},
+    required int session,
+  }) {
+    return _tx(session, () async {
+      final stale =
+          await (_db.select(_db.timelineStateEntries)
+                ..where((t) => t.updatedAt.isSmallerThanValue(before)))
+              .get();
+      final keys = [
+        for (final row in stale)
+          if (!keep.contains(row.feedKey)) row.feedKey,
+      ];
+      if (keys.isEmpty) return;
+      await (_db.delete(
+        _db.timelineItemEntries,
+      )..where((t) => t.feedKey.isIn(keys))).go();
+      await (_db.delete(
+        _db.timelineStateEntries,
+      )..where((t) => t.feedKey.isIn(keys))).go();
+    });
+  }
+
+  /// Deletes from [feed] every post by [userId], and every repost or quote of
+  /// one of their posts: the caller muted or blocked them. Hiding them in
+  /// memory alone would bring them back after a restart, before the next
+  /// refresh (whose since token the server then retires).
+  Future<void> removeAuthorPosts(
+    FeedKey feed,
+    String userId, {
+    required int session,
+  }) {
+    return _tx(session, () async {
+      if (userId.isEmpty) return;
+      final needle = utf8.encode(userId);
+      final rows =
+          await (_db.select(_db.timelineItemEntries)..where(
+                (t) => t.feedKey.equals(feed.value) & t.payload.isNotNull(),
+              ))
+              .get();
+      final doomed = <String>[];
+      for (final row in rows) {
+        final payload = row.payload;
+        // Most rows cannot hold the id at all: skip them without decoding.
+        if (payload == null || !_holds(payload, needle)) continue;
+        final pb.PostView view;
+        try {
+          view = pb.PostView.fromBuffer(payload);
+        } catch (_) {
+          continue; // [read] drops it.
+        }
+        final post = view.post;
+        if (post.author.userId == userId ||
+            (post.hasEmbedded() && post.embedded.author.userId == userId)) {
+          doomed.add(row.itemKey);
+        }
+      }
+      if (doomed.isNotEmpty) await _deletePosts(feed, doomed);
     });
   }
 
@@ -346,13 +430,17 @@ class TimelineStore {
     required int session,
   }) {
     return _tx(session, () async {
-      if (media.isEmpty) return;
+      if (media.isEmpty || postId.isEmpty) return;
       final rows = await (_db.select(
         _db.timelineItemEntries,
       )..where((t) => t.payload.isNotNull())).get();
+      final needle = utf8.encode(postId);
       for (final row in rows) {
         final payload = row.payload;
-        if (payload == null) continue;
+        // Runs on every post open over every stored feed: only rows whose
+        // bytes hold the id (the post, or a quote or repost of it) are
+        // decoded.
+        if (payload == null || !_holds(payload, needle)) continue;
         final pb.PostView view;
         try {
           view = pb.PostView.fromBuffer(payload);
@@ -456,6 +544,25 @@ class TimelineStore {
   }
 
   // --- internals -----------------------------------------------------------
+
+  /// Whether [bytes] contain [needle]. A post id or user id is stored as a
+  /// plain UTF-8 string field, so a row without these bytes cannot refer to
+  /// it: a cheap test before decoding a row.
+  static bool _holds(List<int> bytes, List<int> needle) {
+    final n = needle.length;
+    if (n == 0) return true;
+    final last = bytes.length - n;
+    final first = needle[0];
+    for (var i = 0; i <= last; i++) {
+      if (bytes[i] != first) continue;
+      var j = 1;
+      while (j < n && bytes[i + j] == needle[j]) {
+        j++;
+      }
+      if (j == n) return true;
+    }
+    return false;
+  }
 
   List<pb.PostView> _valid(List<pb.PostView> views) => [
     for (final v in views)

@@ -892,6 +892,16 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     );
     _relationshipChangesSub = relationshipChangesOf(widget.graphRepository)
         ?.listen((change) {
+          final relationship = change.relationship;
+          if (relationship.muting || relationship.blocking) {
+            // The open Home hides them in memory; their stored rows must go
+            // too, or a restart shows them again until the next refresh.
+            try {
+              unawaited(widget.timelineRepository.forgetAuthor(change.userId));
+            } on UnimplementedError {
+              // A test fake without a timeline.
+            }
+          }
           if (change.followDelta != 0) {
             widget.onboardingBloc.add(
               OnboardingFollowingCountAdjusted(change.followDelta),

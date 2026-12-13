@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/features/timeline/presentation/bloc/timeline_cubit.dart';
 import 'package:dzeroth/features/timeline/presentation/bloc/timeline_state.dart';
@@ -63,4 +66,35 @@ void main() {
     expect(ids(cubit.state), [postId(2), postId(1)]);
     expect(cubit.state.refreshing, isFalse);
   });
+
+  test(
+    'asked during a running refresh, it waits for it and reads page one',
+    () async {
+      when(() => timeline.refresh(feed))
+          .thenAnswer((_) async => snapshotOf([2, 1]));
+      await cubit.load();
+      final running = Completer<TimelineSnapshot>();
+      when(() => timeline.refresh(feed)).thenAnswer((_) => running.future);
+      final auto = cubit.refresh();
+      expect(cubit.state.refreshing, isTrue);
+
+      final reload = cubit.reloadFromServer();
+      await pumpEventQueue();
+      // Nothing is forgotten under the running refresh.
+      verifyNever(() => timeline.forgetFeed(feed));
+
+      when(() => timeline.refresh(feed))
+          .thenAnswer((_) async => snapshotOf([5, 4]));
+      running.complete(snapshotOf([3, 2, 1]));
+      await auto;
+      await reload;
+
+      verifyInOrder([
+        () => timeline.forgetFeed(feed),
+        () => timeline.refresh(feed),
+      ]);
+      expect(ids(cubit.state), [postId(5), postId(4)]);
+      expect(cubit.state.refreshing, isFalse);
+    },
+  );
 }

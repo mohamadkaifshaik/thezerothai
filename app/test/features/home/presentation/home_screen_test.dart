@@ -310,6 +310,43 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a short page with more posts loads the next one by itself', (
+    tester,
+  ) async {
+    // Two rows leave nothing to scroll, so no scroll would ever ask.
+    stubCached(snapshotOf([2, 1], older: 'o1'));
+    since = const Duration(seconds: 1);
+    when(() => timeline.loadOlder(feed))
+        .thenAnswer((_) async => snapshotOf([2, 1]));
+
+    await open(tester);
+
+    verify(() => timeline.loadOlder(feed)).called(1);
+    expect(find.text('Your timeline is empty'), findsNothing);
+  });
+
+  testWidgets('no row but more posts: skeleton, not the empty state', (
+    tester,
+  ) async {
+    stubCached(const TimelineSnapshot());
+    stubRefresh(const TimelineSnapshot(sinceToken: 's', olderPageToken: 'o'));
+    final page = Completer<TimelineSnapshot>();
+    when(() => timeline.loadOlder(feed)).thenAnswer((_) => page.future);
+
+    final handle = tester.ensureSemantics();
+    await open(tester, settle: false);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Your timeline is empty'), findsNothing);
+    expect(find.bySemanticsLabel('Loading posts'), findsWidgets);
+    verify(() => timeline.loadOlder(feed)).called(1);
+    handle.dispose();
+    page.complete(snapshotOf([1]));
+    await tester.pumpAndSettle();
+    expect(find.text('post 1'), findsOneWidget);
+  });
+
   testWidgets('error with nothing cached: friendly message and Retry', (
     tester,
   ) async {
