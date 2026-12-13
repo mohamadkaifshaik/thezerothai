@@ -185,6 +185,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
     required List<pb.CommunityRule> rules,
     pb.CommunityCategory category =
         pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED,
+    bool private = false,
   }) async {
     if (state.busy) return;
     final picked =
@@ -193,6 +194,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
       name,
       description,
       category.value,
+      private ? 'private' : 'public',
       for (final r in rules) '${r.title}\u0001${r.text}',
     ].join('\u0000');
     if (_payload != payload) {
@@ -279,12 +281,25 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
         description: description,
         rules: rules,
         category: picked ? category : null,
+        private: private,
       );
       if (isClosed) return;
       emit(state.copyWith(busy: false, created: r.community));
     } on AppException catch (error) {
       if (isClosed) return;
-      emit(state.copyWith(busy: false, error: communitiesErrorMessage(error)));
+      final privateOff =
+          private &&
+          error is FeatureDisabledException &&
+          error.feature == 'private_communities';
+      emit(
+        state.copyWith(
+          busy: false,
+          error: privateOff
+              ? "Private communities aren't available yet. Turn off "
+                    'Private to create a public one.'
+              : communitiesErrorMessage(error),
+        ),
+      );
     }
   }
 }

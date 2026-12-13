@@ -74,6 +74,7 @@ class CommunityRow extends StatelessWidget {
       community.name,
       if (description.isNotEmpty) description,
       members,
+      if (community.isPrivate) 'Private',
       ?badge,
     ].join(', ');
     final trailing = this.trailing;
@@ -129,6 +130,10 @@ class CommunityRow extends StatelessWidget {
                                     color: muted,
                                   ),
                                 ),
+                                if (community.isPrivate)
+                                  const CommunityPrivateTag(),
+                                if (community.isPrivate)
+                                  const CommunityPrivateTag(),
                                 if (badge != null) AppStatusPill(label: badge),
                               ],
                             ),
@@ -254,6 +259,7 @@ class CommunityRow extends StatelessWidget {
                               color: theme.colorScheme.onSurface,
                             ),
                           ),
+                          if (community.isPrivate) const CommunityPrivateTag(),
                           if (badge != null) AppStatusPill(label: badge),
                         ],
                       ),
@@ -489,4 +495,37 @@ class _RenderSideOrBelow extends RenderBox
   @override
   bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
       defaultHitTestChildren(result, position: position);
+}
+
+/// The small lock and "Private" of a private community, beside its member
+/// count (rows, cards, the hero). Decorative for screen readers: the row's
+/// own label says "Private".
+class CommunityPrivateTag extends StatelessWidget {
+  const CommunityPrivateTag({super.key, this.color});
+
+  /// Defaults to the muted text colour; the navy hero passes its own.
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tint = color ?? theme.colorScheme.onSurfaceVariant;
+    return ExcludeSemantics(
+      child: Row(
+        key: const ValueKey('community-private-tag'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.lock_outline, size: 14, color: tint),
+          const SizedBox(width: 4),
+          Text(
+            'Private',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: tint,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

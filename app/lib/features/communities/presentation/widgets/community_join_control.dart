@@ -5,7 +5,17 @@ import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 /// What [CommunityJoinControl] shows. The caller maps the server's
 /// `viewer_role` (plus its own in-flight and refused-join state) to one of
 /// these; the control derives no role.
-enum CommunityJoinState { join, joined, banned }
+enum CommunityJoinState {
+  join,
+
+  /// A private community the viewer may ask to join.
+  request,
+
+  /// The viewer asked to join a private community; not answered yet.
+  requested,
+  joined,
+  banned,
+}
 
 /// The spoken and shown text for a banned viewer (the plan's wording).
 const kCommunityBannedText = "You can't join this Community";
@@ -46,19 +56,38 @@ class CommunityJoinControl extends StatelessWidget {
     final theme = Theme.of(context);
     switch (state) {
       case CommunityJoinState.join:
+      case CommunityJoinState.request:
         final enabled = !busy && onJoin != null;
+        final request = state == CommunityJoinState.request;
         return Semantics(
           button: true,
           enabled: enabled,
-          label: 'Join $name',
+          label: request ? 'Request to join $name' : 'Join $name',
           excludeSemantics: true,
           onTap: enabled ? onJoin : null,
           // dz.css `.btn.navy.sm` (R10).
           child: AppPillButton(
-            label: 'Join',
+            label: request ? 'Request' : 'Join',
             compact: true,
             variant: AppButtonVariant.navy,
             onPressed: enabled ? onJoin : null,
+          ),
+        );
+      case CommunityJoinState.requested:
+        final tappable = onLeave != null && !busy;
+        return Semantics(
+          button: onLeave != null,
+          enabled: tappable,
+          label: onLeave != null
+              ? 'Requested to join $name, withdraw'
+              : 'Requested to join $name',
+          excludeSemantics: true,
+          onTap: tappable ? onLeave : null,
+          child: AppPillButton(
+            label: 'Requested',
+            compact: true,
+            variant: AppButtonVariant.outline,
+            onPressed: tappable ? onLeave : null,
           ),
         );
       case CommunityJoinState.joined:

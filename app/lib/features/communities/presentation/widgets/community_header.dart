@@ -123,9 +123,16 @@ class CommunityHeader extends StatelessWidget {
     if (role == CommunityRole.banned || state.bannedByRefusal) {
       return CommunityJoinState.banned;
     }
-    if (state.joinedOptimistically) return CommunityJoinState.joined;
-    if (state.leftOptimistically) return CommunityJoinState.join;
-    return role.isMember ? CommunityJoinState.joined : CommunityJoinState.join;
+    final private = state.community?.isPrivate ?? false;
+    if (state.joinedOptimistically) {
+      return private ? CommunityJoinState.requested : CommunityJoinState.joined;
+    }
+    if (state.leftOptimistically) {
+      return private ? CommunityJoinState.request : CommunityJoinState.join;
+    }
+    if (role.isMember) return CommunityJoinState.joined;
+    if (role == CommunityRole.requested) return CommunityJoinState.requested;
+    return private ? CommunityJoinState.request : CommunityJoinState.join;
   }
 
   @override
@@ -194,6 +201,13 @@ class CommunityHeader extends StatelessWidget {
           SizedBox(width: wide ? AppSpacing.md : AppSpacing.smd),
         ],
         Flexible(child: Semantics(header: true, child: name)),
+        if (community.isPrivate) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Semantics(
+            label: 'Private community',
+            child: const CommunityPrivateTag(color: AppPalette.pearl),
+          ),
+        ],
         if (badge != null) ...[
           const SizedBox(width: AppSpacing.sm),
           AppStatusPill(label: badge),
@@ -245,22 +259,42 @@ class CommunityHeader extends StatelessWidget {
   /// ([equal]) one of the two equal 44 dp pills.
   Widget _joinButton({bool equal = false}) {
     final community = state.community!;
-    final joined = joinStateOf(state) == CommunityJoinState.joined;
+    final join = joinStateOf(state);
+    final joined = join == CommunityJoinState.joined;
+    final requested = join == CommunityJoinState.requested;
     final busy = state.joinBusy;
-    final onTap = busy ? null : (joined ? onLeave : onJoin);
+    final onTap = busy ? null : (joined || requested ? onLeave : onJoin);
+    final (label, hover, spoken) = switch (join) {
+      CommunityJoinState.joined => (
+        'Joined',
+        'Leave',
+        'Joined ${community.name}, leave',
+      ),
+      CommunityJoinState.requested => (
+        'Requested',
+        'Withdraw',
+        'Requested to join ${community.name}, withdraw',
+      ),
+      CommunityJoinState.request => (
+        'Request to join',
+        null,
+        'Request to join ${community.name}',
+      ),
+      _ => ('Join', null, 'Join ${community.name}'),
+    };
     return Semantics(
       container: true,
       button: true,
       enabled: !busy,
-      label: joined
-          ? 'Joined ${community.name}, leave'
-          : 'Join ${community.name}',
+      label: spoken,
       excludeSemantics: true,
       onTap: onTap,
       child: FollowPill(
-        label: joined ? 'Joined' : 'Join',
-        hoverLabel: joined ? 'Leave' : null,
-        style: joined ? FollowPillStyle.outlined : FollowPillStyle.filled,
+        label: label,
+        hoverLabel: hover,
+        style: joined || requested
+            ? FollowPillStyle.outlined
+            : FollowPillStyle.filled,
         onDark: true,
         height: equal ? 44 : null,
         expanded: equal,

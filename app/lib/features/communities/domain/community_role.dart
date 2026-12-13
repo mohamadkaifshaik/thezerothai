@@ -10,6 +10,9 @@ enum CommunityRole {
   moderator,
   member,
   banned,
+
+  /// Asked to join a private community; not a member yet.
+  requested,
   none;
 
   static CommunityRole fromWire(pb.CommunityRole role) => switch (role) {
@@ -17,6 +20,7 @@ enum CommunityRole {
     pb.CommunityRole.COMMUNITY_ROLE_MODERATOR => moderator,
     pb.CommunityRole.COMMUNITY_ROLE_MEMBER => member,
     pb.CommunityRole.COMMUNITY_ROLE_BANNED => banned,
+    pb.CommunityRole.COMMUNITY_ROLE_REQUESTED => requested,
     _ => none,
   };
 
@@ -32,6 +36,11 @@ enum CommunityRole {
 extension CommunityRoles on pb.Community {
   /// The caller's role from the server's `viewer_role`.
   CommunityRole get role => CommunityRole.fromWire(viewerRole);
+
+  /// A private community: its posts and members are for members only, and
+  /// joining is a request the owner or a moderator answers.
+  bool get isPrivate =>
+      visibility == pb.CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE;
 }
 
 extension CommunityMemberRoles on pb.CommunityMember {

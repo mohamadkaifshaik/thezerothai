@@ -296,7 +296,11 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
         pb.CommunityRule(title: r.title.text.trim(), text: r.text.text.trim()),
     ],
     category: _category,
+    private: _private,
   );
+
+  /// Create only: a private community (fixed once created).
+  bool _private = false;
 
   void _pickCategory(pb.CommunityCategory category) =>
       setState(() => _category = category);
@@ -415,6 +419,14 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                             onChanged: _pickCategory,
                           ),
                           const SizedBox(height: AppSpacing.smd),
+                          if (widget.existing == null) ...[
+                            CommunityPrivateSwitch(
+                              value: _private,
+                              enabled: !busy,
+                              onChanged: (v) => setState(() => _private = v),
+                            ),
+                            const SizedBox(height: AppSpacing.smd),
+                          ],
                           Semantics(
                             header: true,
                             // dz: a 13 w600 label in text2.
@@ -679,5 +691,68 @@ T? _tryRead<T>(BuildContext context) {
     return context.read<T>();
   } on ProviderNotFoundException {
     return null;
+  }
+}
+
+/// Create's "Private community" choice: a 48 dp row with a switch. Private
+/// is fixed once the community exists, so Edit never shows it.
+class CommunityPrivateSwitch extends StatelessWidget {
+  const CommunityPrivateSwitch({
+    super.key,
+    required this.value,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: InkWell(
+        key: const ValueKey('community-private-switch'),
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled ? () => onChanged(!value) : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          child: Row(
+            children: [
+              Icon(
+                Icons.lock_outline,
+                size: AppIconSize.md,
+                color: theme.colorScheme.onSurface,
+              ),
+              const SizedBox(width: AppSpacing.smd),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Private community',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Only members see posts and members. People ask to '
+                      "join and you approve them. This can't be changed "
+                      'later.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Switch(value: value, onChanged: enabled ? onChanged : null),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
