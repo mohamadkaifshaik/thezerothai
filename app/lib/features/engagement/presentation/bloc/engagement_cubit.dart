@@ -76,6 +76,13 @@ class EngagementCubit extends Cubit<EngagementState> {
   final Uuid _uuid;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
 
+  /// The most targets the cubit remembers. Past it the least recently used
+  /// idle targets are forgotten (their cards show the row's own data again),
+  /// so a long session does not keep every post ever liked in memory.
+  static const maxTargets = 1000;
+
+  /// Least recently used first (a Dart map keeps insertion order; [_publish]
+  /// moves a target to the end).
   final Map<String, _Target> _targets = {};
   int _generation = 0;
   int _serial = 0;
@@ -367,11 +374,30 @@ class EngagementCubit extends Cubit<EngagementState> {
   void _publish(String postId, {EngagementFailure? failure}) {
     final target = _targets[postId];
     if (isClosed || target == null) return;
-    emit(
-      state.copyWith(
-        entries: {...state.entries, postId: _display(target)},
-        failure: failure,
-      ),
-    );
+    _targets.remove(postId);
+    _targets[postId] = target;
+    final entries = {...state.entries};
+    entries.remove(postId);
+    entries[postId] = _display(target);
+    _forgetOldest(entries);
+    emit(state.copyWith(entries: entries, failure: failure));
+  }
+
+  /// Forgets the least recently used idle targets past [maxTargets]. A target
+  /// with a request in flight is kept.
+  void _forgetOldest(Map<String, EngagementEntry> entries) {
+    var excess = _targets.length - maxTargets;
+    if (excess <= 0) return;
+    final drop = <String>[];
+    for (final e in _targets.entries) {
+      if (excess == 0) break;
+      if (e.value.busy) continue;
+      drop.add(e.key);
+      excess--;
+    }
+    for (final id in drop) {
+      _targets.remove(id);
+      entries.remove(id);
+    }
   }
 }

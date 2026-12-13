@@ -40,6 +40,12 @@ type Deps struct {
 	// are the other modules' api.go interfaces; a Reader-only service may leave them nil.
 	Directory identity.Directory
 	Graph     graph.Reader
+	// PostsPerDay and NewAccountPostsPerDay are the daily CreatePost spam caps (config.QuotaConfig, quota.Posts); the
+	// second applies while the account is younger than NewAccountWindow. PostsPerDay 0 turns the cap and the same-day
+	// repeat-text check off (tests, opsctl).
+	PostsPerDay           int64
+	NewAccountPostsPerDay int64
+	NewAccountWindow      time.Duration
 	// Links releases a deleted REPOST's reposts doc and counters (engagement). Nil: a REPOST deleted through
 	// DeletePost leaves its reposts doc to the post_delete job's reconciliation. Wired late (SetRepostLinks).
 	Links RepostLinks
@@ -77,6 +83,9 @@ type service struct {
 	// sweepTimeLeft is a test seam: the time left in the sweep run. Nil means the context deadline against real time.
 	sweepTimeLeft func(ctx context.Context) time.Duration
 
+	postsPerDay           int64
+	newAccountPostsPerDay int64
+	newAccountWindow      time.Duration
 	// allowAnonymous is set only by WithAllowAnonymous (wired from config.AuthEmulator); the default is false.
 	allowAnonymous bool
 	// protected is the protected-set loader (WithProtectedAuthors); nil until it is wired, then nobody is protected.
@@ -117,6 +126,7 @@ func New(d Deps, opts ...Option) Service {
 	s := &service{
 		postTextLimit: d.PostTextLimit,
 		repo:          d.Repo, cache: d.Cache, events: d.Events, jobs: d.Jobs, outbox: d.Outbox, links: d.Links, now: d.Now,
+		postsPerDay: d.PostsPerDay, newAccountPostsPerDay: d.NewAccountPostsPerDay, newAccountWindow: d.NewAccountWindow,
 		directory: d.Directory, graph: d.Graph, cursorKey: d.CursorKey, scheduled: d.Scheduled, schedule: d.Schedule, poll: d.Poll, sweep: d.Sweep,
 	}
 	for _, o := range opts {

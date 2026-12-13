@@ -299,6 +299,10 @@ func (s *service) validateUploadItem(i int, p Purpose, it UploadItem) error {
 		return apierr.Validation(field("width"), "videos can be up to 1920 pixels on each side")
 	case it.ContentType == ContentTypeGIF && (it.Width > s.gifMaxEdge() || it.Height > s.gifMaxEdge()):
 		return apierr.Validation(field("width"), fmt.Sprintf("a GIF can be at most %d pixels on each side", s.gifMaxEdge()))
+	case isStill(it.ContentType) && IsAvatarPurpose(p) && (it.Width != it.Height || it.Width > MaxAvatarEdge):
+		return apierr.Validation(field("width"), fmt.Sprintf("an avatar must be a square of at most %d pixels", MaxAvatarEdge))
+	case isStill(it.ContentType) && (it.Width > MaxPostImageEdge || it.Height > MaxPostImageEdge):
+		return apierr.Validation(field("width"), fmt.Sprintf("a photo can be at most %d pixels on each side", MaxPostImageEdge))
 	case !md5b64Pattern.MatchString(it.FullMD5):
 		return apierr.Validation(field("full_md5"), "full_md5 must be the base64 MD5 of the file")
 	case !md5b64Pattern.MatchString(it.ThumbMD5):
@@ -499,6 +503,11 @@ func sniffImage(head []byte) string {
 		return ContentTypeGIF
 	}
 	return ""
+}
+
+// isStill reports whether contentType is a still image (JPEG or WebP).
+func isStill(contentType string) bool {
+	return contentType == ContentTypeJPEG || contentType == ContentTypeWebP
 }
 
 // Motion media is reserved one item per upload.

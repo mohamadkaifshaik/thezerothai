@@ -105,9 +105,15 @@ func (e *env) put(uid string, tg UploadTarget, full, thumb []byte, ct string) {
 // upload runs CreateUpload and the client's PUTs for one good JPEG.
 func (e *env) upload(t *testing.T, uid string, purpose Purpose, tag string) UploadTarget {
 	t.Helper()
-	full, thumb := jpegBytes("F"+tag), jpegBytes("T"+tag)
+	w, h := 1200, 800
+	if IsAvatarPurpose(purpose) { // an avatar is a square of at most MaxAvatarEdge
+		w, h = MaxAvatarEdge, MaxAvatarEdge
+	}
+	full, thumb := jpegSized("F"+tag, w, h), jpegSized("T"+tag, w, h)
+	it := item(full, thumb, "image/jpeg")
+	it.Width, it.Height = w, h
 	tgs, err := e.svc.CreateUpload(context.Background(), uid, CreateUploadInput{
-		IdempotencyKey: "key-" + tag + "-0123456789", Purpose: purpose, Items: []UploadItem{item(full, thumb, "image/jpeg")},
+		IdempotencyKey: "key-" + tag + "-0123456789", Purpose: purpose, Items: []UploadItem{it},
 	})
 	if err != nil {
 		t.Fatal(err)
