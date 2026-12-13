@@ -350,6 +350,7 @@ final class OwnDevice {
     this.inactive = false,
     this.inDirectory = true,
     this.inConversations = false,
+    this.heldUntil,
   });
   final String
   ref; // opaque handle for removeDevice; never displayed, never logged
@@ -360,6 +361,7 @@ final class OwnDevice {
   inactive; // KeyDevice.inactive (K5): not seen for 30 days; NOT removed
   final bool inDirectory; // listed by ListMyKeyDevices
   final bool inConversations; // pinned `mine` in at least one group stored in this vault (R4)
+  final DateTime? heldUntil; // KeyDevice.held_until (audit P1-14): no new messages until another device approves it or this passes
 }
 
 final class OwnDeviceList {
@@ -583,6 +585,12 @@ abstract interface class EncryptedMessaging {
   /// REAUTH_REQUIRED (ReauthRequiredException) parks the removal: it is kept, [needsReauth] turns true and the ref is
   /// in [parkedRemovals]; after the user confirmed it is them, call this again for the ref (it is sent at once).
   Future<DeviceRemoval> removeDevice(String ref);
+
+  /// The new-device hold (audit P1-14): this device approves the held own device [ref] (one of the last
+  /// [ownDevices] answer, never this device: ArgumentError). Reads a fresh own list for the device's directory key,
+  /// signs the engine's fixed approval bytes with this device's key and sends ApproveKeyDevice. A device that is no
+  /// longer held completes with no call. Rethrows the call's failure; StateError with no ready vault.
+  Future<void> approveDevice(String ref);
 
   /// Conversations still waiting for a removal commit (parked ones included).
   ValueListenable<int> get removalsPending;

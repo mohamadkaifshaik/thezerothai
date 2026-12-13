@@ -333,6 +333,7 @@ extension _Reads on EncryptedMessagingImpl {
         lastSeenAt: d.hasLastSeenAt() ? d.lastSeenAt.toDateTime() : null,
         inactive: d.inactive,
         inConversations: pinned.contains(d.deviceId),
+        heldUntil: d.hasHeldUntil() ? d.heldUntil.toDateTime() : null,
       );
     }
     for (final ref in [?me, ...pinned]) {
@@ -375,6 +376,48 @@ extension _Reads on EncryptedMessagingImpl {
     return DeviceRemoval(
       otherSessionsEnded: await parts.runner.removeDevice(ref),
     );
+  }
+
+  /// The new-device hold (audit P1-14): [ref] must be in the last own list
+  /// and not this device ([ArgumentError]). A fresh `ListMyKeyDevices` gives
+  /// the held device's directory key (the bytes the approval is over); a
+  /// device no longer listed as held ends here with no call. The engine signs
+  /// with this device's key; ApproveKeyDevice carries the signature.
+  Future<void> _approveDevice(String ref) async {
+    final refs = _ownRefs;
+    if (ref.isEmpty || refs == null || !refs.contains(ref)) {
+      throw ArgumentError('Not a device of the own list.');
+    }
+    final parts = _pipeline.parts;
+    if (parts == null) throw StateError('The vault is not ready.');
+    final own = await parts.vault.deviceId();
+    final state = await parts.vault.deviceState();
+    if (own == null || state == null) throw StateError('No device here.');
+    final me = utf8.decode(own, allowMalformed: true);
+    if (me == ref) throw ArgumentError('A device cannot approve itself.');
+    final listed = (await parts.keys.listMine().timeout(
+      kServerRequestDeadline,
+      onTimeout: () => throw const NetworkException('timed out'),
+    )).devices;
+    final held = listed.where((d) => d.deviceId == ref && d.hasHeldUntil());
+    if (held.isEmpty) return;
+    final engine = parts.engine();
+    final signature = await engine.approveDevice(
+      state,
+      approvedDeviceId: Uint8List.fromList(utf8.encode(ref)),
+      approvedSignatureKey: Uint8List.fromList(held.first.signaturePublicKey),
+    );
+    await parts.keys
+        .approveDevice(
+          deviceId: ref,
+          approverDeviceId: me,
+          signature: signature,
+          idempotencyKey: hexOf(await randomOf(engine, 16)),
+        )
+        .timeout(
+          kServerRequestDeadline,
+          onTimeout: () => throw const NetworkException('timed out'),
+        );
   }
 
   /// Lane D (port additions; gate item 37): the runner's `dropRemoval`,

@@ -595,6 +595,26 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
     return _own;
   }
 
+  /// The refs [approveDevice] was asked for, in order.
+  final List<String> approvedDevices = [];
+
+  /// Thrown by the next [approveDevice] when set.
+  Object? failApprove;
+
+  @override
+  Future<void> approveDevice(String ref) async {
+    calls.add('approveDevice');
+    if (_own.devices.any((d) => d.ref == ref && d.thisDevice)) {
+      throw ArgumentError('A device cannot approve itself.');
+    }
+    approvedDevices.add(ref);
+    final fail = failApprove;
+    if (fail != null) {
+      failApprove = null;
+      throw fail;
+    }
+  }
+
   @override
   Future<DeviceRemoval> removeDevice(String ref) async {
     calls.add('removeDevice');
