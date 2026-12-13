@@ -14,6 +14,10 @@ import '../sender/message_content_codec.dart';
 /// 5b's preview text limit (characters, a single line).
 const int kPreviewTextMax = 140;
 
+/// An image message's preview: the mark, then its caption or [kPhotoPreviewLabel].
+const String kPhotoPreviewMark = '📷 ';
+const String kPhotoPreviewLabel = 'Photo';
+
 /// The port's security of one conversation from the pipeline's state
 /// ("Produces for Plan 5b", the mapping). [usable]: the vault is ready, the
 /// engine works and the device is not removed elsewhere; when false
@@ -109,6 +113,7 @@ DecryptedMessage entryOfStored(
   };
   var text = '';
   var shared = '';
+  pb.MessageMedia? media;
   if (visible && detail == MessageCheckDetail.ok) {
     final decoded = content == null
         ? null
@@ -118,6 +123,7 @@ DecryptedMessage entryOfStored(
     } else {
       text = decoded.text;
       shared = decoded.sharedPostId;
+      media = decoded.media;
     }
   }
   return DecryptedMessage(
@@ -129,6 +135,7 @@ DecryptedMessage entryOfStored(
     checkDetail: detail,
     text: text,
     sharedPostId: shared,
+    media: media,
     canReport: !row.mine && visible && content != null,
     deliveryState: row.deliveryState,
     deliveredAt: row.deliveredAtMicros == null
@@ -303,10 +310,14 @@ ConversationPreview previewOf(
   }
   // Branch review n3: the first line that is not blank, trimmed ('' when
   // every line is blank).
-  final firstLine = e.text
+  final typed = e.text
       .split('\n')
       .map((l) => l.trim())
       .firstWhere((l) => l.isNotEmpty, orElse: () => '');
+  // An image reads "📷 Photo", or "📷 " and its caption.
+  final firstLine = e.media == null
+      ? typed
+      : '$kPhotoPreviewMark${typed.isEmpty ? kPhotoPreviewLabel : typed}';
   final runes = firstLine.runes;
   final text = runes.length <= kPreviewTextMax
       ? firstLine
@@ -348,6 +359,7 @@ DecryptedMessage entryOfOutgoing(
     check: content.wireOk ? MessageCheck.ok : MessageCheck.undecodable,
     text: content.wireOk ? content.text : '',
     sharedPostId: content.wireOk ? content.sharedPostId : '',
+    media: content.wireOk ? content.media : null,
     progress: status.progress,
     problem: status.problem,
     error: status.error,

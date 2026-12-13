@@ -4,6 +4,7 @@ import 'package:dzeroth/core/network/app_exception.dart'
     show ReauthRequiredException;
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter/foundation.dart';
 
 /// Scripted, in memory; records every call. It asserts what the real pipeline
@@ -144,6 +145,9 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
 
   final List<({ThreadRef to, String localId, String text, String sharedPostId})>
   sent = [];
+
+  /// The image of each send that carried one, by local id.
+  final Map<String, pb.MessageMedia> sentMedia = {};
   final List<String> removedDevices = [];
   final List<String> resetConversations = [];
   final List<String> retried = [];
@@ -371,8 +375,10 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
     required String localId,
     required String text,
     String sharedPostId = '',
+    pb.MessageMedia? media,
   }) async {
     calls.add('send');
+    if (media != null) sentMedia[localId] = media;
     if (_isUnsentRow(localId)) {
       throw ArgumentError.value(localId, 'localId', 'is already an unsent row');
     }

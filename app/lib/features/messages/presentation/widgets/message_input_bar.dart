@@ -53,7 +53,12 @@ class MessageInputBar extends StatefulWidget {
     this.sendIcon,
     this.header = const [],
     this.focusNode,
+    this.onAttach,
+    this.attachBusy = false,
   });
+
+  /// Key of the photo button.
+  static const attachKey = ValueKey('message-attach');
 
   /// Key of the text field.
   static const fieldKey = ValueKey('message-field');
@@ -85,6 +90,12 @@ class MessageInputBar extends StatefulWidget {
   /// The field's focus, when the caller moves it (a reply focuses the
   /// field); else the bar's own.
   final FocusNode? focusNode;
+
+  /// Sends a photo (an encrypted chat with photos on); null hides the button.
+  final VoidCallback? onAttach;
+
+  /// A photo is being prepared and uploaded: the button shows progress.
+  final bool attachBusy;
 
   @override
   State<MessageInputBar> createState() => _MessageInputBarState();
@@ -161,6 +172,23 @@ class _MessageInputBarState extends State<MessageInputBar> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                if (widget.onAttach != null || widget.attachBusy) ...[
+                  SizedBox.square(
+                    dimension: height,
+                    child: IconButton(
+                      key: MessageInputBar.attachKey,
+                      tooltip: 'Send a photo',
+                      onPressed: widget.attachBusy ? null : widget.onAttach,
+                      icon: widget.attachBusy
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.photo_outlined, size: 22),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Expanded(
                   child: _Pill(
                     minHeight: height,

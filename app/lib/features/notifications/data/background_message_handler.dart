@@ -34,7 +34,10 @@ class DecryptedPushPreview {
 /// Optional background vault preview resolver registered by the app shell
 /// (acquires OS-level [VaultFileLock] with bounded timeout before reading or
 /// advancing MLS state so foreground and background isolates never race).
-Future<DecryptedPushPreview?> Function(String conversationId)?
+///
+/// It is asked for the pushed message itself ([messageId], 32 hex) and must
+/// answer that message's text or null: never an older message's.
+Future<DecryptedPushPreview?> Function(String conversationId, String messageId)?
 backgroundPushPreviewResolver;
 
 @pragma('vm:entry-point')
@@ -63,7 +66,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> handleBackgroundMessageData(
   Map<String, dynamic> data, {
   required LocalMessageNotifier notifier,
-  Future<DecryptedPushPreview?> Function(String conversationId)? decryptPreview,
+  Future<DecryptedPushPreview?> Function(
+    String conversationId,
+    String messageId,
+  )?
+  decryptPreview,
   Duration timeout = const Duration(seconds: 6),
 }) async {
   final msg = PushMessage.fromData(data);
@@ -72,9 +79,14 @@ Future<void> handleBackgroundMessageData(
   if (!isConversationId(msg.conversationId)) return;
 
   DecryptedPushPreview? resolved;
-  if (decryptPreview != null) {
+  // Messaging 3.8: only a push that names its message (32 hex) is resolved;
+  // without it the notification stays generic.
+  if (decryptPreview != null && isConversationId(msg.messageId)) {
     try {
-      resolved = await decryptPreview(msg.conversationId).timeout(timeout);
+      resolved = await decryptPreview(
+        msg.conversationId,
+        msg.messageId,
+      ).timeout(timeout);
     } catch (_) {
       resolved = null;
     }

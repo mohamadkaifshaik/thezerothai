@@ -12,6 +12,8 @@ import '../bloc/message_composer_cubit.dart';
 import '../bloc/thread_cubit.dart';
 import '../messaging_error_messages.dart';
 import '../thread_screen.dart' show ThreadReadOnlyLine, kMessagingReadOnlyText;
+import '../../domain/chat_images.dart';
+import 'chat_image.dart';
 import 'message_input_bar.dart';
 import 'messaging_access_builder.dart';
 
@@ -47,6 +49,35 @@ class MessageComposer extends StatefulWidget {
 
 class _MessageComposerState extends State<MessageComposer> {
   late final TextEditingController _controller;
+
+  /// A photo is being prepared and uploaded.
+  bool _photoBusy = false;
+
+  /// Why the last photo did not go (shown above the field until the next).
+  String? _photoError;
+
+  Future<void> _sendPhoto() async {
+    final cubit = context.read<MessageComposerCubit>();
+    final id = cubit.conversationId;
+    if (id == null || !cubit.canSendPhoto || _photoBusy) return;
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      final media = await pickAndUploadChatImage(
+        context,
+        ChatScope.conversation(id),
+      );
+      if (media != null && mounted) await cubit.sendPhoto(media);
+    } on ChatImageException catch (e) {
+      if (mounted) setState(() => _photoError = e.message);
+    } on Object {
+      if (mounted) setState(() => _photoError = ChatImageCopy.failed);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -112,7 +143,10 @@ class _MessageComposerState extends State<MessageComposer> {
       child: BlocBuilder<MessageComposerCubit, MessageComposerState>(
         builder: (context, state) {
           final error = state.error;
+          final photos = encrypted && watchChatImages(context) != null;
           return MessageInputBar(
+            onAttach: photos && cubit.canSendPhoto ? _sendPhoto : null,
+            attachBusy: _photoBusy,
             controller: _controller,
             draft: state.draft,
             onChanged: cubit.textChanged,
@@ -127,6 +161,8 @@ class _MessageComposerState extends State<MessageComposer> {
                 )
               else if (error != null)
                 MessageInputErrorLine(text: messagingErrorMessage(error))
+              else if (_photoError != null)
+                MessageInputErrorLine(text: _photoError!)
               else if (state.refusedProblem != SendProblem.none)
                 _RefusalLine(
                   problem: state.refusedProblem,

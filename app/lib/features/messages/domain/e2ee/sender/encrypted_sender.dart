@@ -236,6 +236,7 @@ class EncryptedSender {
     required String conversationId,
     required String text,
     String sharedPostId = '',
+    pb.MessageMedia? media,
     pb.MessageContent? control,
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
@@ -272,6 +273,7 @@ class EncryptedSender {
         content = encodeMessageContent(
           text: text,
           sharedPostId: sharedPostId,
+          media: media,
           reportKey: reportKey,
           ttlSeconds: ttl,
         );

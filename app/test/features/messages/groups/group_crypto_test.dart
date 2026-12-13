@@ -180,6 +180,39 @@ void main() {
     );
   });
 
+  // Audit PR 3.7: a photo's key travels inside the encryption; an edit of
+  // its caption keeps the photo.
+  test('a photo reaches every member, and an edit keeps it', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    final media = pb.MessageMedia(
+      objectId: 'g/${g.id}/abc123',
+      mediaKey: Uint8List(32)..[3] = 9,
+      mimeType: 'image/jpeg',
+      sizeBytes: Int64(5028),
+      blurhash: 'LEHV6nWB2yk8pyo0adR*.7kCMdnj',
+      width: 640,
+      height: 480,
+    );
+    final sent = await a1.sendText(g.id, 'look', media: media);
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    for (final d in ['a1', 'b1']) {
+      final row = (await world.store(d).message(g.id, sent.id))!;
+      final decoded = decodeMessageContentLenient(row.content!);
+      expect(decoded.media, media, reason: d);
+      expect(decoded.text, 'look');
+    }
+    await a1.sendEdit(g.id, sent.id, 'look at this');
+    await b1.sync(g.id);
+    for (final d in ['a1', 'b1']) {
+      final row = (await world.store(d).message(g.id, sent.id))!;
+      final decoded = decodeMessageContentLenient(row.content!);
+      expect(decoded.media, media, reason: d);
+      expect(decoded.text, 'look at this');
+    }
+  });
+
   // Audit PR 3.4: the timer travels inside the encryption; members apply
   // it to the messages sent after it, from the server's send time.
   test('a timer change reaches every member; later messages expire', () async {

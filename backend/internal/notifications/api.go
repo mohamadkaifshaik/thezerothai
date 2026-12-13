@@ -266,6 +266,9 @@ type Event struct {
 	PostID string
 	// ConversationID is the 32-hex direct-message conversation (TypeMessage only; additive, wire v stays 1).
 	ConversationID string
+	// MessageID is the 32-hex message a TypeMessage event delivers (additive, wire v stays 1; empty for every other
+	// type). The push carries it so the device shows that message's text or a generic line.
+	MessageID string
 	// BeaconID is the 19-digit beacon (the beacon types only; additive, wire v stays 1).
 	BeaconID string
 	// CommunityID is the 19-digit community (the community types only; additive, wire v stays 1).
@@ -336,8 +339,11 @@ type Push struct {
 	NotificationID string
 	PostID         string
 	ActorID        string
-	// ConversationID is the only identifier a TypeMessage push carries (no actor, no post, no text).
+	// ConversationID is the only identifier a TypeMessage push carries (no actor, no post, no text), with MessageID.
 	ConversationID string
+	// MessageID is the delivered message (TypeMessage only; 32 hex, random, says nothing about the content). Empty for
+	// every other type, and on an event whose id is not 32 hex.
+	MessageID string
 	// BeaconID replaces PostID on a beacon-type push (ids only, no title or venue).
 	BeaconID string
 	// CommunityID replaces PostID on a community-type push (ids only, no name).

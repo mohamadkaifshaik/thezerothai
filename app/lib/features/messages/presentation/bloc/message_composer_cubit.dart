@@ -10,8 +10,11 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../posts/domain/post_text_rules.dart';
 import '../../data/message_outbox.dart';
 import '../../data/messaging_repository.dart';
+import '../../domain/chat_images.dart'
+    show kPhotosEncryptedOnly, photoCaptionOf;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_text_rules.dart';
+import '../messaging_error_messages.dart' show kComposerOwnRefusal;
 
 export '../../data/message_outbox.dart' show OutgoingMessage, OutgoingStatus;
 
@@ -471,7 +474,10 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
                   ? analyzePostDraft(text)
                   : null,
               outgoing: _replace(key, null),
-              error: const ValidationException(kMessageTooLongForPlaintext),
+              error: const ValidationException(
+                kMessageTooLongForPlaintext,
+                field: kComposerOwnRefusal,
+              ),
             ),
           );
           return;
@@ -498,6 +504,88 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
                     key,
                     error is CannotMessageException ? null : retried,
                   ),
+            refusedProblem: outcome.problem,
+            refusedVaultBlocked:
+                outcome.problem == SendProblem.blocked &&
+                (_vaultNotOpen?.call() ?? false),
+            error: error,
+            degraded: error is DegradedModeException,
+            cannotMessage: error is CannotMessageException ? true : null,
+          ),
+        );
+        if (error is CannotMessageException) onCannotMessage?.call();
+    }
+  }
+
+  /// Whether a photo can be sent now (messaging phase 3.7): only through the
+  /// encrypted port, to a conversation that has an id and is encrypted, one
+  /// send at a time.
+  bool get canSendPhoto =>
+      _encrypted != null &&
+      _conversationId != null &&
+      (_encryptedChat?.call() ?? false) &&
+      !state.isSending &&
+      !state.degraded;
+
+  /// Sends the uploaded image [media], with the field's text as its caption
+  /// when that text can be sent. The port saves the row; the thread shows it.
+  /// Never in plaintext: a conversation that turns out not to be encrypted
+  /// sends nothing and says so.
+  Future<void> sendPhoto(pb.MessageMedia media) async {
+    final port = _encrypted;
+    final id = _conversationId;
+    if (port == null || id == null || state.isSending) return;
+    final caption = state.draft.canPost ? photoCaptionOf(state.draft.text) : '';
+    emit(state.copyWith(sendPending: true, clearError: true));
+    onActivity?.call();
+    final SendOutcome outcome;
+    try {
+      outcome = await port.send(
+        to: ThreadRef.conversation(id),
+        localId: _uuid.v4(),
+        text: caption,
+        media: media,
+      );
+    } on Object catch (_, stack) {
+      // Never the thrown object: an ArgumentError can carry what was typed.
+      onUnexpectedError?.call(StateError('sendPhoto'), stack);
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            sendPending: false,
+            error: const UnknownApiException('Something went wrong.'),
+          ),
+        );
+      }
+      return;
+    }
+    if (isClosed) return;
+    switch (outcome.kind) {
+      case SendOutcomeKind.queued:
+        emit(
+          state.copyWith(
+            sendPending: false,
+            draft: caption.isNotEmpty && state.draft.text == caption
+                ? analyzePostDraft('')
+                : null,
+          ),
+        );
+        onActivity?.call();
+      case SendOutcomeKind.notEncrypted:
+        emit(
+          state.copyWith(
+            sendPending: false,
+            error: const ValidationException(
+              kPhotosEncryptedOnly,
+              field: kComposerOwnRefusal,
+            ),
+          ),
+        );
+      case SendOutcomeKind.refused:
+        final error = outcome.error;
+        emit(
+          state.copyWith(
+            sendPending: false,
             refusedProblem: outcome.problem,
             refusedVaultBlocked:
                 outcome.problem == SendProblem.blocked &&

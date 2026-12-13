@@ -36,6 +36,8 @@ type wireEvent struct {
 	PostID       string   `json:"postId,omitempty"`
 	// ConversationID is additive: an older revision ignores the field and drops the unknown type.
 	ConversationID string `json:"conversationId,omitempty"`
+	// MessageID is additive in the same way (TypeMessage only).
+	MessageID string `json:"messageId,omitempty"`
 	// BeaconID is additive in the same way (the beacon types).
 	BeaconID string `json:"beaconId,omitempty"`
 	// CommunityID is additive in the same way (the community types).
@@ -44,7 +46,7 @@ type wireEvent struct {
 }
 
 func encodeEvent(e Event) ([]byte, error) {
-	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, AtMillis: e.At.UnixMilli()})
+	return json.Marshal(wireEvent{V: eventVersion, Type: e.Type, ActorID: e.ActorID, RecipientIDs: e.RecipientIDs, PostID: e.PostID, ConversationID: e.ConversationID, MessageID: e.MessageID, BeaconID: e.BeaconID, CommunityID: e.CommunityID, AtMillis: e.At.UnixMilli()})
 }
 
 // validateEvent reports why e can never become deliverable ("" when it is valid).
@@ -71,6 +73,14 @@ func validateEvent(e Event) string {
 		}
 	}
 	return ""
+}
+
+// pushMessageID is the message id a push may carry: a TypeMessage event's 32-hex id, else "".
+func (e Event) pushMessageID() string {
+	if e.Type != TypeMessage || !validConversationID(e.MessageID) {
+		return ""
+	}
+	return e.MessageID
 }
 
 // validConversationID reports whether s is a messaging conversation id: 32 lower-case hex characters.
@@ -297,7 +307,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		}
 		if r == e.ActorID && e.Type.pushOnly() {
 			// Self-device sync nudge (e.g., CommitConversation adding another own device): skip graph block/mute check.
-			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID}})
+			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
 			continue
 		}
 		snap, err := f.d.Social.Snapshot(ctx, r)
@@ -337,7 +347,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		if e.Type.pushOnly() {
 			// No row, no ForgetUnread, no badge move. The push below is the whole delivery; a redelivery
 			// sends at most one more, which the device collapses on the `message` key.
-			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID}})
+			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
 			continue
 		}
 		now := f.d.Now().UTC().Truncate(time.Microsecond)
@@ -512,7 +522,7 @@ func (f *Fanout) Handler() http.Handler {
 		ctx, cancel := context.WithTimeout(ctx, handlerBudget)
 		defer cancel()
 		started := f.d.Now()
-		out, derr := f.Deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, At: time.UnixMilli(m.AtMillis)})
+		out, derr := f.Deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, At: time.UnixMilli(m.AtMillis)})
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,

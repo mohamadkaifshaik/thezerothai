@@ -148,8 +148,16 @@ class FakeGroupChats implements GroupChats {
       _do('older $pageToken', () => olderPages[pageToken]!);
 
   @override
-  Future<void> send(pb.Group group, String text, {String replyTo = ''}) =>
-      _do('send $text${replyTo.isEmpty ? '' : ' reply:$replyTo'}', () {});
+  Future<void> send(
+    pb.Group group,
+    String text, {
+    String replyTo = '',
+    pb.MessageMedia? media,
+  }) => _do(
+    'send${media == null ? '' : ' photo:${media.objectId}'} $text'
+    '${replyTo.isEmpty ? '' : ' reply:$replyTo'}',
+    () {},
+  );
 
   @override
   Future<void> edit(pb.Group group, String messageId, String text) =>

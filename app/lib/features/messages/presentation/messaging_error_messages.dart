@@ -7,6 +7,10 @@ import 'messaging_update_copy.dart';
 /// snackbar or an inline notice. Branches on the exception type and the
 /// limit name, never on the server text, so it never shows (or logs) message
 /// content. Never auto-retried by the UI.
+/// The `field` of a [ValidationException] the composer raises itself: its
+/// message is shown as it is.
+const kComposerOwnRefusal = 'composer';
+
 String messagingErrorMessage(AppException error) {
   return switch (error) {
     // Fixed text, identical for every cause (D4).
@@ -33,6 +37,8 @@ String messagingErrorMessage(AppException error) {
           "but sending and changes are paused. Try again shortly.",
     NetworkException() => 'No connection. Check your network and try again.',
     NotFoundException() => "This conversation isn't available anymore.",
+    // The composer's own refusals carry their sentence (never the server's).
+    ValidationException(field: kComposerOwnRefusal) => error.message,
     ValidationException() => "That message can't be sent. Check it and retry.",
     // Fixed text from common.proto; never the server's.
     EncryptionRequiredException() => 'Update the app to keep messaging',

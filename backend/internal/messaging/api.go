@@ -173,7 +173,10 @@ type MessageEvent struct {
 	ActorUID       string
 	RecipientUID   string
 	ConversationID string
-	At             time.Time
+	// MessageID is the delivered message's id (one-to-one sends only): the push names it so the device's
+	// notification shows that message's own text, or a generic line, never an older one's.
+	MessageID string
+	At        time.Time
 	// Group: ConversationID is a group chat's id (the push type differs, so the app routes it to the group).
 	Group bool
 }

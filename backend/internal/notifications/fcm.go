@@ -20,6 +20,16 @@ const fcmTTL = 24 * time.Hour
 
 // pushText is the generic, localization-free title/body per type (no post text, no handle: a lock screen is a public surface).
 // The app localizes from `data.type` when it is in the foreground.
+// messagePushData is the data of a direct-message push: the type and the conversation, and for TypeMessage the
+// delivered message's id when known (the device shows that message's own decrypted text, or a generic line).
+func messagePushData(p Push) map[string]string {
+	data := map[string]string{"type": string(p.Type), "conversationId": p.ConversationID}
+	if p.Type == TypeMessage && p.MessageID != "" {
+		data["messageId"] = p.MessageID
+	}
+	return data
+}
+
 func pushText(t Type) (title, body string) {
 	switch t {
 	case TypeFollow:
@@ -205,7 +215,7 @@ func buildMessage(token string, p Push) *messaging.Message {
 		// (falling back to a generic "New message" alert if the vault is unavailable or offline).
 		return &messaging.Message{
 			Token: token, //nolint:staticcheck // SA1019: see buildMessage
-			Data:  map[string]string{"type": string(p.Type), "conversationId": p.ConversationID},
+			Data:  messagePushData(p),
 			Android: &messaging.AndroidConfig{
 				Priority: "high", TTL: &ttl, CollapseKey: collapse,
 			},
@@ -227,7 +237,7 @@ func buildMessage(token string, p Push) *messaging.Message {
 	switch {
 	case p.Type.pushOnly():
 		// A direct-message push names the conversation only: no actor id, no post, no notification id.
-		data = map[string]string{"type": string(p.Type), "conversationId": p.ConversationID}
+		data = messagePushData(p)
 	case p.Type.needsBeacon():
 		// A beacon push names the beacon instead of a post (R26); the app deep-links to it.
 		data = map[string]string{"type": string(p.Type), "notificationId": notificationID, "beaconId": p.BeaconID, "actorId": actorID}

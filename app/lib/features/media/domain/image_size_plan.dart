@@ -77,6 +77,14 @@ class PurposeSpec {
       fullQuality: 80,
       thumbQuality: 70,
     ),
+    ImagePurpose.chat => const PurposeSpec._(
+      fullEdge: kChatFullEdge,
+      thumbEdge: kChatThumbEdge,
+      maxFullBytes: kMaxChatImageBytes,
+      maxThumbBytes: kMaxThumbBytes,
+      fullQuality: 82,
+      thumbQuality: 70,
+    ),
   };
 }
 
@@ -85,6 +93,7 @@ class PurposeSpec {
 CropRect cropFor(ImagePurpose purpose, int width, int height) {
   switch (purpose) {
     case ImagePurpose.post:
+    case ImagePurpose.chat:
       return (x: 0, y: 0, width: width, height: height);
     case ImagePurpose.avatar:
       final side = math.min(width, height);

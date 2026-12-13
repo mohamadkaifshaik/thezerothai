@@ -82,6 +82,7 @@ import '../features/messages/domain/e2ee/device/encryption_device.dart';
 import '../core/feature_flags/feature_flags.dart' show needsUpdateFor;
 import '../features/messages/domain/messaging_feature_flag.dart';
 import '../features/messages/groups/domain/group_chats.dart';
+import '../features/messages/domain/chat_images.dart';
 import '../features/messages/presentation/bloc/conversations_session.dart';
 import '../features/messages/presentation/widgets/foreground_message_banner.dart';
 import '../features/messages/presentation/e2ee/encryption_status.dart';
@@ -183,6 +184,7 @@ class AppWidget extends StatefulWidget {
     this.encryptionDevice,
     this.encryptedMessaging,
     this.groupChats,
+    this.chatImages,
     this.e2eeFlagApplied,
     this.flagsRefresh,
   });
@@ -208,6 +210,10 @@ class AppWidget extends StatefulWidget {
 
   /// Group chats (flag `groups`); null in tests that never open them.
   final GroupChats? groupChats;
+
+  /// Encrypted chat images (flag `chat_media`); null where the vault is not
+  /// supported.
+  final ChatImages? chatImages;
 
   final AuthBloc authBloc;
   final OnboardingBloc onboardingBloc;
@@ -1311,6 +1317,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider.value(value: widget.messagingRepository),
         if (widget.groupChats != null)
           RepositoryProvider<GroupChats>.value(value: widget.groupChats!),
+        if (widget.chatImages != null)
+          RepositoryProvider<ChatImages>.value(value: widget.chatImages!),
         RepositoryProvider.value(value: widget.moderationRepository),
         RepositoryProvider.value(value: widget.engagementRepository),
         if (widget.impressionTracker != null)

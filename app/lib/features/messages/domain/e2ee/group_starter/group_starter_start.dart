@@ -234,6 +234,7 @@ extension _Start on GroupStarter {
           localId: draft.localId,
           text: text,
           sharedPostId: draft.sharedPostId,
+          media: draft.media,
         );
       case _CreatedKind.noDevice:
         return _out(StartResult.peerHasNoDevice);

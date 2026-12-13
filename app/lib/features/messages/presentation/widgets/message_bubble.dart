@@ -212,7 +212,8 @@ class MessageBubble extends StatelessWidget {
        warning = null,
        leading = null,
        reactions = const [],
-       onToggleReaction = null;
+       onToggleReaction = null,
+       photo = null;
 
   /// A decrypted message of an encrypted thread. Its side is `entry.mine`
   /// (never the server's `from_self`), except for an `undecryptable` row, which
@@ -239,6 +240,7 @@ class MessageBubble extends StatelessWidget {
     this.onRetry,
     this.onDiscard,
     this.onToggleReaction,
+    this.photo,
     DateTime? seenAt,
   }) : _data = _BubbleData.fromEntry(entry),
        seenAt = seenAt ?? entry.seenAt,
@@ -281,6 +283,7 @@ class MessageBubble extends StatelessWidget {
     this.leading,
     this.reactions = const [],
     this.onToggleReaction,
+    this.photo,
   }) : _data = _BubbleData(
          id: id,
          own: own,
@@ -317,6 +320,10 @@ class MessageBubble extends StatelessWidget {
 
   /// Reactions drawn as pills under the bubble ([ReactionChips]).
   final List<ReactionSummary> reactions;
+
+  /// An encrypted image (`ChatImageView`) over the text; ignored on a
+  /// placeholder.
+  final Widget? photo;
 
   /// Toggles the caller's reaction to an emoji (a pill tap). Null: the pills
   /// are read-only.
@@ -403,6 +410,12 @@ class MessageBubble extends StatelessWidget {
             if (cardLabel.isNotEmpty) cardLabel,
             if (!own && spoken.isNotEmpty) spoken,
           ].join(', ')
+        : photo != null && !tombstone
+        ? [
+            own ? 'You sent a photo' : '$peerName sent a photo',
+            if (text.isNotEmpty) text,
+            if (!own && spoken.isNotEmpty) spoken,
+          ].join(', ')
         : own
         ? (tombstone ? text : 'You said $text')
         : [
@@ -443,9 +456,12 @@ class MessageBubble extends StatelessWidget {
           ? decoration.copyWith(border: Border.all(color: colors.error))
           : decoration,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: photo != null && !tombstone
+            ? const EdgeInsets.all(4)
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: _withHeader(
           context,
+          inset: photo != null && !tombstone,
           senderLabel: senderLabel,
           senderColor: senderColor,
           quote: quote,
@@ -462,6 +478,7 @@ class MessageBubble extends StatelessWidget {
                 )
               : _content(
                   context,
+                  photo: photo,
                   text: text.isEmpty
                       ? null
                       : MessageText(
@@ -725,6 +742,7 @@ class MessageBubble extends StatelessWidget {
 /// just [child] when there is neither.
 Widget _withHeader(
   BuildContext context, {
+  bool inset = false,
   required String? senderLabel,
   required Color? senderColor,
   required BubbleQuote? quote,
@@ -738,7 +756,7 @@ Widget _withHeader(
   final accent = own
       ? foreground
       : (senderColor ?? context.appColors.accentText);
-  return Column(
+  final header = Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -765,6 +783,18 @@ Widget _withHeader(
             onTap: onOpenQuote,
           ),
         ),
+    ],
+  );
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      // Over a photo the bubble's inset is 4 px: the header keeps the
+      // text's.
+      if (inset)
+        Padding(padding: const EdgeInsets.fromLTRB(10, 6, 10, 0), child: header)
+      else
+        header,
       child,
     ],
   );
@@ -854,12 +884,29 @@ class BubbleQuote {
 /// reads the same on the caller's gradient, the peer's bubble and dark mode.
 Widget _content(
   BuildContext context, {
+  Widget? photo,
   required Widget? text,
   required posts.EmbeddedPost? shared,
   required bool idCard,
   required VoidCallback? openPost,
 }) {
   final theme = Theme.of(context);
+  if (photo != null) {
+    // A photo fills the bubble edge to edge (4 px inset); a caption sits
+    // under it with the text's usual inset.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        photo,
+        if (text != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+            child: text,
+          ),
+      ],
+    );
+  }
   if (shared == null && !idCard) return text ?? const SizedBox.shrink();
   final card = DecoratedBox(
     key: kSharedPostCardKey,

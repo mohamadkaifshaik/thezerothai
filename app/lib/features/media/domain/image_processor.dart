@@ -33,7 +33,13 @@ const kPostThumbQuality = 75;
 const kAvatarFullEdge = 400;
 const kAvatarThumbEdge = 96;
 
-enum ImagePurpose { post, avatar }
+/// A chat image (messaging phase 3.7): 1600 px, at most [kMaxChatImageBytes] so the encrypted file fits the
+/// engine's 1 MiB seal limit and the chat-media signed URL.
+const kChatFullEdge = 1600;
+const kChatThumbEdge = 320;
+const kMaxChatImageBytes = 1024 * 1024;
+
+enum ImagePurpose { post, avatar, chat }
 
 /// Turns picked bytes into an upload-ready [ProcessedImage]. An interface so
 /// widget and cubit tests never decode real pixels.
@@ -214,13 +220,13 @@ ProcessedImage processImageSync(
   final full = _encodeWithin(
     source,
     fullEdge,
-    kMaxFullBytes,
+    spec.maxFullBytes,
     quality: spec.fullQuality,
   );
   final thumb = _encodeWithin(
     full.image,
     thumbEdge,
-    kMaxThumbBytes,
+    spec.maxThumbBytes,
     quality: spec.thumbQuality,
   );
 

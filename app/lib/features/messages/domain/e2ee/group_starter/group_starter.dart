@@ -738,6 +738,7 @@ class GroupStarter {
     String? conversationId,
     required String text,
     String sharedPostId = '',
+    pb.MessageMedia? media,
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
     if (peerUserId.isEmpty) throw ArgumentError('A start needs a peer.');
@@ -768,6 +769,7 @@ class GroupStarter {
         conversationId: conversationId,
         text: text,
         sharedPostId: sharedPostId,
+        media: media,
       );
     } on ArgumentError {
       rethrow;
