@@ -338,6 +338,11 @@ expect_err merge-name "not named" bash "$ci/cover.sh" merge "$cov/m.out" "$cov/m
 expect_err merge-unexpanded-glob "no profile at" bash "$ci/cover.sh" merge "$cov/m.out" "$cov/none-shard-*-of-*.out"
 expect_err merge-none "no shard profiles" bash "$ci/cover.sh" merge "$cov/m.out"
 expect_err gate-no-profile "no profile at" bash "$ci/cover.sh" gate "$cov/absent.out" 70 internal/
+printf 'mode: set\nexample.com/m/internal/posts/a.go:1.1,2.2 1 1\nexample.com/m/internal/media/sub/b.go:1.1,2.2 1 1\n' >"$cov/pkg.out"
+expect_err gate-pkg-slash "must end in /" bash "$ci/cover.sh" gate-pkg "$cov/pkg.out" 70 internal/media
+# A subpackage's blocks are not the package's: internal/media/sub/ alone leaves internal/media/ with none.
+expect_err gate-pkg-none "no blocks of internal/media/" bash "$ci/cover.sh" gate-pkg "$cov/pkg.out" 70 internal/media/
+expect_err gate-pkg-no-profile "no profile at" bash "$ci/cover.sh" gate-pkg "$cov/absent.out" 70 internal/media/
 expect usage-cover 1 bash "$ci/cover.sh" frobnicate
 # --- lcov-summary.sh ---
 printf 'SF:lib/features/media/a.dart\nDA:1,1\nDA:2,0\nend_of_record\nSF:lib/features/media/a.dart\nDA:2,3\nDA:3,0\nend_of_record\nSF:lib/other/b.dart\nDA:1,1\nend_of_record\n' >"$cov/l.info"
