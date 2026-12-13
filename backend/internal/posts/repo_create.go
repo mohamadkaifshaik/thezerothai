@@ -2,13 +2,13 @@
 //
 // One transaction, bounded by createTxTimeout (5 s):
 //
-//	reads : idempotency/{hash}
+//	reads : idempotency/{hash}, then quotas/{uid} when the daily post cap is on (QuotaLimit > 0)
 //	        a community post: + communityMembers/{uid} (fresh, after the replay check; the community doc is read before the
 //	        transaction through the 60 s cache)
 //	        media/* (only with images: one GetAll over media_ids)
 //	        a reply or quote to a hot parent (HOT_COUNTER_THRESHOLD): + posts/{parent} (GuardHot, the existence check the
 //	        shard write lost)
-//	writes: Create idempotency doc, Create posts/{id}, Update users.postsCount (+1)
+//	writes: Create idempotency doc, Create posts/{id}, Update users.postsCount (+1), Set quotas/{uid} (cap on)
 //	        (+ one media/{id}.postId update per image, <= 4)
 //	        a reply or quote: the parent's replyCount / quoteCount +1, a plain Increment when cold (its implicit Exists
 //	        fails a gone parent at commit), or one shard of posts/{parent}/viewShards plus the counter marker when hot
@@ -54,6 +54,10 @@ const (
 // commit time (the service maps it to the one NOT_FOUND "post not found" answer).
 var ErrParentGone = errors.New("posts: reply parent no longer exists")
 
+// ErrDuplicatePost is returned by Repo.Create when a root post's text key is already in the author's quota record for
+// today (the same text posted again the same IST day). Nothing was written.
+var ErrDuplicatePost = errors.New("posts: same text already posted today")
+
 // IDGenerator draws post ids (*snowflake.Node).
 type IDGenerator interface{ Generate() string }
 
@@ -62,7 +66,13 @@ type IDGenerator interface{ Generate() string }
 type CreateParams struct {
 	// TextAccessError is evaluated before the transaction, enforced only after
 	// the replay lookup. A completed publication survives later plan expiry.
-	TextAccessError    error
+	TextAccessError error
+	// QuotaLimit is the caller's daily post cap (the new-account tier already applied); 0 or less turns the cap and
+	// the repeat-text check off, and the transaction then reads and writes no quota doc.
+	QuotaLimit int64
+	// PostTextKey is the repeat-text key of a root post ("" for a reply, quote, article or short text): a key already
+	// in today's quota record is ErrDuplicatePost, and a new one is remembered there.
+	PostTextKey        string
 	ArticlePublication ArticlePublication
 	AuthorID           string
 	IdemKey            string // idempotency.Key(uid, "CreatePost", key)
@@ -233,6 +243,18 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 		return CreateResult{}, nil, p.TextAccessError
 	}
 
+	// The daily post cap, read after the replay check (a replay is never charged) and before anything is staged.
+	var qrec quota.Record
+	capOn := p.QuotaLimit > 0 && r.w.Quotas != nil
+	if capOn {
+		if qrec, err = r.w.Quotas.Get(ctx, tx, p.AuthorID); err != nil {
+			return CreateResult{}, nil, fmt.Errorf("posts: quota lookup: %w", err)
+		}
+		if qrec.HasRecentPost(p.PostTextKey) {
+			return CreateResult{}, nil, ErrDuplicatePost
+		}
+	}
+
 	var articleClaim ArticlePublicationClaim
 	if p.ArticlePublication != nil {
 		articleClaim, err = p.ArticlePublication.LoadForPublish(ctx, tx)
@@ -318,6 +340,11 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 	}
 
 	b := store.NewFirestoreTxBatch(tx)
+	if capOn { // before the community cap draw, so a refused post never draws it
+		if err := quota.ReservePost(b, r.w.Quotas.Ref(p.AuthorID), qrec, p.QuotaLimit, p.PostTextKey); err != nil {
+			return CreateResult{}, nil, err
+		}
+	}
 	if p.Community != nil && !p.Community.capDrawn {
 		if err := p.Community.Gate.AllowPost(ctx, p.AuthorID, p.Draft.CommunityID); err != nil {
 			return CreateResult{}, nil, err
