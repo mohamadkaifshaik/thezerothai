@@ -204,7 +204,7 @@ class ScheduledPostRow extends StatelessWidget {
             )
           : EdgeInsets.zero,
       padding: wide
-          ? const EdgeInsets.fromLTRB(
+          ? const EdgeInsetsDirectional.fromSTEB(
               AppScheduledLayout.wideCardPaddingH,
               AppScheduledLayout.wideCardPaddingV,
               AppSpacing.sm,

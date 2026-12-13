@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -300,6 +301,15 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		logger.SetRequestField(ctx, fieldOutcome, "reopened")
 	default:
 		logger.SetRequestField(ctx, fieldOutcome, "created")
+	}
+	if !cr.Existing {
+		// One line per report a moderator now has to look at: the moderation_report_opened log metric counts them by
+		// priority, and the prod alert fires on every urgent one (UrgentReasons). Enums only, no ids.
+		priority := "normal"
+		if rep.Reason.IsUrgent() {
+			priority = "urgent"
+		}
+		slog.InfoContext(ctx, "moderation_report_opened", "priority", priority, "reason", string(rep.Reason), "target", string(rep.TargetType))
 	}
 	// The verdict of what was stored: a duplicate stored nothing, so its own bytes' verdict would mislead.
 	if ev := rep.Evidence; ev != nil && ev.MessageEncrypted && !cr.Existing {

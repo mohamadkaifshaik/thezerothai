@@ -200,10 +200,13 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 		hashtags = []string{}
 	}
 	snapshot, snapshotVersion := authorSnapshotOf(uid, author)
-	reqHash := requestHashWithPoll(parsed.Text, in.ReplyToPostID, in.QuoteOfPostID, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI, pollDraft)
-	if in.CommunityID != "" { // appended only when set: a request without one hashes byte-for-byte as before
-		reqHash = idempotency.HashRequest(requestHashBase(parsed.Text, in.ReplyToPostID, in.QuoteOfPostID, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI) + pollHashSuffix(pollDraft) + "|community=" + in.CommunityID)
+	// Same string requestHashWithPoll digests; the community is appended only when set, so a request without one
+	// hashes byte-for-byte as before.
+	hashBase := requestHashBase(parsed.Text, in.ReplyToPostID, in.QuoteOfPostID, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI) + pollHashSuffix(pollDraft)
+	if in.CommunityID != "" {
+		hashBase += "|community=" + in.CommunityID
 	}
+	reqHash := idempotency.HashRequest(hashBase)
 	reqHash = articleRequestHash(reqHash, in.Article)
 	reqHash = beaconRequestHash(reqHash, in.BeaconID)
 	params := CreateParams{
@@ -379,7 +382,8 @@ func postTextKey(text string) string {
 	return hex.EncodeToString(sum[:8])
 }
 
-// requestHash is the canonical hash of the request body for IDEMPOTENCY_KEY_REUSED: the normalised text, the
+// requestHash is the canonical hash of the request body (CreatePost itself builds it through requestHashBase so it
+// can append the poll and community; tests use this form) for IDEMPOTENCY_KEY_REUSED: the normalised text, the
 // reply target, media ids and alt texts in request order and the quote target, in a fixed order (D18). A
 // text-only root post hashes exactly as it did before then. The disclosure labels are appended
 // (`|pp=1`, `|ai=1`) ONLY when true, so a request without them hashes byte-for-byte as before the deploy and a
