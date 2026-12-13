@@ -19,6 +19,9 @@ String listsErrorMessage(AppException error) {
       'You can follow up to $kMaxListFollows Lists. Unfollow one to follow '
           'another.',
     LimitReachedException() => "You've reached the limit for this action.",
+    QuotaExceededException(quota: kListFollowsDailyQuota) =>
+      'You can follow up to $kMaxListFollowsPerDay new Lists a day. '
+          'Try again tomorrow.',
     QuotaExceededException() =>
       "You've hit today's limit for this action. It resets tomorrow.",
     final RateLimitedException e => rateLimitedMessage(e),

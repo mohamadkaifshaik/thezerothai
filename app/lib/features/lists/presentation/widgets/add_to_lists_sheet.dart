@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../../shared/widgets/user/user_list_skeleton.dart';
+import 'list_row_skeleton.dart';
 import '../../data/lists_repository.dart';
 import '../bloc/add_to_lists_cubit.dart';
 import 'list_row.dart';
@@ -118,7 +118,7 @@ class AddToListsSheet extends StatelessWidget {
     final cubit = context.read<AddToListsCubit>();
     switch (state.status) {
       case AddToListsStatus.loading:
-        return const UserListSkeleton(
+        return const ListRowSkeleton(
           rows: 4,
           semanticsLabel: 'Loading your Lists',
         );
