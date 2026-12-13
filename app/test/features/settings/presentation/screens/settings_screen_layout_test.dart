@@ -12,7 +12,9 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.da
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
+import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_phone_style.dart';
 import 'package:material_ui/material_ui.dart';
@@ -406,7 +408,7 @@ void main() {
   /// The existing account and privacy rows covered by the parity table.
   List<String> rows(WidgetTester tester) => [
     for (final row in tester.widgetList<SettingsRow>(find.byType(SettingsRow)))
-      if (row.title != 'Dark mode' && row.title != 'Help & feedback')
+      if (row.title != 'Help & feedback')
         [row.title, if (row.subtitle != null) '(${row.subtitle})'].join(' '),
   ];
 
@@ -426,7 +428,7 @@ void main() {
         await open(tester, flags: flags, email: withEmail ? _email : null);
 
         expect(rows(tester), _regrouped(expected));
-        expect(find.widgetWithText(OutlinedButton, 'Log out'), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, 'Sign out'), findsOneWidget);
         // A group header shows only with at least one row in its card.
         final headers = [
           for (final t in groupTitles)
@@ -525,7 +527,7 @@ void main() {
       const Rect.fromLTWH(30, 144, 40, 40),
     );
 
-    final logout = find.widgetWithText(OutlinedButton, 'Log out');
+    final logout = find.widgetWithText(OutlinedButton, 'Sign out');
     await tester.scrollUntilVisible(logout, 200);
     await tester.pumpAndSettle();
     final button = tester.widget<OutlinedButton>(logout);
@@ -559,10 +561,10 @@ void main() {
       });
     }
 
-    testWidgets('Log out dispatches AuthSignOutRequested', (tester) async {
+    testWidgets('Sign out dispatches AuthSignOutRequested', (tester) async {
       await open(tester);
 
-      await tester.tap(find.text('Log out'));
+      await tester.tap(find.text('Sign out'));
       await tester.pump();
 
       verify(() => authBloc.add(const AuthSignOutRequested(uid: 'uid-1')))
@@ -624,29 +626,44 @@ void main() {
       expect(launcher.lastUrl, endsWith('/help.html'));
     });
 
-    testWidgets('Dark mode selects the dark theme, then the light one: the one '
-        'Display switch', (tester) async {
+    testWidgets('Appearance offers System, Light and Dark and applies the '
+        'pick at once', (tester) async {
       await open(tester, brightness: Brightness.light);
-      final row = find.widgetWithText(SettingsRow, 'Dark mode');
-      final control = find.descendant(
-        of: row,
-        matching: find.byType(SettingsPhoneSwitch),
+      final row = find.byType(SettingsChoiceRow<ThemeMode>);
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('Appearance')),
+        findsOneWidget,
       );
-      expect(tester.widget<SettingsPhoneSwitch>(control).value, isFalse);
-      await tester.tap(control);
-      await tester.pumpAndSettle();
+      Finder pill(String label) => find.descendant(
+        of: row,
+        matching: find.widgetWithText(AppFilterPill, label),
+      );
+      bool selected(String label) =>
+          tester.widget<AppFilterPill>(pill(label)).selected;
+      ThemeMode mode() => tester.element(row).read<ThemeModeCubit>().state;
 
-      expect(tester.element(row).read<ThemeModeCubit>().state, ThemeMode.dark);
-      expect(tester.widget<SettingsPhoneSwitch>(control).value, isTrue);
-      // The three Appearance choices are gone: Dark mode is the only theme
-      // control.
-      expect(find.text('Appearance'), findsNothing);
-      expect(find.text('System default'), findsNothing);
+      expect(selected('System'), isTrue);
 
-      await tester.tap(control);
+      await tester.ensureVisible(pill('Dark'));
       await tester.pumpAndSettle();
-      expect(tester.element(row).read<ThemeModeCubit>().state, ThemeMode.light);
-      expect(tester.widget<SettingsPhoneSwitch>(control).value, isFalse);
+      await tester.tap(pill('Dark'));
+      await tester.pumpAndSettle();
+      expect(mode(), ThemeMode.dark);
+      expect(selected('Dark'), isTrue);
+      expect(selected('System'), isFalse);
+
+      await tester.tap(pill('Light'));
+      await tester.pumpAndSettle();
+      expect(mode(), ThemeMode.light);
+      expect(selected('Light'), isTrue);
+
+      await tester.tap(pill('System'));
+      await tester.pumpAndSettle();
+      expect(mode(), ThemeMode.system);
+      expect(selected('System'), isTrue);
+      // No dark mode switch is left beside the choice.
+      expect(find.text('Dark mode'), findsNothing);
     });
 
     testWidgets('the Email row is not tappable and not a button', (
@@ -679,7 +696,7 @@ void main() {
         tester.widget<Text>(find.text(label)).style?.color;
     expect(colorOf('Delete account'), error);
     final logout = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Log out'),
+      find.widgetWithText(OutlinedButton, 'Sign out'),
     );
     expect(logout.style?.foregroundColor?.resolve({}), error);
     final icon = tester.widget<DzIcon>(

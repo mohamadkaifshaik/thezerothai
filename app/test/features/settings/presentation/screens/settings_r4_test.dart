@@ -648,7 +648,7 @@ void main() {
 
   group('F7 text size', () {
     for (final width in _allWidths) {
-      testWidgets('next to Dark mode at ${width.toInt()}, applies at once', (
+      testWidgets('next to Appearance at ${width.toInt()}, applies at once', (
         tester,
       ) async {
         final store = _MemoryTextSize();
@@ -663,7 +663,7 @@ void main() {
           textSize: cubit,
         );
         final titles = _titles(tester);
-        expect(titles.indexOf('Text size'), titles.indexOf('Dark mode') + 1);
+        expect(titles.indexOf('Text size'), titles.indexOf('Appearance') + 1);
         await _tap(tester, find.widgetWithText(AppFilterPill, '130%'));
         expect(cubit.state, AppTextSize.larger);
         expect(store.value, 'larger');
@@ -682,7 +682,7 @@ void main() {
       await rig.pump(tester, width: 1024, textSize: cubit);
       expect(
         tester.widget<SettingsRow>(inCategoriesPane(_row('Display'))).subtitle,
-        'Dark mode, text size',
+        'Appearance, text size',
       );
     });
   });

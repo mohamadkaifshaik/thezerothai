@@ -121,7 +121,7 @@ class _SettingsRows {
     required this.signInMethods,
     required this.signInMethodsReviewBanner,
     required this.scheduled,
-    required this.darkMode,
+    required this.appearance,
     required this.textSize,
     required this.dataUsage,
     required this.undoSend,
@@ -140,7 +140,7 @@ class _SettingsRows {
     required this.deleteAccount,
     required this.signOut,
     required this.plansOn,
-    this.help,
+    required this.help,
   });
 
   final Widget? messages;
@@ -150,7 +150,8 @@ class _SettingsRows {
   final Widget? signInMethods;
   final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
-  final Widget darkMode;
+  /// The theme: System, Light or Dark (System follows the device).
+  final Widget appearance;
   final Widget? textSize;
   final Widget? dataUsage;
   final Widget? undoSend;
@@ -170,7 +171,10 @@ class _SettingsRows {
   final Widget privacyPolicy;
   final Widget? deleteAccount;
   final SettingsRow signOut;
-  final Widget? help;
+
+  /// Help & feedback: on every layout (phones under About & support, the
+  /// About category, and the flat list's Data group).
+  final Widget help;
 
   /// `beacons` is on: the Notifications summary names Plans.
   final bool plansOn;
@@ -199,8 +203,8 @@ class _SettingsRows {
     // Only decides whether the category shows: its page is the push
     // switches themselves (`NotificationSettingsBody`).
     SettingsCategory.notifications => [?notifications],
-    SettingsCategory.display => [darkMode, ?textSize, ?dataUsage, ?undoSend],
-    SettingsCategory.about => [communityRules, privacyPolicy],
+    SettingsCategory.display => [appearance, ?textSize, ?dataUsage, ?undoSend],
+    SettingsCategory.about => [help, communityRules, privacyPolicy],
   };
 
   /// [category]'s page as labelled boxes (the tablet / desktop mocks' "Your
@@ -236,9 +240,9 @@ class _SettingsRows {
           ],
         ),
         ('Posting & content', [?scheduled, ?undoSend]),
-        ('Preferences', [?notifications, darkMode, ?textSize, ?dataUsage]),
+        ('Preferences', [?notifications, appearance, ?textSize, ?dataUsage]),
         ('Data', [?export, ?unsent, ?deleteAccount]),
-        ('About & support', [?help, communityRules, privacyPolicy]),
+        ('About & support', [help, communityRules, privacyPolicy]),
       ];
     }
     return [
@@ -259,7 +263,7 @@ class _SettingsRows {
       (
         'App',
         [
-          darkMode,
+          appearance,
           ?textSize,
           ?dataUsage,
           ?undoSend,
@@ -269,7 +273,14 @@ class _SettingsRows {
       ),
       (
         'Data',
-        [?export, ?unsent, privacyPolicy, communityRules, ?deleteAccount],
+        [
+          ?export,
+          ?unsent,
+          help,
+          privacyPolicy,
+          communityRules,
+          ?deleteAccount,
+        ],
       ),
       ('Session', [signOut]),
     ];
@@ -302,12 +313,12 @@ class _SettingsRows {
         'followers',
       ],
       SettingsCategory.display => [
-        'dark mode',
+        'appearance',
         if (textSize != null) 'text size',
         if (dataUsage != null) 'data usage',
         if (undoSend != null) 'undo send',
       ],
-      SettingsCategory.about => ['Privacy Policy', 'Community rules'],
+      SettingsCategory.about => ['Help', 'Privacy Policy', 'Community rules'],
     };
     final shown = parts.take(3).join(', ');
     if (shown.isEmpty) return shown;
@@ -332,10 +343,6 @@ _SettingsRows _rowsFor(
     (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
   );
   final themeMode = context.select((ThemeModeCubit cubit) => cubit.state);
-  final darkMode =
-      themeMode == ThemeMode.dark ||
-      (themeMode == ThemeMode.system &&
-          Theme.of(context).brightness == Brightness.dark);
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
@@ -441,7 +448,8 @@ _SettingsRows _rowsFor(
         ? SettingsRow(
             icon: Icons.email_outlined,
             title: 'Email',
-            subtitle: phone ? _maskedEmail(user!.email!) : user!.email!,
+            // Masked on every layout: Settings is often on a shared screen.
+            subtitle: _maskedEmail(user!.email!),
           )
         : null,
     editProfile: profileEnabled
@@ -480,22 +488,31 @@ _SettingsRows _rowsFor(
     // A full-screen page over the shell, also in master-detail and in the
     // tablet list (never a detail page; the selection stays).
     scheduled: scheduledEnabled ? const ScheduledPostsRow() : null,
-    darkMode: SettingsRow(
+    // Applies at once; System follows the device's light or dark setting.
+    appearance: SettingsChoiceRow<ThemeMode>(
       icon: Icons.dark_mode_outlined,
-      title: 'Dark mode',
-      subtitle: 'Use the dark navy theme everywhere.',
-      toggled: darkMode,
-      onTap: () => context.read<ThemeModeCubit>().select(
-        darkMode ? ThemeMode.light : ThemeMode.dark,
-      ),
+      title: kAppearanceTitle,
+      selected: themeMode,
+      choices: const [
+        SettingsChoice(ThemeMode.system, 'System'),
+        SettingsChoice(ThemeMode.light, 'Light'),
+        SettingsChoice(ThemeMode.dark, 'Dark'),
+      ],
+      onSelected: (mode) => context.read<ThemeModeCubit>().select(mode),
     ),
+    // Phones keep the mock's plain row; elsewhere it is an external link
+    // like its About neighbours.
     help: phone
         ? SettingsRow(
             icon: Icons.help_outline,
             title: 'Help & feedback',
             onTap: () => unawaited(launchHelpPage(context)),
           )
-        : null,
+        : external(
+            Icons.help_outline,
+            'Help & feedback',
+            () => unawaited(launchHelpPage(context)),
+          ),
     // F7: device level, no flag. Absent without the cubit (a test harness).
     textSize: textSize == null
         ? null
@@ -620,6 +637,9 @@ _SettingsRows _rowsFor(
     plansOn: plansOn,
   );
 }
+
+/// The theme row's title.
+const kAppearanceTitle = 'Appearance';
 
 String _maskedEmail(String email) {
   final separator = email.lastIndexOf('@');

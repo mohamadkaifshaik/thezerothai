@@ -10,7 +10,9 @@ import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart'
 import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:dzeroth/features/settings/presentation/protect_posts_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
+import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/unsent_posts_row.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_chip.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_back_header.dart';
@@ -26,17 +28,19 @@ import '../../../../support/rigs/theme_harness.dart';
 
 /// Every row of the flat list with all the rig's flags on, as origin/main
 /// showed them (phones, either flag off), with the Settings cleanup's two
-/// changes (Dark mode for Appearance, one Blocked & Muted Accounts row):
+/// change (one Blocked & Muted Accounts row), with Appearance as it is now:
 /// kept to prove the regrouped list below shows exactly the same rows.
 const _legacyFlatRows = [
   'Email',
   'Edit profile',
   'Change handle',
   'Scheduled posts',
-  'Dark mode',
+  'Appearance',
   kProtectPostsTitle,
   'Blocked & Muted Accounts',
   'Download my data',
+  // Help & feedback: on every layout since the layout parity change.
+  'Help & feedback',
   'Community rules',
   'Privacy Policy',
   'Delete account',
@@ -51,9 +55,10 @@ const _flatRows = [
   'Email',
   'Blocked & Muted Accounts',
   kProtectPostsTitle,
-  'Dark mode',
+  'Appearance',
   'Scheduled posts',
   'Download my data',
+  'Help & feedback',
   'Privacy Policy',
   'Community rules',
   'Delete account',
@@ -61,7 +66,7 @@ const _flatRows = [
 ];
 
 /// The phone list's order: Your account, Privacy & safety, Posting & content,
-/// Preferences, Data, About & support (Log out sits in the footer).
+/// Preferences, Data, About & support (Sign out sits in the footer).
 const _phoneRows = [
   'Edit profile',
   'Change handle',
@@ -69,7 +74,7 @@ const _phoneRows = [
   kProtectPostsTitle,
   'Blocked & Muted Accounts',
   'Scheduled posts',
-  'Dark mode',
+  'Appearance',
   'Download my data',
   'Delete account',
   'Help & feedback',
@@ -116,8 +121,12 @@ const _categoryRows = <SettingsCategory, List<String>>{
     'Delete account',
   ],
   SettingsCategory.privacy: [kProtectPostsTitle, 'Blocked & Muted Accounts'],
-  SettingsCategory.display: ['Dark mode'],
-  SettingsCategory.about: ['Community rules', 'Privacy Policy'],
+  SettingsCategory.display: ['Appearance'],
+  SettingsCategory.about: [
+    'Help & feedback',
+    'Community rules',
+    'Privacy Policy',
+  ],
 };
 
 /// The categories the rig's flags show: Notifications needs
@@ -251,7 +260,7 @@ void main() {
             if (width < AppBreakpoints.mobile) {
               expect(shown, _phoneRows);
               expect(
-                find.widgetWithText(OutlinedButton, 'Log out'),
+                find.widgetWithText(OutlinedButton, 'Sign out'),
                 findsOneWidget,
               );
             } else {
@@ -471,7 +480,7 @@ void main() {
 
       await _tapText(tester, inCategoriesPane(find.text('Display')));
       expect(rig.uri.toString(), '/settings?c=display');
-      expect(_titles(tester, _page()), ['Dark mode']);
+      expect(_titles(tester, _page()), ['Appearance']);
     });
 
     testWidgets('Scheduled posts stays root; the selection does not change', (
@@ -610,11 +619,10 @@ void main() {
   });
 
   group('special rows', () {
-    // The Settings cleanup: one Dark mode switch in place of the three
-    // Appearance choices, applied at once at every width (no dialog, no
-    // sheet).
+    // Appearance: System, Light and Dark as pills, applied at once at every
+    // width (no dialog, no sheet). System is the default.
     for (final width in [599.0, 600.0, 839.0, 840.0, 1199.0]) {
-      testWidgets('Dark mode is an inline switch at ${width.toInt()}', (
+      testWidgets('Appearance is an inline choice at ${width.toInt()}', (
         tester,
       ) async {
         final rig = SettingsTabletRig();
@@ -624,19 +632,36 @@ void main() {
           height: 1600,
           location: '/settings?c=display',
         );
-        final row = width < 600
-            ? find.widgetWithText(SettingsRow, 'Dark mode')
-            : inSettingsPage(find.widgetWithText(SettingsRow, 'Dark mode'));
-        expect(tester.widget<SettingsRow>(row).toggled, isFalse);
+        Finder scoped(Finder finder) =>
+            width < 600 ? finder : inSettingsPage(finder);
+        final row = scoped(find.byType(SettingsChoiceRow<ThemeMode>));
+        expect(row, findsOneWidget);
+        Finder pill(String label) => find.descendant(
+          of: row,
+          matching: find.widgetWithText(AppFilterPill, label),
+        );
+        bool selected(String label) =>
+            tester.widget<AppFilterPill>(pill(label)).selected;
+        ThemeMode mode() => tester.element(row).read<ThemeModeCubit>().state;
 
-        await _tapText(tester, row);
+        expect(selected('System'), isTrue);
+        expect(selected('Light'), isFalse);
+        expect(selected('Dark'), isFalse);
+
+        await _tapText(tester, pill('Dark'));
         expect(find.byType(Dialog), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
-        expect(tester.widget<SettingsRow>(row).toggled, isTrue);
-        expect(
-          tester.element(row).read<ThemeModeCubit>().state,
-          ThemeMode.dark,
-        );
+        expect(mode(), ThemeMode.dark);
+        expect(selected('Dark'), isTrue);
+        expect(selected('System'), isFalse);
+
+        await _tapText(tester, pill('Light'));
+        expect(mode(), ThemeMode.light);
+        expect(selected('Light'), isTrue);
+
+        await _tapText(tester, pill('System'));
+        expect(mode(), ThemeMode.system);
+        expect(selected('System'), isTrue);
       });
     }
 
@@ -644,11 +669,12 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, location: '/settings?c=about');
 
+      await _tapText(tester, inSettingsPage(find.text('Help & feedback')));
       await _tapText(tester, inSettingsPage(find.text('Community rules')));
       await _tapText(tester, inSettingsPage(find.text('Privacy Policy')));
-      expect(rig.launcher.launched, hasLength(2));
+      expect(rig.launcher.launched, hasLength(3));
       expect(rig.uri.toString(), '/settings?c=about');
-      expect(inSettingsPage(find.byIcon(Icons.open_in_new)), findsNWidgets(2));
+      expect(inSettingsPage(find.byIcon(Icons.open_in_new)), findsNWidgets(3));
     });
 
     for (final width in [700.0, 1024.0]) {
