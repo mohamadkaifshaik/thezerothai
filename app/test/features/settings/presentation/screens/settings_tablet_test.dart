@@ -37,6 +37,8 @@ const _legacyFlatRows = [
   kProtectPostsTitle,
   'Blocked & Muted Accounts',
   'Download my data',
+  // Help & feedback: on every layout since the layout parity change.
+  'Help & feedback',
   'Community rules',
   'Privacy Policy',
   'Delete account',
@@ -54,6 +56,7 @@ const _flatRows = [
   'Dark mode',
   'Scheduled posts',
   'Download my data',
+  'Help & feedback',
   'Privacy Policy',
   'Community rules',
   'Delete account',
@@ -61,7 +64,7 @@ const _flatRows = [
 ];
 
 /// The phone list's order: Your account, Privacy & safety, Posting & content,
-/// Preferences, Data, About & support (Log out sits in the footer).
+/// Preferences, Data, About & support (Sign out sits in the footer).
 const _phoneRows = [
   'Edit profile',
   'Change handle',
@@ -117,7 +120,11 @@ const _categoryRows = <SettingsCategory, List<String>>{
   ],
   SettingsCategory.privacy: [kProtectPostsTitle, 'Blocked & Muted Accounts'],
   SettingsCategory.display: ['Dark mode'],
-  SettingsCategory.about: ['Community rules', 'Privacy Policy'],
+  SettingsCategory.about: [
+    'Help & feedback',
+    'Community rules',
+    'Privacy Policy',
+  ],
 };
 
 /// The categories the rig's flags show: Notifications needs
@@ -251,7 +258,7 @@ void main() {
             if (width < AppBreakpoints.mobile) {
               expect(shown, _phoneRows);
               expect(
-                find.widgetWithText(OutlinedButton, 'Log out'),
+                find.widgetWithText(OutlinedButton, 'Sign out'),
                 findsOneWidget,
               );
             } else {
@@ -644,11 +651,12 @@ void main() {
       final rig = SettingsTabletRig();
       await rig.pump(tester, location: '/settings?c=about');
 
+      await _tapText(tester, inSettingsPage(find.text('Help & feedback')));
       await _tapText(tester, inSettingsPage(find.text('Community rules')));
       await _tapText(tester, inSettingsPage(find.text('Privacy Policy')));
-      expect(rig.launcher.launched, hasLength(2));
+      expect(rig.launcher.launched, hasLength(3));
       expect(rig.uri.toString(), '/settings?c=about');
-      expect(inSettingsPage(find.byIcon(Icons.open_in_new)), findsNWidgets(2));
+      expect(inSettingsPage(find.byIcon(Icons.open_in_new)), findsNWidgets(3));
     });
 
     for (final width in [700.0, 1024.0]) {

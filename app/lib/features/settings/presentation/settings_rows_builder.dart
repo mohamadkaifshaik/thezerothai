@@ -140,7 +140,7 @@ class _SettingsRows {
     required this.deleteAccount,
     required this.signOut,
     required this.plansOn,
-    this.help,
+    required this.help,
   });
 
   final Widget? messages;
@@ -170,7 +170,10 @@ class _SettingsRows {
   final Widget privacyPolicy;
   final Widget? deleteAccount;
   final SettingsRow signOut;
-  final Widget? help;
+
+  /// Help & feedback: on every layout (phones under About & support, the
+  /// About category, and the flat list's Data group).
+  final Widget help;
 
   /// `beacons` is on: the Notifications summary names Plans.
   final bool plansOn;
@@ -200,7 +203,7 @@ class _SettingsRows {
     // switches themselves (`NotificationSettingsBody`).
     SettingsCategory.notifications => [?notifications],
     SettingsCategory.display => [darkMode, ?textSize, ?dataUsage, ?undoSend],
-    SettingsCategory.about => [communityRules, privacyPolicy],
+    SettingsCategory.about => [help, communityRules, privacyPolicy],
   };
 
   /// [category]'s page as labelled boxes (the tablet / desktop mocks' "Your
@@ -238,7 +241,7 @@ class _SettingsRows {
         ('Posting & content', [?scheduled, ?undoSend]),
         ('Preferences', [?notifications, darkMode, ?textSize, ?dataUsage]),
         ('Data', [?export, ?unsent, ?deleteAccount]),
-        ('About & support', [?help, communityRules, privacyPolicy]),
+        ('About & support', [help, communityRules, privacyPolicy]),
       ];
     }
     return [
@@ -269,7 +272,14 @@ class _SettingsRows {
       ),
       (
         'Data',
-        [?export, ?unsent, privacyPolicy, communityRules, ?deleteAccount],
+        [
+          ?export,
+          ?unsent,
+          help,
+          privacyPolicy,
+          communityRules,
+          ?deleteAccount,
+        ],
       ),
       ('Session', [signOut]),
     ];
@@ -307,7 +317,7 @@ class _SettingsRows {
         if (dataUsage != null) 'data usage',
         if (undoSend != null) 'undo send',
       ],
-      SettingsCategory.about => ['Privacy Policy', 'Community rules'],
+      SettingsCategory.about => ['Help', 'Privacy Policy', 'Community rules'],
     };
     final shown = parts.take(3).join(', ');
     if (shown.isEmpty) return shown;
@@ -441,7 +451,8 @@ _SettingsRows _rowsFor(
         ? SettingsRow(
             icon: Icons.email_outlined,
             title: 'Email',
-            subtitle: phone ? _maskedEmail(user!.email!) : user!.email!,
+            // Masked on every layout: Settings is often on a shared screen.
+            subtitle: _maskedEmail(user!.email!),
           )
         : null,
     editProfile: profileEnabled
@@ -489,13 +500,19 @@ _SettingsRows _rowsFor(
         darkMode ? ThemeMode.light : ThemeMode.dark,
       ),
     ),
+    // Phones keep the mock's plain row; elsewhere it is an external link
+    // like its About neighbours.
     help: phone
         ? SettingsRow(
             icon: Icons.help_outline,
             title: 'Help & feedback',
             onTap: () => unawaited(launchHelpPage(context)),
           )
-        : null,
+        : external(
+            Icons.help_outline,
+            'Help & feedback',
+            () => unawaited(launchHelpPage(context)),
+          ),
     // F7: device level, no flag. Absent without the cubit (a test harness).
     textSize: textSize == null
         ? null

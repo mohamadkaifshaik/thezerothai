@@ -289,6 +289,7 @@ void main() {
 
       expect(selectedInCategoriesPane(tester), 'About');
       expect(settingsRowTitles(tester, find.byType(SettingsDesktopDetail)), [
+        'Help & feedback',
         'Community rules',
         'Privacy Policy',
       ]);

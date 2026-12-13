@@ -426,7 +426,7 @@ void main() {
         await open(tester, flags: flags, email: withEmail ? _email : null);
 
         expect(rows(tester), _regrouped(expected));
-        expect(find.widgetWithText(OutlinedButton, 'Log out'), findsOneWidget);
+        expect(find.widgetWithText(OutlinedButton, 'Sign out'), findsOneWidget);
         // A group header shows only with at least one row in its card.
         final headers = [
           for (final t in groupTitles)
@@ -525,7 +525,7 @@ void main() {
       const Rect.fromLTWH(30, 144, 40, 40),
     );
 
-    final logout = find.widgetWithText(OutlinedButton, 'Log out');
+    final logout = find.widgetWithText(OutlinedButton, 'Sign out');
     await tester.scrollUntilVisible(logout, 200);
     await tester.pumpAndSettle();
     final button = tester.widget<OutlinedButton>(logout);
@@ -559,10 +559,10 @@ void main() {
       });
     }
 
-    testWidgets('Log out dispatches AuthSignOutRequested', (tester) async {
+    testWidgets('Sign out dispatches AuthSignOutRequested', (tester) async {
       await open(tester);
 
-      await tester.tap(find.text('Log out'));
+      await tester.tap(find.text('Sign out'));
       await tester.pump();
 
       verify(() => authBloc.add(const AuthSignOutRequested(uid: 'uid-1')))
@@ -679,7 +679,7 @@ void main() {
         tester.widget<Text>(find.text(label)).style?.color;
     expect(colorOf('Delete account'), error);
     final logout = tester.widget<OutlinedButton>(
-      find.widgetWithText(OutlinedButton, 'Log out'),
+      find.widgetWithText(OutlinedButton, 'Sign out'),
     );
     expect(logout.style?.foregroundColor?.resolve({}), error);
     final icon = tester.widget<DzIcon>(

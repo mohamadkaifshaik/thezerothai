@@ -281,7 +281,7 @@ class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
               ),
               textStyle: SettingsPhoneStyle.title(context),
             ),
-            child: const Text('Log out'),
+            child: const Text('Sign out'),
           ),
           const SizedBox(height: 12),
           FutureBuilder<PackageInfo>(
