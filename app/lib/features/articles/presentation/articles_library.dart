@@ -43,7 +43,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
               ),
             ),
             const SizedBox(height: AppSpacing.lg),
-            AppPillButton(label: 'Write', onPressed: _busy ? null : _create),
+            AppPillButton(label: 'Write', onPressed: _creating ? null : _create),
           ],
         ),
       ),
@@ -67,7 +67,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
                 ),
                 IconButton(
                   tooltip: 'Create article',
-                  onPressed: _busy ? null : _create,
+                  onPressed: _creating ? null : _create,
                   icon: const Icon(Icons.edit_note),
                 ),
               ],
@@ -136,7 +136,7 @@ extension _ArticlesLibrary on _ArticlesScreenState {
         subtitle: published ? null : 'Continue a draft or create a new Article',
         action: published
             ? null
-            : AppPillButton(label: 'Write', onPressed: _busy ? null : _create),
+            : AppPillButton(label: 'Write', onPressed: _creating ? null : _create),
       );
     }
     return RefreshIndicator(

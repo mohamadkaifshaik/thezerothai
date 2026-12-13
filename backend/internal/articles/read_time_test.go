@@ -41,6 +41,8 @@ func TestInspectContentCountsWords(t *testing.T) {
 		{"blocks split words, divider adds none", `[{"kind":"heading1","runs":[{"text":"Title","marks":[]}]},{"kind":"divider","runs":[]},{"kind":"paragraph","runs":[{"text":"two  words","marks":[]}]}]`, 3, 1},
 		{"image only reads as one minute", `[{"kind":"image","runs":[],"mediaId":"abcdefghijklmnop0001","altText":"alt words are not counted","caption":"nor captions"}]`, 0, 1},
 		{"long body rounds up", `[{"kind":"paragraph","runs":[{"text":"` + long + `","marks":[]}]}]`, 1151, 6},
+		{"CJK counts a word per two characters", `[{"kind":"paragraph","runs":[{"text":"` + strings.Repeat("東京", 300) + `","marks":[]}]}]`, 300, 2},
+		{"Thai too, and mixed fields add their Latin word", `[{"kind":"paragraph","runs":[{"text":"สวัสดี Tokyo東京","marks":[]}]}]`, 3 + 2, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			info, err := inspectContent("Title", tc.body, true)

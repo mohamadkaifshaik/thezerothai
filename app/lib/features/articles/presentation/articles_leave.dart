@@ -75,7 +75,7 @@ extension _ArticlesLeave on _ArticlesScreenState {
       _generation++;
       if (stale) _conflict = record;
     });
-    _contentSnapshot = _contentKey;
+    _contentSnapshot = _contentStamp;
     if (!stale) {
       _debounce?.cancel();
       _debounce = Timer(
