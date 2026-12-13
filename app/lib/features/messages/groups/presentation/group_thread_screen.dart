@@ -14,8 +14,8 @@ import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../posts/domain/post_text_rules.dart';
 import '../../domain/message_controls.dart' show kMessageTimerCopied;
+import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
@@ -41,7 +41,8 @@ const double kGroupFeedJumpThreshold = 320;
 
 /// `/messages/groups/<id>`: one group's thread with the shared
 /// [MessageInputBar] (the same field, keys and Enter rules as a one-to-one
-/// chat; text read by [analyzePostDraft], as the server does).
+/// chat; text read by [analyzeMessageDraft]: the server's grammar in a
+/// plaintext group, up to 4,000 characters in an encrypted one).
 ///
 /// The feed draws through [MessageBubble.group]: runs of one sender share
 /// corners, the first bubble carries the sender's name in their colour
@@ -220,7 +221,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   }
 
   Future<void> _submit(GroupThreadCubit cubit) async {
-    final draft = analyzePostDraft(_controller.text);
+    final draft = analyzeMessageDraft(
+      _controller.text,
+      encrypted: cubit.state.thread?.encrypted ?? false,
+    );
     if (!draft.canPost) return;
     final text = draft.text;
     final editing = _editing;
@@ -435,7 +439,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
               final blocked =
                   thread.encrypted &&
                   (!thread.joined || !(thread.trust?.trusted ?? true));
-              final draft = analyzePostDraft(_controller.text);
+              final draft = analyzeMessageDraft(
+                _controller.text,
+                encrypted: thread.encrypted,
+              );
               final rows = buildGroupFeed(
                 thread.items,
                 unreadFromId: _unreadFrom,

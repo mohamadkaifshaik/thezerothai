@@ -117,13 +117,21 @@ bool _isTrimmable(int r) => _isGoSpace(r) || _isTrimInvisible(r);
 
 /// Applies D9 steps 2-8 to [raw]. Pure; cheap enough for every keystroke
 /// (the composer caps its input length).
+///
+/// [maxCodePoints] is 280, or one of the longer caps: 3000 and 15000 (paid
+/// posts) and 4000 (an end-to-end encrypted message, whose text the server
+/// never reads). [maxLines] is 10, or 100 for an encrypted message.
 PostDraft analyzePostDraft(
   String raw, {
   int maxCodePoints = kMaxPostCodePoints,
+  int maxLines = kMaxPostLines,
 }) {
-  if (maxCodePoints != 3000 && maxCodePoints != 15000) {
+  if (maxCodePoints != 3000 &&
+      maxCodePoints != 4000 &&
+      maxCodePoints != 15000) {
     maxCodePoints = kMaxPostCodePoints;
   }
+  if (maxLines != 100) maxLines = kMaxPostLines;
   // Step 2 (+G2): line endings, U+2028/U+2029 -> \n, TAB -> one space.
   final folded = raw
       .replaceAll('\r\n', '\n')
@@ -155,7 +163,7 @@ PostDraft analyzePostDraft(
     problem = PostDraftProblem.forbiddenCharacter;
   } else if (codePoints > maxCodePoints) {
     problem = PostDraftProblem.tooLong;
-  } else if (lines > kMaxPostLines) {
+  } else if (lines > maxLines) {
     problem = PostDraftProblem.tooManyLines;
   }
   return PostDraft(

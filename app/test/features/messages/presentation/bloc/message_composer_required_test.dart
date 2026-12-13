@@ -123,4 +123,65 @@ void main() {
       });
     });
   }
+
+  // Audit PR 3.5: an encrypted chat's long draft can be sent through the
+  // port; if the port answers notEncrypted it never goes out in plaintext.
+  group('longer encrypted messages', () {
+    test('an encrypted chat takes a 1,000-character draft', () {
+      final repo = FakeSendRepository();
+      final port = FakeEncryptedMessaging();
+      addTearDown(port.dispose);
+      final cubit = MessageComposerCubit(
+        repository: repo,
+        conversationId: _conv,
+        outbox: repo.outbox,
+        encrypted: port,
+        encryptionRequired: () => false,
+        encryptedChat: () => true,
+      );
+      addTearDown(cubit.close);
+      cubit.textChanged('a' * 1000);
+      expect(cubit.state.canSend, isTrue);
+    });
+
+    test('a plaintext chat still stops at 280', () {
+      final repo = FakeSendRepository();
+      final cubit = MessageComposerCubit(
+        repository: repo,
+        conversationId: _conv,
+        outbox: repo.outbox,
+        encryptionRequired: () => false,
+        // No port: the flag alone never lifts the limit.
+        encryptedChat: () => true,
+      );
+      addTearDown(cubit.close);
+      cubit.textChanged('a' * 281);
+      expect(cubit.state.canSend, isFalse);
+    });
+
+    test(
+      'notEncrypted: a long draft comes back, nothing in plaintext',
+      () async {
+        final repo = FakeSendRepository();
+        final port = FakeEncryptedMessaging()
+          ..nextSendOutcome = const SendOutcome(SendOutcomeKind.notEncrypted);
+        addTearDown(port.dispose);
+        final cubit = MessageComposerCubit(
+          repository: repo,
+          conversationId: _conv,
+          outbox: repo.outbox,
+          encrypted: port,
+          encryptionRequired: () => false,
+          encryptedChat: () => true,
+        );
+        addTearDown(cubit.close);
+        cubit.textChanged('a' * 1000);
+        await cubit.send();
+        expect(repo.sendKeys, isEmpty);
+        expect(cubit.state.outgoing, isEmpty);
+        expect(cubit.state.draft.text, 'a' * 1000);
+        expect(cubit.state.error, isA<ValidationException>());
+      },
+    );
+  });
 }
