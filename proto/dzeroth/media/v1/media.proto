@@ -27,6 +27,9 @@ service MediaService {
   // "items"); full <= 2 MiB (the same signed range); declared width and height <= 1,280; thumb_content_type must be
   // "image/jpeg" or "image/webp" (else VALIDATION field "thumb_content_type").
   // A post video is uploaded alone: H.264 MP4, optional AAC, up to 5 minutes and 1920 pixels per side.
+  // A video may instead be uploaded in 8 MiB parts (UploadItem.full_part_md5s): one signed create-only PUT per part
+  // (x-goog-content-length-range <= 8 MiB, Content-MD5 of that part), so a dropped connection costs one part, not the
+  // file. Replaying the same idempotency_key re-signs every URL; a part already stored answers 412.
   rpc CreateUpload(CreateUploadRequest) returns (CreateUploadResponse);
 
   // Verify and moderate uploaded objects, then publish. Per item: GCS object attrs + 512-byte ranged read
@@ -55,6 +58,10 @@ service MediaService {
   // media item is REJECTED with reason "attempts" after 3 attempts that produced a valid assessment, or 8 claims in total;
   // its objects are deleted. A busy GIF slot consumes no attempt.
   // For videos the server screens a sheet of 4-15 sampled frames and the still thumbnail before publication.
+  // A video uploaded in parts is first assembled: every part's attrs (1 Class B each) must show its exact size and
+  // declared MD5, then one compose (1 Class A) pinned to those generations builds the full object, whose CRC32C must
+  // equal full_crc32c; the parts are then deleted. A part not stored yet answers MEDIA_NOT_READY ("the upload is not
+  // complete yet"); a part of the wrong size or MD5, or a CRC32C mismatch, is REJECTED ("invalid").
   rpc FinalizeUpload(FinalizeUploadRequest) returns (FinalizeUploadResponse);
 
   // Transcribe an explicitly selected clip segment. Only its audio is sent.
@@ -126,6 +133,13 @@ message UploadItem {
   string thumb_content_type = 8;
   // Only for video/mp4. Uses the same flags as MediaRef.video_labels.
   uint32 video_labels = 9;
+  // Only for video/mp4, optional: the base64 MD5 of each consecutive 8 MiB (8,388,608-byte) part of the full file, the
+  // last part holding the rest, so exactly ceil(full_size_bytes / 8 MiB) entries (at most 12). When set, full_md5 must be
+  // empty (GCS keeps no MD5 for a composed object), full_crc32c is required, and the response carries
+  // UploadTarget.full_parts instead of UploadTarget.full. Empty = one PUT of the whole file, as before.
+  repeated string full_part_md5s = 10;
+  // Base64 of the big-endian CRC32C (Castagnoli) of the whole full file. Required with full_part_md5s, otherwise empty.
+  string full_crc32c = 11;
 }
 
 message SignedUpload {
@@ -141,6 +155,9 @@ message UploadTarget {
   string media_id = 1;
   SignedUpload full = 2;
   SignedUpload thumb = 3;
+  // Set instead of full when the item declared full_part_md5s: one URL per part, in part order. PUT part i as bytes
+  // [i * 8 MiB, min((i + 1) * 8 MiB, full_size_bytes)). A 412 answer means that part is already stored.
+  repeated SignedUpload full_parts = 4;
 }
 
 message CreateUploadRequest {

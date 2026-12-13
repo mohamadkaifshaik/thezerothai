@@ -322,7 +322,14 @@ type UploadItem struct {
 	// thumbnail's signed URL like content_type is for the full image.
 	ThumbContentType string `protobuf:"bytes,8,opt,name=thumb_content_type,json=thumbContentType,proto3" json:"thumb_content_type,omitempty"`
 	// Only for video/mp4. Uses the same flags as MediaRef.video_labels.
-	VideoLabels   uint32 `protobuf:"varint,9,opt,name=video_labels,json=videoLabels,proto3" json:"video_labels,omitempty"`
+	VideoLabels uint32 `protobuf:"varint,9,opt,name=video_labels,json=videoLabels,proto3" json:"video_labels,omitempty"`
+	// Only for video/mp4, optional: the base64 MD5 of each consecutive 8 MiB (8,388,608-byte) part of the full file, the
+	// last part holding the rest, so exactly ceil(full_size_bytes / 8 MiB) entries (at most 12). When set, full_md5 must be
+	// empty (GCS keeps no MD5 for a composed object), full_crc32c is required, and the response carries
+	// UploadTarget.full_parts instead of UploadTarget.full. Empty = one PUT of the whole file, as before.
+	FullPartMd5S []string `protobuf:"bytes,10,rep,name=full_part_md5s,json=fullPartMd5s,proto3" json:"full_part_md5s,omitempty"`
+	// Base64 of the big-endian CRC32C (Castagnoli) of the whole full file. Required with full_part_md5s, otherwise empty.
+	FullCrc32C    string `protobuf:"bytes,11,opt,name=full_crc32c,json=fullCrc32c,proto3" json:"full_crc32c,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -420,6 +427,20 @@ func (x *UploadItem) GetVideoLabels() uint32 {
 	return 0
 }
 
+func (x *UploadItem) GetFullPartMd5S() []string {
+	if x != nil {
+		return x.FullPartMd5S
+	}
+	return nil
+}
+
+func (x *UploadItem) GetFullCrc32C() string {
+	if x != nil {
+		return x.FullCrc32C
+	}
+	return ""
+}
+
 type SignedUpload struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -491,10 +512,13 @@ func (x *SignedUpload) GetExpiresAt() *timestamppb.Timestamp {
 }
 
 type UploadTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	MediaId       string                 `protobuf:"bytes,1,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
-	Full          *SignedUpload          `protobuf:"bytes,2,opt,name=full,proto3" json:"full,omitempty"`
-	Thumb         *SignedUpload          `protobuf:"bytes,3,opt,name=thumb,proto3" json:"thumb,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	MediaId string                 `protobuf:"bytes,1,opt,name=media_id,json=mediaId,proto3" json:"media_id,omitempty"`
+	Full    *SignedUpload          `protobuf:"bytes,2,opt,name=full,proto3" json:"full,omitempty"`
+	Thumb   *SignedUpload          `protobuf:"bytes,3,opt,name=thumb,proto3" json:"thumb,omitempty"`
+	// Set instead of full when the item declared full_part_md5s: one URL per part, in part order. PUT part i as bytes
+	// [i * 8 MiB, min((i + 1) * 8 MiB, full_size_bytes)). A 412 answer means that part is already stored.
+	FullParts     []*SignedUpload `protobuf:"bytes,4,rep,name=full_parts,json=fullParts,proto3" json:"full_parts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -546,6 +570,13 @@ func (x *UploadTarget) GetFull() *SignedUpload {
 func (x *UploadTarget) GetThumb() *SignedUpload {
 	if x != nil {
 		return x.Thumb
+	}
+	return nil
+}
+
+func (x *UploadTarget) GetFullParts() []*SignedUpload {
+	if x != nil {
+		return x.FullParts
 	}
 	return nil
 }
@@ -888,7 +919,7 @@ const file_dzeroth_media_v1_media_proto_rawDesc = "" +
 	"\x06end_ms\x18\x02 \x01(\x05R\x05endMs\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\"U\n" +
 	"\x1cTranscribeVideoAudioResponse\x125\n" +
-	"\x04cues\x18\x01 \x03(\v2!.dzeroth.media.v1.VideoCaptionCueR\x04cues\"\xb8\x02\n" +
+	"\x04cues\x18\x01 \x03(\v2!.dzeroth.media.v1.VideoCaptionCueR\x04cues\"\xff\x02\n" +
 	"\n" +
 	"UploadItem\x12!\n" +
 	"\fcontent_type\x18\x01 \x01(\tR\vcontentType\x12&\n" +
@@ -899,7 +930,11 @@ const file_dzeroth_media_v1_media_proto_rawDesc = "" +
 	"\bfull_md5\x18\x06 \x01(\tR\afullMd5\x12\x1b\n" +
 	"\tthumb_md5\x18\a \x01(\tR\bthumbMd5\x12,\n" +
 	"\x12thumb_content_type\x18\b \x01(\tR\x10thumbContentType\x12!\n" +
-	"\fvideo_labels\x18\t \x01(\rR\vvideoLabels\"\xf6\x01\n" +
+	"\fvideo_labels\x18\t \x01(\rR\vvideoLabels\x12$\n" +
+	"\x0efull_part_md5s\x18\n" +
+	" \x03(\tR\ffullPartMd5s\x12\x1f\n" +
+	"\vfull_crc32c\x18\v \x01(\tR\n" +
+	"fullCrc32c\"\xf6\x01\n" +
 	"\fSignedUpload\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12E\n" +
@@ -908,11 +943,13 @@ const file_dzeroth_media_v1_media_proto_rawDesc = "" +
 	"expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x93\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd2\x01\n" +
 	"\fUploadTarget\x12\x19\n" +
 	"\bmedia_id\x18\x01 \x01(\tR\amediaId\x122\n" +
 	"\x04full\x18\x02 \x01(\v2\x1e.dzeroth.media.v1.SignedUploadR\x04full\x124\n" +
-	"\x05thumb\x18\x03 \x01(\v2\x1e.dzeroth.media.v1.SignedUploadR\x05thumb\"\xac\x01\n" +
+	"\x05thumb\x18\x03 \x01(\v2\x1e.dzeroth.media.v1.SignedUploadR\x05thumb\x12=\n" +
+	"\n" +
+	"full_parts\x18\x04 \x03(\v2\x1e.dzeroth.media.v1.SignedUploadR\tfullParts\"\xac\x01\n" +
 	"\x13CreateUploadRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x128\n" +
 	"\apurpose\x18\x02 \x01(\x0e2\x1e.dzeroth.media.v1.MediaPurposeR\apurpose\x122\n" +
@@ -987,24 +1024,25 @@ var file_dzeroth_media_v1_media_proto_depIdxs = []int32{
 	15, // 2: dzeroth.media.v1.SignedUpload.expires_at:type_name -> google.protobuf.Timestamp
 	6,  // 3: dzeroth.media.v1.UploadTarget.full:type_name -> dzeroth.media.v1.SignedUpload
 	6,  // 4: dzeroth.media.v1.UploadTarget.thumb:type_name -> dzeroth.media.v1.SignedUpload
-	0,  // 5: dzeroth.media.v1.CreateUploadRequest.purpose:type_name -> dzeroth.media.v1.MediaPurpose
-	5,  // 6: dzeroth.media.v1.CreateUploadRequest.items:type_name -> dzeroth.media.v1.UploadItem
-	7,  // 7: dzeroth.media.v1.CreateUploadResponse.targets:type_name -> dzeroth.media.v1.UploadTarget
-	10, // 8: dzeroth.media.v1.FinalizeUploadRequest.items:type_name -> dzeroth.media.v1.FinalizeItem
-	1,  // 9: dzeroth.media.v1.MediaResult.status:type_name -> dzeroth.media.v1.MediaStatus
-	16, // 10: dzeroth.media.v1.MediaResult.media:type_name -> dzeroth.common.v1.MediaRef
-	12, // 11: dzeroth.media.v1.FinalizeUploadResponse.results:type_name -> dzeroth.media.v1.MediaResult
-	8,  // 12: dzeroth.media.v1.MediaService.CreateUpload:input_type -> dzeroth.media.v1.CreateUploadRequest
-	11, // 13: dzeroth.media.v1.MediaService.FinalizeUpload:input_type -> dzeroth.media.v1.FinalizeUploadRequest
-	2,  // 14: dzeroth.media.v1.MediaService.TranscribeVideoAudio:input_type -> dzeroth.media.v1.TranscribeVideoAudioRequest
-	9,  // 15: dzeroth.media.v1.MediaService.CreateUpload:output_type -> dzeroth.media.v1.CreateUploadResponse
-	13, // 16: dzeroth.media.v1.MediaService.FinalizeUpload:output_type -> dzeroth.media.v1.FinalizeUploadResponse
-	4,  // 17: dzeroth.media.v1.MediaService.TranscribeVideoAudio:output_type -> dzeroth.media.v1.TranscribeVideoAudioResponse
-	15, // [15:18] is the sub-list for method output_type
-	12, // [12:15] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	6,  // 5: dzeroth.media.v1.UploadTarget.full_parts:type_name -> dzeroth.media.v1.SignedUpload
+	0,  // 6: dzeroth.media.v1.CreateUploadRequest.purpose:type_name -> dzeroth.media.v1.MediaPurpose
+	5,  // 7: dzeroth.media.v1.CreateUploadRequest.items:type_name -> dzeroth.media.v1.UploadItem
+	7,  // 8: dzeroth.media.v1.CreateUploadResponse.targets:type_name -> dzeroth.media.v1.UploadTarget
+	10, // 9: dzeroth.media.v1.FinalizeUploadRequest.items:type_name -> dzeroth.media.v1.FinalizeItem
+	1,  // 10: dzeroth.media.v1.MediaResult.status:type_name -> dzeroth.media.v1.MediaStatus
+	16, // 11: dzeroth.media.v1.MediaResult.media:type_name -> dzeroth.common.v1.MediaRef
+	12, // 12: dzeroth.media.v1.FinalizeUploadResponse.results:type_name -> dzeroth.media.v1.MediaResult
+	8,  // 13: dzeroth.media.v1.MediaService.CreateUpload:input_type -> dzeroth.media.v1.CreateUploadRequest
+	11, // 14: dzeroth.media.v1.MediaService.FinalizeUpload:input_type -> dzeroth.media.v1.FinalizeUploadRequest
+	2,  // 15: dzeroth.media.v1.MediaService.TranscribeVideoAudio:input_type -> dzeroth.media.v1.TranscribeVideoAudioRequest
+	9,  // 16: dzeroth.media.v1.MediaService.CreateUpload:output_type -> dzeroth.media.v1.CreateUploadResponse
+	13, // 17: dzeroth.media.v1.MediaService.FinalizeUpload:output_type -> dzeroth.media.v1.FinalizeUploadResponse
+	4,  // 18: dzeroth.media.v1.MediaService.TranscribeVideoAudio:output_type -> dzeroth.media.v1.TranscribeVideoAudioResponse
+	16, // [16:19] is the sub-list for method output_type
+	13, // [13:16] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_media_v1_media_proto_init() }

@@ -112,8 +112,10 @@ func (s *Store) Delete(ctx context.Context, object string) error {
 type Attrs struct {
 	Size        int64
 	ContentType string
-	// MD5 is the raw 16-byte MD5 GCS computed for the stored bytes (not base64).
+	// MD5 is the raw 16-byte MD5 GCS computed for the stored bytes (not base64). GCS keeps none for a composed object.
 	MD5 []byte
+	// CRC32C is the CRC32C (Castagnoli) GCS keeps for every object, a composed one included.
+	CRC32C uint32
 	// Generation is the object generation these attributes describe; generations only increase, so a later read or copy that
 	// pins it proves the object was not rewritten in between.
 	Generation int64
@@ -135,7 +137,62 @@ func (s *Store) Attrs(ctx context.Context, object string) (Attrs, error) {
 	if err != nil {
 		return Attrs{}, fmt.Errorf("objstore: object attrs: %w", err)
 	}
-	return Attrs{Size: a.Size, ContentType: a.ContentType, MD5: a.MD5, Generation: a.Generation}, nil
+	return attrsOf(a), nil
+}
+
+func attrsOf(a *storage.ObjectAttrs) Attrs {
+	return Attrs{Size: a.Size, ContentType: a.ContentType, MD5: a.MD5, CRC32C: a.CRC32C, Generation: a.Generation}
+}
+
+// Part is one source of Compose: an object of this bucket, pinned to the generation the caller verified.
+type Part struct {
+	Object     string
+	Generation int64
+}
+
+// MaxComposeParts is the most sources one GCS compose request takes.
+const MaxComposeParts = 32
+
+// Compose concatenates parts, in order, into dstObject of the same bucket with the given content type (1 Class A operation,
+// no bytes pass through the caller). Every source carries its generation and an ifGenerationMatch precondition, so the
+// result is exactly the bytes the caller verified; the destination carries ifGenerationMatch: 0 (create-only), so a second
+// call cannot replace a composed object. A precondition failure (a part replaced, or the destination already there) is
+// ErrGenerationChanged; a missing part is ErrObjectNotFound. It answers the composed object's attributes. GCS keeps no MD5
+// for a composed object: check its CRC32C.
+func (s *Store) Compose(ctx context.Context, dstObject, contentType string, parts []Part) (Attrs, error) {
+	if len(parts) == 0 || len(parts) > MaxComposeParts {
+		return Attrs{}, fmt.Errorf("objstore: compose takes 1-%d parts, got %d", MaxComposeParts, len(parts))
+	}
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	dst, err := s.handle(ctx, dstObject)
+	if err != nil {
+		return Attrs{}, err
+	}
+	srcs := make([]*storage.ObjectHandle, len(parts))
+	for i, p := range parts {
+		if p.Generation <= 0 {
+			return Attrs{}, errors.New("objstore: compose needs the verified generation of every part") // fail closed
+		}
+		h, err := s.handle(ctx, p.Object)
+		if err != nil {
+			return Attrs{}, err
+		}
+		srcs[i] = h.Generation(p.Generation).If(storage.Conditions{GenerationMatch: p.Generation})
+	}
+	c := dst.If(storage.Conditions{DoesNotExist: true}).ComposerFrom(srcs...)
+	c.ContentType = contentType
+	a, err := c.Run(ctx)
+	var gerr *googleapi.Error
+	switch {
+	case errors.As(err, &gerr) && gerr.Code == http.StatusPreconditionFailed:
+		return Attrs{}, ErrGenerationChanged
+	case errors.Is(err, storage.ErrObjectNotExist) || (errors.As(err, &gerr) && gerr.Code == http.StatusNotFound):
+		return Attrs{}, ErrObjectNotFound
+	case err != nil:
+		return Attrs{}, fmt.Errorf("objstore: compose object: %w", err)
+	}
+	return attrsOf(a), nil
 }
 
 // ReadHead returns the first n bytes of the object (a ranged read, 1 Class B operation); a shorter object returns
