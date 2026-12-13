@@ -73,6 +73,10 @@ const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED]
                           resolving a case's last open report closes the case)
   opsctl reports backfill-cases --project P   (one-off after the cases deploy: folds OPEN reports filed before it into
                           their moderation cases; re-running is safe, a report with a case is skipped)
+  opsctl reports hold          --project P --id CASE --note TEXT   (ADMIN: preservation hold, e.g. a law-enforcement request;
+                          nothing of the case expires and the target's account deletion keeps it)
+  opsctl reports release-hold  --project P --id CASE --note TEXT   (ADMIN: the hold no longer applies; the case's reports
+                          and evidence expire again, counted from now. Re-running either one repairs an interrupted run)
   opsctl takedown-post    --project P --post POSTID [--report REPORT] [--note TEXT]
   opsctl restore-post     --project P --post POSTID
   opsctl suspend-user     --project P --uid U [--report REPORT] [--dry-run]   (hides every post, waits ~75 s, settle pass)
@@ -96,7 +100,7 @@ const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED]
                           writes nothing, not even a checkpoint. Confirm the result with messages plaintext-count)
 `
 
-// reportsCommand dispatches `opsctl reports <list|show|resolve|backfill-cases>`. sub is the first positional argument.
+// reportsCommand dispatches `opsctl reports <list|show|resolve|backfill-cases|hold|release-hold>`. sub is the first positional argument.
 func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out io.Writer, now func() time.Time) error {
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -144,8 +148,24 @@ func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out
 		return nil
 	case "backfill-cases":
 		return backfillCases(ctx, b, out)
+	case "hold", "release-hold":
+		if !reportIDRe.MatchString(a.id) {
+			return usageErr("--id must be a 32-character case id")
+		}
+		if strings.TrimSpace(a.note) == "" {
+			return usageErr("--note is required: the request or the reason the hold no longer applies")
+		}
+		if b.cases == nil {
+			return errors.New("reports " + sub + ": no case store configured")
+		}
+		c, err := b.cases.SetHold(ctx, b.actor, a.id, sub == "hold", strings.TrimSpace(a.note), now())
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "case %s: hold=%t (%s)\n", c.ID, c.Hold, c.HoldReason)
+		return nil
 	}
-	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve, backfill-cases)", sub)
+	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve, backfill-cases, hold, release-hold)", sub)
 }
 
 // banRule is the rule code of the BAN that suspend-user records.
@@ -157,9 +177,10 @@ type banRecorder interface {
 	LiftBans(ctx context.Context, actor moderation.Actor, uid string, now time.Time) (int, error)
 }
 
-// caseBackfiller is moderation.FirestoreRepo's BackfillCases.
-type caseBackfiller interface {
+// caseStore is moderation.FirestoreRepo's case backfill and preservation hold.
+type caseStore interface {
 	BackfillCases(ctx context.Context, after string, limit int) (next string, folded int, err error)
+	SetHold(ctx context.Context, actor moderation.Actor, id string, hold bool, note string, now time.Time) (moderation.Case, error)
 }
 
 // backfillCases pages through the OPEN reports, folding each one that has no case into its case. Each page has its

@@ -276,6 +276,8 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		rep.Evidence = &Evidence{AuthorHandle: b.OrganiserHandle, BeaconTitle: b.Title, BeaconDetails: b.Details, BeaconVenue: b.Venue, PostCreatedAt: b.CreatedAt}
 	}
 
+	// The link signals come from the snapshot just copied (never from the request), so a reporter cannot raise them.
+	rep.LinkFlags = LinkFlags(evidenceTexts(rep.Evidence)...)
 	limit := s.d.ReportsPerDay
 	var windowEnds time.Time
 	if !me.CreatedAt.IsZero() && s.d.Now().Sub(me.CreatedAt) < s.d.NewAccountWindow {

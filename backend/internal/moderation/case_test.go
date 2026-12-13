@@ -44,7 +44,7 @@ func TestCaseID_StablePerTargetAndDistinctFromReportIDs(t *testing.T) {
 func TestAddReport_SeverityIsTrustWeighted(t *testing.T) {
 	var c Case
 	for i := 0; i < 100; i++ {
-		c.addReport(ReasonViolence, ReporterUnderDay, true, caseT0.Add(time.Duration(i)*time.Second))
+		c.addReport(ReasonViolence, ReporterUnderDay, true, caseT0.Add(time.Duration(i)*time.Second), nil)
 	}
 	if c.Severity != SeverityHigh {
 		t.Fatalf("100 day-old urgent reporters: severity = %s, want HIGH", c.Severity)
@@ -52,20 +52,20 @@ func TestAddReport_SeverityIsTrustWeighted(t *testing.T) {
 	if c.ReporterCount != 100 || c.Weighted < 19.99 || c.Weighted > 20.01 {
 		t.Fatalf("counts = %d / %v", c.ReporterCount, c.Weighted)
 	}
-	c.addReport(ReasonViolence, ReporterOlder, true, caseT0)
+	c.addReport(ReasonViolence, ReporterOlder, true, caseT0, nil)
 	if c.Severity != SeverityUrgent {
 		t.Fatalf("an established urgent reporter: severity = %s, want URGENT", c.Severity)
 	}
 
 	var spam Case
 	for i := 0; i < 24; i++ { // 24 * 0.2 = 4.8 < 5
-		spam.addReport(ReasonSpam, ReporterUnderDay, true, caseT0)
+		spam.addReport(ReasonSpam, ReporterUnderDay, true, caseT0, nil)
 	}
 	if spam.Severity != SeverityNormal {
 		t.Fatalf("4.8 weighted spam reporters: severity = %s, want NORMAL", spam.Severity)
 	}
 	for i := 0; i < 5; i++ {
-		spam.addReport(ReasonSpam, ReporterOlder, true, caseT0)
+		spam.addReport(ReasonSpam, ReporterOlder, true, caseT0, nil)
 	}
 	if spam.Severity != SeverityHigh {
 		t.Fatalf("9.8 weighted reporters: severity = %s, want HIGH", spam.Severity)
@@ -75,9 +75,9 @@ func TestAddReport_SeverityIsTrustWeighted(t *testing.T) {
 func TestAddReport_PriorityOrdersSeverityThenVolume(t *testing.T) {
 	var normal, high Case
 	for i := 0; i < 4; i++ {
-		normal.addReport(ReasonSpam, ReporterOlder, true, caseT0)
+		normal.addReport(ReasonSpam, ReporterOlder, true, caseT0, nil)
 	}
-	high.addReport(ReasonSelfHarm, ReporterUnderDay, true, caseT0)
+	high.addReport(ReasonSelfHarm, ReporterUnderDay, true, caseT0, nil)
 	if high.Priority <= normal.Priority {
 		t.Fatalf("HIGH priority %d <= NORMAL %d", high.Priority, normal.Priority)
 	}
@@ -91,8 +91,8 @@ func TestAddReport_PriorityOrdersSeverityThenVolume(t *testing.T) {
 
 func TestAddReport_ReopenedReporterIsNotCountedTwice(t *testing.T) {
 	var c Case
-	c.addReport(ReasonSpam, ReporterOlder, true, caseT0)
-	c.addReport(ReasonSpam, ReporterOlder, false, caseT0.Add(time.Hour))
+	c.addReport(ReasonSpam, ReporterOlder, true, caseT0, nil)
+	c.addReport(ReasonSpam, ReporterOlder, false, caseT0.Add(time.Hour), nil)
 	if c.ReporterCount != 1 || c.Weighted != 1 || c.ReasonCounts[ReasonSpam] != 2 {
 		t.Fatalf("case = %+v", c)
 	}
@@ -104,13 +104,13 @@ func TestAddReport_ReopenedReporterIsNotCountedTwice(t *testing.T) {
 func TestAddReport_ReopensAClosedCase(t *testing.T) {
 	for _, st := range []CaseState{CaseStateDismissed, CaseStateActioned} {
 		c := Case{State: st, Resolution: CaseActionDismiss, RuleCode: "R", ResolvedBy: "m", ResolvedAt: caseT0, LastIdempotencyKey: "k"}
-		c.addReport(ReasonSpam, ReporterOlder, true, caseT0)
+		c.addReport(ReasonSpam, ReporterOlder, true, caseT0, nil)
 		if c.State != CaseStatePending || c.Resolution != "" || c.RuleCode != "" || c.ResolvedBy != "" || !c.ResolvedAt.IsZero() || c.LastIdempotencyKey != "" {
 			t.Fatalf("%s + report = %+v, want a clean PENDING case", st, c)
 		}
 	}
 	inReview := Case{State: CaseStateInReview, ClaimedBy: "m", ClaimExpiresAt: caseT0.Add(time.Minute)}
-	inReview.addReport(ReasonSpam, ReporterOlder, true, caseT0)
+	inReview.addReport(ReasonSpam, ReporterOlder, true, caseT0, nil)
 	if inReview.State != CaseStateInReview || inReview.ClaimedBy != "m" {
 		t.Fatalf("a report must not drop a live claim: %+v", inReview)
 	}

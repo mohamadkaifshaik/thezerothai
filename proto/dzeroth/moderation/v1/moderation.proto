@@ -100,6 +100,15 @@ enum ReportReason {
   REPORT_REASON_ILLEGAL = 7;
   REPORT_REASON_IMPERSONATION = 8;
   REPORT_REASON_OTHER = 9;
+  // Sexual exploitation or endangerment of a minor. Always URGENT and places the case under a preservation hold: the
+  // case, its reports and their evidence are kept (no retention expiry) until an ADMIN releases the hold.
+  REPORT_REASON_CHILD_SAFETY = 10;
+  // Fraud, phishing, a fake giveaway. With risky links in the snapshot the case is at least HIGH.
+  REPORT_REASON_SCAM = 11;
+  // A specific threat against a person or place. URGENT from an established reporter, like VIOLENCE.
+  REPORT_REASON_CREDIBLE_THREAT = 12;
+  // Someone's private information (address, documents, intimate images) shared without consent.
+  REPORT_REASON_PRIVACY = 13;
 }
 
 message ReportContentRequest {
@@ -212,9 +221,10 @@ enum CaseState {
   CASE_STATE_APPEAL_RESOLVED = 6;
 }
 
-// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence) from at least one
-// established reporter (account at least a week old), so a fresh account cannot page the on-call; HIGH is an urgent reason
-// from newer accounts only, or 5 or more weighted reporters; NORMAL is the rest.
+// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence, credible threat) from at
+// least one established reporter (account at least a week old), so a fresh account cannot page the on-call, or a
+// CHILD_SAFETY report from anyone; HIGH is an urgent reason from newer accounts only, 5 or more weighted reporters, or a
+// spam or scam report whose links score as high risk; NORMAL is the rest.
 enum CaseSeverity {
   CASE_SEVERITY_UNSPECIFIED = 0;
   CASE_SEVERITY_NORMAL = 1;
@@ -266,6 +276,12 @@ message ModerationCase {
   CaseAction resolution = 16;
   string rule_code = 17;
   google.protobuf.Timestamp resolved_at = 18;
+  // Preservation hold (a CHILD_SAFETY report, or placed by an ADMIN): nothing of the case expires and account deletion
+  // of the target keeps it. Released only by an ADMIN (opsctl reports release-hold).
+  bool preservation_hold = 19;
+  // Server-computed phishing/spam signals of the links in the reported snapshots (SHORTENER, IP_HOST, PUNYCODE,
+  // USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
+  repeated string link_flags = 20;
 }
 
 message CaseReport {

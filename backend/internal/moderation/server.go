@@ -151,6 +151,14 @@ func reasonFromProto(r moderationv1.ReportReason) Reason {
 		return ReasonIllegal
 	case moderationv1.ReportReason_REPORT_REASON_IMPERSONATION:
 		return ReasonImpersonation
+	case moderationv1.ReportReason_REPORT_REASON_CHILD_SAFETY:
+		return ReasonChildSafety
+	case moderationv1.ReportReason_REPORT_REASON_SCAM:
+		return ReasonScam
+	case moderationv1.ReportReason_REPORT_REASON_CREDIBLE_THREAT:
+		return ReasonCredibleThreat
+	case moderationv1.ReportReason_REPORT_REASON_PRIVACY:
+		return ReasonPrivacy
 	case moderationv1.ReportReason_REPORT_REASON_OTHER:
 		return ReasonOther
 	}

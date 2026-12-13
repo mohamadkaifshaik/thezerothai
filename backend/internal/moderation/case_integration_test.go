@@ -247,7 +247,7 @@ func TestCases_ResolveFinishesLeftoverReports(t *testing.T) {
 			if _, err := b.Set(repo.ref(r.ID), toDoc(r)); err != nil {
 				t.Fatal(err)
 			}
-			cs.addReport(r.Reason, r.ReporterAge, true, r.CreatedAt)
+			cs.addReport(r.Reason, r.ReporterAge, true, r.CreatedAt, nil)
 		}
 		b.End()
 	}

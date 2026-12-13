@@ -55,6 +55,9 @@ const (
 	PermReadAudit Permission = "read_audit"
 	// PermManageStaff: grant and revoke staff roles.
 	PermManageStaff Permission = "manage_staff"
+	// PermPreservationHold: place or release a case's preservation hold (ADMIN only: releasing one lets evidence of
+	// child exploitation or a threat expire).
+	PermPreservationHold Permission = "preservation_hold"
 )
 
 // rolePermissions is the whole authorization matrix. A permission missing from a role's set is denied.
@@ -64,7 +67,7 @@ var rolePermissions = map[StaffRole]map[Permission]bool{
 	},
 	RoleAdmin: {
 		PermReadReports: true, PermResolveReports: true, PermEnforceContent: true, PermEnforceAccount: true, PermReadAudit: true,
-		PermManageStaff: true,
+		PermManageStaff: true, PermPreservationHold: true,
 	},
 }
 

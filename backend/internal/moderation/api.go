@@ -28,7 +28,7 @@ const (
 // UrgentReasons are the report reasons a moderator should see first: a person may be at risk, or the content may be
 // illegal to keep up. Ops.List puts open reports with these reasons ahead of the rest, and ReportContent logs them
 // with priority=urgent (moderation_report_opened) so an alert can fire on each one.
-var UrgentReasons = []Reason{ReasonSelfHarm, ReasonIllegal, ReasonViolence}
+var UrgentReasons = []Reason{ReasonSelfHarm, ReasonIllegal, ReasonViolence, ReasonChildSafety, ReasonCredibleThreat}
 
 // IsUrgent reports whether r is one of UrgentReasons.
 func (r Reason) IsUrgent() bool {
@@ -53,7 +53,20 @@ const (
 	ReasonIllegal       Reason = "ILLEGAL"
 	ReasonImpersonation Reason = "IMPERSONATION"
 	ReasonOther         Reason = "OTHER"
+	// ReasonChildSafety: sexual exploitation or endangerment of a minor. Always URGENT, from any reporter, and it
+	// places the case under a preservation hold (case.go).
+	ReasonChildSafety Reason = "CHILD_SAFETY"
+	// ReasonScam: fraud, phishing or a fake giveaway; with risky links (linkrisk.go) the case is at least HIGH.
+	ReasonScam Reason = "SCAM"
+	// ReasonCredibleThreat: a specific threat against a person or place.
+	ReasonCredibleThreat Reason = "CREDIBLE_THREAT"
+	// ReasonPrivacy: someone's private information (address, documents, intimate images) shared without consent.
+	ReasonPrivacy Reason = "PRIVACY"
 )
+
+// AllReasons lists every reason in wire order (UNSPECIFIED excluded).
+var AllReasons = []Reason{ReasonSpam, ReasonHarassment, ReasonHate, ReasonViolence, ReasonSexual, ReasonSelfHarm,
+	ReasonIllegal, ReasonImpersonation, ReasonOther, ReasonChildSafety, ReasonScam, ReasonCredibleThreat, ReasonPrivacy}
 
 // Status of a report.
 type Status string
@@ -189,6 +202,8 @@ type Report struct {
 	// CaseID is the target's moderationCases id (set by Repo.Create); ReporterAge the reporter's account age bucket.
 	CaseID      string
 	ReporterAge ReporterAge
+	// LinkFlags are the link signals found in Evidence at report time (linkrisk.go); server-computed, never from a client.
+	LinkFlags []LinkFlag
 }
 
 // ReportInput is the ReportContent request at the domain layer (server.go converts from the proto).

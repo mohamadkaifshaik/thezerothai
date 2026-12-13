@@ -367,11 +367,12 @@ func caseToProto(c Case, now time.Time) *moderationv1.ModerationCase {
 		State: caseStateToProto(c.State), Severity: severityToProto(c.Severity), Priority: c.Priority, ReporterCount: i32(c.ReporterCount),
 		WeightedReporters: c.Weighted, FirstReportedAt: ts(c.FirstReportedAt), LastReportedAt: ts(c.LastReportedAt), Version: c.Version,
 		Resolution: caseActionToProto(c.Resolution), RuleCode: c.RuleCode, ResolvedAt: ts(c.ResolvedAt),
+		PreservationHold: c.Hold, LinkFlags: flagStrings(c.LinkFlags),
 	}
 	if c.ClaimLive(now) {
 		out.ClaimedBy, out.ClaimExpiresAt = c.ClaimedBy, ts(c.ClaimExpiresAt)
 	}
-	for _, r := range []Reason{ReasonSpam, ReasonHarassment, ReasonHate, ReasonViolence, ReasonSexual, ReasonSelfHarm, ReasonIllegal, ReasonImpersonation, ReasonOther} {
+	for _, r := range AllReasons {
 		if n := c.ReasonCounts[r]; n > 0 {
 			out.Reasons = append(out.Reasons, &moderationv1.ReasonCount{Reason: reasonToProto(r), Count: i32(n)})
 		}
@@ -438,7 +439,7 @@ func targetTypeToProto(t TargetType) moderationv1.ReportTargetType {
 }
 
 func reasonToProto(r Reason) moderationv1.ReportReason {
-	for p := moderationv1.ReportReason_REPORT_REASON_SPAM; p <= moderationv1.ReportReason_REPORT_REASON_OTHER; p++ {
+	for p := moderationv1.ReportReason_REPORT_REASON_SPAM; p <= moderationv1.ReportReason_REPORT_REASON_PRIVACY; p++ {
 		if reasonFromProto(p) == r {
 			return p
 		}

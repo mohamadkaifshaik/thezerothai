@@ -135,33 +135,50 @@ const (
 	ReportReason_REPORT_REASON_ILLEGAL       ReportReason = 7
 	ReportReason_REPORT_REASON_IMPERSONATION ReportReason = 8
 	ReportReason_REPORT_REASON_OTHER         ReportReason = 9
+	// Sexual exploitation or endangerment of a minor. Always URGENT and places the case under a preservation hold: the
+	// case, its reports and their evidence are kept (no retention expiry) until an ADMIN releases the hold.
+	ReportReason_REPORT_REASON_CHILD_SAFETY ReportReason = 10
+	// Fraud, phishing, a fake giveaway. With risky links in the snapshot the case is at least HIGH.
+	ReportReason_REPORT_REASON_SCAM ReportReason = 11
+	// A specific threat against a person or place. URGENT from an established reporter, like VIOLENCE.
+	ReportReason_REPORT_REASON_CREDIBLE_THREAT ReportReason = 12
+	// Someone's private information (address, documents, intimate images) shared without consent.
+	ReportReason_REPORT_REASON_PRIVACY ReportReason = 13
 )
 
 // Enum value maps for ReportReason.
 var (
 	ReportReason_name = map[int32]string{
-		0: "REPORT_REASON_UNSPECIFIED",
-		1: "REPORT_REASON_SPAM",
-		2: "REPORT_REASON_HARASSMENT",
-		3: "REPORT_REASON_HATE",
-		4: "REPORT_REASON_VIOLENCE",
-		5: "REPORT_REASON_SEXUAL",
-		6: "REPORT_REASON_SELF_HARM",
-		7: "REPORT_REASON_ILLEGAL",
-		8: "REPORT_REASON_IMPERSONATION",
-		9: "REPORT_REASON_OTHER",
+		0:  "REPORT_REASON_UNSPECIFIED",
+		1:  "REPORT_REASON_SPAM",
+		2:  "REPORT_REASON_HARASSMENT",
+		3:  "REPORT_REASON_HATE",
+		4:  "REPORT_REASON_VIOLENCE",
+		5:  "REPORT_REASON_SEXUAL",
+		6:  "REPORT_REASON_SELF_HARM",
+		7:  "REPORT_REASON_ILLEGAL",
+		8:  "REPORT_REASON_IMPERSONATION",
+		9:  "REPORT_REASON_OTHER",
+		10: "REPORT_REASON_CHILD_SAFETY",
+		11: "REPORT_REASON_SCAM",
+		12: "REPORT_REASON_CREDIBLE_THREAT",
+		13: "REPORT_REASON_PRIVACY",
 	}
 	ReportReason_value = map[string]int32{
-		"REPORT_REASON_UNSPECIFIED":   0,
-		"REPORT_REASON_SPAM":          1,
-		"REPORT_REASON_HARASSMENT":    2,
-		"REPORT_REASON_HATE":          3,
-		"REPORT_REASON_VIOLENCE":      4,
-		"REPORT_REASON_SEXUAL":        5,
-		"REPORT_REASON_SELF_HARM":     6,
-		"REPORT_REASON_ILLEGAL":       7,
-		"REPORT_REASON_IMPERSONATION": 8,
-		"REPORT_REASON_OTHER":         9,
+		"REPORT_REASON_UNSPECIFIED":     0,
+		"REPORT_REASON_SPAM":            1,
+		"REPORT_REASON_HARASSMENT":      2,
+		"REPORT_REASON_HATE":            3,
+		"REPORT_REASON_VIOLENCE":        4,
+		"REPORT_REASON_SEXUAL":          5,
+		"REPORT_REASON_SELF_HARM":       6,
+		"REPORT_REASON_ILLEGAL":         7,
+		"REPORT_REASON_IMPERSONATION":   8,
+		"REPORT_REASON_OTHER":           9,
+		"REPORT_REASON_CHILD_SAFETY":    10,
+		"REPORT_REASON_SCAM":            11,
+		"REPORT_REASON_CREDIBLE_THREAT": 12,
+		"REPORT_REASON_PRIVACY":         13,
 	}
 )
 
@@ -305,9 +322,10 @@ func (CaseState) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{3}
 }
 
-// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence) from at least one
-// established reporter (account at least a week old), so a fresh account cannot page the on-call; HIGH is an urgent reason
-// from newer accounts only, or 5 or more weighted reporters; NORMAL is the rest.
+// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence, credible threat) from at
+// least one established reporter (account at least a week old), so a fresh account cannot page the on-call, or a
+// CHILD_SAFETY report from anyone; HIGH is an urgent reason from newer accounts only, 5 or more weighted reporters, or a
+// spam or scam report whose links score as high risk; NORMAL is the rest.
 type CaseSeverity int32
 
 const (
@@ -863,10 +881,16 @@ type ModerationCase struct {
 	ClaimedBy      string                 `protobuf:"bytes,13,opt,name=claimed_by,json=claimedBy,proto3" json:"claimed_by,omitempty"`
 	ClaimExpiresAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=claim_expires_at,json=claimExpiresAt,proto3" json:"claim_expires_at,omitempty"`
 	// Optimistic-lock version; send it back as expected_version.
-	Version       int64                  `protobuf:"varint,15,opt,name=version,proto3" json:"version,omitempty"`
-	Resolution    CaseAction             `protobuf:"varint,16,opt,name=resolution,proto3,enum=dzeroth.moderation.v1.CaseAction" json:"resolution,omitempty"`
-	RuleCode      string                 `protobuf:"bytes,17,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
-	ResolvedAt    *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
+	Version    int64                  `protobuf:"varint,15,opt,name=version,proto3" json:"version,omitempty"`
+	Resolution CaseAction             `protobuf:"varint,16,opt,name=resolution,proto3,enum=dzeroth.moderation.v1.CaseAction" json:"resolution,omitempty"`
+	RuleCode   string                 `protobuf:"bytes,17,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	ResolvedAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
+	// Preservation hold (a CHILD_SAFETY report, or placed by an ADMIN): nothing of the case expires and account deletion
+	// of the target keeps it. Released only by an ADMIN (opsctl reports release-hold).
+	PreservationHold bool `protobuf:"varint,19,opt,name=preservation_hold,json=preservationHold,proto3" json:"preservation_hold,omitempty"`
+	// Server-computed phishing/spam signals of the links in the reported snapshots (SHORTENER, IP_HOST, PUNYCODE,
+	// USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
+	LinkFlags     []string `protobuf:"bytes,20,rep,name=link_flags,json=linkFlags,proto3" json:"link_flags,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1023,6 +1047,20 @@ func (x *ModerationCase) GetRuleCode() string {
 func (x *ModerationCase) GetResolvedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ResolvedAt
+	}
+	return nil
+}
+
+func (x *ModerationCase) GetPreservationHold() bool {
+	if x != nil {
+		return x.PreservationHold
+	}
+	return false
+}
+
+func (x *ModerationCase) GetLinkFlags() []string {
+	if x != nil {
+		return x.LinkFlags
 	}
 	return nil
 }
@@ -2760,7 +2798,7 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x10already_reported\x18\x02 \x01(\bR\x0falreadyReported\"`\n" +
 	"\vReasonCount\x12;\n" +
 	"\x06reason\x18\x01 \x01(\x0e2#.dzeroth.moderation.v1.ReportReasonR\x06reason\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\x9d\a\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xe9\a\n" +
 	"\x0eModerationCase\x12\x17\n" +
 	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12H\n" +
 	"\vtarget_type\x18\x02 \x01(\x0e2'.dzeroth.moderation.v1.ReportTargetTypeR\n" +
@@ -2785,7 +2823,10 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"resolution\x12\x1b\n" +
 	"\trule_code\x18\x11 \x01(\tR\bruleCode\x12;\n" +
 	"\vresolved_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"resolvedAt\"\xb7\x02\n" +
+	"resolvedAt\x12+\n" +
+	"\x11preservation_hold\x18\x13 \x01(\bR\x10preservationHold\x12\x1d\n" +
+	"\n" +
+	"link_flags\x18\x14 \x03(\tR\tlinkFlags\"\xb7\x02\n" +
 	"\n" +
 	"CaseReport\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12;\n" +
@@ -2923,7 +2964,7 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x1aREPORT_TARGET_TYPE_MESSAGE\x10\x03\x12\x1b\n" +
 	"\x17REPORT_TARGET_TYPE_LIST\x10\x04\x12 \n" +
 	"\x1cREPORT_TARGET_TYPE_COMMUNITY\x10\x05\x12\x1d\n" +
-	"\x19REPORT_TARGET_TYPE_BEACON\x10\x06*\xa3\x02\n" +
+	"\x19REPORT_TARGET_TYPE_BEACON\x10\x06*\x99\x03\n" +
 	"\fReportReason\x12\x1d\n" +
 	"\x19REPORT_REASON_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12REPORT_REASON_SPAM\x10\x01\x12\x1c\n" +
@@ -2934,7 +2975,12 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x17REPORT_REASON_SELF_HARM\x10\x06\x12\x19\n" +
 	"\x15REPORT_REASON_ILLEGAL\x10\a\x12\x1f\n" +
 	"\x1bREPORT_REASON_IMPERSONATION\x10\b\x12\x17\n" +
-	"\x13REPORT_REASON_OTHER\x10\t*u\n" +
+	"\x13REPORT_REASON_OTHER\x10\t\x12\x1e\n" +
+	"\x1aREPORT_REASON_CHILD_SAFETY\x10\n" +
+	"\x12\x16\n" +
+	"\x12REPORT_REASON_SCAM\x10\v\x12!\n" +
+	"\x1dREPORT_REASON_CREDIBLE_THREAT\x10\f\x12\x19\n" +
+	"\x15REPORT_REASON_PRIVACY\x10\r*u\n" +
 	"\tStaffRole\x12\x1a\n" +
 	"\x16STAFF_ROLE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSTAFF_ROLE_NONE\x10\x01\x12!\n" +
