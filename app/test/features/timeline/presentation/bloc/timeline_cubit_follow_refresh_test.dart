@@ -88,6 +88,40 @@ void main() {
     });
   });
 
+  test('posts from a new follow show in place, not behind the pill', () {
+    fakeAsync((async) {
+      const feed = FeedKey.home();
+      final cubit = build(feed);
+      var refreshes = 0;
+      when(() => timeline.cached(feed))
+          .thenAnswer((_) async => snapshotOf([1]));
+      when(() => timeline.refresh(feed)).thenAnswer((_) async {
+        refreshes++;
+        return refreshes == 1 ? snapshotOf([1]) : snapshotOf([3, 2, 1]);
+      });
+
+      unawaited(cubit.load());
+      async.flushMicrotasks();
+      expect(
+        [for (final e in cubit.state.entries) e.postView!.post.postId],
+        [postId(1)],
+      );
+
+      changes.add(follow('a'));
+      async.elapse(TimelineCubit.kFollowRefreshDelay);
+      async.flushMicrotasks();
+
+      expect(refreshes, 2);
+      expect(cubit.state.newPosts, 0);
+      expect(
+        [for (final e in cubit.state.entries) e.postView!.post.postId],
+        [postId(3), postId(2), postId(1)],
+      );
+      unawaited(cubit.close());
+      async.flushMicrotasks();
+    });
+  });
+
   test('a mute is not a follow: no refresh', () {
     fakeAsync((async) {
       const feed = FeedKey.home();

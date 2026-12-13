@@ -90,10 +90,12 @@ class TimelineCubit extends Cubit<TimelineState> {
       // again (once, for a burst of follows from a suggestions list) instead
       // of keeping the pre-follow page, which for a new account is "Your
       // timeline is empty" while the person you just followed has posts.
+      // The viewer asked for this change, so the new author's posts are shown
+      // in place rather than held behind the "N new posts" pill.
       if (change.followDelta != 0 && _feed == const FeedKey.home()) {
         _followRefresh?.cancel();
         _followRefresh = Timer(kFollowRefreshDelay, () {
-          if (!isClosed) unawaited(_refresh(userInitiated: false));
+          if (!isClosed) unawaited(_refresh(userInitiated: true));
         });
       }
     });
@@ -102,6 +104,10 @@ class TimelineCubit extends Cubit<TimelineState> {
   /// How long a follow waits before Home asks again, so a run of follows
   /// costs one refresh.
   static const kFollowRefreshDelay = Duration(milliseconds: 800);
+
+  /// Removed and checked post ids kept past the stored feed before the sets
+  /// are cut back to the feed's own ids.
+  static const kMaxTrackedIds = 500;
   Timer? _followRefresh;
 
   final FeedKey _feed;
@@ -535,24 +541,33 @@ class TimelineCubit extends Cubit<TimelineState> {
   /// [holdNew], posts not seen before (and not the viewer's own) are held
   /// behind the pill instead of being inserted.
   void _apply(TimelineSnapshot snapshot, {bool holdNew = false}) {
+    final ids = <String>{};
     for (final e in snapshot.entries) {
       final view = e.postView;
       if (view == null) continue;
       final id = view.post.postId;
+      ids.add(id);
       if (holdNew &&
           !_known.contains(id) &&
           view.post.author.userId != viewerUserId) {
         _held.add(id);
       }
-      _known.add(id);
     }
+    // Only rows of the stored feed can be new or not: a row trimmed away
+    // comes back, if at all, as an older page, never as a refresh's new post.
+    // Resetting keeps the set the size of the feed for a long session.
+    _known
+      ..clear()
+      ..addAll(ids);
     // A removed post (refresh `removed_ids`, or a replaced feed) can no
     // longer be waiting behind the "N new posts" pill.
-    if (_held.isNotEmpty) {
-      _held.retainAll({
-        for (final e in snapshot.entries)
-          if (e.postView != null) e.postView!.post.postId,
-      });
+    if (_held.isNotEmpty) _held.retainAll(ids);
+    // Removals and missing-post checks are kept past the feed so a slow
+    // server read cannot bring a deleted post back; past a bound, only the
+    // ids still in the feed are kept.
+    if (_removed.length > kMaxTrackedIds) _removed.retainAll(ids);
+    if (_missingChecked.length > kMaxTrackedIds) {
+      _missingChecked.retainAll(ids);
     }
     _snapshot = snapshot;
     _repostsByTarget = null;

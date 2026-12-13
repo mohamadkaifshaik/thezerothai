@@ -66,6 +66,10 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// Home 15/min (the existing RATE_LIMIT_TIMELINE_PER_MIN, default 15), user timeline 30/min, CreatePost 10/min,
 	// DeletePost 20/min; GetPost uses rlDefault (60/min). Posts have no daily
 	// bound (the daily posts quota was removed): only these per-minute buckets limit them.
+	// Like every bucket here they are per instance (memory only), so a user spread over N instances gets up to N
+	// times the rate. Accepted for timeline reads: the bucket guards an instance's own chunk-read budget, which is
+	// per instance too, and the cost per user is bounded by the app's refresh backoff, not by this limit.
+	// It is the same trade-off as every in-memory limiter here (no shared store at Stage 0; see ratelimit.DailyCap).
 	rlHomeTimeline := ratelimit.NewLimiter(cfg.RateLimit.TimelinePerUserPerMinute, idleBucketTTL)
 	rlUserTimeline := ratelimit.NewLimiter(cfg.RateLimit.UserTimelinePerMinute, idleBucketTTL)
 	rlPostCreate := ratelimit.NewLimiter(cfg.RateLimit.PostCreatePerMinute, idleBucketTTL)
