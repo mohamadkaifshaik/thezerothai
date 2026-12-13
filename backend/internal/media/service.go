@@ -60,6 +60,9 @@ const (
 	reasonAttempts = "We couldn't check this image. Remove it and choose another."
 	// reasonGifLarge is the pre-scan refusal and the decode deadline.
 	reasonGifLarge = "This GIF is too large or too long."
+	// reasonLocation is a photo or video that still carries where it was taken (metascan.go). The app strips it before
+	// upload, so this mostly reaches older builds and other clients.
+	reasonLocation = "This file includes location data, so it can't be posted. Update the app or choose another."
 )
 
 // Deps is everything New needs.
