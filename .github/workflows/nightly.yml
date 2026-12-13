@@ -6,6 +6,8 @@ name: Nightly
 #                          open, 7 and 28 days, pull to refresh, offline refresh, a top post and back, leave.
 # creator-insights-repeat  the creator insights tests 20 times in a row, to catch a flaky test before a pull request
 #                          does: the Flutter unit and widget tests, and the daily stats emulator tests (Go).
+# media-coverage           report-only line coverage of the app's media code from its own tests (media audit 4C.3),
+#                          in the run's summary. It fails only when the tests fail, never on a percentage.
 
 on:
   schedule:
@@ -102,3 +104,35 @@ jobs:
         run: |
           bash scripts/with-private-tmp.sh firebase emulators:exec --project demo-dzeroth-local --only firestore \
             'cd backend && go test -tags=integration -race -count=20 -run "DailyStats|CreatorInsights|ReadDailyStats" ./internal/identity/'
+
+  media-coverage:
+    name: Media coverage report (Flutter, report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: flutter test --coverage (media tests)
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test --coverage test/features/media test/shared/widgets/post/media test/shared/media \
+            test/features/posts/presentation/media_viewer
+
+      - name: Coverage summary
+        working-directory: app
+        run: |
+          {
+            echo "### Media coverage (from the media tests alone)"
+            echo
+            bash ../scripts/ci/lcov-summary.sh coverage/lcov.info lib/features/media/ lib/shared/widgets/post/media/ \
+              lib/shared/media/ lib/features/posts/presentation/media_viewer/
+          } >>"$GITHUB_STEP_SUMMARY"
