@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"connectrpc.com/connect"
 	communitiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
@@ -57,7 +58,10 @@ type namedAudience struct {
 // cap like any social notification.
 type communityNotifier struct{ slot *emitterSlot }
 
-var _ communities.Events = communityNotifier{}
+var (
+	_ communities.Events            = communityNotifier{}
+	_ communities.JoinRequestEvents = communityNotifier{}
+)
 
 // communityRoleTypes maps each role action to its notification type.
 var communityRoleTypes = map[communities.RoleAction]notifications.Type{
@@ -67,6 +71,8 @@ var communityRoleTypes = map[communities.RoleAction]notifications.Type{
 	communities.RoleActionRemoveModerator:   notifications.TypeCommunityModeratorRemoved,
 	communities.RoleActionRemoveMember:      notifications.TypeCommunityRemoved,
 	communities.RoleActionTransferOwnership: notifications.TypeCommunityOwner,
+	communities.RoleActionApproveRequest:    notifications.TypeCommunityJoinApproved,
+	// DECLINE_REQUEST notifies nobody (Phase 6 design note: a decline is silent).
 }
 
 func (n communityNotifier) RoleChanged(ctx context.Context, e communities.RoleEvent) {
@@ -76,6 +82,23 @@ func (n communityNotifier) RoleChanged(ctx context.Context, e communities.RoleEv
 	}
 	n.slot.emit(ctx, notifications.Event{
 		Type: t, ActorID: e.ActorUID, RecipientIDs: []string{e.TargetUID}, CommunityID: e.CommunityID, At: e.At,
+	})
+}
+
+// JoinRequested tells the owner and the moderators of a PRIVATE community about a new join request: one event, the requester
+// as the actor (the row is one per community per hour, notifications.TypeCommunityJoinRequest).
+func (n communityNotifier) JoinRequested(ctx context.Context, e communities.JoinRequestEvent) {
+	to := make([]string, 0, len(e.Moderators))
+	for _, m := range e.Moderators {
+		if m != "" && m != e.Requester && !slices.Contains(to, m) {
+			to = append(to, m)
+		}
+	}
+	if len(to) == 0 {
+		return
+	}
+	n.slot.emit(ctx, notifications.Event{
+		Type: notifications.TypeCommunityJoinRequest, ActorID: e.Requester, RecipientIDs: to, CommunityID: e.CommunityID, At: e.At,
 	})
 }
 

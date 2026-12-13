@@ -18,7 +18,7 @@ const communityA = "1987654321098765432"
 
 var communityTypes = []Type{
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
-	TypeCommunityRemoved, TypeCommunityOwner,
+	TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinApproved,
 }
 
 func communityEvent(t Type) Event {
@@ -138,6 +138,8 @@ func TestCommunityPushPayloadAndText(t *testing.T) {
 		TypeCommunityModeratorRemoved: {"Moderator role removed", "You are no longer a moderator of a community"},
 		TypeCommunityRemoved:          {"Removed from a community", "A moderator removed you from a community. You can join again"},
 		TypeCommunityOwner:            {"You're the owner", "You are now the owner of a community"},
+		TypeCommunityJoinRequest:      {"New join request", "Someone asked to join a private community you moderate"},
+		TypeCommunityJoinApproved:     {"Request approved", "You're now a member of a private community"},
 	}
 	for ty, text := range want {
 		m := buildMessage("tok", Push{Type: ty, NotificationID: "n1", CommunityID: communityA, ActorID: "alice", Platform: PlatformAndroid})
@@ -174,6 +176,8 @@ func TestCommunityTypesOnTheWire(t *testing.T) {
 		TypeCommunityModeratorRemoved: notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED,
 		TypeCommunityRemoved:          notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_REMOVED,
 		TypeCommunityOwner:            notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_OWNER,
+		TypeCommunityJoinRequest:      notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST,
+		TypeCommunityJoinApproved:     notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED,
 	}
 	for ty, want := range enums {
 		p := ToProto(Notification{ID: "n1", Type: ty, ActorIDs: []string{"alice"}, CommunityID: communityA, CreatedAt: t0})
@@ -192,5 +196,29 @@ func TestCommunityTypesOnTheWire(t *testing.T) {
 	}
 	if strings.Contains(string(pub.data[0]), "name") {
 		t.Errorf("wire event carries a name: %s", pub.data[0])
+	}
+}
+
+// TestDeliver_JoinRequestIsOneRowPerCommunityHour: a burst of join requests to one community inside an hour is one row and
+// one push for each moderator (the hour is in the row id); the next hour is a new row.
+func TestDeliver_JoinRequestIsOneRowPerCommunityHour(t *testing.T) {
+	r := newRig(t, nil)
+	r.addDevice("bob", "d1", "tok-1")
+	ev := communityEvent(TypeCommunityJoinRequest)
+	out, err := r.f.Deliver(context.Background(), ev)
+	mustNoErr(t, err)
+	if out.Created != 1 || out.Pushed != 1 {
+		t.Fatalf("first = %+v, want one row and one push", out)
+	}
+	if _, ok := r.repo.rows["bob"][string(TypeCommunityJoinRequest)+"_"+communityA+"_"+t0.UTC().Format("2006010215")]; !ok {
+		t.Fatalf("rows = %v, want the hour-bucketed id", r.repo.rows)
+	}
+	ev.ActorID, ev.At = "carol", t0.Add(time.Minute)
+	if out, err = r.f.Deliver(context.Background(), ev); err != nil || out.Created != 0 || out.Pushed != 0 {
+		t.Fatalf("same hour = %+v, %v, want nothing new", out, err)
+	}
+	ev.At = t0.Add(time.Hour)
+	if out, err = r.f.Deliver(context.Background(), ev); err != nil || out.Created != 1 {
+		t.Fatalf("next hour = %+v, %v, want a new row", out, err)
 	}
 }

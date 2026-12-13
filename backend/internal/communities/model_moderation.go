@@ -72,7 +72,7 @@ type PostActionInput struct {
 // RoleAction is what SetMemberRole does to its target.
 type RoleAction int
 
-// The six actions of communities.proto MemberRoleAction (UNSPECIFIED is a VALIDATION error before it gets here).
+// The eight actions of communities.proto MemberRoleAction (UNSPECIFIED is a VALIDATION error before it gets here).
 const (
 	RoleActionNone RoleAction = iota
 	RoleActionBan
@@ -83,6 +83,10 @@ const (
 	RoleActionRemoveMember
 	// RoleActionTransferOwnership makes a moderator the owner; the former owner becomes a moderator.
 	RoleActionTransferOwnership
+	// RoleActionApproveRequest makes a pending join request (REQUESTED) a membership.
+	RoleActionApproveRequest
+	// RoleActionDeclineRequest declines a pending join request; the requester may ask again after RequestCooldown.
+	RoleActionDeclineRequest
 )
 
 func (a RoleAction) String() string {
@@ -99,6 +103,10 @@ func (a RoleAction) String() string {
 		return "remove_member"
 	case RoleActionTransferOwnership:
 		return "transfer_ownership"
+	case RoleActionApproveRequest:
+		return "approve_request"
+	case RoleActionDeclineRequest:
+		return "decline_request"
 	}
 	return "none"
 }
@@ -120,6 +128,21 @@ type RoleEvent struct {
 // call.
 type Events interface {
 	RoleChanged(ctx context.Context, e RoleEvent)
+}
+
+// JoinRequestEvent is one new join request: Requester asked to join the PRIVATE community CommunityID at At. Moderators are the
+// owner and the moderators of the community as the service saw it (the people to tell).
+type JoinRequestEvent struct {
+	CommunityID string
+	Requester   string
+	Moderators  []string
+	At          time.Time
+}
+
+// JoinRequestEvents is the optional half of Events that hears about a new join request (a written JoinCommunity on a PRIVATE
+// community, never a replay or an existing request). Same rules as Events: after the commit, best effort.
+type JoinRequestEvents interface {
+	JoinRequested(ctx context.Context, e JoinRequestEvent)
 }
 
 // RoleInput is a SetMemberRole request after the transport layer.
@@ -210,6 +233,8 @@ type SetRoleParams struct {
 	UID, ID, Target, IdemKey, RequestHash string
 	Action                                RoleAction
 	ModlogMax, MaxModerators              int
+	// MaxJoined is the target's joined cap, checked by APPROVE_REQUEST (ErrJoinedLimit).
+	MaxJoined int
 }
 
 // SetRoleResult is what ModerationRepo.SetRole answers. Community is the document after the write (on a replay or no change, as read).

@@ -31,8 +31,14 @@
 //   viewer through posts.Audience: a viewer who is not JOINED (60 s member cache) never receives it (GetPost and GetThread
 //   answer "post not found"; feeds, lists and search drop the row), its author excepted. Such a post cannot be reposted
 //   or quoted. GetCommunityTimeline, ListCommunityMembers and SearchCommunityMembers by a non-member => FORBIDDEN
-//   "private_community" (the owner and moderators are members). JoinCommunity => FORBIDDEN "private_community" until
-//   join requests ship.
+//   "private_community" (the owner and moderators are members). JoinCommunity asks to join instead (Join requests).
+// Join requests (PRIVATE only): JoinCommunity writes the caller's member doc in state REQUESTED (requestedAt), adds the id to
+// communityMemberships.requested and increments communities/{cid}.pendingRequestCount; member_count does not change and the
+// caller's viewer_role becomes REQUESTED. The owner and moderators get one community_join_request notification per community
+// per hour, list the requests with ListCommunityMembers filter REQUESTED and answer with SetMemberRole APPROVE_REQUEST or
+// DECLINE_REQUEST (both logged). An approval notifies the requester (community_join_approved); a decline does not, and the
+// requester may ask again 7 days later. LeaveCommunity withdraws a pending request. Caps: 200 pending requests per community
+// ("community_pending_requests") and 20 per person ("community_join_requests"), exact, in the transaction.
 // A protected account may join and read a community but not post into one (CreatePost: PROTECTED_ACCOUNT).
 //
 // Status:
@@ -116,7 +122,7 @@
 //   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS in allowlist mode (before any lookup).
 //     UpdateCommunity never answers it: the owner may edit whether or not they are in the list (an owner by hand-over
 //     usually is not);
-//   - "private_community": a non-member reads a PRIVATE community's feed or member list, or anyone joins one (Visibility);
+//   - "private_community": a non-member reads a PRIVATE community's feed or member list (Visibility);
 //   - "account_too_new": CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE
 //     (7 days); metadata["eligible_at"] is when it can (RFC 3339, UTC).
 //   Do not retry. Show a fixed message per reason.
@@ -133,7 +139,10 @@
 //   - "communities_created_daily": open mode, one CreateCommunity per account per 24 h, exact; retry_after says when;
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
 //   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community;
-//   - "community_pins": COMMUNITY_MAX_PINS, 3 pinned posts per community.
+//   - "community_pins": COMMUNITY_MAX_PINS, 3 pinned posts per community;
+//   - "community_pending_requests": 200 pending join requests per PRIVATE community;
+//   - "community_join_requests": 20 pending join requests per person;
+//   - "community_join_declined": a request declined less than 7 days ago; retry_after says when the caller may ask again.
 //   Nothing is written.
 // - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
 //   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
@@ -182,6 +191,8 @@ const (
 	CommunityRole_COMMUNITY_ROLE_BANNED CommunityRole = 4
 	// Anyone else (not a member, not banned).
 	CommunityRole_COMMUNITY_ROLE_NONE CommunityRole = 5
+	// Asked to join a PRIVATE community and not answered yet (JoinCommunity). Reads like NONE; Leave withdraws the request.
+	CommunityRole_COMMUNITY_ROLE_REQUESTED CommunityRole = 6
 )
 
 // Enum value maps for CommunityRole.
@@ -193,6 +204,7 @@ var (
 		3: "COMMUNITY_ROLE_MEMBER",
 		4: "COMMUNITY_ROLE_BANNED",
 		5: "COMMUNITY_ROLE_NONE",
+		6: "COMMUNITY_ROLE_REQUESTED",
 	}
 	CommunityRole_value = map[string]int32{
 		"COMMUNITY_ROLE_UNSPECIFIED": 0,
@@ -201,6 +213,7 @@ var (
 		"COMMUNITY_ROLE_MEMBER":      3,
 		"COMMUNITY_ROLE_BANNED":      4,
 		"COMMUNITY_ROLE_NONE":        5,
+		"COMMUNITY_ROLE_REQUESTED":   6,
 	}
 )
 
@@ -473,6 +486,9 @@ const (
 	// The owner and the moderators (roles OWNER and MODERATOR, from the community document), owner first, then the
 	// moderators by user id. Owner and moderators only.
 	CommunityMemberFilter_COMMUNITY_MEMBER_FILTER_MODERATORS CommunityMemberFilter = 3
+	// Pending join requests of a PRIVATE community, oldest first (since = requestedAt). Owner and moderators only. Rows have
+	// role REQUESTED; answer each with SetMemberRole APPROVE_REQUEST or DECLINE_REQUEST.
+	CommunityMemberFilter_COMMUNITY_MEMBER_FILTER_REQUESTED CommunityMemberFilter = 4
 )
 
 // Enum value maps for CommunityMemberFilter.
@@ -482,12 +498,14 @@ var (
 		1: "COMMUNITY_MEMBER_FILTER_JOINED",
 		2: "COMMUNITY_MEMBER_FILTER_BANNED",
 		3: "COMMUNITY_MEMBER_FILTER_MODERATORS",
+		4: "COMMUNITY_MEMBER_FILTER_REQUESTED",
 	}
 	CommunityMemberFilter_value = map[string]int32{
 		"COMMUNITY_MEMBER_FILTER_UNSPECIFIED": 0,
 		"COMMUNITY_MEMBER_FILTER_JOINED":      1,
 		"COMMUNITY_MEMBER_FILTER_BANNED":      2,
 		"COMMUNITY_MEMBER_FILTER_MODERATORS":  3,
+		"COMMUNITY_MEMBER_FILTER_REQUESTED":   4,
 	}
 )
 
@@ -535,6 +553,12 @@ const (
 	MemberRoleAction_MEMBER_ROLE_ACTION_REMOVE_MEMBER MemberRoleAction = 5
 	// Owner only; a moderator becomes the owner and the former owner becomes a moderator.
 	MemberRoleAction_MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP MemberRoleAction = 6
+	// Owner or moderator; the target's pending join request becomes a membership (member_count + 1) and they are notified.
+	// At the target's COMMUNITIES_MAX_JOINED => LIMIT_REACHED "communities_joined". No pending request => success, unchanged.
+	MemberRoleAction_MEMBER_ROLE_ACTION_APPROVE_REQUEST MemberRoleAction = 7
+	// Owner or moderator; the target's pending join request is declined (no notification). They may ask again after
+	// 7 days. No pending request => success, unchanged.
+	MemberRoleAction_MEMBER_ROLE_ACTION_DECLINE_REQUEST MemberRoleAction = 8
 )
 
 // Enum value maps for MemberRoleAction.
@@ -547,6 +571,8 @@ var (
 		4: "MEMBER_ROLE_ACTION_REMOVE_MODERATOR",
 		5: "MEMBER_ROLE_ACTION_REMOVE_MEMBER",
 		6: "MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP",
+		7: "MEMBER_ROLE_ACTION_APPROVE_REQUEST",
+		8: "MEMBER_ROLE_ACTION_DECLINE_REQUEST",
 	}
 	MemberRoleAction_value = map[string]int32{
 		"MEMBER_ROLE_ACTION_UNSPECIFIED":        0,
@@ -556,6 +582,8 @@ var (
 		"MEMBER_ROLE_ACTION_REMOVE_MODERATOR":   4,
 		"MEMBER_ROLE_ACTION_REMOVE_MEMBER":      5,
 		"MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP": 6,
+		"MEMBER_ROLE_ACTION_APPROVE_REQUEST":    7,
+		"MEMBER_ROLE_ACTION_DECLINE_REQUEST":    8,
 	}
 )
 
@@ -619,6 +647,10 @@ const (
 	ModerationLogAction_MODERATION_LOG_ACTION_PIN ModerationLogAction = 11
 	// A post was unpinned (post_id set). A hide that unpins writes its HIDE entry only.
 	ModerationLogAction_MODERATION_LOG_ACTION_UNPIN ModerationLogAction = 12
+	// target's join request was approved.
+	ModerationLogAction_MODERATION_LOG_ACTION_APPROVE_REQUEST ModerationLogAction = 13
+	// target's join request was declined.
+	ModerationLogAction_MODERATION_LOG_ACTION_DECLINE_REQUEST ModerationLogAction = 14
 )
 
 // Enum value maps for ModerationLogAction.
@@ -637,6 +669,8 @@ var (
 		10: "MODERATION_LOG_ACTION_REMOVE_MEMBER",
 		11: "MODERATION_LOG_ACTION_PIN",
 		12: "MODERATION_LOG_ACTION_UNPIN",
+		13: "MODERATION_LOG_ACTION_APPROVE_REQUEST",
+		14: "MODERATION_LOG_ACTION_DECLINE_REQUEST",
 	}
 	ModerationLogAction_value = map[string]int32{
 		"MODERATION_LOG_ACTION_UNSPECIFIED":      0,
@@ -652,6 +686,8 @@ var (
 		"MODERATION_LOG_ACTION_REMOVE_MEMBER":    10,
 		"MODERATION_LOG_ACTION_PIN":              11,
 		"MODERATION_LOG_ACTION_UNPIN":            12,
+		"MODERATION_LOG_ACTION_APPROVE_REQUEST":  13,
+		"MODERATION_LOG_ACTION_DECLINE_REQUEST":  14,
 	}
 )
 
@@ -813,8 +849,11 @@ type Community struct {
 	// The pinned root posts, newest pin first, at most 3 (SetCommunityPin). An id may name a post that has since been
 	// deleted or removed: GetCommunityTimeline's pinned list is what to show.
 	PinnedPostIds []string `protobuf:"bytes,12,rep,name=pinned_post_ids,json=pinnedPostIds,proto3" json:"pinned_post_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Pending join requests of a PRIVATE community, for its owner and moderators only (0 for everyone else and for a
+	// PUBLIC community). Up to 60 s stale.
+	PendingRequestCount int64 `protobuf:"varint,13,opt,name=pending_request_count,json=pendingRequestCount,proto3" json:"pending_request_count,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Community) Reset() {
@@ -929,6 +968,13 @@ func (x *Community) GetPinnedPostIds() []string {
 		return x.PinnedPostIds
 	}
 	return nil
+}
+
+func (x *Community) GetPendingRequestCount() int64 {
+	if x != nil {
+		return x.PendingRequestCount
+	}
+	return 0
 }
 
 // One row of a community's member page.
@@ -2917,7 +2963,7 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"P\n" +
 	"\x11CommunityRuleList\x12;\n" +
-	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xd0\x04\n" +
+	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\x84\x05\n" +
 	"\tCommunity\x12!\n" +
 	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -2936,7 +2982,8 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"avatar_url\x18\n" +
 	" \x01(\tR\tavatarUrl\x12(\n" +
 	"\x10avatar_thumb_url\x18\v \x01(\tR\x0eavatarThumbUrl\x12&\n" +
-	"\x0fpinned_post_ids\x18\f \x03(\tR\rpinnedPostIds\"\x80\x01\n" +
+	"\x0fpinned_post_ids\x18\f \x03(\tR\rpinnedPostIds\x122\n" +
+	"\x15pending_request_count\x18\r \x01(\x03R\x13pendingRequestCount\"\x80\x01\n" +
 	"\x0fCommunityMember\x122\n" +
 	"\x04user\x18\x01 \x01(\v2\x1e.dzeroth.graph.v1.UserListItemR\x04user\x129\n" +
 	"\x04role\x18\x02 \x01(\x0e2%.dzeroth.communities.v1.CommunityRoleR\x04role\"\xf0\x02\n" +
@@ -3073,14 +3120,15 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\apost_id\x18\x03 \x01(\tR\x06postId\x12\x16\n" +
 	"\x06pinned\x18\x04 \x01(\bR\x06pinned\"Z\n" +
 	"\x17SetCommunityPinResponse\x12?\n" +
-	"\tcommunity\x18\x01 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity*\xb6\x01\n" +
+	"\tcommunity\x18\x01 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity*\xd4\x01\n" +
 	"\rCommunityRole\x12\x1e\n" +
 	"\x1aCOMMUNITY_ROLE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14COMMUNITY_ROLE_OWNER\x10\x01\x12\x1c\n" +
 	"\x18COMMUNITY_ROLE_MODERATOR\x10\x02\x12\x19\n" +
 	"\x15COMMUNITY_ROLE_MEMBER\x10\x03\x12\x19\n" +
 	"\x15COMMUNITY_ROLE_BANNED\x10\x04\x12\x17\n" +
-	"\x13COMMUNITY_ROLE_NONE\x10\x05*\x8f\x01\n" +
+	"\x13COMMUNITY_ROLE_NONE\x10\x05\x12\x1c\n" +
+	"\x18COMMUNITY_ROLE_REQUESTED\x10\x06*\x8f\x01\n" +
 	"\x0fCommunityStatus\x12 \n" +
 	"\x1cCOMMUNITY_STATUS_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17COMMUNITY_STATUS_ACTIVE\x10\x01\x12\x1d\n" +
@@ -3103,12 +3151,13 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x16CommunityDirectorySort\x12(\n" +
 	"$COMMUNITY_DIRECTORY_SORT_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCOMMUNITY_DIRECTORY_SORT_TOP\x10\x01\x12 \n" +
-	"\x1cCOMMUNITY_DIRECTORY_SORT_NEW\x10\x02*\xb0\x01\n" +
+	"\x1cCOMMUNITY_DIRECTORY_SORT_NEW\x10\x02*\xd7\x01\n" +
 	"\x15CommunityMemberFilter\x12'\n" +
 	"#COMMUNITY_MEMBER_FILTER_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCOMMUNITY_MEMBER_FILTER_JOINED\x10\x01\x12\"\n" +
 	"\x1eCOMMUNITY_MEMBER_FILTER_BANNED\x10\x02\x12&\n" +
-	"\"COMMUNITY_MEMBER_FILTER_MODERATORS\x10\x03*\x91\x02\n" +
+	"\"COMMUNITY_MEMBER_FILTER_MODERATORS\x10\x03\x12%\n" +
+	"!COMMUNITY_MEMBER_FILTER_REQUESTED\x10\x04*\xe1\x02\n" +
 	"\x10MemberRoleAction\x12\"\n" +
 	"\x1eMEMBER_ROLE_ACTION_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MEMBER_ROLE_ACTION_BAN\x10\x01\x12\x1c\n" +
@@ -3116,7 +3165,9 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"!MEMBER_ROLE_ACTION_MAKE_MODERATOR\x10\x03\x12'\n" +
 	"#MEMBER_ROLE_ACTION_REMOVE_MODERATOR\x10\x04\x12$\n" +
 	" MEMBER_ROLE_ACTION_REMOVE_MEMBER\x10\x05\x12)\n" +
-	"%MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP\x10\x06*\xf2\x03\n" +
+	"%MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP\x10\x06\x12&\n" +
+	"\"MEMBER_ROLE_ACTION_APPROVE_REQUEST\x10\a\x12&\n" +
+	"\"MEMBER_ROLE_ACTION_DECLINE_REQUEST\x10\b*\xc8\x04\n" +
 	"\x13ModerationLogAction\x12%\n" +
 	"!MODERATION_LOG_ACTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aMODERATION_LOG_ACTION_HIDE\x10\x01\x12!\n" +
@@ -3131,7 +3182,9 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"#MODERATION_LOG_ACTION_REMOVE_MEMBER\x10\n" +
 	"\x12\x1d\n" +
 	"\x19MODERATION_LOG_ACTION_PIN\x10\v\x12\x1f\n" +
-	"\x1bMODERATION_LOG_ACTION_UNPIN\x10\f2\xcd\x0e\n" +
+	"\x1bMODERATION_LOG_ACTION_UNPIN\x10\f\x12)\n" +
+	"%MODERATION_LOG_ACTION_APPROVE_REQUEST\x10\r\x12)\n" +
+	"%MODERATION_LOG_ACTION_DECLINE_REQUEST\x10\x0e2\xcd\x0e\n" +
 	"\x10CommunityService\x12r\n" +
 	"\x0fCreateCommunity\x12..dzeroth.communities.v1.CreateCommunityRequest\x1a/.dzeroth.communities.v1.CreateCommunityResponse\x12r\n" +
 	"\x0fUpdateCommunity\x12..dzeroth.communities.v1.UpdateCommunityRequest\x1a/.dzeroth.communities.v1.UpdateCommunityResponse\x12n\n" +

@@ -29,9 +29,15 @@
 //     viewer through posts.Audience: a viewer who is not JOINED (60 s member cache) never receives it (GetPost and GetThread
 //     answer "post not found"; feeds, lists and search drop the row), its author excepted. Such a post cannot be reposted
 //     or quoted. GetCommunityTimeline, ListCommunityMembers and SearchCommunityMembers by a non-member => FORBIDDEN
-//     "private_community" (the owner and moderators are members). JoinCommunity => FORBIDDEN "private_community" until
-//     join requests ship.
+//     "private_community" (the owner and moderators are members). JoinCommunity asks to join instead (Join requests).
 //
+// Join requests (PRIVATE only): JoinCommunity writes the caller's member doc in state REQUESTED (requestedAt), adds the id to
+// communityMemberships.requested and increments communities/{cid}.pendingRequestCount; member_count does not change and the
+// caller's viewer_role becomes REQUESTED. The owner and moderators get one community_join_request notification per community
+// per hour, list the requests with ListCommunityMembers filter REQUESTED and answer with SetMemberRole APPROVE_REQUEST or
+// DECLINE_REQUEST (both logged). An approval notifies the requester (community_join_approved); a decline does not, and the
+// requester may ask again 7 days later. LeaveCommunity withdraws a pending request. Caps: 200 pending requests per community
+// ("community_pending_requests") and 20 per person ("community_join_requests"), exact, in the transaction.
 // A protected account may join and read a community but not post into one (CreatePost: PROTECTED_ACCOUNT).
 //
 // Status:
@@ -116,7 +122,7 @@
 //   - "not_creator": CreateCommunity by a caller outside COMMUNITY_CREATORS in allowlist mode (before any lookup).
 //     UpdateCommunity never answers it: the owner may edit whether or not they are in the list (an owner by hand-over
 //     usually is not);
-//   - "private_community": a non-member reads a PRIVATE community's feed or member list, or anyone joins one (Visibility);
+//   - "private_community": a non-member reads a PRIVATE community's feed or member list (Visibility);
 //   - "account_too_new": CreateCommunity in open mode by an account younger than COMMUNITY_CREATE_MIN_ACCOUNT_AGE
 //     (7 days); metadata["eligible_at"] is when it can (RFC 3339, UTC).
 //     Do not retry. Show a fixed message per reason.
@@ -133,7 +139,10 @@
 //   - "communities_created_daily": open mode, one CreateCommunity per account per 24 h, exact; retry_after says when;
 //   - "communities_joined": COMMUNITIES_MAX_JOINED, 50 joined communities per user, exact;
 //   - "community_moderators": COMMUNITY_MAX_MODERATORS, 10 per community;
-//   - "community_pins": COMMUNITY_MAX_PINS, 3 pinned posts per community.
+//   - "community_pins": COMMUNITY_MAX_PINS, 3 pinned posts per community;
+//   - "community_pending_requests": 200 pending join requests per PRIVATE community;
+//   - "community_join_requests": 20 pending join requests per person;
+//   - "community_join_declined": a request declined less than 7 days ago; retry_after says when the caller may ask again.
 //     Nothing is written.
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
 //   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
@@ -289,6 +298,8 @@ type CommunityServiceClient interface {
 	// of memberCount. The transaction never reads the community doc (its status comes from the 60 s cache),
 	// so a join burst cannot abort other joins on a read lock; member_count in the response may lag by up to 60 s.
 	// At COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined".
+	// A PRIVATE community: the join is a request (Join requests above). The transaction also reads the community (the
+	// pending cap) and answers with viewer_role REQUESTED; an existing request => success, unchanged.
 	JoinCommunity(context.Context, *connect.Request[v1.JoinCommunityRequest]) (*connect.Response[v1.JoinCommunityResponse], error)
 	// Leave a community. The owner => COMMUNITY_STATE "owner", writing nothing. A moderator also leaves moderator_ids, logged as
 	// MODERATOR_LEFT. Not a member (a banned user included: the ban stays) => success, the idempotency doc only.
@@ -692,6 +703,8 @@ type CommunityServiceHandler interface {
 	// of memberCount. The transaction never reads the community doc (its status comes from the 60 s cache),
 	// so a join burst cannot abort other joins on a read lock; member_count in the response may lag by up to 60 s.
 	// At COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined".
+	// A PRIVATE community: the join is a request (Join requests above). The transaction also reads the community (the
+	// pending cap) and answers with viewer_role REQUESTED; an existing request => success, unchanged.
 	JoinCommunity(context.Context, *connect.Request[v1.JoinCommunityRequest]) (*connect.Response[v1.JoinCommunityResponse], error)
 	// Leave a community. The owner => COMMUNITY_STATE "owner", writing nothing. A moderator also leaves moderator_ids, logged as
 	// MODERATOR_LEFT. Not a member (a banned user included: the ban stays) => success, the idempotency doc only.

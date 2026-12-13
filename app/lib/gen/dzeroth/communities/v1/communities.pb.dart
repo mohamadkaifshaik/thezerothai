@@ -172,6 +172,7 @@ class Community extends $pb.GeneratedMessage {
     $core.String? avatarUrl,
     $core.String? avatarThumbUrl,
     $core.Iterable<$core.String>? pinnedPostIds,
+    $fixnum.Int64? pendingRequestCount,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -186,6 +187,8 @@ class Community extends $pb.GeneratedMessage {
     if (avatarUrl != null) result.avatarUrl = avatarUrl;
     if (avatarThumbUrl != null) result.avatarThumbUrl = avatarThumbUrl;
     if (pinnedPostIds != null) result.pinnedPostIds.addAll(pinnedPostIds);
+    if (pendingRequestCount != null)
+      result.pendingRequestCount = pendingRequestCount;
     return result;
   }
 
@@ -220,6 +223,7 @@ class Community extends $pb.GeneratedMessage {
     ..aOS(10, _omitFieldNames ? '' : 'avatarUrl')
     ..aOS(11, _omitFieldNames ? '' : 'avatarThumbUrl')
     ..pPS(12, _omitFieldNames ? '' : 'pinnedPostIds')
+    ..aInt64(13, _omitFieldNames ? '' : 'pendingRequestCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -357,6 +361,17 @@ class Community extends $pb.GeneratedMessage {
   /// deleted or removed: GetCommunityTimeline's pinned list is what to show.
   @$pb.TagNumber(12)
   $pb.PbList<$core.String> get pinnedPostIds => $_getList(11);
+
+  /// Pending join requests of a PRIVATE community, for its owner and moderators only (0 for everyone else and for a
+  /// PUBLIC community). Up to 60 s stale.
+  @$pb.TagNumber(13)
+  $fixnum.Int64 get pendingRequestCount => $_getI64(12);
+  @$pb.TagNumber(13)
+  set pendingRequestCount($fixnum.Int64 value) => $_setInt64(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasPendingRequestCount() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearPendingRequestCount() => $_clearField(13);
 }
 
 /// One row of a community's member page.
@@ -3204,6 +3219,8 @@ class CommunityServiceApi {
   /// of memberCount. The transaction never reads the community doc (its status comes from the 60 s cache),
   /// so a join burst cannot abort other joins on a read lock; member_count in the response may lag by up to 60 s.
   /// At COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined".
+  /// A PRIVATE community: the join is a request (Join requests above). The transaction also reads the community (the
+  /// pending cap) and answers with viewer_role REQUESTED; an existing request => success, unchanged.
   $async.Future<JoinCommunityResponse> joinCommunity(
           $pb.ClientContext? ctx, JoinCommunityRequest request) =>
       _client.invoke<JoinCommunityResponse>(ctx, 'CommunityService',

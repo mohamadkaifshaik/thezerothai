@@ -73,6 +73,12 @@ const (
 	LimitModerators = "community_moderators"
 	// LimitPins is MaxPins (3 pinned posts per community).
 	LimitPins = "community_pins"
+	// LimitPendingRequests is MaxPendingRequests (200 pending join requests per PRIVATE community).
+	LimitPendingRequests = "community_pending_requests"
+	// LimitJoinRequests is MaxRequestsPerUser (20 pending join requests per person).
+	LimitJoinRequests = "community_join_requests"
+	// LimitJoinDeclined is RequestCooldown: a request declined less than 7 days ago. The error carries Retry-After.
+	LimitJoinDeclined = "community_join_declined"
 )
 
 // LimitReached is FAILED_PRECONDITION + LIMIT_REACHED with metadata["limit"] = limit (one of the Limit* names).

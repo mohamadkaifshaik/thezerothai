@@ -118,7 +118,8 @@ func scrub(log []LogEntry, uid string) ([]LogEntry, int) {
 // when uid owns the community and has moderators, one memberships doc per candidate successor tried (at most 10; the account check is
 // identity.Directory, cache-first). It then
 //
-//   - deletes uid's member doc, and lowers memberCount by one if it was JOINED (a BANNED member never counted);
+//   - deletes uid's member doc, and lowers memberCount by one if it was JOINED (a BANNED member never counted), or
+//     pendingRequestCount by one if it was REQUESTED;
 //   - removes uid from moderatorIds;
 //   - for an owned community (F12) hands it to the first ACTIVE uid in moderatorIds (appointment order): it becomes ownerId, leaves
 //     moderatorIds, gets the community in its owned and modlogged (a field-level Update of its memberships, which must exist: a
@@ -174,8 +175,11 @@ func (r *FirestoreRepo) PurgeCommunity(ctx context.Context, uid, cid string, p P
 		}
 		if !missing {
 			var updates []firestore.Update
-			if memberState == MemberJoined {
+			switch memberState {
+			case MemberJoined:
 				updates = append(updates, memberCountDelta(-1))
+			case MemberRequested: // a pending join request leaves the community's count
+				updates = append(updates, pendingDelta(-1))
 			}
 			mods := slices.Clone(c.ModeratorIDs)
 			modsChanged := false
@@ -284,9 +288,11 @@ func NewEraser(repo PagePurger, dir identity.Directory, opts ...EraserOption) *E
 	return e
 }
 
-// union is joined ∪ owned ∪ banned ∪ modlogged, de-duplicated and sorted: every community that can hold the user's uid (I-M, I-L).
+// union is joined ∪ owned ∪ banned ∪ modlogged ∪ requested, de-duplicated and sorted: every community that can hold the user's uid
+// (I-M, I-L). A DECLINED member doc is reached through modlogged: the decline is logged with the user as its target.
 func (m Memberships) union() []string {
-	all := make([]string, 0, len(m.Joined)+len(m.Owned)+len(m.Banned)+len(m.Modlogged))
+	all := make([]string, 0, len(m.Joined)+len(m.Owned)+len(m.Banned)+len(m.Modlogged)+len(m.Requested))
+	all = append(all, m.Requested...)
 	all = append(all, m.Joined...)
 	all = append(all, m.Owned...)
 	all = append(all, m.Banned...)

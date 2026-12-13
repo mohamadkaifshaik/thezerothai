@@ -121,6 +121,17 @@ class NotificationType extends $pb.ProtobufEnum {
       NotificationType._(
           19, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_OWNER');
 
+  /// actor asked to join a PRIVATE community you own or moderate (community_id). One row per community per hour, so a
+  /// burst of requests is one row; actor is the first requester of that hour. Tapping opens the community's Requests page.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST =
+      NotificationType._(
+          20, _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST');
+
+  /// actor (the owner or a moderator) approved your request to join a PRIVATE community (community_id). One row per approval.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =
+      NotificationType._(21,
+          _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED');
+
   static const $core.List<NotificationType> values = <NotificationType>[
     NOTIFICATION_TYPE_UNSPECIFIED,
     NOTIFICATION_TYPE_FOLLOW,
@@ -142,10 +153,12 @@ class NotificationType extends $pb.ProtobufEnum {
     NOTIFICATION_TYPE_COMMUNITY_MODERATOR_REMOVED,
     NOTIFICATION_TYPE_COMMUNITY_REMOVED,
     NOTIFICATION_TYPE_COMMUNITY_OWNER,
+    NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST,
+    NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED,
   ];
 
   static final $core.List<NotificationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 19);
+      $pb.ProtobufEnum.$_initByValueList(values, 21);
   static NotificationType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

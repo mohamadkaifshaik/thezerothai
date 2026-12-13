@@ -57,6 +57,8 @@ func (s *Server) ListCommunityMembers(ctx context.Context, req *connect.Request[
 		in.Filter = FilterBanned
 	case communitiesv1.CommunityMemberFilter_COMMUNITY_MEMBER_FILTER_MODERATORS:
 		in.Filter = FilterModerators
+	case communitiesv1.CommunityMemberFilter_COMMUNITY_MEMBER_FILTER_REQUESTED:
+		in.Filter = FilterRequested
 	default:
 		return nil, apierr.Validation("filter", "filter is not a known value")
 	}
