@@ -16,6 +16,7 @@ import 'package:dzeroth/gen/dzeroth/articles/v1/articles.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
@@ -98,6 +99,66 @@ void main() {
         (await store.read(const FeedKey.home())).posts
             .map((p) => p.post.postId),
         [postId(1)],
+      );
+    },
+  );
+
+  test('update refreshes the cached post\'s article preview', () async {
+    final view = postView(1, authorId: 'alice')
+      ..post.article = posts.ArticlePreview(articleId: 'a' * 32, title: 'Old');
+    await store.applyColdOpen(
+      const FeedKey.home(),
+      posts: [view],
+      sinceToken: 's',
+      nextPageToken: '',
+      session: store.session,
+    );
+    final editedAt = DateTime.now().toUtc();
+    final answer = postView(1, authorId: 'alice')
+      ..post.article = posts.ArticlePreview(
+        articleId: 'a' * 32,
+        title: 'New',
+        excerpt: 'Fresh',
+        textIsTitle: true,
+      );
+    reply.complete(
+      pb.UpdateArticleResponse(
+        article: pb.Article(
+          articleId: 'a' * 32,
+          authorId: 'alice',
+          revision: Int64(4),
+          title: 'New',
+          bodyJson: '[]',
+          postId: answer.post.postId,
+          editedAt: Timestamp.fromDateTime(editedAt),
+        ),
+        post: answer,
+      ),
+    );
+    final record = await repo.update(
+      ArticleDraft(id: 'a' * 32, authorId: 'alice', revision: 3, title: 'New'),
+      expectedRevision: 3,
+    );
+    expect(record.draft.revision, 4);
+    expect(record.editedAt, editedAt);
+    final cached = (await store.read(const FeedKey.home())).posts.single;
+    expect(cached.post.article.title, 'New');
+    expect(cached.post.article.excerpt, 'Fresh');
+    expect(cached.post.article.textIsTitle, isTrue);
+  });
+
+  test(
+    'an update refused as changed elsewhere is a revision conflict',
+    () async {
+      reply.completeError(
+        connect.ConnectException(connect.Code.aborted, 'article changed'),
+      );
+      await expectLater(
+        repo.update(
+          ArticleDraft(id: 'a' * 32, authorId: 'alice', revision: 3),
+          expectedRevision: 3,
+        ),
+        throwsA(isA<ArticleRevisionConflict>()),
       );
     },
   );

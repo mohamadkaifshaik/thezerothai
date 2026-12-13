@@ -24,6 +24,12 @@ class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
 class _Repo implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   _Repo({this.pending = false, this.stored, this.canChoose = true});
 
   final bool pending;

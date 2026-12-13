@@ -15,7 +15,7 @@ extension _ArticlesLeave on _ArticlesScreenState {
     if (record == null ||
         store == null ||
         !_dirty ||
-        record.published ||
+        (record.published && !_updating) ||
         record.publicationPending) {
       return;
     }
@@ -64,7 +64,11 @@ extension _ArticlesLeave on _ArticlesScreenState {
           record.draft.coverMediaId,
           record.draft.blocks,
         );
-    if (same || record.published || record.publicationPending) {
+    if (record.published && !widget.update) {
+      // Kept for the next time the author edits it.
+      return;
+    }
+    if (same || record.publicationPending) {
       await _clearLocal(record.draft.id);
       return;
     }
@@ -76,7 +80,7 @@ extension _ArticlesLeave on _ArticlesScreenState {
       if (stale) _conflict = record;
     });
     _contentSnapshot = _contentStamp;
-    if (!stale) {
+    if (!stale && !record.published) {
       _debounce?.cancel();
       _debounce = Timer(
         const Duration(milliseconds: 200),
@@ -94,6 +98,7 @@ extension _ArticlesLeave on _ArticlesScreenState {
   /// this article: Preview, Focus).
   Future<bool> _readyToLeave({bool sameArticle = false}) async {
     final record = _record;
+    if (_updating) return !_dirty || await _confirmDiscardUpdate();
     if (record == null ||
         widget.reader ||
         widget.preview ||

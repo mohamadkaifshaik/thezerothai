@@ -34,6 +34,9 @@ type record struct {
 	PendingAt     time.Time `firestore:"pendingAt"`
 	Caption       string    `firestore:"caption"`
 	ReplyPolicy   int32     `firestore:"replyPolicy"`
+	// EditedAt is when UpdateArticle last changed the published article; nil when it never did. UpdatedAt is left alone
+	// by an update, so the Published list keeps its publish order.
+	EditedAt *time.Time `firestore:"editedAt,omitempty"`
 }
 type repository interface {
 	get(context.Context, string) (*record, error)

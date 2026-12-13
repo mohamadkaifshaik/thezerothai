@@ -73,6 +73,14 @@ const Article$json = {
       '6': '.dzeroth.common.v1.MediaRef',
       '10': 'images'
     },
+    {
+      '1': 'edited_at',
+      '3': 15,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'editedAt'
+    },
   ],
 };
 
@@ -88,7 +96,8 @@ final $typed_data.Uint8List articleDescriptor = $convert.base64Decode(
     'xpY2F0aW9uQ2FwdGlvbhJXChhwdWJsaWNhdGlvbl9yZXBseV9wb2xpY3kYDCABKA4yHS5kemVy'
     'b3RoLnBvc3RzLnYxLlJlcGx5UG9saWN5UhZwdWJsaWNhdGlvblJlcGx5UG9saWN5EhgKB2V4Y2'
     'VycHQYDSABKAlSB2V4Y2VycHQSMwoGaW1hZ2VzGA4gAygLMhsuZHplcm90aC5jb21tb24udjEu'
-    'TWVkaWFSZWZSBmltYWdlcw==');
+    'TWVkaWFSZWZSBmltYWdlcxI3CgllZGl0ZWRfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVG'
+    'ltZXN0YW1wUghlZGl0ZWRBdA==');
 
 @$core.Deprecated('Use getArticleRequestDescriptor instead')
 const GetArticleRequest$json = {
@@ -307,6 +316,58 @@ final $typed_data.Uint8List publishArticleResponseDescriptor = $convert.base64De
     'ljbGVzLnYxLkFydGljbGVSB2FydGljbGUSLgoEcG9zdBgCIAEoCzIaLmR6ZXJvdGgucG9zdHMu'
     'djEuUG9zdFZpZXdSBHBvc3Q=');
 
+@$core.Deprecated('Use updateArticleRequestDescriptor instead')
+const UpdateArticleRequest$json = {
+  '1': 'UpdateArticleRequest',
+  '2': [
+    {'1': 'article_id', '3': 1, '4': 1, '5': 9, '10': 'articleId'},
+    {
+      '1': 'expected_revision',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'expectedRevision'
+    },
+    {'1': 'title', '3': 3, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'body_json', '3': 4, '4': 1, '5': 9, '10': 'bodyJson'},
+  ],
+};
+
+/// Descriptor for `UpdateArticleRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateArticleRequestDescriptor = $convert.base64Decode(
+    'ChRVcGRhdGVBcnRpY2xlUmVxdWVzdBIdCgphcnRpY2xlX2lkGAEgASgJUglhcnRpY2xlSWQSKw'
+    'oRZXhwZWN0ZWRfcmV2aXNpb24YAiABKANSEGV4cGVjdGVkUmV2aXNpb24SFAoFdGl0bGUYAyAB'
+    'KAlSBXRpdGxlEhsKCWJvZHlfanNvbhgEIAEoCVIIYm9keUpzb24=');
+
+@$core.Deprecated('Use updateArticleResponseDescriptor instead')
+const UpdateArticleResponse$json = {
+  '1': 'UpdateArticleResponse',
+  '2': [
+    {
+      '1': 'article',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.articles.v1.Article',
+      '10': 'article'
+    },
+    {
+      '1': 'post',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.posts.v1.PostView',
+      '10': 'post'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateArticleResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateArticleResponseDescriptor = $convert.base64Decode(
+    'ChVVcGRhdGVBcnRpY2xlUmVzcG9uc2USNgoHYXJ0aWNsZRgBIAEoCzIcLmR6ZXJvdGguYXJ0aW'
+    'NsZXMudjEuQXJ0aWNsZVIHYXJ0aWNsZRIuCgRwb3N0GAIgASgLMhouZHplcm90aC5wb3N0cy52'
+    'MS5Qb3N0Vmlld1IEcG9zdA==');
+
 const $core.Map<$core.String, $core.dynamic> ArticleServiceBase$json = {
   '1': 'ArticleService',
   '2': [
@@ -336,6 +397,11 @@ const $core.Map<$core.String, $core.dynamic> ArticleServiceBase$json = {
       '1': 'PublishArticle',
       '2': '.dzeroth.articles.v1.PublishArticleRequest',
       '3': '.dzeroth.articles.v1.PublishArticleResponse'
+    },
+    {
+      '1': 'UpdateArticle',
+      '2': '.dzeroth.articles.v1.UpdateArticleRequest',
+      '3': '.dzeroth.articles.v1.UpdateArticleResponse'
     },
   ],
 };
@@ -367,6 +433,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.articles.v1.DeleteArticleResponse': DeleteArticleResponse$json,
   '.dzeroth.articles.v1.PublishArticleRequest': PublishArticleRequest$json,
   '.dzeroth.articles.v1.PublishArticleResponse': PublishArticleResponse$json,
+  '.dzeroth.articles.v1.UpdateArticleRequest': UpdateArticleRequest$json,
+  '.dzeroth.articles.v1.UpdateArticleResponse': UpdateArticleResponse$json,
 };
 
 /// Descriptor for `ArticleService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -380,4 +448,6 @@ final $typed_data.Uint8List articleServiceDescriptor = $convert.base64Decode(
     'aWNsZRIpLmR6ZXJvdGguYXJ0aWNsZXMudjEuRGVsZXRlQXJ0aWNsZVJlcXVlc3QaKi5kemVyb3'
     'RoLmFydGljbGVzLnYxLkRlbGV0ZUFydGljbGVSZXNwb25zZRJpCg5QdWJsaXNoQXJ0aWNsZRIq'
     'LmR6ZXJvdGguYXJ0aWNsZXMudjEuUHVibGlzaEFydGljbGVSZXF1ZXN0GisuZHplcm90aC5hcn'
-    'RpY2xlcy52MS5QdWJsaXNoQXJ0aWNsZVJlc3BvbnNl');
+    'RpY2xlcy52MS5QdWJsaXNoQXJ0aWNsZVJlc3BvbnNlEmYKDVVwZGF0ZUFydGljbGUSKS5kemVy'
+    'b3RoLmFydGljbGVzLnYxLlVwZGF0ZUFydGljbGVSZXF1ZXN0GiouZHplcm90aC5hcnRpY2xlcy'
+    '52MS5VcGRhdGVBcnRpY2xlUmVzcG9uc2U=');

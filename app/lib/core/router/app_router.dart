@@ -102,6 +102,9 @@ class AppRouter {
       '/articles/${Uri.encodeComponent(id)}';
   static String articleEditPath(String id) =>
       '$articlesPath/edit/${Uri.encodeComponent(id)}';
+
+  /// Editing a published article (its author only): Update replaces it.
+  static String articleUpdatePath(String id) => '${articleEditPath(id)}/update';
   static const settingsPath = '/settings';
   // The Notifications tab, behind the `notifications` flag.
   static const notificationsPath = '/notifications';

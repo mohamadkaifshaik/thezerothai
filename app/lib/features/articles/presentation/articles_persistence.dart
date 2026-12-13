@@ -23,6 +23,8 @@ extension _ArticlesPersistence on _ArticlesScreenState {
 
   Future<bool> _saveNow() async {
     _debounce?.cancel();
+    // A published article is never saved: Update replaces it.
+    if (_record?.published ?? false) return !_dirty;
     if (_saving) return false;
     if (!_dirty) return true;
     if (_conflict != null) return false;
@@ -147,7 +149,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
       _conflict = null;
       _dirty = true;
     });
-    await _save();
+    await (_updating ? _update() : _save());
   }
 
   /// Reload: replace the editor with the server copy (the author chose to).
@@ -216,7 +218,11 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     if (needsSave) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final id = widget.articleId;
-    if (id != null && (widget.preview || (widget.focus && !widget.reader))) {
+    if (id != null && widget.update && !context.canPop()) {
+      // Opened from a link: Back from editing is the article.
+      context.go(AppRouter.articlePath(id));
+    } else if (id != null &&
+        (widget.preview || (widget.focus && !widget.reader))) {
       // Preview and focus are views of the editor: Back is the editor.
       context.replace(AppRouter.articleEditPath(id));
     } else if (context.canPop()) {
@@ -365,12 +371,15 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     ];
   }
 
-  Future<void> _showPublishChecklist(List<String> missing) async {
+  Future<void> _showPublishChecklist(
+    List<String> missing, {
+    String title = 'Not ready to publish',
+  }) async {
     final colors = Theme.of(context).colorScheme;
     await showAppMaterialDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Not ready to publish'),
+        title: Text(title),
         content: Column(
           key: const ValueKey('article-publish-checklist'),
           mainAxisSize: MainAxisSize.min,

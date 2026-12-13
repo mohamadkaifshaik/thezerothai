@@ -39,6 +39,7 @@ class Article extends $pb.GeneratedMessage {
     $2.ReplyPolicy? publicationReplyPolicy,
     $core.String? excerpt,
     $core.Iterable<$1.MediaRef>? images,
+    $0.Timestamp? editedAt,
   }) {
     final result = Article._();
     if (articleId != null) result.articleId = articleId;
@@ -58,6 +59,7 @@ class Article extends $pb.GeneratedMessage {
       result.publicationReplyPolicy = publicationReplyPolicy;
     if (excerpt != null) result.excerpt = excerpt;
     if (images != null) result.images.addAll(images);
+    if (editedAt != null) result.editedAt = editedAt;
     return result;
   }
 
@@ -92,6 +94,8 @@ class Article extends $pb.GeneratedMessage {
     ..aOS(13, _omitFieldNames ? '' : 'excerpt')
     ..pPM<$1.MediaRef>(14, _omitFieldNames ? '' : 'images',
         subBuilder: $1.MediaRef.$_createMessage)
+    ..aOM<$0.Timestamp>(15, _omitFieldNames ? '' : 'editedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -243,6 +247,18 @@ class Article extends $pb.GeneratedMessage {
   /// body_json. Never sent by SaveArticle; the server ignores it on input.
   @$pb.TagNumber(14)
   $pb.PbList<$1.MediaRef> get images => $_getList(13);
+
+  /// When the published article was last changed by UpdateArticle; unset when it never was (and on drafts).
+  @$pb.TagNumber(15)
+  $0.Timestamp get editedAt => $_getN(14);
+  @$pb.TagNumber(15)
+  set editedAt($0.Timestamp value) => $_setField(15, value);
+  @$pb.TagNumber(15)
+  $core.bool hasEditedAt() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearEditedAt() => $_clearField(15);
+  @$pb.TagNumber(15)
+  $0.Timestamp ensureEditedAt() => $_ensure(14);
 }
 
 class GetArticleRequest extends $pb.GeneratedMessage {
@@ -965,6 +981,179 @@ class PublishArticleResponse extends $pb.GeneratedMessage {
   $2.PostView ensurePost() => $_ensure(1);
 }
 
+class UpdateArticleRequest extends $pb.GeneratedMessage {
+  factory UpdateArticleRequest({
+    $core.String? articleId,
+    $fixnum.Int64? expectedRevision,
+    $core.String? title,
+    $core.String? bodyJson,
+  }) {
+    final result = UpdateArticleRequest._();
+    if (articleId != null) result.articleId = articleId;
+    if (expectedRevision != null) result.expectedRevision = expectedRevision;
+    if (title != null) result.title = title;
+    if (bodyJson != null) result.bodyJson = bodyJson;
+    return result;
+  }
+
+  UpdateArticleRequest._();
+
+  factory UpdateArticleRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateArticleRequest()..mergeFromBuffer(data, registry);
+  factory UpdateArticleRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateArticleRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateArticleRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.articles.v1'),
+      createEmptyInstance: UpdateArticleRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'articleId')
+    ..aInt64(2, _omitFieldNames ? '' : 'expectedRevision')
+    ..aOS(3, _omitFieldNames ? '' : 'title')
+    ..aOS(4, _omitFieldNames ? '' : 'bodyJson')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateArticleRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateArticleRequest copyWith(void Function(UpdateArticleRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateArticleRequest))
+          as UpdateArticleRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateArticleRequest() / UpdateArticleRequest.new instead')
+  static UpdateArticleRequest create() => UpdateArticleRequest._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateArticleRequest._();
+  @$core.override
+  UpdateArticleRequest createEmptyInstance() => UpdateArticleRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateArticleRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateArticleRequest>(
+          UpdateArticleRequest.$_createMessage);
+  static UpdateArticleRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get articleId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set articleId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasArticleId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearArticleId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get expectedRevision => $_getI64(1);
+  @$pb.TagNumber(2)
+  set expectedRevision($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedRevision() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedRevision() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get title => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set title($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTitle() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTitle() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get bodyJson => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set bodyJson($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBodyJson() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBodyJson() => $_clearField(4);
+}
+
+class UpdateArticleResponse extends $pb.GeneratedMessage {
+  factory UpdateArticleResponse({
+    Article? article,
+    $2.PostView? post,
+  }) {
+    final result = UpdateArticleResponse._();
+    if (article != null) result.article = article;
+    if (post != null) result.post = post;
+    return result;
+  }
+
+  UpdateArticleResponse._();
+
+  factory UpdateArticleResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateArticleResponse()..mergeFromBuffer(data, registry);
+  factory UpdateArticleResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateArticleResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateArticleResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.articles.v1'),
+      createEmptyInstance: UpdateArticleResponse.$_createMessage)
+    ..aOM<Article>(1, _omitFieldNames ? '' : 'article',
+        subBuilder: Article.$_createMessage)
+    ..aOM<$2.PostView>(2, _omitFieldNames ? '' : 'post',
+        subBuilder: $2.PostView.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateArticleResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateArticleResponse copyWith(
+          void Function(UpdateArticleResponse) updates) =>
+      super.copyWith((message) => updates(message as UpdateArticleResponse))
+          as UpdateArticleResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateArticleResponse() / UpdateArticleResponse.new instead')
+  static UpdateArticleResponse create() => UpdateArticleResponse._();
+  static $pb.GeneratedMessage $_createMessage() => UpdateArticleResponse._();
+  @$core.override
+  UpdateArticleResponse createEmptyInstance() => UpdateArticleResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateArticleResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateArticleResponse>(
+          UpdateArticleResponse.$_createMessage);
+  static UpdateArticleResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Article get article => $_getN(0);
+  @$pb.TagNumber(1)
+  set article(Article value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasArticle() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearArticle() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Article ensureArticle() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $2.PostView get post => $_getN(1);
+  @$pb.TagNumber(2)
+  set post($2.PostView value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPost() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPost() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $2.PostView ensurePost() => $_ensure(1);
+}
+
 /// Article bodies are read separately from bounded timeline previews.
 class ArticleServiceApi {
   final $pb.RpcClient _client;
@@ -995,6 +1184,17 @@ class ArticleServiceApi {
           $pb.ClientContext? ctx, PublishArticleRequest request) =>
       _client.invoke<PublishArticleResponse>(ctx, 'ArticleService',
           'PublishArticle', request, PublishArticleResponse());
+
+  /// Replaces the title and body of the caller's published article and refreshes its post's preview (title, excerpt,
+  /// read time) in the same transaction. The content must pass the publish rules. The cover, caption, reply policy and
+  /// the post's own text stay as published. A new inline image is attached to the post (the same rules as at publish:
+  /// FAILED_PRECONDITION + MEDIA_NOT_READY when one is not usable). expected_revision must be the article's revision
+  /// (ABORTED otherwise); a retry of an update that already landed (revision is expected_revision + 1 with the same
+  /// title and body) answers the stored article. An unpublished article is FAILED_PRECONDITION: save and publish it.
+  $async.Future<UpdateArticleResponse> updateArticle(
+          $pb.ClientContext? ctx, UpdateArticleRequest request) =>
+      _client.invoke<UpdateArticleResponse>(ctx, 'ArticleService',
+          'UpdateArticle', request, UpdateArticleResponse());
 }
 
 const $core.bool _omitFieldNames =

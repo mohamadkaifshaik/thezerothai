@@ -22,6 +22,12 @@ ArticleBlock _paragraph(String text) => ArticleBlock(
 );
 
 class _Repository implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   _Repository({String title = '', List<ArticleBlock> blocks = const []})
     : record = ArticleRecord(
         draft: ArticleDraft(

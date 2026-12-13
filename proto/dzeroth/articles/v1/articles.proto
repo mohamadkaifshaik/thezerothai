@@ -22,6 +22,13 @@ service ArticleService {
   rpc SaveArticle(SaveArticleRequest) returns (SaveArticleResponse);
   rpc DeleteArticle(DeleteArticleRequest) returns (DeleteArticleResponse);
   rpc PublishArticle(PublishArticleRequest) returns (PublishArticleResponse);
+  // Replaces the title and body of the caller's published article and refreshes its post's preview (title, excerpt,
+  // read time) in the same transaction. The content must pass the publish rules. The cover, caption, reply policy and
+  // the post's own text stay as published. A new inline image is attached to the post (the same rules as at publish:
+  // FAILED_PRECONDITION + MEDIA_NOT_READY when one is not usable). expected_revision must be the article's revision
+  // (ABORTED otherwise); a retry of an update that already landed (revision is expected_revision + 1 with the same
+  // title and body) answers the stored article. An unpublished article is FAILED_PRECONDITION: save and publish it.
+  rpc UpdateArticle(UpdateArticleRequest) returns (UpdateArticleResponse);
 }
 
 message Article {
@@ -47,6 +54,8 @@ message Article {
   // client shows a placeholder for it. Match an entry to its block by media_id. The alt text and caption stay in
   // body_json. Never sent by SaveArticle; the server ignores it on input.
   repeated dzeroth.common.v1.MediaRef images = 14;
+  // When the published article was last changed by UpdateArticle; unset when it never was (and on drafts).
+  google.protobuf.Timestamp edited_at = 15;
 }
 message GetArticleRequest { string article_id = 1; }
 message GetArticleResponse { Article article = 1; dzeroth.posts.v1.PostView post = 2; }
@@ -64,3 +73,10 @@ message PublishArticleRequest {
   dzeroth.posts.v1.ReplyPolicy reply_policy = 5;
 }
 message PublishArticleResponse { Article article = 1; dzeroth.posts.v1.PostView post = 2; }
+message UpdateArticleRequest {
+  string article_id = 1;
+  int64 expected_revision = 2;
+  string title = 3;
+  string body_json = 4;
+}
+message UpdateArticleResponse { Article article = 1; dzeroth.posts.v1.PostView post = 2; }

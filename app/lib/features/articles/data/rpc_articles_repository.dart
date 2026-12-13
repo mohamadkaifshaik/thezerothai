@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../gen/dzeroth/articles/v1/articles.pb.dart' as pb;
+import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
 import '../../posts/domain/posts_feature_flag.dart';
 import '../../posts/domain/reply_audience.dart';
 import '../../timeline/data/timeline_store.dart';
@@ -63,8 +64,13 @@ class RpcArticlesRepository implements ArticlesRepository {
     final response = await _run(
       () => _api.articles.getArticle(pb.GetArticleRequest(articleId: id)),
     );
-    final record = _from(response.article);
-    final post = response.post.post;
+    return _read(response.article, response.post);
+  }
+
+  /// A read answer: the article with its post's byline, date and topic.
+  ArticleRecord _read(pb.Article article, PostView view) {
+    final record = _from(article);
+    final post = view.post;
     final author = post.author;
     return ArticleRecord(
       draft: record.draft,
@@ -83,6 +89,7 @@ class RpcArticlesRepository implements ArticlesRepository {
       publicationReplyPolicy: record.publicationReplyPolicy,
       excerpt: record.excerpt,
       images: record.images,
+      editedAt: record.editedAt,
     );
   }
 
@@ -209,6 +216,46 @@ class RpcArticlesRepository implements ArticlesRepository {
     return _from(response.article);
   }
 
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) async {
+    final epoch = _store.session;
+    var conflict = false;
+    final pb.UpdateArticleResponse response;
+    try {
+      response = await _run(() async {
+        try {
+          return await _api.articles.updateArticle(
+            pb.UpdateArticleRequest(
+              articleId: draft.id,
+              expectedRevision: Int64(expectedRevision),
+              title: draft.title,
+              bodyJson: draft.bodyJson,
+            ),
+          );
+        } on connect.ConnectException catch (error) {
+          // As in save(): a failed revision check is the caller's to resolve.
+          if (error.code != connect.Code.aborted) rethrow;
+          conflict = true;
+          throw const ArticleRevisionConflict();
+        }
+      });
+    } catch (_) {
+      if (conflict) throw const ArticleRevisionConflict();
+      rethrow;
+    }
+    if (response.hasPost() && response.post.post.hasArticle()) {
+      await _store.patchArticle(
+        postId: response.post.post.postId,
+        article: response.post.post.article,
+        session: epoch,
+      );
+    }
+    return _read(response.article, response.post);
+  }
+
   ArticleRecord _from(pb.Article article, {bool withBody = true}) {
     final body = withBody
         ? jsonDecode(article.bodyJson.isEmpty ? '[]' : article.bodyJson)
@@ -233,6 +280,7 @@ class RpcArticlesRepository implements ArticlesRepository {
       publicationReplyPolicy: article.publicationReplyPolicy,
       excerpt: article.excerpt,
       images: {for (final ref in article.images) ref.mediaId: ref},
+      editedAt: article.hasEditedAt() ? article.editedAt.toDateTime() : null,
     );
   }
 }
