@@ -810,3 +810,18 @@ resource "terraform_data" "creator_insights_ttl_guard" {
     }
   }
 }
+
+# MLS handshake retention: commits and welcomes (1:1 and group) carry expireAt = createdAt + 30 days, and only the TTL
+# policies delete them. Planning FEATURE_E2EE_DM or FEATURE_GROUPS above "off" fails while any of the five is missing.
+resource "terraform_data" "mls_ttl_guard" {
+  input = [var.feature_e2ee_dm, var.feature_groups]
+
+  lifecycle {
+    precondition {
+      condition = (var.feature_e2ee_dm == "off" && var.feature_groups == "off") || alltrue([
+        for c in ["commits", "dmWelcomes", "groupCommits", "groupWelcomeData", "groupWelcomes"] : contains(module.firestore.ttl_collections, c)
+      ])
+      error_message = "FEATURE_E2EE_DM or FEATURE_GROUPS is not off, but module.firestore lacks an MLS TTL policy (ttl_fields.mls_*). Restore it before rolling the flags out."
+    }
+  }
+}

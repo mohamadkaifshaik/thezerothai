@@ -172,6 +172,7 @@ locals {
     { name = "FEATURE_ACCOUNT_LIFECYCLE_ALLOWLIST", value = var.feature_account_lifecycle_allowlist },
     { name = "FEATURE_ACCOUNT_LIFECYCLE_PERCENT", value = tostring(var.feature_account_lifecycle_percent) },
     { name = "EXPORT_BUCKET", value = module.media_buckets.exports_bucket_name },
+    { name = "CHAT_MEDIA_BUCKET", value = module.media_buckets.chat_media_bucket_name },
     { name = "EXPORT_URL_TTL", value = "15m" },
     { name = "EXPORT_RETENTION", value = "168h" },
     { name = "ACCOUNT_DELETE_REAUTH_MAX_AGE", value = "5m" },
@@ -415,6 +416,14 @@ locals {
     { name = "FEATURE_E2EE_DM", value = var.feature_e2ee_dm },
     { name = "FEATURE_E2EE_DM_ALLOWLIST", value = var.feature_e2ee_dm_allowlist },
     { name = "FEATURE_E2EE_DM_PERCENT", value = tostring(var.feature_e2ee_dm_percent) },
+    # Group chats and encrypted chat images (messaging audit P1-15, phase 3.7): default off; the prod ceiling keeps them
+    # off until the owner raises it. CHAT_MEDIA needs the chat-media bucket (modules/media-buckets) applied first.
+    { name = "FEATURE_GROUPS", value = var.feature_groups },
+    { name = "FEATURE_GROUPS_ALLOWLIST", value = var.feature_groups_allowlist },
+    { name = "FEATURE_GROUPS_PERCENT", value = tostring(var.feature_groups_percent) },
+    { name = "FEATURE_CHAT_MEDIA", value = var.feature_chat_media },
+    { name = "FEATURE_CHAT_MEDIA_ALLOWLIST", value = var.feature_chat_media_allowlist },
+    { name = "FEATURE_CHAT_MEDIA_PERCENT", value = tostring(var.feature_chat_media_percent) },
     { name = "FEATURE_DEVICE_SIGN_OUT", value = var.feature_device_sign_out },
     { name = "FEATURE_DEVICE_SIGN_OUT_ALLOWLIST", value = var.feature_device_sign_out_allowlist },
     { name = "FEATURE_DEVICE_SIGN_OUT_PERCENT", value = tostring(var.feature_device_sign_out_percent) },
@@ -743,6 +752,21 @@ resource "terraform_data" "creator_insights_ttl_guard" {
     precondition {
       condition     = var.feature_creator_insights == "off" || contains(module.firestore.ttl_collections, "dailyStats")
       error_message = "FEATURE_CREATOR_INSIGHTS is not off, but module.firestore has no dailyStats TTL policy (ttl_fields.daily_stats_expire_at). Restore it before rolling the flag out."
+    }
+  }
+}
+
+# MLS handshake retention: commits and welcomes (1:1 and group) carry expireAt = createdAt + 30 days, and only the TTL
+# policies delete them. Planning FEATURE_E2EE_DM or FEATURE_GROUPS above "off" fails while any of the five is missing.
+resource "terraform_data" "mls_ttl_guard" {
+  input = [var.feature_e2ee_dm, var.feature_groups]
+
+  lifecycle {
+    precondition {
+      condition = (var.feature_e2ee_dm == "off" && var.feature_groups == "off") || alltrue([
+        for c in ["commits", "dmWelcomes", "groupCommits", "groupWelcomeData", "groupWelcomes"] : contains(module.firestore.ttl_collections, c)
+      ])
+      error_message = "FEATURE_E2EE_DM or FEATURE_GROUPS is not off, but module.firestore lacks an MLS TTL policy (ttl_fields.mls_*). Restore it before rolling the flags out."
     }
   }
 }

@@ -2156,3 +2156,59 @@ variable "feature_rankings_percent" {
     error_message = "feature_rankings_percent must be an integer 0-100."
   }
 }
+
+variable "feature_groups" {
+  description = "FEATURE_GROUPS rollout mode for plaintext group chats (the MessagingService group RPCs; checked after messaging, never ramps ahead of it): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod ceiling off until the owner raises it (scripts/promotion/flag-ceiling.json)."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_groups)
+    error_message = "feature_groups must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_groups_allowlist" {
+  description = "FEATURE_GROUPS_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_groups_percent" {
+  description = "FEATURE_GROUPS_PERCENT: 0-100, only meaningful when feature_groups = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_groups_percent >= 0 && var.feature_groups_percent <= 100 && floor(var.feature_groups_percent) == var.feature_groups_percent
+    error_message = "feature_groups_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_chat_media" {
+  description = "FEATURE_CHAT_MEDIA rollout mode for encrypted chat images (CreateChatMediaUpload / GetChatMediaDownload; checked after messaging): off | allowlist | percent | on. Default off. Needs the chat-media bucket (modules/media-buckets) applied first. Ceiling in scripts/promotion/flag-ceiling.json: prod ceiling off until the owner raises it (scripts/promotion/flag-ceiling.json)."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_chat_media)
+    error_message = "feature_chat_media must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_chat_media_allowlist" {
+  description = "FEATURE_CHAT_MEDIA_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_chat_media_percent" {
+  description = "FEATURE_CHAT_MEDIA_PERCENT: 0-100, only meaningful when feature_chat_media = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_chat_media_percent >= 0 && var.feature_chat_media_percent <= 100 && floor(var.feature_chat_media_percent) == var.feature_chat_media_percent
+    error_message = "feature_chat_media_percent must be an integer 0-100."
+  }
+}

@@ -164,6 +164,65 @@ void main() {
     expect(await world.texts('d1', g.id), ['ok']);
   });
 
+  group('edge cases', () {
+    test(
+      'two devices commit at the same epoch: the later catches up and lands',
+      () async {
+        final a1 = world.crypto('a1');
+        final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+        final a2 = world.crypto('a2');
+        await a2.sync(g.id);
+        // Alice's second device moves the group on; the first still holds epoch 1.
+        await a2.addMembers(g.id, ['dan']);
+        final added = await a1.addMembers(g.id, ['carol']);
+        expect(added.mlsEpoch.toInt(), 3);
+        expect(server.groups[g.id]!.epoch, 3);
+        await a1.sendText(g.id, 'all four');
+        for (final d in ['a2', 'b1', 'c1', 'd1']) {
+          await world.crypto(d).sync(g.id);
+          expect(await world.texts(d, g.id), contains('all four'), reason: d);
+        }
+      },
+    );
+
+    test('a device offline for three epochs reads every message', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      await a1.sendText(g.id, 'one');
+      await a1.addMembers(g.id, ['dan']);
+      await a1.sendText(g.id, 'two');
+      await a1.addMembers(g.id, ['carol']);
+      await a1.sendText(g.id, 'three');
+      await a1.removeMember(g.id, 'dan');
+      await a1.sendText(g.id, 'four');
+      expect(server.groups[g.id]!.epoch, 4);
+
+      final r = await b1.sync(g.id);
+      expect(r.joined, isTrue);
+      expect(await world.texts('b1', g.id), ['four', 'three', 'two', 'one']);
+      expect((await world.store('b1').group(g.id))!.epoch, 4);
+    });
+
+    test('an app restart after a lost commit answer replays it once', () async {
+      final g = await world
+          .crypto('a1')
+          .createGroup(name: 'Trip', memberIds: ['bob']);
+      server.loseNextAnswer = true;
+      await world.crypto('a1').addMembers(g.id, ['dan']);
+      // The process dies; a new instance over the same local state carries on.
+      world.restart('a1');
+      final a1 = world.crypto('a1');
+      await a1.sync(g.id);
+      expect(server.groups[g.id]!.commits.length, 2);
+      expect((await world.store('a1').group(g.id))!.epoch, 2);
+      await a1.sendText(g.id, 'after restart');
+      await world.crypto('d1').sync(g.id);
+      expect(await world.texts('d1', g.id), ['after restart']);
+    });
+  });
+
   test('an edit replaces the text on every device', () async {
     final a1 = world.crypto('a1');
     final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
@@ -574,6 +633,9 @@ class _World {
   }
 
   _Store store(String name) => _stores[name]!;
+
+  /// Drops [name]'s crypto, as an app restart would; the local store stays.
+  void restart(String name) => _cryptos.remove(name);
 
   GroupCrypto crypto(String name) => _cryptos.putIfAbsent(
     name,
