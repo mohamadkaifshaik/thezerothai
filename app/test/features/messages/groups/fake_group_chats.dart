@@ -212,6 +212,16 @@ class FakeGroupChats implements GroupChats {
     return g;
   });
 
+  /// What [disappearingTimer] answers.
+  int timer = 0;
+
+  @override
+  Future<int> disappearingTimer(pb.Group group) async => timer;
+
+  @override
+  Future<void> setDisappearingTimer(pb.Group group, int ttlSeconds) =>
+      _do('timer $ttlSeconds', () => timer = ttlSeconds);
+
   @override
   Future<pb.Group> setAdmin(pb.Group g, String userId, {required bool admin}) =>
       _do('admin $userId $admin', () => g);

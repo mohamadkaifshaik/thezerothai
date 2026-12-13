@@ -156,9 +156,33 @@ class VaultGroupStateStore implements GroupStateStore {
       editedAtMicros: m.editedAtMicros,
       controlKind: m.isReaction
           ? StoredMessageControlKind.reaction
+          : m.isTimer
+          ? StoredMessageControlKind.ttlUpdate
           : StoredMessageControlKind.none,
+      expiresAtMicros: m.state == GroupMessageLocalState.visible
+          ? m.expiresAtMicros
+          : null,
     ),
   );
+
+  @override
+  Future<int> disappearingTtl(String groupId) async =>
+      (await _vault.conversation(groupVaultId(groupId)))
+          ?.sync
+          .disappearingTtlSeconds ??
+      0;
+
+  @override
+  Future<void> putDisappearingTtl(String groupId, int ttlSeconds) async {
+    final id = groupVaultId(groupId);
+    final sync =
+        (await _vault.conversation(id))?.sync ?? const ConversationSync();
+    if (sync.disappearingTtlSeconds == ttlSeconds) return;
+    await _tx.putConversationSync(
+      id,
+      sync.copyWith(disappearingTtlSeconds: ttlSeconds),
+    );
+  }
 
   @override
   Future<List<GroupStoredMessage>> reactions(
@@ -234,5 +258,8 @@ class VaultGroupStateStore implements GroupStateStore {
         senderDeviceId: m.senderDeviceId,
         editedAtMicros: m.editedAtMicros,
         isReaction: m.controlKind == StoredMessageControlKind.reaction,
+        isTimer: m.controlKind == StoredMessageControlKind.ttlUpdate,
+        expiresAtMicros: m.expiresAtMicros,
+        expired: m.deletedForMe,
       );
 }

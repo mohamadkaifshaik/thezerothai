@@ -2,7 +2,8 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../presentation/messaging_error_messages.dart';
-import '../domain/group_chats.dart' show GroupLocalPreview;
+import '../../domain/message_controls.dart' show messageTimerLabel;
+import '../domain/group_chats.dart' show GroupLocalPreview, GroupThreadItem;
 import '../domain/group_crypto.dart';
 import '../domain/group_crypto_ports.dart' show GroupMessageLocalState;
 
@@ -100,6 +101,26 @@ String groupNameOf(pb.Group group, String userId, {String ownUserId = ''}) {
   }
   return userId.isEmpty ? kGroupDeletedMember : 'Someone';
 }
+
+/// The line a feed row shows: a server system line, or a timer change.
+String groupItemLine(
+  pb.Group group,
+  GroupThreadItem item, {
+  required String ownUserId,
+}) {
+  final timer = item.timerSeconds;
+  if (timer == null) {
+    return groupSystemLine(group, item.message, ownUserId: ownUserId);
+  }
+  final actor = groupNameOf(group, item.message.senderId, ownUserId: ownUserId);
+  return timer <= 0
+      ? '$actor turned off disappearing messages'
+      : '$actor set disappearing messages to ${messageTimerLabel(timer)}';
+}
+
+const kGroupTimerNote =
+    'New messages in this group disappear for everyone after the time you '
+    'choose. The timer travels inside the encryption.';
 
 /// A system line's sentence.
 String groupSystemLine(

@@ -180,6 +180,60 @@ void main() {
     );
   });
 
+  // Audit PR 3.4: the timer travels inside the encryption; members apply
+  // it to the messages sent after it, from the server's send time.
+  test('a timer change reaches every member; later messages expire', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    final before = await a1.sendText(g.id, 'stays');
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    await b1.setDisappearingTimer(g.id, 604800);
+    expect(await b1.disappearingTimer(g.id), 604800);
+    await a1.sync(g.id);
+    expect(await a1.disappearingTimer(g.id), 604800);
+    final after = await a1.sendText(g.id, 'goes');
+    await b1.sync(g.id);
+    for (final d in ['a1', 'b1']) {
+      final store = world.store(d);
+      expect((await store.message(g.id, before.id))!.expiresAtMicros, isNull);
+      final row = (await store.message(g.id, after.id))!;
+      expect(
+        row.expiresAtMicros,
+        row.createdAtMicros + 604800 * 1000000,
+        reason: d,
+      );
+    }
+    // The timer line is a stored control row, kept out of the texts.
+    expect(await world.texts('a1', g.id), ['goes', 'stays']);
+    expect(() => a1.setDisappearingTimer(g.id, 5), throwsArgumentError);
+  });
+
+  test('timer helpers clamp and ignore other content', () {
+    final key = Uint8List(32);
+    expect(
+      groupTimerChangeOf(
+        encodeMessageContent(
+          text: '',
+          reportKey: key,
+          ttlUpdate: pb.MessageTtlUpdate(ttlSeconds: Int64(999999999)),
+        ),
+      ),
+      kGroupMaxTimerSeconds,
+    );
+    expect(
+      groupTimerChangeOf(encodeMessageContent(text: 'hi', reportKey: key)),
+      isNull,
+    );
+    expect(
+      groupExpiresAtMicros(
+        encodeMessageContent(text: 'hi', reportKey: key, ttlSeconds: 86400),
+        10,
+      ),
+      10 + 86400 * 1000000,
+    );
+  });
+
   // Audit PR 3.2: reactions are encrypted controls every member stores.
   test('a reaction reaches every device; a remove takes it back', () async {
     final a1 = world.crypto('a1');
@@ -583,7 +637,7 @@ class _Store implements GroupStateStore {
   }) async {
     final all = [
       for (final m in [...?_messages[groupId]?.values])
-        if (!m.isReaction) m,
+        if (!m.isReaction && !m.isTimer) m,
     ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
     return all.take(limit).toList();
   }
@@ -599,6 +653,15 @@ class _Store implements GroupStateStore {
     ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
     return all.take(limit).toList();
   }
+
+  final Map<String, int> _ttl = {};
+
+  @override
+  Future<int> disappearingTtl(String groupId) async => _ttl[groupId] ?? 0;
+
+  @override
+  Future<void> putDisappearingTtl(String groupId, int ttlSeconds) async =>
+      _ttl[groupId] = ttlSeconds;
 
   @override
   Future<GroupPendingCreate?> pendingCreate() async => _pending;

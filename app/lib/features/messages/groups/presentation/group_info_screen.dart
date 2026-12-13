@@ -2,6 +2,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../domain/message_controls.dart'
+    show kMessageTimerTitle, messageTimerLabel;
+import '../../presentation/widgets/message_timer_sheet.dart';
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
 import 'group_copy.dart';
@@ -39,6 +43,7 @@ class GroupInfoScreen extends StatefulWidget {
   static const descriptionKey = ValueKey('group-info-description');
   static const securityKey = ValueKey('group-info-security');
   static const searchKey = ValueKey('group-info-search');
+  static const timerKey = ValueKey('group-info-timer');
 
   @override
   State<GroupInfoScreen> createState() => _GroupInfoScreenState();
@@ -319,6 +324,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     ? null
                     : (v) => cubit.updateSettings(infoAdminsOnly: v),
               ),
+            if (thread.encrypted && thread.joined)
+              _TimerTile(
+                key: GroupInfoScreen.timerKey,
+                cubit: cubit,
+                enabled: !busy,
+              ),
             ListTile(
               key: GroupInfoScreen.securityKey,
               leading: Icon(
@@ -477,6 +488,56 @@ class _TextEditDialogState extends State<_TextEditDialog> {
           child: const Text('Save'),
         ),
       ],
+    );
+  }
+}
+
+/// The Disappearing messages row of an encrypted group: the timer this
+/// device holds, and the chooser.
+class _TimerTile extends StatefulWidget {
+  const _TimerTile({super.key, required this.cubit, required this.enabled});
+
+  final GroupThreadCubit cubit;
+  final bool enabled;
+
+  @override
+  State<_TimerTile> createState() => _TimerTileState();
+}
+
+class _TimerTileState extends State<_TimerTile> {
+  int? _ttl;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+  }
+
+  Future<void> _read() async {
+    final ttl = await widget.cubit.disappearingTimer();
+    if (mounted) setState(() => _ttl = ttl);
+  }
+
+  Future<void> _choose() async {
+    final current = _ttl ?? 0;
+    final chosen = await showAppSheet<int>(
+      context: context,
+      builder: (context) =>
+          MessageTimerSheet(current: current, note: kGroupTimerNote),
+    );
+    if (chosen == null || chosen == current || !mounted) return;
+    if (await widget.cubit.setDisappearingTimer(chosen)) await _read();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ttl = _ttl;
+    return ListTile(
+      leading: const Icon(Icons.timer_outlined),
+      title: const Text(kMessageTimerTitle),
+      subtitle: Text(ttl == null ? '…' : messageTimerLabel(ttl)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: widget.enabled && ttl != null ? _choose : null,
     );
   }
 }

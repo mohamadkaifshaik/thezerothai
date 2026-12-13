@@ -82,6 +82,7 @@ import 'thread_items.dart';
 import 'widgets/message_bubble.dart';
 import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
+import 'widgets/message_timer_sheet.dart';
 import 'widgets/messaging_access_builder.dart';
 import 'widgets/outgoing_bubble.dart';
 import 'widgets/request_banner.dart';

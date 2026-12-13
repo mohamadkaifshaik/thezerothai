@@ -117,6 +117,9 @@ class GroupStoredMessage {
     this.senderDeviceId,
     this.editedAtMicros,
     this.isReaction = false,
+    this.isTimer = false,
+    this.expiresAtMicros,
+    this.expired = false,
   });
 
   final String groupId;
@@ -137,6 +140,17 @@ class GroupStoredMessage {
   /// A reaction control row ([content] holds its `MessageContent`): kept
   /// apart from the feed, read by [GroupStateStore.reactions].
   final bool isReaction;
+
+  /// A disappearing-messages timer change ([content] holds its
+  /// `MessageContent` with `ttl_update`): shown as a line in the feed.
+  final bool isTimer;
+
+  /// When this device deletes the message (the group's timer when it was
+  /// sent); null: it stays.
+  final int? expiresAtMicros;
+
+  /// The timer ran out: the text is gone and the feed leaves it out.
+  final bool expired;
 
   @override
   String toString() => 'GroupStoredMessage($groupId/$messageId)';
@@ -173,6 +187,11 @@ abstract interface class GroupStateStore {
 
   /// The newest [limit] reaction rows of [groupId] ([GroupStoredMessage.isReaction]).
   Future<List<GroupStoredMessage>> reactions(String groupId, {int limit = 500});
+
+  /// The group's disappearing-messages timer on this device, in seconds (0:
+  /// off). Set only by an authenticated timer change (audit PR 3.4).
+  Future<int> disappearingTtl(String groupId);
+  Future<void> putDisappearingTtl(String groupId, int ttlSeconds);
   Future<GroupPendingCreate?> pendingCreate();
   Future<void> putPendingCreate(GroupPendingCreate? pending);
 }

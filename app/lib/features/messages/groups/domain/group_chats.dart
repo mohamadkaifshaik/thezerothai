@@ -42,6 +42,8 @@ class GroupThreadItem {
     this.unverified = false,
     this.replyToMessageId = '',
     this.reactions = const [],
+    this.timerSeconds,
+    this.expiresAt,
   });
 
   final pb.GroupMessage message;
@@ -58,6 +60,12 @@ class GroupThreadItem {
   /// Reactions on this message (encrypted groups), most used first.
   final List<ReactionSummary> reactions;
 
+  /// A disappearing-messages timer change line: the new timer (0: off).
+  final int? timerSeconds;
+
+  /// When this message disappears from this device (null: it stays).
+  final DateTime? expiresAt;
+
   String get id => message.id;
   bool get mine => message.fromSelf;
 
@@ -71,6 +79,8 @@ class GroupThreadItem {
         unverified: unverified,
         replyToMessageId: replyToMessageId,
         reactions: kind == GroupItemKind.text ? reactions : const [],
+        timerSeconds: timerSeconds,
+        expiresAt: expiresAt,
       );
 }
 
@@ -187,6 +197,16 @@ class GroupThread {
 
   bool get encrypted =>
       group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
+
+  /// This thread with [items] instead.
+  GroupThread withItems(List<GroupThreadItem> items) => GroupThread(
+    group: group,
+    items: items,
+    trust: trust,
+    joined: joined,
+    nextPageToken: nextPageToken,
+    sinceToken: sinceToken,
+  );
 
   /// This thread with [group] replaced (a settings change answers the group).
   GroupThread withGroup(pb.Group group) => GroupThread(
@@ -337,7 +357,8 @@ class GroupChats {
     }
     final items = <GroupThreadItem>[];
     for (final m in first.messages.reversed) {
-      items.add(await _item(groupId, m, encrypted));
+      final item = await _item(groupId, m, encrypted);
+      if (item != null) items.add(item);
     }
     final reactions = await _reactions(group, encrypted);
     return GroupThread(
@@ -398,13 +419,20 @@ class GroupChats {
     final byId = <String, GroupThreadItem>{
       for (final i in current.items) i.id: i,
     };
-    for (final i in current.items) {
-      if (i.kind == GroupItemKind.waiting) {
-        byId[i.id] = await _item(groupId, i.message, encrypted);
+    Future<void> put(pb.GroupMessage m) async {
+      final item = await _item(groupId, m, encrypted);
+      if (item == null) {
+        byId.remove(m.id);
+      } else {
+        byId[m.id] = item;
       }
     }
+
+    for (final i in current.items) {
+      if (i.kind == GroupItemKind.waiting) await put(i.message);
+    }
     for (final m in delta.messages) {
-      byId[m.id] = await _item(groupId, m, encrypted);
+      await put(m);
     }
     final items = _withReactions(
       byId.values.toList()..sort(compareGroupItems),
@@ -504,7 +532,8 @@ class GroupChats {
     final encrypted = group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
     final items = <GroupThreadItem>[];
     for (final m in page.messages.reversed) {
-      items.add(await _item(group.id, m, encrypted));
+      final item = await _item(group.id, m, encrypted);
+      if (item != null) items.add(item);
     }
     return GroupPage(
       items: _withReactions(items, await _reactions(group, encrypted)),
@@ -512,11 +541,25 @@ class GroupChats {
     );
   }
 
-  Future<GroupThreadItem> _item(
+  /// The feed row of [m]; null when the feed leaves it out: a control
+  /// message (an edit or a reaction, applied to its target) and a message
+  /// whose disappearing timer ran out on this device.
+  Future<GroupThreadItem?> _item(
     String groupId,
     pb.GroupMessage m,
     bool encrypted,
   ) async {
+    if (m.encrypted && m.controlMessage) {
+      final crypto = _crypto;
+      final stored = crypto == null ? null : await crypto.stored(groupId, m.id);
+      final content = stored?.content;
+      if (stored == null || !stored.isTimer || content == null) return null;
+      return GroupThreadItem(
+        message: m,
+        kind: GroupItemKind.system,
+        timerSeconds: groupTimerChangeOf(content) ?? 0,
+      );
+    }
     if (m.event != GroupEventKind.GROUP_EVENT_KIND_TEXT) {
       return GroupThreadItem(
         message: m,
@@ -545,6 +588,7 @@ class GroupChats {
             : GroupItemKind.waiting,
       );
     }
+    if (stored.expired) return null;
     switch (stored.state) {
       case GroupMessageLocalState.removed:
         return GroupThreadItem(message: m, kind: GroupItemKind.unsent);
@@ -559,6 +603,12 @@ class GroupChats {
           edited: stored.editedAtMicros != null,
           unverified: stored.check != 'ok',
           replyToMessageId: d.replyToMessageId,
+          expiresAt: stored.expiresAtMicros == null
+              ? null
+              : DateTime.fromMicrosecondsSinceEpoch(
+                  stored.expiresAtMicros!,
+                  isUtc: true,
+                ),
         );
     }
   }
@@ -598,6 +648,22 @@ class GroupChats {
   );
 
   Future<void> markRead(String groupId) => _repo.markRead(groupId);
+
+  /// The group's disappearing-messages timer on this device (encrypted
+  /// groups; 0 for a plaintext one).
+  Future<int> disappearingTimer(pb.Group group) async =>
+      group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS
+      ? await _requireCrypto().disappearingTimer(group.id)
+      : 0;
+
+  /// Sets the timer for everyone (encrypted groups only: the timer travels
+  /// inside the encryption).
+  Future<void> setDisappearingTimer(pb.Group group, int ttlSeconds) async {
+    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      throw const GroupCryptoException(GroupCryptoFailure.unavailable);
+    }
+    await _requireCrypto().setDisappearingTimer(group.id, ttlSeconds);
+  }
 
   /// Creates a group of [memberIds] named [name]; encrypted when
   /// [createsEncrypted].

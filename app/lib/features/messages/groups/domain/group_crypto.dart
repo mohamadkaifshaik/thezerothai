@@ -154,7 +154,9 @@ class GroupCrypto {
     required Future<String> Function() newKey,
     DateTime Function() now = DateTime.now,
     Future<List<String>> Function()? ownDeviceIds,
+    void Function()? onExpiringStored,
   }) : _store = store,
+       _onExpiringStored = onExpiringStored,
        _ownDeviceIds = ownDeviceIds,
        _engine = engine,
        _api = api,
@@ -171,6 +173,10 @@ class GroupCrypto {
   final Future<String> Function() _newKey;
   final DateTime Function() _now;
   final KeyedMutex _locks = KeyedMutex();
+
+  /// Called after a message that disappears was stored, so the vault's
+  /// expiry sweeper arms its timer (wired to the 1:1 pipeline's sweeper).
+  final void Function()? _onExpiringStored;
 
   /// The caller's active key devices (`ListMyKeyDevices`); null: no upkeep.
   final Future<List<String>> Function()? _ownDeviceIds;
@@ -554,12 +560,77 @@ class GroupCrypto {
     String replyTo = '',
   }) => _locks.run(groupId, () async {
     final reportKey = await _engine().randomBytes(kReportKeyBytes);
+    final ttl = await _store.disappearingTtl(groupId);
     final content = encodeMessageContent(
       text: text,
       reportKey: reportKey,
       replyToMessageId: replyTo,
+      ttlSeconds: ttl,
     );
     return _sendLocked(groupId, content, control: false);
+  });
+
+  /// The group's disappearing-messages timer on this device (0: off).
+  Future<int> disappearingTimer(String groupId) =>
+      _store.disappearingTtl(groupId);
+
+  /// Sets the group's disappearing-messages timer for everyone: an encrypted
+  /// control message (the server never learns the timer); members apply it
+  /// to the messages sent after it. [ttlSeconds] is one of
+  /// [kGroupTimerChoices].
+  Future<pb.GroupMessage> setDisappearingTimer(
+    String groupId,
+    int ttlSeconds,
+  ) => _locks.run(groupId, () async {
+    if (!kGroupTimerChoices.contains(ttlSeconds)) {
+      throw ArgumentError.value(ttlSeconds, 'ttlSeconds');
+    }
+    final reportKey = await _engine().randomBytes(kReportKeyBytes);
+    final content = encodeMessageContent(
+      text: '',
+      reportKey: reportKey,
+      ttlUpdate: pb.MessageTtlUpdate(ttlSeconds: Int64(ttlSeconds)),
+    );
+    final sent = await _sendLocked(groupId, content, control: true);
+    final device = await _device();
+    await _storeTimer(
+      groupId,
+      sent.id,
+      content,
+      ttlSeconds,
+      mine: true,
+      senderDeviceId: device.id,
+      createdAtMicros: _micros(sent.createdAt.toDateTime()),
+      epoch: sent.mlsEpoch.toInt(),
+    );
+    return sent;
+  });
+
+  /// Stores a timer change as a line of the feed and makes it the group's
+  /// timer.
+  Future<void> _storeTimer(
+    String groupId,
+    String messageId,
+    Uint8List content,
+    int ttlSeconds, {
+    required bool mine,
+    required Uint8List senderDeviceId,
+    required int createdAtMicros,
+    required int epoch,
+  }) => _store.write(() async {
+    await _store.putMessage(
+      GroupStoredMessage(
+        groupId: groupId,
+        messageId: messageId,
+        createdAtMicros: createdAtMicros,
+        mine: mine,
+        epoch: epoch,
+        content: content,
+        senderDeviceId: senderDeviceId,
+        isTimer: true,
+      ),
+    );
+    await _store.putDisappearingTtl(groupId, ttlSeconds);
   });
 
   /// Edits one of this user's messages: an encrypted control message the
@@ -725,9 +796,14 @@ class GroupCrypto {
               content: content,
               // The author's device: what a later edit is checked against.
               senderDeviceId: ownDeviceId,
+              expiresAtMicros: groupExpiresAtMicros(
+                content,
+                _micros(sent.createdAt.toDateTime()),
+              ),
             ),
           ),
         );
+        _noteExpiring(content);
       }
       return (sent, group);
     }
@@ -998,6 +1074,21 @@ class GroupCrypto {
         );
         return true;
       }
+      // A timer change, from an authenticated member device (audit PR 3.4).
+      final ttl = groupTimerChangeOf(content);
+      if (ttl != null && check == 'ok') {
+        await _storeTimer(
+          groupId,
+          m.id,
+          content,
+          ttl,
+          mine: m.fromSelf,
+          senderDeviceId: event.senderDeviceId,
+          createdAtMicros: createdAt,
+          epoch: epoch,
+        );
+        return true;
+      }
       final edit = d.edit;
       if (edit != null && check == 'ok') {
         await _applyEdit(
@@ -1023,10 +1114,16 @@ class GroupCrypto {
           content: content,
           check: check,
           senderDeviceId: event!.senderDeviceId,
+          expiresAtMicros: groupExpiresAtMicros(content, createdAt),
         ),
       ),
     );
+    _noteExpiring(content);
     return true;
+  }
+
+  void _noteExpiring(Uint8List content) {
+    if (groupExpiresAtMicros(content, 0) != null) _onExpiringStored?.call();
   }
 
   /// An edit applies only to a stored, visible message written by the
@@ -1086,6 +1183,7 @@ class GroupCrypto {
         check: target.check,
         senderDeviceId: target.senderDeviceId,
         editedAtMicros: _micros(_now()),
+        expiresAtMicros: target.expiresAtMicros,
       ),
     );
   });
@@ -1483,4 +1581,39 @@ class _Claimed {
 
   final String deviceId;
   final Uint8List keyPackage;
+}
+
+/// The disappearing-messages timers a group offers (as one-to-one chats).
+const kGroupTimerChoices = <int>[0, 86400, 604800, 7776000];
+
+/// When a group message stored now disappears: the server's send time plus
+/// the timer the sender's device put in it (never the sender's clock), at most
+/// 90 days; null when it carries none.
+int? groupExpiresAtMicros(Uint8List content, int createdAtMicros) {
+  final ttl = _contentOf(content)?.ttlSeconds.toInt() ?? 0;
+  if (ttl <= 0) return null;
+  return createdAtMicros +
+      (ttl > kGroupMaxTimerSeconds ? kGroupMaxTimerSeconds : ttl) * 1000000;
+}
+
+/// The longest timer a group message takes (90 days).
+const kGroupMaxTimerSeconds = 90 * 24 * 60 * 60;
+
+/// The timer a timer-change control message sets, clamped to 0-90 days;
+/// null for any other content.
+int? groupTimerChangeOf(Uint8List content) {
+  final c = _contentOf(content);
+  if (c == null || !c.hasTtlUpdate()) return null;
+  final ttl = c.ttlUpdate.ttlSeconds.toInt();
+  return ttl <= 0
+      ? 0
+      : (ttl > kGroupMaxTimerSeconds ? kGroupMaxTimerSeconds : ttl);
+}
+
+pb.MessageContent? _contentOf(Uint8List content) {
+  try {
+    return pb.MessageContent.fromBuffer(content);
+  } on Object {
+    return null;
+  }
 }

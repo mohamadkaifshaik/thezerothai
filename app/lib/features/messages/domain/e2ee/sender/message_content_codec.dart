@@ -25,6 +25,7 @@ Uint8List encodeMessageContent({
   pb.MessageEdit? edit,
   pb.MessageDelete? delete,
   int ttlSeconds = 0,
+  pb.MessageTtlUpdate? ttlUpdate,
 }) {
   if (reportKey.length != kReportKeyBytes) {
     throw ArgumentError.value(
@@ -45,6 +46,8 @@ Uint8List encodeMessageContent({
   // A disappearing conversation's timer travels with each message
   // (MessageContent.ttl_seconds): the receiver stores its expiry from it.
   if (ttlSeconds > 0) msg.ttlSeconds = Int64(ttlSeconds);
+  // A group's timer change (group chats carry it in the encryption).
+  if (ttlUpdate != null) msg.ttlUpdate = ttlUpdate;
   final bytes = msg.writeToBuffer();
   if (bytes.length > kMaxMessageContentBytes) {
     throw ArgumentError.value(

@@ -176,12 +176,61 @@ class GroupThreadState {
 const Duration kGroupRefreshCoalesce = Duration(milliseconds: 300);
 
 class GroupThreadCubit extends Cubit<GroupThreadState> {
-  GroupThreadCubit(this._chats, this.groupId) : super(const GroupThreadState());
+  GroupThreadCubit(
+    this._chats,
+    this.groupId, {
+    DateTime Function() now = DateTime.now,
+  }) : _now = now,
+       super(const GroupThreadState());
 
   final GroupChats _chats;
   final String groupId;
+  final DateTime Function() _now;
 
   Timer? _pushTimer;
+
+  /// Fires at the soonest disappearing message of the thread and drops what
+  /// ran out (the vault's sweeper deletes the text; this keeps the open feed
+  /// in step without a read).
+  Timer? _expiryTimer;
+
+  @override
+  void onChange(Change<GroupThreadState> change) {
+    super.onChange(change);
+    if (!identical(change.currentState.thread, change.nextState.thread)) {
+      _armExpiry(change.nextState.thread);
+    }
+  }
+
+  void _armExpiry(GroupThread? thread) {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    if (thread == null || isClosed) return;
+    DateTime? soonest;
+    for (final i in thread.items) {
+      final at = i.expiresAt;
+      if (at != null && (soonest == null || at.isBefore(soonest))) soonest = at;
+    }
+    if (soonest == null) return;
+    final wait = soonest.difference(_now());
+    _expiryTimer = Timer(wait.isNegative ? Duration.zero : wait, _dropExpired);
+  }
+
+  void _dropExpired() {
+    final thread = state.thread;
+    if (thread == null || isClosed) return;
+    final now = _now();
+    final kept = [
+      for (final i in thread.items)
+        if (i.expiresAt == null || i.expiresAt!.isAfter(now)) i,
+    ];
+    if (kept.length == thread.items.length) {
+      _armExpiry(thread);
+      return;
+    }
+    emit(state.copyWith(thread: thread.withItems(kept)));
+  }
+
   bool _refreshing = false;
   bool _refreshAgain = false;
 
@@ -231,6 +280,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   @override
   Future<void> close() {
     _pushTimer?.cancel();
+    _expiryTimer?.cancel();
     return super.close();
   }
 
@@ -364,6 +414,20 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       emit(state.copyWith(thread: thread.withGroup(updated)));
     }
   });
+
+  /// The group's disappearing-messages timer on this device.
+  Future<int> disappearingTimer() async {
+    final group = state.thread?.group;
+    if (group == null) return 0;
+    try {
+      return await _chats.disappearingTimer(group);
+    } on Object {
+      return 0;
+    }
+  }
+
+  Future<bool> setDisappearingTimer(int ttlSeconds) =>
+      _run((g) => _chats.setDisappearingTimer(g, ttlSeconds));
 
   Future<bool> leave(String ownUserId) =>
       _run((g) => _chats.leave(g, ownUserId: ownUserId));

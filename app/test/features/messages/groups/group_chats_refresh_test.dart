@@ -77,6 +77,24 @@ void main() {
     return chats.open(kGroupId);
   }
 
+  // Edits and reactions travel as control messages: applied to their
+  // target, never a row of their own (they showed as "Decrypting…").
+  test('control messages are not feed rows', () async {
+    repo.pages.add(
+      pb.ListGroupMessagesResponse(
+        messages: [
+          msg('c1', t.add(const Duration(minutes: 2)))
+            ..encrypted = true
+            ..controlMessage = true,
+          msg('m1', t),
+        ],
+        group: repo.group,
+      ),
+    );
+    final thread = await chats.open(kGroupId);
+    expect([for (final i in thread.items) i.id], ['m1']);
+  });
+
   test('open keeps the since token; refresh reads only the delta', () async {
     final thread = await opened();
     expect(thread.sinceToken, 's1');
