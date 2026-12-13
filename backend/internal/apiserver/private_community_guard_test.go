@@ -44,6 +44,7 @@ var privatePostRules = map[string]string{
 	// articles
 	"/dzeroth.articles.v1.ArticleService/GetArticle":     "an article's post is never created into a community (no community_id); read through GetForViewer (viewable)",
 	"/dzeroth.articles.v1.ArticleService/PublishArticle": "the caller's own article post, never in a community",
+	"/dzeroth.articles.v1.ArticleService/UpdateArticle":  "the caller's own published article post, never in a community; read back through GetForViewer",
 }
 
 // answersPost reports whether md holds a dzeroth.posts.v1.Post or EmbeddedPost at any depth.

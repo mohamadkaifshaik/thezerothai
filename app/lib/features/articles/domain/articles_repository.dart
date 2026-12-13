@@ -21,6 +21,7 @@ class ArticleRecord {
     this.publicationReplyPolicy = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
     this.excerpt = '',
     this.images = const {},
+    this.editedAt,
   });
   final ArticleDraft draft;
   final DateTime updatedAt;
@@ -61,6 +62,10 @@ class ArticleRecord {
   /// answer carries none, so the editor keeps the map it already had
   /// ([withImages]).
   final Map<String, MediaRef> images;
+
+  /// When the published article was last changed with [ArticlesRepository.
+  /// update]; null when it never was.
+  final DateTime? editedAt;
   bool get published => postId.isNotEmpty;
 
   /// This record once the server refused its pending publication
@@ -82,6 +87,7 @@ class ArticleRecord {
     publicationReplyPolicy: publicationReplyPolicy,
     excerpt: excerpt,
     images: images,
+    editedAt: editedAt,
   );
 
   /// This record with [images] (a save's answer carries none).
@@ -102,6 +108,7 @@ class ArticleRecord {
     publicationReplyPolicy: publicationReplyPolicy,
     excerpt: excerpt,
     images: images,
+    editedAt: editedAt,
   );
 
   /// The list summary: the server excerpt, or one derived from loaded blocks.
@@ -152,5 +159,15 @@ abstract class ArticlesRepository {
     required String idempotencyKey,
     String caption = '',
     ReplyAudience replyAudience = ReplyAudience.everyone,
+  });
+
+  /// Replaces the title and body of a published article (its cover, caption
+  /// and reply audience stay) and refreshes its post's preview. Throws
+  /// [ArticleRevisionConflict] when the article changed since
+  /// [expectedRevision]. A retry of an update that already landed answers
+  /// the stored article.
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
   });
 }

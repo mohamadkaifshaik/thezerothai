@@ -102,6 +102,9 @@ class AppRouter {
       '/articles/${Uri.encodeComponent(id)}';
   static String articleEditPath(String id) =>
       '$articlesPath/edit/${Uri.encodeComponent(id)}';
+
+  /// Editing a published article (its author only): Update replaces it.
+  static String articleUpdatePath(String id) => '${articleEditPath(id)}/update';
   static const settingsPath = '/settings';
   // The Notifications tab, behind the `notifications` flag.
   static const notificationsPath = '/notifications';
@@ -229,6 +232,9 @@ class AppRouter {
       '${communityPath(communityId)}/moderation-log';
   static String communityHiddenPostsPath(String communityId) =>
       '${communityPath(communityId)}/hidden-posts';
+
+  static String communityRequestsPath(String communityId) =>
+      '${communityPath(communityId)}/requests';
   static String communityMembersPath(
     String communityId, {
     bool showLog = false,

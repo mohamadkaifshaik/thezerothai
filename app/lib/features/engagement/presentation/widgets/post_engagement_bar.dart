@@ -149,7 +149,11 @@ class PostEngagementBar extends StatelessWidget {
     final replyBlocked = replies && replyKnownNotAllowed(view);
     final flagOn = isFeatureEnabled(context, kFeatureBookmarks);
     final bookmarksOn = bookmarkEnabled ?? flagOn;
-    final shareLinks = ShareLinksScope.maybeOf(context);
+    // A private community's post stays in the community: the server refuses
+    // a repost, a quote and a share in a message, and its link opens for
+    // members only, so neither Repost nor Share is offered.
+    final membersOnly = view.post.communityMembersOnly;
+    final shareLinks = membersOnly ? null : ShareLinksScope.maybeOf(context);
     final canSendInMessage = _canSendInMessage(context);
     // The share count is drawn, and outside shares are reported, only with
     // `share_count` on for the caller.
@@ -236,12 +240,14 @@ class PostEngagementBar extends StatelessWidget {
                 : null,
             onLike: () =>
                 cubit.setLiked(target, liked: !current.liked, shown: shown),
-            onRepostFrom: (anchor) {
-              onBeforeShare?.call();
-              unawaited(
-                _repost(context, cubit, target, current, shown, anchor),
-              );
-            },
+            onRepostFrom: membersOnly
+                ? null
+                : (anchor) {
+                    onBeforeShare?.call();
+                    unawaited(
+                      _repost(context, cubit, target, current, shown, anchor),
+                    );
+                  },
             onBookmark: onBookmark,
             onShareAt: shareLinks == null
                 ? null

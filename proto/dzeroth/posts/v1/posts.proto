@@ -568,6 +568,9 @@ message ArticlePreview {
   // at about 230 words per minute, rounded up, and frozen with the rest of the preview. 0 = unknown: a post published
   // before this field existed. Additive.
   int32 read_minutes = 5;
+  // True when the post's text is the article's title as it was at publish (a publish without a caption) and the title
+  // has since been changed by an update: the card then hides the text, as it does when text equals title.
+  bool text_is_title = 6;
 }
 
 // The community a post was created in. A snapshot taken at post time: a rename does not rewrite old

@@ -1338,7 +1338,10 @@ type ArticlePreview struct {
 	// Estimated reading time in whole minutes, at least 1. Computed once at publish from the article body's word count
 	// at about 230 words per minute, rounded up, and frozen with the rest of the preview. 0 = unknown: a post published
 	// before this field existed. Additive.
-	ReadMinutes   int32 `protobuf:"varint,5,opt,name=read_minutes,json=readMinutes,proto3" json:"read_minutes,omitempty"`
+	ReadMinutes int32 `protobuf:"varint,5,opt,name=read_minutes,json=readMinutes,proto3" json:"read_minutes,omitempty"`
+	// True when the post's text is the article's title as it was at publish (a publish without a caption) and the title
+	// has since been changed by an update: the card then hides the text, as it does when text equals title.
+	TextIsTitle   bool `protobuf:"varint,6,opt,name=text_is_title,json=textIsTitle,proto3" json:"text_is_title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1406,6 +1409,13 @@ func (x *ArticlePreview) GetReadMinutes() int32 {
 		return x.ReadMinutes
 	}
 	return 0
+}
+
+func (x *ArticlePreview) GetTextIsTitle() bool {
+	if x != nil {
+		return x.TextIsTitle
+	}
+	return false
 }
 
 // The community a post was created in. A snapshot taken at post time: a rename does not rewrite old
@@ -3342,14 +3352,15 @@ const file_dzeroth_posts_v1_posts_proto_rawDesc = "" +
 	"\x05story\x18\x1f \x01(\v2 .dzeroth.stories.v1.StorySummaryR\x05story\x124\n" +
 	"\x16community_members_only\x18  \x01(\bR\x14communityMembersOnly\x12V\n" +
 	"\x14community_post_state\x18! \x01(\x0e2$.dzeroth.posts.v1.CommunityPostStateR\x12communityPostStateB\r\n" +
-	"\v_view_count\"\x9f\x01\n" +
+	"\v_view_count\"\xc3\x01\n" +
 	"\x0eArticlePreview\x12\x1d\n" +
 	"\n" +
 	"article_id\x18\x01 \x01(\tR\tarticleId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
 	"\aexcerpt\x18\x03 \x01(\tR\aexcerpt\x12\x1b\n" +
 	"\tcover_url\x18\x04 \x01(\tR\bcoverUrl\x12!\n" +
-	"\fread_minutes\x18\x05 \x01(\x05R\vreadMinutes\"2\n" +
+	"\fread_minutes\x18\x05 \x01(\x05R\vreadMinutes\x12\"\n" +
+	"\rtext_is_title\x18\x06 \x01(\bR\vtextIsTitle\"2\n" +
 	"\fCommunityRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"\xb8\x02\n" +

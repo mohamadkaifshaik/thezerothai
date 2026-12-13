@@ -48,6 +48,9 @@ const (
 	// ArticleServicePublishArticleProcedure is the fully-qualified name of the ArticleService's
 	// PublishArticle RPC.
 	ArticleServicePublishArticleProcedure = "/dzeroth.articles.v1.ArticleService/PublishArticle"
+	// ArticleServiceUpdateArticleProcedure is the fully-qualified name of the ArticleService's
+	// UpdateArticle RPC.
+	ArticleServiceUpdateArticleProcedure = "/dzeroth.articles.v1.ArticleService/UpdateArticle"
 )
 
 // ArticleServiceClient is a client for the dzeroth.articles.v1.ArticleService service.
@@ -60,6 +63,13 @@ type ArticleServiceClient interface {
 	SaveArticle(context.Context, *connect.Request[v1.SaveArticleRequest]) (*connect.Response[v1.SaveArticleResponse], error)
 	DeleteArticle(context.Context, *connect.Request[v1.DeleteArticleRequest]) (*connect.Response[v1.DeleteArticleResponse], error)
 	PublishArticle(context.Context, *connect.Request[v1.PublishArticleRequest]) (*connect.Response[v1.PublishArticleResponse], error)
+	// Replaces the title and body of the caller's published article and refreshes its post's preview (title, excerpt,
+	// read time) in the same transaction. The content must pass the publish rules. The cover, caption, reply policy and
+	// the post's own text stay as published. A new inline image is attached to the post (the same rules as at publish:
+	// FAILED_PRECONDITION + MEDIA_NOT_READY when one is not usable). expected_revision must be the article's revision
+	// (ABORTED otherwise); a retry of an update that already landed (revision is expected_revision + 1 with the same
+	// title and body) answers the stored article. An unpublished article is FAILED_PRECONDITION: save and publish it.
+	UpdateArticle(context.Context, *connect.Request[v1.UpdateArticleRequest]) (*connect.Response[v1.UpdateArticleResponse], error)
 }
 
 // NewArticleServiceClient constructs a client for the dzeroth.articles.v1.ArticleService service.
@@ -105,6 +115,12 @@ func NewArticleServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(articleServiceMethods.ByName("PublishArticle")),
 			connect.WithClientOptions(opts...),
 		),
+		updateArticle: connect.NewClient[v1.UpdateArticleRequest, v1.UpdateArticleResponse](
+			httpClient,
+			baseURL+ArticleServiceUpdateArticleProcedure,
+			connect.WithSchema(articleServiceMethods.ByName("UpdateArticle")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -115,6 +131,7 @@ type articleServiceClient struct {
 	saveArticle    *connect.Client[v1.SaveArticleRequest, v1.SaveArticleResponse]
 	deleteArticle  *connect.Client[v1.DeleteArticleRequest, v1.DeleteArticleResponse]
 	publishArticle *connect.Client[v1.PublishArticleRequest, v1.PublishArticleResponse]
+	updateArticle  *connect.Client[v1.UpdateArticleRequest, v1.UpdateArticleResponse]
 }
 
 // GetArticle calls dzeroth.articles.v1.ArticleService.GetArticle.
@@ -142,6 +159,11 @@ func (c *articleServiceClient) PublishArticle(ctx context.Context, req *connect.
 	return c.publishArticle.CallUnary(ctx, req)
 }
 
+// UpdateArticle calls dzeroth.articles.v1.ArticleService.UpdateArticle.
+func (c *articleServiceClient) UpdateArticle(ctx context.Context, req *connect.Request[v1.UpdateArticleRequest]) (*connect.Response[v1.UpdateArticleResponse], error) {
+	return c.updateArticle.CallUnary(ctx, req)
+}
+
 // ArticleServiceHandler is an implementation of the dzeroth.articles.v1.ArticleService service.
 type ArticleServiceHandler interface {
 	GetArticle(context.Context, *connect.Request[v1.GetArticleRequest]) (*connect.Response[v1.GetArticleResponse], error)
@@ -152,6 +174,13 @@ type ArticleServiceHandler interface {
 	SaveArticle(context.Context, *connect.Request[v1.SaveArticleRequest]) (*connect.Response[v1.SaveArticleResponse], error)
 	DeleteArticle(context.Context, *connect.Request[v1.DeleteArticleRequest]) (*connect.Response[v1.DeleteArticleResponse], error)
 	PublishArticle(context.Context, *connect.Request[v1.PublishArticleRequest]) (*connect.Response[v1.PublishArticleResponse], error)
+	// Replaces the title and body of the caller's published article and refreshes its post's preview (title, excerpt,
+	// read time) in the same transaction. The content must pass the publish rules. The cover, caption, reply policy and
+	// the post's own text stay as published. A new inline image is attached to the post (the same rules as at publish:
+	// FAILED_PRECONDITION + MEDIA_NOT_READY when one is not usable). expected_revision must be the article's revision
+	// (ABORTED otherwise); a retry of an update that already landed (revision is expected_revision + 1 with the same
+	// title and body) answers the stored article. An unpublished article is FAILED_PRECONDITION: save and publish it.
+	UpdateArticle(context.Context, *connect.Request[v1.UpdateArticleRequest]) (*connect.Response[v1.UpdateArticleResponse], error)
 }
 
 // NewArticleServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -193,6 +222,12 @@ func NewArticleServiceHandler(svc ArticleServiceHandler, opts ...connect.Handler
 		connect.WithSchema(articleServiceMethods.ByName("PublishArticle")),
 		connect.WithHandlerOptions(opts...),
 	)
+	articleServiceUpdateArticleHandler := connect.NewUnaryHandler(
+		ArticleServiceUpdateArticleProcedure,
+		svc.UpdateArticle,
+		connect.WithSchema(articleServiceMethods.ByName("UpdateArticle")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.articles.v1.ArticleService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ArticleServiceGetArticleProcedure:
@@ -205,6 +240,8 @@ func NewArticleServiceHandler(svc ArticleServiceHandler, opts ...connect.Handler
 			articleServiceDeleteArticleHandler.ServeHTTP(w, r)
 		case ArticleServicePublishArticleProcedure:
 			articleServicePublishArticleHandler.ServeHTTP(w, r)
+		case ArticleServiceUpdateArticleProcedure:
+			articleServiceUpdateArticleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -232,4 +269,8 @@ func (UnimplementedArticleServiceHandler) DeleteArticle(context.Context, *connec
 
 func (UnimplementedArticleServiceHandler) PublishArticle(context.Context, *connect.Request[v1.PublishArticleRequest]) (*connect.Response[v1.PublishArticleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.articles.v1.ArticleService.PublishArticle is not implemented"))
+}
+
+func (UnimplementedArticleServiceHandler) UpdateArticle(context.Context, *connect.Request[v1.UpdateArticleRequest]) (*connect.Response[v1.UpdateArticleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.articles.v1.ArticleService.UpdateArticle is not implemented"))
 }

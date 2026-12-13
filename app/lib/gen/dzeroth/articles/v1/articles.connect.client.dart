@@ -96,4 +96,27 @@ extension type ArticleServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Replaces the title and body of the caller's published article and refreshes its post's preview (title, excerpt,
+  /// read time) in the same transaction. The content must pass the publish rules. The cover, caption, reply policy and
+  /// the post's own text stay as published. A new inline image is attached to the post (the same rules as at publish:
+  /// FAILED_PRECONDITION + MEDIA_NOT_READY when one is not usable). expected_revision must be the article's revision
+  /// (ABORTED otherwise); a retry of an update that already landed (revision is expected_revision + 1 with the same
+  /// title and body) answers the stored article. An unpublished article is FAILED_PRECONDITION: save and publish it.
+  Future<dzerotharticlesv1articles.UpdateArticleResponse> updateArticle(
+    dzerotharticlesv1articles.UpdateArticleRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ArticleService.updateArticle,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

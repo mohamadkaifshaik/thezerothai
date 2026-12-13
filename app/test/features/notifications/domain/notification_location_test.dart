@@ -239,6 +239,32 @@ void main() {
     );
   });
 
+  test('a join request opens the Join requests; a bad id opens nothing', () {
+    const id = '1987654321098765432';
+    expect(
+      isCommunityNotificationType(kNotificationTypeCommunityJoinRequest),
+      isTrue,
+    );
+    expect(
+      notificationLocation(
+        type: kNotificationTypeCommunityJoinRequest,
+        postId: '',
+        actorId: 'u9',
+        communityId: id,
+      ),
+      '/communities/$id/requests',
+    );
+    expect(
+      notificationLocation(
+        type: kNotificationTypeCommunityJoinRequest,
+        postId: '5',
+        actorId: 'u9',
+        communityId: '123',
+      ),
+      isNull,
+    );
+  });
+
   test('community types open the community when community_id is a '
       '19-digit id, and never fall through to the post or profile', () {
     const id = '1987654321098765432';
@@ -249,6 +275,7 @@ void main() {
       kNotificationTypeCommunityModeratorRemoved,
       kNotificationTypeCommunityRemoved,
       kNotificationTypeCommunityOwner,
+      kNotificationTypeCommunityJoinApproved,
     ]) {
       expect(isCommunityNotificationType(t), isTrue, reason: t);
       expect(

@@ -30,6 +30,12 @@ void main() {
       CommunityRole.none,
     );
     expect(
+      CommunityRole.fromWire(pb.CommunityRole.COMMUNITY_ROLE_REQUESTED),
+      CommunityRole.requested,
+    );
+    expect(CommunityRole.requested.isMember, isFalse);
+    expect(CommunityRole.requested.canModerate, isFalse);
+    expect(
       CommunityRole.fromWire(pb.CommunityRole.COMMUNITY_ROLE_UNSPECIFIED),
       CommunityRole.none,
     );

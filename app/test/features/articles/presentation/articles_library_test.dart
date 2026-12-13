@@ -25,6 +25,12 @@ ArticleRecord _row(String id, {bool published = false}) => ArticleRecord(
 );
 
 class _Repository implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   ArticleRecord record = ArticleRecord(
     draft: ArticleDraft(id: 'draft', authorId: 'owner', revision: 1),
     updatedAt: DateTime.now().toUtc(),

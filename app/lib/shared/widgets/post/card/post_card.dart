@@ -786,8 +786,11 @@ class PostCard extends StatelessWidget {
       if (text.isNotEmpty &&
           !linkOnly &&
           !(isRepost
-              ? embedded!.hasArticle() && text == embedded.article.title
-              : _post.hasArticle() && text == _post.article.title))
+              ? embedded!.hasArticle() &&
+                    (text == embedded.article.title ||
+                        embedded.article.textIsTitle)
+              : _post.hasArticle() &&
+                    (text == _post.article.title || _post.article.textIsTitle)))
         Padding(
           padding: EdgeInsets.only(
             top: threadReferenceStyle

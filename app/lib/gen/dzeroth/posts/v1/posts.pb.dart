@@ -1081,6 +1081,7 @@ class ArticlePreview extends $pb.GeneratedMessage {
     $core.String? excerpt,
     $core.String? coverUrl,
     $core.int? readMinutes,
+    $core.bool? textIsTitle,
   }) {
     final result = ArticlePreview._();
     if (articleId != null) result.articleId = articleId;
@@ -1088,6 +1089,7 @@ class ArticlePreview extends $pb.GeneratedMessage {
     if (excerpt != null) result.excerpt = excerpt;
     if (coverUrl != null) result.coverUrl = coverUrl;
     if (readMinutes != null) result.readMinutes = readMinutes;
+    if (textIsTitle != null) result.textIsTitle = textIsTitle;
     return result;
   }
 
@@ -1110,6 +1112,7 @@ class ArticlePreview extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'excerpt')
     ..aOS(4, _omitFieldNames ? '' : 'coverUrl')
     ..aI(5, _omitFieldNames ? '' : 'readMinutes')
+    ..aOB(6, _omitFieldNames ? '' : 'textIsTitle')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1181,6 +1184,17 @@ class ArticlePreview extends $pb.GeneratedMessage {
   $core.bool hasReadMinutes() => $_has(4);
   @$pb.TagNumber(5)
   void clearReadMinutes() => $_clearField(5);
+
+  /// True when the post's text is the article's title as it was at publish (a publish without a caption) and the title
+  /// has since been changed by an update: the card then hides the text, as it does when text equals title.
+  @$pb.TagNumber(6)
+  $core.bool get textIsTitle => $_getBF(5);
+  @$pb.TagNumber(6)
+  set textIsTitle($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTextIsTitle() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTextIsTitle() => $_clearField(6);
 }
 
 /// The community a post was created in. A snapshot taken at post time: a rename does not rewrite old

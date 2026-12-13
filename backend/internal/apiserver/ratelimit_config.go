@@ -74,7 +74,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// creates, schedules and cancels draw on one 10/min budget; that bound is what limits schedule/cancel churn
 	// across the instance-local limiter). ListScheduledPosts is a read: the 60/min default bucket.
 	// PublishArticle creates a post, so it shares the CreatePost bucket too: an article post and a normal post draw on one
-	// budget. SaveArticle is NOT mapped: the editor autosaves after every pause in typing, and on the 10/min bucket
+	// budget. UpdateArticle rewrites a published post's preview, so it draws on the same bucket. SaveArticle is NOT mapped: the editor autosaves after every pause in typing, and on the 10/min bucket
 	// that would block posting; it stays on the default bucket with the other article calls.
 	// ReportContent 5/min per user; the daily bound is the reports quota (20, 5 for new accounts).
 	rlReport := ratelimit.NewLimiter(cfg.RateLimit.ReportPerMinute, idleBucketTTL)
@@ -276,6 +276,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			postsv1connect.PostServicePublishScheduledPostNowProcedure: rlPostCreate,
 			postsv1connect.PostServiceUpdateScheduledPostProcedure:     rlPostCreate,
 			articlesv1connect.ArticleServicePublishArticleProcedure:    rlPostCreate,
+			articlesv1connect.ArticleServiceUpdateArticleProcedure:     rlPostCreate,
 			// Full Story: adding context shares the CreatePost budget, a vote the likes bucket, a report the report bucket;
 			// GetStory is a read on the default bucket.
 			storiesv1connect.StoryServiceAddStoryNodeProcedure:                      rlPostCreate,

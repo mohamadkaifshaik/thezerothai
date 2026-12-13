@@ -201,6 +201,9 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
   }
 
   Future<void> _join(pb.Community community) async {
+    // A private community is asked on its own page (its About says what
+    // it is about before the viewer asks).
+    if (community.isPrivate) return _open(community);
     final error = await _cubit.join(community);
     if (error == null || !mounted) return;
     ScaffoldMessenger.of(context)
@@ -868,10 +871,16 @@ class _CommunitiesScreenState extends State<CommunitiesScreen> {
     }
     // A server search row keeps the role it was found with: "mine" says
     // whether it was joined since.
-    return state.joining.contains(id) ||
-            community.role.isMember ||
-            state.mine.any((c) => c.communityId == id)
-        ? CommunityJoinState.joined
+    if (state.joining.contains(id) ||
+        community.role.isMember ||
+        state.mine.any((c) => c.communityId == id)) {
+      return CommunityJoinState.joined;
+    }
+    if (community.role == CommunityRole.requested) {
+      return CommunityJoinState.requested;
+    }
+    return community.isPrivate
+        ? CommunityJoinState.request
         : CommunityJoinState.join;
   }
 

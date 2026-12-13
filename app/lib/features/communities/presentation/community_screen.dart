@@ -61,6 +61,7 @@ import 'widgets/community_pinned_section.dart';
 import 'widgets/community_join_control.dart' show CommunityJoinState;
 import '../domain/community_feed_rules.dart';
 import 'widgets/community_unavailable_view.dart';
+import 'widgets/community_private_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../core/widgets/shell/shell_fab.dart';
@@ -255,6 +256,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
   void _openHiddenPosts() =>
       context.push(AppRouter.communityHiddenPostsPath(widget.communityId));
 
+  /// Opens the join requests; back here, the header is read again so the
+  /// pending count follows the answers.
+  Future<void> _openRequests() async {
+    await context.push(AppRouter.communityRequestsPath(widget.communityId));
+    if (mounted) unawaited(_detail.load());
+  }
+
   /// The "Post" entry: the header's own rule plus the caller's flags.
   bool _canCompose(BuildContext context, CommunityDetailState state) {
     final profile = context.read<OnboardingBloc>().state.profile;
@@ -310,17 +318,26 @@ class _CommunityScreenState extends State<CommunityScreen> {
 
   Future<void> _join() async {
     final error = await _detail.join();
-    if (error != null && mounted) _say(communitiesErrorMessage(error));
+    if (!mounted) return;
+    if (error != null) return _say(communitiesErrorMessage(error));
+    if (_detail.state.community?.role == CommunityRole.requested) {
+      _say("Request sent. We'll let you know when it's approved.");
+    }
   }
 
   Future<void> _leave() async {
     final name = _detail.state.community?.name ?? 'this Community';
+    final withdraw = _detail.state.community?.role == CommunityRole.requested;
     final confirmed = await showAppMaterialDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Leave $name?'),
-        content: const Text(
-          'Its posts will stop showing up in your Communities.',
+        title: Text(
+          withdraw ? 'Withdraw your request to join $name?' : 'Leave $name?',
+        ),
+        content: Text(
+          withdraw
+              ? 'You can ask again later.'
+              : 'Its posts will stop showing up in your Communities.',
         ),
         actions: [
           TextButton(
@@ -329,7 +346,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
+            child: Text(withdraw ? 'Withdraw' : 'Leave'),
           ),
         ],
       ),
@@ -440,6 +457,15 @@ class _CommunityScreenState extends State<CommunityScreen> {
                 before.refreshing != after.refreshing,
             listener: (context, _) => _checkReplyStamps(),
           ),
+          // A private community's feed was refused until the viewer became
+          // a member (an approval seen on a refresh): read it again.
+          BlocListener<CommunityDetailCubit, CommunityDetailState>(
+            listenWhen: (before, after) =>
+                (after.community?.isPrivate ?? false) &&
+                !(before.community?.role.isMember ?? false) &&
+                (after.community?.role.isMember ?? false),
+            listener: (context, _) => unawaited(_timeline.reloadFromServer()),
+          ),
           BlocListener<CommunityDetailCubit, CommunityDetailState>(
             listenWhen: (before, after) =>
                 before.community?.viewerRole != after.community?.viewerRole ||
@@ -530,6 +556,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     final canModerate = community?.role.canModerate == true;
                     // The phone's menu holds the log; the wide hero shows it.
                     final logInMenu = canModerate && !wide;
+                    // A private community's waiting requests (the server
+                    // sends the count to its owner and moderators only).
+                    final pending = community != null && community.isPrivate
+                        ? community.pendingRequestCount.toInt()
+                        : null;
                     final composeInMenu =
                         !wide &&
                         !shellFabCovers(context) &&
@@ -588,6 +619,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                   child: const AppMenuItemRow(
                                     icon: Icons.shield_outlined,
                                     label: 'Moderation log',
+                                  ),
+                                ),
+                              if (canModerate && pending != null)
+                                PopupMenuItem(
+                                  value: _openRequests,
+                                  child: AppMenuItemRow(
+                                    icon: Icons.how_to_reg_outlined,
+                                    label: pending > 0
+                                        ? 'Join requests ($pending)'
+                                        : 'Join requests',
                                   ),
                                 ),
                               if (canModerate)
@@ -663,6 +704,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       ),
                       // Home's tab bar, pinned at the top once the hero has
                       // scrolled away.
+                      if (canModerate && pending != null && pending > 0)
+                        SliverToBoxAdapter(
+                          child: CommunityRequestsBanner(
+                            count: pending,
+                            onReview: _openRequests,
+                          ),
+                        ),
                       AppPinnedTabBarSliver(
                         style: tabStyle,
                         child: AppTabBar(
@@ -718,6 +766,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
                               ),
                             );
                           },
+                        ),
+                      );
+                    } else if (community != null &&
+                        community.isPrivate &&
+                        !community.role.isMember) {
+                      // The server sends a private community's posts to its
+                      // members only: say so instead of an empty feed.
+                      page = AppMainColumn(
+                        child: CustomScrollView(
+                          slivers: [
+                            ...headerSlivers,
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Center(
+                                child: CommunityPrivateView(
+                                  join: CommunityHeader.joinStateOf(state),
+                                  onRequest: _join,
+                                  busy: state.joinBusy,
+                                ),
+                              ),
+                            ),
+                            const ShellBottomInsetSliver(),
+                          ],
                         ),
                       );
                     } else {

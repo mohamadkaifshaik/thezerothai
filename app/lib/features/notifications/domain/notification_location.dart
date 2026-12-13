@@ -58,13 +58,20 @@ const kNotificationTypeCommunityModeratorRemoved =
 const kNotificationTypeCommunityRemoved = 'community_removed';
 const kNotificationTypeCommunityOwner = 'community_owner';
 
+/// Someone asked to join a private community you own or moderate (opens its
+/// Join requests); your request to join one was approved (opens it).
+const kNotificationTypeCommunityJoinRequest = 'community_join_request';
+const kNotificationTypeCommunityJoinApproved = 'community_join_approved';
+
 bool isCommunityNotificationType(String type) =>
     type == kNotificationTypeCommunityBanned ||
     type == kNotificationTypeCommunityUnbanned ||
     type == kNotificationTypeCommunityModeratorAdded ||
     type == kNotificationTypeCommunityModeratorRemoved ||
     type == kNotificationTypeCommunityRemoved ||
-    type == kNotificationTypeCommunityOwner;
+    type == kNotificationTypeCommunityOwner ||
+    type == kNotificationTypeCommunityJoinRequest ||
+    type == kNotificationTypeCommunityJoinApproved;
 
 /// A community id: the 19-digit Snowflake decimal.
 final RegExp _communityId = RegExp(r'^[0-9]{19}$');
@@ -90,9 +97,10 @@ String? notificationLocation({
   if (isCommunityNotificationType(type)) {
     // A community row or push opens the community; a malformed id opens
     // nothing and never falls through to the post or profile cases.
-    return _communityId.hasMatch(communityId)
-        ? AppRouter.communityPath(communityId)
-        : null;
+    if (!_communityId.hasMatch(communityId)) return null;
+    return type == kNotificationTypeCommunityJoinRequest
+        ? AppRouter.communityRequestsPath(communityId)
+        : AppRouter.communityPath(communityId);
   }
   if (isBeaconNotificationType(type)) {
     // A plan row or push opens the plan; a malformed id opens nothing and

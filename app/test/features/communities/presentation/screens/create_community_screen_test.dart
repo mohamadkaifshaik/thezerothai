@@ -118,6 +118,7 @@ void main() {
       'shows an error and blocks Create (W5-55b)', (tester) async {
     await open(tester);
     await fillName(tester);
+    await tester.ensureVisible(find.text('Add a rule'));
     await tester.tap(find.text('Add a rule'));
     await tester.pump();
     await tester.enterText(field('Description'), 'a\u200Bb');
@@ -153,6 +154,7 @@ void main() {
     await open(tester);
     await fillName(tester);
     await tester.enterText(field('Description'), 'Openings and endgames');
+    await tester.ensureVisible(find.text('Add a rule'));
     await tester.tap(find.text('Add a rule'));
     await tester.pump();
     await tester.enterText(field('Rule 1 title'), 'Be kind');
@@ -177,6 +179,44 @@ void main() {
     expect(createEnabled(tester), isFalse);
     answer.completeError(const NetworkException('offline'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('Private sends a private community; a server with them off '
+      'says so', (tester) async {
+    when(
+      () => repo.createCommunity(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        name: any(named: 'name'),
+        description: any(named: 'description'),
+        rules: any(named: 'rules'),
+        private: true,
+      ),
+    ).thenThrow(
+      const FeatureDisabledException('off', feature: 'private_communities'),
+    );
+    await open(tester);
+    await fillName(tester);
+    final toggle = find.byKey(const ValueKey('community-private-switch'));
+    await tester.ensureVisible(toggle);
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+    await tester.tap(toggle);
+    await tester.pump();
+    await tester.ensureVisible(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.tap(find.widgetWithText(AppPillButton, 'Create'));
+    await tester.pumpAndSettle();
+    verify(
+      () => repo.createCommunity(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        name: 'Chess club',
+        description: any(named: 'description'),
+        rules: any(named: 'rules'),
+        private: true,
+      ),
+    ).called(1);
+    expect(
+      find.textContaining("Private communities aren't available yet"),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a failure keeps the form and shows a friendly message', (
