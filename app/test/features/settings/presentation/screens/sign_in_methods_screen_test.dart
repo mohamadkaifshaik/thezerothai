@@ -2,6 +2,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/feature_flags/sign_in_methods_feature_flag.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/onboarding/data/identity_repository.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -300,6 +301,147 @@ void main() {
         find.text('Sign-in method removed. Your other devices were signed out.'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'change password asks for the current password, then the new one twice',
+    (tester) async {
+      when(() => identityRepo.listSignInMethods()).thenAnswer(
+        (_) async => [
+          _method(
+            providerId: 'password',
+            email: 'owner@example.com',
+            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+            current: true,
+            methodRef: 'password',
+          ),
+        ],
+      );
+      when(
+        () => authRepo.reauthenticateWithProvider(
+          'password',
+          promptPassword: any(named: 'promptPassword'),
+        ),
+      ).thenAnswer((_) async => const ReauthResult());
+      when(() => authRepo.updatePassword(any())).thenAnswer((_) async {});
+
+      await pumpScreen(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Change password'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New password'),
+        'short',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Repeat new password'),
+        'short',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use at least 8 characters.'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New password'),
+        'correct horse',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Repeat new password'),
+        'correct house',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+      await tester.pumpAndSettle();
+      expect(find.text("The passwords don't match."), findsOneWidget);
+      verifyNever(() => authRepo.updatePassword(any()));
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Repeat new password'),
+        'correct horse',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => authRepo.reauthenticateWithProvider(
+          'password',
+          promptPassword: any(named: 'promptPassword'),
+        ),
+      ).called(1);
+      verify(() => authRepo.updatePassword('correct horse')).called(1);
+      expect(find.text(kPasswordChangedMessage), findsOneWidget);
+    },
+  );
+
+  testWidgets('a weak password refused by Firebase shows its message', (
+    tester,
+  ) async {
+    when(() => identityRepo.listSignInMethods()).thenAnswer(
+      (_) async => [
+        _method(
+          providerId: 'password',
+          email: 'owner@example.com',
+          state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+          current: true,
+          methodRef: 'password',
+        ),
+      ],
+    );
+    when(
+      () => authRepo.reauthenticateWithProvider(
+        'password',
+        promptPassword: any(named: 'promptPassword'),
+      ),
+    ).thenAnswer((_) async => const ReauthResult());
+    when(
+      () => authRepo.updatePassword(any()),
+    ).thenThrow(const AuthFailure.weakPassword());
+
+    await pumpScreen(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Change password'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New password'),
+      'password1',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Repeat new password'),
+      'password1',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Change'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Choose a stronger password (at least 8 characters).'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'no change password on an unconfirmed or a non-password method',
+    (tester) async {
+      when(() => identityRepo.listSignInMethods()).thenAnswer(
+        (_) async => [
+          _method(
+            providerId: 'password',
+            email: 'owner@example.com',
+            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_UNCONFIRMED,
+            current: false,
+            methodRef: 'password',
+          ),
+          _method(
+            providerId: 'google.com',
+            email: 'owner@gmail.com',
+            state: identity.SignInMethodState.SIGN_IN_METHOD_STATE_CONFIRMED,
+            current: true,
+            methodRef: 'google.com:abcdef1234567890',
+          ),
+        ],
+      );
+
+      await pumpScreen(tester);
+
+      expect(find.text('Change password'), findsNothing);
     },
   );
 }
