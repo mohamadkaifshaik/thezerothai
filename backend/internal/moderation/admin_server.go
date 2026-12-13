@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"regexp"
 	"time"
 
@@ -89,8 +90,21 @@ func forbidden() *apierr.Error {
 	return apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_FORBIDDEN, "moderation staff only")
 }
 
-func conflict(code connect.Code, msg string) *apierr.Error {
-	return apierr.New(code, commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT, msg)
+// conflict is MODERATION_CONFLICT with metadata["conflict"] = kind (changed: reload and retry; claimed: another
+// moderator holds it; state: not in a state that allows this), so the console can say which.
+func conflict(code connect.Code, kind, msg string) *apierr.Error {
+	return apierr.New(code, commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT, msg).WithMeta("conflict", kind)
+}
+
+// i32 converts a count that is bounded far below 2^31 (reports per case, reasons) for the wire, saturating.
+func i32(n int) int32 {
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if n < 0 {
+		return 0
+	}
+	return int32(n)
 }
 
 // staff reads the caller's role and checks perm: the gate in front of every RPC.
@@ -121,11 +135,11 @@ func mapCaseErr(err error, uid string) error {
 	case errors.Is(err, ErrCaseNotFound):
 		return apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "case not found")
 	case errors.Is(err, ErrCaseVersion):
-		return conflict(connect.CodeAborted, "the case changed; reload it")
+		return conflict(connect.CodeAborted, "changed", "the case changed; reload it")
 	case errors.Is(err, ErrCaseClaimed):
-		return conflict(connect.CodeFailedPrecondition, "another moderator is reviewing this case")
+		return conflict(connect.CodeFailedPrecondition, "claimed", "another moderator is reviewing this case")
 	case errors.Is(err, ErrCaseState):
-		return conflict(connect.CodeFailedPrecondition, "the case is not in review by you")
+		return conflict(connect.CodeFailedPrecondition, "state", "the case is not in review by you")
 	case errors.Is(err, ErrBadPageToken):
 		return apierr.Validation("page_token", "invalid page token")
 	}
@@ -229,36 +243,38 @@ func (s *AdminServer) GetCase(ctx context.Context, req *connect.Request[moderati
 
 // ClaimCase implements the handler.
 func (s *AdminServer) ClaimCase(ctx context.Context, req *connect.Request[moderationv1.ClaimCaseRequest]) (*connect.Response[moderationv1.ClaimCaseResponse], error) {
-	a, err := s.staff(ctx, PermResolveReports)
+	c, err := s.leaseStep(ctx, req.Msg.GetCaseId(), req.Msg.GetExpectedVersion(), s.d.Cases.ClaimCase)
 	if err != nil {
 		return nil, err
 	}
-	if err := validCaseID(req.Msg.GetCaseId()); err != nil {
-		return nil, err
-	}
-	now := s.d.Now()
-	c, err := s.d.Cases.ClaimCase(ctx, a, req.Msg.GetCaseId(), req.Msg.GetExpectedVersion(), now)
-	if err != nil {
-		return nil, mapCaseErr(err, a.UID)
-	}
-	return connect.NewResponse(&moderationv1.ClaimCaseResponse{Case: caseToProto(c, now)}), nil
+	return connect.NewResponse(&moderationv1.ClaimCaseResponse{Case: c}), nil
 }
 
 // ReleaseCase implements the handler.
 func (s *AdminServer) ReleaseCase(ctx context.Context, req *connect.Request[moderationv1.ReleaseCaseRequest]) (*connect.Response[moderationv1.ReleaseCaseResponse], error) {
+	c, err := s.leaseStep(ctx, req.Msg.GetCaseId(), req.Msg.GetExpectedVersion(), s.d.Cases.ReleaseCase)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&moderationv1.ReleaseCaseResponse{Case: c}), nil
+}
+
+// leaseStep is ClaimCase and ReleaseCase: the PermResolveReports gate, the id check, then step under the caller.
+func (s *AdminServer) leaseStep(ctx context.Context, id string, expected int64,
+	step func(ctx context.Context, a Actor, id string, expected int64, now time.Time) (Case, error)) (*moderationv1.ModerationCase, error) {
 	a, err := s.staff(ctx, PermResolveReports)
 	if err != nil {
 		return nil, err
 	}
-	if err := validCaseID(req.Msg.GetCaseId()); err != nil {
+	if err := validCaseID(id); err != nil {
 		return nil, err
 	}
 	now := s.d.Now()
-	c, err := s.d.Cases.ReleaseCase(ctx, a, req.Msg.GetCaseId(), req.Msg.GetExpectedVersion(), now)
+	c, err := step(ctx, a, id, expected, now)
 	if err != nil {
 		return nil, mapCaseErr(err, a.UID)
 	}
-	return connect.NewResponse(&moderationv1.ReleaseCaseResponse{Case: caseToProto(c, now)}), nil
+	return caseToProto(c, now), nil
 }
 
 // ResolveCase implements the handler. The enforcement runs first, after a read that the case is under the caller's
@@ -331,7 +347,7 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 	slog.InfoContext(ctx, "moderation_case_resolved", "action", string(action), "severity", string(res.Case.Severity),
 		"target", string(res.Case.TargetType), "reports", res.ReportsResolved, "replay", res.Replay,
 		"latency_s", int64(now.Sub(res.Case.FirstReportedAt).Seconds()))
-	return connect.NewResponse(&moderationv1.ResolveCaseResponse{Case: caseToProto(res.Case, now), ReportsResolved: int32(res.ReportsResolved)}), nil
+	return connect.NewResponse(&moderationv1.ResolveCaseResponse{Case: caseToProto(res.Case, now), ReportsResolved: i32(res.ReportsResolved)}), nil
 }
 
 // --- conversions ---
@@ -346,7 +362,7 @@ func ts(t time.Time) *timestamppb.Timestamp {
 func caseToProto(c Case, now time.Time) *moderationv1.ModerationCase {
 	out := &moderationv1.ModerationCase{
 		CaseId: c.ID, TargetType: targetTypeToProto(c.TargetType), TargetId: c.TargetID, TargetOwnerId: c.TargetOwnerID,
-		State: caseStateToProto(c.State), Severity: severityToProto(c.Severity), Priority: c.Priority, ReporterCount: int32(c.ReporterCount),
+		State: caseStateToProto(c.State), Severity: severityToProto(c.Severity), Priority: c.Priority, ReporterCount: i32(c.ReporterCount),
 		WeightedReporters: c.Weighted, FirstReportedAt: ts(c.FirstReportedAt), LastReportedAt: ts(c.LastReportedAt), Version: c.Version,
 		Resolution: caseActionToProto(c.Resolution), RuleCode: c.RuleCode, ResolvedAt: ts(c.ResolvedAt),
 	}
@@ -355,7 +371,7 @@ func caseToProto(c Case, now time.Time) *moderationv1.ModerationCase {
 	}
 	for _, r := range []Reason{ReasonSpam, ReasonHarassment, ReasonHate, ReasonViolence, ReasonSexual, ReasonSelfHarm, ReasonIllegal, ReasonImpersonation, ReasonOther} {
 		if n := c.ReasonCounts[r]; n > 0 {
-			out.Reasons = append(out.Reasons, &moderationv1.ReasonCount{Reason: reasonToProto(r), Count: int32(n)})
+			out.Reasons = append(out.Reasons, &moderationv1.ReasonCount{Reason: reasonToProto(r), Count: i32(n)})
 		}
 	}
 	return out

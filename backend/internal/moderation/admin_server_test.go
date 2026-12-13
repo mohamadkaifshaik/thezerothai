@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	moderationv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -119,6 +120,15 @@ func (m *memAuditLog) ListAudit(_ context.Context, _ TargetType, _ string, _ int
 
 func as(uid string) context.Context {
 	return authn.WithClaims(context.Background(), authn.Claims{UID: uid, SignInProvider: authn.SignInProviderGoogle})
+}
+
+// conflictOf is a MODERATION_CONFLICT error's metadata["conflict"] ("" for any other error).
+func conflictOf(err error) string {
+	var ae *apierr.Error
+	if errors.As(err, &ae) && ae.Reason == commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT {
+		return ae.Metadata["conflict"]
+	}
+	return ""
 }
 
 func codeOf(err error) connect.Code {
@@ -241,10 +251,10 @@ func TestAdmin_ClaimThenTakedownThenReplay(t *testing.T) {
 		t.Fatalf("claim = %v %v", cl, err)
 	}
 	// Another moderator cannot claim it, and a stale version is a conflict.
-	if _, err := s.ClaimCase(as("admin"), connect.NewRequest(&moderationv1.ClaimCaseRequest{CaseId: cs.c.ID, ExpectedVersion: 2})); codeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := s.ClaimCase(as("admin"), connect.NewRequest(&moderationv1.ClaimCaseRequest{CaseId: cs.c.ID, ExpectedVersion: 2})); codeOf(err) != connect.CodeFailedPrecondition || conflictOf(err) != "claimed" {
 		t.Fatalf("second claimant = %v", err)
 	}
-	if _, err := s.ResolveCase(ctx, resolveReq(cs.c.ID, 1, moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT, key)); codeOf(err) != connect.CodeAborted {
+	if _, err := s.ResolveCase(ctx, resolveReq(cs.c.ID, 1, moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT, key)); codeOf(err) != connect.CodeAborted || conflictOf(err) != "changed" {
 		t.Fatalf("stale version = %v", err)
 	}
 	res, err := s.ResolveCase(ctx, resolveReq(cs.c.ID, 2, moderationv1.CaseAction_CASE_ACTION_TAKEDOWN_CONTENT, key))

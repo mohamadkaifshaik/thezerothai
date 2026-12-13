@@ -142,6 +142,37 @@ final class AccountRestrictedException extends AppException {
   const AccountRestrictedException(super.message);
 }
 
+/// What a [ModerationConflictException] is about.
+enum ModerationConflict {
+  /// The case changed since it was read: reload it, then retry.
+  changed,
+
+  /// Another moderator is reviewing it.
+  claimed,
+
+  /// It is not in a state that allows this (closed, or not claimed by you).
+  state,
+
+  /// A value this build does not know.
+  unknown;
+
+  static ModerationConflict fromWire(String? v) => switch (v) {
+    'changed' => changed,
+    'claimed' => claimed,
+    'state' => state,
+    _ => unknown,
+  };
+}
+
+/// A moderator console action lost a race with another moderator or a new
+/// report (`MODERATION_CONFLICT`, `metadata["conflict"]`). Never retried as
+/// is: the console reloads the case first.
+final class ModerationConflictException extends AppException {
+  const ModerationConflictException(super.message, this.conflict);
+
+  final ModerationConflict conflict;
+}
+
 /// The caller blocks the target (e.g. `Follow`). Unblock first; never
 /// auto-unblocked.
 final class TargetBlockedException extends AppException {
