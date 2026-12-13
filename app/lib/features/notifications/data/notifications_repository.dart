@@ -333,8 +333,10 @@ class NotificationsRepository {
 
   /// Replaces the caller's push preferences with [prefs] (every group is
   /// sent: build it from the last server answer, never from defaults) and
-  /// returns the server's copy. [idempotencyKey] is reused when the same
-  /// change is retried. Same gate rule as [getPushPrefs].
+  /// returns the server's copy. Groups this build does not know travel back
+  /// unchanged from [NotificationPushPrefs.serverExtras], so a newer group is
+  /// never switched off by this save. [idempotencyKey] is reused when the
+  /// same change is retried. Same gate rule as [getPushPrefs].
   Future<NotificationPushPrefs> updatePushPrefs({
     required String idempotencyKey,
     required NotificationPushPrefs prefs,
@@ -346,13 +348,7 @@ class NotificationsRepository {
       () => _apiClient.notifications.updateNotificationPrefs(
         pb.UpdateNotificationPrefsRequest(
           idempotencyKey: idempotencyKey,
-          prefs: pb.NotificationPrefs(
-            plansPush: prefs.plans,
-            mentionsRepliesPush: prefs.mentionsReplies,
-            likesRepostsPush: prefs.likesReposts,
-            followersPush: prefs.followers,
-            messagesPush: prefs.messages,
-          ),
+          prefs: _pushPrefsToWire(prefs),
         ),
       ),
     );
@@ -366,7 +362,31 @@ class NotificationsRepository {
         likesReposts: p.likesRepostsPush,
         followers: p.followersPush,
         messages: p.messagesPush,
+        serverExtras: _unknownGroups(p),
       );
+
+  /// The unknown fields of [p] alone, wire-encoded (null when there are
+  /// none): groups a newer server sends that this build has no field for.
+  static List<int>? _unknownGroups(pb.NotificationPrefs p) {
+    if (p.unknownFields.isEmpty) return null;
+    final extras = pb.NotificationPrefs()..mergeUnknownFields(p.unknownFields);
+    return extras.writeToBuffer();
+  }
+
+  /// [prefs] on the wire: the server's unknown groups first, as they came,
+  /// then every known group set from [prefs].
+  static pb.NotificationPrefs _pushPrefsToWire(NotificationPushPrefs prefs) {
+    final extras = prefs.serverExtras;
+    final message = extras == null
+        ? pb.NotificationPrefs()
+        : pb.NotificationPrefs.fromBuffer(extras);
+    return message
+      ..plansPush = prefs.plans
+      ..mentionsRepliesPush = prefs.mentionsReplies
+      ..likesRepostsPush = prefs.likesReposts
+      ..followersPush = prefs.followers
+      ..messagesPush = prefs.messages;
+  }
 
   // --- internals -----------------------------------------------------------
 
