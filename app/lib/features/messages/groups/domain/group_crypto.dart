@@ -1272,6 +1272,52 @@ class GroupCrypto {
         return false;
       });
 
+  /// Renews this device's leaf in [groupId] when it is [kGroupSelfUpdateEvery]
+  /// old: a self-update commit (an empty commit with an update path), so a
+  /// key taken from this device stops opening the group's new messages
+  /// (post-compromise security, audit PR 3.6). A group seen for the first
+  /// time counts as renewed now (as one-to-one chats: the 30 days start then,
+  /// so every member does not commit at once). Called on open and after a
+  /// send, never from a timer; one commit per device per group per 30 days.
+  /// Answers whether a commit was made. A race (another commit first) or
+  /// being offline is left for the next call.
+  Future<bool> selfUpdateIfDue(String groupId) => _locks.run(groupId, () async {
+    final local = await _store.group(groupId);
+    if (local == null || local.pending != null) return false;
+    final now = _micros(_now());
+    final last = await _store.lastSelfUpdate(groupId);
+    if (last == null) {
+      await _store.write(() => _store.putLastSelfUpdate(groupId, now));
+      return false;
+    }
+    final age = now - last;
+    if (age >= 0 && age < kGroupSelfUpdateEvery.inMicroseconds) return false;
+    try {
+      await _changeLocked(groupId, (local, g, device) async {
+        final built = await _engine().selfUpdate(device.state, local.state);
+        return _Step(built, (change, key) async {
+          await _api.commit(
+            pb.CommitGroupRequest(
+              idempotencyKey: key,
+              groupId: groupId,
+              mlsGeneration: Int64(kGroupGeneration),
+              mlsEpoch: Int64(local.epoch),
+              change: change,
+            ),
+          );
+          return g;
+        });
+      });
+    } on GroupCryptoException catch (e) {
+      if (e.failure == GroupCryptoFailure.busy) return false;
+      rethrow;
+    }
+    await _store.write(
+      () => _store.putLastSelfUpdate(groupId, _micros(_now())),
+    );
+    return true;
+  });
+
   /// Removes the devices of people who left (any member may; the first
   /// commit wins and the others catch up).
   Future<void> _commitRemovalsLocked(String groupId, pb.Group group) async {
@@ -1617,3 +1663,7 @@ pb.MessageContent? _contentOf(Uint8List content) {
     return null;
   }
 }
+
+/// How often a device renews its leaf in each encrypted group (as
+/// one-to-one chats).
+const kGroupSelfUpdateEvery = Duration(days: 30);
