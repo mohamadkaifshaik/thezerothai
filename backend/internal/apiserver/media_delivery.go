@@ -5,14 +5,15 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
-	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // Only server-resolved attachment fields may mint a capability. Text, links in
@@ -37,6 +38,10 @@ type mediaDelivery struct {
 const (
 	mediaSignedURLTTL   = 30 * time.Minute
 	mediaSignedCacheTTL = 25 * time.Minute
+	// mediaSignConcurrency bounds the signBlob calls one response makes at once.
+	mediaSignConcurrency = 8
+	// fieldMediaSignFailed is the request-log field counting references blanked because they could not be signed.
+	fieldMediaSignFailed = "media_sign_failed"
 )
 
 func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error)) *mediaDelivery {
@@ -89,38 +94,51 @@ func (d *mediaDelivery) interceptor() connect.UnaryInterceptorFunc {
 			if len(urls) == 0 {
 				return resp, nil
 			}
-			type result struct{ raw, signed string }
-			results := make(chan result, len(urls))
-			group, ctx := errgroup.WithContext(ctx)
-			group.SetLimit(8)
+			// Each reference is signed on its own: one that cannot be signed (an IAM signBlob error or timeout) is
+			// blanked, and the rest of the response still goes out. Failing the whole RPC turned one bad avatar into an
+			// empty feed; a blank field is what clients already render as a placeholder.
+			var (
+				mu     sync.Mutex
+				wg     sync.WaitGroup
+				failed int
+			)
+			refs := make([]string, 0, len(urls))
 			for raw := range urls {
-				group.Go(func() error {
+				refs = append(refs, raw)
+			}
+			sem := make(chan struct{}, mediaSignConcurrency)
+			for _, raw := range refs {
+				wg.Add(1)
+				sem <- struct{}{}
+				go func() {
+					defer func() { <-sem; wg.Done() }()
 					name := strings.TrimPrefix(raw, d.prefix)
 					signed, ok := d.cache.Get(name)
 					if !ok {
 						var err error
 						signed, err = d.sign(ctx, name, mediaSignedURLTTL)
 						if err != nil {
-							return err
+							mu.Lock()
+							failed++
+							mu.Unlock()
+							return // urls[raw] stays "": the field is blanked below
 						}
 						d.cache.Set(name, signed)
 					}
-					results <- result{raw, signed}
-					return nil
-				})
+					mu.Lock()
+					urls[raw] = signed
+					mu.Unlock()
+				}()
 			}
-			if err := group.Wait(); err != nil {
-				return nil, connect.NewError(connect.CodeUnavailable, errors.New("media delivery unavailable"))
-			}
-			close(results)
-			for r := range results {
-				urls[r.raw] = r.signed
+			wg.Wait()
+			if failed > 0 {
+				logger.SetRequestField(ctx, fieldMediaSignFailed, failed)
 			}
 			// Responses can reference cached submessages. Detach them before replacing stable object references.
 			copy := proto.Clone(msg)
 			walkMedia(copy.ProtoReflect(), func(m protoreflect.Message, f protoreflect.FieldDescriptor, raw string) {
 				if signed, ok := urls[raw]; ok {
-					m.Set(f, protoreflect.ValueOfString(signed))
+					m.Set(f, protoreflect.ValueOfString(signed)) // "" when signing failed: never the unsigned reference
 				}
 			})
 			resp.Header().Set("Cache-Control", "private, no-store")
