@@ -38,6 +38,7 @@ GroupChats buildGroupChats({
   required bool vaultSupported,
   bool Function()? encryptionRequired,
   void Function(Object error, StackTrace stack)? onUnexpectedError,
+  void Function()? onExpiringStored,
 }) {
   const uuid = Uuid();
   Future<String> newKey() async => uuid.v4();
@@ -62,6 +63,8 @@ GroupChats buildGroupChats({
             for (final d in (await keysRepository.listMine()).devices)
               if (!d.inactive) d.deviceId,
           ],
+          // Disappearing group messages (audit PR 3.4): the vault's sweeper.
+          onExpiringStored: onExpiringStored,
         )
       : null;
   bool groupsOn() =>

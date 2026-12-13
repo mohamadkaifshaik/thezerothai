@@ -293,7 +293,7 @@ extension _ThreadMessageActions on _ThreadViewState {
     if (!mounted) return;
     final chosen = await showAppSheet<int>(
       context: context,
-      builder: (sheetContext) => _MessageTimerSheet(current: current),
+      builder: (sheetContext) => MessageTimerSheet(current: current),
     );
     if (chosen == null || chosen == current || !mounted) return;
     if (encrypted) {
@@ -307,55 +307,6 @@ extension _ThreadMessageActions on _ThreadViewState {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(messageTimerSummary(chosen))));
-  }
-}
-
-/// The list of timers, the current one checked.
-class _MessageTimerSheet extends StatelessWidget {
-  const _MessageTimerSheet({required this.current});
-
-  final int current;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.xs,
-            ),
-            child: Text(kMessageTimerTitle, style: theme.textTheme.titleMedium),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Text(
-              'New messages in this chat disappear after the time you '
-              'choose. Messages already sent keep their own timer.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final ttl in kMessageTimerChoices)
-            ListTile(
-              key: ValueKey('message-timer-$ttl'),
-              title: Text(messageTimerLabel(ttl)),
-              trailing: ttl == current ? const Icon(Icons.check) : null,
-              selected: ttl == current,
-              onTap: () => Navigator.of(context).pop(ttl),
-            ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
-      ),
-    );
   }
 }
 

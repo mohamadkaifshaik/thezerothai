@@ -563,9 +563,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         return _EncryptionNote(encrypted: row.encrypted);
       case GroupFeedSystem():
         return _Pill(
-          text: groupSystemLine(
+          text: groupItemLine(
             thread.group,
-            row.item.message,
+            row.item,
             ownUserId: widget.ownUserId,
           ),
         );

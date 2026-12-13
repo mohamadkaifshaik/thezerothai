@@ -310,6 +310,56 @@ void main() {
       return cubit;
     }
 
+    testWidgets('a timer line reads as a sentence; run-out messages go', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final timer = GroupThreadItem(
+        message:
+            textItem(
+                't1',
+                '',
+                at: now.subtract(const Duration(minutes: 5)),
+              ).message
+              ..encrypted = true
+              ..controlMessage = true,
+        kind: GroupItemKind.system,
+        timerSeconds: 86400,
+      );
+      GroupThreadItem expiring(String id, String text, Duration left) {
+        final base = textItem(
+          id,
+          text,
+          at: now.subtract(const Duration(minutes: 1)),
+        );
+        return GroupThreadItem(
+          message: base.message,
+          kind: GroupItemKind.text,
+          text: text,
+          expiresAt: now.add(left),
+        );
+      }
+
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(encrypted: true),
+          items: [
+            timer,
+            expiring('m1', 'gone already', const Duration(seconds: -1)),
+            expiring('m2', 'still here', const Duration(hours: 1)),
+          ],
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.text('Ada set disappearing messages to 24 hours'),
+        findsOneWidget,
+      );
+      expect(find.text('gone already'), findsNothing);
+      expect(find.text('still here'), findsOneWidget);
+    });
+
     testWidgets('shows messages, system lines and unsent rows; marks read', (
       tester,
     ) async {
@@ -854,6 +904,25 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('No device in the group yet'), findsWidgets);
+    });
+
+    testWidgets('an encrypted group sets its disappearing timer', (
+      tester,
+    ) async {
+      await pumpInfo(tester, aGroup(encrypted: true));
+      expect(find.text('Off'), findsOneWidget);
+      await tester.tap(find.byKey(GroupInfoScreen.timerKey));
+      await tester.pumpAndSettle();
+      expect(find.text(kGroupTimerNote), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('message-timer-604800')));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('timer 604800'));
+      expect(find.text('7 days'), findsOneWidget);
+    });
+
+    testWidgets('a plaintext group has no timer row', (tester) async {
+      await pumpInfo(tester, aGroup());
+      expect(find.byKey(GroupInfoScreen.timerKey), findsNothing);
     });
 
     testWidgets('the encryption note follows the group', (tester) async {

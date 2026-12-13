@@ -1028,6 +1028,11 @@ class E2eePipeline {
     _scheduleCancellable(delay, run);
   }
 
+  /// Something else stored a message that disappears (a group chat): the
+  /// expiry sweeper looks again and arms its timer. Nothing while the
+  /// pipeline has no open vault (the next open sweeps).
+  void sweepExpiredSoon() => _parts?._sweepSoon();
+
   void _onPartChanged(String conversationId) {
     if (!_changes.isClosed) _changes.add(conversationId);
   }

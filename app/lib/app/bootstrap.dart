@@ -802,6 +802,7 @@ Future<void> bootstrap() async {
       signedInUid: () => authBloc.state.user?.uid,
     ),
     onUnexpectedError: reportUnexpectedError,
+    onExpiringStored: () => e2eePipeline?.sweepExpiredSoon(),
   );
 
   // `public_ids` appearing or disappearing for the signed-in account: the ids
