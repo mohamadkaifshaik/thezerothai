@@ -18,13 +18,15 @@ import (
 // Only server-resolved attachment fields may mint a capability. Text, links in
 // article bodies, request messages and upload/download URLs never enter the signer.
 var mediaFields = map[protoreflect.FullName]bool{
-	"dzeroth.common.v1.MediaRef.url":               true,
-	"dzeroth.common.v1.MediaRef.thumb_url":         true,
-	"dzeroth.common.v1.AuthorSnapshot.avatar_url":  true,
-	"dzeroth.identity.v1.Profile.avatar_url":       true,
-	"dzeroth.identity.v1.Profile.avatar_thumb_url": true,
-	"dzeroth.articles.v1.Article.cover_url":        true,
-	"dzeroth.posts.v1.ArticlePreview.cover_url":    true,
+	"dzeroth.common.v1.MediaRef.url":                    true,
+	"dzeroth.common.v1.MediaRef.thumb_url":              true,
+	"dzeroth.common.v1.AuthorSnapshot.avatar_url":       true,
+	"dzeroth.identity.v1.Profile.avatar_url":            true,
+	"dzeroth.identity.v1.Profile.avatar_thumb_url":      true,
+	"dzeroth.communities.v1.Community.avatar_url":       true,
+	"dzeroth.communities.v1.Community.avatar_thumb_url": true,
+	"dzeroth.articles.v1.Article.cover_url":             true,
+	"dzeroth.posts.v1.ArticlePreview.cover_url":         true,
 }
 var servingName = regexp.MustCompile(`^m/[0-9]{19}(-[0-9a-f]{32})?(_t)?\.(jpg|jpeg|png|webp|gif|mp4)$`)
 
