@@ -3,6 +3,7 @@ package webpreview
 import (
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -163,7 +164,7 @@ func buildPostMeta(origin string, p *PostPreview) PageMeta {
 			meta.OGImageHeight = ogImageHeight
 		} else {
 			if video.ThumbURL != "" {
-				meta.OGImageURL = video.ThumbURL
+				meta.OGImageURL = ogMediaURL(origin, p.PostID, videoIndex(p), "thumb")
 				meta.OGImageAlt = fmt.Sprintf("Video by %s on Dzeroth", authorTitle)
 				if video.Width > 0 && video.Height > 0 {
 					meta.OGImageWidth = video.Width
@@ -175,7 +176,7 @@ func buildPostMeta(origin string, p *PostPreview) PageMeta {
 				meta.OGImageHeight = ogImageHeight
 			}
 			if video.URL != "" {
-				meta.VideoURL = video.URL
+				meta.VideoURL = ogMediaURL(origin, p.PostID, videoIndex(p), "video")
 				meta.VideoType = "video/mp4"
 				meta.VideoWidth = video.Width
 				meta.VideoHeight = video.Height
@@ -186,7 +187,7 @@ func buildPostMeta(origin string, p *PostPreview) PageMeta {
 
 	// Non-video post: use first public photo if available, otherwise our generated 1200x630 quote card.
 	if len(p.Media) > 0 && !p.Media[0].Sensitive && p.Media[0].URL != "" {
-		meta.OGImageURL = p.Media[0].URL
+		meta.OGImageURL = ogMediaURL(origin, p.PostID, 0, "thumb")
 		if p.Media[0].AltText != "" {
 			meta.OGImageAlt = truncateRunes(p.Media[0].AltText, 120)
 		} else {
@@ -499,4 +500,20 @@ func truncateRunes(s string, max int) string {
 		count++
 	}
 	return strings.TrimRight(b.String(), " ") + "…"
+}
+
+// ogMediaURL is the stable preview route for a post's media item (handler.go serveOGMedia). Media references are never
+// put in a tag as they are: the media bucket refuses unsigned reads, and unfurl caches outlive any signed URL.
+func ogMediaURL(origin, postID string, index int, kind string) string {
+	return origin + "/og/media/" + url.PathEscape(postID) + "/" + strconv.Itoa(index) + "-" + kind
+}
+
+// videoIndex is the index of p.PrimaryVideo() in p.Media.
+func videoIndex(p *PostPreview) int {
+	for i := range p.Media {
+		if p.Media[i].IsVideo() {
+			return i
+		}
+	}
+	return 0
 }

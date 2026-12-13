@@ -847,6 +847,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	registerWebPreview(routes, cfg, log, webPreviewDeps{
 		beaconsSvc: beaconsSvc, postsSvc: postsSvc, identitySvc: identitySvc, protectedAuthors: protectedAuthors,
 		featureFlags: featureFlags, rankingsSvc: rankingsSvc, communities: communitiesSvc.(communities.Reader),
+		mediaSign: previewMediaSigner(cfg, mediaMod),
 	})
 
 	registerWaitlist(routes, cfg, log, fsClient)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -228,6 +229,7 @@ func (h *Handler) ServeRankings(w http.ResponseWriter, r *http.Request) {
 //   - /og/community/<19-digit-id>.png
 //   - /og/rankings/<scope>/<geo>/<window>/<category>.png
 //   - /og/creator/<handle>/<window>.png
+//   - /og/media/<19-digit-post-id>/<index>-thumb and -video (serveOGMedia: a redirect to a signed media URL)
 func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -239,6 +241,10 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tail := strings.TrimPrefix(r.URL.Path, "/og/")
+	if rest, ok := strings.CutPrefix(tail, "media/"); ok {
+		h.serveOGMedia(w, r, rest)
+		return
+	}
 	if tail == "default.png" {
 		h.writePNG(w, r, h.brandCard, true)
 		return
@@ -338,4 +344,62 @@ func (h *Handler) writePNG(w http.ResponseWriter, r *http.Request, data []byte, 
 	if r.Method != http.MethodHead {
 		_, _ = w.Write(data) //nolint:gosec // G705: server-encoded PNG bytes served with image/png and nosniff
 	}
+}
+
+// ogMediaRedirectMaxAge is how long a crawler or shared cache may keep an /og/media/ redirect. Keep it well under the
+// lifetime of the signed URLs the PostReader returns (apiserver's webPreviewSignedURLTTL), so a cached redirect never
+// points at an expired URL.
+const ogMediaRedirectMaxAge = 10 * time.Minute
+
+// serveOGMedia handles /og/media/<post-id>/<index>-thumb and /og/media/<post-id>/<index>-video: the preview image and
+// video of a public post. Link unfurlers (WhatsApp, X, Telegram, iMessage) cache the og:image URL far longer than a
+// signed URL lives, so the tag names this stable route; each fetch reads the post again through the PostReader (which
+// refuses posts that are gone, private or protected and returns signed media URLs) and redirects to the fresh URL.
+// Sensitive media and a URL the reader could not sign (empty) fall back to the generated cards.
+func (h *Handler) serveOGMedia(w http.ResponseWriter, r *http.Request, rest string) {
+	postID, item, ok := strings.Cut(rest, "/")
+	idxText, kind, ok2 := strings.Cut(item, "-")
+	idx, err := strconv.Atoi(idxText)
+	if !ok || !ok2 || err != nil || idx < 0 || idx >= 20 || (kind != "thumb" && kind != "video") || !ids.ValidPostID(postID) || h.posts == nil {
+		h.mediaNotFound(w)
+		return
+	}
+	post, err := h.posts.GetPublicPost(r.Context(), postID)
+	if err != nil || post == nil || idx >= len(post.Media) {
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			h.log.Warn("webpreview_og_media_error", "err", err)
+		}
+		h.mediaNotFound(w)
+		return
+	}
+	m := post.Media[idx]
+	target := m.ThumbURL
+	switch {
+	case m.Sensitive:
+		h.redirect(w, r, h.origin+"/og/default.png")
+		return
+	case kind == "video" && !m.IsVideo():
+		h.mediaNotFound(w)
+		return
+	case kind == "video":
+		target = m.URL
+	case target == "" && !m.IsVideo():
+		target = m.URL
+	}
+	if target == "" {
+		h.redirect(w, r, h.origin+"/og/post/"+postID+".png")
+		return
+	}
+	h.redirect(w, r, target)
+}
+
+func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, to string) {
+	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(int(ogMediaRedirectMaxAge.Seconds())))
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	http.Redirect(w, r, to, http.StatusFound)
+}
+
+func (h *Handler) mediaNotFound(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.Error(w, "not found", http.StatusNotFound)
 }
