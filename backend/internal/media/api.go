@@ -81,7 +81,9 @@ const (
 	// then holds the real pixels to the declaration (geometryOK). Avatars must also be square. GIFs (GIF_MAX_EDGE) and
 	// videos (1,920) keep their own bounds. No aspect-ratio bound: the composer deliberately allows very thin photos.
 	MaxPostImageEdge = 2048
-	MaxAvatarEdge    = 400
+	// MaxVideoEdge is the largest width or height of a post video (1080p in either orientation, with headroom).
+	MaxVideoEdge  = 1920
+	MaxAvatarEdge = 400
 	// MaxBlurhashLen is the BlurHash length bound (common.MediaRef.blurhash <= 64 chars).
 	MaxBlurhashLen = 64
 	// UploadURLTTL is how long a signed PUT URL is valid.
