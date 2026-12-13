@@ -623,6 +623,8 @@ func relaxLimits(c *config.Config) {
 	c.RateLimit.GraphFollowPerMinute = 1_000_000
 	c.RateLimit.GraphBlockPerMinute = 1_000_000
 	c.RateLimit.GraphMutationsPerDay = 1_000_000
+	c.Quota.PostsPerDay = 1_000_000 // the reference account seeds 300 posts from a new account
+	c.Quota.NewAccountPostsPerDay = 1_000_000
 }
 
 // TestAccountLifecycle_RichAccountConcurrentDeliveries: the same rich account erased by racing deliveries of one

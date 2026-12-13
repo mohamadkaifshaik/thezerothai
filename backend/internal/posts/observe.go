@@ -27,6 +27,7 @@ const (
 	fieldHasPoll            = "has_poll"
 	fieldHasBeacon          = "has_beacon"
 	fieldCommunityRefused   = "community_refused"    // flag_off or not_wired; a set community_id only, never the id
+	fieldPostLimit          = "post_limit"           // why the daily post spam guard refused: daily_cap or duplicate
 	fieldCommunityPost      = "community_post"       // bool: this CreatePost carries a community_id, never the id
 	fieldCommunityGate      = "community_gate"       // the gate's outcome enum: admitted, rejected, rejected:protected, rejected:forbidden, rejected:cap
 	fieldCommunityReplyGate = "community_reply_gate" // outcome enum of the members-only reply check: admitted, rejected:not_member, rejected:state, error
@@ -82,3 +83,9 @@ func rejectReason(err error) string {
 func noteTxnAttempts(ctx context.Context, attempts int) {
 	store.NoteTxnAttempts(ctx, "posts_txn_contention", attempts)
 }
+
+// post_limit values (fieldPostLimit): enums only, never the text or its key.
+const (
+	postLimitDaily     = "daily_cap"
+	postLimitDuplicate = "duplicate"
+)
