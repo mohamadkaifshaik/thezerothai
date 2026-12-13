@@ -129,7 +129,7 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 	}
 	// A private community's post is for its members only: the public preview never renders it (the same NOT_FOUND page
 	// as a missing post).
-	if p.PrivateCommunityID != "" {
+	if p.PrivateCommunityID != "" || p.HeldByCommunity() { // a held post (post approval) too
 		return nil, webpreview.ErrNotFound
 	}
 

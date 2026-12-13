@@ -222,7 +222,7 @@ func optString(s *string) string {
 	return strconv.Quote(*s)
 }
 
-func updateHash(id string, name, description *string, rules *[]Rule, category *Category, avatar *string) string {
+func updateHash(id string, name, description *string, rules *[]Rule, category *Category, avatar *string, approval *PostApproval) string {
 	r := "unset"
 	if rules != nil {
 		r = rulesCanon(*rules)
@@ -233,6 +233,9 @@ func updateHash(id string, name, description *string, rules *[]Rule, category *C
 	}
 	if avatar != nil {
 		s += "|avatar=" + *avatar // absent when unset, so an older request's hash is unchanged
+	}
+	if approval != nil {
+		s += "|post_approval=" + string(*approval)
 	}
 	return idempotency.HashRequest(s)
 }
@@ -463,13 +466,16 @@ func (s *service) UpdateCommunity(ctx context.Context, uid string, in UpdateInpu
 	if in.Category != nil && !in.Category.Valid() {
 		return View{}, mapErr(ctx, "update", uid, in.CommunityID, errCategory())
 	}
+	if in.PostApproval != nil && !in.PostApproval.Valid() {
+		return View{}, mapErr(ctx, "update", uid, in.CommunityID, apierr.Validation("post_approval", "post_approval is not a known setting"))
+	}
 	if in.AvatarMediaID != nil && *in.AvatarMediaID != "" && !ids.ValidPostID(*in.AvatarMediaID) {
 		return View{}, mapErr(ctx, "update", uid, in.CommunityID, apierr.Validation("avatar_media_id", "avatar_media_id is not a media id"))
 	}
 	res, err := s.d.Repo.Update(ctx, UpdateParams{
 		UID: uid, ID: in.CommunityID, IdemKey: idempotency.Key(uid, rpcUpdateCommunity, in.Key),
-		RequestHash: updateHash(in.CommunityID, name, description, rules, in.Category, in.AvatarMediaID), Name: name, Description: description,
-		Rules: rules, Category: in.Category, AvatarMediaID: in.AvatarMediaID,
+		RequestHash: updateHash(in.CommunityID, name, description, rules, in.Category, in.AvatarMediaID, in.PostApproval), Name: name,
+		Description: description, Rules: rules, Category: in.Category, AvatarMediaID: in.AvatarMediaID, PostApproval: in.PostApproval,
 		ModlogMax: s.d.Limits.ModlogMax,
 	})
 	if err != nil {

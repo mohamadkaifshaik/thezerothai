@@ -52,6 +52,7 @@ func toProtoAt(p *Post, vs ViewerSet, viewer string, now time.Time) *postsv1.Pos
 		TopReplyId:      p.TopReplyID,
 		// Members-only: clients hide Repost, Quote and Share. Sent whatever the communities flag (the row reached a member).
 		CommunityMembersOnly: p.PrivateCommunityID != "",
+		CommunityPostState:   communityPostState(p),
 	}
 	if e := p.Embedded; e != nil {
 		out.Embedded = embeddedToProto(e, now)
@@ -242,4 +243,15 @@ func communityRef(p *Post, off bool) *postsv1.CommunityRef {
 		return nil
 	}
 	return &postsv1.CommunityRef{Id: p.Community.ID, Name: p.Community.Name}
+}
+
+// communityPostState is the post approval state on the wire: only the author ever receives a held post.
+func communityPostState(p *Post) postsv1.CommunityPostState {
+	switch {
+	case p.PendingCommunityID != "":
+		return postsv1.CommunityPostState_COMMUNITY_POST_STATE_PENDING
+	case p.CommunityDeclined:
+		return postsv1.CommunityPostState_COMMUNITY_POST_STATE_DECLINED
+	}
+	return postsv1.CommunityPostState_COMMUNITY_POST_STATE_UNSPECIFIED
 }

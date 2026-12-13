@@ -298,6 +298,37 @@ class ScheduledPostFailure extends $pb.ProtobufEnum {
   const ScheduledPostFailure._(super.value, super.name);
 }
 
+/// Where a community post stands with its community's post approval.
+class CommunityPostState extends $pb.ProtobufEnum {
+  /// Listed (or not a community post).
+  static const CommunityPostState COMMUNITY_POST_STATE_UNSPECIFIED =
+      CommunityPostState._(
+          0, _omitEnumNames ? '' : 'COMMUNITY_POST_STATE_UNSPECIFIED');
+
+  /// Waiting for a moderator.
+  static const CommunityPostState COMMUNITY_POST_STATE_PENDING =
+      CommunityPostState._(
+          1, _omitEnumNames ? '' : 'COMMUNITY_POST_STATE_PENDING');
+
+  /// A moderator declined it; it stays withheld.
+  static const CommunityPostState COMMUNITY_POST_STATE_DECLINED =
+      CommunityPostState._(
+          2, _omitEnumNames ? '' : 'COMMUNITY_POST_STATE_DECLINED');
+
+  static const $core.List<CommunityPostState> values = <CommunityPostState>[
+    COMMUNITY_POST_STATE_UNSPECIFIED,
+    COMMUNITY_POST_STATE_PENDING,
+    COMMUNITY_POST_STATE_DECLINED,
+  ];
+
+  static final $core.List<CommunityPostState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static CommunityPostState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommunityPostState._(super.value, super.name);
+}
+
 class ReplySort extends $pb.ProtobufEnum {
   static const ReplySort REPLY_SORT_UNSPECIFIED =
       ReplySort._(0, _omitEnumNames ? '' : 'REPLY_SORT_UNSPECIFIED');

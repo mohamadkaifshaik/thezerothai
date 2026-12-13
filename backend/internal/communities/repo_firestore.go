@@ -87,6 +87,8 @@ type communityDoc struct {
 	// PendingRequests is the count of REQUESTED member docs (a PRIVATE community); absent until the first request. Written only by
 	// Increment, in the transaction of the member doc it counts.
 	PendingRequests int64 `firestore:"pendingRequestCount,omitempty"`
+	// PostApproval is absent (off) until the owner turns it on (UpdateCommunity): "new_members" or "all".
+	PostApproval string `firestore:"postApproval,omitempty"`
 }
 
 // memberDoc is communities/{cid}/communityMembers/{uid} (D2): state is JOINED, BANNED, REQUESTED or DECLINED, never a role; joinedAt
@@ -149,6 +151,7 @@ func (d communityDoc) community(id string) Community {
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Category: Category(d.Category),
 		Avatar:        Avatar{MediaID: d.AvatarMediaID, URL: d.AvatarURL, ThumbURL: d.AvatarThumbURL},
 		PinnedPostIDs: slices.Clone(d.PinnedPostIDs), PendingRequests: max(d.PendingRequests, 0),
+		PostApproval: PostApproval(d.PostApproval),
 	}
 	for _, r := range d.Rules {
 		c.Rules = append(c.Rules, Rule(r))
@@ -451,6 +454,14 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		if p.Category != nil && *p.Category != c.Category {
 			updates = append(updates, firestore.Update{Path: categoryField, Value: string(*p.Category)})
 			next.Category = *p.Category
+		}
+		if p.PostApproval != nil && *p.PostApproval != c.PostApproval {
+			v := any(string(*p.PostApproval))
+			if *p.PostApproval == PostApprovalOff {
+				v = firestore.Delete
+			}
+			updates = append(updates, firestore.Update{Path: "postApproval", Value: v})
+			next.PostApproval = *p.PostApproval
 		}
 		var attachAvatar func(store.Batch, string)
 		var replaced Avatar

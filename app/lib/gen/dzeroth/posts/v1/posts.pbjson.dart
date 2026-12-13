@@ -152,6 +152,22 @@ final $typed_data.Uint8List scheduledPostFailureDescriptor = $convert.base64Deco
     'USIwofU0NIRURVTEVEX1BPU1RfRkFJTFVSRV9JTlRFUk5BTBAGEiYKIlNDSEVEVUxFRF9QT1NU'
     'X0ZBSUxVUkVfVU5TVVBQT1JURUQQBw==');
 
+@$core.Deprecated('Use communityPostStateDescriptor instead')
+const CommunityPostState$json = {
+  '1': 'CommunityPostState',
+  '2': [
+    {'1': 'COMMUNITY_POST_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'COMMUNITY_POST_STATE_PENDING', '2': 1},
+    {'1': 'COMMUNITY_POST_STATE_DECLINED', '2': 2},
+  ],
+};
+
+/// Descriptor for `CommunityPostState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List communityPostStateDescriptor = $convert.base64Decode(
+    'ChJDb21tdW5pdHlQb3N0U3RhdGUSJAogQ09NTVVOSVRZX1BPU1RfU1RBVEVfVU5TUEVDSUZJRU'
+    'QQABIgChxDT01NVU5JVFlfUE9TVF9TVEFURV9QRU5ESU5HEAESIQodQ09NTVVOSVRZX1BPU1Rf'
+    'U1RBVEVfREVDTElORUQQAg==');
+
 @$core.Deprecated('Use replySortDescriptor instead')
 const ReplySort$json = {
   '1': 'ReplySort',
@@ -467,6 +483,14 @@ const Post$json = {
       '5': 8,
       '10': 'communityMembersOnly'
     },
+    {
+      '1': 'community_post_state',
+      '3': 33,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.CommunityPostState',
+      '10': 'communityPostState'
+    },
   ],
   '8': [
     {'1': '_view_count'},
@@ -500,7 +524,9 @@ final $typed_data.Uint8List postDescriptor = $convert.base64Decode(
     'HCABKAVSC3RocmVhZEluZGV4EiMKDXRocmVhZF9sZW5ndGgYHSABKAVSDHRocmVhZExlbmd0aB'
     'IgCgx0b3BfcmVwbHlfaWQYHiABKAlSCnRvcFJlcGx5SWQSNgoFc3RvcnkYHyABKAsyIC5kemVy'
     'b3RoLnN0b3JpZXMudjEuU3RvcnlTdW1tYXJ5UgVzdG9yeRI0ChZjb21tdW5pdHlfbWVtYmVyc1'
-    '9vbmx5GCAgASgIUhRjb21tdW5pdHlNZW1iZXJzT25seUINCgtfdmlld19jb3VudA==');
+    '9vbmx5GCAgASgIUhRjb21tdW5pdHlNZW1iZXJzT25seRJWChRjb21tdW5pdHlfcG9zdF9zdGF0'
+    'ZRghIAEoDjIkLmR6ZXJvdGgucG9zdHMudjEuQ29tbXVuaXR5UG9zdFN0YXRlUhJjb21tdW5pdH'
+    'lQb3N0U3RhdGVCDQoLX3ZpZXdfY291bnQ=');
 
 @$core.Deprecated('Use articlePreviewDescriptor instead')
 const ArticlePreview$json = {

@@ -49,6 +49,8 @@ type fakeService struct {
 	hiddenIn []HiddenInput
 	pins     []PinInput
 	hidden   HiddenPostsPage
+	pending  PendingPostsPage
+	decides  []DecideInput
 }
 
 func (s *fakeService) JoinCommunity(_ context.Context, uid string, in MembershipInput) (View, error) {
@@ -380,6 +382,20 @@ func (s *fakeService) SetCommunityPin(_ context.Context, uid string, in PinInput
 	return s.view, s.err
 }
 
+func (s *fakeService) ListPendingCommunityPosts(_ context.Context, uid string, in HiddenInput) (PendingPostsPage, error) {
+	s.modMu.Lock()
+	defer s.modMu.Unlock()
+	s.hiddenIn, s.gotUser = append(s.hiddenIn, in), uid
+	return s.pending, s.err
+}
+
+func (s *fakeService) DecideCommunityPost(_ context.Context, uid string, in DecideInput) error {
+	s.modMu.Lock()
+	defer s.modMu.Unlock()
+	s.decides, s.gotUser = append(s.decides, in), uid
+	return s.err
+}
+
 func TestServer_CreateAndUpdateCategory(t *testing.T) {
 	v := sampleView()
 	v.Community.Category = CategoryGaming
@@ -440,5 +456,38 @@ func TestServer_ListHiddenCommunityPostsMapsRows(t *testing.T) {
 	}
 	if in := svc.hiddenIn[0]; in != (HiddenInput{CommunityID: testCID, PageSize: 5, PageToken: "p"}) || svc.gotUser != "u1" {
 		t.Errorf("input = %+v uid=%s", in, svc.gotUser)
+	}
+}
+
+// TestServer_PostApprovalMapping: a set post_approval reaches the service; UNSPECIFIED leaves it unchanged; an unknown wire value
+// reaches it as unknown (VALIDATION there); the stored setting goes back on the Community message.
+func TestServer_PostApprovalMapping(t *testing.T) {
+	v := sampleView()
+	v.Community.PostApproval = PostApprovalNewMembers
+	svc := &fakeService{view: v}
+	s := NewServer(flags.NewRegistry(flags.Spec{Name: FlagName, Mode: flags.On}), svc)
+	for _, tt := range []struct {
+		wire communitiesv1.CommunityPostApproval
+		want *PostApproval
+	}{
+		{communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_UNSPECIFIED, nil},
+		{communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_OFF, approvalPtr(PostApprovalOff)},
+		{communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_ALL, approvalPtr(PostApprovalAll)},
+		{communitiesv1.CommunityPostApproval(99), approvalPtr(postApprovalUnknown)},
+	} {
+		svc.update = nil
+		resp, err := s.UpdateCommunity(authedCtx(ownerUID), connect.NewRequest(&communitiesv1.UpdateCommunityRequest{
+			IdempotencyKey: goodKey, CommunityId: testCID, PostApproval: tt.wire,
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := svc.update[0].PostApproval
+		if (got == nil) != (tt.want == nil) || (got != nil && *got != *tt.want) {
+			t.Errorf("wire %v: service got %v, want %v", tt.wire, got, tt.want)
+		}
+		if resp.Msg.GetCommunity().GetPostApproval() != communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_NEW_MEMBERS {
+			t.Errorf("community post_approval = %v", resp.Msg.GetCommunity().GetPostApproval())
+		}
 	}
 }

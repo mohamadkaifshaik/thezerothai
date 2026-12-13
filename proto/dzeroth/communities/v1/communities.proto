@@ -141,7 +141,7 @@ syntax = "proto3";
 //   - "community_join_declined": a request declined less than 7 days ago; retry_after says when the caller may ask again.
 //   Nothing is written.
 // - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
-//   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
+//   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the mutations;
 //   - RATE_LIMIT_COMMUNITIES_READ_PER_MIN (30): GetCommunity, ListCommunities, ListMyCommunities,
 //     ListCommunityMembers, SearchCommunityMembers, ListModerationLog;
 //   - daily caps, in memory, metadata["limit"]: "community_mod_actions_daily" (COMMUNITY_MOD_ACTIONS_PER_DAY 200 per
@@ -380,6 +380,27 @@ service CommunityService {
   // idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
   // "community_mod_actions_daily". Returns the community as stored.
   rpc SetCommunityPin(SetCommunityPinRequest) returns (SetCommunityPinResponse);
+
+  // The posts waiting for approval in this community (Post approval): the queue behind "Posts to review". Owner and
+  // moderators only, else FORBIDDEN "not_moderator" (role cache-first, up to 60 s stale); missing or SUSPENDED =>
+  // NOT_FOUND; ARCHIVED is readable. Rows carry the post's text, author and media count, because a waiting post is
+  // withheld from everyone but its author (GetPost answers "post not found" to a moderator too). Order: post id
+  // ascending (oldest first), one equality query on the posts collection's automatic indexes (no composite index).
+  // Paging as ListHiddenCommunityPosts: page_size 0 => 20, max 50; page_token sealed to the caller and the community,
+  // 24 h; "" => no more.
+  rpc ListPendingCommunityPosts(ListPendingCommunityPostsRequest) returns (ListPendingCommunityPostsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Approve (approve=true) or decline a waiting post. Owner and moderators only, else FORBIDDEN "not_moderator";
+  // missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived". A post that is not waiting in
+  // this community (never was, or already decided, or deleted) => success, the idempotency doc only. Approve lists the
+  // post in the community feed (at its creation time); decline keeps it withheld for good (its author still sees it,
+  // marked declined, and may delete it). Both write an APPROVE_POST or DECLINE_POST log entry and notify the author
+  // (community_post_approved, community_post_declined). One transaction: idempotency doc, the community (fresh), the
+  // actor's memberships, the post (fresh), then the post, the community (log) and idempotency. Counts toward
+  // "community_mod_actions_daily".
+  rpc DecideCommunityPost(DecideCommunityPostRequest) returns (DecideCommunityPostResponse);
 }
 
 // The caller's role in a community. Returned as viewer_role and CommunityMember.role; the client never
@@ -518,6 +539,23 @@ enum ModerationLogAction {
   MODERATION_LOG_ACTION_APPROVE_REQUEST = 13;
   // target's join request was declined.
   MODERATION_LOG_ACTION_DECLINE_REQUEST = 14;
+  // A waiting post was approved (post_id set).
+  MODERATION_LOG_ACTION_APPROVE_POST = 15;
+  // A waiting post was declined (post_id set).
+  MODERATION_LOG_ACTION_DECLINE_POST = 16;
+}
+
+// Which new root posts and quotes wait for a moderator before the community lists them (Post approval). Replies are
+// never held. The owner and moderators are never held.
+enum CommunityPostApproval {
+  // Unset: OFF on read; on UpdateCommunity, unchanged.
+  COMMUNITY_POST_APPROVAL_UNSPECIFIED = 0;
+  // Every member's post is listed at once (the default).
+  COMMUNITY_POST_APPROVAL_OFF = 1;
+  // Posts by members who joined less than 7 days ago wait for approval.
+  COMMUNITY_POST_APPROVAL_NEW_MEMBERS = 2;
+  // Every member's post waits for approval.
+  COMMUNITY_POST_APPROVAL_ALL = 3;
 }
 
 // One community rule, shown numbered in the community's About.
@@ -566,6 +604,8 @@ message Community {
   // Pending join requests of a PRIVATE community, for its owner and moderators only (0 for everyone else and for a
   // PUBLIC community). Up to 60 s stale.
   int64 pending_request_count = 13;
+  // The community's post approval setting (OFF when never set). Up to 60 s stale.
+  CommunityPostApproval post_approval = 14;
 }
 
 // One row of a community's member page.
@@ -637,6 +677,10 @@ message UpdateCommunityRequest {
   // not attached to any community yet (anything else => FAILED_PRECONDITION + MEDIA_NOT_READY); "" removes it. The
   // same id as the current avatar changes nothing. A replaced or removed avatar is retired and can never be set again.
   optional string avatar_media_id = 7;
+  // Set and not UNSPECIFIED => the post approval setting (owner only, like every field here). A value this server does
+  // not know => VALIDATION "post_approval". It applies to posts created from then on: posts already waiting stay in the
+  // queue when it is turned OFF.
+  CommunityPostApproval post_approval = 8;
 }
 
 message UpdateCommunityResponse {
@@ -809,6 +853,45 @@ message ListHiddenCommunityPostsResponse {
   // "" => no more.
   string next_page_token = 2;
 }
+
+message ListPendingCommunityPostsRequest {
+  string community_id = 1;
+  // 0 => 20; max 50 (clamped).
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+// One post waiting for approval.
+message PendingCommunityPost {
+  string post_id = 1;
+  // The author's live snapshot (identity, up to 60 s stale); unset when the account is gone or not ACTIVE.
+  dzeroth.common.v1.AuthorSnapshot author = 2;
+  // The post's text as written.
+  string text = 3;
+  // How many images or videos it carries (the queue does not show them).
+  int32 media_count = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // A quote (else a root post).
+  bool is_quote = 6;
+}
+
+message ListPendingCommunityPostsResponse {
+  // Post id ascending (oldest first).
+  repeated PendingCommunityPost posts = 1;
+  // "" => no more.
+  string next_page_token = 2;
+}
+
+message DecideCommunityPostRequest {
+  string idempotency_key = 1;
+  string community_id = 2;
+  // 19-digit post id.
+  string post_id = 3;
+  // true approves, false declines.
+  bool approve = 4;
+}
+
+message DecideCommunityPostResponse {}
 
 message SetCommunityPinRequest {
   string idempotency_key = 1;

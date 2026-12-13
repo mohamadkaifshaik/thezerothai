@@ -55,7 +55,7 @@ var expectedDailyCaps = map[string][]string{
 	"profile_update_daily":        {identityv1connect.IdentityServiceUpdateProfileProcedure},
 	"community_mod_actions_daily": {
 		communitiesv1connect.CommunityServiceHideCommunityPostProcedure, communitiesv1connect.CommunityServiceSetMemberRoleProcedure,
-		communitiesv1connect.CommunityServiceSetCommunityPinProcedure,
+		communitiesv1connect.CommunityServiceSetCommunityPinProcedure, communitiesv1connect.CommunityServiceDecideCommunityPostProcedure,
 	},
 	"search_people_daily": {searchv1connect.SearchServiceSearchPeopleProcedure},
 	// MarkNotInterested (Explore feed RPC, EXPLORE_HIDDEN_PER_DAY): its own counter.

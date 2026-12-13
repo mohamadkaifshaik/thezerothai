@@ -541,6 +541,21 @@ message Post {
   // post decides it per viewer. It cannot be reposted or quoted (FAILED_PRECONDITION + COMMUNITY_STATE
   // reason "private_community"); clients hide Repost, Quote and the share sheet, and a copied link opens the community.
   bool community_members_only = 32;
+  // The post waits for a community moderator's approval (CommunityService post approval), or was declined
+  // (community_post_declined). Only its author ever receives such a post: no feed, Home, search, profile of another
+  // viewer or notification lists it, and it cannot be reposted, quoted or shared. Clients label it "Waiting for approval"
+  // or "Not approved". Additive.
+  CommunityPostState community_post_state = 33;
+}
+
+// Where a community post stands with its community's post approval.
+enum CommunityPostState {
+  // Listed (or not a community post).
+  COMMUNITY_POST_STATE_UNSPECIFIED = 0;
+  // Waiting for a moderator.
+  COMMUNITY_POST_STATE_PENDING = 1;
+  // A moderator declined it; it stays withheld.
+  COMMUNITY_POST_STATE_DECLINED = 2;
 }
 
 // Bounded summary only. The reader fetches the authorized body separately.

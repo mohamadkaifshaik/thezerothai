@@ -596,6 +596,7 @@ class Post extends $pb.GeneratedMessage {
     $core.String? topReplyId,
     $2.StorySummary? story,
     $core.bool? communityMembersOnly,
+    CommunityPostState? communityPostState,
   }) {
     final result = Post._();
     if (postId != null) result.postId = postId;
@@ -631,6 +632,8 @@ class Post extends $pb.GeneratedMessage {
     if (story != null) result.story = story;
     if (communityMembersOnly != null)
       result.communityMembersOnly = communityMembersOnly;
+    if (communityPostState != null)
+      result.communityPostState = communityPostState;
     return result;
   }
 
@@ -693,6 +696,8 @@ class Post extends $pb.GeneratedMessage {
     ..aOM<$2.StorySummary>(31, _omitFieldNames ? '' : 'story',
         subBuilder: $2.StorySummary.$_createMessage)
     ..aOB(32, _omitFieldNames ? '' : 'communityMembersOnly')
+    ..aE<CommunityPostState>(33, _omitFieldNames ? '' : 'communityPostState',
+        enumValues: CommunityPostState.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1053,6 +1058,19 @@ class Post extends $pb.GeneratedMessage {
   $core.bool hasCommunityMembersOnly() => $_has(31);
   @$pb.TagNumber(32)
   void clearCommunityMembersOnly() => $_clearField(32);
+
+  /// The post waits for a community moderator's approval (CommunityService post approval), or was declined
+  /// (community_post_declined). Only its author ever receives such a post: no feed, Home, search, profile of another
+  /// viewer or notification lists it, and it cannot be reposted, quoted or shared. Clients label it "Waiting for approval"
+  /// or "Not approved". Additive.
+  @$pb.TagNumber(33)
+  CommunityPostState get communityPostState => $_getN(32);
+  @$pb.TagNumber(33)
+  set communityPostState(CommunityPostState value) => $_setField(33, value);
+  @$pb.TagNumber(33)
+  $core.bool hasCommunityPostState() => $_has(32);
+  @$pb.TagNumber(33)
+  void clearCommunityPostState() => $_clearField(33);
 }
 
 /// Bounded summary only. The reader fetches the authorized body separately.

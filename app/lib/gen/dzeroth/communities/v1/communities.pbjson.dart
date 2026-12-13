@@ -180,6 +180,8 @@ const ModerationLogAction$json = {
     {'1': 'MODERATION_LOG_ACTION_UNPIN', '2': 12},
     {'1': 'MODERATION_LOG_ACTION_APPROVE_REQUEST', '2': 13},
     {'1': 'MODERATION_LOG_ACTION_DECLINE_REQUEST', '2': 14},
+    {'1': 'MODERATION_LOG_ACTION_APPROVE_POST', '2': 15},
+    {'1': 'MODERATION_LOG_ACTION_DECLINE_POST', '2': 16},
   ],
 };
 
@@ -195,7 +197,26 @@ final $typed_data.Uint8List moderationLogActionDescriptor = $convert.base64Decod
     'ZFUhAJEicKI01PREVSQVRJT05fTE9HX0FDVElPTl9SRU1PVkVfTUVNQkVSEAoSHQoZTU9ERVJB'
     'VElPTl9MT0dfQUNUSU9OX1BJThALEh8KG01PREVSQVRJT05fTE9HX0FDVElPTl9VTlBJThAMEi'
     'kKJU1PREVSQVRJT05fTE9HX0FDVElPTl9BUFBST1ZFX1JFUVVFU1QQDRIpCiVNT0RFUkFUSU9O'
-    'X0xPR19BQ1RJT05fREVDTElORV9SRVFVRVNUEA4=');
+    'X0xPR19BQ1RJT05fREVDTElORV9SRVFVRVNUEA4SJgoiTU9ERVJBVElPTl9MT0dfQUNUSU9OX0'
+    'FQUFJPVkVfUE9TVBAPEiYKIk1PREVSQVRJT05fTE9HX0FDVElPTl9ERUNMSU5FX1BPU1QQEA==');
+
+@$core.Deprecated('Use communityPostApprovalDescriptor instead')
+const CommunityPostApproval$json = {
+  '1': 'CommunityPostApproval',
+  '2': [
+    {'1': 'COMMUNITY_POST_APPROVAL_UNSPECIFIED', '2': 0},
+    {'1': 'COMMUNITY_POST_APPROVAL_OFF', '2': 1},
+    {'1': 'COMMUNITY_POST_APPROVAL_NEW_MEMBERS', '2': 2},
+    {'1': 'COMMUNITY_POST_APPROVAL_ALL', '2': 3},
+  ],
+};
+
+/// Descriptor for `CommunityPostApproval`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List communityPostApprovalDescriptor = $convert.base64Decode(
+    'ChVDb21tdW5pdHlQb3N0QXBwcm92YWwSJwojQ09NTVVOSVRZX1BPU1RfQVBQUk9WQUxfVU5TUE'
+    'VDSUZJRUQQABIfChtDT01NVU5JVFlfUE9TVF9BUFBST1ZBTF9PRkYQARInCiNDT01NVU5JVFlf'
+    'UE9TVF9BUFBST1ZBTF9ORVdfTUVNQkVSUxACEh8KG0NPTU1VTklUWV9QT1NUX0FQUFJPVkFMX0'
+    'FMTBAD');
 
 @$core.Deprecated('Use communityRuleDescriptor instead')
 const CommunityRule$json = {
@@ -289,6 +310,14 @@ const Community$json = {
       '5': 3,
       '10': 'pendingRequestCount'
     },
+    {
+      '1': 'post_approval',
+      '3': 14,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityPostApproval',
+      '10': 'postApproval'
+    },
   ],
 };
 
@@ -305,7 +334,9 @@ final $typed_data.Uint8List communityDescriptor = $convert.base64Decode(
     'dGllcy52MS5Db21tdW5pdHlDYXRlZ29yeVIIY2F0ZWdvcnkSHQoKYXZhdGFyX3VybBgKIAEoCV'
     'IJYXZhdGFyVXJsEigKEGF2YXRhcl90aHVtYl91cmwYCyABKAlSDmF2YXRhclRodW1iVXJsEiYK'
     'D3Bpbm5lZF9wb3N0X2lkcxgMIAMoCVINcGlubmVkUG9zdElkcxIyChVwZW5kaW5nX3JlcXVlc3'
-    'RfY291bnQYDSABKANSE3BlbmRpbmdSZXF1ZXN0Q291bnQ=');
+    'RfY291bnQYDSABKANSE3BlbmRpbmdSZXF1ZXN0Q291bnQSUgoNcG9zdF9hcHByb3ZhbBgOIAEo'
+    'DjItLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbXVuaXR5UG9zdEFwcHJvdmFsUgxwb3N0QX'
+    'Bwcm92YWw=');
 
 @$core.Deprecated('Use communityMemberDescriptor instead')
 const CommunityMember$json = {
@@ -504,6 +535,14 @@ const UpdateCommunityRequest$json = {
       '10': 'avatarMediaId',
       '17': true
     },
+    {
+      '1': 'post_approval',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.communities.v1.CommunityPostApproval',
+      '10': 'postApproval'
+    },
   ],
   '8': [
     {'1': '_name'},
@@ -521,8 +560,9 @@ final $typed_data.Uint8List updateCommunityRequestDescriptor = $convert.base64De
     'oFcnVsZXMYBSABKAsyKS5kemVyb3RoLmNvbW11bml0aWVzLnYxLkNvbW11bml0eVJ1bGVMaXN0'
     'UgVydWxlcxJKCghjYXRlZ29yeRgGIAEoDjIpLmR6ZXJvdGguY29tbXVuaXRpZXMudjEuQ29tbX'
     'VuaXR5Q2F0ZWdvcnlIAlIIY2F0ZWdvcnmIAQESKwoPYXZhdGFyX21lZGlhX2lkGAcgASgJSANS'
-    'DWF2YXRhck1lZGlhSWSIAQFCBwoFX25hbWVCDgoMX2Rlc2NyaXB0aW9uQgsKCV9jYXRlZ29yeU'
-    'ISChBfYXZhdGFyX21lZGlhX2lk');
+    'DWF2YXRhck1lZGlhSWSIAQESUgoNcG9zdF9hcHByb3ZhbBgIIAEoDjItLmR6ZXJvdGguY29tbX'
+    'VuaXRpZXMudjEuQ29tbXVuaXR5UG9zdEFwcHJvdmFsUgxwb3N0QXBwcm92YWxCBwoFX25hbWVC'
+    'DgoMX2Rlc2NyaXB0aW9uQgsKCV9jYXRlZ29yeUISChBfYXZhdGFyX21lZGlhX2lk');
 
 @$core.Deprecated('Use updateCommunityResponseDescriptor instead')
 const UpdateCommunityResponse$json = {
@@ -1076,6 +1116,108 @@ final $typed_data.Uint8List listHiddenCommunityPostsResponseDescriptor =
         'JvdGguY29tbXVuaXRpZXMudjEuSGlkZGVuQ29tbXVuaXR5UG9zdFIFcG9zdHMSJgoPbmV4dF9w'
         'YWdlX3Rva2VuGAIgASgJUg1uZXh0UGFnZVRva2Vu');
 
+@$core.Deprecated('Use listPendingCommunityPostsRequestDescriptor instead')
+const ListPendingCommunityPostsRequest$json = {
+  '1': 'ListPendingCommunityPostsRequest',
+  '2': [
+    {'1': 'community_id', '3': 1, '4': 1, '5': 9, '10': 'communityId'},
+    {'1': 'page_size', '3': 2, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 3, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListPendingCommunityPostsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listPendingCommunityPostsRequestDescriptor =
+    $convert.base64Decode(
+        'CiBMaXN0UGVuZGluZ0NvbW11bml0eVBvc3RzUmVxdWVzdBIhCgxjb21tdW5pdHlfaWQYASABKA'
+        'lSC2NvbW11bml0eUlkEhsKCXBhZ2Vfc2l6ZRgCIAEoBVIIcGFnZVNpemUSHQoKcGFnZV90b2tl'
+        'bhgDIAEoCVIJcGFnZVRva2Vu');
+
+@$core.Deprecated('Use pendingCommunityPostDescriptor instead')
+const PendingCommunityPost$json = {
+  '1': 'PendingCommunityPost',
+  '2': [
+    {'1': 'post_id', '3': 1, '4': 1, '5': 9, '10': 'postId'},
+    {
+      '1': 'author',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.common.v1.AuthorSnapshot',
+      '10': 'author'
+    },
+    {'1': 'text', '3': 3, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'media_count', '3': 4, '4': 1, '5': 5, '10': 'mediaCount'},
+    {
+      '1': 'created_at',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {'1': 'is_quote', '3': 6, '4': 1, '5': 8, '10': 'isQuote'},
+  ],
+};
+
+/// Descriptor for `PendingCommunityPost`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List pendingCommunityPostDescriptor = $convert.base64Decode(
+    'ChRQZW5kaW5nQ29tbXVuaXR5UG9zdBIXCgdwb3N0X2lkGAEgASgJUgZwb3N0SWQSOQoGYXV0aG'
+    '9yGAIgASgLMiEuZHplcm90aC5jb21tb24udjEuQXV0aG9yU25hcHNob3RSBmF1dGhvchISCgR0'
+    'ZXh0GAMgASgJUgR0ZXh0Eh8KC21lZGlhX2NvdW50GAQgASgFUgptZWRpYUNvdW50EjkKCmNyZW'
+    'F0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQSGQoI'
+    'aXNfcXVvdGUYBiABKAhSB2lzUXVvdGU=');
+
+@$core.Deprecated('Use listPendingCommunityPostsResponseDescriptor instead')
+const ListPendingCommunityPostsResponse$json = {
+  '1': 'ListPendingCommunityPostsResponse',
+  '2': [
+    {
+      '1': 'posts',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.communities.v1.PendingCommunityPost',
+      '10': 'posts'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListPendingCommunityPostsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listPendingCommunityPostsResponseDescriptor =
+    $convert.base64Decode(
+        'CiFMaXN0UGVuZGluZ0NvbW11bml0eVBvc3RzUmVzcG9uc2USQgoFcG9zdHMYASADKAsyLC5kem'
+        'Vyb3RoLmNvbW11bml0aWVzLnYxLlBlbmRpbmdDb21tdW5pdHlQb3N0UgVwb3N0cxImCg9uZXh0'
+        'X3BhZ2VfdG9rZW4YAiABKAlSDW5leHRQYWdlVG9rZW4=');
+
+@$core.Deprecated('Use decideCommunityPostRequestDescriptor instead')
+const DecideCommunityPostRequest$json = {
+  '1': 'DecideCommunityPostRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'community_id', '3': 2, '4': 1, '5': 9, '10': 'communityId'},
+    {'1': 'post_id', '3': 3, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'approve', '3': 4, '4': 1, '5': 8, '10': 'approve'},
+  ],
+};
+
+/// Descriptor for `DecideCommunityPostRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List decideCommunityPostRequestDescriptor =
+    $convert.base64Decode(
+        'ChpEZWNpZGVDb21tdW5pdHlQb3N0UmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDm'
+        'lkZW1wb3RlbmN5S2V5EiEKDGNvbW11bml0eV9pZBgCIAEoCVILY29tbXVuaXR5SWQSFwoHcG9z'
+        'dF9pZBgDIAEoCVIGcG9zdElkEhgKB2FwcHJvdmUYBCABKAhSB2FwcHJvdmU=');
+
+@$core.Deprecated('Use decideCommunityPostResponseDescriptor instead')
+const DecideCommunityPostResponse$json = {
+  '1': 'DecideCommunityPostResponse',
+};
+
+/// Descriptor for `DecideCommunityPostResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List decideCommunityPostResponseDescriptor =
+    $convert.base64Decode('ChtEZWNpZGVDb21tdW5pdHlQb3N0UmVzcG9uc2U=');
+
 @$core.Deprecated('Use setCommunityPinRequestDescriptor instead')
 const SetCommunityPinRequest$json = {
   '1': 'SetCommunityPinRequest',
@@ -1199,6 +1341,17 @@ const $core.Map<$core.String, $core.dynamic> CommunityServiceBase$json = {
       '2': '.dzeroth.communities.v1.SetCommunityPinRequest',
       '3': '.dzeroth.communities.v1.SetCommunityPinResponse'
     },
+    {
+      '1': 'ListPendingCommunityPosts',
+      '2': '.dzeroth.communities.v1.ListPendingCommunityPostsRequest',
+      '3': '.dzeroth.communities.v1.ListPendingCommunityPostsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'DecideCommunityPost',
+      '2': '.dzeroth.communities.v1.DecideCommunityPostRequest',
+      '3': '.dzeroth.communities.v1.DecideCommunityPostResponse'
+    },
   ],
 };
 
@@ -1263,6 +1416,15 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.communities.v1.SetCommunityPinRequest': SetCommunityPinRequest$json,
   '.dzeroth.communities.v1.SetCommunityPinResponse':
       SetCommunityPinResponse$json,
+  '.dzeroth.communities.v1.ListPendingCommunityPostsRequest':
+      ListPendingCommunityPostsRequest$json,
+  '.dzeroth.communities.v1.ListPendingCommunityPostsResponse':
+      ListPendingCommunityPostsResponse$json,
+  '.dzeroth.communities.v1.PendingCommunityPost': PendingCommunityPost$json,
+  '.dzeroth.communities.v1.DecideCommunityPostRequest':
+      DecideCommunityPostRequest$json,
+  '.dzeroth.communities.v1.DecideCommunityPostResponse':
+      DecideCommunityPostResponse$json,
 };
 
 /// Descriptor for `CommunityService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1300,4 +1462,9 @@ final $typed_data.Uint8List communityServiceDescriptor = $convert.base64Decode(
     'ZGRlbkNvbW11bml0eVBvc3RzUmVxdWVzdBo4LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdE'
     'hpZGRlbkNvbW11bml0eVBvc3RzUmVzcG9uc2UiA5ACARJyCg9TZXRDb21tdW5pdHlQaW4SLi5k'
     'emVyb3RoLmNvbW11bml0aWVzLnYxLlNldENvbW11bml0eVBpblJlcXVlc3QaLy5kemVyb3RoLm'
-    'NvbW11bml0aWVzLnYxLlNldENvbW11bml0eVBpblJlc3BvbnNl');
+    'NvbW11bml0aWVzLnYxLlNldENvbW11bml0eVBpblJlc3BvbnNlEpUBChlMaXN0UGVuZGluZ0Nv'
+    'bW11bml0eVBvc3RzEjguZHplcm90aC5jb21tdW5pdGllcy52MS5MaXN0UGVuZGluZ0NvbW11bm'
+    'l0eVBvc3RzUmVxdWVzdBo5LmR6ZXJvdGguY29tbXVuaXRpZXMudjEuTGlzdFBlbmRpbmdDb21t'
+    'dW5pdHlQb3N0c1Jlc3BvbnNlIgOQAgESfgoTRGVjaWRlQ29tbXVuaXR5UG9zdBIyLmR6ZXJvdG'
+    'guY29tbXVuaXRpZXMudjEuRGVjaWRlQ29tbXVuaXR5UG9zdFJlcXVlc3QaMy5kemVyb3RoLmNv'
+    'bW11bml0aWVzLnYxLkRlY2lkZUNvbW11bml0eVBvc3RSZXNwb25zZQ==');

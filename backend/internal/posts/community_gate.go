@@ -30,8 +30,10 @@ type CommunityGate interface {
 	Admit(ctx context.Context, cid string) (name string, private bool, err error)
 	// CheckMember reads uid's member doc FRESH inside tx (never cached: a ban on another instance stops the next post at
 	// once). JOINED returns nil; BANNED is FORBIDDEN banned; no doc is FORBIDDEN not_member. A missing doc is never an error of
-	// the transaction (CreatePost would read a NotFound as a vanished parent).
-	CheckMember(ctx context.Context, tx *firestore.Transaction, cid, uid string) error
+	// the transaction (CreatePost would read a NotFound as a vanished parent). hold reports that the community's post approval
+	// applies to uid (the setting from the 60 s community cache, the join time from the fresh member doc): the post is then created
+	// waiting (Post.PendingCommunityID) instead of listed.
+	CheckMember(ctx context.Context, tx *firestore.Transaction, cid, uid string) (hold bool, err error)
 	// AllowPost draws one unit of the per (uid, community) daily cap (COMMUNITY_POSTS_PER_COMMUNITY_PER_DAY, per instance, IST
 	// day): RATE_LIMITED limit=community_posts_per_community_daily when spent. Memory only.
 	AllowPost(ctx context.Context, uid, cid string) error
@@ -159,6 +161,12 @@ func (s *service) applyCommunity(p *CreateParams, label *CommunityLabel, author 
 		p.Draft.PrivateCommunityID = label.ID
 	}
 	p.Community = &CommunityPost{Gate: s.community}
+}
+
+// holdForApproval turns a community draft into a post waiting for approval: no feed key, the queue key instead. The label and the
+// conversation's community stay, so an approval only moves the key back.
+func holdForApproval(post *Post) {
+	post.PendingCommunityID, post.CommunityID = post.CommunityID, ""
 }
 
 // noteCommunityGateError records which gate step refused inside the transaction (`community_gate`, enums only).

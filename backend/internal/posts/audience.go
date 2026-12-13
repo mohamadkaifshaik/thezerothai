@@ -53,6 +53,9 @@ const fieldAudience = "audience"
 // community and for its author; otherwise only a JOINED member (60 s cache). Unwired fails closed. A lookup error is
 // UNAVAILABLE, never "member".
 func (a *Audience) privateMember(ctx context.Context, viewer string, p *Post) (bool, error) {
+	if p.HeldByCommunity() { // waiting for (or declined by) post approval: its author only
+		return viewer != "" && p.AuthorID == viewer, nil
+	}
 	if p.PrivateCommunityID == "" || p.AuthorID == viewer {
 		return true, nil
 	}
@@ -171,7 +174,11 @@ func (a *Audience) Decide(ctx context.Context, viewer string, snap graph.Snapsho
 		return Decision{}, err
 	}
 	if !member {
-		logger.SetRequestField(ctx, fieldAudience, "private_community")
+		if p.HeldByCommunity() {
+			logger.SetRequestField(ctx, fieldAudience, "community_pending")
+		} else {
+			logger.SetRequestField(ctx, fieldAudience, "private_community")
+		}
 		if surface == SurfaceOwnList {
 			return Decision{Verdict: Withheld}, nil
 		}
@@ -309,6 +316,10 @@ func (a *Audience) ProtectedStatus(ctx context.Context, viewer, author string, f
 // can be shared only by that author; an approved caller gets FAILED_PRECONDITION PROTECTED_ACCOUNT and nothing is
 // written. A set error is UNAVAILABLE.
 func (a *Audience) RefuseShare(ctx context.Context, caller string, p *Post) error {
+	if p.HeldByCommunity() { // never shared, by anyone: approval decides whether it reaches the community at all
+		logger.SetRequestField(ctx, fieldAudience, "community_pending")
+		return ErrCommunityPendingShare()
+	}
 	if p.PrivateCommunityID != "" {
 		logger.SetRequestField(ctx, fieldAudience, "private_community")
 		return ErrPrivateCommunityShare()
@@ -333,6 +344,13 @@ func (a *Audience) RefuseShare(ctx context.Context, caller string, p *Post) erro
 func ErrPrivateCommunityShare() *apierr.Error {
 	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_COMMUNITY_STATE, "posts in a private community cannot be shared").
 		WithMeta("reason", "private_community")
+}
+
+// ErrCommunityPendingShare is the refusal to repost, quote, share or reply to a post that waits for (or was declined by) its community's
+// post approval: FAILED_PRECONDITION + COMMUNITY_STATE, metadata["reason"] = "post_pending".
+func ErrCommunityPendingShare() *apierr.Error {
+	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_COMMUNITY_STATE, "this post is waiting for approval").
+		WithMeta("reason", "post_pending")
 }
 
 func setUnavailable(ctx context.Context, err error) error {

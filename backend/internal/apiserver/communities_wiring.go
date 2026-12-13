@@ -59,8 +59,9 @@ type namedAudience struct {
 type communityNotifier struct{ slot *emitterSlot }
 
 var (
-	_ communities.Events            = communityNotifier{}
-	_ communities.JoinRequestEvents = communityNotifier{}
+	_ communities.Events             = communityNotifier{}
+	_ communities.JoinRequestEvents  = communityNotifier{}
+	_ communities.PostDecisionEvents = communityNotifier{}
 )
 
 // communityRoleTypes maps each role action to its notification type.
@@ -99,6 +100,21 @@ func (n communityNotifier) JoinRequested(ctx context.Context, e communities.Join
 	}
 	n.slot.emit(ctx, notifications.Event{
 		Type: notifications.TypeCommunityJoinRequest, ActorID: e.Requester, RecipientIDs: to, CommunityID: e.CommunityID, At: e.At,
+	})
+}
+
+// PostDecided tells the author of a post an owner or moderator approved or declined (post approval). A decision on one's own post
+// (a moderator never waits, so only after a role change) notifies nobody.
+func (n communityNotifier) PostDecided(ctx context.Context, e communities.PostDecisionEvent) {
+	if e.AuthorUID == "" || e.AuthorUID == e.ActorUID {
+		return
+	}
+	t := notifications.TypeCommunityPostDeclined
+	if e.Approved {
+		t = notifications.TypeCommunityPostApproved
+	}
+	n.slot.emit(ctx, notifications.Event{
+		Type: t, ActorID: e.ActorUID, RecipientIDs: []string{e.AuthorUID}, CommunityID: e.CommunityID, At: e.At,
 	})
 }
 

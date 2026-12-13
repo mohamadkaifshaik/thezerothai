@@ -165,6 +165,13 @@ type Post struct {
 	// Audience.Decide shows such a post to the community's members and its author only, and RefuseShare refuses every copy.
 	// Absent = not private, no backfill.
 	PrivateCommunityID string
+	// PendingCommunityID is the community whose moderators must approve this root post or quote before it is listed (post approval,
+	// CommunityGate.CheckMember answered hold): set instead of CommunityID at create time; an approval moves it to CommunityID, a
+	// decline deletes it and sets CommunityDeclined. The label and ConversationCommunityID are set as for a listed post. Absent = not
+	// waiting. The moderators' queue is `pendingCommunityId == C ORDER BY __name__` (automatic indexes only).
+	PendingCommunityID string
+	// CommunityDeclined marks a post a community moderator declined: withheld for good, like a waiting one. Absent = false.
+	CommunityDeclined bool
 	// CommunityHidden is the label switch only: a moderator hide sets it, a restore clears it. It never feeds Hidden() or
 	// the audience; ToView drops the community label while it is true. Absent = false.
 	CommunityHidden bool
@@ -201,6 +208,10 @@ type CommunityLabel struct {
 	// PrivateCommunityID).
 	Private bool
 }
+
+// HeldByCommunity reports a post its community's post approval withholds (waiting or declined): only its author ever sees it, it is
+// never listed, shared, replied to or notified about (Audience.Decide, RefuseShare and every lister).
+func (p *Post) HeldByCommunity() bool { return p.PendingCommunityID != "" || p.CommunityDeclined }
 
 // Hidden reports whether a moderator action hides the post from every viewer.
 func (p *Post) Hidden() bool { return p.Moderation != ModerationNone }

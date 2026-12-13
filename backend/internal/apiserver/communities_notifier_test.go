@@ -65,3 +65,28 @@ func TestCommunityNotifier_JoinRequested(t *testing.T) {
 		t.Errorf("emitted %+v with nobody to tell", rec.events)
 	}
 }
+
+// TestCommunityNotifier_PostDecided: an approval or a decline becomes one event to the post's author naming the community; a
+// decision on one's own post notifies nobody.
+func TestCommunityNotifier_PostDecided(t *testing.T) {
+	at := time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)
+	rec := &recordingEmitter{}
+	n := communityNotifier{slot: &emitterSlot{em: rec}}
+	for _, approved := range []bool{true, false} {
+		n.PostDecided(context.Background(), communities.PostDecisionEvent{
+			CommunityID: communityNotifID, PostID: "1", ActorUID: "uid-m", AuthorUID: "uid-a", Approved: approved, At: at,
+		})
+	}
+	want := []notifications.Event{
+		{Type: notifications.TypeCommunityPostApproved, ActorID: "uid-m", RecipientIDs: []string{"uid-a"}, CommunityID: communityNotifID, At: at},
+		{Type: notifications.TypeCommunityPostDeclined, ActorID: "uid-m", RecipientIDs: []string{"uid-a"}, CommunityID: communityNotifID, At: at},
+	}
+	if !reflect.DeepEqual(rec.events, want) {
+		t.Errorf("events = %+v, want %+v", rec.events, want)
+	}
+	rec.events = nil
+	n.PostDecided(context.Background(), communities.PostDecisionEvent{CommunityID: communityNotifID, ActorUID: "uid-m", AuthorUID: "uid-m", Approved: true, At: at})
+	if len(rec.events) != 0 {
+		t.Errorf("emitted %+v for a decision on one's own post", rec.events)
+	}
+}

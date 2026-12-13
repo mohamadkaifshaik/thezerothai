@@ -33,11 +33,13 @@ var (
 		communitiesv1connect.CommunityServiceRestoreCommunityPostProcedure,
 		communitiesv1connect.CommunityServiceSetMemberRoleProcedure,
 		communitiesv1connect.CommunityServiceSetCommunityPinProcedure,
+		communitiesv1connect.CommunityServiceDecideCommunityPostProcedure,
 	}
 	communityModCappedProcedures = []string{
 		communitiesv1connect.CommunityServiceHideCommunityPostProcedure,
 		communitiesv1connect.CommunityServiceSetMemberRoleProcedure,
 		communitiesv1connect.CommunityServiceSetCommunityPinProcedure,
+		communitiesv1connect.CommunityServiceDecideCommunityPostProcedure,
 	}
 	// communityReadProcedures share the read bucket.
 	communityReadProcedures = []string{
@@ -47,6 +49,7 @@ var (
 		communitiesv1connect.CommunityServiceListCommunityMembersProcedure,
 		communitiesv1connect.CommunityServiceSearchCommunityMembersProcedure,
 		communitiesv1connect.CommunityServiceListModerationLogProcedure,
+		communitiesv1connect.CommunityServiceListPendingCommunityPostsProcedure,
 	}
 )
 
@@ -101,8 +104,8 @@ func communitiesRateLimitViolations(rl ratelimit.Config) []string {
 	case w == r || w == l || r == l:
 		out = append(out, "the communities write, read and timeline buckets must be three different limiters")
 	}
-	if n := len(communityMutationProcedures) + len(communityModProcedures) + len(communityReadProcedures); n != 14 {
-		out = append(out, "the guard lists a different number of procedures than CommunityService has (14)")
+	if n := len(communityMutationProcedures) + len(communityModProcedures) + len(communityReadProcedures); n != 16 {
+		out = append(out, "the guard lists a different number of procedures than CommunityService has (16)")
 	}
 	return out
 }

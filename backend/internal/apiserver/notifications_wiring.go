@@ -107,7 +107,12 @@ type privateMembersSlot struct{ m posts.CommunityMembers }
 
 // keep reports whether uid may be told about post: always outside a private community, else only a JOINED member.
 // An unwired seam or a lookup error drops the recipient.
+//
+// A post held by its community's post approval notifies nobody (only its author can open it); an approval sends no late mention.
 func (s *privateMembersSlot) keep(ctx context.Context, post *posts.Post, uid string) bool {
+	if post.HeldByCommunity() {
+		return false
+	}
 	if post.PrivateCommunityID == "" {
 		return true
 	}

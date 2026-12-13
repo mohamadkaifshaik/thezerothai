@@ -132,6 +132,16 @@ class NotificationType extends $pb.ProtobufEnum {
       NotificationType._(21,
           _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED');
 
+  /// actor (the owner or a moderator) approved your post waiting in a community (community_id, post_id). One row per post.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED =
+      NotificationType._(22,
+          _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED');
+
+  /// actor (the owner or a moderator) declined your post waiting in a community (community_id, post_id). One row per post.
+  static const NotificationType NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED =
+      NotificationType._(23,
+          _omitEnumNames ? '' : 'NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED');
+
   static const $core.List<NotificationType> values = <NotificationType>[
     NOTIFICATION_TYPE_UNSPECIFIED,
     NOTIFICATION_TYPE_FOLLOW,
@@ -155,10 +165,12 @@ class NotificationType extends $pb.ProtobufEnum {
     NOTIFICATION_TYPE_COMMUNITY_OWNER,
     NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST,
     NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED,
+    NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED,
+    NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED,
   ];
 
   static final $core.List<NotificationType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 21);
+      $pb.ProtobufEnum.$_initByValueList(values, 23);
   static NotificationType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

@@ -108,6 +108,11 @@ const (
 	// per approval. Both name a community and follow the rules of the types above.
 	TypeCommunityJoinRequest  Type = "community_join_request"
 	TypeCommunityJoinApproved Type = "community_join_approved"
+	// TypeCommunityPostApproved and TypeCommunityPostDeclined go to the author of a post an owner or moderator approved or
+	// declined under the community's post approval: one row per decision. They name the community (the post is the
+	// author's own and stays on their profile) and follow the rules of the types above.
+	TypeCommunityPostApproved Type = "community_post_approved"
+	TypeCommunityPostDeclined Type = "community_post_declined"
 )
 
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName). notifications cannot import messaging,
@@ -123,6 +128,7 @@ var allTypes = []Type{
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
 	TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved,
+	TypeCommunityPostApproved, TypeCommunityPostDeclined,
 }
 
 // Valid reports whether t is a known type.
@@ -137,7 +143,8 @@ func (t Type) directSocial() bool {
 	case TypeReply, TypeMention, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
 		TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 		TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
-		TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved:
+		TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved,
+		TypeCommunityPostApproved, TypeCommunityPostDeclined:
 		return true
 	}
 	return false
@@ -210,7 +217,8 @@ func (t Type) needsBeacon() bool {
 func (t Type) needsCommunity() bool {
 	return t == TypeCommunityBanned || t == TypeCommunityUnbanned || t == TypeCommunityModeratorAdded ||
 		t == TypeCommunityModeratorRemoved || t == TypeCommunityRemoved || t == TypeCommunityOwner ||
-		t == TypeCommunityJoinRequest || t == TypeCommunityJoinApproved
+		t == TypeCommunityJoinRequest || t == TypeCommunityJoinApproved || t == TypeCommunityPostApproved ||
+		t == TypeCommunityPostDeclined
 }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
