@@ -503,7 +503,9 @@ func sniffImage(head []byte) string {
 }
 
 // isStill reports whether contentType is a still image (JPEG or WebP).
-func isStill(contentType string) bool { return contentType == ContentTypeJPEG || contentType == ContentTypeWebP }
+func isStill(contentType string) bool {
+	return contentType == ContentTypeJPEG || contentType == ContentTypeWebP
+}
 
 // Motion media is reserved one item per upload.
 func hasMotionMedia(items []UploadItem) bool {
