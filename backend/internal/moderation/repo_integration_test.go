@@ -589,3 +589,39 @@ func TestRepo_MessageEvidenceChildNotLengthenedByLateResolve(t *testing.T) {
 		t.Fatalf("child expireAt = %v, want unchanged filing + 180 d", v)
 	}
 }
+
+// Open reports list urgent reasons first (oldest first among them), then the rest oldest first, with no report twice.
+// Resolved reports keep plain oldest-first order.
+func TestRepo_ListPutsUrgentReportsFirst(t *testing.T) {
+	client := newTestClient(t)
+	repo := NewFirestoreRepo(client, quota.New(client))
+	base := time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)
+	reasons := []Reason{ReasonSpam, ReasonSelfHarm, ReasonHate, ReasonIllegal, ReasonSpam}
+	ids := make([]string, len(reasons))
+	for i, reason := range reasons {
+		r := sampleReport(fmt.Sprintf("u-p%d", i), TargetPost, pidN(20+i), "u-bob", base.Add(time.Duration(i)*time.Hour))
+		r.Reason = reason
+		ids[i] = r.ID
+		if _, err := repo.Create(context.Background(), CreateParams{Report: r, QuotaLimit: 20}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := repo.List(context.Background(), StatusOpen, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{ids[1], ids[3], ids[0], ids[2], ids[4]}
+	if len(got) != len(want) {
+		t.Fatalf("listed %d reports, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i].ID != want[i] {
+			t.Fatalf("position %d = %s (%s), want %s", i, got[i].ID, got[i].Reason, want[i])
+		}
+	}
+	// A short page holds the urgent ones first.
+	page, err := repo.List(context.Background(), StatusOpen, 3)
+	if err != nil || len(page) != 3 || page[0].ID != ids[1] || page[1].ID != ids[3] || page[2].ID != ids[0] {
+		t.Fatalf("page = %+v err = %v", page, err)
+	}
+}

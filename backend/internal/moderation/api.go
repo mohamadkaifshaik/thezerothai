@@ -25,6 +25,21 @@ const (
 	TargetAccount TargetType = "ACCOUNT"
 )
 
+// UrgentReasons are the report reasons a moderator should see first: a person may be at risk, or the content may be
+// illegal to keep up. Ops.List puts open reports with these reasons ahead of the rest, and ReportContent logs them
+// with priority=urgent (moderation_report_opened) so an alert can fire on each one.
+var UrgentReasons = []Reason{ReasonSelfHarm, ReasonIllegal, ReasonViolence}
+
+// IsUrgent reports whether r is one of UrgentReasons.
+func (r Reason) IsUrgent() bool {
+	for _, u := range UrgentReasons {
+		if r == u {
+			return true
+		}
+	}
+	return false
+}
+
 // Reason mirrors moderationv1.ReportReason without its prefix.
 type Reason string
 
@@ -218,7 +233,8 @@ var ErrNotFound = errors.New("moderation: report not found")
 
 // Ops is the moderator-side seam opsctl uses.
 type Ops interface {
-	// List returns reports with the given status, oldest first, at most limit (clamped to 1..MaxListLimit).
+	// List returns reports with the given status, at most limit (clamped to 1..MaxListLimit). OPEN reports come urgent
+	// reasons first (UrgentReasons, oldest first), then the rest oldest first; RESOLVED reports are oldest first.
 	List(ctx context.Context, status Status, limit int) ([]Report, error)
 	// Get returns one report (ErrNotFound when missing). A MESSAGE report reads its evidence child too, and
 	// Evidence.TextExpired says the child is gone.
