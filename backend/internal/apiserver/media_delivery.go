@@ -60,7 +60,11 @@ const (
 	fieldMediaSignFailed = "media_sign_failed"
 )
 
-func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error), log *slog.Logger) *mediaDelivery {
+func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error), logs ...*slog.Logger) *mediaDelivery {
+	var log *slog.Logger
+	if len(logs) > 0 {
+		log = logs[0]
+	}
 	if log == nil {
 		log = slog.Default()
 	}
