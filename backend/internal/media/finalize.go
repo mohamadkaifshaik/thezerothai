@@ -562,6 +562,11 @@ func (s *service) verify(ctx context.Context, d *Doc) (reason string, gens verif
 		if !ok || !geometryOK(d, i == 0, w, h) {
 			return reasonInvalid, gens, nil
 		}
+		// Privacy: a JPEG's EXIF GPS or XMP location, or any WebP metadata, is refused from the same pinned head
+		// (metascan.go); the client strips it, but the server must not publish it from another client.
+		if hasLocationMetadata(o.contentType, head, a.Size) {
+			return reasonLocation, gens, nil
+		}
 		// This generation is what the size, type and MD5 above describe; Vision, the GIF read and Publish are tied to it.
 		if i == 0 {
 			gens.full = a.Generation
