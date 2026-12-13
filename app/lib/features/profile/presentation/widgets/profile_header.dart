@@ -738,7 +738,7 @@ class _PostsCount extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
         child: Align(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           widthFactor: 1,
           child: Text.rich(
             TextSpan(
@@ -792,7 +792,7 @@ class _CountLink extends StatelessWidget {
             minWidth: AppSpacing.minTapTarget,
           ),
           child: Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             widthFactor: 1,
             child: Text.rich(
               TextSpan(
