@@ -704,4 +704,25 @@ abstract final class MessagingService {
     dzerothmessagingv1messaging.UpdateGroupSettingsRequest.new,
     dzerothmessagingv1messaging.UpdateGroupSettingsResponse.new,
   );
+
+  /// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+  /// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
+  /// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
+  /// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
+  static const createChatMediaUpload = connect.Spec(
+    '/$name/CreateChatMediaUpload',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.CreateChatMediaUploadRequest.new,
+    dzerothmessagingv1messaging.CreateChatMediaUploadResponse.new,
+  );
+
+  /// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
+  /// Rate limit: the messaging read bucket.
+  static const getChatMediaDownload = connect.Spec(
+    '/$name/GetChatMediaDownload',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.GetChatMediaDownloadRequest.new,
+    dzerothmessagingv1messaging.GetChatMediaDownloadResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
 }

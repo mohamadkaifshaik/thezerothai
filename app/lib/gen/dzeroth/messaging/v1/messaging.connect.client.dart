@@ -1049,4 +1049,44 @@ extension type MessagingServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+  /// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
+  /// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
+  /// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
+  Future<dzerothmessagingv1messaging.CreateChatMediaUploadResponse> createChatMediaUpload(
+    dzerothmessagingv1messaging.CreateChatMediaUploadRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.createChatMediaUpload,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
+  /// Rate limit: the messaging read bucket.
+  Future<dzerothmessagingv1messaging.GetChatMediaDownloadResponse> getChatMediaDownload(
+    dzerothmessagingv1messaging.GetChatMediaDownloadRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.MessagingService.getChatMediaDownload,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

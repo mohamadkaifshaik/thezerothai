@@ -194,6 +194,8 @@ type messagingDeps struct {
 	lateMessages  *apimoderation.LateMessageLookup
 	floors        clientinfo.Floors
 	featureFlags  *flags.Registry
+	// chatMedia signs the chat-media bucket's URLs (encrypted chat images).
+	chatMedia messaging.ChatMediaStore
 }
 
 // messagingWiring is what build needs back: the service (keys asks its send rules), the realtime hub (the internal
@@ -251,6 +253,8 @@ func registerMessaging(routes *routeTable, cfg config.Config, log *slog.Logger, 
 		Devices:     keyDevices,
 		// The commit caps start fresh after a session cut (lane D PR 5): keyed by identity's cached cut, 0 extra reads.
 		SessionCuts: identitySvc,
+		// Encrypted chat images (FEATURE_CHAT_MEDIA): signed URLs only, lazy client.
+		ChatMedia: d.chatMedia,
 	})
 	reporter, ok := messagingSvc.(messaging.MessageReporter)
 	if !ok {

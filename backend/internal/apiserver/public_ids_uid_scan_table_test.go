@@ -651,6 +651,16 @@ func uidScanCaseTable() map[string]uidScanCase {
 		messagingv1connect.MessagingServiceRenameGroupProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &messagingv1.RenameGroupRequest{IdempotencyKey: uidScanKey("grpname"), GroupId: w.Group, Name: "Scan group renamed"}
 		}},
+		messagingv1connect.MessagingServiceCreateChatMediaUploadProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "chat_media is off on the emulator chain and the seeded group is plaintext, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.CreateChatMediaUploadRequest{IdempotencyKey: uidScanKey("chatmedia"), GroupId: w.Group, SizeBytes: 16, ContentMd5: "1B2M2Y8AsgTpgAmY7PhCfg=="}
+			}},
+		messagingv1connect.MessagingServiceGetChatMediaDownloadProcedure: {Phase: uidScanRead, Want: "any",
+			Why: "chat_media is off on the emulator chain and the seeded group is plaintext, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.GetChatMediaDownloadRequest{GroupId: w.Group, ObjectId: "g/" + w.Group + "/00000000000000000000000000000000"}
+			}},
 		messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			d := "Scan group description"
 			return &messagingv1.UpdateGroupSettingsRequest{IdempotencyKey: uidScanKey("grpsettings"), GroupId: w.Group, Description: &d}

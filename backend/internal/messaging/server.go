@@ -243,3 +243,13 @@ func (s *Server) RejoinGroup(ctx context.Context, req *connect.Request[messaging
 func (s *Server) UpdateGroupSettings(ctx context.Context, req *connect.Request[messagingv1.UpdateGroupSettingsRequest]) (*connect.Response[messagingv1.UpdateGroupSettingsResponse], error) {
 	return call(ctx, s.floor, req, s.svc.UpdateGroupSettings)
 }
+
+// CreateChatMediaUpload implements the RPC; the rules are Service.CreateChatMediaUpload (chat_media.go).
+func (s *Server) CreateChatMediaUpload(ctx context.Context, req *connect.Request[messagingv1.CreateChatMediaUploadRequest]) (*connect.Response[messagingv1.CreateChatMediaUploadResponse], error) {
+	return call(ctx, s.floor, req, s.svc.CreateChatMediaUpload)
+}
+
+// GetChatMediaDownload implements the RPC; the rules are Service.GetChatMediaDownload (chat_media.go).
+func (s *Server) GetChatMediaDownload(ctx context.Context, req *connect.Request[messagingv1.GetChatMediaDownloadRequest]) (*connect.Response[messagingv1.GetChatMediaDownloadResponse], error) {
+	return call(ctx, s.floor, req, s.svc.GetChatMediaDownload)
+}

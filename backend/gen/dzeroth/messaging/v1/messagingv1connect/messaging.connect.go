@@ -394,6 +394,12 @@ const (
 	// MessagingServiceUpdateGroupSettingsProcedure is the fully-qualified name of the
 	// MessagingService's UpdateGroupSettings RPC.
 	MessagingServiceUpdateGroupSettingsProcedure = "/dzeroth.messaging.v1.MessagingService/UpdateGroupSettings"
+	// MessagingServiceCreateChatMediaUploadProcedure is the fully-qualified name of the
+	// MessagingService's CreateChatMediaUpload RPC.
+	MessagingServiceCreateChatMediaUploadProcedure = "/dzeroth.messaging.v1.MessagingService/CreateChatMediaUpload"
+	// MessagingServiceGetChatMediaDownloadProcedure is the fully-qualified name of the
+	// MessagingService's GetChatMediaDownload RPC.
+	MessagingServiceGetChatMediaDownloadProcedure = "/dzeroth.messaging.v1.MessagingService/GetChatMediaDownload"
 )
 
 // MessagingServiceClient is a client for the dzeroth.messaging.v1.MessagingService service.
@@ -867,6 +873,14 @@ type MessagingServiceClient interface {
 	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
 	// limit: "messages_mutation_daily".
 	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
+	// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+	// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
+	// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
+	// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
+	CreateChatMediaUpload(context.Context, *connect.Request[v1.CreateChatMediaUploadRequest]) (*connect.Response[v1.CreateChatMediaUploadResponse], error)
+	// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
+	// Rate limit: the messaging read bucket.
+	GetChatMediaDownload(context.Context, *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error)
 }
 
 // NewMessagingServiceClient constructs a client for the dzeroth.messaging.v1.MessagingService
@@ -1109,6 +1123,19 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("UpdateGroupSettings")),
 			connect.WithClientOptions(opts...),
 		),
+		createChatMediaUpload: connect.NewClient[v1.CreateChatMediaUploadRequest, v1.CreateChatMediaUploadResponse](
+			httpClient,
+			baseURL+MessagingServiceCreateChatMediaUploadProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("CreateChatMediaUpload")),
+			connect.WithClientOptions(opts...),
+		),
+		getChatMediaDownload: connect.NewClient[v1.GetChatMediaDownloadRequest, v1.GetChatMediaDownloadResponse](
+			httpClient,
+			baseURL+MessagingServiceGetChatMediaDownloadProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("GetChatMediaDownload")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1150,6 +1177,8 @@ type messagingServiceClient struct {
 	ackGroupWelcomes        *connect.Client[v1.AckGroupWelcomesRequest, v1.AckGroupWelcomesResponse]
 	rejoinGroup             *connect.Client[v1.RejoinGroupRequest, v1.RejoinGroupResponse]
 	updateGroupSettings     *connect.Client[v1.UpdateGroupSettingsRequest, v1.UpdateGroupSettingsResponse]
+	createChatMediaUpload   *connect.Client[v1.CreateChatMediaUploadRequest, v1.CreateChatMediaUploadResponse]
+	getChatMediaDownload    *connect.Client[v1.GetChatMediaDownloadRequest, v1.GetChatMediaDownloadResponse]
 }
 
 // SendMessage calls dzeroth.messaging.v1.MessagingService.SendMessage.
@@ -1330,6 +1359,16 @@ func (c *messagingServiceClient) RejoinGroup(ctx context.Context, req *connect.R
 // UpdateGroupSettings calls dzeroth.messaging.v1.MessagingService.UpdateGroupSettings.
 func (c *messagingServiceClient) UpdateGroupSettings(ctx context.Context, req *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error) {
 	return c.updateGroupSettings.CallUnary(ctx, req)
+}
+
+// CreateChatMediaUpload calls dzeroth.messaging.v1.MessagingService.CreateChatMediaUpload.
+func (c *messagingServiceClient) CreateChatMediaUpload(ctx context.Context, req *connect.Request[v1.CreateChatMediaUploadRequest]) (*connect.Response[v1.CreateChatMediaUploadResponse], error) {
+	return c.createChatMediaUpload.CallUnary(ctx, req)
+}
+
+// GetChatMediaDownload calls dzeroth.messaging.v1.MessagingService.GetChatMediaDownload.
+func (c *messagingServiceClient) GetChatMediaDownload(ctx context.Context, req *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error) {
+	return c.getChatMediaDownload.CallUnary(ctx, req)
 }
 
 // MessagingServiceHandler is an implementation of the dzeroth.messaging.v1.MessagingService
@@ -1804,6 +1843,14 @@ type MessagingServiceHandler interface {
 	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
 	// limit: "messages_mutation_daily".
 	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
+	// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+	// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
+	// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
+	// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
+	CreateChatMediaUpload(context.Context, *connect.Request[v1.CreateChatMediaUploadRequest]) (*connect.Response[v1.CreateChatMediaUploadResponse], error)
+	// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
+	// Rate limit: the messaging read bucket.
+	GetChatMediaDownload(context.Context, *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error)
 }
 
 // NewMessagingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -2042,6 +2089,19 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("UpdateGroupSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceCreateChatMediaUploadHandler := connect.NewUnaryHandler(
+		MessagingServiceCreateChatMediaUploadProcedure,
+		svc.CreateChatMediaUpload,
+		connect.WithSchema(messagingServiceMethods.ByName("CreateChatMediaUpload")),
+		connect.WithHandlerOptions(opts...),
+	)
+	messagingServiceGetChatMediaDownloadHandler := connect.NewUnaryHandler(
+		MessagingServiceGetChatMediaDownloadProcedure,
+		svc.GetChatMediaDownload,
+		connect.WithSchema(messagingServiceMethods.ByName("GetChatMediaDownload")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.messaging.v1.MessagingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MessagingServiceSendMessageProcedure:
@@ -2116,6 +2176,10 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceRejoinGroupHandler.ServeHTTP(w, r)
 		case MessagingServiceUpdateGroupSettingsProcedure:
 			messagingServiceUpdateGroupSettingsHandler.ServeHTTP(w, r)
+		case MessagingServiceCreateChatMediaUploadProcedure:
+			messagingServiceCreateChatMediaUploadHandler.ServeHTTP(w, r)
+		case MessagingServiceGetChatMediaDownloadProcedure:
+			messagingServiceGetChatMediaDownloadHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2267,4 +2331,12 @@ func (UnimplementedMessagingServiceHandler) RejoinGroup(context.Context, *connec
 
 func (UnimplementedMessagingServiceHandler) UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.UpdateGroupSettings is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) CreateChatMediaUpload(context.Context, *connect.Request[v1.CreateChatMediaUploadRequest]) (*connect.Response[v1.CreateChatMediaUploadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.CreateChatMediaUpload is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) GetChatMediaDownload(context.Context, *connect.Request[v1.GetChatMediaDownloadRequest]) (*connect.Response[v1.GetChatMediaDownloadResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.GetChatMediaDownload is not implemented"))
 }

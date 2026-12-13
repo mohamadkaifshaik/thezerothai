@@ -93,6 +93,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.RejoinGroupRequest request);
   $async.Future<$5.UpdateGroupSettingsResponse> updateGroupSettings(
       $pb.ServerContext ctx, $5.UpdateGroupSettingsRequest request);
+  $async.Future<$5.CreateChatMediaUploadResponse> createChatMediaUpload(
+      $pb.ServerContext ctx, $5.CreateChatMediaUploadRequest request);
+  $async.Future<$5.GetChatMediaDownloadResponse> getChatMediaDownload(
+      $pb.ServerContext ctx, $5.GetChatMediaDownloadRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -168,6 +172,10 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $5.RejoinGroupRequest();
       case 'UpdateGroupSettings':
         return $5.UpdateGroupSettingsRequest();
+      case 'CreateChatMediaUpload':
+        return $5.CreateChatMediaUploadRequest();
+      case 'GetChatMediaDownload':
+        return $5.GetChatMediaDownloadRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -256,6 +264,12 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       case 'UpdateGroupSettings':
         return updateGroupSettings(
             ctx, request as $5.UpdateGroupSettingsRequest);
+      case 'CreateChatMediaUpload':
+        return createChatMediaUpload(
+            ctx, request as $5.CreateChatMediaUploadRequest);
+      case 'GetChatMediaDownload':
+        return getChatMediaDownload(
+            ctx, request as $5.GetChatMediaDownloadRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

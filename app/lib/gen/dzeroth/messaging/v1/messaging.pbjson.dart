@@ -1943,6 +1943,101 @@ final $typed_data.Uint8List updateGroupSettingsResponseDescriptor =
         'ChtVcGRhdGVHcm91cFNldHRpbmdzUmVzcG9uc2USMQoFZ3JvdXAYASABKAsyGy5kemVyb3RoLm'
         '1lc3NhZ2luZy52MS5Hcm91cFIFZ3JvdXA=');
 
+@$core.Deprecated('Use createChatMediaUploadRequestDescriptor instead')
+const CreateChatMediaUploadRequest$json = {
+  '1': 'CreateChatMediaUploadRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'conversation_id', '3': 2, '4': 1, '5': 9, '10': 'conversationId'},
+    {'1': 'group_id', '3': 3, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'size_bytes', '3': 4, '4': 1, '5': 3, '10': 'sizeBytes'},
+    {'1': 'content_md5', '3': 5, '4': 1, '5': 9, '10': 'contentMd5'},
+  ],
+};
+
+/// Descriptor for `CreateChatMediaUploadRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createChatMediaUploadRequestDescriptor = $convert.base64Decode(
+    'ChxDcmVhdGVDaGF0TWVkaWFVcGxvYWRSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCV'
+    'IOaWRlbXBvdGVuY3lLZXkSJwoPY29udmVyc2F0aW9uX2lkGAIgASgJUg5jb252ZXJzYXRpb25J'
+    'ZBIZCghncm91cF9pZBgDIAEoCVIHZ3JvdXBJZBIdCgpzaXplX2J5dGVzGAQgASgDUglzaXplQn'
+    'l0ZXMSHwoLY29udGVudF9tZDUYBSABKAlSCmNvbnRlbnRNZDU=');
+
+@$core.Deprecated('Use createChatMediaUploadResponseDescriptor instead')
+const CreateChatMediaUploadResponse$json = {
+  '1': 'CreateChatMediaUploadResponse',
+  '2': [
+    {'1': 'object_id', '3': 1, '4': 1, '5': 9, '10': 'objectId'},
+    {'1': 'upload_url', '3': 2, '4': 1, '5': 9, '10': 'uploadUrl'},
+    {
+      '1': 'upload_headers',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6':
+          '.dzeroth.messaging.v1.CreateChatMediaUploadResponse.UploadHeadersEntry',
+      '10': 'uploadHeaders'
+    },
+    {
+      '1': 'delete_after',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'deleteAfter'
+    },
+  ],
+  '3': [CreateChatMediaUploadResponse_UploadHeadersEntry$json],
+};
+
+@$core.Deprecated('Use createChatMediaUploadResponseDescriptor instead')
+const CreateChatMediaUploadResponse_UploadHeadersEntry$json = {
+  '1': 'UploadHeadersEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `CreateChatMediaUploadResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List createChatMediaUploadResponseDescriptor = $convert.base64Decode(
+    'Ch1DcmVhdGVDaGF0TWVkaWFVcGxvYWRSZXNwb25zZRIbCglvYmplY3RfaWQYASABKAlSCG9iam'
+    'VjdElkEh0KCnVwbG9hZF91cmwYAiABKAlSCXVwbG9hZFVybBJtCg51cGxvYWRfaGVhZGVycxgD'
+    'IAMoCzJGLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNyZWF0ZUNoYXRNZWRpYVVwbG9hZFJlc3Bvbn'
+    'NlLlVwbG9hZEhlYWRlcnNFbnRyeVINdXBsb2FkSGVhZGVycxI9CgxkZWxldGVfYWZ0ZXIYBCAB'
+    'KAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgtkZWxldGVBZnRlchpAChJVcGxvYWRIZW'
+    'FkZXJzRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlSBXZhbHVlOgI4AQ==');
+
+@$core.Deprecated('Use getChatMediaDownloadRequestDescriptor instead')
+const GetChatMediaDownloadRequest$json = {
+  '1': 'GetChatMediaDownloadRequest',
+  '2': [
+    {'1': 'conversation_id', '3': 1, '4': 1, '5': 9, '10': 'conversationId'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {'1': 'object_id', '3': 3, '4': 1, '5': 9, '10': 'objectId'},
+  ],
+};
+
+/// Descriptor for `GetChatMediaDownloadRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getChatMediaDownloadRequestDescriptor =
+    $convert.base64Decode(
+        'ChtHZXRDaGF0TWVkaWFEb3dubG9hZFJlcXVlc3QSJwoPY29udmVyc2F0aW9uX2lkGAEgASgJUg'
+        '5jb252ZXJzYXRpb25JZBIZCghncm91cF9pZBgCIAEoCVIHZ3JvdXBJZBIbCglvYmplY3RfaWQY'
+        'AyABKAlSCG9iamVjdElk');
+
+@$core.Deprecated('Use getChatMediaDownloadResponseDescriptor instead')
+const GetChatMediaDownloadResponse$json = {
+  '1': 'GetChatMediaDownloadResponse',
+  '2': [
+    {'1': 'url', '3': 1, '4': 1, '5': 9, '10': 'url'},
+  ],
+};
+
+/// Descriptor for `GetChatMediaDownloadResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getChatMediaDownloadResponseDescriptor =
+    $convert.base64Decode(
+        'ChxHZXRDaGF0TWVkaWFEb3dubG9hZFJlc3BvbnNlEhAKA3VybBgBIAEoCVIDdXJs');
+
 @$core.Deprecated('Use addGroupMembersRequestDescriptor instead')
 const AddGroupMembersRequest$json = {
   '1': 'AddGroupMembersRequest',
@@ -2706,6 +2801,17 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '2': '.dzeroth.messaging.v1.UpdateGroupSettingsRequest',
       '3': '.dzeroth.messaging.v1.UpdateGroupSettingsResponse'
     },
+    {
+      '1': 'CreateChatMediaUpload',
+      '2': '.dzeroth.messaging.v1.CreateChatMediaUploadRequest',
+      '3': '.dzeroth.messaging.v1.CreateChatMediaUploadResponse'
+    },
+    {
+      '1': 'GetChatMediaDownload',
+      '2': '.dzeroth.messaging.v1.GetChatMediaDownloadRequest',
+      '3': '.dzeroth.messaging.v1.GetChatMediaDownloadResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -2842,6 +2948,16 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       UpdateGroupSettingsRequest$json,
   '.dzeroth.messaging.v1.UpdateGroupSettingsResponse':
       UpdateGroupSettingsResponse$json,
+  '.dzeroth.messaging.v1.CreateChatMediaUploadRequest':
+      CreateChatMediaUploadRequest$json,
+  '.dzeroth.messaging.v1.CreateChatMediaUploadResponse':
+      CreateChatMediaUploadResponse$json,
+  '.dzeroth.messaging.v1.CreateChatMediaUploadResponse.UploadHeadersEntry':
+      CreateChatMediaUploadResponse_UploadHeadersEntry$json,
+  '.dzeroth.messaging.v1.GetChatMediaDownloadRequest':
+      GetChatMediaDownloadRequest$json,
+  '.dzeroth.messaging.v1.GetChatMediaDownloadResponse':
+      GetChatMediaDownloadResponse$json,
 };
 
 /// Descriptor for `MessagingService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -2921,4 +3037,8 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'ZXN0GikuZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXNwb25zZRJ6ChNVcGRhdG'
     'VHcm91cFNldHRpbmdzEjAuZHplcm90aC5tZXNzYWdpbmcudjEuVXBkYXRlR3JvdXBTZXR0aW5n'
     'c1JlcXVlc3QaMS5kemVyb3RoLm1lc3NhZ2luZy52MS5VcGRhdGVHcm91cFNldHRpbmdzUmVzcG'
-    '9uc2U=');
+    '9uc2USgAEKFUNyZWF0ZUNoYXRNZWRpYVVwbG9hZBIyLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkNy'
+    'ZWF0ZUNoYXRNZWRpYVVwbG9hZFJlcXVlc3QaMy5kemVyb3RoLm1lc3NhZ2luZy52MS5DcmVhdG'
+    'VDaGF0TWVkaWFVcGxvYWRSZXNwb25zZRKCAQoUR2V0Q2hhdE1lZGlhRG93bmxvYWQSMS5kemVy'
+    'b3RoLm1lc3NhZ2luZy52MS5HZXRDaGF0TWVkaWFEb3dubG9hZFJlcXVlc3QaMi5kemVyb3RoLm'
+    '1lc3NhZ2luZy52MS5HZXRDaGF0TWVkaWFEb3dubG9hZFJlc3BvbnNlIgOQAgE=');

@@ -91,6 +91,8 @@ type Deps struct {
 	RealtimeEnabled bool
 	// TokenTTL is the lifetime of a persisted since or page token (RefreshTokenTTL, 30 days, when zero).
 	TokenTTL time.Duration
+	// ChatMedia signs the chat-media bucket's URLs (chat_media.go); nil makes those RPCs an internal error.
+	ChatMedia ChatMediaStore
 	// Now is the clock (tests); nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
