@@ -666,9 +666,9 @@ variable "suggested_user_ids" {
 }
 
 variable "profile_media_retire" {
-  description = "PROFILE_MEDIA_RETIRE (ADR-0024 Amendment 1 A4): which replaced or removed profile images the API deletes 24-48 h later. off = nothing (default) | all (avatars). The legacy value banner is still accepted and means off (the profile banner was removed; it never covered avatars). Per-project retention, not a cohort flag. Set all only after the media bucket's customTime lifecycle rule (modules/media-buckets) is applied in this project (a tagged object without the rule outlives its TTL'd media document and escapes the account eraser) and after the app release that shows a placeholder for an avatar that no longer loads."
+  description = "PROFILE_MEDIA_RETIRE (ADR-0024 Amendment 1 A4): which replaced or removed profile images the API deletes 24-48 h later. off = nothing | all (avatars, the default since the media audit of 2026-12-13: replaced avatars otherwise live forever). The legacy value banner is still accepted and means off (the profile banner was removed; it never covered avatars). Per-project retention, not a cohort flag. Set all only after the media bucket's customTime lifecycle rule (modules/media-buckets) is applied in this project (a tagged object without the rule outlives its TTL'd media document and escapes the account eraser) and after the app release that shows a placeholder for an avatar that no longer loads."
   type        = string
-  default     = "off"
+  default     = "all"
 
   validation {
     condition     = contains(["off", "banner", "all"], var.profile_media_retire)
@@ -677,9 +677,9 @@ variable "profile_media_retire" {
 }
 
 variable "media_orphan_sweep" {
-  description = "MEDIA_ORPHAN_SWEEP: the media orphan sweep's kill switch. off = nothing (default) | mark = mark unattached READY images and restore held ones, never delete (soak) | delete = also delete marked images at least 12 h later. Per-project operations config, not a cohort flag. Raise to delete only after a mark-only soak in this project."
+  description = "MEDIA_ORPHAN_SWEEP: the media orphan sweep's kill switch. off = nothing | mark = mark unattached READY images and restore held ones, never delete (soak; the default since the media audit of 2026-12-13) | delete = also delete marked images at least 12 h later. Per-project operations config, not a cohort flag. Raise to delete only after a mark-only soak in this project."
   type        = string
-  default     = "off"
+  default     = "mark"
 
   validation {
     condition     = contains(["off", "mark", "delete"], var.media_orphan_sweep)
