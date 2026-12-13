@@ -74,7 +74,7 @@ func NewServer(client *firestore.Client, p posts.Service, f posts.FlagChecker, c
 	return s
 }
 func (s *Server) draftWire(ctx context.Context, a *record) *av.Article {
-	out := wire(a)
+	out := s.wire(a)
 	if a.CoverMediaID != "" && s.resolveCover != nil && s.flags != nil && s.flags.Enabled(a.AuthorID, "media") {
 		if url, err := s.resolveCover(ctx, a.AuthorID, a.CoverMediaID); err == nil {
 			out.CoverUrl = url
@@ -124,8 +124,31 @@ func own(a *record, uid string) error {
 	}
 	return nil
 }
+
+// stalePublishLockTTL is how long an unfinished PendingKey lock blocks editing, deleting, or re-publishing under a
+// new key. It exceeds Cloud Run's 30 s request timeout with generous margin; because publicationClaim.Publish sets
+// Published=true atomically inside the root post transaction and verifies Revision+PendingKey, an unpublished draft
+// past this TTL is guaranteed not to have committed a post.
+const stalePublishLockTTL = 2 * time.Minute
+
+func (s *Server) isStalePending(a *record) bool {
+	return a != nil && !a.Published && a.PendingKey != "" && !a.PendingAt.IsZero() && s.now().UTC().Sub(a.PendingAt) >= stalePublishLockTTL
+}
+
+func (s *Server) wire(a *record) *av.Article {
+	out := wire(a)
+	if s.isStalePending(a) {
+		out.PublicationPending = false
+	}
+	return out
+}
+
 func wire(a *record) *av.Article {
-	out := &av.Article{ArticleId: a.ID, AuthorId: a.AuthorID, Revision: a.Revision, Title: a.Title, BodyJson: a.Body, CoverMediaId: a.CoverMediaID, PostId: a.PostID, UpdatedAt: timestamppb.New(a.UpdatedAt), PublicationPending: a.PendingKey != "" && !a.Published, PublicationCaption: a.Caption, PublicationReplyPolicy: pv.ReplyPolicy(a.ReplyPolicy), Excerpt: excerptOf(a.Body)}
+	excerpt := a.Excerpt
+	if excerpt == "" && a.Body != "" {
+		excerpt = excerptOf(a.Body)
+	}
+	out := &av.Article{ArticleId: a.ID, AuthorId: a.AuthorID, Revision: a.Revision, Title: a.Title, BodyJson: a.Body, CoverMediaId: a.CoverMediaID, PostId: a.PostID, UpdatedAt: timestamppb.New(a.UpdatedAt), PublicationPending: a.PendingKey != "" && !a.Published, PublicationCaption: a.Caption, PublicationReplyPolicy: pv.ReplyPolicy(a.ReplyPolicy), Excerpt: excerpt}
 	if a.EditedAt != nil {
 		out.EditedAt = timestamppb.New(*a.EditedAt)
 	}
@@ -228,15 +251,20 @@ func (s *Server) SaveArticle(ctx context.Context, req *connect.Request[av.SaveAr
 		if e := own(current, uid); e != nil {
 			return nil, e
 		}
-		if current.Published || current.PendingKey != "" {
+		if current.Published || (current.PendingKey != "" && !s.isStalePending(current)) {
 			return nil, locked()
 		}
 		if current.Revision != req.Msg.GetExpectedRevision() {
 			return nil, conflict()
 		}
 		next := *current
+		next.PendingKey = ""
+		next.PendingAt = time.Time{}
+		next.Caption = ""
+		next.ReplyPolicy = 0
 		next.Title = in.GetTitle()
 		next.Body = in.GetBodyJson()
+		next.Excerpt = info.Excerpt
 		next.CoverMediaID = in.GetCoverMediaId()
 		next.ImageMediaIDs = info.ImageIDs
 		next.Revision++
@@ -315,7 +343,7 @@ func (s *Server) ListArticles(ctx context.Context, req *connect.Request[av.ListA
 	for _, a := range rows {
 		// A page carries excerpts, never bodies (a full page of 180 KB bodies would be ~9 MB); readers and the
 		// editor open an article with GetArticle.
-		row := wire(a)
+		row := s.wire(a)
 		row.BodyJson = ""
 		out.Articles = append(out.Articles, row)
 	}
@@ -366,7 +394,7 @@ func (s *Server) DeleteArticle(ctx context.Context, req *connect.Request[av.Dele
 	if a.Revision != req.Msg.GetExpectedRevision() {
 		return nil, conflict()
 	}
-	if a.PendingKey != "" && !a.Published {
+	if a.PendingKey != "" && !a.Published && !s.isStalePending(a) {
 		return nil, locked()
 	}
 	if a.Published {
@@ -386,7 +414,7 @@ func (s *Server) DeleteArticle(ctx context.Context, req *connect.Request[av.Dele
 		if current.Revision != req.Msg.GetExpectedRevision() {
 			return nil, conflict()
 		}
-		if (current.PendingKey != "" && !current.Published) || current.Published != a.Published {
+		if (current.PendingKey != "" && !current.Published && !s.isStalePending(current)) || current.Published != a.Published {
 			return nil, locked()
 		}
 		return nil, nil
@@ -447,10 +475,12 @@ func (s *Server) PublishArticle(ctx context.Context, req *connect.Request[av.Pub
 			return nil, conflict()
 		}
 		if current.PendingKey != "" {
-			if current.PendingKey != m.GetIdempotencyKey() || current.Caption != m.GetCaption() || current.ReplyPolicy != int32(m.GetReplyPolicy()) {
+			if current.PendingKey == m.GetIdempotencyKey() && current.Caption == m.GetCaption() && current.ReplyPolicy == int32(m.GetReplyPolicy()) {
+				return current, nil
+			}
+			if current.Published || !s.isStalePending(current) {
 				return nil, locked()
 			}
-			return current, nil
 		}
 		if current.Published {
 			return nil, locked()
@@ -492,17 +522,24 @@ func (s *Server) PublishArticle(ctx context.Context, req *connect.Request[av.Pub
 	}
 	p, err := s.posts.Create(ctx, uid, in)
 	if err != nil {
-		// Definitive rejections have no post commit; allow the author to fix drafts.
+		// Definitive rejections have no post commit; allow the author to fix drafts. Run unlock on WithoutCancel so a
+		// disconnecting client cannot leave the draft locked.
 		switch apierr.ToConnect(err).Code() {
 		case connect.CodeInvalidArgument, connect.CodePermissionDenied, connect.CodeFailedPrecondition, connect.CodeResourceExhausted:
-			_, _ = s.repo.change(ctx, id, func(current *record) (*record, error) {
+			unlockCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+			_, unlockErr := s.repo.change(unlockCtx, id, func(current *record) (*record, error) {
 				if current == nil || current.Published || current.PendingKey != a.PendingKey {
 					return current, nil
 				}
 				next := *current
 				next.PendingKey = ""
+				next.PendingAt = time.Time{}
 				return &next, nil
 			})
+			cancel()
+			if unlockErr != nil {
+				slog.WarnContext(ctx, "article_publish_unlock_failed", "article_id", id, "error", logger.ScrubErr(unlockErr, uid).Error())
+			}
 		}
 		return nil, err
 	}

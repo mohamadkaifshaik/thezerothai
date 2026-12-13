@@ -137,6 +137,12 @@ type Reader interface {
 	Snapshot(ctx context.Context, uid string) (Snapshot, error)
 }
 
+// BatchReader is the cache-aware batched companion to Reader for pages that need multiple owners' social snapshots
+// without N+1 reads. *service implements it.
+type BatchReader interface {
+	Snapshots(ctx context.Context, uids []string) (map[string]Snapshot, error)
+}
+
 // MaxBlockLookup is the most candidates one BlockLookup.BlockersAmong call accepts (twice the 50-row
 // notifications page: every shown actor plus some of the folded ones).
 const MaxBlockLookup = 100

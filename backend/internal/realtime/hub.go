@@ -12,13 +12,22 @@ import (
 	"time"
 
 	"golang.org/x/net/websocket"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 )
 
 // EventType enumerates opaque real-time signals routed over /ws/messaging.
 type EventType string
 
 // MaxFrameBytes caps an inbound frame (x/net's default is 32 MB). Client frames are only ping and typing JSON.
-const MaxFrameBytes = 4 << 10
+const (
+	MaxFrameBytes      = 4 << 10
+	wsReadTimeout      = 90 * time.Second
+	maxConnsPerUID     = 10
+	maxLastSeenEntries = 10_000
+	lastSeenTTL        = 24 * time.Hour
+	typingMinInterval  = 1 * time.Second
+)
 
 const (
 	EventMessage  EventType = "message"
@@ -82,7 +91,7 @@ func (c *Client) close() {
 type Hub struct {
 	mu       sync.RWMutex
 	clients  map[string]map[*Client]struct{}
-	lastSeen map[string]int64
+	lastSeen *cache.LRU[string, int64]
 	pub      Publisher
 	now      func() time.Time
 	log      *slog.Logger
@@ -111,14 +120,14 @@ func NewHub(pub Publisher, log *slog.Logger, now func() time.Time) *Hub {
 	}
 	return &Hub{
 		clients:  make(map[string]map[*Client]struct{}),
-		lastSeen: make(map[string]int64),
+		lastSeen: cache.New[string, int64](maxLastSeenEntries, lastSeenTTL),
 		pub:      pub,
 		now:      now,
 		log:      log,
 	}
 }
 
-// Register adds a client for uid and marks uid online.
+// Register adds a client for uid and marks uid online. Returns nil if uid already has maxConnsPerUID active sockets.
 func (h *Hub) Register(uid string) *Client {
 	c := &Client{
 		uid:  uid,
@@ -127,6 +136,10 @@ func (h *Hub) Register(uid string) *Client {
 	}
 	h.mu.Lock()
 	set := h.clients[uid]
+	if len(set) >= maxConnsPerUID {
+		h.mu.Unlock()
+		return nil
+	}
 	if set == nil {
 		set = make(map[*Client]struct{})
 		h.clients[uid] = set
@@ -138,13 +151,16 @@ func (h *Hub) Register(uid string) *Client {
 
 // Unregister removes a client and records last_seen if no other devices remain.
 func (h *Hub) Unregister(c *Client) {
+	if c == nil {
+		return
+	}
 	c.close()
 	h.mu.Lock()
 	if set := h.clients[c.uid]; set != nil {
 		delete(set, c)
 		if len(set) == 0 {
 			delete(h.clients, c.uid)
-			h.lastSeen[c.uid] = h.now().UTC().UnixMilli()
+			h.lastSeen.Set(c.uid, h.now().UTC().UnixMilli())
 		}
 	}
 	h.mu.Unlock()
@@ -153,11 +169,13 @@ func (h *Hub) Unregister(c *Client) {
 // IsOnline reports whether uid has at least one active WebSocket connection on this instance.
 func (h *Hub) IsOnline(uid string) (online bool, lastSeenUnixMs int64) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
-	if len(h.clients[uid]) > 0 {
+	active := len(h.clients[uid]) > 0
+	h.mu.RUnlock()
+	if active {
 		return true, 0
 	}
-	return false, h.lastSeen[uid]
+	ts, _ := h.lastSeen.Get(uid)
+	return false, ts
 }
 
 // Broadcast publishes an event across instances via Cloud Pub/Sub (if configured)
@@ -238,12 +256,28 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		h.mu.RLock()
+		atCap := len(h.clients[uid]) >= maxConnsPerUID
+		h.mu.RUnlock()
+		if atCap {
+			http.Error(w, "too many connections", http.StatusTooManyRequests)
+			return
+		}
 		wsServer := websocket.Server{
 			Handshake: func(_ *websocket.Config, _ *http.Request) error { return nil },
 			Handler: func(conn *websocket.Conn) {
 				conn.MaxPayloadBytes = MaxFrameBytes
+				// Clear any http.Server ReadTimeout/WriteTimeout deadlines inherited across Hijack.
+				_ = conn.SetDeadline(time.Time{})
 				client := h.Register(uid)
-				defer h.Unregister(client)
+				if client == nil {
+					_ = conn.Close()
+					return
+				}
+				defer func() {
+					h.Unregister(client)
+					_ = conn.Close()
+				}()
 
 				// Writer goroutine
 				go func() {
@@ -253,6 +287,7 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 							_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 							if err := websocket.Message.Send(conn, string(msg)); err != nil {
 								client.close()
+								_ = conn.Close()
 								return
 							}
 						case <-client.done:
@@ -261,8 +296,10 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 					}
 				}()
 
-				// Reader loop: handles ping and ephemeral typing signals.
+				// Reader loop: handles ping and ephemeral typing signals with a sliding read deadline.
+				var lastTyping time.Time
 				for {
+					_ = conn.SetReadDeadline(time.Now().Add(wsReadTimeout))
 					var raw string
 					if err := websocket.Message.Receive(conn, &raw); err != nil {
 						return
@@ -278,8 +315,13 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 							SentAtUnixMs: h.now().UTC().UnixMilli(),
 						})
 					case EventTyping:
+						now := h.now()
+						if !lastTyping.IsZero() && now.Sub(lastTyping) < typingMinInterval {
+							continue
+						}
 						if ev.PeerUID != "" && ev.ConversationID != "" && ev.PeerUID != uid &&
 							h.typing != nil && h.typing(r.Context(), uid, ev.PeerUID, ev.ConversationID) {
+							lastTyping = now
 							h.Broadcast(r.Context(), []string{ev.PeerUID}, Event{
 								Type:           EventTyping,
 								ConversationID: ev.ConversationID,

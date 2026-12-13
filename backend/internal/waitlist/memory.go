@@ -73,6 +73,15 @@ func (m *MemoryStore) MarkNotified(_ context.Context, store Platform, emails []s
 	return changed, nil
 }
 
+func (m *MemoryStore) Summary(context.Context) (Summary, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Err != nil {
+		return Summary{}, m.Err
+	}
+	return summarize(m.snapshot()), nil
+}
+
 func (m *MemoryStore) Counts(context.Context) (map[Platform]int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

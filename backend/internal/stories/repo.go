@@ -296,10 +296,16 @@ func (r *firestoreRepo) replayAdd(tx *firestore.Transaction, in addInput, rec id
 	}
 	nodeSnap, err := tx.Get(r.nodeRef(rec.Result["nodeId"]))
 	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return errNodeNotFound()
+		}
 		return fmt.Errorf("stories: replay node: %w", err)
 	}
 	storySnap, err := tx.Get(r.storyRef(rec.Result["storyId"]))
 	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return errStoryNotFound()
+		}
 		return fmt.Errorf("stories: replay story: %w", err)
 	}
 	if out.Node, err = decodeNode(nodeSnap); err != nil {

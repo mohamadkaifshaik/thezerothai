@@ -23,6 +23,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 func main() {
@@ -82,6 +83,8 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Handler:           mux,
 		Protocols:         protocols,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      35 * time.Second,
 		// Bound the header size (default 1 MiB) so a huge X-Forwarded-For cannot be pushed
 		// through the IP-keyed structures.
 		MaxHeaderBytes: 64 << 10,
@@ -102,7 +105,12 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	// With MEDIA_SCREEN_MODE=remote the sheets are built on media-screen: this instance never needs the decoder.
 	if cfg.MediaScreenMode != config.MediaScreenRemote {
-		go warmVideoDecoder(ctx, log)
+		go func() {
+			_ = mw.RecoverGo(ctx, log, "startup/warm_video_decoder", func() error {
+				warmVideoDecoder(ctx, log)
+				return nil
+			})()
+		}()
 	}
 
 	select {

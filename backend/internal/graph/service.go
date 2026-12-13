@@ -194,6 +194,8 @@ var _ FollowEvents = (*service)(nil)
 var _ identity.BlockChecker = (*service)(nil)
 var _ identity.FollowRequestCounter = (*service)(nil)
 
+var _ BatchReader = (*service)(nil)
+
 // Snapshot implements Reader: cache-first read of graph/{uid}, 60s TTL.
 func (s *service) Snapshot(ctx context.Context, uid string) (Snapshot, error) {
 	if snap, ok := s.cache.Get(uid); ok {
@@ -207,6 +209,43 @@ func (s *service) Snapshot(ctx context.Context, uid string) (Snapshot, error) {
 	}
 	s.cache.Set(uid, snap)
 	return snap, nil
+}
+
+// Snapshots implements BatchReader: cache-first batched read of graph/{uid} for distinct uids, fetching misses in
+// chunks of blockLookupChunk via repo.GetSnapshots and populating the 60s snapshot cache.
+func (s *service) Snapshots(ctx context.Context, uids []string) (map[string]Snapshot, error) {
+	out := make(map[string]Snapshot, len(uids))
+	var misses []string
+	seen := make(map[string]struct{}, len(uids))
+	for _, uid := range uids {
+		if uid == "" {
+			continue
+		}
+		if _, dup := seen[uid]; dup {
+			continue
+		}
+		seen[uid] = struct{}{}
+		if snap, ok := s.cache.Get(uid); ok {
+			noteCacheHit(ctx, true)
+			out[uid] = snap
+		} else {
+			noteCacheHit(ctx, false)
+			misses = append(misses, uid)
+		}
+	}
+	for i := 0; i < len(misses); i += blockLookupChunk {
+		chunk := misses[i:min(i+blockLookupChunk, len(misses))]
+		got, err := s.repo.GetSnapshots(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		for _, uid := range chunk {
+			snap := got[uid]
+			s.cache.Set(uid, snap)
+			out[uid] = snap
+		}
+	}
+	return out, nil
 }
 
 // IsBlockedBy implements identity.BlockChecker: true if targetUID has blocked viewerUID, trusting the

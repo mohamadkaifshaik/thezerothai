@@ -91,15 +91,60 @@ func (r *FirestoreRepo) putIdem(b store.Batch, uid, key, rpc, requestHash string
 	})
 }
 
-// recordNoop stores the idempotency doc of a call that changed nothing, in a batch of its own (no read). An existing
-// doc (AlreadyExists: a concurrent request with the same key recorded it first) is done.
-func (r *FirestoreRepo) recordNoop(ctx context.Context, uid, key, rpc, requestHash string, st BookmarkState) error {
+// lookupIdemReplay reads an existing idempotency record after a concurrent AlreadyExists conflict and validates
+// RequestHash so a reused key for a different post fails with ErrIdempotencyKeyReused instead of succeeding or
+// mutating local caches. Returns (result, true, nil) on a matching replay, (_, false, idempotency.ErrNotFound) if no
+// idempotency record exists (e.g. bookmark doc existed while array lost it), or (_, false, err) on mismatch/error.
+func (r *FirestoreRepo) lookupIdemReplay(ctx context.Context, key, requestHash, postID string, bookmarked bool) (BookmarkResult, bool, error) {
+	var rec idempotency.Record
+	var found bool
+	_, err := r.runTx(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		found = false
+		got, err := r.w.Idempotency.Get(ctx, tx, key)
+		if errors.Is(err, idempotency.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("engagement: idempotency re-lookup: %w", err)
+		}
+		rec = got
+		found = true
+		return nil
+	})
+	if err != nil {
+		return BookmarkResult{}, false, err
+	}
+	if !found {
+		return BookmarkResult{}, false, nil
+	}
+	st, serr := storedState(rec, requestHash, postID, bookmarked)
+	if serr != nil {
+		return BookmarkResult{}, false, serr
+	}
+	return BookmarkResult{Outcome: BookmarkReplayed, State: st}, true, nil
+}
+
+// recordNoop stores the idempotency doc of a call that changed nothing, in a batch of its own (no read). On
+// AlreadyExists (a concurrent request with the same key recorded it first), it validates RequestHash and returns
+// BookmarkReplayed (or ErrIdempotencyKeyReused on mismatch).
+func (r *FirestoreRepo) recordNoop(ctx context.Context, uid, key, rpc, requestHash string, st BookmarkState) (BookmarkResult, error) {
 	b := store.NewFirestoreBatch(r.client)
 	r.putIdem(b, uid, key, rpc, requestHash, st)
-	if err := b.Commit(ctx); err != nil && status.Code(err) != codes.AlreadyExists {
-		return fmt.Errorf("engagement: record %s no-op: %w", rpc, err)
+	err := b.Commit(ctx)
+	if err == nil {
+		return BookmarkResult{Outcome: BookmarkUnchanged, State: st}, nil
 	}
-	return nil
+	if status.Code(err) == codes.AlreadyExists {
+		replayed, ok, lerr := r.lookupIdemReplay(ctx, key, requestHash, st.PostID, st.Bookmarked)
+		if lerr != nil {
+			return BookmarkResult{}, lerr
+		}
+		if ok {
+			return replayed, nil
+		}
+		return BookmarkResult{Outcome: BookmarkUnchanged, State: st}, nil
+	}
+	return BookmarkResult{}, fmt.Errorf("engagement: record %s no-op: %w", rpc, err)
 }
 
 func resultMap(st BookmarkState) map[string]string {
@@ -168,12 +213,17 @@ func (r *FirestoreRepo) Add(ctx context.Context, p AddBookmarkParams) (BookmarkR
 	case codes.OK:
 		return res, nil
 	case codes.AlreadyExists:
-		// The bookmark doc exists (the array had lost it), or a concurrent request with the same key created the
-		// idempotency doc first. Either way the post is bookmarked; record the key (AlreadyExists = done).
-		if rerr := r.recordNoop(ctx, p.UID, p.IdemKey, rpcAddBookmark, p.RequestHash, want); rerr != nil {
-			return BookmarkResult{}, rerr
+		// Either a concurrent request with the same key created the idempotency doc first, or the bookmark doc
+		// already existed (the array had lost it). Re-check the idempotency record first so a reused key with a
+		// different RequestHash is rejected with ErrIdempotencyKeyReused instead of poisoning the cache.
+		replayed, ok, lerr := r.lookupIdemReplay(ctx, p.IdemKey, p.RequestHash, p.PostID, true)
+		if lerr != nil {
+			return BookmarkResult{}, lerr
 		}
-		return BookmarkResult{Outcome: BookmarkUnchanged, State: want}, nil
+		if ok {
+			return replayed, nil
+		}
+		return r.recordNoop(ctx, p.UID, p.IdemKey, rpcAddBookmark, p.RequestHash, want)
 	default:
 		return BookmarkResult{}, err
 	}
@@ -222,15 +272,20 @@ func (r *FirestoreRepo) Remove(ctx context.Context, p RemoveBookmarkParams) (Boo
 	case err == nil:
 		return res, nil
 	case status.Code(err) == codes.AlreadyExists:
-		// A concurrent request with the same key created the idempotency doc first: it is recorded, nothing to write.
+		// A concurrent request with the same key created the idempotency doc first: verify RequestHash before
+		// returning BookmarkReplayed so a reused key for another post fails with ErrIdempotencyKeyReused.
+		replayed, ok, lerr := r.lookupIdemReplay(ctx, p.IdemKey, p.RequestHash, p.PostID, false)
+		if lerr != nil {
+			return BookmarkResult{}, lerr
+		}
+		if ok {
+			return replayed, nil
+		}
 		return BookmarkResult{Outcome: BookmarkUnchanged, State: want}, nil
 	case store.IsPreconditionFailed(err):
 		// The bookmark is not there (the Exists precondition failed and the transaction rolled back). Record the key so
 		// a late retry replays instead of removing a bookmark added since (one write, no extra read).
-		if rerr := r.recordNoop(ctx, p.UID, p.IdemKey, rpcRemoveBookmark, p.RequestHash, want); rerr != nil {
-			return BookmarkResult{}, rerr
-		}
-		return BookmarkResult{Outcome: BookmarkUnchanged, State: want}, nil
+		return r.recordNoop(ctx, p.UID, p.IdemKey, rpcRemoveBookmark, p.RequestHash, want)
 	default:
 		return BookmarkResult{}, err
 	}

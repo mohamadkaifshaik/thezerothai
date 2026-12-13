@@ -10,6 +10,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 // rankingWriterSlot lets modules built before rankingsSvc (engagement, beacons) forward events once wired.
@@ -96,7 +98,7 @@ func (e rankingPostEvents) Created(ctx context.Context, p *posts.Post) {
 	if e.meta == nil {
 		return
 	}
-	if m, err := e.meta.RankingPostMeta(ctx, p.ReplyToID); err == nil && m != nil {
+	if m, err := e.meta.RankingPostMeta(ctx, p.AuthorID, p.ReplyToID); err == nil && m != nil {
 		hasVideo = m.HasVideo
 	}
 	kind := rankings.EventPostComment
@@ -135,15 +137,19 @@ func (t postEventsTee) Deleted(ctx context.Context, postID, authorID string) {
 	}
 }
 
-type rankingsPostMetaAdapter struct {
-	reader posts.Reader
+type rankingsPostViewer interface {
+	GetForViewer(ctx context.Context, viewerUID, postID string) (*posts.Post, error)
 }
 
-func (a rankingsPostMetaAdapter) RankingPostMeta(ctx context.Context, postID string) (*rankings.PostMeta, error) {
-	if a.reader == nil {
-		return nil, nil
+type rankingsPostMetaAdapter struct {
+	viewer rankingsPostViewer
+}
+
+func (a rankingsPostMetaAdapter) RankingPostMeta(ctx context.Context, callerUID, postID string) (*rankings.PostMeta, error) {
+	if a.viewer == nil || callerUID == "" {
+		return nil, posts.ErrNotFound
 	}
-	p, err := a.reader.Get(ctx, postID)
+	p, err := a.viewer.GetForViewer(ctx, callerUID, postID)
 	if err != nil || p == nil {
 		return nil, err
 	}
@@ -220,7 +226,7 @@ func (s rankingsRollupStep) Run(ctx context.Context) error {
 	res, ran, err := s.svc.RunRollupIfDue(ctx)
 	switch {
 	case err != nil:
-		s.log.ErrorContext(ctx, rankingsRollupEvent, "outcome", "failed", "err", err)
+		s.log.ErrorContext(ctx, rankingsRollupEvent, "outcome", "failed", "err", logger.ScrubErr(err))
 		return err
 	case ran:
 		s.log.InfoContext(ctx, rankingsRollupEvent, "outcome", "done", "boards_written", res.BoardsWritten)
@@ -234,21 +240,26 @@ func withRankingsRollup(inner http.Handler, step rankingsRollupStep, projectID s
 	}, step.Run, step.log, projectID, now)
 }
 
-func rankingsRollupHandler(svc *rankings.Service, log *slog.Logger) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func rankingsRollupHandler(svc *rankings.Service, readOnly bool, log *slog.Logger, projectID string) http.Handler {
+	return mw.RecoverHTTP(log, projectID, "cron/rankings-rollup", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.WriteHeader(http.StatusMethodNotAllowed)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
+		ctx, cancel := context.WithTimeout(logger.WithTrace(r.Context(), logger.TraceFromRequest(r, projectID)), 25*time.Second)
 		defer cancel()
+		if readOnly {
+			log.InfoContext(ctx, rankingsRollupEvent, "outcome", "skipped_readonly")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		res, err := svc.RunRollup(ctx)
 		if err != nil {
-			log.ErrorContext(ctx, "rankings_rollup_failed", "err", err)
+			log.ErrorContext(ctx, "rankings_rollup_failed", "err", logger.ScrubErr(err))
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(res)
-	})
+	}))
 }

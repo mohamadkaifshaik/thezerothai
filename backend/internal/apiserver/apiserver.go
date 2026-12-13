@@ -409,7 +409,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := requireAuthorStatusSeams([]protectedSeam{{"engagement.Deps.Directory (identity.Directory)", engagementDir}}); err != nil {
 		return nil, nil, err
 	}
-	rankPostMeta.reader = postsSvc
+	rankPostMeta.viewer = postsSvc
 	engagementMod, err := engagement.New(engagement.Deps{
 		Repo: engagementRepo, Posts: postsSvc.(posts.Engagement), Reader: postsSvc, Directory: engagementDir,
 		Events:   engagementNotifier{slot: notifSlot},
@@ -802,7 +802,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Location:    locationMod.svc,
 		Directory:   identitySvc.(identity.Directory),
 		ActivePlans: rankingsActivePlanAdapter{svc: beaconsSvc},
-		PostMeta:    rankingsPostMetaAdapter{reader: postsSvc},
+		PostMeta:    rankingsPostMetaAdapter{viewer: postsSvc},
 		Flags:       featureFlags,
 		CacheTTL:    cfg.CacheTTL,
 	})

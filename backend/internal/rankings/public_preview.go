@@ -143,7 +143,10 @@ func (s *Service) GetPublicLeaderboard(ctx context.Context, scope Scope, geoCode
 	for _, e := range snap.Entries {
 		uids = append(uids, e.UID)
 	}
-	profiles := s.batchProfiles(ctx, uids)
+	profiles, err := s.batchProfiles(ctx, uids)
+	if err != nil {
+		return nil, err
+	}
 
 	entries := make([]PublicLeaderboardEntry, 0, len(snap.Entries))
 	for _, e := range snap.Entries {
@@ -219,7 +222,10 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 		return nil, ErrPreviewNotFound
 	}
 
-	profiles := s.batchProfiles(ctx, []string{uid})
+	profiles, err := s.batchProfiles(ctx, []string{uid})
+	if err != nil {
+		return nil, err
+	}
 	p := profiles[uid]
 	if p == nil || p.Status != identity.AccountStatusActive || p.IsPrivate {
 		return nil, ErrPreviewNotFound

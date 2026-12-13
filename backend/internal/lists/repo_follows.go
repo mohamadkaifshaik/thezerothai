@@ -304,26 +304,34 @@ func (r *FirestoreRepo) PurgeFollowerPage(ctx context.Context, uid string) (Memb
 		lRefs = append(lRefs, r.ref(f.ListID))
 		mRefs = append(mRefs, d.Ref)
 	}
+	updated := 0
 	_, err = r.run(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		updated = 0
+		mSnaps, err := tx.GetAll(mRefs)
+		if err != nil {
+			return fmt.Errorf("lists: purge follows: read markers: %w", err)
+		}
 		lSnaps, err := tx.GetAll(lRefs)
 		if err != nil {
 			return fmt.Errorf("lists: purge follows: read lists: %w", err)
 		}
 		b := store.NewFirestoreTxBatch(tx)
-		for i, s := range lSnaps {
-			if s.Exists() {
+		for i, ms := range mSnaps {
+			if !ms.Exists() {
+				continue
+			}
+			b.Delete(mRefs[i])
+			updated++
+			if lSnaps[i].Exists() {
 				b.Update(lRefs[i], []firestore.Update{{Path: "followerCount", Value: firestore.Increment(-1)}})
 			}
-		}
-		for _, m := range mRefs {
-			b.Delete(m)
 		}
 		return b.Err()
 	})
 	if err != nil {
 		return MemberPage{}, logger.RedactErr(fmt.Errorf("lists: purge follows %s: %w", logger.HashUID(uid), err), uid)
 	}
-	return MemberPage{Scanned: len(docs), Updated: len(docs)}, nil
+	return MemberPage{Scanned: len(docs), Updated: updated}, nil
 }
 
 // deleteFollowMarkers removes every marker of listID (the list is gone, or is being deleted by its owner). Each batch is

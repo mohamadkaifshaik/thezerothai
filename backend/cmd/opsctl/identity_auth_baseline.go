@@ -166,6 +166,13 @@ func authBaselineCountsStr(c identity.AuthBaselineBackfillCounts, dryRun bool) s
 		c.AuthNotFound, c.SkippedRace, c.Gone)
 }
 
+const (
+	// authBaselineDefaultMaxWrites caps writes per non-dry-run backfill when --limit is not set.
+	authBaselineDefaultMaxWrites = 5000
+	// authBaselinePagePace pauses between write pages so large backfills stay well under Firestore/Auth quotas.
+	authBaselinePagePace = 100 * time.Millisecond
+)
+
 func runAuthBaselineBackfill(ctx context.Context, b *backends, project string, dryRun bool, checkpoint, after string, limit int, out io.Writer, now func() time.Time) error {
 	if b.authBaselineStore == nil || b.authBaselineClient == nil {
 		return errors.New("identity auth-baseline backfill: store or auth client not configured")
@@ -233,12 +240,35 @@ func runAuthBaselineBackfill(ctx context.Context, b *backends, project string, d
 			}
 			break
 		}
+		if !dryRun && limit == 0 && (total.BackfilledAbsent+total.UpgradedV1) >= authBaselineDefaultMaxWrites {
+			reachedLimit = true
+			finished = true
+			if err := save("limit"); err != nil {
+				return errors.New("checkpoint not saved")
+			}
+			break
+		}
 		if !res.More {
 			finished = true
 			break
 		}
 		if err := save("running"); err != nil {
 			return errors.New("checkpoint not saved")
+		}
+		if !dryRun && (res.Counts.BackfilledAbsent+res.Counts.UpgradedV1) > 0 {
+			if b.sleep != nil {
+				if err := b.sleep(ctx, authBaselinePagePace); err != nil {
+					_ = save("interrupted")
+					return fmt.Errorf("interrupted at page=%d: %w", page, baselinePageErr("backfill", err))
+				}
+			} else {
+				select {
+				case <-ctx.Done():
+					_ = save("interrupted")
+					return fmt.Errorf("interrupted at page=%d: %w", page, baselinePageErr("backfill", ctx.Err()))
+				case <-time.After(authBaselinePagePace):
+				}
+			}
 		}
 	}
 

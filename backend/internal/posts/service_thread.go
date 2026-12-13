@@ -24,6 +24,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/snowflake"
 )
 
@@ -257,24 +258,31 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if !frozenTop {
-				docs, replyErr = s.repo.TopLevelReplies(ctx, root, byLikes, topAfter, limit)
-				return
-			}
-			read := len(topSeen) + limit
-			all, err := s.repo.TopLevelReplies(ctx, root, true, nil, read)
-			if err != nil {
-				replyErr = err
-				return
-			}
-			frozenFull = len(all) >= read
-			docs = takeUnseen(all, topSeen, limit)
+			replyErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/top_replies", func() error {
+				if !frozenTop {
+					var err error
+					docs, err = s.repo.TopLevelReplies(ctx, root, byLikes, topAfter, limit)
+					return err
+				}
+				read := len(topSeen) + limit
+				all, err := s.repo.TopLevelReplies(ctx, root, true, nil, read)
+				if err != nil {
+					return err
+				}
+				frozenFull = len(all) >= read
+				docs = takeUnseen(all, topSeen, limit)
+				return nil
+			})()
 		}()
 		if wantAuthorThread {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				authorDocs, authorErr = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
+				authorErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/author_thread", func() error {
+					var err error
+					authorDocs, err = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
+					return err
+				})()
 			}()
 		}
 		wg.Wait()
@@ -290,13 +298,21 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			docs, replyErr = s.repo.Conversation(ctx, root, after, limit)
+			replyErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/conversation", func() error {
+				var err error
+				docs, err = s.repo.Conversation(ctx, root, after, limit)
+				return err
+			})()
 		}()
 		if wantAuthorThread {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				authorDocs, authorErr = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
+				authorErr = mw.RecoverGo(ctx, slog.Default(), "posts/get_thread/author_thread", func() error {
+					var err error
+					authorDocs, err = s.repo.AuthorThread(ctx, root, AuthorThreadMaxParts)
+					return err
+				})()
 			}()
 		}
 		wg.Wait()

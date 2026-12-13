@@ -3,17 +3,20 @@ package apiserver
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/singleflight"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
 
 // Only server-resolved attachment fields may mint a capability. Text, links in
@@ -35,6 +38,8 @@ type mediaDelivery struct {
 	prefix string
 	sign   func(context.Context, string, time.Duration) (string, error)
 	cache  *cache.LRU[string, string]
+	sf     singleflight.Group
+	log    *slog.Logger
 }
 
 const (
@@ -55,8 +60,11 @@ const (
 	fieldMediaSignFailed = "media_sign_failed"
 )
 
-func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error)) *mediaDelivery {
-	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](mediaSignCacheSize, mediaSignedCacheTTL)}
+func newMediaDelivery(base string, sign func(context.Context, string, time.Duration) (string, error), log *slog.Logger) *mediaDelivery {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &mediaDelivery{prefix: strings.TrimRight(base, "/") + "/", sign: sign, cache: cache.New[string, string](mediaSignCacheSize, mediaSignedCacheTTL), log: log}
 }
 
 func walkMedia(m protoreflect.Message, visit func(protoreflect.Message, protoreflect.FieldDescriptor, string)) {
@@ -119,26 +127,44 @@ func (d *mediaDelivery) interceptor() connect.UnaryInterceptorFunc {
 			}
 			sem := make(chan struct{}, mediaSignConcurrency)
 			for _, raw := range refs {
+				raw := raw
 				wg.Add(1)
 				sem <- struct{}{}
 				go func() {
 					defer func() { <-sem; wg.Done() }()
-					name := strings.TrimPrefix(raw, d.prefix)
-					signed, ok := d.cache.Get(name)
-					if !ok {
-						var err error
-						signed, err = d.sign(ctx, name, mediaSignedURLTTL)
-						if err != nil {
-							mu.Lock()
-							failed++
-							mu.Unlock()
-							return // urls[raw] stays "": the field is blanked below
+					signErr := mw.RecoverGo(ctx, d.log, "media_delivery/sign", func() error {
+						name := strings.TrimPrefix(raw, d.prefix)
+						signed, ok := d.cache.Get(name)
+						if !ok {
+							v, err, _ := d.sf.Do(name, func() (any, error) {
+								if cached, hit := d.cache.Get(name); hit {
+									return cached, nil
+								}
+								signCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+								defer cancel()
+								s, serr := d.sign(signCtx, name, mediaSignedURLTTL)
+								if serr != nil {
+									return "", serr
+								}
+								d.cache.Set(name, s)
+								return s, nil
+							})
+							if err != nil {
+								d.log.WarnContext(ctx, "media_delivery_sign_failed", "error", logger.ScrubErr(err).Error())
+								return err
+							}
+							signed = v.(string)
 						}
-						d.cache.Set(name, signed)
+						mu.Lock()
+						urls[raw] = signed
+						mu.Unlock()
+						return nil
+					})()
+					if signErr != nil {
+						mu.Lock()
+						failed++
+						mu.Unlock()
 					}
-					mu.Lock()
-					urls[raw] = signed
-					mu.Unlock()
 				}()
 			}
 			wg.Wait()
