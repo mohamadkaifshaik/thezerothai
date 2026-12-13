@@ -128,10 +128,12 @@ func runHomeLoad(t *testing.T, f, want, conc int, lat time.Duration) homeLoadRes
 		r3.srv.deps.Posts = m3
 		seedHeavyFeed(r3, "u0", f, 1)
 		lats := make([]time.Duration, conc)
+		for c := 1; c < conc; c++ {
+			r3.graph.snaps[fmt.Sprintf("u%d", c)] = r3.graph.snaps["u0"]
+		}
 		var wg sync.WaitGroup
 		for c := range conc {
 			caller := fmt.Sprintf("u%d", c)
-			r3.graph.snaps[caller] = r3.graph.snaps["u0"]
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -194,10 +196,13 @@ func TestHomeLoad_ConcurrentAtTheFollowingCap(t *testing.T) {
 	lats := make([]time.Duration, users)
 	errs := make([]error, users)
 	counts := make([]int, users)
+	// Every caller's graph is in place before any call reads the fake's map.
+	for c := 1; c < users; c++ {
+		r.graph.snaps[fmt.Sprintf("u%d", c)] = r.graph.snaps["u0"]
+	}
 	var wg sync.WaitGroup
 	for c := range users {
 		caller := fmt.Sprintf("u%d", c)
-		r.graph.snaps[caller] = r.graph.snaps["u0"]
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
