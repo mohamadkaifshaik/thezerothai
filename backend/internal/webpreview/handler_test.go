@@ -208,8 +208,8 @@ func TestServePost_VideoAndSensitiveSafety(t *testing.T) {
 	body := rec.Body.String()
 	for _, want := range []string{
 		`property="og:type" content="video.other"`,
-		`property="og:image" content="https://storage.googleapis.com/dzeroth-media/clip-poster.jpg"`,
-		`property="og:video" content="https://storage.googleapis.com/dzeroth-media/clip.mp4"`,
+		`property="og:image" content="https://dzeroth.com/og/media/` + testVideoID + `/0-thumb"`,
+		`property="og:video" content="https://dzeroth.com/og/media/` + testVideoID + `/0-video"`,
 		`<video controls playsinline`,
 	} {
 		if !strings.Contains(body, want) {

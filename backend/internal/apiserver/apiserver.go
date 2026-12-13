@@ -350,6 +350,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Directory: identitySvc.(identity.Directory),
 		Graph:     graphSvc,
 		CursorKey: cfg.CursorHMACKey,
+		// Daily post spam caps (quota.Posts) and the same-day repeat-text check; per-minute limits stay in ratelimit_config.go.
+		PostsPerDay: int64(cfg.Quota.PostsPerDay), NewAccountPostsPerDay: int64(cfg.Quota.NewAccountPostsPerDay),
+		NewAccountWindow: cfg.Quota.NewAccountWindow,
 		// Poll creation limits (config.Composer). The zero value would reject every poll.
 		Poll: posts.PollLimits{
 			MaxChoices: cfg.Composer.PollMaxChoices, ChoiceMaxCodepoints: cfg.Composer.PollChoiceMaxCodepoints,
@@ -847,6 +850,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	registerWebPreview(routes, cfg, log, webPreviewDeps{
 		beaconsSvc: beaconsSvc, postsSvc: postsSvc, identitySvc: identitySvc, protectedAuthors: protectedAuthors,
 		featureFlags: featureFlags, rankingsSvc: rankingsSvc, communities: communitiesSvc.(communities.Reader),
+		mediaSign: previewMediaSigner(cfg, mediaMod),
 	})
 
 	registerWaitlist(routes, cfg, log, fsClient)
