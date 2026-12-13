@@ -265,3 +265,35 @@ func mkPublic(id int64, ts int64) *posts.Post {
 	p.Visibility = posts.VisibilityPublic
 	return p
 }
+
+// TestMerge_KeepNotCalledPastLimit: keep runs on the posts of the page, the posts it drops, and one kept post past
+// the page (for HasMore), never on the rest of the prefix.
+func TestMerge_KeepNotCalledPastLimit(t *testing.T) {
+	t.Parallel()
+	var ps []*posts.Post
+	for i := 20; i >= 1; i-- {
+		ps = append(ps, mk(int64(i), int64(i*10)))
+	}
+	calls := 0
+	keep := func(p *posts.Post) bool {
+		calls++
+		return p.ID != pid(19) // one dropped post inside the page
+	}
+	got := Merge([]Source{{Posts: ps}}, 5, keep)
+	if want := []string{pid(20), pid(18), pid(17), pid(16), pid(15)}; fmt.Sprint(idsOf(got.Items)) != fmt.Sprint(want) {
+		t.Fatalf("items = %v, want %v", idsOf(got.Items), want)
+	}
+	if !got.HasMore || got.Last.ID != pid(15) || got.Filtered != 1 {
+		t.Fatalf("HasMore = %v, Last = %s, Filtered = %d, want true, %s, 1", got.HasMore, got.Last.ID, got.Filtered, pid(15))
+	}
+	if want := 5 + 1 + 1; calls != want { // the page, the dropped post, one post past the page
+		t.Fatalf("keep called %d times, want %d", calls, want)
+	}
+
+	// Only dropped posts past the page: they are all examined and HasMore stays false.
+	calls = 0
+	got = Merge([]Source{{Posts: ps[:7]}}, 5, func(p *posts.Post) bool { calls++; return p.ID != pid(14) && p.ID != pid(19) })
+	if got.HasMore || calls != 7 || got.Filtered != 2 {
+		t.Fatalf("HasMore = %v, calls = %d, Filtered = %d, want false, 7, 2", got.HasMore, calls, got.Filtered)
+	}
+}

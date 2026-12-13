@@ -240,6 +240,41 @@ void main() {
     );
   });
 
+  group('ids kept across refreshes', () {
+    test('a post removed elsewhere stays hidden if a refresh brings it back',
+        () async {
+      stubCached(snapshotOf([2, 1]));
+      stubRefresh(snapshotOf([2, 1]));
+      await cubit.load();
+
+      removed.add(postId(2));
+      await pumpEventQueue();
+      stubRefresh(snapshotOf([1], since: 's2'));
+      await cubit.refresh();
+      // A slow read sends it again: still gone.
+      stubRefresh(snapshotOf([2, 1], since: 's3'));
+      await cubit.refresh();
+
+      expect(ids(cubit.state), idsOf([1]));
+    });
+
+    test('past the bound, only removals still in the feed are kept',
+        () async {
+      stubCached(snapshotOf([2, 1]));
+      stubRefresh(snapshotOf([2, 1]));
+      await cubit.load();
+
+      removed.add(postId(2));
+      for (var i = 0; i < TimelineCubit.kMaxTrackedIds; i++) {
+        removed.add(postId(1000 + i));
+      }
+      await pumpEventQueue();
+      await cubit.refresh();
+      // 2 was still in the feed, so it is still hidden after the cut.
+      expect(ids(cubit.state), idsOf([1]));
+    });
+  });
+
   group('refreshIfStale', () {
     setUp(() async {
       stubCached(snapshotOf([2, 1]));

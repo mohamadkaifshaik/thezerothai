@@ -28,7 +28,7 @@ type Page struct {
 	// (some source may have more), or the limit cut dropped kept items. On a refresh it means the result does not
 	// reach the old `since`, so the caller issues a gap token.
 	HasMore bool
-	// Filtered counts examined posts dropped by keep.
+	// Filtered counts examined posts dropped by keep. Examination stops at the first kept post past limit.
 	Filtered int
 }
 
@@ -109,8 +109,10 @@ func Merge(sources []Source, limit int, keep func(*posts.Post) bool) Page {
 			continue
 		}
 		if len(out.Items) == limit {
+			// One kept post past the page is all HasMore needs: keep (audience, embed and author-status checks)
+			// is not run on the rest of the prefix, which the next page examines again.
 			out.HasMore = true
-			continue
+			break
 		}
 		out.Items = append(out.Items, p)
 	}

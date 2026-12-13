@@ -27,6 +27,9 @@ import (
 // rpcDeadline is the per-RPC deadline (decision 9).
 const rpcDeadline = 10 * time.Second
 
+// defaultMaxChunkReads is Deps.MaxChunkReads when the caller leaves it at zero.
+const defaultMaxChunkReads = 80
+
 // Deps is what the timeline server needs: the flag, the read seams it is allowed to use, and the token
 // configuration (cursor key, TIMELINE_TOKEN_TTL, TIMELINE_SETTLE_WINDOW).
 type Deps struct {
@@ -89,10 +92,11 @@ func NewServer(d Deps, opts ...Option) *Server {
 	if now == nil {
 		now = time.Now
 	}
-	s := &Server{deps: d, now: now, settle: d.SettleWindow, codec: codec{key: d.CursorKey, ttl: d.TokenTTL, now: now}, aud: posts.NewSnapshotAudience(nil)}
+	// Defaults go into d before it is stored, so s.deps reads the value in use.
 	if d.MaxChunkReads <= 0 {
-		d.MaxChunkReads = 80
+		d.MaxChunkReads = defaultMaxChunkReads
 	}
+	s := &Server{deps: d, now: now, settle: d.SettleWindow, codec: codec{key: d.CursorKey, ttl: d.TokenTTL, now: now}, aud: posts.NewSnapshotAudience(nil)}
 	s.chunkReads = semaphore.NewWeighted(int64(d.MaxChunkReads))
 	for _, o := range opts {
 		o(s)
