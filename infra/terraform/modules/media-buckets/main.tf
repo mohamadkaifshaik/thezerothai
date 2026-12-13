@@ -16,6 +16,14 @@ resource "google_storage_bucket" "upload" {
 
   public_access_prevention = "enforced"
 
+  # Soft delete off (the GCS default keeps a deleted object 7 more days). FinalizeUpload deletes a rejected upload, the
+  # account eraser and post_delete delete what a user removed, and the lifecycle rule below sweeps the rest: each must
+  # be gone when it says so, not recoverable and billed for another week. Same choice as exports and chat_media below;
+  # backend/internal/media/buckets_soft_delete_test.go pins it for every bucket in this module.
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+
   lifecycle_rule {
     condition {
       age = 2 # days — sweep abandoned/failed uploads before moderation copies them
@@ -49,6 +57,13 @@ resource "google_storage_bucket" "media" {
   # Signed reads only — writes always go through the app (moderation copies
   # the object here after SafeSearch / after the report-driven review path).
   public_access_prevention = "enforced"
+
+  # Soft delete off: a post the user deleted, an erased account's media and a retired avatar must be gone when the
+  # app deletes them (post_delete, purge, the customTime rule below), not recoverable for 7 more days. Pinned by
+  # backend/internal/media/buckets_soft_delete_test.go.
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
 
   cors {
     origin          = var.cors_origins
