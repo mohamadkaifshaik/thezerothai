@@ -922,6 +922,17 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   }
 
   @override
+  Future<MessageControlResult> react(
+    String conversationId,
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  }) {
+    _checkVault();
+    return _react(conversationId, messageId, emoji, remove: remove);
+  }
+
+  @override
   void noteRead(String conversationId, DateTime upTo) {
     if (!isConversationId(conversationId)) return;
     _receipts.noteRead(

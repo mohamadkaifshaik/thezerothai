@@ -1538,6 +1538,7 @@ class _RigVault implements SecureVault {
     String? beforeSortKey,
     bool includeControl = false,
     bool includeDeletedForMe = false,
+    int? onlyControlKind,
   }) async {
     await _beforeMessages();
     return _inner.messages(
@@ -1546,6 +1547,7 @@ class _RigVault implements SecureVault {
       beforeSortKey: beforeSortKey,
       includeControl: includeControl,
       includeDeletedForMe: includeDeletedForMe,
+      onlyControlKind: onlyControlKind,
     );
   }
 

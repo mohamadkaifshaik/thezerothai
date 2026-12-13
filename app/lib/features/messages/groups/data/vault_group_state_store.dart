@@ -154,8 +154,24 @@ class VaultGroupStateStore implements GroupStateStore {
       check: m.check,
       senderDeviceId: m.senderDeviceId,
       editedAtMicros: m.editedAtMicros,
+      controlKind: m.isReaction
+          ? StoredMessageControlKind.reaction
+          : StoredMessageControlKind.none,
     ),
   );
+
+  @override
+  Future<List<GroupStoredMessage>> reactions(
+    String groupId, {
+    int limit = 500,
+  }) async => [
+    for (final m in await _vault.messages(
+      groupVaultId(groupId),
+      limit: limit,
+      onlyControlKind: StoredMessageControlKind.reaction,
+    ))
+      _fromStored(groupId, m),
+  ];
 
   @override
   Future<List<GroupStoredMessage>> messages(
@@ -217,5 +233,6 @@ class VaultGroupStateStore implements GroupStateStore {
         check: m.check,
         senderDeviceId: m.senderDeviceId,
         editedAtMicros: m.editedAtMicros,
+        isReaction: m.controlKind == StoredMessageControlKind.reaction,
       );
 }

@@ -311,6 +311,27 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<bool> edit(String messageId, String text) =>
       _run((g) => _chats.edit(g, messageId, text));
 
+  /// Sets or takes back the caller's reaction (no busy state: a reaction
+  /// never blocks the composer). False when it failed (a notice says why).
+  Future<bool> react(
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  }) async {
+    final group = state.thread?.group;
+    if (group == null) return false;
+    try {
+      await _chats.react(group, messageId, emoji, remove: remove);
+      if (isClosed) return true;
+      await refresh();
+      return true;
+    } on Object catch (e) {
+      if (isClosed) return false;
+      emit(state.copyWith(notice: groupErrorMessage(e)));
+      return false;
+    }
+  }
+
   Future<bool> unsend(String messageId) =>
       _run((g) => _chats.unsend(g, messageId));
 

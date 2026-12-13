@@ -593,6 +593,66 @@ class GroupCrypto {
     return sent;
   });
 
+  /// Reacts to [messageId] with [emoji] (or takes this user's reaction back
+  /// with [remove]): an encrypted control message; stored here as sent, as
+  /// the members store it on receipt.
+  Future<pb.GroupMessage> sendReaction(
+    String groupId,
+    String messageId,
+    String emoji, {
+    bool remove = false,
+  }) => _locks.run(groupId, () async {
+    final reportKey = await _engine().randomBytes(kReportKeyBytes);
+    final content = encodeMessageContent(
+      text: '',
+      reportKey: reportKey,
+      reaction: pb.MessageReaction(
+        targetMessageId: messageId,
+        emoji: remove ? '' : emoji,
+        remove: remove,
+      ),
+    );
+    final sent = await _sendLocked(groupId, content, control: true);
+    final device = await _device();
+    await _storeReaction(
+      groupId,
+      sent.id,
+      content,
+      mine: true,
+      senderDeviceId: device.id,
+      createdAtMicros: _micros(sent.createdAt.toDateTime()),
+      epoch: sent.mlsEpoch.toInt(),
+    );
+    return sent;
+  });
+
+  Future<void> _storeReaction(
+    String groupId,
+    String messageId,
+    Uint8List content, {
+    required bool mine,
+    required Uint8List senderDeviceId,
+    required int createdAtMicros,
+    required int epoch,
+  }) => _store.write(
+    () => _store.putMessage(
+      GroupStoredMessage(
+        groupId: groupId,
+        messageId: messageId,
+        createdAtMicros: createdAtMicros,
+        mine: mine,
+        epoch: epoch,
+        content: content,
+        senderDeviceId: senderDeviceId,
+        isReaction: true,
+      ),
+    ),
+  );
+
+  /// This device's reaction rows of [groupId], newest first.
+  Future<List<GroupStoredMessage>> reactions(String groupId) =>
+      _store.reactions(groupId);
+
   Future<pb.GroupMessage> _sendLocked(
     String groupId,
     Uint8List content, {
@@ -924,6 +984,20 @@ class GroupCrypto {
     if (!_devicesOf(group, m.senderId).contains(sender)) check = 'unverified';
     if (m.controlMessage) {
       final d = decodeMessageContentLenient(content);
+      // A reaction, from an authenticated member device: kept as a row the
+      // feed folds into counts (audit PR 3.2).
+      if (d.reaction != null && check == 'ok') {
+        await _storeReaction(
+          groupId,
+          m.id,
+          content,
+          mine: m.fromSelf,
+          senderDeviceId: event.senderDeviceId,
+          createdAtMicros: createdAt,
+          epoch: epoch,
+        );
+        return true;
+      }
       final edit = d.edit;
       if (edit != null && check == 'ok') {
         await _applyEdit(

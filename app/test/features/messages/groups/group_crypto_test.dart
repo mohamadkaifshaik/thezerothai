@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart'
+    show groupReactionsOf;
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as cpb;
@@ -176,6 +178,30 @@ void main() {
       (await world.store('b1').message(g.id, sent.id))!.editedAtMicros,
       isNotNull,
     );
+  });
+
+  // Audit PR 3.2: reactions are encrypted controls every member stores.
+  test('a reaction reaches every device; a remove takes it back', () async {
+    final a1 = world.crypto('a1');
+    final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+    final sent = await a1.sendText(g.id, 'dinner?');
+    final b1 = world.crypto('b1');
+    await b1.sync(g.id);
+    await b1.sendReaction(g.id, sent.id, '👍');
+    await a1.sendReaction(g.id, sent.id, '👍');
+    await a1.sync(g.id);
+    await b1.sync(g.id);
+    for (final d in ['a1', 'b1']) {
+      final r = groupReactionsOf(await world.crypto(d).reactions(g.id), g);
+      expect(r[sent.id]!.single.count, 2, reason: d);
+      expect(r[sent.id]!.single.mine, isTrue, reason: d);
+    }
+    // The feed itself is unchanged.
+    expect(await world.texts('a1', g.id), ['dinner?']);
+    await b1.sendReaction(g.id, sent.id, '', remove: true);
+    await a1.sync(g.id);
+    final r = groupReactionsOf(await a1.reactions(g.id), g);
+    expect(r[sent.id]!.single.count, 1);
   });
 
   // Audit P0-4 (PR 1.5): a device that lost its group state (a reinstall)
@@ -555,8 +581,22 @@ class _Store implements GroupStateStore {
     String groupId, {
     int limit = 50,
   }) async {
-    final all = [...?_messages[groupId]?.values]
-      ..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
+    final all = [
+      for (final m in [...?_messages[groupId]?.values])
+        if (!m.isReaction) m,
+    ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
+    return all.take(limit).toList();
+  }
+
+  @override
+  Future<List<GroupStoredMessage>> reactions(
+    String groupId, {
+    int limit = 500,
+  }) async {
+    final all = [
+      for (final m in [...?_messages[groupId]?.values])
+        if (m.isReaction) m,
+    ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
     return all.take(limit).toList();
   }
 

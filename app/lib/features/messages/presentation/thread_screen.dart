@@ -7,7 +7,8 @@ import 'dart:async';
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, HapticFeedback;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -79,6 +80,7 @@ import 'messaging_error_messages.dart';
 import 'report_conversation.dart';
 import 'thread_items.dart';
 import 'widgets/message_bubble.dart';
+import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
 import 'widgets/messaging_access_builder.dart';
 import 'widgets/outgoing_bubble.dart';
