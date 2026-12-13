@@ -12,7 +12,7 @@ resource "google_firestore_database" "default" {
 
   concurrency_mode                  = "OPTIMISTIC"
   app_engine_integration_mode       = "DISABLED"
-  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_DISABLED" # PITR is billed; stay at $0
+  point_in_time_recovery_enablement = var.point_in_time_recovery_enablement
   delete_protection_state           = "DELETE_PROTECTION_ENABLED"
 
   deletion_policy = "ABANDON" # `terraform destroy` must not silently delete production data

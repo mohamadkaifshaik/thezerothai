@@ -41,7 +41,7 @@ resource "google_pubsub_subscription" "push" {
   topic   = google_pubsub_topic.topics[each.key].id
   labels  = var.labels
 
-  ack_deadline_seconds = 30
+  ack_deadline_seconds = 60
 
   push_config {
     push_endpoint = "${var.push_base_url}${each.value.push_path}"

@@ -187,6 +187,17 @@ variable "ttl_fields" {
   }
 }
 
+variable "point_in_time_recovery_enablement" {
+  description = "Firestore Point-in-Time Recovery (PITR) setting: POINT_IN_TIME_RECOVERY_DISABLED (dev) or POINT_IN_TIME_RECOVERY_ENABLED (prod)."
+  type        = string
+  default     = "POINT_IN_TIME_RECOVERY_DISABLED"
+
+  validation {
+    condition     = contains(["POINT_IN_TIME_RECOVERY_DISABLED", "POINT_IN_TIME_RECOVERY_ENABLED"], var.point_in_time_recovery_enablement)
+    error_message = "point_in_time_recovery_enablement must be POINT_IN_TIME_RECOVERY_DISABLED or POINT_IN_TIME_RECOVERY_ENABLED."
+  }
+}
+
 variable "weekly_backup_enabled" {
   description = "Weekly scheduled backup of (default). Billed on backup storage only (cents at < 1 GiB). Founder-approved for prod in ADR-0007."
   type        = bool
