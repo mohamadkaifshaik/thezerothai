@@ -2,8 +2,10 @@ package communities
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -68,6 +70,8 @@ func roleAfter(c Community, uid string, st MemberState) Role {
 		return RoleMember
 	case MemberBanned:
 		return RoleBanned
+	case MemberRequested:
+		return RoleRequested
 	}
 	return RoleNone
 }
@@ -104,17 +108,19 @@ func (s *service) JoinCommunity(ctx context.Context, uid string, in MembershipIn
 	if c.Status == StatusArchived {
 		return View{}, mapErr(ctx, "join", uid, c.ID, ErrArchived)
 	}
-	if c.Private() { // join requests (6c-2) replace this refusal; until then only the owner is a member
-		logger.SetRequestField(ctx, fieldOutcome, "rejected:private")
-		return View{}, Forbidden(ReasonPrivate)
-	}
 	if err := s.requireProfile(ctx, uid); err != nil {
 		return View{}, mapErr(ctx, "join", uid, c.ID, err)
 	}
 	res, err := s.d.Repo.Join(ctx, JoinParams{
 		UID: uid, ID: c.ID, IdemKey: idempotency.Key(uid, rpcJoinCommunity, in.Key), RequestHash: joinHash(c.ID),
-		MaxJoined: s.d.Limits.MaxJoined,
+		MaxJoined: s.d.Limits.MaxJoined, Private: c.Private(),
 	})
+	if dr := (*DeclinedRecentlyError)(nil); errors.As(err, &dr) {
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", LimitJoinDeclined)
+		wait := max(dr.Until.Sub(s.now()), time.Second)
+		return View{}, LimitReached(LimitJoinDeclined).WithRetryAfter(wait.Round(time.Second))
+	}
 	if err != nil {
 		return View{}, mapErr(ctx, "join", uid, c.ID, err)
 	}
@@ -130,10 +136,29 @@ func (s *service) JoinCommunity(ctx context.Context, uid string, in MembershipIn
 		}
 		return View{Community: c, Role: role}, nil
 	case Written:
-		c.MemberCount++
+		if res.State == MemberRequested {
+			s.tellJoinRequested(ctx, c, uid)
+		} else {
+			c.MemberCount++
+		}
 	}
 	s.cache.putMember(c.ID, uid, res.State)
 	return View{Community: c, Role: roleAfter(c, uid, res.State)}, nil
+}
+
+// tellJoinRequested tells the optional JoinRequestEvents seam about a new request, best effort. The people to tell are the owner and
+// the moderators of the cached community (up to 60 s stale).
+func (s *service) tellJoinRequested(ctx context.Context, c Community, uid string) {
+	ev, ok := s.d.Events.(JoinRequestEvents)
+	if !ok {
+		return
+	}
+	mods := make([]string, 0, len(c.ModeratorIDs)+1)
+	if c.OwnerID != "" {
+		mods = append(mods, c.OwnerID)
+	}
+	mods = append(mods, c.ModeratorIDs...)
+	ev.JoinRequested(ctx, JoinRequestEvent{CommunityID: c.ID, Requester: uid, Moderators: mods, At: s.now()})
 }
 
 // LeaveCommunity implements Service. Allowed in an ARCHIVED community; a SUSPENDED one is NOT_FOUND. A caller the
@@ -169,10 +194,12 @@ func (s *service) LeaveCommunity(ctx context.Context, uid string, in MembershipI
 	}
 	s.cache.putMember(c.ID, uid, res.State)
 	if res.Outcome == Written {
-		if res.Community != nil {
+		switch {
+		case res.Withdrew: // a withdrawn request: member_count unchanged
+		case res.Community != nil:
 			c = *res.Community
 			s.cache.put(c)
-		} else {
+		default:
 			c.MemberCount = max(c.MemberCount-1, 0)
 		}
 	}

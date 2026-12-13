@@ -274,6 +274,10 @@ func typeToProto(t Type) notificationsv1.NotificationType {
 		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_REMOVED
 	case TypeCommunityOwner:
 		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_OWNER
+	case TypeCommunityJoinRequest:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST
+	case TypeCommunityJoinApproved:
+		return notificationsv1.NotificationType_NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED
 	}
 	return notificationsv1.NotificationType_NOTIFICATION_TYPE_UNSPECIFIED
 }

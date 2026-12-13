@@ -165,7 +165,7 @@ func (s *service) SearchCommunityMembers(ctx context.Context, uid string, in Sea
 	if err != nil {
 		return nil, mapErr(ctx, "member_search", uid, cid, fmt.Errorf("load graph: %w", err))
 	}
-	items := memberItems(ctx, c, rows, profiles, snap, isMod, banned)
+	items := memberItems(ctx, c, rows, profiles, snap, isMod, in.Filter)
 	logger.SetRequestField(ctx, "results", len(items))
 	return items, nil
 }

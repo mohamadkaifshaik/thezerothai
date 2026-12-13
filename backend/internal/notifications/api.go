@@ -102,6 +102,12 @@ const (
 	TypeCommunityModeratorRemoved Type = "community_moderator_removed"
 	TypeCommunityRemoved          Type = "community_removed"
 	TypeCommunityOwner            Type = "community_owner"
+	// TypeCommunityJoinRequest goes to the owner and each moderator of a PRIVATE community when someone asks to join it: one
+	// row per community per hour (the hour is in the row id), so a burst of requests is one row and one push; the actor is
+	// the first requester of the hour. TypeCommunityJoinApproved goes to the requester an owner or moderator approved, one row
+	// per approval. Both name a community and follow the rules of the types above.
+	TypeCommunityJoinRequest  Type = "community_join_request"
+	TypeCommunityJoinApproved Type = "community_join_approved"
 )
 
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName). notifications cannot import messaging,
@@ -116,7 +122,7 @@ var allTypes = []Type{
 	TypeMessage, TypeMessageSync, TypeMessageRead, TypeGroupMessage, TypeGroupSync,
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
-	TypeCommunityRemoved, TypeCommunityOwner,
+	TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved,
 }
 
 // Valid reports whether t is a known type.
@@ -131,7 +137,7 @@ func (t Type) directSocial() bool {
 	case TypeReply, TypeMention, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
 		TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 		TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
-		TypeCommunityRemoved, TypeCommunityOwner:
+		TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved:
 		return true
 	}
 	return false
@@ -203,7 +209,8 @@ func (t Type) needsBeacon() bool {
 // needsCommunity reports whether events of type t must name a community (and never a post).
 func (t Type) needsCommunity() bool {
 	return t == TypeCommunityBanned || t == TypeCommunityUnbanned || t == TypeCommunityModeratorAdded ||
-		t == TypeCommunityModeratorRemoved || t == TypeCommunityRemoved || t == TypeCommunityOwner
+		t == TypeCommunityModeratorRemoved || t == TypeCommunityRemoved || t == TypeCommunityOwner ||
+		t == TypeCommunityJoinRequest || t == TypeCommunityJoinApproved
 }
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.

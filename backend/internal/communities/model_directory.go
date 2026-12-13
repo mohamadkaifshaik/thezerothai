@@ -112,6 +112,8 @@ const (
 	// FilterModerators lists the owner and the moderators (the community document's roles, F24); the owner and moderators
 	// only.
 	FilterModerators
+	// FilterRequested lists the pending join requests of a PRIVATE community, oldest first; the owner and moderators only.
+	FilterRequested
 )
 
 // String is the filter's name in a cursor binding and a log line.
@@ -121,6 +123,8 @@ func (f MemberFilter) String() string {
 		return "banned"
 	case FilterModerators:
 		return "moderators"
+	case FilterRequested:
+		return "requested"
 	}
 	return "joined"
 }
@@ -166,6 +170,8 @@ type MemberRow struct {
 type MembersQuery struct {
 	CommunityID string
 	Banned      bool
-	Limit       int
-	After       *cursor.Cursor
+	// Requested lists REQUESTED docs by requestedAt ASC, __name__ ASC instead (oldest request first).
+	Requested bool
+	Limit     int
+	After     *cursor.Cursor
 }

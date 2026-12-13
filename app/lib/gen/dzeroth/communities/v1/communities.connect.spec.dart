@@ -107,6 +107,8 @@ abstract final class CommunityService {
   /// of memberCount. The transaction never reads the community doc (its status comes from the 60 s cache),
   /// so a join burst cannot abort other joins on a read lock; member_count in the response may lag by up to 60 s.
   /// At COMMUNITIES_MAX_JOINED (50) => LIMIT_REACHED "communities_joined".
+  /// A PRIVATE community: the join is a request (Join requests above). The transaction also reads the community (the
+  /// pending cap) and answers with viewer_role REQUESTED; an existing request => success, unchanged.
   static const joinCommunity = connect.Spec(
     '/$name/JoinCommunity',
     connect.StreamType.unary,

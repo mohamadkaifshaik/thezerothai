@@ -121,11 +121,14 @@ func (r *FirestoreRepo) ListMembers(ctx context.Context, q MembersQuery) ([]Memb
 	if r == nil || r.client == nil {
 		return nil, errors.New("communities: repo has no firestore client")
 	}
-	field := "joinedAt"
-	if q.Banned {
+	field, dir := "joinedAt", firestore.Desc
+	switch {
+	case q.Requested:
+		field, dir = "requestedAt", firestore.Asc
+	case q.Banned:
 		field = "bannedAt"
 	}
-	query := r.ref(q.CommunityID).Collection(membersSubcollection).OrderBy(field, firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).Limit(min(max(q.Limit, 1), 50))
+	query := r.ref(q.CommunityID).Collection(membersSubcollection).OrderBy(field, dir).OrderBy(firestore.DocumentID, dir).Limit(min(max(q.Limit, 1), 50))
 	if q.After != nil {
 		query = query.StartAfter(q.After.CreatedAt, q.After.DocID)
 	}
@@ -140,7 +143,10 @@ func (r *FirestoreRepo) ListMembers(ctx context.Context, q MembersQuery) ([]Memb
 			return nil, logger.RedactErr(fmt.Errorf("communities: decode member: %w", err), q.CommunityID)
 		}
 		at := d.JoinedAt
-		if q.Banned {
+		switch {
+		case q.Requested:
+			at = d.RequestedAt
+		case q.Banned:
 			at = d.BannedAt
 		}
 		if at == nil {

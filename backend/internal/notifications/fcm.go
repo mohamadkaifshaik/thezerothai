@@ -62,6 +62,10 @@ func pushText(t Type) (title, body string) {
 		return "Removed from a community", "A moderator removed you from a community. You can join again"
 	case TypeCommunityOwner:
 		return "You're the owner", "You are now the owner of a community"
+	case TypeCommunityJoinRequest:
+		return "New join request", "Someone asked to join a private community you moderate"
+	case TypeCommunityJoinApproved:
+		return "Request approved", "You're now a member of a private community"
 	}
 	return "Notification", "You have a new notification"
 }
