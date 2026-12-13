@@ -69,7 +69,10 @@ type modArgs struct {
 const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED] [--limit N (default 20, max 50)]
   opsctl reports show     --project P --id REPORT
   opsctl reports resolve  --project P --id REPORT --resolution NO_ACTION|DISMISSED [--note TEXT]
-                          (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report)
+                          (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report;
+                          resolving a case's last open report closes the case)
+  opsctl reports backfill-cases --project P   (one-off after the cases deploy: folds OPEN reports filed before it into
+                          their moderation cases; re-running is safe, a report with a case is skipped)
   opsctl takedown-post    --project P --post POSTID [--report REPORT] [--note TEXT]
   opsctl restore-post     --project P --post POSTID
   opsctl suspend-user     --project P --uid U [--report REPORT] [--dry-run]   (hides every post, waits ~75 s, settle pass)
@@ -93,7 +96,7 @@ const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED]
                           writes nothing, not even a checkpoint. Confirm the result with messages plaintext-count)
 `
 
-// reportsCommand dispatches `opsctl reports <list|show|resolve>`. sub is the first positional argument.
+// reportsCommand dispatches `opsctl reports <list|show|resolve|backfill-cases>`. sub is the first positional argument.
 func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out io.Writer, now func() time.Time) error {
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -139,8 +142,38 @@ func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out
 		}
 		fmt.Fprintf(out, "report %s: %s (%s); evidence expires %s\n", r.ID, r.Status, r.Resolution, r.ExpireAt.Format(time.RFC3339))
 		return nil
+	case "backfill-cases":
+		return backfillCases(ctx, b, out)
 	}
-	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve)", sub)
+	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve, backfill-cases)", sub)
+}
+
+// caseBackfiller is moderation.FirestoreRepo's BackfillCases.
+type caseBackfiller interface {
+	BackfillCases(ctx context.Context, after string, limit int) (next string, folded int, err error)
+}
+
+// backfillCases pages through the OPEN reports, folding each one that has no case into its case. Each page has its
+// own timeout; the run stops at the first error with the resume point printed (re-running from the start is also safe).
+func backfillCases(ctx context.Context, b *backends, out io.Writer) error {
+	if b.cases == nil {
+		return errors.New("reports backfill-cases: no case store configured")
+	}
+	after, total := "", 0
+	for {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		next, folded, err := b.cases.BackfillCases(cctx, after, 100)
+		cancel()
+		total += folded
+		if err != nil {
+			return fmt.Errorf("backfill-cases stopped after %d folded (resume after report %s): %w", total, checkpointOrDash(after), err)
+		}
+		if next == "" {
+			fmt.Fprintf(out, "backfill-cases: complete: folded=%d\n", total)
+			return nil
+		}
+		after = next
+	}
 }
 
 // encryptedVerdictLine is the one verdict line of an encrypted message's report, printed by `reports show` and by every

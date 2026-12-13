@@ -44,3 +44,133 @@ extension type ModerationServiceClient (connect.Transport _transport) {
     );
   }
 }
+/// ModerationAdminService is the platform moderators' queue (the moderation console). Every RPC first reads the caller's
+/// staff role server-side (staffRoles/{uid}, never anything in the request) and refuses a caller whose role lacks the
+/// permission with PERMISSION_DENIED + ERROR_REASON_FORBIDDEN, before any other lookup. Regular users and community
+/// moderators are never staff: community moderators keep acting through dzeroth.communities.v1 only. No flag gates this
+/// service: until an ADMIN grants a role (`opsctl staff`), no caller passes the role check.
+/// A case (moderationCases/{caseId}) groups every report about one target. Its state machine:
+///   PENDING -> IN_REVIEW (ClaimCase) -> ACTIONED | DISMISSED (ResolveCase); IN_REVIEW -> PENDING (ReleaseCase or lease expiry);
+///   DISMISSED -> PENDING when a new distinct reporter reports it again. APPEALED and APPEAL_RESOLVED are set by appeals.
+/// Concurrency: every write carries the case's expected_version; a stale version is ABORTED + ERROR_REASON_MODERATION_CONFLICT and
+/// writes nothing, so two moderators can never both act on one case. A claim is a 15-minute lease: another moderator's
+/// live claim is FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT. Every state change writes its moderationAudit entry in the
+/// same transaction. Reports never trigger an automated takedown: counts and weights only order the queue.
+/// Privacy: reporter ids are returned to ADMIN only; a moderator sees each reporter's account age bucket.
+extension type ModerationAdminServiceClient (connect.Transport _transport) {
+  /// The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+  /// A display hint only: every other RPC checks the role again.
+  Future<dzerothmoderationv1moderation.GetStaffRoleResponse> getStaffRole(
+    dzerothmoderationv1moderation.GetStaffRoleRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.getStaffRole,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+  /// target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+  /// VALIDATION "page_token".
+  Future<dzerothmoderationv1moderation.ListCasesResponse> listCases(
+    dzerothmoderationv1moderation.ListCasesRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.listCases,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+  /// (newest first, at most 50). Missing => NOT_FOUND.
+  Future<dzerothmoderationv1moderation.GetCaseResponse> getCase(
+    dzerothmoderationv1moderation.GetCaseRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.getCase,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+  /// => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+  Future<dzerothmoderationv1moderation.ClaimCaseResponse> claimCase(
+    dzerothmoderationv1moderation.ClaimCaseRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.claimCase,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+  Future<dzerothmoderationv1moderation.ReleaseCaseResponse> releaseCase(
+    dzerothmoderationv1moderation.ReleaseCaseRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.releaseCase,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
+  /// Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+  /// be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+  /// case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+  /// post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+  Future<dzerothmoderationv1moderation.ResolveCaseResponse> resolveCase(
+    dzerothmoderationv1moderation.ResolveCaseRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.resolveCase,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+}

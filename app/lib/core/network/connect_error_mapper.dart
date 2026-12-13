@@ -85,6 +85,11 @@ AppException mapConnectError(Object error) {
         return IdempotencyKeyReusedException(message);
       case common.ErrorReason.ERROR_REASON_ACCOUNT_RESTRICTED:
         return AccountRestrictedException(message);
+      case common.ErrorReason.ERROR_REASON_MODERATION_CONFLICT:
+        return ModerationConflictException(
+          message,
+          ModerationConflict.fromWire(detail.metadata['conflict']),
+        );
       // Added in the graph slice: the caller blocks the
       // target (e.g. Follow) — unblock first, never auto-unblocked.
       case common.ErrorReason.ERROR_REASON_TARGET_BLOCKED:

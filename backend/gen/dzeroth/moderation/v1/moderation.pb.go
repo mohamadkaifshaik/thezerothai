@@ -19,6 +19,7 @@ import (
 	_ "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -191,6 +192,278 @@ func (ReportReason) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{1}
 }
 
+type StaffRole int32
+
+const (
+	StaffRole_STAFF_ROLE_UNSPECIFIED        StaffRole = 0
+	StaffRole_STAFF_ROLE_NONE               StaffRole = 1
+	StaffRole_STAFF_ROLE_PLATFORM_MODERATOR StaffRole = 2
+	StaffRole_STAFF_ROLE_ADMIN              StaffRole = 3
+)
+
+// Enum value maps for StaffRole.
+var (
+	StaffRole_name = map[int32]string{
+		0: "STAFF_ROLE_UNSPECIFIED",
+		1: "STAFF_ROLE_NONE",
+		2: "STAFF_ROLE_PLATFORM_MODERATOR",
+		3: "STAFF_ROLE_ADMIN",
+	}
+	StaffRole_value = map[string]int32{
+		"STAFF_ROLE_UNSPECIFIED":        0,
+		"STAFF_ROLE_NONE":               1,
+		"STAFF_ROLE_PLATFORM_MODERATOR": 2,
+		"STAFF_ROLE_ADMIN":              3,
+	}
+)
+
+func (x StaffRole) Enum() *StaffRole {
+	p := new(StaffRole)
+	*p = x
+	return p
+}
+
+func (x StaffRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StaffRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_moderation_v1_moderation_proto_enumTypes[2].Descriptor()
+}
+
+func (StaffRole) Type() protoreflect.EnumType {
+	return &file_dzeroth_moderation_v1_moderation_proto_enumTypes[2]
+}
+
+func (x StaffRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StaffRole.Descriptor instead.
+func (StaffRole) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{2}
+}
+
+type CaseState int32
+
+const (
+	CaseState_CASE_STATE_UNSPECIFIED     CaseState = 0
+	CaseState_CASE_STATE_PENDING         CaseState = 1
+	CaseState_CASE_STATE_IN_REVIEW       CaseState = 2
+	CaseState_CASE_STATE_ACTIONED        CaseState = 3
+	CaseState_CASE_STATE_DISMISSED       CaseState = 4
+	CaseState_CASE_STATE_APPEALED        CaseState = 5
+	CaseState_CASE_STATE_APPEAL_RESOLVED CaseState = 6
+)
+
+// Enum value maps for CaseState.
+var (
+	CaseState_name = map[int32]string{
+		0: "CASE_STATE_UNSPECIFIED",
+		1: "CASE_STATE_PENDING",
+		2: "CASE_STATE_IN_REVIEW",
+		3: "CASE_STATE_ACTIONED",
+		4: "CASE_STATE_DISMISSED",
+		5: "CASE_STATE_APPEALED",
+		6: "CASE_STATE_APPEAL_RESOLVED",
+	}
+	CaseState_value = map[string]int32{
+		"CASE_STATE_UNSPECIFIED":     0,
+		"CASE_STATE_PENDING":         1,
+		"CASE_STATE_IN_REVIEW":       2,
+		"CASE_STATE_ACTIONED":        3,
+		"CASE_STATE_DISMISSED":       4,
+		"CASE_STATE_APPEALED":        5,
+		"CASE_STATE_APPEAL_RESOLVED": 6,
+	}
+)
+
+func (x CaseState) Enum() *CaseState {
+	p := new(CaseState)
+	*p = x
+	return p
+}
+
+func (x CaseState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CaseState) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_moderation_v1_moderation_proto_enumTypes[3].Descriptor()
+}
+
+func (CaseState) Type() protoreflect.EnumType {
+	return &file_dzeroth_moderation_v1_moderation_proto_enumTypes[3]
+}
+
+func (x CaseState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CaseState.Descriptor instead.
+func (CaseState) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{3}
+}
+
+// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence) from at least one
+// established reporter (account at least a week old), so a fresh account cannot page the on-call; HIGH is an urgent reason
+// from newer accounts only, or 5 or more weighted reporters; NORMAL is the rest.
+type CaseSeverity int32
+
+const (
+	CaseSeverity_CASE_SEVERITY_UNSPECIFIED CaseSeverity = 0
+	CaseSeverity_CASE_SEVERITY_NORMAL      CaseSeverity = 1
+	CaseSeverity_CASE_SEVERITY_HIGH        CaseSeverity = 2
+	CaseSeverity_CASE_SEVERITY_URGENT      CaseSeverity = 3
+)
+
+// Enum value maps for CaseSeverity.
+var (
+	CaseSeverity_name = map[int32]string{
+		0: "CASE_SEVERITY_UNSPECIFIED",
+		1: "CASE_SEVERITY_NORMAL",
+		2: "CASE_SEVERITY_HIGH",
+		3: "CASE_SEVERITY_URGENT",
+	}
+	CaseSeverity_value = map[string]int32{
+		"CASE_SEVERITY_UNSPECIFIED": 0,
+		"CASE_SEVERITY_NORMAL":      1,
+		"CASE_SEVERITY_HIGH":        2,
+		"CASE_SEVERITY_URGENT":      3,
+	}
+)
+
+func (x CaseSeverity) Enum() *CaseSeverity {
+	p := new(CaseSeverity)
+	*p = x
+	return p
+}
+
+func (x CaseSeverity) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CaseSeverity) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_moderation_v1_moderation_proto_enumTypes[4].Descriptor()
+}
+
+func (CaseSeverity) Type() protoreflect.EnumType {
+	return &file_dzeroth_moderation_v1_moderation_proto_enumTypes[4]
+}
+
+func (x CaseSeverity) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CaseSeverity.Descriptor instead.
+func (CaseSeverity) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{4}
+}
+
+type CaseAction int32
+
+const (
+	CaseAction_CASE_ACTION_UNSPECIFIED CaseAction = 0
+	// No violation: every open report is resolved DISMISSED.
+	CaseAction_CASE_ACTION_DISMISS CaseAction = 1
+	// Take the content down (POST only for now): reports resolved TAKEDOWN.
+	CaseAction_CASE_ACTION_TAKEDOWN_CONTENT CaseAction = 2
+)
+
+// Enum value maps for CaseAction.
+var (
+	CaseAction_name = map[int32]string{
+		0: "CASE_ACTION_UNSPECIFIED",
+		1: "CASE_ACTION_DISMISS",
+		2: "CASE_ACTION_TAKEDOWN_CONTENT",
+	}
+	CaseAction_value = map[string]int32{
+		"CASE_ACTION_UNSPECIFIED":      0,
+		"CASE_ACTION_DISMISS":          1,
+		"CASE_ACTION_TAKEDOWN_CONTENT": 2,
+	}
+)
+
+func (x CaseAction) Enum() *CaseAction {
+	p := new(CaseAction)
+	*p = x
+	return p
+}
+
+func (x CaseAction) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CaseAction) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_moderation_v1_moderation_proto_enumTypes[5].Descriptor()
+}
+
+func (CaseAction) Type() protoreflect.EnumType {
+	return &file_dzeroth_moderation_v1_moderation_proto_enumTypes[5]
+}
+
+func (x CaseAction) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CaseAction.Descriptor instead.
+func (CaseAction) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{5}
+}
+
+// The reporter's account age when reporting, so a moderator can weigh a burst of new accounts without seeing who they are.
+type ReporterAge int32
+
+const (
+	ReporterAge_REPORTER_AGE_UNSPECIFIED  ReporterAge = 0
+	ReporterAge_REPORTER_AGE_UNDER_1_DAY  ReporterAge = 1
+	ReporterAge_REPORTER_AGE_UNDER_1_WEEK ReporterAge = 2
+	ReporterAge_REPORTER_AGE_OLDER        ReporterAge = 3
+)
+
+// Enum value maps for ReporterAge.
+var (
+	ReporterAge_name = map[int32]string{
+		0: "REPORTER_AGE_UNSPECIFIED",
+		1: "REPORTER_AGE_UNDER_1_DAY",
+		2: "REPORTER_AGE_UNDER_1_WEEK",
+		3: "REPORTER_AGE_OLDER",
+	}
+	ReporterAge_value = map[string]int32{
+		"REPORTER_AGE_UNSPECIFIED":  0,
+		"REPORTER_AGE_UNDER_1_DAY":  1,
+		"REPORTER_AGE_UNDER_1_WEEK": 2,
+		"REPORTER_AGE_OLDER":        3,
+	}
+)
+
+func (x ReporterAge) Enum() *ReporterAge {
+	p := new(ReporterAge)
+	*p = x
+	return p
+}
+
+func (x ReporterAge) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReporterAge) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_moderation_v1_moderation_proto_enumTypes[6].Descriptor()
+}
+
+func (ReporterAge) Type() protoreflect.EnumType {
+	return &file_dzeroth_moderation_v1_moderation_proto_enumTypes[6]
+}
+
+func (x ReporterAge) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReporterAge.Descriptor instead.
+func (ReporterAge) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{6}
+}
+
 type ReportContentRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -346,11 +619,1224 @@ func (x *ReportContentResponse) GetAlreadyReported() bool {
 	return false
 }
 
+type ReasonCount struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        ReportReason           `protobuf:"varint,1,opt,name=reason,proto3,enum=dzeroth.moderation.v1.ReportReason" json:"reason,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReasonCount) Reset() {
+	*x = ReasonCount{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReasonCount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReasonCount) ProtoMessage() {}
+
+func (x *ReasonCount) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReasonCount.ProtoReflect.Descriptor instead.
+func (*ReasonCount) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReasonCount) GetReason() ReportReason {
+	if x != nil {
+		return x.Reason
+	}
+	return ReportReason_REPORT_REASON_UNSPECIFIED
+}
+
+func (x *ReasonCount) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type ModerationCase struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaseId        string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	TargetType    ReportTargetType       `protobuf:"varint,2,opt,name=target_type,json=targetType,proto3,enum=dzeroth.moderation.v1.ReportTargetType" json:"target_type,omitempty"`
+	TargetId      string                 `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	TargetOwnerId string                 `protobuf:"bytes,4,opt,name=target_owner_id,json=targetOwnerId,proto3" json:"target_owner_id,omitempty"`
+	State         CaseState              `protobuf:"varint,5,opt,name=state,proto3,enum=dzeroth.moderation.v1.CaseState" json:"state,omitempty"`
+	Severity      CaseSeverity           `protobuf:"varint,6,opt,name=severity,proto3,enum=dzeroth.moderation.v1.CaseSeverity" json:"severity,omitempty"`
+	// Higher first. Derived from severity and the weighted reporter count; never set by a client.
+	Priority int64 `protobuf:"varint,7,opt,name=priority,proto3" json:"priority,omitempty"`
+	// Distinct reporters, and their sum of trust weights (1 established, 0.5 under a week, 0.2 under a day).
+	ReporterCount     int32                  `protobuf:"varint,8,opt,name=reporter_count,json=reporterCount,proto3" json:"reporter_count,omitempty"`
+	WeightedReporters float64                `protobuf:"fixed64,9,opt,name=weighted_reporters,json=weightedReporters,proto3" json:"weighted_reporters,omitempty"`
+	Reasons           []*ReasonCount         `protobuf:"bytes,10,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	FirstReportedAt   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=first_reported_at,json=firstReportedAt,proto3" json:"first_reported_at,omitempty"`
+	LastReportedAt    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=last_reported_at,json=lastReportedAt,proto3" json:"last_reported_at,omitempty"`
+	// Set while IN_REVIEW with a live lease.
+	ClaimedBy      string                 `protobuf:"bytes,13,opt,name=claimed_by,json=claimedBy,proto3" json:"claimed_by,omitempty"`
+	ClaimExpiresAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=claim_expires_at,json=claimExpiresAt,proto3" json:"claim_expires_at,omitempty"`
+	// Optimistic-lock version; send it back as expected_version.
+	Version       int64                  `protobuf:"varint,15,opt,name=version,proto3" json:"version,omitempty"`
+	Resolution    CaseAction             `protobuf:"varint,16,opt,name=resolution,proto3,enum=dzeroth.moderation.v1.CaseAction" json:"resolution,omitempty"`
+	RuleCode      string                 `protobuf:"bytes,17,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	ResolvedAt    *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=resolved_at,json=resolvedAt,proto3" json:"resolved_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModerationCase) Reset() {
+	*x = ModerationCase{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModerationCase) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModerationCase) ProtoMessage() {}
+
+func (x *ModerationCase) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModerationCase.ProtoReflect.Descriptor instead.
+func (*ModerationCase) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ModerationCase) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *ModerationCase) GetTargetType() ReportTargetType {
+	if x != nil {
+		return x.TargetType
+	}
+	return ReportTargetType_REPORT_TARGET_TYPE_UNSPECIFIED
+}
+
+func (x *ModerationCase) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *ModerationCase) GetTargetOwnerId() string {
+	if x != nil {
+		return x.TargetOwnerId
+	}
+	return ""
+}
+
+func (x *ModerationCase) GetState() CaseState {
+	if x != nil {
+		return x.State
+	}
+	return CaseState_CASE_STATE_UNSPECIFIED
+}
+
+func (x *ModerationCase) GetSeverity() CaseSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return CaseSeverity_CASE_SEVERITY_UNSPECIFIED
+}
+
+func (x *ModerationCase) GetPriority() int64 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *ModerationCase) GetReporterCount() int32 {
+	if x != nil {
+		return x.ReporterCount
+	}
+	return 0
+}
+
+func (x *ModerationCase) GetWeightedReporters() float64 {
+	if x != nil {
+		return x.WeightedReporters
+	}
+	return 0
+}
+
+func (x *ModerationCase) GetReasons() []*ReasonCount {
+	if x != nil {
+		return x.Reasons
+	}
+	return nil
+}
+
+func (x *ModerationCase) GetFirstReportedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FirstReportedAt
+	}
+	return nil
+}
+
+func (x *ModerationCase) GetLastReportedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastReportedAt
+	}
+	return nil
+}
+
+func (x *ModerationCase) GetClaimedBy() string {
+	if x != nil {
+		return x.ClaimedBy
+	}
+	return ""
+}
+
+func (x *ModerationCase) GetClaimExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ClaimExpiresAt
+	}
+	return nil
+}
+
+func (x *ModerationCase) GetVersion() int64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *ModerationCase) GetResolution() CaseAction {
+	if x != nil {
+		return x.Resolution
+	}
+	return CaseAction_CASE_ACTION_UNSPECIFIED
+}
+
+func (x *ModerationCase) GetRuleCode() string {
+	if x != nil {
+		return x.RuleCode
+	}
+	return ""
+}
+
+func (x *ModerationCase) GetResolvedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ResolvedAt
+	}
+	return nil
+}
+
+type CaseReport struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ReportId    string                 `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
+	Reason      ReportReason           `protobuf:"varint,2,opt,name=reason,proto3,enum=dzeroth.moderation.v1.ReportReason" json:"reason,omitempty"`
+	Note        string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ReporterAge ReporterAge            `protobuf:"varint,5,opt,name=reporter_age,json=reporterAge,proto3,enum=dzeroth.moderation.v1.ReporterAge" json:"reporter_age,omitempty"`
+	// ADMIN only; "" for a moderator and for a reporter who deleted the account.
+	ReporterId    string `protobuf:"bytes,6,opt,name=reporter_id,json=reporterId,proto3" json:"reporter_id,omitempty"`
+	Open          bool   `protobuf:"varint,7,opt,name=open,proto3" json:"open,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaseReport) Reset() {
+	*x = CaseReport{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaseReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaseReport) ProtoMessage() {}
+
+func (x *CaseReport) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaseReport.ProtoReflect.Descriptor instead.
+func (*CaseReport) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CaseReport) GetReportId() string {
+	if x != nil {
+		return x.ReportId
+	}
+	return ""
+}
+
+func (x *CaseReport) GetReason() ReportReason {
+	if x != nil {
+		return x.Reason
+	}
+	return ReportReason_REPORT_REASON_UNSPECIFIED
+}
+
+func (x *CaseReport) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *CaseReport) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *CaseReport) GetReporterAge() ReporterAge {
+	if x != nil {
+		return x.ReporterAge
+	}
+	return ReporterAge_REPORTER_AGE_UNSPECIFIED
+}
+
+func (x *CaseReport) GetReporterId() string {
+	if x != nil {
+		return x.ReporterId
+	}
+	return ""
+}
+
+func (x *CaseReport) GetOpen() bool {
+	if x != nil {
+		return x.Open
+	}
+	return false
+}
+
+// The newest report's snapshot of the target, as the reporter saw it.
+type CaseEvidence struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Ordered label/value pairs ("text", "author_handle", "display_name", "title", ...); only non-empty ones.
+	Fields   []*EvidenceField `protobuf:"bytes,1,rep,name=fields,proto3" json:"fields,omitempty"`
+	MediaIds []string         `protobuf:"bytes,2,rep,name=media_ids,json=mediaIds,proto3" json:"media_ids,omitempty"`
+	// MESSAGE reports of an end-to-end encrypted message: the text was disclosed by the reporter; verified says it matches
+	// the sender's commitment. An encrypted, unverified message must be shown as NOT verified.
+	MessageEncrypted bool `protobuf:"varint,3,opt,name=message_encrypted,json=messageEncrypted,proto3" json:"message_encrypted,omitempty"`
+	MessageVerified  bool `protobuf:"varint,4,opt,name=message_verified,json=messageVerified,proto3" json:"message_verified,omitempty"`
+	// The copied message text was deleted by its retention TTL.
+	TextExpired   bool `protobuf:"varint,5,opt,name=text_expired,json=textExpired,proto3" json:"text_expired,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CaseEvidence) Reset() {
+	*x = CaseEvidence{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CaseEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CaseEvidence) ProtoMessage() {}
+
+func (x *CaseEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CaseEvidence.ProtoReflect.Descriptor instead.
+func (*CaseEvidence) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CaseEvidence) GetFields() []*EvidenceField {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+func (x *CaseEvidence) GetMediaIds() []string {
+	if x != nil {
+		return x.MediaIds
+	}
+	return nil
+}
+
+func (x *CaseEvidence) GetMessageEncrypted() bool {
+	if x != nil {
+		return x.MessageEncrypted
+	}
+	return false
+}
+
+func (x *CaseEvidence) GetMessageVerified() bool {
+	if x != nil {
+		return x.MessageVerified
+	}
+	return false
+}
+
+func (x *CaseEvidence) GetTextExpired() bool {
+	if x != nil {
+		return x.TextExpired
+	}
+	return false
+}
+
+type EvidenceField struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Label         string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EvidenceField) Reset() {
+	*x = EvidenceField{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EvidenceField) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EvidenceField) ProtoMessage() {}
+
+func (x *EvidenceField) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EvidenceField.ProtoReflect.Descriptor instead.
+func (*EvidenceField) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *EvidenceField) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *EvidenceField) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+type AuditTrailEntry struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Action    string                 `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	ActorRole StaffRole              `protobuf:"varint,2,opt,name=actor_role,json=actorRole,proto3,enum=dzeroth.moderation.v1.StaffRole" json:"actor_role,omitempty"`
+	// "" for the system and for a reporter (never named).
+	ActorId       string                 `protobuf:"bytes,3,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	PriorState    string                 `protobuf:"bytes,4,opt,name=prior_state,json=priorState,proto3" json:"prior_state,omitempty"`
+	NewState      string                 `protobuf:"bytes,5,opt,name=new_state,json=newState,proto3" json:"new_state,omitempty"`
+	ReasonCode    string                 `protobuf:"bytes,6,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	Note          string                 `protobuf:"bytes,7,opt,name=note,proto3" json:"note,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditTrailEntry) Reset() {
+	*x = AuditTrailEntry{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditTrailEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditTrailEntry) ProtoMessage() {}
+
+func (x *AuditTrailEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditTrailEntry.ProtoReflect.Descriptor instead.
+func (*AuditTrailEntry) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AuditTrailEntry) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AuditTrailEntry) GetActorRole() StaffRole {
+	if x != nil {
+		return x.ActorRole
+	}
+	return StaffRole_STAFF_ROLE_UNSPECIFIED
+}
+
+func (x *AuditTrailEntry) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *AuditTrailEntry) GetPriorState() string {
+	if x != nil {
+		return x.PriorState
+	}
+	return ""
+}
+
+func (x *AuditTrailEntry) GetNewState() string {
+	if x != nil {
+		return x.NewState
+	}
+	return ""
+}
+
+func (x *AuditTrailEntry) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *AuditTrailEntry) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *AuditTrailEntry) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+type GetStaffRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStaffRoleRequest) Reset() {
+	*x = GetStaffRoleRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStaffRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStaffRoleRequest) ProtoMessage() {}
+
+func (x *GetStaffRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStaffRoleRequest.ProtoReflect.Descriptor instead.
+func (*GetStaffRoleRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{8}
+}
+
+type GetStaffRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          StaffRole              `protobuf:"varint,1,opt,name=role,proto3,enum=dzeroth.moderation.v1.StaffRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetStaffRoleResponse) Reset() {
+	*x = GetStaffRoleResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetStaffRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetStaffRoleResponse) ProtoMessage() {}
+
+func (x *GetStaffRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetStaffRoleResponse.ProtoReflect.Descriptor instead.
+func (*GetStaffRoleResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetStaffRoleResponse) GetRole() StaffRole {
+	if x != nil {
+		return x.Role
+	}
+	return StaffRole_STAFF_ROLE_UNSPECIFIED
+}
+
+type ListCasesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	State         CaseState              `protobuf:"varint,1,opt,name=state,proto3,enum=dzeroth.moderation.v1.CaseState" json:"state,omitempty"`
+	TargetType    ReportTargetType       `protobuf:"varint,2,opt,name=target_type,json=targetType,proto3,enum=dzeroth.moderation.v1.ReportTargetType" json:"target_type,omitempty"`
+	Severity      CaseSeverity           `protobuf:"varint,3,opt,name=severity,proto3,enum=dzeroth.moderation.v1.CaseSeverity" json:"severity,omitempty"`
+	PageSize      int32                  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string                 `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCasesRequest) Reset() {
+	*x = ListCasesRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCasesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCasesRequest) ProtoMessage() {}
+
+func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCasesRequest.ProtoReflect.Descriptor instead.
+func (*ListCasesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListCasesRequest) GetState() CaseState {
+	if x != nil {
+		return x.State
+	}
+	return CaseState_CASE_STATE_UNSPECIFIED
+}
+
+func (x *ListCasesRequest) GetTargetType() ReportTargetType {
+	if x != nil {
+		return x.TargetType
+	}
+	return ReportTargetType_REPORT_TARGET_TYPE_UNSPECIFIED
+}
+
+func (x *ListCasesRequest) GetSeverity() CaseSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return CaseSeverity_CASE_SEVERITY_UNSPECIFIED
+}
+
+func (x *ListCasesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListCasesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListCasesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cases         []*ModerationCase      `protobuf:"bytes,1,rep,name=cases,proto3" json:"cases,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCasesResponse) Reset() {
+	*x = ListCasesResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCasesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCasesResponse) ProtoMessage() {}
+
+func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCasesResponse.ProtoReflect.Descriptor instead.
+func (*ListCasesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListCasesResponse) GetCases() []*ModerationCase {
+	if x != nil {
+		return x.Cases
+	}
+	return nil
+}
+
+func (x *ListCasesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type GetCaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaseId        string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCaseRequest) Reset() {
+	*x = GetCaseRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCaseRequest) ProtoMessage() {}
+
+func (x *GetCaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCaseRequest.ProtoReflect.Descriptor instead.
+func (*GetCaseRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetCaseRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+type GetCaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Case          *ModerationCase        `protobuf:"bytes,1,opt,name=case,proto3" json:"case,omitempty"`
+	Reports       []*CaseReport          `protobuf:"bytes,2,rep,name=reports,proto3" json:"reports,omitempty"`
+	Evidence      *CaseEvidence          `protobuf:"bytes,3,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	Audit         []*AuditTrailEntry     `protobuf:"bytes,4,rep,name=audit,proto3" json:"audit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCaseResponse) Reset() {
+	*x = GetCaseResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCaseResponse) ProtoMessage() {}
+
+func (x *GetCaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCaseResponse.ProtoReflect.Descriptor instead.
+func (*GetCaseResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetCaseResponse) GetCase() *ModerationCase {
+	if x != nil {
+		return x.Case
+	}
+	return nil
+}
+
+func (x *GetCaseResponse) GetReports() []*CaseReport {
+	if x != nil {
+		return x.Reports
+	}
+	return nil
+}
+
+func (x *GetCaseResponse) GetEvidence() *CaseEvidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+func (x *GetCaseResponse) GetAudit() []*AuditTrailEntry {
+	if x != nil {
+		return x.Audit
+	}
+	return nil
+}
+
+type ClaimCaseRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CaseId          string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	ExpectedVersion int64                  `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ClaimCaseRequest) Reset() {
+	*x = ClaimCaseRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimCaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimCaseRequest) ProtoMessage() {}
+
+func (x *ClaimCaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimCaseRequest.ProtoReflect.Descriptor instead.
+func (*ClaimCaseRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ClaimCaseRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *ClaimCaseRequest) GetExpectedVersion() int64 {
+	if x != nil {
+		return x.ExpectedVersion
+	}
+	return 0
+}
+
+type ClaimCaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Case          *ModerationCase        `protobuf:"bytes,1,opt,name=case,proto3" json:"case,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClaimCaseResponse) Reset() {
+	*x = ClaimCaseResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimCaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimCaseResponse) ProtoMessage() {}
+
+func (x *ClaimCaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClaimCaseResponse.ProtoReflect.Descriptor instead.
+func (*ClaimCaseResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ClaimCaseResponse) GetCase() *ModerationCase {
+	if x != nil {
+		return x.Case
+	}
+	return nil
+}
+
+type ReleaseCaseRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CaseId          string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	ExpectedVersion int64                  `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReleaseCaseRequest) Reset() {
+	*x = ReleaseCaseRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseCaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseCaseRequest) ProtoMessage() {}
+
+func (x *ReleaseCaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseCaseRequest.ProtoReflect.Descriptor instead.
+func (*ReleaseCaseRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ReleaseCaseRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *ReleaseCaseRequest) GetExpectedVersion() int64 {
+	if x != nil {
+		return x.ExpectedVersion
+	}
+	return 0
+}
+
+type ReleaseCaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Case          *ModerationCase        `protobuf:"bytes,1,opt,name=case,proto3" json:"case,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReleaseCaseResponse) Reset() {
+	*x = ReleaseCaseResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReleaseCaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReleaseCaseResponse) ProtoMessage() {}
+
+func (x *ReleaseCaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReleaseCaseResponse.ProtoReflect.Descriptor instead.
+func (*ReleaseCaseResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ReleaseCaseResponse) GetCase() *ModerationCase {
+	if x != nil {
+		return x.Case
+	}
+	return nil
+}
+
+type ResolveCaseRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CaseId          string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	ExpectedVersion int64                  `protobuf:"varint,2,opt,name=expected_version,json=expectedVersion,proto3" json:"expected_version,omitempty"`
+	Action          CaseAction             `protobuf:"varint,3,opt,name=action,proto3,enum=dzeroth.moderation.v1.CaseAction" json:"action,omitempty"`
+	RuleCode        string                 `protobuf:"bytes,4,opt,name=rule_code,json=ruleCode,proto3" json:"rule_code,omitempty"`
+	// Optional, <= 500 code points; kept in the audit log.
+	Note           string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	IdempotencyKey string `protobuf:"bytes,6,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ResolveCaseRequest) Reset() {
+	*x = ResolveCaseRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveCaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveCaseRequest) ProtoMessage() {}
+
+func (x *ResolveCaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveCaseRequest.ProtoReflect.Descriptor instead.
+func (*ResolveCaseRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ResolveCaseRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *ResolveCaseRequest) GetExpectedVersion() int64 {
+	if x != nil {
+		return x.ExpectedVersion
+	}
+	return 0
+}
+
+func (x *ResolveCaseRequest) GetAction() CaseAction {
+	if x != nil {
+		return x.Action
+	}
+	return CaseAction_CASE_ACTION_UNSPECIFIED
+}
+
+func (x *ResolveCaseRequest) GetRuleCode() string {
+	if x != nil {
+		return x.RuleCode
+	}
+	return ""
+}
+
+func (x *ResolveCaseRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *ResolveCaseRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+type ResolveCaseResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Case  *ModerationCase        `protobuf:"bytes,1,opt,name=case,proto3" json:"case,omitempty"`
+	// Reports of the case closed by this call (0 on a replay).
+	ReportsResolved int32 `protobuf:"varint,2,opt,name=reports_resolved,json=reportsResolved,proto3" json:"reports_resolved,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ResolveCaseResponse) Reset() {
+	*x = ResolveCaseResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveCaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveCaseResponse) ProtoMessage() {}
+
+func (x *ResolveCaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveCaseResponse.ProtoReflect.Descriptor instead.
+func (*ResolveCaseResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ResolveCaseResponse) GetCase() *ModerationCase {
+	if x != nil {
+		return x.Case
+	}
+	return nil
+}
+
+func (x *ResolveCaseResponse) GetReportsResolved() int32 {
+	if x != nil {
+		return x.ReportsResolved
+	}
+	return 0
+}
+
 var File_dzeroth_moderation_v1_moderation_proto protoreflect.FileDescriptor
 
 const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"&dzeroth/moderation/v1/moderation.proto\x12\x15dzeroth.moderation.v1\x1a\x1fdzeroth/common/v1/options.proto\"\xa6\x02\n" +
+	"&dzeroth/moderation/v1/moderation.proto\x12\x15dzeroth.moderation.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x02\n" +
 	"\x14ReportContentRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12H\n" +
 	"\vtarget_type\x18\x02 \x01(\x0e2'.dzeroth.moderation.v1.ReportTargetTypeR\n" +
@@ -361,7 +1847,108 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x0fmessage_payload\x18\x06 \x01(\fR\x0emessagePayload\"_\n" +
 	"\x15ReportContentResponse\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12)\n" +
-	"\x10already_reported\x18\x02 \x01(\bR\x0falreadyReported*\xf1\x01\n" +
+	"\x10already_reported\x18\x02 \x01(\bR\x0falreadyReported\"`\n" +
+	"\vReasonCount\x12;\n" +
+	"\x06reason\x18\x01 \x01(\x0e2#.dzeroth.moderation.v1.ReportReasonR\x06reason\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\x9d\a\n" +
+	"\x0eModerationCase\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12H\n" +
+	"\vtarget_type\x18\x02 \x01(\x0e2'.dzeroth.moderation.v1.ReportTargetTypeR\n" +
+	"targetType\x12!\n" +
+	"\ttarget_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x02R\btargetId\x12,\n" +
+	"\x0ftarget_owner_id\x18\x04 \x01(\tB\x04\xe8\xe0\x18\x01R\rtargetOwnerId\x126\n" +
+	"\x05state\x18\x05 \x01(\x0e2 .dzeroth.moderation.v1.CaseStateR\x05state\x12?\n" +
+	"\bseverity\x18\x06 \x01(\x0e2#.dzeroth.moderation.v1.CaseSeverityR\bseverity\x12\x1a\n" +
+	"\bpriority\x18\a \x01(\x03R\bpriority\x12%\n" +
+	"\x0ereporter_count\x18\b \x01(\x05R\rreporterCount\x12-\n" +
+	"\x12weighted_reporters\x18\t \x01(\x01R\x11weightedReporters\x12<\n" +
+	"\areasons\x18\n" +
+	" \x03(\v2\".dzeroth.moderation.v1.ReasonCountR\areasons\x12F\n" +
+	"\x11first_reported_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x0ffirstReportedAt\x12D\n" +
+	"\x10last_reported_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\x0elastReportedAt\x12#\n" +
+	"\n" +
+	"claimed_by\x18\r \x01(\tB\x04\xe8\xe0\x18\x01R\tclaimedBy\x12D\n" +
+	"\x10claim_expires_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0eclaimExpiresAt\x12\x18\n" +
+	"\aversion\x18\x0f \x01(\x03R\aversion\x12A\n" +
+	"\n" +
+	"resolution\x18\x10 \x01(\x0e2!.dzeroth.moderation.v1.CaseActionR\n" +
+	"resolution\x12\x1b\n" +
+	"\trule_code\x18\x11 \x01(\tR\bruleCode\x12;\n" +
+	"\vresolved_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"resolvedAt\"\xb7\x02\n" +
+	"\n" +
+	"CaseReport\x12\x1b\n" +
+	"\treport_id\x18\x01 \x01(\tR\breportId\x12;\n" +
+	"\x06reason\x18\x02 \x01(\x0e2#.dzeroth.moderation.v1.ReportReasonR\x06reason\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12E\n" +
+	"\freporter_age\x18\x05 \x01(\x0e2\".dzeroth.moderation.v1.ReporterAgeR\vreporterAge\x12%\n" +
+	"\vreporter_id\x18\x06 \x01(\tB\x04\xe8\xe0\x18\x01R\n" +
+	"reporterId\x12\x12\n" +
+	"\x04open\x18\a \x01(\bR\x04open\"\xe4\x01\n" +
+	"\fCaseEvidence\x12<\n" +
+	"\x06fields\x18\x01 \x03(\v2$.dzeroth.moderation.v1.EvidenceFieldR\x06fields\x12\x1b\n" +
+	"\tmedia_ids\x18\x02 \x03(\tR\bmediaIds\x12+\n" +
+	"\x11message_encrypted\x18\x03 \x01(\bR\x10messageEncrypted\x12)\n" +
+	"\x10message_verified\x18\x04 \x01(\bR\x0fmessageVerified\x12!\n" +
+	"\ftext_expired\x18\x05 \x01(\bR\vtextExpired\";\n" +
+	"\rEvidenceField\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xaa\x02\n" +
+	"\x0fAuditTrailEntry\x12\x16\n" +
+	"\x06action\x18\x01 \x01(\tR\x06action\x12?\n" +
+	"\n" +
+	"actor_role\x18\x02 \x01(\x0e2 .dzeroth.moderation.v1.StaffRoleR\tactorRole\x12\x1f\n" +
+	"\bactor_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x01R\aactorId\x12\x1f\n" +
+	"\vprior_state\x18\x04 \x01(\tR\n" +
+	"priorState\x12\x1b\n" +
+	"\tnew_state\x18\x05 \x01(\tR\bnewState\x12\x1f\n" +
+	"\vreason_code\x18\x06 \x01(\tR\n" +
+	"reasonCode\x12\x12\n" +
+	"\x04note\x18\a \x01(\tR\x04note\x12*\n" +
+	"\x02at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x15\n" +
+	"\x13GetStaffRoleRequest\"L\n" +
+	"\x14GetStaffRoleResponse\x124\n" +
+	"\x04role\x18\x01 \x01(\x0e2 .dzeroth.moderation.v1.StaffRoleR\x04role\"\x91\x02\n" +
+	"\x10ListCasesRequest\x126\n" +
+	"\x05state\x18\x01 \x01(\x0e2 .dzeroth.moderation.v1.CaseStateR\x05state\x12H\n" +
+	"\vtarget_type\x18\x02 \x01(\x0e2'.dzeroth.moderation.v1.ReportTargetTypeR\n" +
+	"targetType\x12?\n" +
+	"\bseverity\x18\x03 \x01(\x0e2#.dzeroth.moderation.v1.CaseSeverityR\bseverity\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"x\n" +
+	"\x11ListCasesResponse\x12;\n" +
+	"\x05cases\x18\x01 \x03(\v2%.dzeroth.moderation.v1.ModerationCaseR\x05cases\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\")\n" +
+	"\x0eGetCaseRequest\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\"\x88\x02\n" +
+	"\x0fGetCaseResponse\x129\n" +
+	"\x04case\x18\x01 \x01(\v2%.dzeroth.moderation.v1.ModerationCaseR\x04case\x12;\n" +
+	"\areports\x18\x02 \x03(\v2!.dzeroth.moderation.v1.CaseReportR\areports\x12?\n" +
+	"\bevidence\x18\x03 \x01(\v2#.dzeroth.moderation.v1.CaseEvidenceR\bevidence\x12<\n" +
+	"\x05audit\x18\x04 \x03(\v2&.dzeroth.moderation.v1.AuditTrailEntryR\x05audit\"V\n" +
+	"\x10ClaimCaseRequest\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12)\n" +
+	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"N\n" +
+	"\x11ClaimCaseResponse\x129\n" +
+	"\x04case\x18\x01 \x01(\v2%.dzeroth.moderation.v1.ModerationCaseR\x04case\"X\n" +
+	"\x12ReleaseCaseRequest\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12)\n" +
+	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\"P\n" +
+	"\x13ReleaseCaseResponse\x129\n" +
+	"\x04case\x18\x01 \x01(\v2%.dzeroth.moderation.v1.ModerationCaseR\x04case\"\xed\x01\n" +
+	"\x12ResolveCaseRequest\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12)\n" +
+	"\x10expected_version\x18\x02 \x01(\x03R\x0fexpectedVersion\x129\n" +
+	"\x06action\x18\x03 \x01(\x0e2!.dzeroth.moderation.v1.CaseActionR\x06action\x12\x1b\n" +
+	"\trule_code\x18\x04 \x01(\tR\bruleCode\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\x12'\n" +
+	"\x0fidempotency_key\x18\x06 \x01(\tR\x0eidempotencyKey\"{\n" +
+	"\x13ResolveCaseResponse\x129\n" +
+	"\x04case\x18\x01 \x01(\v2%.dzeroth.moderation.v1.ModerationCaseR\x04case\x12)\n" +
+	"\x10reports_resolved\x18\x02 \x01(\x05R\x0freportsResolved*\xf1\x01\n" +
 	"\x10ReportTargetType\x12\"\n" +
 	"\x1eREPORT_TARGET_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REPORT_TARGET_TYPE_POST\x10\x01\x12\x1e\n" +
@@ -380,9 +1967,44 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x17REPORT_REASON_SELF_HARM\x10\x06\x12\x19\n" +
 	"\x15REPORT_REASON_ILLEGAL\x10\a\x12\x1f\n" +
 	"\x1bREPORT_REASON_IMPERSONATION\x10\b\x12\x17\n" +
-	"\x13REPORT_REASON_OTHER\x10\t2\x7f\n" +
+	"\x13REPORT_REASON_OTHER\x10\t*u\n" +
+	"\tStaffRole\x12\x1a\n" +
+	"\x16STAFF_ROLE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fSTAFF_ROLE_NONE\x10\x01\x12!\n" +
+	"\x1dSTAFF_ROLE_PLATFORM_MODERATOR\x10\x02\x12\x14\n" +
+	"\x10STAFF_ROLE_ADMIN\x10\x03*\xc5\x01\n" +
+	"\tCaseState\x12\x1a\n" +
+	"\x16CASE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12CASE_STATE_PENDING\x10\x01\x12\x18\n" +
+	"\x14CASE_STATE_IN_REVIEW\x10\x02\x12\x17\n" +
+	"\x13CASE_STATE_ACTIONED\x10\x03\x12\x18\n" +
+	"\x14CASE_STATE_DISMISSED\x10\x04\x12\x17\n" +
+	"\x13CASE_STATE_APPEALED\x10\x05\x12\x1e\n" +
+	"\x1aCASE_STATE_APPEAL_RESOLVED\x10\x06*y\n" +
+	"\fCaseSeverity\x12\x1d\n" +
+	"\x19CASE_SEVERITY_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14CASE_SEVERITY_NORMAL\x10\x01\x12\x16\n" +
+	"\x12CASE_SEVERITY_HIGH\x10\x02\x12\x18\n" +
+	"\x14CASE_SEVERITY_URGENT\x10\x03*d\n" +
+	"\n" +
+	"CaseAction\x12\x1b\n" +
+	"\x17CASE_ACTION_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13CASE_ACTION_DISMISS\x10\x01\x12 \n" +
+	"\x1cCASE_ACTION_TAKEDOWN_CONTENT\x10\x02*\x80\x01\n" +
+	"\vReporterAge\x12\x1c\n" +
+	"\x18REPORTER_AGE_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18REPORTER_AGE_UNDER_1_DAY\x10\x01\x12\x1d\n" +
+	"\x19REPORTER_AGE_UNDER_1_WEEK\x10\x02\x12\x16\n" +
+	"\x12REPORTER_AGE_OLDER\x10\x032\x7f\n" +
 	"\x11ModerationService\x12j\n" +
-	"\rReportContent\x12+.dzeroth.moderation.v1.ReportContentRequest\x1a,.dzeroth.moderation.v1.ReportContentResponseBKZIgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1b\x06proto3"
+	"\rReportContent\x12+.dzeroth.moderation.v1.ReportContentRequest\x1a,.dzeroth.moderation.v1.ReportContentResponse2\xf6\x04\n" +
+	"\x16ModerationAdminService\x12l\n" +
+	"\fGetStaffRole\x12*.dzeroth.moderation.v1.GetStaffRoleRequest\x1a+.dzeroth.moderation.v1.GetStaffRoleResponse\"\x03\x90\x02\x01\x12c\n" +
+	"\tListCases\x12'.dzeroth.moderation.v1.ListCasesRequest\x1a(.dzeroth.moderation.v1.ListCasesResponse\"\x03\x90\x02\x01\x12]\n" +
+	"\aGetCase\x12%.dzeroth.moderation.v1.GetCaseRequest\x1a&.dzeroth.moderation.v1.GetCaseResponse\"\x03\x90\x02\x01\x12^\n" +
+	"\tClaimCase\x12'.dzeroth.moderation.v1.ClaimCaseRequest\x1a(.dzeroth.moderation.v1.ClaimCaseResponse\x12d\n" +
+	"\vReleaseCase\x12).dzeroth.moderation.v1.ReleaseCaseRequest\x1a*.dzeroth.moderation.v1.ReleaseCaseResponse\x12d\n" +
+	"\vResolveCase\x12).dzeroth.moderation.v1.ResolveCaseRequest\x1a*.dzeroth.moderation.v1.ResolveCaseResponseBKZIgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1b\x06proto3"
 
 var (
 	file_dzeroth_moderation_v1_moderation_proto_rawDescOnce sync.Once
@@ -396,24 +2018,89 @@ func file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP() []byte {
 	return file_dzeroth_moderation_v1_moderation_proto_rawDescData
 }
 
-var file_dzeroth_moderation_v1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dzeroth_moderation_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_dzeroth_moderation_v1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_dzeroth_moderation_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_dzeroth_moderation_v1_moderation_proto_goTypes = []any{
 	(ReportTargetType)(0),         // 0: dzeroth.moderation.v1.ReportTargetType
 	(ReportReason)(0),             // 1: dzeroth.moderation.v1.ReportReason
-	(*ReportContentRequest)(nil),  // 2: dzeroth.moderation.v1.ReportContentRequest
-	(*ReportContentResponse)(nil), // 3: dzeroth.moderation.v1.ReportContentResponse
+	(StaffRole)(0),                // 2: dzeroth.moderation.v1.StaffRole
+	(CaseState)(0),                // 3: dzeroth.moderation.v1.CaseState
+	(CaseSeverity)(0),             // 4: dzeroth.moderation.v1.CaseSeverity
+	(CaseAction)(0),               // 5: dzeroth.moderation.v1.CaseAction
+	(ReporterAge)(0),              // 6: dzeroth.moderation.v1.ReporterAge
+	(*ReportContentRequest)(nil),  // 7: dzeroth.moderation.v1.ReportContentRequest
+	(*ReportContentResponse)(nil), // 8: dzeroth.moderation.v1.ReportContentResponse
+	(*ReasonCount)(nil),           // 9: dzeroth.moderation.v1.ReasonCount
+	(*ModerationCase)(nil),        // 10: dzeroth.moderation.v1.ModerationCase
+	(*CaseReport)(nil),            // 11: dzeroth.moderation.v1.CaseReport
+	(*CaseEvidence)(nil),          // 12: dzeroth.moderation.v1.CaseEvidence
+	(*EvidenceField)(nil),         // 13: dzeroth.moderation.v1.EvidenceField
+	(*AuditTrailEntry)(nil),       // 14: dzeroth.moderation.v1.AuditTrailEntry
+	(*GetStaffRoleRequest)(nil),   // 15: dzeroth.moderation.v1.GetStaffRoleRequest
+	(*GetStaffRoleResponse)(nil),  // 16: dzeroth.moderation.v1.GetStaffRoleResponse
+	(*ListCasesRequest)(nil),      // 17: dzeroth.moderation.v1.ListCasesRequest
+	(*ListCasesResponse)(nil),     // 18: dzeroth.moderation.v1.ListCasesResponse
+	(*GetCaseRequest)(nil),        // 19: dzeroth.moderation.v1.GetCaseRequest
+	(*GetCaseResponse)(nil),       // 20: dzeroth.moderation.v1.GetCaseResponse
+	(*ClaimCaseRequest)(nil),      // 21: dzeroth.moderation.v1.ClaimCaseRequest
+	(*ClaimCaseResponse)(nil),     // 22: dzeroth.moderation.v1.ClaimCaseResponse
+	(*ReleaseCaseRequest)(nil),    // 23: dzeroth.moderation.v1.ReleaseCaseRequest
+	(*ReleaseCaseResponse)(nil),   // 24: dzeroth.moderation.v1.ReleaseCaseResponse
+	(*ResolveCaseRequest)(nil),    // 25: dzeroth.moderation.v1.ResolveCaseRequest
+	(*ResolveCaseResponse)(nil),   // 26: dzeroth.moderation.v1.ResolveCaseResponse
+	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
 }
 var file_dzeroth_moderation_v1_moderation_proto_depIdxs = []int32{
-	0, // 0: dzeroth.moderation.v1.ReportContentRequest.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
-	1, // 1: dzeroth.moderation.v1.ReportContentRequest.reason:type_name -> dzeroth.moderation.v1.ReportReason
-	2, // 2: dzeroth.moderation.v1.ModerationService.ReportContent:input_type -> dzeroth.moderation.v1.ReportContentRequest
-	3, // 3: dzeroth.moderation.v1.ModerationService.ReportContent:output_type -> dzeroth.moderation.v1.ReportContentResponse
-	3, // [3:4] is the sub-list for method output_type
-	2, // [2:3] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: dzeroth.moderation.v1.ReportContentRequest.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
+	1,  // 1: dzeroth.moderation.v1.ReportContentRequest.reason:type_name -> dzeroth.moderation.v1.ReportReason
+	1,  // 2: dzeroth.moderation.v1.ReasonCount.reason:type_name -> dzeroth.moderation.v1.ReportReason
+	0,  // 3: dzeroth.moderation.v1.ModerationCase.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
+	3,  // 4: dzeroth.moderation.v1.ModerationCase.state:type_name -> dzeroth.moderation.v1.CaseState
+	4,  // 5: dzeroth.moderation.v1.ModerationCase.severity:type_name -> dzeroth.moderation.v1.CaseSeverity
+	9,  // 6: dzeroth.moderation.v1.ModerationCase.reasons:type_name -> dzeroth.moderation.v1.ReasonCount
+	27, // 7: dzeroth.moderation.v1.ModerationCase.first_reported_at:type_name -> google.protobuf.Timestamp
+	27, // 8: dzeroth.moderation.v1.ModerationCase.last_reported_at:type_name -> google.protobuf.Timestamp
+	27, // 9: dzeroth.moderation.v1.ModerationCase.claim_expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 10: dzeroth.moderation.v1.ModerationCase.resolution:type_name -> dzeroth.moderation.v1.CaseAction
+	27, // 11: dzeroth.moderation.v1.ModerationCase.resolved_at:type_name -> google.protobuf.Timestamp
+	1,  // 12: dzeroth.moderation.v1.CaseReport.reason:type_name -> dzeroth.moderation.v1.ReportReason
+	27, // 13: dzeroth.moderation.v1.CaseReport.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 14: dzeroth.moderation.v1.CaseReport.reporter_age:type_name -> dzeroth.moderation.v1.ReporterAge
+	13, // 15: dzeroth.moderation.v1.CaseEvidence.fields:type_name -> dzeroth.moderation.v1.EvidenceField
+	2,  // 16: dzeroth.moderation.v1.AuditTrailEntry.actor_role:type_name -> dzeroth.moderation.v1.StaffRole
+	27, // 17: dzeroth.moderation.v1.AuditTrailEntry.at:type_name -> google.protobuf.Timestamp
+	2,  // 18: dzeroth.moderation.v1.GetStaffRoleResponse.role:type_name -> dzeroth.moderation.v1.StaffRole
+	3,  // 19: dzeroth.moderation.v1.ListCasesRequest.state:type_name -> dzeroth.moderation.v1.CaseState
+	0,  // 20: dzeroth.moderation.v1.ListCasesRequest.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
+	4,  // 21: dzeroth.moderation.v1.ListCasesRequest.severity:type_name -> dzeroth.moderation.v1.CaseSeverity
+	10, // 22: dzeroth.moderation.v1.ListCasesResponse.cases:type_name -> dzeroth.moderation.v1.ModerationCase
+	10, // 23: dzeroth.moderation.v1.GetCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	11, // 24: dzeroth.moderation.v1.GetCaseResponse.reports:type_name -> dzeroth.moderation.v1.CaseReport
+	12, // 25: dzeroth.moderation.v1.GetCaseResponse.evidence:type_name -> dzeroth.moderation.v1.CaseEvidence
+	14, // 26: dzeroth.moderation.v1.GetCaseResponse.audit:type_name -> dzeroth.moderation.v1.AuditTrailEntry
+	10, // 27: dzeroth.moderation.v1.ClaimCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	10, // 28: dzeroth.moderation.v1.ReleaseCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	5,  // 29: dzeroth.moderation.v1.ResolveCaseRequest.action:type_name -> dzeroth.moderation.v1.CaseAction
+	10, // 30: dzeroth.moderation.v1.ResolveCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	7,  // 31: dzeroth.moderation.v1.ModerationService.ReportContent:input_type -> dzeroth.moderation.v1.ReportContentRequest
+	15, // 32: dzeroth.moderation.v1.ModerationAdminService.GetStaffRole:input_type -> dzeroth.moderation.v1.GetStaffRoleRequest
+	17, // 33: dzeroth.moderation.v1.ModerationAdminService.ListCases:input_type -> dzeroth.moderation.v1.ListCasesRequest
+	19, // 34: dzeroth.moderation.v1.ModerationAdminService.GetCase:input_type -> dzeroth.moderation.v1.GetCaseRequest
+	21, // 35: dzeroth.moderation.v1.ModerationAdminService.ClaimCase:input_type -> dzeroth.moderation.v1.ClaimCaseRequest
+	23, // 36: dzeroth.moderation.v1.ModerationAdminService.ReleaseCase:input_type -> dzeroth.moderation.v1.ReleaseCaseRequest
+	25, // 37: dzeroth.moderation.v1.ModerationAdminService.ResolveCase:input_type -> dzeroth.moderation.v1.ResolveCaseRequest
+	8,  // 38: dzeroth.moderation.v1.ModerationService.ReportContent:output_type -> dzeroth.moderation.v1.ReportContentResponse
+	16, // 39: dzeroth.moderation.v1.ModerationAdminService.GetStaffRole:output_type -> dzeroth.moderation.v1.GetStaffRoleResponse
+	18, // 40: dzeroth.moderation.v1.ModerationAdminService.ListCases:output_type -> dzeroth.moderation.v1.ListCasesResponse
+	20, // 41: dzeroth.moderation.v1.ModerationAdminService.GetCase:output_type -> dzeroth.moderation.v1.GetCaseResponse
+	22, // 42: dzeroth.moderation.v1.ModerationAdminService.ClaimCase:output_type -> dzeroth.moderation.v1.ClaimCaseResponse
+	24, // 43: dzeroth.moderation.v1.ModerationAdminService.ReleaseCase:output_type -> dzeroth.moderation.v1.ReleaseCaseResponse
+	26, // 44: dzeroth.moderation.v1.ModerationAdminService.ResolveCase:output_type -> dzeroth.moderation.v1.ResolveCaseResponse
+	38, // [38:45] is the sub-list for method output_type
+	31, // [31:38] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_moderation_v1_moderation_proto_init() }
@@ -426,10 +2113,10 @@ func file_dzeroth_moderation_v1_moderation_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_moderation_v1_moderation_proto_rawDesc), len(file_dzeroth_moderation_v1_moderation_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   2,
+			NumEnums:      7,
+			NumMessages:   20,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_dzeroth_moderation_v1_moderation_proto_goTypes,
 		DependencyIndexes: file_dzeroth_moderation_v1_moderation_proto_depIdxs,

@@ -26,6 +26,35 @@ connect.ConnectException _withDetail(
 }
 
 void main() {
+  test('maps MODERATION_CONFLICT with its kind', () {
+    for (final (wire, want) in [
+      ('changed', ModerationConflict.changed),
+      ('claimed', ModerationConflict.claimed),
+      ('state', ModerationConflict.state),
+      ('later', ModerationConflict.unknown),
+    ]) {
+      final mapped = mapConnectError(
+        _withDetail(
+          connect.Code.failedPrecondition,
+          'conflict',
+          common.ErrorDetail(
+            reason: common.ErrorReason.ERROR_REASON_MODERATION_CONFLICT,
+            message: 'conflict',
+            metadata: {'conflict': wire}.entries,
+          ),
+        ),
+      );
+      expect(
+        mapped,
+        isA<ModerationConflictException>().having(
+          (e) => e.conflict,
+          'conflict',
+          want,
+        ),
+      );
+    }
+  });
+
   test('maps SUBSCRIPTION_REQUIRED with its feature', () {
     final mapped = mapConnectError(
       _withDetail(
@@ -784,23 +813,20 @@ void main() {
   });
 
   group('ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED', () {
-    test(
-      'maps FAILED_PRECONDITION + SIGN_IN_METHOD_UNCONFIRMED to '
-      'SignInMethodUnconfirmedException with fixed copy',
-      () {
-        final mapped = mapConnectError(
-          _withDetail(
-            connect.Code.failedPrecondition,
-            'raw server text',
-            common.ErrorDetail(
-              reason: common.ErrorReason.ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
-              message: 'server detail text',
-            ),
+    test('maps FAILED_PRECONDITION + SIGN_IN_METHOD_UNCONFIRMED to '
+        'SignInMethodUnconfirmedException with fixed copy', () {
+      final mapped = mapConnectError(
+        _withDetail(
+          connect.Code.failedPrecondition,
+          'raw server text',
+          common.ErrorDetail(
+            reason: common.ErrorReason.ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
+            message: 'server detail text',
           ),
-        );
-        expect(mapped, isA<SignInMethodUnconfirmedException>());
-        expect(mapped.message, SignInMethodUnconfirmedException.userMessage);
-      },
-    );
+        ),
+      );
+      expect(mapped, isA<SignInMethodUnconfirmedException>());
+      expect(mapped.message, SignInMethodUnconfirmedException.userMessage);
+    });
   });
 }

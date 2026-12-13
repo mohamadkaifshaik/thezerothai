@@ -31,6 +31,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// ModerationServiceName is the fully-qualified name of the ModerationService service.
 	ModerationServiceName = "dzeroth.moderation.v1.ModerationService"
+	// ModerationAdminServiceName is the fully-qualified name of the ModerationAdminService service.
+	ModerationAdminServiceName = "dzeroth.moderation.v1.ModerationAdminService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -44,6 +46,24 @@ const (
 	// ModerationServiceReportContentProcedure is the fully-qualified name of the ModerationService's
 	// ReportContent RPC.
 	ModerationServiceReportContentProcedure = "/dzeroth.moderation.v1.ModerationService/ReportContent"
+	// ModerationAdminServiceGetStaffRoleProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetStaffRole RPC.
+	ModerationAdminServiceGetStaffRoleProcedure = "/dzeroth.moderation.v1.ModerationAdminService/GetStaffRole"
+	// ModerationAdminServiceListCasesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListCases RPC.
+	ModerationAdminServiceListCasesProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ListCases"
+	// ModerationAdminServiceGetCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetCase RPC.
+	ModerationAdminServiceGetCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/GetCase"
+	// ModerationAdminServiceClaimCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's ClaimCase RPC.
+	ModerationAdminServiceClaimCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ClaimCase"
+	// ModerationAdminServiceReleaseCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's ReleaseCase RPC.
+	ModerationAdminServiceReleaseCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ReleaseCase"
+	// ModerationAdminServiceResolveCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's ResolveCase RPC.
+	ModerationAdminServiceResolveCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ResolveCase"
 )
 
 // ModerationServiceClient is a client for the dzeroth.moderation.v1.ModerationService service.
@@ -153,4 +173,241 @@ type UnimplementedModerationServiceHandler struct{}
 
 func (UnimplementedModerationServiceHandler) ReportContent(context.Context, *connect.Request[v1.ReportContentRequest]) (*connect.Response[v1.ReportContentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationService.ReportContent is not implemented"))
+}
+
+// ModerationAdminServiceClient is a client for the dzeroth.moderation.v1.ModerationAdminService
+// service.
+type ModerationAdminServiceClient interface {
+	// The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+	// A display hint only: every other RPC checks the role again.
+	GetStaffRole(context.Context, *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error)
+	// The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+	// target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+	// VALIDATION "page_token".
+	ListCases(context.Context, *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error)
+	// One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+	// (newest first, at most 50). Missing => NOT_FOUND.
+	GetCase(context.Context, *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error)
+	// PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+	// => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+	ClaimCase(context.Context, *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error)
+	// IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+	ReleaseCase(context.Context, *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error)
+	// Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+	// be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+	// case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+	// post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+	ResolveCase(context.Context, *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error)
+}
+
+// NewModerationAdminServiceClient constructs a client for the
+// dzeroth.moderation.v1.ModerationAdminService service. By default, it uses the Connect protocol
+// with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To
+// use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb()
+// options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ModerationAdminServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	moderationAdminServiceMethods := v1.File_dzeroth_moderation_v1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
+	return &moderationAdminServiceClient{
+		getStaffRole: connect.NewClient[v1.GetStaffRoleRequest, v1.GetStaffRoleResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetStaffRoleProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetStaffRole")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCases: connect.NewClient[v1.ListCasesRequest, v1.ListCasesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListCasesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListCases")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getCase: connect.NewClient[v1.GetCaseRequest, v1.GetCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetCase")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		claimCase: connect.NewClient[v1.ClaimCaseRequest, v1.ClaimCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceClaimCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ClaimCase")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseCase: connect.NewClient[v1.ReleaseCaseRequest, v1.ReleaseCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceReleaseCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ReleaseCase")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveCase: connect.NewClient[v1.ResolveCaseRequest, v1.ResolveCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceResolveCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveCase")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// moderationAdminServiceClient implements ModerationAdminServiceClient.
+type moderationAdminServiceClient struct {
+	getStaffRole *connect.Client[v1.GetStaffRoleRequest, v1.GetStaffRoleResponse]
+	listCases    *connect.Client[v1.ListCasesRequest, v1.ListCasesResponse]
+	getCase      *connect.Client[v1.GetCaseRequest, v1.GetCaseResponse]
+	claimCase    *connect.Client[v1.ClaimCaseRequest, v1.ClaimCaseResponse]
+	releaseCase  *connect.Client[v1.ReleaseCaseRequest, v1.ReleaseCaseResponse]
+	resolveCase  *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
+}
+
+// GetStaffRole calls dzeroth.moderation.v1.ModerationAdminService.GetStaffRole.
+func (c *moderationAdminServiceClient) GetStaffRole(ctx context.Context, req *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error) {
+	return c.getStaffRole.CallUnary(ctx, req)
+}
+
+// ListCases calls dzeroth.moderation.v1.ModerationAdminService.ListCases.
+func (c *moderationAdminServiceClient) ListCases(ctx context.Context, req *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error) {
+	return c.listCases.CallUnary(ctx, req)
+}
+
+// GetCase calls dzeroth.moderation.v1.ModerationAdminService.GetCase.
+func (c *moderationAdminServiceClient) GetCase(ctx context.Context, req *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error) {
+	return c.getCase.CallUnary(ctx, req)
+}
+
+// ClaimCase calls dzeroth.moderation.v1.ModerationAdminService.ClaimCase.
+func (c *moderationAdminServiceClient) ClaimCase(ctx context.Context, req *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error) {
+	return c.claimCase.CallUnary(ctx, req)
+}
+
+// ReleaseCase calls dzeroth.moderation.v1.ModerationAdminService.ReleaseCase.
+func (c *moderationAdminServiceClient) ReleaseCase(ctx context.Context, req *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error) {
+	return c.releaseCase.CallUnary(ctx, req)
+}
+
+// ResolveCase calls dzeroth.moderation.v1.ModerationAdminService.ResolveCase.
+func (c *moderationAdminServiceClient) ResolveCase(ctx context.Context, req *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error) {
+	return c.resolveCase.CallUnary(ctx, req)
+}
+
+// ModerationAdminServiceHandler is an implementation of the
+// dzeroth.moderation.v1.ModerationAdminService service.
+type ModerationAdminServiceHandler interface {
+	// The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+	// A display hint only: every other RPC checks the role again.
+	GetStaffRole(context.Context, *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error)
+	// The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+	// target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+	// VALIDATION "page_token".
+	ListCases(context.Context, *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error)
+	// One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+	// (newest first, at most 50). Missing => NOT_FOUND.
+	GetCase(context.Context, *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error)
+	// PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+	// => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+	ClaimCase(context.Context, *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error)
+	// IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+	ReleaseCase(context.Context, *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error)
+	// Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+	// be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+	// case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+	// post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+	ResolveCase(context.Context, *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error)
+}
+
+// NewModerationAdminServiceHandler builds an HTTP handler from the service implementation. It
+// returns the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	moderationAdminServiceMethods := v1.File_dzeroth_moderation_v1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
+	moderationAdminServiceGetStaffRoleHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetStaffRoleProcedure,
+		svc.GetStaffRole,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetStaffRole")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListCasesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListCasesProcedure,
+		svc.ListCases,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListCases")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetCaseProcedure,
+		svc.GetCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetCase")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceClaimCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceClaimCaseProcedure,
+		svc.ClaimCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ClaimCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceReleaseCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceReleaseCaseProcedure,
+		svc.ReleaseCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ReleaseCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceResolveCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceResolveCaseProcedure,
+		svc.ResolveCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/dzeroth.moderation.v1.ModerationAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ModerationAdminServiceGetStaffRoleProcedure:
+			moderationAdminServiceGetStaffRoleHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListCasesProcedure:
+			moderationAdminServiceListCasesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetCaseProcedure:
+			moderationAdminServiceGetCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceClaimCaseProcedure:
+			moderationAdminServiceClaimCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceReleaseCaseProcedure:
+			moderationAdminServiceReleaseCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceResolveCaseProcedure:
+			moderationAdminServiceResolveCaseHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedModerationAdminServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedModerationAdminServiceHandler struct{}
+
+func (UnimplementedModerationAdminServiceHandler) GetStaffRole(context.Context, *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.GetStaffRole is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListCases(context.Context, *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ListCases is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetCase(context.Context, *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.GetCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ClaimCase(context.Context, *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ClaimCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ReleaseCase(context.Context, *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ReleaseCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ResolveCase(context.Context, *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ResolveCase is not implemented"))
 }

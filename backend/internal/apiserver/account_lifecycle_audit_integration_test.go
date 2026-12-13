@@ -261,7 +261,12 @@ func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) 
 			if _, err := e.fs.Doc("users/"+u.uid).Update(ctx, upd); err != nil {
 				t.Fatal(err)
 			}
-			fresh := &lifecycleEnv{chainEnv: newChainSharing(t, e), cfg: e.cfg} // no cached ACTIVE profile
+			// A fresh chain (no cached ACTIVE profile) whose limits admit the ~200-call walk from one user and IP.
+			fresh := &lifecycleEnv{chainEnv: newChain(t, func(c *config.Config) {
+				c.FeatureAccountLifecycle = flags.Spec{Name: "account_lifecycle", Mode: flags.On}
+				c.JobsTopic, c.ExportBucket = e.cfg.JobsTopic, e.cfg.ExportBucket
+				c.RateLimit.PreAuthIPPerMinute, c.RateLimit.PerIPPerMinute, c.RateLimit.PerUserPerMinute = 1_000_000, 1_000_000, 1_000_000
+			}), cfg: e.cfg}
 			mounted, restricted := 0, 0
 			for _, p := range procedures {
 				if _, ok := exempt[p]; ok || p == identityv1connect.IdentityServiceDeleteAccountProcedure {

@@ -69,6 +69,8 @@ type backends struct {
 	// append-only moderation log. actor is set by run once --actor is authorized, before the command runs.
 	staff moderation.StaffStore
 	audit moderation.AuditLog
+	// cases serves reports backfill-cases.
+	cases caseBackfiller
 	actor moderation.Actor
 	// messages takes one direct message down (`opsctl messages takedown`).
 	messages messaging.Moderator
@@ -234,6 +236,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		reports:          moderationRepo,
 		staff:            moderationRepo,
 		audit:            moderationRepo,
+		cases:            moderationRepo,
 		messages:         msgRepo,
 		placeholder:      msgRepo,
 		plaintext:        msgRepo,
@@ -525,7 +528,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 2
 	}
 	if cmd == "reports" && sub == "" {
-		fmt.Fprintf(errOut, "reports needs a sub-command: list, show or resolve\n%s", usage)
+		fmt.Fprintf(errOut, "reports needs a sub-command: list, show, resolve or backfill-cases\n%s", usage)
 		return 2
 	}
 	if cmd == "trends" {

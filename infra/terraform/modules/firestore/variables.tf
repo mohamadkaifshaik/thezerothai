@@ -48,6 +48,12 @@ variable "ttl_fields" {
       collection = "reports"
       field      = "expireAt"
     }
+    # A closed moderation case (moderationCases/{caseId}); expireAt = resolvedAt + 90 days, absent while the case
+    # is open (a new report reopens it and removes the field), so open cases never expire.
+    moderation_cases_expire_at = {
+      collection = "moderationCases"
+      field      = "expireAt"
+    }
     # The copied text of a MESSAGE report at reports/{id}/evidence/message; expireAt =
     # filing + 180 days, shortened to resolvedAt + 90 days when the report is resolved. Collection-group key; the report stays.
     report_evidence_expire_at = {

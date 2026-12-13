@@ -186,6 +186,9 @@ type Report struct {
 	Resolution     Resolution
 	ResolutionNote string
 	ExpireAt       time.Time
+	// CaseID is the target's moderationCases id (set by Repo.Create); ReporterAge the reporter's account age bucket.
+	CaseID      string
+	ReporterAge ReporterAge
 }
 
 // ReportInput is the ReportContent request at the domain layer (server.go converts from the proto).

@@ -568,6 +568,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		AllowAnonymous:          cfg.AuthEmulator,
 	})
 	moderationServer := moderation.NewServer(moderationSvc, featureFlags)
+	// The moderation console: every RPC checks the caller's staff role (staffRoles/{uid}) server-side.
+	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
+		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
+	})
 	// post_delete (media, engagement): one message, one composite handler.
 	postDeleteJob := postDeleteChain{
 		media: mediaMod.jobs,
@@ -833,6 +837,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return moderationv1connect.NewModerationServiceHandler(moderationServer, o...)
+	})
+	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
+		return moderationv1connect.NewModerationAdminServiceHandler(moderationAdmin, o...)
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return notificationsv1connect.NewNotificationServiceHandler(notifServer, o...)
