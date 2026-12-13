@@ -32,6 +32,27 @@ const _webm =
     'o5OBAu4AhgBAkpwATuAAAyAAAFRwo5OBA2sAhgBAkpwAUAAAAyAAAFRwHFO7a5G7j7OBALeK'
     '94EB8YIBgPCBAw==';
 
+/// Kilobits per second the Android test's local server sends at; 0 sends at
+/// once. The nightly run sets it (`--dart-define=VIDEO_THROTTLE_KBPS=256`, a
+/// weak 3G link) so playback starts from a slow, chunked response the way it
+/// does on a poor mobile network (media audit 4C.4).
+const _throttleKbps = int.fromEnvironment('VIDEO_THROTTLE_KBPS');
+
+/// Writes [bytes] to [response], at [_throttleKbps] when it is set: one chunk
+/// every 100 ms, flushed, so the player sees a slow stream, not one late body.
+Future<void> _send(HttpResponse response, List<int> bytes) async {
+  if (_throttleKbps <= 0) {
+    response.add(bytes);
+    return;
+  }
+  final chunk = (_throttleKbps * 1000 ~/ 8 ~/ 10).clamp(1, bytes.length);
+  for (var i = 0; i < bytes.length; i += chunk) {
+    response.add(bytes.sublist(i, (i + chunk).clamp(0, bytes.length)));
+    await response.flush();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -112,7 +133,7 @@ void main() {
       server.listen((request) async {
         request.response.headers.contentType = ContentType('video', 'mp4');
         request.response.contentLength = bytes.length;
-        request.response.add(bytes);
+        await _send(request.response, bytes);
         await request.response.close();
       });
 
@@ -143,7 +164,10 @@ void main() {
       );
 
       Future<void> until(String phase, bool Function() ready) async {
-        final deadline = DateTime.now().add(const Duration(seconds: 15));
+        // A throttled run gets longer: the clip arrives over several seconds.
+        final deadline = DateTime.now().add(
+          Duration(seconds: _throttleKbps > 0 ? 45 : 15),
+        );
         while (!ready() && DateTime.now().isBefore(deadline)) {
           await tester.pump(const Duration(milliseconds: 50));
         }
