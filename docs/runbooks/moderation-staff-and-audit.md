@@ -68,3 +68,10 @@ resolution again is a success. Commands that resolve through `--report` print a 
 
 `firebase deploy --only firestore:indexes` adds the `moderationAudit (targetKey ASC, at DESC)` index. No rules
 change: clients still have no Firestore access.
+
+## Account deletion
+
+The `reports` step of account deletion (`PurgeReporter`) also deletes `staffRoles/{uid}` and, in every `moderationAudit`
+entry that names the account as the staff actor or as an `ACCOUNT` / `STAFF` target, replaces the uid with `deleted`.
+That is the only update any code path makes to an audit entry: the action, states, reason, note and time are kept, so
+the decision record survives without the identity. Neither collection is exported.

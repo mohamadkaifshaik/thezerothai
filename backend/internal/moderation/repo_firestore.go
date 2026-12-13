@@ -568,7 +568,8 @@ func (r *FirestoreRepo) PurgeReporter(ctx context.Context, uid string, cp Checkp
 		return cp, false, fmt.Errorf("moderation: purge %s: query: %w", logger.HashUID(uid), err)
 	}
 	if len(docs) == 0 {
-		return cp, true, nil
+		// The reports are done: the staff role and the account's identifiers in the audit log go next.
+		return r.purgeStaffAndAudit(ctx, uid, cp)
 	}
 	b := store.NewFirestoreBatch(r.client)
 	for _, s := range docs {
@@ -586,5 +587,8 @@ func (r *FirestoreRepo) PurgeReporter(ctx context.Context, uid string, cp Checkp
 	}
 	next := Checkpoint{Cleared: cp.Cleared + len(docs)}
 	slog.InfoContext(ctx, "moderation_purge_batch", "uid_hash", logger.HashUID(uid), "reports", len(docs), "cleared_total", next.Cleared)
-	return next, len(docs) < opsPage, nil
+	if len(docs) < opsPage {
+		return r.purgeStaffAndAudit(ctx, uid, next)
+	}
+	return next, false, nil
 }

@@ -5,6 +5,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -210,5 +211,65 @@ func TestStaff_GrantRevokeBootstrapAreAudited(t *testing.T) {
 	ms, err := repo.ListStaff(ctx)
 	if err != nil || len(ms) != 1 || ms[0].UID != "admin-1" {
 		t.Fatalf("staff = %+v err=%v", ms, err)
+	}
+}
+
+// Account deletion removes the staff role and replaces the uid in every audit entry that names it (as the actor, or as
+// the ACCOUNT / STAFF target); the decision record itself (action, states, time) stays, and other accounts are untouched.
+func TestPurgeReporter_RemovesStaffRoleAndPseudonymisesAudit(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, nil)
+	ctx := context.Background()
+	if err := repo.BootstrapAdmin(ctx, "admin-1", auditT0); err != nil {
+		t.Fatal(err)
+	}
+	admin := StaffActor("admin-1", RoleAdmin)
+	if _, err := repo.GrantStaff(ctx, admin, "mod-gone", RolePlatformModerator, "hired", auditT0); err != nil {
+		t.Fatal(err)
+	}
+	// mod-gone acts on an account, and is itself the target of an enforcement.
+	if _, err := repo.AppendAudit(ctx, AuditEntry{Actor: StaffActor("mod-gone", RolePlatformModerator), Action: AuditEnforcement,
+		TargetType: TargetAccount, TargetID: "u-other", Command: "suspend-user", Outcome: AuditOutcomeOK, At: auditT0, IdempotencyKey: "purge-test-key-0001"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.AppendAudit(ctx, AuditEntry{Actor: admin, Action: AuditEnforcement,
+		TargetType: TargetAccount, TargetID: "mod-gone", Command: "suspend-user", Outcome: AuditOutcomeOK, At: auditT0, IdempotencyKey: "purge-test-key-0002"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, done, err := repo.PurgeReporter(ctx, "mod-gone", Checkpoint{}); err != nil || !done {
+		t.Fatalf("purge: done=%v err=%v", done, err)
+	}
+	if _, done, err := repo.PurgeReporter(ctx, "mod-gone", Checkpoint{}); err != nil || !done {
+		t.Fatalf("second purge: done=%v err=%v", done, err)
+	}
+	if role, err := repo.StaffRole(ctx, "mod-gone"); err != nil || role != RoleNone {
+		t.Fatalf("staff role after purge = %q %v", role, err)
+	}
+	docs, err := repo.auditCol().Documents(ctx).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range docs {
+		for k, v := range d.Data() {
+			if s, ok := v.(string); ok && strings.Contains(s, "mod-gone") {
+				t.Errorf("audit %s field %s still names the deleted account: %q", d.Ref.ID, k, s)
+			}
+		}
+	}
+	for _, k := range []struct {
+		t  TargetType
+		id string
+	}{{TargetAccount, deletedAccount}, {AuditTargetStaff, deletedAccount}, {TargetAccount, "u-other"}} {
+		got, err := repo.ListAudit(ctx, k.t, k.id, 50)
+		if err != nil || len(got) == 0 {
+			t.Errorf("ListAudit(%s:%s) = %d entries, err=%v; the decision record must survive", k.t, k.id, len(got), err)
+		}
+	}
+	if got, _ := repo.ListAudit(ctx, TargetAccount, "u-other", 50); len(got) != 1 || got[0].Actor.UID != deletedAccount || got[0].Command != "suspend-user" {
+		t.Errorf("u-other's entry = %+v, want actor %q with the command kept", got, deletedAccount)
+	}
+	if role, _ := repo.StaffRole(ctx, "admin-1"); role != RoleAdmin {
+		t.Errorf("unrelated admin role = %q", role)
 	}
 }
