@@ -47,7 +47,7 @@ func (f *fakeLists) Get(ctx context.Context, id string) (lists.List, error) {
 func runLists(f *fakeLists, stdin string, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{lists: f, close: func() {}}, nil
+		return &backends{lists: f, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)
@@ -164,7 +164,7 @@ const testListReportID = "0123456789abcdef0123456789abcdef"
 func runListsWithReports(f *fakeLists, ops *fakeOps, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{lists: f, reports: ops, close: func() {}}, nil
+		return &backends{lists: f, reports: ops, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), append(args, "--project", "dzeroth-dev"), strings.NewReader(""), &out, &errOut, open, now)

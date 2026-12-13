@@ -260,6 +260,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		res = CreateResult{}
 		snap, err := tx.Get(r.ref(p.Report.ID))
 		reopen := false
+		prevResolution := ""
 		switch {
 		case err == nil:
 			var cur reportDoc
@@ -271,6 +272,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 				return nil
 			}
 			reopen = true
+			prevResolution = cur.Resolution
 		case status.Code(err) != codes.NotFound:
 			return fmt.Errorf("moderation: get report: %w", err)
 		}
@@ -285,6 +287,15 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		if reopen {
 			res.Reopened = true
 			b.Update(r.ref(p.Report.ID), reopenUpdates(p.Report))
+			// The decision being reopened stays in the audit log (its REPORT_RESOLVED entry); this entry records the
+			// reopen itself. The reporter is never named in the log.
+			if err := r.writeAudit(b, AuditEntry{
+				Actor: Actor{Kind: ActorReporter}, Action: AuditReportReopened, TargetType: p.Report.TargetType, TargetID: p.Report.TargetID,
+				ReportID: p.Report.ID, ReasonCode: string(p.Report.Reason), PriorState: reportState(StatusResolved, Resolution(prevResolution)),
+				NewState: string(StatusOpen), At: p.Report.CreatedAt,
+			}); err != nil {
+				return err
+			}
 		} else {
 			b.Create(r.ref(p.Report.ID), toDoc(p.Report))
 		}
@@ -455,17 +466,30 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (Report, error) {
 	return rep, nil
 }
 
-// Resolve implements Ops: one transaction that writes nothing when the report is already resolved. A MESSAGE report also
-// reads its evidence child and, when the child outlives resolvedAt + Retention, shortens it to that instant.
-func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, note string, now time.Time) (Report, error) {
+// Resolve implements Ops: one transaction that re-reads the actor's staff role, the report and (MESSAGE) its evidence
+// child, then writes the resolution and its REPORT_RESOLVED audit entry together. An already resolved report writes
+// nothing: the same resolution is an idempotent success, a different one is ErrResolutionConflict (two moderators raced).
+// A MESSAGE report's evidence child is shortened to resolvedAt + Retention when it would outlive that.
+func (r *FirestoreRepo) Resolve(ctx context.Context, actor Actor, id string, res Resolution, note string, now time.Time) (Report, error) {
 	if !res.Valid() {
 		return Report{}, fmt.Errorf("moderation: invalid resolution %q", res)
 	}
 	if id == "" {
 		return Report{}, ErrNotFound
 	}
+	if actor.Kind != ActorStaff {
+		return Report{}, fmt.Errorf("%w (%s)", ErrNotStaff, PermResolveReports)
+	}
 	var out Report
 	_, err := store.RunTransaction(ctx, r.client, func(ctx context.Context, tx *firestore.Transaction) error {
+		role, err := r.readStaffTx(tx, actor.UID)
+		if err != nil {
+			return err
+		}
+		actor := StaffActor(actor.UID, role)
+		if err := Authorize(actor, PermResolveReports); err != nil {
+			return err
+		}
 		s, err := tx.Get(r.ref(id))
 		if err != nil {
 			if status.Code(err) == codes.NotFound {
@@ -479,6 +503,9 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, 
 		}
 		if Status(d.Status) == StatusResolved {
 			out = d.toReport(id)
+			if Resolution(d.Resolution) != res {
+				return ErrResolutionConflict
+			}
 			return nil
 		}
 		// Read the child before any write; it must not outlive the report (a TTL'd parent does not delete it).
@@ -509,6 +536,13 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, 
 		if child != nil && child.ExpireAt.After(exp) {
 			b.Update(r.evidenceRef(id), []firestore.Update{{Path: "expireAt", Value: exp}})
 		}
+		if err := r.writeAudit(b, AuditEntry{
+			Actor: actor, Action: AuditReportResolved, TargetType: TargetType(d.TargetType), TargetID: d.TargetID, ReportID: id,
+			ReasonCode: string(res), PriorState: reportState(Status(d.Status), Resolution(d.Resolution)),
+			NewState: reportState(StatusResolved, res), Note: note, At: at,
+		}); err != nil {
+			return err
+		}
 		if err := b.Err(); err != nil {
 			return err
 		}
@@ -516,6 +550,9 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, 
 		out = d.toReport(id)
 		return nil
 	})
+	if errors.Is(err, ErrResolutionConflict) {
+		return out, err
+	}
 	if err != nil {
 		return Report{}, err
 	}

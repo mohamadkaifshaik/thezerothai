@@ -62,7 +62,7 @@ func newMsgFixture() *msgFixture {
 func (m *msgFixture) run(stdin string, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{reports: m.ops, messages: m.mod, close: func() {}}, nil
+		return &backends{reports: m.ops, messages: m.mod, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)
@@ -511,7 +511,7 @@ func (f *fakeMigrator) MigratePlaceholder(_ context.Context, after string, dryRu
 func runMigrate(m *fakeMigrator, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{placeholder: m, close: func() {}}, nil
+		return &backends{placeholder: m, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	code = run(context.Background(), append([]string{"messages", "migrate-placeholder"}, args...), strings.NewReader(""), &out, &errOut, open, time.Now)
 	return code, out.String(), errOut.String()

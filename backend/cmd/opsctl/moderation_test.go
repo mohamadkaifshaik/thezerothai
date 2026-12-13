@@ -32,6 +32,8 @@ type fakeOps struct {
 	getErr error
 	// report, when set, is what Get returns (default: an OPEN report of testPostID owned by "u2").
 	report *moderation.Report
+	// actors is the actor of each Resolve call.
+	actors []moderation.Actor
 }
 
 func (f *fakeOps) List(_ context.Context, st moderation.Status, _ int) ([]moderation.Report, error) {
@@ -53,7 +55,8 @@ func (f *fakeOps) Get(_ context.Context, id string) (moderation.Report, error) {
 		Evidence: &moderation.Evidence{Text: "evidence", AuthorHandle: "bob", MediaIDs: []string{"m1", "m2"}}}, nil
 }
 
-func (f *fakeOps) Resolve(_ context.Context, id string, res moderation.Resolution, note string, now time.Time) (moderation.Report, error) {
+func (f *fakeOps) Resolve(_ context.Context, actor moderation.Actor, id string, res moderation.Resolution, note string, now time.Time) (moderation.Report, error) {
+	f.actors = append(f.actors, actor)
 	if f.resolved == nil {
 		f.resolved = map[string]moderation.Resolution{}
 		f.notes = map[string]string{}
@@ -231,17 +234,27 @@ type modFixture struct {
 	onSleep func()
 	// plannedPosts is what the dry-run plan reports; 0 means 7.
 	plannedPosts int64
+	// staff and audit are shared by every run of the fixture.
+	staff *fakeStaff
+	audit *memAudit
 }
 
 func newModFixture() *modFixture {
 	m := &modFixture{ops: &fakeOps{}, mod: &fakeModerator{}, acc: &fakeAccounts{}, sweep: &fakeSweeper{},
-		copied: &fakeCopied{}, cleanup: &fakeCleanup{moreFor: map[string]bool{}}, removals: &fakeRemovals{}, plat: &fakePlatform{}}
+		copied: &fakeCopied{}, cleanup: &fakeCleanup{moreFor: map[string]bool{}}, removals: &fakeRemovals{}, plat: &fakePlatform{},
+		staff: &fakeStaff{}, audit: &memAudit{}}
 	m.sweep.order = &m.order
 	m.cleanup.order = &m.order
 	return m
 }
 
 func (m *modFixture) run(stdin string, args ...string) (code int, stdout, stderr string) {
+	if m.staff == nil {
+		m.staff = &fakeStaff{}
+	}
+	if m.audit == nil {
+		m.audit = &memAudit{}
+	}
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
 		return &backends{
@@ -258,6 +271,7 @@ func (m *modFixture) run(stdin string, args ...string) (code int, stdout, stderr
 				}
 				return nil
 			},
+			staff: m.staff, audit: m.audit,
 			close: func() {},
 		}, nil
 	}

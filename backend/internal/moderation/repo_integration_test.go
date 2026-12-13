@@ -119,7 +119,7 @@ func TestRepo_RepostEvidenceOriginalPostID(t *testing.T) {
 		!reflect.DeepEqual(got.Evidence.PollChoices, []string{"Yes", "No"}) {
 		t.Fatalf("stored = %+v err=%v", got, err)
 	}
-	if _, err := repo.Resolve(context.Background(), r.ID, ResolutionNoAction, "", t0.Add(time.Hour)); err != nil {
+	if _, err := repo.Resolve(context.Background(), seedModerator(t, repo), r.ID, ResolutionNoAction, "", t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	again := sampleReport("u-rep", TargetPost, pidN(8), "u-bob", t0.Add(time.Hour))
@@ -143,7 +143,7 @@ func TestRepo_ReReportAfterResolvedReopens(t *testing.T) {
 	if _, err := repo.Create(context.Background(), CreateParams{Report: first, QuotaLimit: 5}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.Resolve(context.Background(), first.ID, ResolutionNoAction, "fine", t0.Add(time.Hour)); err != nil {
+	if _, err := repo.Resolve(context.Background(), seedModerator(t, repo), first.ID, ResolutionNoAction, "fine", t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -207,7 +207,7 @@ func TestOps_ListResolveAndRetention(t *testing.T) {
 
 	resolvedAt := base.Add(48 * time.Hour)
 	ctx = context.Background()
-	got, err := repo.Resolve(ctx, ids[0], ResolutionTakedown, "removed", resolvedAt)
+	got, err := repo.Resolve(ctx, seedModerator(t, repo), ids[0], ResolutionTakedown, "removed", resolvedAt)
 	if err != nil || got.Status != StatusResolved || !got.ExpireAt.Equal(resolvedAt.Add(90*24*time.Hour)) {
 		t.Fatalf("resolve = %+v err=%v", got, err)
 	}
@@ -230,11 +230,15 @@ func TestOps_ListResolveAndRetention(t *testing.T) {
 		t.Fatal("an open report must not carry expireAt")
 	}
 
-	// Resolving again changes nothing.
+	// Resolving again with another resolution changes nothing and says so (a second moderator raced the first).
 	ctx = context.Background()
-	again, err := repo.Resolve(ctx, ids[0], ResolutionDismissed, "later", resolvedAt.Add(time.Hour))
-	if err != nil || again.Resolution != ResolutionTakedown {
-		t.Fatalf("second resolve = %+v err=%v", again, err)
+	again, err := repo.Resolve(ctx, seedModerator(t, repo), ids[0], ResolutionDismissed, "later", resolvedAt.Add(time.Hour))
+	if !errors.Is(err, ErrResolutionConflict) || again.Resolution != ResolutionTakedown {
+		t.Fatalf("second resolve = %+v err=%v, want the first resolution and ErrResolutionConflict", again, err)
+	}
+	// The same resolution again is an idempotent success.
+	if same, err := repo.Resolve(ctx, seedModerator(t, repo), ids[0], ResolutionTakedown, "removed", resolvedAt.Add(time.Hour)); err != nil || same.Resolution != ResolutionTakedown {
+		t.Fatalf("repeat resolve = %+v err=%v", same, err)
 	}
 
 	open, _ = repo.List(context.Background(), StatusOpen, 50)
@@ -264,7 +268,7 @@ func TestEraserAndExport_ReporterOnly(t *testing.T) {
 
 	// One of them is resolved before the account goes: its note is cleared with the reporter id.
 	resolvedID := ReportID("u-gone", TargetPost, pidN(20))
-	if _, err := repo.Resolve(context.Background(), resolvedID, ResolutionNoAction, "fine", now); err != nil {
+	if _, err := repo.Resolve(context.Background(), seedModerator(t, repo), resolvedID, ResolutionNoAction, "fine", now); err != nil {
 		t.Fatal(err)
 	}
 
@@ -481,7 +485,7 @@ func TestRepo_IsOpen(t *testing.T) {
 		}
 	}
 	check("open", r.ID, true)
-	if _, err := repo.Resolve(context.Background(), r.ID, ResolutionDismissed, "", now); err != nil {
+	if _, err := repo.Resolve(context.Background(), seedModerator(t, repo), r.ID, ResolutionDismissed, "", now); err != nil {
 		t.Fatal(err)
 	}
 	check("resolved", r.ID, false)
@@ -534,7 +538,7 @@ func TestRepo_MessageEvidenceChild(t *testing.T) {
 
 	resolvedAt := t0.Add(10 * 24 * time.Hour) // resolved + 90 d (day 100) is earlier than filing + 180 d: the child is shortened
 	ctx = context.Background()
-	res, err := repo.Resolve(ctx, first.ID, ResolutionNoAction, "", resolvedAt)
+	res, err := repo.Resolve(ctx, seedModerator(t, repo), first.ID, ResolutionNoAction, "", resolvedAt)
 	if err != nil || !res.ExpireAt.Equal(resolvedAt.Add(Retention)) {
 		t.Fatalf("resolve = %+v err=%v", res, err)
 	}
@@ -543,7 +547,7 @@ func TestRepo_MessageEvidenceChild(t *testing.T) {
 		t.Fatalf("child expireAt after resolve = %v, want resolvedAt + 90 d", v)
 	}
 	ctx = context.Background()
-	if _, err := repo.Resolve(ctx, first.ID, ResolutionNoAction, "", resolvedAt.Add(time.Hour)); err != nil {
+	if _, err := repo.Resolve(ctx, seedModerator(t, repo), first.ID, ResolutionNoAction, "", resolvedAt.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -578,7 +582,7 @@ func TestRepo_MessageEvidenceChildNotLengthenedByLateResolve(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if _, err := repo.Resolve(ctx, r.ID, ResolutionDismissed, "", t0.Add(100*24*time.Hour)); err != nil {
+	if _, err := repo.Resolve(ctx, seedModerator(t, repo), r.ID, ResolutionDismissed, "", t0.Add(100*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	cs, err := client.Collection("reports").Doc(r.ID).Collection("evidence").Doc("message").Get(context.Background())

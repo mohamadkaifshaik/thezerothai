@@ -133,7 +133,7 @@ func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out
 		if res != moderation.ResolutionNoAction && res != moderation.ResolutionDismissed {
 			return usageErr("--resolution must be NO_ACTION or DISMISSED (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report)")
 		}
-		r, err := b.reports.Resolve(cctx, a.id, res, a.note, now())
+		r, err := b.reports.Resolve(cctx, b.actor, a.id, res, a.note, now())
 		if err != nil {
 			return err
 		}
@@ -283,7 +283,12 @@ func orDash(s string) string {
 func resolveReport(ctx context.Context, b *backends, id string, res moderation.Resolution, note string, out io.Writer, now func() time.Time) error {
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	r, err := b.reports.Resolve(cctx, id, res, note, now())
+	r, err := b.reports.Resolve(cctx, b.actor, id, res, note, now())
+	if errors.Is(err, moderation.ErrResolutionConflict) {
+		// The action above applied; the report already carries another moderator's decision, which stands.
+		fmt.Fprintf(out, "warning: report %s was already resolved as %s; it keeps that resolution (not %s)\n", r.ID, r.Resolution, res)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("resolve report %s: %w", id, err)
 	}
