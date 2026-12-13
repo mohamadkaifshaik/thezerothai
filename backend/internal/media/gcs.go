@@ -10,10 +10,10 @@ import (
 )
 
 // servingCacheControl lets the viewer's own browser keep a published object for as long as one signed read stays valid
-// (apiserver's mediaSignedURLTTL, 30 minutes), so scrolling back to a post does not download the same bytes again.
+// (apiserver's mediaSignedMinRemaining: a delivered URL has at least 30 minutes left), so scrolling back to a post does not download the same bytes again.
 // "private" keeps it out of shared caches and CDNs: access still goes through a fresh audience check and a new signed
 // URL once the copy is stale. Objects are content-addressed and never rewritten, so "immutable" skips revalidation.
-// Keep max-age at or below the signed URL lifetime.
+// Keep max-age at or below that minimum remaining lifetime.
 const servingCacheControl = "private, max-age=1800, immutable"
 
 // Buckets implements Signer and Objects over the private upload bucket and the private serving bucket.
