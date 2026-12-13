@@ -516,6 +516,37 @@ void main() {
     await _fails(engine.createDevice(_bytes(1, 3)), MlsErrorCode.badInput);
   });
 
+  testWidgets('a device approval is 64 deterministic bytes; never itself', (
+    tester,
+  ) async {
+    final engine = newEngine();
+    final approver = await engine.createDevice(_bytes(1, 20));
+    final approved = await engine.createDevice(_bytes(2, 20));
+    final sig = await engine.approveDevice(
+      approver.deviceState,
+      approvedDeviceId: _bytes(2, 20),
+      approvedSignatureKey: approved.signaturePublicKey,
+    );
+    expect(sig.length, 64);
+    // Ed25519 is deterministic for one key and one message.
+    expect(
+      await engine.approveDevice(
+        approver.deviceState,
+        approvedDeviceId: _bytes(2, 20),
+        approvedSignatureKey: approved.signaturePublicKey,
+      ),
+      sig,
+    );
+    await _fails(
+      engine.approveDevice(
+        approver.deviceState,
+        approvedDeviceId: _bytes(1, 20),
+        approvedSignatureKey: approver.signaturePublicKey,
+      ),
+      MlsErrorCode.badInput,
+    );
+  });
+
   testWidgets('seal and open round-trip under a random key', (tester) async {
     final engine = newEngine();
     final key = await engine.randomBytes(32);

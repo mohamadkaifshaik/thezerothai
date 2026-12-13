@@ -181,6 +181,15 @@ func (f *fakeRepo) Register(_ context.Context, uid string, d Device, now time.Ti
 		return Device{}, ErrDeviceLimit
 	}
 	d.CreatedAt, d.LastSeenAt = now, now
+	if !d.HeldUntil.IsZero() {
+		held := false
+		for _, have := range f.devices[uid] {
+			held = held || f.live(uid, have.ID)
+		}
+		if !held {
+			d.HeldUntil = time.Time{} // a user's first device is never held
+		}
+	}
 	f.devices[uid] = append(f.devices[uid], d)
 	return f.view(uid, d), nil
 }
@@ -300,7 +309,7 @@ func (f *fakeRepo) ActiveDevices(_ context.Context, uid string, now time.Time) (
 	}
 	out := make([]Device, 0, len(f.devices[uid]))
 	for _, d := range f.devices[uid] {
-		if d.Active(now) && f.live(uid, d.ID) {
+		if d.Usable(now) && f.live(uid, d.ID) {
 			out = append(out, f.view(uid, d))
 		}
 	}
@@ -323,7 +332,7 @@ func (f *fakeRepo) Claim(_ context.Context, targetUID, excludeDeviceID string, n
 	}
 	out := []Claimed{}
 	for _, d := range f.devices[targetUID] {
-		if d.ID == excludeDeviceID || !d.Active(now) || !f.live(targetUID, d.ID) {
+		if d.ID == excludeDeviceID || !d.Usable(now) || !f.live(targetUID, d.ID) {
 			continue
 		}
 		k := devKey(targetUID, d.ID)
@@ -388,12 +397,53 @@ func fakeConvID(callerUID, targetUID string) string { return "c-" + callerUID + 
 type fakeFlags struct {
 	on  map[string]bool
 	off bool
+	// hold is DeviceHoldFlag per uid (off unless set; off globally with off).
+	hold map[string]bool
 }
 
-func (f fakeFlags) Enabled(uid, name string) bool { return name == FlagName && !f.off && f.on[uid] }
-func (f fakeFlags) GloballyOff(name string) bool  { return name == FlagName && f.off }
+func (f fakeFlags) Enabled(uid, name string) bool {
+	switch name {
+	case FlagName:
+		return !f.off && f.on[uid]
+	case DeviceHoldFlag:
+		return !f.off && f.hold[uid]
+	}
+	return false
+}
+func (f fakeFlags) GloballyOff(name string) bool {
+	return (name == FlagName || name == DeviceHoldFlag) && f.off
+}
 
 // fakeClock is a settable clock.
 type fakeClock struct{ t time.Time }
 
 func (c *fakeClock) now() time.Time { return c.t }
+
+// Approve mirrors FirestoreRepo.Approve.
+func (f *fakeRepo) Approve(_ context.Context, uid, deviceID, approverDeviceID string, now time.Time, verify func(approverKey, approvedKey []byte) bool) (Device, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	f.ops = append(f.ops, "Approve")
+	if f.err != nil {
+		return Device{}, f.err
+	}
+	i := f.find(uid, deviceID)
+	if i < 0 || !f.live(uid, deviceID) {
+		return Device{}, ErrNotFound
+	}
+	cur := f.devices[uid][i]
+	if !cur.Held(now) {
+		return f.view(uid, cur), nil
+	}
+	j := f.find(uid, approverDeviceID)
+	if approverDeviceID == deviceID || j < 0 || !f.live(uid, approverDeviceID) || !f.devices[uid][j].Usable(now) {
+		return Device{}, ErrApproverInvalid
+	}
+	if !verify(f.devices[uid][j].SignatureKey, cur.SignatureKey) {
+		return Device{}, ErrBadApproval
+	}
+	cur.HeldUntil = time.Time{}
+	f.devices[uid][i] = cur
+	return f.view(uid, cur), nil
+}

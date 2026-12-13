@@ -64,6 +64,14 @@ const KeyDevice$json = {
     {'1': 'key_package_count', '3': 5, '4': 1, '5': 5, '10': 'keyPackageCount'},
     {'1': 'has_last_resort', '3': 6, '4': 1, '5': 8, '10': 'hasLastResort'},
     {'1': 'inactive', '3': 7, '4': 1, '5': 8, '10': 'inactive'},
+    {
+      '1': 'held_until',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'heldUntil'
+    },
   ],
 };
 
@@ -74,7 +82,8 @@ final $typed_data.Uint8List keyDeviceDescriptor = $convert.base64Decode(
     'Gi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQSPAoMbGFzdF9zZWVuX2F0GA'
     'QgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKbGFzdFNlZW5BdBIqChFrZXlfcGFj'
     'a2FnZV9jb3VudBgFIAEoBVIPa2V5UGFja2FnZUNvdW50EiYKD2hhc19sYXN0X3Jlc29ydBgGIA'
-    'EoCFINaGFzTGFzdFJlc29ydBIaCghpbmFjdGl2ZRgHIAEoCFIIaW5hY3RpdmU=');
+    'EoCFINaGFzTGFzdFJlc29ydBIaCghpbmFjdGl2ZRgHIAEoCFIIaW5hY3RpdmUSOQoKaGVsZF91'
+    'bnRpbBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWhlbGRVbnRpbA==');
 
 @$core.Deprecated('Use registerKeyDeviceRequestDescriptor instead')
 const RegisterKeyDeviceRequest$json = {
@@ -118,6 +127,51 @@ final $typed_data.Uint8List registerKeyDeviceResponseDescriptor =
     $convert.base64Decode(
         'ChlSZWdpc3RlcktleURldmljZVJlc3BvbnNlEjIKBmRldmljZRgBIAEoCzIaLmR6ZXJvdGgua2'
         'V5cy52MS5LZXlEZXZpY2VSBmRldmljZQ==');
+
+@$core.Deprecated('Use approveKeyDeviceRequestDescriptor instead')
+const ApproveKeyDeviceRequest$json = {
+  '1': 'ApproveKeyDeviceRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'device_id', '3': 2, '4': 1, '5': 9, '10': 'deviceId'},
+    {
+      '1': 'approver_device_id',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'approverDeviceId'
+    },
+    {'1': 'signature', '3': 4, '4': 1, '5': 12, '10': 'signature'},
+  ],
+};
+
+/// Descriptor for `ApproveKeyDeviceRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List approveKeyDeviceRequestDescriptor = $convert.base64Decode(
+    'ChdBcHByb3ZlS2V5RGV2aWNlUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDmlkZW'
+    '1wb3RlbmN5S2V5EhsKCWRldmljZV9pZBgCIAEoCVIIZGV2aWNlSWQSLAoSYXBwcm92ZXJfZGV2'
+    'aWNlX2lkGAMgASgJUhBhcHByb3ZlckRldmljZUlkEhwKCXNpZ25hdHVyZRgEIAEoDFIJc2lnbm'
+    'F0dXJl');
+
+@$core.Deprecated('Use approveKeyDeviceResponseDescriptor instead')
+const ApproveKeyDeviceResponse$json = {
+  '1': 'ApproveKeyDeviceResponse',
+  '2': [
+    {
+      '1': 'device',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.keys.v1.KeyDevice',
+      '10': 'device'
+    },
+  ],
+};
+
+/// Descriptor for `ApproveKeyDeviceResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List approveKeyDeviceResponseDescriptor =
+    $convert.base64Decode(
+        'ChhBcHByb3ZlS2V5RGV2aWNlUmVzcG9uc2USMgoGZGV2aWNlGAEgASgLMhouZHplcm90aC5rZX'
+        'lzLnYxLktleURldmljZVIGZGV2aWNl');
 
 @$core.Deprecated('Use listMyKeyDevicesRequestDescriptor instead')
 const ListMyKeyDevicesRequest$json = {
@@ -385,6 +439,11 @@ const $core.Map<$core.String, $core.dynamic> KeyServiceBase$json = {
       '2': '.dzeroth.keys.v1.ClaimKeyPackagesRequest',
       '3': '.dzeroth.keys.v1.ClaimKeyPackagesResponse'
     },
+    {
+      '1': 'ApproveKeyDevice',
+      '2': '.dzeroth.keys.v1.ApproveKeyDeviceRequest',
+      '3': '.dzeroth.keys.v1.ApproveKeyDeviceResponse'
+    },
   ],
 };
 
@@ -407,6 +466,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.keys.v1.ClaimKeyPackagesRequest': ClaimKeyPackagesRequest$json,
   '.dzeroth.keys.v1.ClaimKeyPackagesResponse': ClaimKeyPackagesResponse$json,
   '.dzeroth.keys.v1.ClaimedKeyPackage': ClaimedKeyPackage$json,
+  '.dzeroth.keys.v1.ApproveKeyDeviceRequest': ApproveKeyDeviceRequest$json,
+  '.dzeroth.keys.v1.ApproveKeyDeviceResponse': ApproveKeyDeviceResponse$json,
 };
 
 /// Descriptor for `KeyService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -422,4 +483,6 @@ final $typed_data.Uint8List keyServiceDescriptor = $convert.base64Decode(
     'R2V0S2V5RGV2aWNlcxIlLmR6ZXJvdGgua2V5cy52MS5HZXRLZXlEZXZpY2VzUmVxdWVzdBomLm'
     'R6ZXJvdGgua2V5cy52MS5HZXRLZXlEZXZpY2VzUmVzcG9uc2UiA5ACARJnChBDbGFpbUtleVBh'
     'Y2thZ2VzEiguZHplcm90aC5rZXlzLnYxLkNsYWltS2V5UGFja2FnZXNSZXF1ZXN0GikuZHplcm'
-    '90aC5rZXlzLnYxLkNsYWltS2V5UGFja2FnZXNSZXNwb25zZQ==');
+    '90aC5rZXlzLnYxLkNsYWltS2V5UGFja2FnZXNSZXNwb25zZRJnChBBcHByb3ZlS2V5RGV2aWNl'
+    'EiguZHplcm90aC5rZXlzLnYxLkFwcHJvdmVLZXlEZXZpY2VSZXF1ZXN0GikuZHplcm90aC5rZX'
+    'lzLnYxLkFwcHJvdmVLZXlEZXZpY2VSZXNwb25zZQ==');

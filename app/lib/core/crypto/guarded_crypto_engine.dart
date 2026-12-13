@@ -224,6 +224,19 @@ class GuardedCryptoEngine implements CryptoEngine {
       _call((e) => e.securityCode(a, b));
 
   @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) => _call(
+    (e) => e.approveDevice(
+      deviceState,
+      approvedDeviceId: approvedDeviceId,
+      approvedSignatureKey: approvedSignatureKey,
+    ),
+  );
+
+  @override
   Future<Uint8List> seal(Uint8List key, Uint8List aad, Uint8List plaintext) =>
       _call((e) => e.seal(key, aad, plaintext));
 

@@ -10,6 +10,7 @@
 
 use openmls::prelude::Ciphersuite;
 
+mod approval;
 mod code;
 mod device;
 mod error;
@@ -19,6 +20,9 @@ mod padding;
 mod seal;
 mod state;
 
+pub use approval::{
+    APPROVAL_LABEL, APPROVAL_SIGNATURE_BYTES, approve_device, device_approval_message,
+};
 pub use code::{Party, security_code};
 pub use device::{DeviceCreated, KeyPackages, create_device, generate_key_packages};
 pub use error::{ErrorCode, MlsError};

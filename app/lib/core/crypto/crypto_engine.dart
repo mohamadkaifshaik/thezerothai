@@ -105,6 +105,18 @@ abstract interface class CryptoEngine {
   /// Symmetric in [a] and [b].
   Future<String> securityCode(SecurityParty a, SecurityParty b);
 
+  /// This device's 64-byte Ed25519 approval that [approvedDeviceId] (with
+  /// [approvedSignatureKey], 32 bytes, as the key directory lists it), another
+  /// device of the same user, may join encrypted chats (the new-device hold).
+  /// The signed bytes are fixed by the engine. Reads [deviceState] and changes
+  /// nothing. A malformed id or key, or this device's own id, fails with
+  /// [MlsErrorCode.badInput].
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  });
+
   // Local-storage sealing ---------------------------------------------------
   //
   // AES-256-GCM for values the app stores on the device; not part of MLS.

@@ -32,6 +32,7 @@ class KeyDevice extends $pb.GeneratedMessage {
     $core.int? keyPackageCount,
     $core.bool? hasLastResort,
     $core.bool? inactive,
+    $0.Timestamp? heldUntil,
   }) {
     final result = KeyDevice._();
     if (deviceId != null) result.deviceId = deviceId;
@@ -42,6 +43,7 @@ class KeyDevice extends $pb.GeneratedMessage {
     if (keyPackageCount != null) result.keyPackageCount = keyPackageCount;
     if (hasLastResort != null) result.hasLastResort = hasLastResort;
     if (inactive != null) result.inactive = inactive;
+    if (heldUntil != null) result.heldUntil = heldUntil;
     return result;
   }
 
@@ -69,6 +71,8 @@ class KeyDevice extends $pb.GeneratedMessage {
     ..aI(5, _omitFieldNames ? '' : 'keyPackageCount')
     ..aOB(6, _omitFieldNames ? '' : 'hasLastResort')
     ..aOB(7, _omitFieldNames ? '' : 'inactive')
+    ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'heldUntil',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -167,6 +171,23 @@ class KeyDevice extends $pb.GeneratedMessage {
   $core.bool hasInactive() => $_has(6);
   @$pb.TagNumber(7)
   void clearInactive() => $_clearField(7);
+
+  /// The new-device hold (audit P1-14): with FEATURE_DEVICE_HOLD on for the user, a device registered while the user
+  /// already has a live one is held for 24 hours, or until another of the user's devices approves it
+  /// (ApproveKeyDevice). While held it is left out of GetKeyDevices (for everyone, a shared conversation included),
+  /// ClaimKeyPackages and every welcome target, as an inactive device is; it may still upload key packages. A user's first
+  /// device is never held. Set on the caller's own devices only (ListMyKeyDevices, RegisterKeyDevice), and only while the
+  /// hold lasts; absent otherwise. Clients must not add their own held devices to groups.
+  @$pb.TagNumber(8)
+  $0.Timestamp get heldUntil => $_getN(7);
+  @$pb.TagNumber(8)
+  set heldUntil($0.Timestamp value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHeldUntil() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHeldUntil() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $0.Timestamp ensureHeldUntil() => $_ensure(7);
 }
 
 class RegisterKeyDeviceRequest extends $pb.GeneratedMessage {
@@ -309,6 +330,170 @@ class RegisterKeyDeviceResponse extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<RegisterKeyDeviceResponse>(
           RegisterKeyDeviceResponse.$_createMessage);
   static RegisterKeyDeviceResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  KeyDevice get device => $_getN(0);
+  @$pb.TagNumber(1)
+  set device(KeyDevice value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDevice() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDevice() => $_clearField(1);
+  @$pb.TagNumber(1)
+  KeyDevice ensureDevice() => $_ensure(0);
+}
+
+class ApproveKeyDeviceRequest extends $pb.GeneratedMessage {
+  factory ApproveKeyDeviceRequest({
+    $core.String? idempotencyKey,
+    $core.String? deviceId,
+    $core.String? approverDeviceId,
+    $core.List<$core.int>? signature,
+  }) {
+    final result = ApproveKeyDeviceRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (deviceId != null) result.deviceId = deviceId;
+    if (approverDeviceId != null) result.approverDeviceId = approverDeviceId;
+    if (signature != null) result.signature = signature;
+    return result;
+  }
+
+  ApproveKeyDeviceRequest._();
+
+  factory ApproveKeyDeviceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveKeyDeviceRequest()..mergeFromBuffer(data, registry);
+  factory ApproveKeyDeviceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveKeyDeviceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ApproveKeyDeviceRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.keys.v1'),
+      createEmptyInstance: ApproveKeyDeviceRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'deviceId')
+    ..aOS(3, _omitFieldNames ? '' : 'approverDeviceId')
+    ..a<$core.List<$core.int>>(
+        4, _omitFieldNames ? '' : 'signature', $pb.PbFieldType.OY)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveKeyDeviceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveKeyDeviceRequest copyWith(
+          void Function(ApproveKeyDeviceRequest) updates) =>
+      super.copyWith((message) => updates(message as ApproveKeyDeviceRequest))
+          as ApproveKeyDeviceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ApproveKeyDeviceRequest() / ApproveKeyDeviceRequest.new instead')
+  static ApproveKeyDeviceRequest create() => ApproveKeyDeviceRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ApproveKeyDeviceRequest._();
+  @$core.override
+  ApproveKeyDeviceRequest createEmptyInstance() => ApproveKeyDeviceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ApproveKeyDeviceRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ApproveKeyDeviceRequest>(
+          ApproveKeyDeviceRequest.$_createMessage);
+  static ApproveKeyDeviceRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  /// The held device to release.
+  @$pb.TagNumber(2)
+  $core.String get deviceId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set deviceId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeviceId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeviceId() => $_clearField(2);
+
+  /// The approving device: another live, active, unheld device of the caller.
+  @$pb.TagNumber(3)
+  $core.String get approverDeviceId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set approverDeviceId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasApproverDeviceId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearApproverDeviceId() => $_clearField(3);
+
+  /// 64 bytes: the approver's Ed25519 signature over the approval bytes (see ApproveKeyDevice).
+  @$pb.TagNumber(4)
+  $core.List<$core.int> get signature => $_getN(3);
+  @$pb.TagNumber(4)
+  set signature($core.List<$core.int> value) => $_setBytes(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSignature() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSignature() => $_clearField(4);
+}
+
+class ApproveKeyDeviceResponse extends $pb.GeneratedMessage {
+  factory ApproveKeyDeviceResponse({
+    KeyDevice? device,
+  }) {
+    final result = ApproveKeyDeviceResponse._();
+    if (device != null) result.device = device;
+    return result;
+  }
+
+  ApproveKeyDeviceResponse._();
+
+  factory ApproveKeyDeviceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveKeyDeviceResponse()..mergeFromBuffer(data, registry);
+  factory ApproveKeyDeviceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ApproveKeyDeviceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ApproveKeyDeviceResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.keys.v1'),
+      createEmptyInstance: ApproveKeyDeviceResponse.$_createMessage)
+    ..aOM<KeyDevice>(1, _omitFieldNames ? '' : 'device',
+        subBuilder: KeyDevice.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveKeyDeviceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ApproveKeyDeviceResponse copyWith(
+          void Function(ApproveKeyDeviceResponse) updates) =>
+      super.copyWith((message) => updates(message as ApproveKeyDeviceResponse))
+          as ApproveKeyDeviceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ApproveKeyDeviceResponse() / ApproveKeyDeviceResponse.new instead')
+  static ApproveKeyDeviceResponse create() => ApproveKeyDeviceResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ApproveKeyDeviceResponse._();
+  @$core.override
+  ApproveKeyDeviceResponse createEmptyInstance() =>
+      ApproveKeyDeviceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ApproveKeyDeviceResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ApproveKeyDeviceResponse>(
+          ApproveKeyDeviceResponse.$_createMessage);
+  static ApproveKeyDeviceResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   KeyDevice get device => $_getN(0);
@@ -1365,6 +1550,22 @@ class KeyServiceApi {
           $pb.ClientContext? ctx, ClaimKeyPackagesRequest request) =>
       _client.invoke<ClaimKeyPackagesResponse>(ctx, 'KeyService',
           'ClaimKeyPackages', request, ClaimKeyPackagesResponse());
+
+  /// Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
+  /// caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /
+  /// dzmls::device_approval_message: "dzeroth/device-approval/v1", a zero byte, the approver id and the approved id each
+  /// prefixed by its one-byte length, then the approved device's 32-byte key as the directory lists it). The server
+  /// verifies the Ed25519 signature under the approver's registered key, so a sign-in alone cannot release a device.
+  /// Needs FEATURE_DEVICE_HOLD (wire name "device_hold") on for the caller, else FAILED_PRECONDITION + FEATURE_DISABLED,
+  /// metadata["feature"] = "device_hold". Validation: device_id and approver_device_id formats (and different),
+  /// signature exactly 64 bytes, idempotency_key format. A device that is not held is success (idempotent); a device the
+  /// caller does not have is NOT_FOUND; an approver that is not a live, active, unheld device of the caller is VALIDATION
+  /// "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
+  /// 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
+  $async.Future<ApproveKeyDeviceResponse> approveKeyDevice(
+          $pb.ClientContext? ctx, ApproveKeyDeviceRequest request) =>
+      _client.invoke<ApproveKeyDeviceResponse>(ctx, 'KeyService',
+          'ApproveKeyDevice', request, ApproveKeyDeviceResponse());
 }
 
 const $core.bool _omitFieldNames =

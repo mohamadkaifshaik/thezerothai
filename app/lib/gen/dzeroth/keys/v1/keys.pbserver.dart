@@ -33,6 +33,8 @@ abstract class KeyServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.GetKeyDevicesRequest request);
   $async.Future<$1.ClaimKeyPackagesResponse> claimKeyPackages(
       $pb.ServerContext ctx, $1.ClaimKeyPackagesRequest request);
+  $async.Future<$1.ApproveKeyDeviceResponse> approveKeyDevice(
+      $pb.ServerContext ctx, $1.ApproveKeyDeviceRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -48,6 +50,8 @@ abstract class KeyServiceBase extends $pb.GeneratedService {
         return $1.GetKeyDevicesRequest();
       case 'ClaimKeyPackages':
         return $1.ClaimKeyPackagesRequest();
+      case 'ApproveKeyDevice':
+        return $1.ApproveKeyDeviceRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -68,6 +72,8 @@ abstract class KeyServiceBase extends $pb.GeneratedService {
         return getKeyDevices(ctx, request as $1.GetKeyDevicesRequest);
       case 'ClaimKeyPackages':
         return claimKeyPackages(ctx, request as $1.ClaimKeyPackagesRequest);
+      case 'ApproveKeyDevice':
+        return approveKeyDevice(ctx, request as $1.ApproveKeyDeviceRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

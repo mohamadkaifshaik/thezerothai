@@ -107,6 +107,17 @@ Future<BigInt> wireEpoch({required List<int> wire}) =>
 Future<String> securityCode({required Party a, required Party b}) =>
     RustLib.instance.api.crateApiSecurityCode(a: a, b: b);
 
+/// This device's 64-byte Ed25519 approval of another device of the same user (the new-device hold).
+Future<Uint8List> approveDevice({
+  required List<int> deviceState,
+  required List<int> approvedDeviceId,
+  required List<int> approvedSignatureKey,
+}) => RustLib.instance.api.crateApiApproveDevice(
+  deviceState: deviceState,
+  approvedDeviceId: approvedDeviceId,
+  approvedSignatureKey: approvedSignatureKey,
+);
+
 /// AES-256-GCM for local storage: `nonce (12) || ciphertext || tag (16)` under a 32-byte key.
 Future<Uint8List> seal({
   required List<int> key,

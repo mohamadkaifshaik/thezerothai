@@ -301,6 +301,17 @@ class RigEngine implements CryptoEngine {
       inner.securityCode(a, b);
 
   @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) => inner.approveDevice(
+    deviceState,
+    approvedDeviceId: approvedDeviceId,
+    approvedSignatureKey: approvedSignatureKey,
+  );
+
+  @override
   Future<Uint8List> seal(Uint8List key, Uint8List aad, Uint8List plaintext) =>
       inner.seal(key, aad, plaintext);
 
