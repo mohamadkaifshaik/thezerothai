@@ -230,6 +230,7 @@ func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, w
 		Id: gid, Name: g.Name, MemberCount: memberCount(g.Members), CallerIsAdmin: g.isAdmin(uid),
 		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.Unread[uid],
 		CreatedAt: timestamppb.New(g.CreatedAt), UpdatedAt: timestamppb.New(g.UpdatedAt),
+		Description: g.Description, InfoAdminsOnly: g.InfoAdminsOnly, CallerMuted: slices.Contains(g.Muted, uid),
 	}
 	if g.Last.SenderID != DeletedUID {
 		out.LastSenderId = g.Last.SenderID
@@ -332,6 +333,12 @@ func groupEventOf(kind string) messagingv1.GroupEventKind {
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_ADMIN_GRANTED
 	case groupEvAdminRevoked:
 		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_ADMIN_REVOKED
+	case groupEvDescription:
+		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_DESCRIPTION_CHANGED
+	case groupEvInfoLocked:
+		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_INFO_LOCKED
+	case groupEvInfoUnlocked:
+		return messagingv1.GroupEventKind_GROUP_EVENT_KIND_INFO_UNLOCKED
 	}
 	return messagingv1.GroupEventKind_GROUP_EVENT_KIND_UNSPECIFIED
 }

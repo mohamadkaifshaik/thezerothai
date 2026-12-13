@@ -757,7 +757,7 @@ service MessagingService {
   rpc ListGroups(ListGroupsRequest) returns (ListGroupsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  // Renames the group (any member; admins only while info_admins_only, else PERMISSION_DENIED). Same name again writes nothing. Rate limit: "messages_mutation_daily".
   rpc RenameGroup(RenameGroupRequest) returns (RenameGroupResponse);
   // Adds 1-31 people (admins only, else PERMISSION_DENIED).
   // Members already in the group are skipped. Rate limit: "messages_mutation_daily".
@@ -808,6 +808,12 @@ service MessagingService {
   // Members only (NOT_FOUND otherwise); FAILED_PRECONDITION for a plaintext group. Messages sent while the device was
   // out stay unreadable on it. Rate limit: "messages_mutation_daily".
   rpc RejoinGroup(RejoinGroupRequest) returns (RejoinGroupResponse);
+  // Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
+  // "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
+  // own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  // only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
+  // limit: "messages_mutation_daily".
+  rpc UpdateGroupSettings(UpdateGroupSettingsRequest) returns (UpdateGroupSettingsResponse);
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -1495,6 +1501,11 @@ enum GroupEventKind {
   GROUP_EVENT_KIND_MEMBER_LEFT = 6;
   GROUP_EVENT_KIND_ADMIN_GRANTED = 7;
   GROUP_EVENT_KIND_ADMIN_REVOKED = 8;
+  // The description changed (the text is in Group.description, not in the line).
+  GROUP_EVENT_KIND_DESCRIPTION_CHANGED = 9;
+  // info_admins_only was turned on (INFO_LOCKED) or off (INFO_UNLOCKED).
+  GROUP_EVENT_KIND_INFO_LOCKED = 10;
+  GROUP_EVENT_KIND_INFO_UNLOCKED = 11;
 }
 
 enum GroupEncryption {
@@ -1559,6 +1570,13 @@ message Group {
   uint64 mls_epoch = 15;
   // MLS only: devices of people who left that a commit must remove before anyone can send.
   repeated string pending_removal_device_ids = 16;
+  // Shown under the name in group info: 0-512 code points, may span lines. Like the name it is stored by the server
+  // (not end-to-end encrypted).
+  string description = 17;
+  // Only admins may rename the group or change its description (UpdateGroupSettings).
+  bool info_admins_only = 18;
+  // The caller muted the group: its messages arrive without a push; the unread count still grows.
+  bool caller_muted = 19;
 }
 
 message GroupMessage {
@@ -1638,6 +1656,18 @@ message RenameGroupRequest {
 }
 
 message RenameGroupResponse {
+  Group group = 1;
+}
+
+message UpdateGroupSettingsRequest {
+  string idempotency_key = 1;
+  string group_id = 2;
+  optional string description = 3;
+  optional bool info_admins_only = 4;
+  optional bool muted = 5;
+}
+
+message UpdateGroupSettingsResponse {
   Group group = 1;
 }
 

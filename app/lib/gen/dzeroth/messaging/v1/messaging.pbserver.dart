@@ -91,6 +91,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $5.AckGroupWelcomesRequest request);
   $async.Future<$5.RejoinGroupResponse> rejoinGroup(
       $pb.ServerContext ctx, $5.RejoinGroupRequest request);
+  $async.Future<$5.UpdateGroupSettingsResponse> updateGroupSettings(
+      $pb.ServerContext ctx, $5.UpdateGroupSettingsRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -164,6 +166,8 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return $5.AckGroupWelcomesRequest();
       case 'RejoinGroup':
         return $5.RejoinGroupRequest();
+      case 'UpdateGroupSettings':
+        return $5.UpdateGroupSettingsRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -249,6 +253,9 @@ abstract class MessagingServiceBase extends $pb.GeneratedService {
         return ackGroupWelcomes(ctx, request as $5.AckGroupWelcomesRequest);
       case 'RejoinGroup':
         return rejoinGroup(ctx, request as $5.RejoinGroupRequest);
+      case 'UpdateGroupSettings':
+        return updateGroupSettings(
+            ctx, request as $5.UpdateGroupSettingsRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

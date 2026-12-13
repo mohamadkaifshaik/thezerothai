@@ -426,6 +426,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceMarkGroupReadProcedure:        {Name: "messages_mark_read_daily", Cap: messagesMarkReadDailyCap},
 			messagingv1connect.MessagingServiceCreateGroupProcedure:          {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceRenameGroupProcedure:          {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
+			messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure:  {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceAddGroupMembersProcedure:      {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceRemoveGroupMemberProcedure:    {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},
 			messagingv1connect.MessagingServiceSetGroupAdminProcedure:        {Name: "messages_mutation_daily", Cap: messagesMutationDailyCap},

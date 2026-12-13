@@ -187,6 +187,9 @@ const GroupEventKind$json = {
     {'1': 'GROUP_EVENT_KIND_MEMBER_LEFT', '2': 6},
     {'1': 'GROUP_EVENT_KIND_ADMIN_GRANTED', '2': 7},
     {'1': 'GROUP_EVENT_KIND_ADMIN_REVOKED', '2': 8},
+    {'1': 'GROUP_EVENT_KIND_DESCRIPTION_CHANGED', '2': 9},
+    {'1': 'GROUP_EVENT_KIND_INFO_LOCKED', '2': 10},
+    {'1': 'GROUP_EVENT_KIND_INFO_UNLOCKED', '2': 11},
   ],
 };
 
@@ -197,7 +200,9 @@ final $typed_data.Uint8List groupEventKindDescriptor = $convert.base64Decode(
     'R1JPVVBfRVZFTlRfS0lORF9SRU5BTUVEEAMSIgoeR1JPVVBfRVZFTlRfS0lORF9NRU1CRVJTX0'
     'FEREVEEAQSIwofR1JPVVBfRVZFTlRfS0lORF9NRU1CRVJfUkVNT1ZFRBAFEiAKHEdST1VQX0VW'
     'RU5UX0tJTkRfTUVNQkVSX0xFRlQQBhIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX0dSQU5URU'
-    'QQBxIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX1JFVk9LRUQQCA==');
+    'QQBxIiCh5HUk9VUF9FVkVOVF9LSU5EX0FETUlOX1JFVk9LRUQQCBIoCiRHUk9VUF9FVkVOVF9L'
+    'SU5EX0RFU0NSSVBUSU9OX0NIQU5HRUQQCRIgChxHUk9VUF9FVkVOVF9LSU5EX0lORk9fTE9DS0'
+    'VEEAoSIgoeR1JPVVBfRVZFTlRfS0lORF9JTkZPX1VOTE9DS0VEEAs=');
 
 @$core.Deprecated('Use groupEncryptionDescriptor instead')
 const GroupEncryption$json = {
@@ -1613,6 +1618,9 @@ const Group$json = {
       '5': 9,
       '10': 'pendingRemovalDeviceIds'
     },
+    {'1': 'description', '3': 17, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'info_admins_only', '3': 18, '4': 1, '5': 8, '10': 'infoAdminsOnly'},
+    {'1': 'caller_muted', '3': 19, '4': 1, '5': 8, '10': 'callerMuted'},
   ],
 };
 
@@ -1631,7 +1639,9 @@ final $typed_data.Uint8List groupDescriptor = $convert.base64Decode(
     'cnlwdGlvbhgNIAEoDjIlLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkdyb3VwRW5jcnlwdGlvblIKZW'
     '5jcnlwdGlvbhIlCg5tbHNfZ2VuZXJhdGlvbhgOIAEoBFINbWxzR2VuZXJhdGlvbhIbCgltbHNf'
     'ZXBvY2gYDyABKARSCG1sc0Vwb2NoEjsKGnBlbmRpbmdfcmVtb3ZhbF9kZXZpY2VfaWRzGBAgAy'
-    'gJUhdwZW5kaW5nUmVtb3ZhbERldmljZUlkcw==');
+    'gJUhdwZW5kaW5nUmVtb3ZhbERldmljZUlkcxIgCgtkZXNjcmlwdGlvbhgRIAEoCVILZGVzY3Jp'
+    'cHRpb24SKAoQaW5mb19hZG1pbnNfb25seRgSIAEoCFIOaW5mb0FkbWluc09ubHkSIQoMY2FsbG'
+    'VyX211dGVkGBMgASgIUgtjYWxsZXJNdXRlZA==');
 
 @$core.Deprecated('Use groupMessageDescriptor instead')
 const GroupMessage$json = {
@@ -1870,6 +1880,68 @@ const RenameGroupResponse$json = {
 final $typed_data.Uint8List renameGroupResponseDescriptor = $convert.base64Decode(
     'ChNSZW5hbWVHcm91cFJlc3BvbnNlEjEKBWdyb3VwGAEgASgLMhsuZHplcm90aC5tZXNzYWdpbm'
     'cudjEuR3JvdXBSBWdyb3Vw');
+
+@$core.Deprecated('Use updateGroupSettingsRequestDescriptor instead')
+const UpdateGroupSettingsRequest$json = {
+  '1': 'UpdateGroupSettingsRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+    {
+      '1': 'description',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '9': 0,
+      '10': 'description',
+      '17': true
+    },
+    {
+      '1': 'info_admins_only',
+      '3': 4,
+      '4': 1,
+      '5': 8,
+      '9': 1,
+      '10': 'infoAdminsOnly',
+      '17': true
+    },
+    {'1': 'muted', '3': 5, '4': 1, '5': 8, '9': 2, '10': 'muted', '17': true},
+  ],
+  '8': [
+    {'1': '_description'},
+    {'1': '_info_admins_only'},
+    {'1': '_muted'},
+  ],
+};
+
+/// Descriptor for `UpdateGroupSettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateGroupSettingsRequestDescriptor = $convert.base64Decode(
+    'ChpVcGRhdGVHcm91cFNldHRpbmdzUmVxdWVzdBInCg9pZGVtcG90ZW5jeV9rZXkYASABKAlSDm'
+    'lkZW1wb3RlbmN5S2V5EhkKCGdyb3VwX2lkGAIgASgJUgdncm91cElkEiUKC2Rlc2NyaXB0aW9u'
+    'GAMgASgJSABSC2Rlc2NyaXB0aW9uiAEBEi0KEGluZm9fYWRtaW5zX29ubHkYBCABKAhIAVIOaW'
+    '5mb0FkbWluc09ubHmIAQESGQoFbXV0ZWQYBSABKAhIAlIFbXV0ZWSIAQFCDgoMX2Rlc2NyaXB0'
+    'aW9uQhMKEV9pbmZvX2FkbWluc19vbmx5QggKBl9tdXRlZA==');
+
+@$core.Deprecated('Use updateGroupSettingsResponseDescriptor instead')
+const UpdateGroupSettingsResponse$json = {
+  '1': 'UpdateGroupSettingsResponse',
+  '2': [
+    {
+      '1': 'group',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.Group',
+      '10': 'group'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateGroupSettingsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateGroupSettingsResponseDescriptor =
+    $convert.base64Decode(
+        'ChtVcGRhdGVHcm91cFNldHRpbmdzUmVzcG9uc2USMQoFZ3JvdXAYASABKAsyGy5kemVyb3RoLm'
+        '1lc3NhZ2luZy52MS5Hcm91cFIFZ3JvdXA=');
 
 @$core.Deprecated('Use addGroupMembersRequestDescriptor instead')
 const AddGroupMembersRequest$json = {
@@ -2629,6 +2701,11 @@ const $core.Map<$core.String, $core.dynamic> MessagingServiceBase$json = {
       '2': '.dzeroth.messaging.v1.RejoinGroupRequest',
       '3': '.dzeroth.messaging.v1.RejoinGroupResponse'
     },
+    {
+      '1': 'UpdateGroupSettings',
+      '2': '.dzeroth.messaging.v1.UpdateGroupSettingsRequest',
+      '3': '.dzeroth.messaging.v1.UpdateGroupSettingsResponse'
+    },
   ],
 };
 
@@ -2761,6 +2838,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       AckGroupWelcomesResponse$json,
   '.dzeroth.messaging.v1.RejoinGroupRequest': RejoinGroupRequest$json,
   '.dzeroth.messaging.v1.RejoinGroupResponse': RejoinGroupResponse$json,
+  '.dzeroth.messaging.v1.UpdateGroupSettingsRequest':
+      UpdateGroupSettingsRequest$json,
+  '.dzeroth.messaging.v1.UpdateGroupSettingsResponse':
+      UpdateGroupSettingsResponse$json,
 };
 
 /// Descriptor for `MessagingService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -2837,4 +2918,7 @@ final $typed_data.Uint8List messagingServiceDescriptor = $convert.base64Decode(
     'oQQWNrR3JvdXBXZWxjb21lcxItLmR6ZXJvdGgubWVzc2FnaW5nLnYxLkFja0dyb3VwV2VsY29t'
     'ZXNSZXF1ZXN0Gi4uZHplcm90aC5tZXNzYWdpbmcudjEuQWNrR3JvdXBXZWxjb21lc1Jlc3Bvbn'
     'NlEmIKC1Jlam9pbkdyb3VwEiguZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXF1'
-    'ZXN0GikuZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXNwb25zZQ==');
+    'ZXN0GikuZHplcm90aC5tZXNzYWdpbmcudjEuUmVqb2luR3JvdXBSZXNwb25zZRJ6ChNVcGRhdG'
+    'VHcm91cFNldHRpbmdzEjAuZHplcm90aC5tZXNzYWdpbmcudjEuVXBkYXRlR3JvdXBTZXR0aW5n'
+    'c1JlcXVlc3QaMS5kemVyb3RoLm1lc3NhZ2luZy52MS5VcGRhdGVHcm91cFNldHRpbmdzUmVzcG'
+    '9uc2U=');

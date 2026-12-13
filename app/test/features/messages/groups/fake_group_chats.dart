@@ -196,6 +196,23 @@ class FakeGroupChats implements GroupChats {
       _do('rename $name', () => g);
 
   @override
+  Future<pb.Group> updateSettings(
+    pb.Group group, {
+    String? description,
+    bool? infoAdminsOnly,
+    bool? muted,
+  }) => _do('settings${description == null ? '' : ' description=$description'}'
+      '${infoAdminsOnly == null ? '' : ' adminsOnly=$infoAdminsOnly'}'
+      '${muted == null ? '' : ' muted=$muted'}', () {
+    final g = group.deepCopy();
+    if (description != null) g.description = description;
+    if (infoAdminsOnly != null) g.infoAdminsOnly = infoAdminsOnly;
+    if (muted != null) g.callerMuted = muted;
+    thread = thread?.withGroup(g);
+    return g;
+  });
+
+  @override
   Future<pb.Group> setAdmin(pb.Group g, String userId, {required bool admin}) =>
       _do('admin $userId $admin', () => g);
 

@@ -238,3 +238,8 @@ func (s *Server) AckGroupWelcomes(ctx context.Context, req *connect.Request[mess
 func (s *Server) RejoinGroup(ctx context.Context, req *connect.Request[messagingv1.RejoinGroupRequest]) (*connect.Response[messagingv1.RejoinGroupResponse], error) {
 	return call(ctx, s.floor, req, s.svc.RejoinGroup)
 }
+
+// UpdateGroupSettings implements the RPC; the rules are Service.UpdateGroupSettings (groups_settings.go).
+func (s *Server) UpdateGroupSettings(ctx context.Context, req *connect.Request[messagingv1.UpdateGroupSettingsRequest]) (*connect.Response[messagingv1.UpdateGroupSettingsResponse], error) {
+	return call(ctx, s.floor, req, s.svc.UpdateGroupSettings)
+}

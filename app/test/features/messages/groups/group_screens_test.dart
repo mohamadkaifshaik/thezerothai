@@ -116,6 +116,34 @@ void main() {
       expect(find.textContaining(kGroupEncryptedPlaceholder), findsOneWidget);
       expect(find.textContaining('stale'), findsNothing);
     });
+
+    testWidgets('a muted group shows the muted marker', (tester) async {
+      await pumpRow(tester, aGroup()..callerMuted = true);
+      expect(find.byKey(InboxChatRow.mutedMarkerKey), findsOneWidget);
+    });
+
+    testWidgets('settings lines read as sentences', (tester) async {
+      final g = aGroup();
+      String line(GroupEventKind kind) => groupSystemLine(
+        g,
+        pb.GroupMessage(senderId: 'u-ada', event: kind),
+        ownUserId: kOwnId,
+      );
+      expect(
+        line(GroupEventKind.GROUP_EVENT_KIND_DESCRIPTION_CHANGED),
+        'Ada changed the group description',
+      );
+      expect(
+        line(GroupEventKind.GROUP_EVENT_KIND_INFO_LOCKED),
+        'Ada allowed only admins to edit group info',
+      );
+      g.lastEvent = GroupEventKind.GROUP_EVENT_KIND_INFO_UNLOCKED;
+      g.lastSenderId = 'u-ada';
+      expect(
+        groupInboxSnippet(g, ownUserId: kOwnId, senderName: 'Ada'),
+        'Ada changed the group settings',
+      );
+    });
   });
 
   group('GroupListCubit', () {
@@ -683,6 +711,10 @@ void main() {
 
   group('GroupInfoScreen', () {
     Future<List<String>> pumpInfo(WidgetTester tester, pb.Group g) async {
+      // A tall phone: the whole info page fits without scrolling.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       chats.thread = GroupThread(group: g, items: const []);
       final cubit = GroupThreadCubit(chats, kGroupId);
       addTearDown(cubit.close);
@@ -712,6 +744,7 @@ void main() {
       await pumpInfo(tester, aGroup());
       expect(find.text('You'), findsOneWidget);
       expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('Group · 3 members'), findsOneWidget);
       expect(find.text('3 of 32 members'), findsOneWidget);
 
       await tester.tap(find.text('Add people'));
@@ -744,6 +777,83 @@ void main() {
       await tester.pumpAndSettle();
       expect(chats.calls, contains('leave $kOwnId'));
       expect(left, ['left']);
+    });
+
+    testWidgets('mute is the caller\'s own switch and shows at once', (
+      tester,
+    ) async {
+      await pumpInfo(tester, aGroup(admin: false));
+      expect(find.byKey(GroupInfoScreen.adminsOnlyKey), findsNothing);
+      await tester.tap(find.byKey(GroupInfoScreen.muteKey));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('settings muted=true'));
+      final tile = tester.widget<SwitchListTile>(
+        find.byKey(GroupInfoScreen.muteKey),
+      );
+      expect(tile.value, isTrue);
+    });
+
+    testWidgets('an admin locks group info and sets the description', (
+      tester,
+    ) async {
+      await pumpInfo(tester, aGroup());
+      await tester.tap(find.byKey(GroupInfoScreen.adminsOnlyKey));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('settings adminsOnly=true'));
+
+      await tester.tap(find.text(kGroupAddDescription));
+      await tester.pumpAndSettle();
+      expect(find.text(kGroupDescriptionServerNote), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, '  Beach day  ');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('settings description=Beach day'));
+      expect(find.text('Beach day'), findsOneWidget);
+    });
+
+    testWidgets('while info is admins-only a member cannot edit it', (
+      tester,
+    ) async {
+      await pumpInfo(
+        tester,
+        aGroup(admin: false)
+          ..infoAdminsOnly = true
+          ..description = 'Rules',
+      );
+      expect(find.byTooltip('Rename group'), findsNothing);
+      expect(find.text(kGroupAddDescription), findsNothing);
+      await tester.tap(find.text('Rules'));
+      await tester.pumpAndSettle();
+      expect(find.text('Group description'), findsNothing);
+    });
+
+    testWidgets('a big group gets member search', (tester) async {
+      final g = aGroup();
+      for (var i = 0; i < 8; i++) {
+        g.members.add(member('u-$i', name: 'Person $i'));
+      }
+      await pumpInfo(tester, g);
+      await tester.enterText(find.byKey(GroupInfoScreen.searchKey), 'ada');
+      await tester.pumpAndSettle();
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('Person 3'), findsNothing);
+      await tester.enterText(find.byKey(GroupInfoScreen.searchKey), 'zzz');
+      await tester.pumpAndSettle();
+      expect(find.text(kGroupNoMemberMatch), findsOneWidget);
+    });
+
+    testWidgets('an encrypted group opens its device view', (tester) async {
+      final g = aGroup(encrypted: true);
+      g.members[1].deviceIds.addAll(['d1', 'd2']);
+      g.members[1].rejoinDeviceIds.add('d2');
+      await pumpInfo(tester, g);
+      await tester.tap(find.byKey(GroupInfoScreen.securityKey));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('2 devices · 1 waiting to be added again'),
+        findsOneWidget,
+      );
+      expect(find.text('No device in the group yet'), findsWidgets);
     });
 
     testWidgets('the encryption note follows the group', (tester) async {

@@ -320,6 +320,17 @@ class GroupEventKind extends $pb.ProtobufEnum {
   static const GroupEventKind GROUP_EVENT_KIND_ADMIN_REVOKED = GroupEventKind._(
       8, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_ADMIN_REVOKED');
 
+  /// The description changed (the text is in Group.description, not in the line).
+  static const GroupEventKind GROUP_EVENT_KIND_DESCRIPTION_CHANGED =
+      GroupEventKind._(
+          9, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_DESCRIPTION_CHANGED');
+
+  /// info_admins_only was turned on (INFO_LOCKED) or off (INFO_UNLOCKED).
+  static const GroupEventKind GROUP_EVENT_KIND_INFO_LOCKED = GroupEventKind._(
+      10, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_INFO_LOCKED');
+  static const GroupEventKind GROUP_EVENT_KIND_INFO_UNLOCKED = GroupEventKind._(
+      11, _omitEnumNames ? '' : 'GROUP_EVENT_KIND_INFO_UNLOCKED');
+
   static const $core.List<GroupEventKind> values = <GroupEventKind>[
     GROUP_EVENT_KIND_UNSPECIFIED,
     GROUP_EVENT_KIND_TEXT,
@@ -330,10 +341,13 @@ class GroupEventKind extends $pb.ProtobufEnum {
     GROUP_EVENT_KIND_MEMBER_LEFT,
     GROUP_EVENT_KIND_ADMIN_GRANTED,
     GROUP_EVENT_KIND_ADMIN_REVOKED,
+    GROUP_EVENT_KIND_DESCRIPTION_CHANGED,
+    GROUP_EVENT_KIND_INFO_LOCKED,
+    GROUP_EVENT_KIND_INFO_UNLOCKED,
   ];
 
   static final $core.List<GroupEventKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 8);
+      $pb.ProtobufEnum.$_initByValueList(values, 11);
   static GroupEventKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

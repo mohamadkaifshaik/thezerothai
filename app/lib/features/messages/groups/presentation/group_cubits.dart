@@ -346,6 +346,25 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<bool> setAdmin(String userId, {required bool admin}) =>
       _run((g) async => _chats.setAdmin(g, userId, admin: admin));
 
+  /// Changes a setting and shows the group the server answered at once (a
+  /// mute writes no line, so a refresh would not fetch the group).
+  Future<bool> updateSettings({
+    String? description,
+    bool? infoAdminsOnly,
+    bool? muted,
+  }) => _run((g) async {
+    final updated = await _chats.updateSettings(
+      g,
+      description: description,
+      infoAdminsOnly: infoAdminsOnly,
+      muted: muted,
+    );
+    final thread = state.thread;
+    if (!isClosed && thread != null && thread.group.id == updated.id) {
+      emit(state.copyWith(thread: thread.withGroup(updated)));
+    }
+  });
+
   Future<bool> leave(String ownUserId) =>
       _run((g) => _chats.leave(g, ownUserId: ownUserId));
 

@@ -187,7 +187,22 @@ class GroupThread {
 
   bool get encrypted =>
       group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
+
+  /// This thread with [group] replaced (a settings change answers the group).
+  GroupThread withGroup(pb.Group group) => GroupThread(
+    group: group,
+    items: items,
+    trust: trust,
+    joined: joined,
+    nextPageToken: nextPageToken,
+    sinceToken: sinceToken,
+  );
 }
+
+/// Whether the caller may rename [group] or change its description: any
+/// member, admins only while `info_admins_only` is on (the server's rule).
+bool groupCanEditInfo(pb.Group group) =>
+    !group.infoAdminsOnly || group.callerIsAdmin;
 
 /// The group chats feature as the screens use it: plaintext groups through
 /// [GroupsRepository], encrypted ones through [GroupCrypto] as well. A new
@@ -653,6 +668,24 @@ class GroupChats {
         groupId: group.id,
         name: name,
       );
+
+  /// Changes the group's settings; a null field is kept. [muted] is the
+  /// caller's own setting.
+  Future<pb.Group> updateSettings(
+    pb.Group group, {
+    String? description,
+    bool? infoAdminsOnly,
+    bool? muted,
+  }) async {
+    final request = pb.UpdateGroupSettingsRequest(
+      idempotencyKey: await _newKey(),
+      groupId: group.id,
+    );
+    if (description != null) request.description = description;
+    if (infoAdminsOnly != null) request.infoAdminsOnly = infoAdminsOnly;
+    if (muted != null) request.muted = muted;
+    return _repo.updateSettings(request);
+  }
 
   Future<pb.Group> setAdmin(
     pb.Group group,

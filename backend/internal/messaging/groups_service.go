@@ -225,7 +225,7 @@ func (s *service) CreateGroup(ctx context.Context, uid string, req *messagingv1.
 	return &messagingv1.CreateGroupResponse{Group: out}, nil
 }
 
-// RenameGroup implements the RPC: any member; the same name writes nothing.
+// RenameGroup implements the RPC: any member (admins only while InfoAdminsOnly); the same name writes nothing.
 func (s *service) RenameGroup(ctx context.Context, uid string, req *messagingv1.RenameGroupRequest) (*messagingv1.RenameGroupResponse, error) {
 	gid := req.GetGroupId()
 	if err := s.groupWriteGate(ctx, uid, perCaller, kindRenameGroup, "renaming groups", req.GetIdempotencyKey(), &gid); err != nil {
@@ -239,6 +239,9 @@ func (s *service) RenameGroup(ctx context.Context, uid string, req *messagingv1.
 	g, err := s.d.Groups.UpdateGroup(ctx, gid, func(g *GroupDoc, found bool) ([]GroupMsgRow, bool, error) {
 		if !found || !g.isMember(uid) {
 			return nil, false, ErrNotFound
+		}
+		if !g.canEditInfo(uid) {
+			return nil, false, errNotGroupAdmin
 		}
 		if g.Name == name {
 			return nil, false, nil
@@ -701,13 +704,13 @@ func (s *service) deleteEmptyGroup(ctx context.Context, gid string) {
 // groupDeletePages bounds the synchronous delete of an empty group (500 documents a page).
 const groupDeletePages = 10
 
-// groupPush sends the generic message push to every other member (best effort).
+// groupPush sends the generic message push to every other member who has not muted the group (best effort).
 func (s *service) groupPush(ctx context.Context, uid, gid string, g GroupDoc, at time.Time) {
 	if s.d.Events == nil {
 		return
 	}
 	for _, m := range g.Members {
-		if m != uid {
+		if m != uid && !slices.Contains(g.Muted, m) {
 			s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: m, ConversationID: gid, At: at, Group: true})
 		}
 	}

@@ -561,7 +561,7 @@ abstract final class MessagingService {
     idempotency: connect.Idempotency.noSideEffects,
   );
 
-  /// Renames the group (any member). Same name again writes nothing. Rate limit: "messages_mutation_daily".
+  /// Renames the group (any member; admins only while info_admins_only, else PERMISSION_DENIED). Same name again writes nothing. Rate limit: "messages_mutation_daily".
   static const renameGroup = connect.Spec(
     '/$name/RenameGroup',
     connect.StreamType.unary,
@@ -691,5 +691,17 @@ abstract final class MessagingService {
     connect.StreamType.unary,
     dzerothmessagingv1messaging.RejoinGroupRequest.new,
     dzerothmessagingv1messaging.RejoinGroupResponse.new,
+  );
+
+  /// Changes the group's settings; each field left unset is kept. description: 0-512 code points (VALIDATION
+  /// "description"), any member (admins only while info_admins_only). info_admins_only: admins only. muted: the caller's
+  /// own setting, any member, no system line and no sync nudge. A field already at its value writes nothing. Members
+  /// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
+  /// limit: "messages_mutation_daily".
+  static const updateGroupSettings = connect.Spec(
+    '/$name/UpdateGroupSettings',
+    connect.StreamType.unary,
+    dzerothmessagingv1messaging.UpdateGroupSettingsRequest.new,
+    dzerothmessagingv1messaging.UpdateGroupSettingsResponse.new,
   );
 }

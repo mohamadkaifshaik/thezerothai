@@ -40,6 +40,9 @@ const (
 	groupEvLeft         = "left"
 	groupEvAdminGranted = "admin_on"
 	groupEvAdminRevoked = "admin_off"
+	groupEvDescription  = "description"
+	groupEvInfoLocked   = "info_locked"
+	groupEvInfoUnlocked = "info_unlocked"
 )
 
 // Operation names of the group key digests (keyDigest).
@@ -83,6 +86,11 @@ type GroupDoc struct {
 	// Rejoin is, per member, the devices that lost their group state and asked to be added again (RejoinGroup); a commit
 	// that welcomes one clears it, and a member who leaves takes theirs along.
 	Rejoin map[string][]string `firestore:"rejoin,omitempty"`
+	// Settings (UpdateGroupSettings): the description, whether only admins may change the name and description, and
+	// the members who muted the group (no push for them; leaving drops the entry).
+	Description    string   `firestore:"description,omitempty"`
+	InfoAdminsOnly bool     `firestore:"infoAdminsOnly,omitempty"`
+	Muted          []string `firestore:"muted,omitempty"`
 }
 
 // GroupMsgDoc is groups/{gid}/groupMessages/{msgId}: a text message (Event "text") or a system line. UpdatedAt moves on
@@ -139,6 +147,11 @@ func groupEventID(actorUID, groupID, key, kind string, i int) string {
 func (g GroupDoc) isMember(uid string) bool { return uid != "" && slices.Contains(g.Members, uid) }
 func (g GroupDoc) isAdmin(uid string) bool  { return uid != "" && slices.Contains(g.Admins, uid) }
 
+// canEditInfo: whether uid may change the name or the description (any member, admins only while InfoAdminsOnly).
+func (g GroupDoc) canEditInfo(uid string) bool {
+	return g.isMember(uid) && (!g.InfoAdminsOnly || g.isAdmin(uid))
+}
+
 // lastOf is the group preview of one stored message.
 func lastOf(id string, m GroupMsgDoc) GroupLast {
 	l := GroupLast{MsgID: id, SenderID: m.SenderID, Event: m.Event, Unsent: m.Unsent, At: m.CreatedAt}
@@ -153,6 +166,7 @@ func lastOf(id string, m GroupMsgDoc) GroupLast {
 func (g *GroupDoc) removeMember(uid string) (promoted string) {
 	g.Members = slices.DeleteFunc(slices.Clone(g.Members), func(m string) bool { return m == uid })
 	g.Admins = slices.DeleteFunc(slices.Clone(g.Admins), func(m string) bool { return m == uid })
+	g.Muted = slices.DeleteFunc(slices.Clone(g.Muted), func(m string) bool { return m == uid })
 	delete(g.JoinedAt, uid)
 	delete(g.Unread, uid)
 	if len(g.Admins) == 0 && len(g.Members) > 0 {
