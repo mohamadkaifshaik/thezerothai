@@ -55,14 +55,13 @@ extension _ArticlesEditor on _ArticlesScreenState {
         ),
         if (!phone) _toolbar(phone: false),
         Expanded(
-          child: SingleChildScrollView(
-            child: AppMainColumn(
-              showVerticalBorders: !phone,
-              child: Padding(
-                padding: const EdgeInsets.all(AppArticlesLayout.gutter),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+          child: CallbackShortcuts(
+            bindings: _editorShortcuts(),
+            child: _editorList(
+              phone: phone,
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                       if (cover != null)
                         ClipRRect(
                           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -73,7 +72,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           height: phone
                               ? AppArticlesLayout.phoneCoverHeight
                               : AppArticlesLayout.wideCoverHeight,
-                          onTap: _busy ? null : () => _cover(),
+                          onTap: _coverUploading ? null : () => _cover(),
                         ),
                         Padding(
                           padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -89,12 +88,14 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           children: [
                             if (cover != null)
                               TextButton(
-                                onPressed: _busy ? null : () => _cover(),
+                                onPressed: _coverUploading
+                                    ? null
+                                    : () => _cover(),
                                 child: const Text('Replace cover image'),
                               ),
                             if (_coverMediaId != null)
                               TextButton(
-                                onPressed: _busy
+                                onPressed: _coverUploading
                                     ? null
                                     : () {
                                         setState(() {
@@ -108,19 +109,66 @@ extension _ArticlesEditor on _ArticlesScreenState {
                               ),
                             if (_coverJob != null && _coverMediaId == null)
                               TextButton(
-                                onPressed: _busy
+                                onPressed: _coverUploading
                                     ? null
                                     : () => _cover(retry: true),
                                 child: const Text('Retry cover upload'),
                               ),
                           ],
                         ),
+                      if (_coverUploading)
+                        Padding(
+                          key: const ValueKey('article-cover-upload'),
+                          padding: const EdgeInsets.only(top: AppSpacing.sm),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: LinearProgressIndicator(
+                                  value: _coverProgress > 0
+                                      ? _coverProgress
+                                      : null,
+                                  semanticsLabel: 'Cover upload',
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              TextButton(
+                                onPressed: _cancelCover,
+                                child: const Text('Cancel'),
+                              ),
+                            ],
+                          ),
+                        ),
                       const SizedBox(height: AppSpacing.md),
-                      TextField(
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _title,
+                        builder: (context, value, field) =>
+                            ArticleTextDirectionality(
+                              text: value.text,
+                              child: field!,
+                            ),
+                        child: TextField(
                         key: const Key('article-title'),
                         controller: _title,
                         maxLength: articleMaxTitleCodePoints,
+                        // One line that wraps: Enter goes on to the text,
+                        // and a pasted line break becomes a space.
                         maxLines: null,
+                        keyboardType: TextInputType.text,
+                        textInputAction: TextInputAction.next,
+                        inputFormatters: [_singleLine],
+                        onSubmitted: (_) {
+                          final first = _blocks
+                              .where(
+                                (b) =>
+                                    b.kind != ArticleBlockKind.image &&
+                                    b.kind != ArticleBlockKind.divider &&
+                                    b.kind != ArticleBlockKind.unknown,
+                              )
+                              .firstOrNull;
+                          if (first != null) {
+                            first.focus.requestFocus();
+                          }
+                        },
                         style: theme.textTheme.displaySmall?.copyWith(
                           fontSize: phone
                               ? AppArticlesLayout.phoneTitle
@@ -134,26 +182,12 @@ extension _ArticlesEditor on _ArticlesScreenState {
                           focusedBorder: InputBorder.none,
                         ),
                       ),
-                      for (final (i, number) in articleListNumbers(
-                        _blocks.map((b) => b.kind),
-                      ).indexed)
-                        _blockEditor(i, number: number),
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: AppPillButton(
-                          label: 'Add paragraph',
-                          icon: Icons.add,
-                          compact: true,
-                          variant: AppButtonVariant.outline,
-                          onPressed: () => _append(ArticleBlockKind.paragraph),
-                        ),
                       ),
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
           ),
+        ),
         if (phone) _toolbar(phone: true),
       ],
     );

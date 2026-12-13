@@ -167,9 +167,10 @@ void main() {
         repository,
         screen: const ArticlesScreen(articleId: 'draft'),
       );
-      expect(find.text('1. '), findsOneWidget);
-      expect(find.text('2. '), findsOneWidget);
-      expect(find.text('3. '), findsNothing);
+      // The editor builds blocks lazily: the last is past the screen.
+      expect(find.text('1. ', skipOffstage: false), findsOneWidget);
+      expect(find.text('2. ', skipOffstage: false), findsOneWidget);
+      expect(find.text('3. ', skipOffstage: false), findsNothing);
     });
   });
 

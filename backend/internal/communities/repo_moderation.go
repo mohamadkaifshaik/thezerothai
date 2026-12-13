@@ -317,14 +317,15 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 		var after MemberState // every case below sets it; default returns
 		switch p.Action {
 		case RoleActionBan:
-			if st == MemberJoined {
+			switch st {
+			case MemberJoined:
 				b.Update(r.memberRef(p.ID, p.Target), []firestore.Update{
 					{Path: "state", Value: string(MemberBanned)}, {Path: "bannedAt", Value: now}, {Path: "joinedAt", Value: firestore.Delete},
 				})
 				cups = append(cups, memberCountDelta(-1))
 				next.MemberCount--
 				tups = append(tups, firestore.Update{Path: "joined", Value: firestore.ArrayRemove(p.ID)})
-			} else if st == MemberRequested || st == MemberDeclined { // a ban answers a request too
+			case MemberRequested, MemberDeclined: // a ban answers a request too
 				b.Update(r.memberRef(p.ID, p.Target), []firestore.Update{
 					{Path: "state", Value: string(MemberBanned)}, {Path: "bannedAt", Value: now},
 					{Path: "requestedAt", Value: firestore.Delete}, {Path: "declinedAt", Value: firestore.Delete},
@@ -334,7 +335,7 @@ func (r *FirestoreRepo) SetRole(ctx context.Context, p SetRoleParams) (SetRoleRe
 					next.PendingRequests = max(next.PendingRequests-1, 0)
 					tups = append(tups, firestore.Update{Path: "requested", Value: firestore.ArrayRemove(p.ID)})
 				}
-			} else {
+			default:
 				b.Create(r.memberRef(p.ID, p.Target), memberDoc{UID: p.Target, State: string(MemberBanned), BannedAt: &now})
 			}
 			tups = append(tups, firestore.Update{Path: "banned", Value: firestore.ArrayUnion(p.ID)})
