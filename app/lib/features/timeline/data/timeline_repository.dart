@@ -204,12 +204,45 @@ class TimelineRepository {
   RateLimitedException? rateLimitedFor() => _hold.check();
 
   /// What is on disk for [feed]. Never touches the network.
+  ///
+  /// The first read of a session also drops feeds unused for
+  /// [kTimelineFeedEvictionAge], and the first read of each feed cuts it back
+  /// to [kTimelineRetention] rows: older pages are added without a cut while
+  /// the user scrolls, and an automatic refresh deep in a feed does not cut
+  /// either, so this is where a long session's rows leave the disk.
   Future<TimelineSnapshot> cached(FeedKey feed) async {
     if (_isProtected(feed)) {
       return const TimelineSnapshot(authorProtected: true);
     }
+    final session = _store.session;
+    if (_evictedIn != session) {
+      _evictedIn = session;
+      await _store.evictUnusedFeeds(
+        before: DateTime.now().subtract(kTimelineFeedEvictionAge),
+        keep: {const FeedKey.home().value},
+        session: session,
+      );
+    }
+    if (_trimmed.add('$session|${feed.value}')) {
+      await _store.trim(feed, session: session);
+    }
     return _store.read(feed);
   }
+
+  /// The session whose stale feeds were evicted, and the feeds trimmed in a
+  /// session (see [cached]).
+  int? _evictedIn;
+  final Set<String> _trimmed = {};
+
+  /// The caller muted or blocked [userId]: their posts, and reposts and
+  /// quotes of them, leave the stored Home feed at once, so a restart cannot
+  /// show them again before the next refresh. The open Home hides them in
+  /// memory already (`TimelineCubit.hideAuthor`).
+  Future<void> forgetAuthor(String userId) => _store.removeAuthorPosts(
+    const FeedKey.home(),
+    userId,
+    session: _store.session,
+  );
 
   bool _isProtected(FeedKey feed) {
     final userId = feed.userId;
@@ -228,11 +261,14 @@ class TimelineRepository {
   }
 
   /// Pull-to-refresh / app resume / first open. Returns the merged feed.
-  Future<TimelineSnapshot> refresh(FeedKey feed) {
+  ///
+  /// [trim] false keeps every stored row (no retention cut): an automatic
+  /// refresh while the user reads deep in the feed.
+  Future<TimelineSnapshot> refresh(FeedKey feed, {bool trim = true}) {
     final session = _store.session;
     return _single(feed, 'refresh', () async {
       try {
-        final snapshot = await _refresh(feed, session);
+        final snapshot = await _refresh(feed, session, trim: trim);
         if (_store.session == session) _refreshedAt[feed.value] = _elapsed();
         return snapshot;
       } finally {
@@ -241,7 +277,11 @@ class TimelineRepository {
     });
   }
 
-  Future<TimelineSnapshot> _refresh(FeedKey feed, int session) async {
+  Future<TimelineSnapshot> _refresh(
+    FeedKey feed,
+    int session, {
+    required bool trim,
+  }) async {
     final state = await _store.read(feed);
     if (state.sinceToken.isEmpty) return _coldOpen(feed, session);
 
@@ -274,6 +314,7 @@ class TimelineRepository {
       sinceToken: page.sinceToken,
       gapPageToken: page.gapPageToken,
       session: session,
+      trim: trim,
     );
     return _store.read(feed);
   }
