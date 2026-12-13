@@ -89,8 +89,9 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
       builder: (context) => AlertDialog(
         title: Text('Change your handle to @$handle?'),
         content: const Text(
-          "You won't be able to change it again for 7 days. Your old handle "
-          'becomes available to other people, and links to it stop working.',
+          "You won't be able to change it again for 7 days. Links to your "
+          'old handle stop working. Only you can take it back for 14 days, '
+          'then it becomes available to other people.',
         ),
         actions: [
           TextButton(
@@ -206,7 +207,8 @@ class _ChangeHandleViewState extends State<_ChangeHandleView> {
                   children: [
                     Text(
                       'You can change your handle once every 7 days. Your old '
-                      'handle becomes available to other people.',
+                      'handle is kept for you for 14 days, then becomes '
+                      'available to other people.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

@@ -120,6 +120,11 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlSuggestions := ratelimit.NewLimiter(cfg.RateLimit.SuggestionsPerUserPerMinute, idleBucketTTL)
 	rlLikesList := ratelimit.NewLimiter(cfg.RateLimit.LikesListPerUserPerMinute, idleBucketTTL)
 	rlProfileRelationship := ratelimit.NewLimiter(cfg.RateLimit.ProfileRelationshipPerUserPerMinute, idleBucketTTL)
+	// GetProfile has its own bucket (RATE_LIMIT_PROFILE_VIEW_PER_MIN, 60/min) and a daily cap (limit_name
+	// "profile_view_daily", PROFILE_VIEWS_PER_DAY): without them it sat on the shared default with no daily bound,
+	// about 86,000 profiles a day per account (profile audit P1-3).
+	rlProfileView := ratelimit.NewLimiter(cfg.RateLimit.ProfileViewPerUserPerMinute, idleBucketTTL)
+	profileViewDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ProfileViewsPerDay)
 	// SearchPeople (30/min) and SearchPosts (20/min) have their own per-user buckets; GetTrends uses the 60/min
 	// default. SearchPeople alone also has a daily cap (limit_name "search_people_daily", SEARCH_PEOPLE_CALLS_PER_DAY).
 	rlSearchPeople := ratelimit.NewLimiter(cfg.RateLimit.SearchPeoplePerUserPerMinute, idleBucketTTL)
@@ -304,6 +309,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			identityv1connect.IdentityServiceCheckHandleAvailabilityProcedure:       rlCheckHandle,
 			identityv1connect.IdentityServiceSuggestHandlesProcedure:                rlCheckHandle,
 			identityv1connect.IdentityServiceGetMeProcedure:                         rlGetMe,
+			identityv1connect.IdentityServiceGetProfileProcedure:                    rlProfileView,
 			identityv1connect.IdentityServiceGetCreatorInsightsProcedure:            rlCreatorInsights,
 			graphv1connect.GraphServiceFollowProcedure:                              rlGraphFollow,
 			graphv1connect.GraphServiceUnfollowProcedure:                            rlGraphFollow,
@@ -444,6 +450,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceCheckPostShareProcedure:        {Name: messagesShareChecksDailyName, Cap: messagesShareChecksDailyCap},
 
 			identityv1connect.IdentityServiceUpdateProfileProcedure: {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
+			identityv1connect.IdentityServiceGetProfileProcedure:    {Name: "profile_view_daily", Cap: profileViewDailyCap},
 
 			rankingsv1connect.RankingServiceRecordContentSignalProcedure: {Name: "rankings_signals_daily", Cap: rankingsSignalsDailyCap},
 			rankingsv1connect.RankingServiceSetRankingRegionProcedure:    {Name: "rankings_region_daily", Cap: rankingsRegionDailyCap},

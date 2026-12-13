@@ -296,10 +296,12 @@ type TxProfiles interface {
 type Repo interface {
 	// GetProfile reads users/{uid}. Returns ErrNotFound if absent.
 	GetProfile(ctx context.Context, uid string) (Profile, error)
-	// ResolveHandle reads handles/{handleLower} and returns the owning uid. Returns ErrNotFound if free.
+	// ResolveHandle reads handles/{handleLower} and returns the owning uid. Returns ErrNotFound if free (no document,
+	// or a release hold that is over) and ErrHandleHeld while the handle is in its release hold (handle_hold.go).
 	ResolveHandle(ctx context.Context, handleLower string) (string, error)
 	// ResolveHandles batch-reads handles/{h} for every handle in handleLowers via one GetAll (<=
-	// MaxResolveHandles). Handles with no document are absent from the result.
+	// MaxResolveHandles). Free handles are absent from the result; a handle in its release hold is present with
+	// HeldHandleOwner ("").
 	ResolveHandles(ctx context.Context, handleLowers []string) (map[string]string, error)
 	// SearchHandles runs the handleLower prefix range query (limit already clamped 1..20).
 	SearchHandles(ctx context.Context, prefix string, limit int) ([]Profile, error)
@@ -330,13 +332,14 @@ type Repo interface {
 	//   - same handleLower, different case: updates users only; handles/{} is untouched since the
 	//     uniqueness key didn't change.
 	//   - different handleLower, cooldown not yet elapsed: ErrHandleChangeCooldown, nothing written.
-	//   - different handleLower, handles/{new} exists and is owned by a different uid: ErrHandleTaken.
-	//   - different handleLower, handles/{new} exists and is already owned by uid: treated as a successful
-	//     idempotent retry (not ErrHandleTaken) — creates/updates handles/{new}, deletes handles/{old},
+	//   - different handleLower, handles/{new} exists and is owned by a different uid, or is held for another
+	//     account whose hold is still in force: ErrHandleTaken.
+	//   - different handleLower, handles/{new} exists and is already owned by uid (an idempotent retry), is uid's
+	//     own held handle (a reclaim), or is a hold that is over: sets handles/{new} to uid, holds handles/{old},
 	//     updates users; same writes as the common case.
-	//   - otherwise: creates handles/{new}, deletes handles/{old}, updates users.
+	//   - otherwise: creates handles/{new}, holds handles/{old} for HandleReleaseHold, updates users.
 	// Returns the resulting profile and the old handleLower the caller should invalidate from its own
-	// cache ("" for the no-op/case-only-rename paths, which never free a handle).
+	// cache ("" for the no-op/case-only-rename paths, which never release a handle).
 	ChangeHandle(ctx context.Context, uid, newHandle, newHandleLower string, now time.Time, cooldown time.Duration) (profile Profile, invalidateOldHandleLower string, err error)
 	// UnreadNotificationCount runs a count() aggregation on users/{uid}/notifications with
 	// createdAt > since. It counts rows the caller's block/mute context hides, so GetMe uses it only when no

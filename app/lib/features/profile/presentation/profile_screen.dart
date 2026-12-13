@@ -86,7 +86,8 @@ class ProfileScreen extends StatelessWidget {
   final String? handle;
 
   /// Opens the profile by id (post cards, mentions): immune to handle
-  /// changes, since ChangeHandle frees old handles for others to claim.
+  /// changes, since ChangeHandle releases old handles (to others after a
+  /// 14-day hold).
   final String? userId;
 
   @override
