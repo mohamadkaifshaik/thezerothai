@@ -144,7 +144,8 @@ type Objects interface {
 	UploadHead(ctx context.Context, object string, n, generation int64) ([]byte, error)
 	// WriteUploadTo streams a verified generation into a seekable video input.
 	WriteUploadTo(context.Context, string, int64, int64, io.Writer) (int64, error)
-	// Publish copies an upload object into the public bucket with a long immutable Cache-Control (1 Class A). The copy is
+	// Publish copies an upload object into the serving bucket with a private Cache-Control no longer than one signed read
+	// (servingCacheControl) (1 Class A). The copy is
 	// conditional on the source still being srcGeneration (the generation verify recorded): a replaced object answers
 	// objstore.ErrGenerationChanged and nothing is published.
 	Publish(ctx context.Context, uploadObject string, srcGeneration int64, publicObject, contentType string) error
