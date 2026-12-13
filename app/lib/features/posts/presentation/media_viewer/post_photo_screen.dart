@@ -840,6 +840,10 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     final captionShown = !(wide && _showDetails);
     final phone = window < AppBreakpoints.mobile;
     final item = media[_currentIndex - 1];
+    // The pages run with the reading direction (the PageView mirrors in a
+    // right-to-left language), so Previous sits at the start and its chevron
+    // points toward the start.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -863,25 +867,25 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
               // page.
               if (!phone && !_zoomed && _currentIndex > 1)
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.smd),
                     child: _PhotoButton(
                       tooltip: 'Previous image',
                       onPressed: () => _move(-1),
-                      icon: Icons.chevron_left,
+                      icon: rtl ? Icons.chevron_right : Icons.chevron_left,
                     ),
                   ),
                 ),
               if (!phone && !_zoomed && _currentIndex < media.length)
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.smd),
                     child: _PhotoButton(
                       tooltip: 'Next image',
                       onPressed: () => _move(1),
-                      icon: Icons.chevron_right,
+                      icon: rtl ? Icons.chevron_left : Icons.chevron_right,
                     ),
                   ),
                 ),
@@ -1117,11 +1121,14 @@ class _PostPhotoViewerState extends State<PostPhotoViewer>
     final tablet = tabletLayoutAt(context);
     final window = MediaQuery.sizeOf(context).width;
     final engagement = isFeatureEnabled(context, kFeatureEngagement);
+    // The arrow keys follow the pages, which mirror in a right-to-left
+    // language: the left arrow then moves to the next image.
+    final dir = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _close,
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(1),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _move(-dir),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _move(dir),
       },
       child: Focus(
         autofocus: true,
