@@ -1932,6 +1932,35 @@ class RigKeys implements KeysRepository {
     return kpb.RemoveKeyDeviceResponse(otherSessionsEnded: otherSessionsEnded);
   }
 
+  /// Every `ApproveKeyDevice` call, in order (a refused one too).
+  final List<({String deviceId, String approverDeviceId, List<int> signature})>
+  approveCalls = [];
+
+  /// Thrown by every `ApproveKeyDevice` call while set.
+  Object? approveError;
+
+  /// `ApproveKeyDevice` (the new-device hold): as the server does, the device
+  /// is no longer held. The signature is recorded, not checked.
+  @override
+  Future<kpb.ApproveKeyDeviceResponse> approveDevice({
+    required String deviceId,
+    required String approverDeviceId,
+    required List<int> signature,
+    required String idempotencyKey,
+  }) async {
+    approveCalls.add((
+      deviceId: deviceId,
+      approverDeviceId: approverDeviceId,
+      signature: [...signature],
+    ));
+    final error = approveError;
+    if (error != null) throw error;
+    for (final d in own) {
+      if (d.deviceId == deviceId) d.clearHeldUntil();
+    }
+    return kpb.ApproveKeyDeviceResponse();
+  }
+
   /// Thrown by every `ListMyKeyDevices` call while set (RATE_LIMITED...).
   Object? ownError;
 

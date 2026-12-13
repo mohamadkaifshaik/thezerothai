@@ -96,6 +96,46 @@ void main() {
     },
   );
 
+  test('approve asks the port, then reads the list again', () async {
+    final c = make();
+    addTearDown(c.close);
+    await c.load();
+    port.calls.clear();
+    expect(await c.approve('ref-other'), isTrue);
+    expect(port.approvedDevices, ['ref-other']);
+    expect(port.calls, ['approveDevice', 'ownDevices']);
+    expect(c.state.approving, isNull);
+    expect(c.state.status, EncryptionDevicesStatus.ready);
+  });
+
+  test('a failed approve keeps the list and exposes the error', () async {
+    final c = make();
+    addTearDown(c.close);
+    await c.load();
+    final before = c.state.list;
+    port.failApprove = const NetworkException('x');
+    expect(await c.approve('ref-other'), isFalse);
+    expect(c.state.list, same(before));
+    expect(c.state.error, isA<NetworkException>());
+    expect(c.state.approving, isNull);
+    expect(reported, isEmpty);
+  });
+
+  test('no approval starts during a removal, and no removal during an '
+      'approval', () async {
+    final c = make();
+    addTearDown(c.close);
+    await c.load();
+    final hold = Completer<void>();
+    port.holdRemoveDevice = hold;
+    final removing = c.remove('ref-other', confirmItsYou: _yes);
+    await Future<void>.delayed(Duration.zero);
+    expect(await c.approve('ref-other'), isFalse);
+    hold.complete();
+    await removing;
+    expect(port.approvedDevices, isEmpty);
+  });
+
   test('remove failure keeps the list and exposes the error', () async {
     final c = make();
     addTearDown(c.close);

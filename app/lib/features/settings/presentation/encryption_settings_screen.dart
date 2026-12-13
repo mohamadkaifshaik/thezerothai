@@ -573,6 +573,31 @@ class _DevicesView extends StatelessWidget {
     );
   }
 
+  /// The new-device hold (audit P1-14): confirm, approve, then say how it
+  /// went. Approving needs no re-sign-in: the approval is this device's own
+  /// signature, which a sign-in alone cannot make.
+  Future<void> _approve(
+    BuildContext context,
+    EncryptionDevicesCubit cubit,
+    OwnDevice device,
+  ) async {
+    final confirmed = await showAppAlertConfirm(
+      context,
+      title: kDeviceApproveTitle,
+      message: kDeviceApproveMessage,
+      confirmLabel: kDeviceApproveAction,
+    );
+    if (!confirmed || !context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final ok = await cubit.approve(device.ref);
+    if (messenger == null || !messenger.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(ok ? kDeviceApprovedText : kDeviceApproveFailedText),
+      ),
+    );
+  }
+
   Widget _devices(BuildContext context, EncryptionDevicesCubit cubit) {
     return BlocBuilder<EncryptionDevicesCubit, EncryptionDevicesState>(
       builder: (context, state) {
@@ -612,14 +637,25 @@ class _DevicesView extends StatelessWidget {
           directoryKnown: list.directoryKnown,
           removing: state.removing == d.ref,
           // No Remove while the directory is unread, while any
-          // removal runs, or while a removal's "Confirm it's
+          // removal or approval runs, or while a removal's "Confirm it's
           // you" is open (N7: never a tap that does nothing).
           onRemove:
               d.inDirectory &&
                   list.directoryKnown &&
                   state.removing == null &&
+                  state.approving == null &&
                   !state.confirming
               ? () => _remove(context, cubit, d)
+              : null,
+          approving: state.approving == d.ref,
+          // The new-device hold: Approve on another device still held.
+          onApprove:
+              d.inDirectory &&
+                  list.directoryKnown &&
+                  state.removing == null &&
+                  state.approving == null &&
+                  !state.confirming
+              ? () => _approve(context, cubit, d)
               : null,
         );
         return Column(
