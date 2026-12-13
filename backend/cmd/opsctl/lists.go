@@ -11,13 +11,13 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 )
 
-const listsUsage = `  opsctl lists hide    LIST_ID --project P [--report R] [--note N] [--dry-run]   (non-owners get NOT_FOUND on every list read within 60 s on every server; the owner still sees it)
+const listsUsage = `  opsctl lists hide    LIST_ID --project P [--report R] [--note N] [--dry-run]   (non-owners get NOT_FOUND on every list read within 15 s on every server; the owner still sees it)
   opsctl lists restore LIST_ID --project P [--dry-run]
 `
 
 // listsCacheBound is the longest an api instance serves a cached copy of a list doc (lists cacheTTL). opsctl is
 // a separate process and cannot evict another process's memory, so this is the honest bound printed to the operator.
-const listsCacheBound = "60 s"
+const listsCacheBound = "15 s"
 
 // parseListsArgs validates `opsctl lists <hide|restore> LIST_ID` before anything is opened or confirmed.
 func parseListsArgs(sub, listID string, a modArgs) error {
@@ -55,8 +55,8 @@ func parseHideRestoreArgs(cmd, noun, sub, id string, validate func(string) error
 // ListUserLists, ListListMembers and GetListTimeline, and a pinned tab of it shows "unavailable". The write is
 // lists.Moderator.SetHidden, a field-level Update of `hidden` and `updatedAt` (never a Set); a missing list is refused.
 //
-// Cache: the api caches a list doc per instance for at most 60 s from the moment it was read (a fixed TTL, not refreshed by
-// reads), so a hide reaches every warm instance within 60 s and a restore likewise. Client caches (a screen already open)
+// Cache: the api caches a list doc per instance for at most 15 s from the moment it was read (a fixed TTL, not refreshed by
+// reads), so a hide reaches every warm instance within 15 s and a restore likewise. Client caches (a screen already open)
 // follow their own refresh. Nothing in opsctl can evict a server's cache; the printed line says so.
 //
 // Hide and restore change the flag only when it differs (a repeat writes nothing; a missing list refuses without writing).

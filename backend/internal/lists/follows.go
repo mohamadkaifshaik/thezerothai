@@ -32,6 +32,11 @@ const (
 	// var: it bounds one page of ListFollowedLists and the count the follow transaction reads.
 	MaxFollowsPerUser = 100
 
+	// MaxFollowsPerDay is the list follows one account may make per IST day (quotas/{uid}.listFollows, exact across
+	// instances): RESOURCE_EXHAUSTED + QUOTA_EXCEEDED, metadata["quota"] = "listFollows", retry after the next IST midnight.
+	// Far above what a person does, low enough that a ring of accounts can not churn follows to brigade DiscoverLists.
+	MaxFollowsPerDay = 30
+
 	// suggestionsDefault and suggestionsMax are the ListSuggestedMembers page (max_results 0 => 5, clamped to 10).
 	suggestionsDefault = 5
 	suggestionsMax     = 10
@@ -68,6 +73,8 @@ type DiscoverAnchor struct {
 type FollowParams struct {
 	UID, ListID, IdemKey, RequestHash string
 	MaxFollows                        int
+	// MaxPerDay is the daily follow quota (quota.ListFollows); 0 or less charges nothing.
+	MaxPerDay int
 }
 
 // FollowResult is what Repo.Follow answers: Written when a marker was created, Unchanged when the caller already followed
@@ -135,7 +142,7 @@ func (s *service) FollowList(ctx context.Context, uid, key, listID string) (View
 	}
 	res, err := s.d.Repo.Follow(ctx, FollowParams{
 		UID: uid, ListID: listID, IdemKey: idempotency.Key(uid, rpcFollowList, key), RequestHash: followHash(listID),
-		MaxFollows: MaxFollowsPerUser,
+		MaxFollows: MaxFollowsPerUser, MaxPerDay: MaxFollowsPerDay,
 	})
 	if err != nil {
 		return View{}, mapErr(ctx, "follow", uid, listID, err)
