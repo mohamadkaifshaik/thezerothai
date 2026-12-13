@@ -23,7 +23,7 @@ import (
 //	POST /sheet  {"kind":"video","object":"…","generation":…,"bytes":…,"md5":"…","width":…,"height":…,
 //	              "gif_max_frames":…,"gif_max_edge":…,"gif_max_area_sum":…,"gif_decode_timeout_ms":…}
 //	200  the JPEG sheet; X-Sheet-Frames, X-Sheet-Sampled, X-Sheet-Decode-Ms
-//	422  {"refusal":"invalid"|"large","why":"…"}  the file is rejected (a *gifRefusal)
+//	422  {"refusal":"invalid"|"large"|"location","why":"…"}  the file is rejected (a *gifRefusal)
 //	409  the GIF decode deadline expired under contention (errGifContended)
 //	400  a malformed request; 5xx, 429 and timeouts are infrastructure failures (retryable)
 //
@@ -40,6 +40,7 @@ const (
 	maxSheetDecodeTimeout = 10 * time.Second
 	refusalInvalid        = "invalid"
 	refusalLarge          = "large"
+	refusalLocation       = "location" // the clip carries location tags (an older reader treats it as invalid)
 )
 
 type sheetWire struct {
@@ -135,8 +136,11 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 			_, _ = w.Write(res.Sheet)
 		case errors.As(err, &ref):
 			refusal := refusalInvalid
-			if ref.reason == reasonGifLarge {
+			switch ref.reason {
+			case reasonGifLarge:
 				refusal = refusalLarge
+			case reasonLocation:
+				refusal = refusalLocation
 			}
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnprocessableEntity)
@@ -208,8 +212,11 @@ func (m *remoteSheets) MakeSheet(ctx context.Context, req SheetRequest) (SheetRe
 		if json.Unmarshal(data, &rw) != nil || rw.Why == "" {
 			return SheetResult{}, errors.New("media: media-screen refusal unreadable")
 		}
-		if rw.Refusal == refusalLarge {
+		switch rw.Refusal {
+		case refusalLarge:
 			return SheetResult{}, refuseLarge(rw.Why)
+		case refusalLocation:
+			return SheetResult{}, refuseLocation(rw.Why)
 		}
 		return SheetResult{}, refuseInvalid(rw.Why)
 	case http.StatusConflict:
