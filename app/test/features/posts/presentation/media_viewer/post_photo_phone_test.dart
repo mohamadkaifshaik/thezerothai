@@ -219,6 +219,20 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets('the photo decodes at twice its fitted size, not the original '
+      '(F8)', (tester) async {
+    await open(tester, view());
+    final shown = tester
+        .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
+        .where((i) => i.imageUrl == 'https://cdn.example/p1.jpg');
+    expect(shown, isNotEmpty);
+    // 1600 x 900 fitted to a 390 dp wide phone at 1x is 390 px wide: decode
+    // 780 px (sharp to 2x zoom) instead of all 1600.
+    for (final image in shown) {
+      expect(image.memCacheWidth, 780);
+    }
+  });
+
   testWidgets('status bar icons are light over the black stage', (
     tester,
   ) async {
