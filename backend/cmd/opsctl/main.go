@@ -123,6 +123,8 @@ type backends struct {
 	// built per run from the explicit --profile-retire and --dry-run).
 	mediaBackfill   mediaOrphanBackfiller
 	newMediaSweeper mediaSweeperFactory
+	// mediaUnscreened serves count-unscreened-media (read-only): media's count of READY_UNSCREENED documents.
+	mediaUnscreened mediaUnscreenedCounter
 	// shareMarkers and shareCounts serve recount-shares: engagement's marker count and posts' stored shareCount.
 	shareMarkers shareMarkerCounter
 	shareCounts  posts.ShareCounter
@@ -254,6 +256,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		listAuthUsers:    lister,
 		usersExist:       newUsersExist(client),
 		mediaBackfill:    mediaRepo,
+		mediaUnscreened:  mediaRepo,
 		newMediaSweeper:  newMediaSweeper,
 		shareMarkers:     engagementRepo,
 		shareCounts:      postsRepo,
@@ -290,6 +293,8 @@ const usage = `usage:
   opsctl media-orphan-sweep --project P --profile-retire off|all [--dry-run]   (drains the daily orphan sweep's
                           backlog in delete mode whatever MEDIA_ORPHAN_SWEEP says; --profile-retire has no default and the
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
+  opsctl count-unscreened-media --project P   (read-only; one count query: media still READY_UNSCREENED, which nothing
+                          produces any more; the read paths that accept it can go once this is 0 in every project)
 ` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
@@ -351,7 +356,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	switch cmd {
 	case "purge-graph", "export-graph", "purge-posts", "export-posts", "check-t26",
 		"reports", "takedown-post", "restore-post", "suspend-user", "unsuspend-user", "backfill-has-media", "backfill-thread-fields", "clear-profile-fields",
-		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "recount-shares", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
+		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "count-unscreened-media", "recount-shares", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
 		"backfill-public-ids", "public-id":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
@@ -591,7 +596,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	}
 	// check-t26 scans every Auth user, backfill-has-media every post; the report and post moderation commands address a
 	// report or post id.
-	needUID := cmd != "check-t26" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
+	needUID := cmd != "check-t26" && cmd != "count-unscreened-media" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
 	if needUID && *uid == "" {
 		fmt.Fprintf(errOut, "--uid is required\n%s", usage)
 		return 2
@@ -661,6 +666,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = backfillMediaOrphans(ctx, b, *after, *dryRun, out, now)
 	case "media-orphan-sweep":
 		err = mediaOrphanSweep(ctx, b, sweepRetire, *dryRun, out, now)
+	case "count-unscreened-media":
+		err = countUnscreenedMedia(ctx, b, out)
 	case "backfill-public-ids":
 		err = backfillPublicIDs(ctx, b, pubArgs, out, now)
 	case "public-id":
