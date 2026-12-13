@@ -96,6 +96,16 @@ func TestOGMediaRoute(t *testing.T) {
 	}
 }
 
+// A reference the reader returns that is neither this origin's card nor Cloud Storage is never followed.
+func TestOGMediaRouteRefusesForeignTargets(t *testing.T) {
+	h := newOGMediaHandler()
+	h.posts.(fakePosts).posts[testPhotoID].Media[0].ThumbURL = "https://evil.example/x.jpg"
+	rec := serveOG(h, "/og/media/"+testPhotoID+"/0-thumb")
+	if got := rec.Header().Get("Location"); got != "https://dzeroth.com/og/default.png" {
+		t.Fatalf("redirected to %q", got)
+	}
+}
+
 func TestOGMediaRouteWhenPreviewsAreOff(t *testing.T) {
 	h := newTestHandler(true)
 	rec := serveOG(h, "/og/media/"+testVideoID+"/0-thumb")

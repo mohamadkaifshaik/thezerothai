@@ -393,10 +393,21 @@ func (h *Handler) serveOGMedia(w http.ResponseWriter, r *http.Request, rest stri
 	h.redirect(w, r, target)
 }
 
+// ogMediaHost is the only host besides the preview origin that /og/media/ redirects to: Cloud Storage, where the media
+// bucket's signed URLs point.
+const ogMediaHost = "https://storage.googleapis.com/"
+
+// redirect sends a 302 to an /og/ card on this origin or to a signed Cloud Storage URL, and nowhere else: the target
+// comes from the PostReader, never from the request, and anything outside those two prefixes is answered with the
+// post-less default card instead of followed.
 func (h *Handler) redirect(w http.ResponseWriter, r *http.Request, to string) {
+	if !strings.HasPrefix(to, h.origin+"/og/") && !strings.HasPrefix(to, ogMediaHost) {
+		h.log.Warn("webpreview_og_media_unexpected_target")
+		to = h.origin + "/og/default.png"
+	}
 	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(int(ogMediaRedirectMaxAge.Seconds())))
 	w.Header().Set("Referrer-Policy", "no-referrer")
-	http.Redirect(w, r, to, http.StatusFound)
+	http.Redirect(w, r, to, http.StatusFound) //nolint:gosec // G710: target is limited to this origin's /og/ cards or Cloud Storage just above
 }
 
 func (h *Handler) mediaNotFound(w http.ResponseWriter) {
