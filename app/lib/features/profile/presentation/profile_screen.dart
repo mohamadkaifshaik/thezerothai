@@ -21,6 +21,8 @@ import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
+import '../../../shared/format/error_message_mapper.dart';
+import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../core/router/compose_gate.dart';
 import '../../../core/feature_flags/feature_flags.dart';
 import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -521,7 +523,56 @@ Future<void> _editProfile(BuildContext context) async {
   if (saved != null && !cubit.isClosed) cubit.profileUpdated(saved);
 }
 
-ProfileHeader _header(
+/// The header, with the non-blocking notice banner under it while there is
+/// one ([ProfileState.notice]): a saved copy shown offline, a failed refresh,
+/// or a relationship that did not load. Its Retry refreshes the profile.
+Widget _header(
+  BuildContext context,
+  ProfileState state, {
+  required bool showPostsCount,
+  required Key nameKey,
+}) {
+  final header = _profileHeader(
+    context,
+    state,
+    showPostsCount: showPostsCount,
+    nameKey: nameKey,
+  );
+  final notice = state.notice;
+  final error = state.error;
+  if (notice == null || error == null) return header;
+  final cubit = context.read<ProfileCubit>();
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      header,
+      AppNoticeBanner(
+        key: const ValueKey('profile-notice'),
+        message: profileNoticeMessage(notice, error),
+        retrying: state.refreshing,
+        onRetry: noticeCanRetry(error)
+            ? () => unawaited(cubit.refresh())
+            : null,
+      ),
+    ],
+  );
+}
+
+/// The banner copy for [notice] caused by [error].
+String profileNoticeMessage(ProfileNotice notice, AppException error) =>
+    switch (notice) {
+      ProfileNotice.relationshipUnavailable =>
+        "Couldn't load Follow and other actions for this profile.",
+      ProfileNotice.showingSaved ||
+      ProfileNotice.refreshFailed => cachedFeedNoticeMessage(
+        error,
+        noun: 'profile',
+        featureDisabledMessage: "Couldn't refresh. Showing saved profile.",
+      ),
+    };
+
+ProfileHeader _profileHeader(
   BuildContext context,
   ProfileState state, {
   required bool showPostsCount,

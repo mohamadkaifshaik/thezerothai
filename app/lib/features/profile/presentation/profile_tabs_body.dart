@@ -148,6 +148,13 @@ class _ProfilePosts extends StatefulWidget {
 class _ProfilePostsState extends State<_ProfilePosts> {
   bool _showBlockedPosts = false;
 
+  /// Pull-to-refresh: the header (counts, bio, relationship) and the selected
+  /// tab's feed together, so neither is left stale by the other.
+  Future<void> _refreshAll(TimelineCubit feed) async {
+    final profile = context.read<ProfileCubit>();
+    await Future.wait([profile.refresh(), feed.refresh()]);
+  }
+
   /// The selected tab, by [_ProfileTabSpec.id] and not by position: the tab
   /// list changes length with the flags, and a missing id falls back to the
   /// first tab (Posts).
@@ -455,7 +462,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
             spec.requiresProfileTabs && _refusedProfileTabs(after),
         listener: (context, _) => _dropProfileTabs(),
         child: pager(
-          onRefresh: cubit.refresh,
+          onRefresh: () => _refreshAll(cubit),
           bodyBuilder: (context, page) {
             final pageCubit = _cubitFor(
               context,
@@ -572,7 +579,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
           outer: widget.outer,
           header: header,
           tabBar: null,
-          onRefresh: cubit.refresh,
+          onRefresh: () => _refreshAll(cubit),
           body: CustomScrollView(
             key: PageStorageKey<String>('profile-${profile.userId}-protected'),
             physics: const AlwaysScrollableScrollPhysics(),
