@@ -593,6 +593,29 @@ void main() {
       expect(find.text('Today'), findsOneWidget);
     });
 
+    testWidgets('a new message keeps the rows already on screen', (
+      tester,
+    ) async {
+      final t = DateTime.now();
+      final first = GroupThread(
+        group: aGroup(),
+        items: [textItem('m1', 'older', at: t)],
+      );
+      final cubit = await pumpThread(tester, first);
+      final before = tester.element(find.text('older'));
+      chats.refreshed = GroupThread(
+        group: aGroup(),
+        items: [
+          textItem('m1', 'older', at: t),
+          textItem('m2', 'newer', at: t.add(const Duration(minutes: 1))),
+        ],
+      );
+      await cubit.refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('newer'), findsOneWidget);
+      expect(identical(tester.element(find.text('older')), before), isTrue);
+    });
+
     testWidgets('swiping a bubble to the side starts a reply', (tester) async {
       await pumpThread(
         tester,

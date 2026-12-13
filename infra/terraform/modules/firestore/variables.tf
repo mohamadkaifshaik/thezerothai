@@ -158,6 +158,32 @@ variable "ttl_fields" {
       collection = "rankingsUserRanks"
       field      = "expireAt"
     }
+    # MLS handshake retention (messaging.CommitRetention / WelcomeRetention = createdAt + 30 days, global constraints
+    # "Retention"). 1:1: conversations/{id}/commits and users/{uid}/dmWelcomes. Groups: groups/{gid}/groupCommits,
+    # groups/{gid}/groupWelcomeData and users/{uid}/groupWelcomes. The code never reads expireAt: a device offline past
+    # the window finds its commit gone and takes the existing repair path (1:1 reset, group rejoin). Message ciphertext
+    # (ctExpireAt) is NOT a TTL: the retention sweep blanks it in place. Edited only, not applied: apply before
+    # FEATURE_E2EE_DM or FEATURE_GROUPS leaves off in a project (envs/*/main.tf mls_ttl_guard).
+    mls_commits_expire_at = {
+      collection = "commits"
+      field      = "expireAt"
+    }
+    mls_dm_welcomes_expire_at = {
+      collection = "dmWelcomes"
+      field      = "expireAt"
+    }
+    mls_group_commits_expire_at = {
+      collection = "groupCommits"
+      field      = "expireAt"
+    }
+    mls_group_welcome_data_expire_at = {
+      collection = "groupWelcomeData"
+      field      = "expireAt"
+    }
+    mls_group_welcomes_expire_at = {
+      collection = "groupWelcomes"
+      field      = "expireAt"
+    }
   }
 }
 

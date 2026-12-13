@@ -497,6 +497,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                 encrypted: thread.encrypted,
               );
               final byId = {for (final i in thread.items) i.id: i};
+              // A new message shifts every index: the keyed lookup lets each
+              // row keep its element (and a loaded photo) instead of
+              // rebuilding the whole visible feed.
+              final indexOfKey = {
+                for (var i = 0; i < rows.length; i++) rows[i].key: i,
+              };
               return Column(
                 children: [
                   if (thread.encrypted && !thread.joined)
@@ -513,6 +519,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                           reverse: true,
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           itemCount: rows.length + (state.loadingOlder ? 1 : 0),
+                          findChildIndexCallback: (key) =>
+                              key is ValueKey<String>
+                              ? indexOfKey[key.value]
+                              : null,
                           itemBuilder: (context, i) {
                             if (i == rows.length) {
                               return const Padding(
