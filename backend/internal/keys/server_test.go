@@ -94,6 +94,12 @@ func (f *fakeService) Claim(ctx context.Context, uid, targetUID, excludeDeviceID
 	return f.claimed, f.convID, f.err
 }
 
+func (f *fakeService) Approve(ctx context.Context, uid, deviceID, approverDeviceID string, signature []byte) (Device, error) {
+	f.note(ctx, "approve", uid)
+	f.deviceID, f.target, f.sigKey = deviceID, approverDeviceID, signature
+	return f.device, f.err
+}
+
 var _ Service = (*fakeService)(nil)
 
 func srvCtx(uid string) context.Context {
@@ -134,6 +140,10 @@ var srvRPCs = []srvRPC{
 		_, err := s.ClaimKeyPackages(ctx, connect.NewRequest(&keysv1.ClaimKeyPackagesRequest{IdempotencyKey: key, UserId: srvOther}))
 		return err
 	}},
+	{"ApproveKeyDevice", true, false, func(ctx context.Context, s *Server, key string) error {
+		_, err := s.ApproveKeyDevice(ctx, connect.NewRequest(&keysv1.ApproveKeyDeviceRequest{IdempotencyKey: key, DeviceId: srvDevice, ApproverDeviceId: srvDevice + "x", Signature: make([]byte, 64)}))
+		return err
+	}},
 }
 
 func wantFeatureDisabled(t *testing.T, err error) {
@@ -154,9 +164,9 @@ func TestServer_FlagClasses(t *testing.T) {
 		// runs reports whether rpc reaches the service in this state.
 		runs func(rpc srvRPC) bool
 	}{
-		{"on for the caller", fakeFlags{on: map[string]bool{srvCaller: true}}, func(srvRPC) bool { return true }},
+		{"on for the caller", fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, func(srvRPC) bool { return true }},
 		{"dropped from the allowlist", fakeFlags{on: map[string]bool{srvOther: true}}, func(r srvRPC) bool { return r.notOff }},
-		{"globally off", fakeFlags{off: true, on: map[string]bool{srvCaller: true}}, func(srvRPC) bool { return false }},
+		{"globally off", fakeFlags{off: true, on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, func(srvRPC) bool { return false }},
 		{"nil checker", nil, func(srvRPC) bool { return false }},
 	}
 	for _, st := range states {
@@ -182,7 +192,7 @@ func TestServer_FlagClasses(t *testing.T) {
 // TestServer_UnauthenticatedAndUnwired: no uid is UNAUTHENTICATED before the flag; a server without a service is
 // UNIMPLEMENTED after the flag.
 func TestServer_UnauthenticatedAndUnwired(t *testing.T) {
-	on := fakeFlags{on: map[string]bool{srvCaller: true}}
+	on := fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}
 	for _, rpc := range srvRPCs {
 		svc := &fakeService{}
 		if err := rpc.run(context.Background(), NewServer(on, svc), srvKey); connect.CodeOf(err) != connect.CodeUnauthenticated {
@@ -206,7 +216,7 @@ func TestServer_UnauthenticatedAndUnwired(t *testing.T) {
 // TestServer_IdempotencyKey: the four mutating RPCs refuse a malformed or missing key with VALIDATION idempotency_key
 // before the service; FEATURE_DISABLED wins over a bad key; the reads take no key.
 func TestServer_IdempotencyKey(t *testing.T) {
-	on := fakeFlags{on: map[string]bool{srvCaller: true}}
+	on := fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}
 	for _, rpc := range srvRPCs {
 		if !rpc.mutating {
 			continue
@@ -226,7 +236,7 @@ func TestServer_IdempotencyKey(t *testing.T) {
 func TestServer_Deadline(t *testing.T) {
 	for _, rpc := range srvRPCs {
 		svc := &fakeService{byUser: map[string][]Device{}}
-		if err := rpc.run(srvCtx(srvCaller), NewServer(fakeFlags{on: map[string]bool{srvCaller: true}}, svc), srvKey); err != nil {
+		if err := rpc.run(srvCtx(srvCaller), NewServer(fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, svc), srvKey); err != nil {
 			t.Fatal(err)
 		}
 		if svc.deadline <= 0 || svc.deadline > rpcDeadline {
@@ -240,7 +250,7 @@ func TestServer_ServiceErrorPassesThrough(t *testing.T) {
 	want := apierr.Validation("device_id", "bad")
 	for _, rpc := range srvRPCs {
 		svc := &fakeService{err: want}
-		if err := rpc.run(srvCtx(srvCaller), NewServer(fakeFlags{on: map[string]bool{srvCaller: true}}, svc), srvKey); !errors.Is(err, want) {
+		if err := rpc.run(srvCtx(srvCaller), NewServer(fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, svc), srvKey); !errors.Is(err, want) {
 			t.Errorf("%s: %v, want the service's error", rpc.name, err)
 		}
 	}
@@ -271,7 +281,7 @@ func checkWireDevice(t *testing.T, got *keysv1.KeyDevice, want Device) {
 
 // TestServer_Mapping: each RPC hands the service the caller's uid and the request's fields, and renders its answer.
 func TestServer_Mapping(t *testing.T) {
-	on := fakeFlags{on: map[string]bool{srvCaller: true}}
+	on := fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}
 	ctx := srvCtx(srvCaller)
 
 	t.Run("RegisterKeyDevice", func(t *testing.T) {
@@ -418,7 +428,7 @@ func TestGetKeyDevices_GateClass(t *testing.T) {
 		t.Fatalf("caller flag off, not globally off: calls=%v err=%v, want the service reached", svc.calls, err)
 	}
 	svc = &fakeService{byUser: map[string][]Device{}}
-	wantFeatureDisabled(t, get(NewServer(fakeFlags{off: true, on: map[string]bool{srvCaller: true}}, svc)))
+	wantFeatureDisabled(t, get(NewServer(fakeFlags{off: true, on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, svc)))
 	if len(svc.calls) != 0 {
 		t.Fatalf("a globally off call reached the service: %v", svc.calls)
 	}
@@ -427,7 +437,7 @@ func TestGetKeyDevices_GateClass(t *testing.T) {
 // TestKeyDevices_InactiveMarker: ListMyKeyDevices and GetKeyDevices put the service's Inactive on the wire (K5) for the
 // caller's own list and for another user's lookup alike.
 func TestKeyDevices_InactiveMarker(t *testing.T) {
-	on := fakeFlags{on: map[string]bool{srvCaller: true}}
+	on := fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}
 	stale, fresh := srvDev("device-stale000000000", 0, false), srvDev("device-fresh000000000", 0, false)
 	stale.Inactive = true
 	svc := &fakeService{devices: []Device{stale, fresh}, byUser: map[string][]Device{srvOther: {stale, fresh}}}

@@ -453,6 +453,20 @@ class WebCryptoEngine implements CryptoEngine, EngineHealth {
   }
 
   @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) async {
+    final r = await _call('approveDevice', {
+      'deviceState': _js(deviceState),
+      'approvedDeviceId': _js(approvedDeviceId),
+      'approvedSignatureKey': _js(approvedSignatureKey),
+    });
+    return _bytes(r, 'signature');
+  }
+
+  @override
   Future<Uint8List> seal(
     Uint8List key,
     Uint8List aad,

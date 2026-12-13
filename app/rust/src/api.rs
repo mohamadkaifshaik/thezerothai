@@ -293,6 +293,20 @@ pub fn security_code(a: Party, b: Party) -> Result<String, MlsError> {
     Ok(dzmls::security_code(&party(a), &party(b))?)
 }
 
+/// This device's 64-byte Ed25519 approval of another device of the same user (the new-device hold).
+pub fn approve_device(
+    device_state: Vec<u8>,
+    approved_device_id: Vec<u8>,
+    approved_signature_key: Vec<u8>,
+) -> Result<Vec<u8>, MlsError> {
+    let device_state = Zeroizing::new(device_state);
+    Ok(dzmls::approve_device(
+        &device_state,
+        &approved_device_id,
+        &approved_signature_key,
+    )?)
+}
+
 /// AES-256-GCM for local storage: `nonce (12) || ciphertext || tag (16)` under a 32-byte key.
 pub fn seal(key: Vec<u8>, aad: Vec<u8>, plaintext: Vec<u8>) -> Result<Vec<u8>, MlsError> {
     let key = Zeroizing::new(key);

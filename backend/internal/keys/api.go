@@ -164,3 +164,21 @@ func guard(ctx context.Context, enabled func(uid, name string) bool, uid string)
 	}
 	return err
 }
+
+// GuardHold is ApproveKeyDevice's gate: FlagName on for the caller (Guard), then DeviceHoldFlag on for the caller, else
+// FAILED_PRECONDITION + FEATURE_DISABLED with metadata feature=device_hold.
+func GuardHold(ctx context.Context, fc FlagChecker, uid string) error {
+	if err := Guard(ctx, fc, uid); err != nil {
+		return err
+	}
+	err := flags.Guard(ctx, func(uid, name string) bool { return fc != nil && fc.Enabled(uid, name) }, uid, DeviceHoldFlag)
+	if err == nil {
+		return nil
+	}
+	logger.SetRequestField(ctx, "feature", DeviceHoldFlag)
+	var ae *apierr.Error
+	if errors.As(err, &ae) {
+		return ae.WithMeta("feature", DeviceHoldFlag)
+	}
+	return err
+}

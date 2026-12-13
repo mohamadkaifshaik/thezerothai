@@ -138,6 +138,10 @@ type Device struct {
 	HasLastResort bool
 	// Inactive is !Active(now), set by ListMine and GetDevices (never stored, so a repository leaves it false).
 	Inactive bool
+	// HeldUntil is the end of the new-device hold (audit P1-14; zero = not held): until then, or until another device
+	// of the user approves it (Approve), the device is left out of every lookup, claim and welcome target, as an
+	// inactive one is. Stored as heldUntil; only the caller's own devices carry it on the wire.
+	HeldUntil time.Time
 }
 
 // Claimed is the answer of a claim for one active device: a one-time package (consumed), else the last-resort package
@@ -152,6 +156,30 @@ type Claimed struct {
 
 // Active reports whether the device was seen within InactiveAfter of now (exactly InactiveAfter ago is inactive).
 func (d Device) Active(now time.Time) bool { return now.Sub(d.LastSeenAt) < InactiveAfter }
+
+// Held reports whether the device is still in its new-device hold at now (HeldUntil exactly now is released).
+func (d Device) Held(now time.Time) bool { return now.Before(d.HeldUntil) }
+
+// Usable reports whether others may encrypt to the device at now: active and not held.
+func (d Device) Usable(now time.Time) bool { return d.Active(now) && !d.Held(now) }
+
+// DeviceHold is how long a new device of a user who already has a device is held (owner decision 2026-12-13: until
+// another device approves it, or 24 hours). A user's first device is never held.
+const DeviceHold = 24 * time.Hour
+
+// DeviceHoldFlag is the wire name of FEATURE_DEVICE_HOLD: on for the registering user, a new device of a user who
+// already has one is held (Register) and ApproveKeyDevice serves. A hold already stored is honoured whatever the flag
+// says, so turning the flag off never releases a device early (it only stops new holds).
+const DeviceHoldFlag = "device_hold"
+
+// Approval errors (Approve). Neither names a device.
+var (
+	// ErrApproverInvalid is an approver id that is not a live, active, unheld device of the caller other than the one
+	// approved.
+	ErrApproverInvalid = errors.New("keys: approver is not a usable device")
+	// ErrBadApproval is a signature that does not verify under the approver's registered key.
+	ErrBadApproval = errors.New("keys: approval signature does not verify")
+)
 
 // Service is the KeysService business layer for the device and upload RPCs. The flag gates and the idempotency_key format
 // check are the handler's, before this runs; every method validates its input before any Firestore access. Byte slices
@@ -195,6 +223,12 @@ type Service interface {
 	// success for another user (the flag-off target's empty success included) and "" for a self-claim and with every
 	// error. Not replayable: a retry consumes fresh packages.
 	Claim(ctx context.Context, uid, targetUID, excludeDeviceID string) (claimed []Claimed, conversationID string, err error)
+	// Approve ends the hold of the caller's device deviceID, signed by another of the caller's devices
+	// (approverDeviceID, live, active and not held) over DeviceApprovalMessage; the signature is checked against the
+	// approver's registered key. A device that is not held is success (idempotent). ErrNotFound (NOT_FOUND) for a device
+	// the caller does not have (removed included); ErrApproverInvalid is VALIDATION "approver_device_id"; ErrBadApproval
+	// is VALIDATION "signature".
+	Approve(ctx context.Context, uid, deviceID, approverDeviceID string, signature []byte) (Device, error)
 }
 
 // Repo is the storage seam (repo_firestore.go).
@@ -204,7 +238,9 @@ type Repo interface {
 	// both: a device document carrying removedAt, a live device document under a removed mark (stamped removedAt in the
 	// same transaction, then ErrDeviceStamped), or a new id with a removed mark (read before the count). At the cap,
 	// when some counted documents carry removedAt since at least StuckRemovalMinAge, the error is a StuckRemovalsError
-	// naming them.
+	// naming them. A non-zero d.HeldUntil asks for the new-device hold: a NEW id is created held until then when the
+	// count query found at least one live device document (a user's first device is never held); an existing id keeps
+	// what it has.
 	Register(ctx context.Context, uid string, d Device, now time.Time) (Device, error)
 	// List returns at most MaxDevicesPerUser devices, oldest first. Every reader (List, ActiveDevices, Claim) skips a
 	// device document carrying removedAt.
@@ -241,6 +277,11 @@ type Repo interface {
 	// MarkRevokeDone sets the mark's revokeDone once the account's refresh tokens are revoked for the mark's cut (H1): 1
 	// write, no read. A missing mark is an error.
 	MarkRevokeDone(ctx context.Context, uid, deviceID string) error
+	// Approve is the hold release transaction: it reads the device and the approver (2 reads). A missing or removed
+	// device is ErrNotFound; a device not held at now is returned as it is (no write); an approver that is missing,
+	// removed, inactive, held or the device itself is ErrApproverInvalid; verify(approverKey, approvedKey) false is
+	// ErrBadApproval. Else it deletes heldUntil (1 write) and returns the device.
+	Approve(ctx context.Context, uid, deviceID, approverDeviceID string, now time.Time, verify func(approverKey, approvedKey []byte) bool) (Device, error)
 }
 
 // MarkState is the session-cut part of a removed mark (removal-server design 2.1): CutAt is the remover's auth_time the
