@@ -346,7 +346,10 @@ func reopenUpdates(rep Report) []firestore.Update {
 	return u
 }
 
-// List implements Ops.
+// List implements Ops. For OPEN it reads the urgent reasons first (one query on status, reason and createdAt), then
+// fills the page with the oldest open reports, skipping any already listed. The urgent query needs the composite
+// index on (status, reason, createdAt); until that index is built the query fails with FAILED_PRECONDITION and the
+// list falls back to oldest first rather than failing.
 func (r *FirestoreRepo) List(ctx context.Context, st Status, limit int) ([]Report, error) {
 	if limit <= 0 {
 		limit = DefaultListLimit
@@ -354,18 +357,61 @@ func (r *FirestoreRepo) List(ctx context.Context, st Status, limit int) ([]Repor
 	if limit > MaxListLimit {
 		limit = MaxListLimit
 	}
-	docs, err := r.client.Collection(reportsCollection).Where("status", "==", string(st)).
+	col := r.client.Collection(reportsCollection)
+	out := make([]Report, 0, limit)
+	seen := make(map[string]bool, limit)
+	if st == StatusOpen {
+		urgent := make([]string, len(UrgentReasons))
+		for i, u := range UrgentReasons {
+			urgent[i] = string(u)
+		}
+		q := col.Where("status", "==", string(st)).Where("reason", "in", urgent).
+			OrderBy("createdAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc).Limit(limit)
+		got, err := r.listQuery(ctx, q, seen)
+		switch {
+		case status.Code(err) == codes.FailedPrecondition:
+			slog.WarnContext(ctx, "moderation_urgent_index_missing")
+		case err != nil:
+			return nil, fmt.Errorf("moderation: list urgent reports: %w", err)
+		default:
+			out = append(out, got...)
+		}
+	}
+	if len(out) >= limit {
+		return out[:limit], nil
+	}
+	// Reports already listed can come back here; ask for enough to fill the page after skipping them.
+	q := col.Where("status", "==", string(st)).
 		OrderBy("createdAt", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc).
-		Limit(limit).Documents(ctx).GetAll()
+		Limit(min(limit+len(out), MaxListLimit*2))
+	rest, err := r.listQuery(ctx, q, seen)
 	if err != nil {
 		return nil, fmt.Errorf("moderation: list reports: %w", err)
 	}
+	out = append(out, rest...)
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// listQuery runs q and decodes its reports, skipping ids in seen and adding the rest to it. A query error is returned
+// unwrapped (a decode error is wrapped).
+func (r *FirestoreRepo) listQuery(ctx context.Context, q firestore.Query, seen map[string]bool) ([]Report, error) {
+	docs, err := q.Documents(ctx).GetAll()
+	if err != nil {
+		return nil, err // unwrapped: the caller reads its gRPC code
+	}
 	out := make([]Report, 0, len(docs))
 	for _, s := range docs {
+		if seen[s.Ref.ID] {
+			continue
+		}
 		var d reportDoc
 		if err := s.DataTo(&d); err != nil {
 			return nil, fmt.Errorf("moderation: decode report %s: %w", s.Ref.ID, err)
 		}
+		seen[s.Ref.ID] = true
 		out = append(out, d.toReport(s.Ref.ID))
 	}
 	return out, nil
