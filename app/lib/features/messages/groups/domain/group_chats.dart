@@ -71,6 +71,18 @@ class GroupLocalPreview {
   final bool mine;
 }
 
+/// The server's limit of one since page (`groupSincePage`): a delta this
+/// long may have more behind it, so the thread is reopened instead.
+const int kGroupSincePage = 100;
+
+/// Oldest first, then by id: the order of [GroupThread.items].
+int compareGroupItems(GroupThreadItem a, GroupThreadItem b) {
+  final t = a.message.createdAt.toDateTime().compareTo(
+    b.message.createdAt.toDateTime(),
+  );
+  return t != 0 ? t : a.id.compareTo(b.id);
+}
+
 /// A page of older group messages, oldest first.
 class GroupPage {
   const GroupPage({required this.items, this.nextPageToken = ''});
@@ -89,10 +101,14 @@ class GroupThread {
     this.trust,
     this.joined = true,
     this.nextPageToken = '',
+    this.sinceToken = '',
   });
 
   final pb.Group group;
   final List<GroupThreadItem> items;
+
+  /// Passed back to [GroupChats.refresh]: only what changed after it.
+  final String sinceToken;
 
   /// The token of the next older page ("" once the oldest is loaded).
   final String nextPageToken;
@@ -217,7 +233,7 @@ class GroupChats {
     final encrypted = group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
     GroupTrust? trust;
     if (encrypted && crypto != null) {
-      final report = await crypto.sync(groupId);
+      final report = await _sync(crypto, groupId);
       joined = report.joined;
       synced = report.group;
       if (synced != null) group = synced;
@@ -248,8 +264,107 @@ class GroupChats {
       trust: trust,
       joined: !encrypted || joined,
       nextPageToken: first.nextPageToken,
+      sinceToken: first.sinceToken,
     );
   }
+
+  /// [current] brought up to date without reopening it: an encrypted group
+  /// syncs (coalesced with a push's sync), then only the messages that
+  /// changed after [GroupThread.sinceToken] are read and merged (new, edited,
+  /// unsent), and rows still waiting for their key are looked up again in
+  /// this device's store. The member list is read again only when a system
+  /// line arrived (or the sync brought it). Null when a full [open] is needed:
+  /// no token, or more changes than one since page holds (a gap).
+  Future<GroupThread?> refresh(GroupThread current) async {
+    if (current.sinceToken.isEmpty) return null;
+    final groupId = current.group.id;
+    final encrypted = current.encrypted;
+    final crypto = _crypto;
+    var group = current.group;
+    var joined = current.joined;
+    var trust = current.trust;
+    var groupFresh = false;
+    if (encrypted && crypto != null) {
+      final report = await _sync(crypto, groupId);
+      joined = report.joined;
+      final synced = report.group;
+      if (synced != null) {
+        group = _remember(synced);
+        groupFresh = true;
+      }
+    }
+    final delta = await _repo.listMessages(
+      pb.ListGroupMessagesRequest(
+        groupId: groupId,
+        sinceToken: current.sinceToken,
+      ),
+    );
+    if (delta.messages.length >= kGroupSincePage) return null;
+    final membership = delta.messages.any(
+      (m) => m.event != GroupEventKind.GROUP_EVENT_KIND_TEXT,
+    );
+    if (membership && !groupFresh) {
+      group = await getGroup(groupId);
+      groupFresh = true;
+    }
+    if (encrypted &&
+        crypto != null &&
+        joined &&
+        (groupFresh || !current.joined)) {
+      trust = await crypto.verify(group);
+    }
+    final byId = <String, GroupThreadItem>{
+      for (final i in current.items) i.id: i,
+    };
+    for (final i in current.items) {
+      if (i.kind == GroupItemKind.waiting) {
+        byId[i.id] = await _item(groupId, i.message, encrypted);
+      }
+    }
+    for (final m in delta.messages) {
+      byId[m.id] = await _item(groupId, m, encrypted);
+    }
+    final items = byId.values.toList()..sort(compareGroupItems);
+    return GroupThread(
+      group: group,
+      items: items,
+      trust: trust,
+      joined: !encrypted || joined,
+      nextPageToken: current.nextPageToken,
+      sinceToken: delta.sinceToken.isEmpty
+          ? current.sinceToken
+          : delta.sinceToken,
+    );
+  }
+
+  /// One sync of [groupId] at a time; a call while one runs waits for it and
+  /// then runs one more (shared by every caller that came meanwhile), so a
+  /// push's sync and an open screen's refresh do not each pull the same
+  /// commits and messages.
+  Future<GroupSyncReport> _sync(GroupCrypto crypto, String groupId) {
+    final queued = _syncQueued[groupId];
+    if (queued != null) return queued;
+    final running = _syncRunning[groupId];
+    if (running == null) return _startSync(crypto, groupId);
+    final next = running.then<void>((_) {}, onError: (Object _) {}).then((_) {
+      _syncQueued.remove(groupId);
+      return _startSync(crypto, groupId);
+    });
+    _syncQueued[groupId] = next;
+    return next;
+  }
+
+  Future<GroupSyncReport> _startSync(GroupCrypto crypto, String groupId) {
+    final f = crypto.sync(groupId);
+    _syncRunning[groupId] = f;
+    f.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_syncRunning[groupId], f)) _syncRunning.remove(groupId);
+    });
+    return f;
+  }
+
+  final Map<String, Future<GroupSyncReport>> _syncRunning = {};
+  final Map<String, Future<GroupSyncReport>> _syncQueued = {};
 
   /// The page of [group]'s messages older than [pageToken], oldest first,
   /// joined with this device's decrypted copies (no sync: the newer page
@@ -445,7 +560,7 @@ class GroupChats {
     if (crypto == null) return;
     try {
       await crypto.joinFromWelcomes();
-      await crypto.sync(groupId);
+      await _sync(crypto, groupId);
     } on GroupCryptoException {
       // Not joined or not ready: the next open tries again.
     } on AppException {

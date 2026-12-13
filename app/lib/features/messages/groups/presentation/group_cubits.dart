@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -170,11 +172,67 @@ class GroupThreadState {
   );
 }
 
+/// Pushes for an open group within this window cause one refresh.
+const Duration kGroupRefreshCoalesce = Duration(milliseconds: 300);
+
 class GroupThreadCubit extends Cubit<GroupThreadState> {
   GroupThreadCubit(this._chats, this.groupId) : super(const GroupThreadState());
 
   final GroupChats _chats;
   final String groupId;
+
+  Timer? _pushTimer;
+  bool _refreshing = false;
+  bool _refreshAgain = false;
+
+  /// A push or sync nudge for this group: one [refresh] after
+  /// [kGroupRefreshCoalesce], however many arrive meanwhile.
+  void onPush() {
+    _pushTimer?.cancel();
+    _pushTimer = Timer(kGroupRefreshCoalesce, () => unawaited(refresh()));
+  }
+
+  /// Applies what changed since the thread was read ([GroupChats.refresh]):
+  /// no reopen, no full page. Falls back to [load] when the delta can't be
+  /// used. One at a time; a call meanwhile runs once more after it. Marks
+  /// the group read when someone else's message arrived.
+  Future<void> refresh() async {
+    final thread = state.thread;
+    if (thread == null) return load();
+    if (_refreshing) {
+      _refreshAgain = true;
+      return;
+    }
+    _refreshing = true;
+    try {
+      final next = await _chats.refresh(thread);
+      if (isClosed) return;
+      if (next == null) {
+        await load();
+        return;
+      }
+      final had = {for (final i in thread.items) i.id};
+      final arrived = next.items.any(
+        (i) => !had.contains(i.id) && !i.mine && i.kind != GroupItemKind.system,
+      );
+      emit(state.copyWith(thread: keepOlderPages(state.thread, next)));
+      if (arrived) await _chats.markRead(groupId).catchError((Object _) {});
+    } on Object {
+      // Offline or refused: the next push, send or open tries again.
+    } finally {
+      _refreshing = false;
+      if (_refreshAgain && !isClosed) {
+        _refreshAgain = false;
+        unawaited(refresh());
+      }
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _pushTimer?.cancel();
+    return super.close();
+  }
 
   Future<void> load() async {
     try {
@@ -220,6 +278,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
             trust: current.trust,
             joined: current.joined,
             nextPageToken: page.nextPageToken,
+            sinceToken: current.sinceToken,
           ),
         ),
       );
@@ -237,7 +296,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       await action(group);
       if (isClosed) return true;
       emit(state.copyWith(sending: false));
-      await load();
+      await refresh();
       return true;
     } on Object catch (e) {
       if (isClosed) return false;
@@ -294,5 +353,6 @@ GroupThread keepOlderPages(GroupThread? previous, GroupThread fresh) {
     trust: fresh.trust,
     joined: fresh.joined,
     nextPageToken: previous.nextPageToken,
+    sinceToken: fresh.sinceToken,
   );
 }

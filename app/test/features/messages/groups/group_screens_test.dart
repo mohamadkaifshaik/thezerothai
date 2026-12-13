@@ -512,6 +512,65 @@ void main() {
       expect(find.text('Today'), findsOneWidget);
     });
 
+    testWidgets('swiping a bubble to the side starts a reply', (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: [textItem('m1', 'hi')]),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('hi')),
+      );
+      for (var i = 0; i < 8; i++) {
+        await gesture.moveBy(const Offset(10, 0));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Replying to Ada'), findsOneWidget);
+    });
+
+    testWidgets('a short swipe does not reply', (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: [textItem('m1', 'hi')]),
+      );
+      await tester.drag(find.text('hi'), const Offset(30, 0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Replying to'), findsNothing);
+    });
+
+    testWidgets('pushes are coalesced into one refresh; null reopens', (
+      tester,
+    ) async {
+      final g = aGroup();
+      final cubit = await pumpThread(
+        tester,
+        GroupThread(group: g, items: [textItem('m1', 'hi')]),
+      );
+      chats.calls.clear();
+      chats.refreshed = GroupThread(
+        group: g,
+        items: [textItem('m1', 'hi'), textItem('m2', 'there')],
+      );
+      cubit
+        ..onPush()
+        ..onPush()
+        ..onPush();
+      await tester.pump(kGroupRefreshCoalesce);
+      await tester.pumpAndSettle();
+      expect(chats.calls.where((c) => c == 'refresh'), hasLength(1));
+      expect(chats.calls, contains('read $kGroupId'));
+      expect(chats.calls, isNot(contains('open $kGroupId')));
+      expect(find.text('there'), findsOneWidget);
+
+      chats.calls.clear();
+      chats.refreshed = null;
+      cubit.onPush();
+      await tester.pump(kGroupRefreshCoalesce);
+      await tester.pumpAndSettle();
+      expect(chats.calls, containsAllInOrder(['refresh', 'open $kGroupId']));
+    });
+
     testWidgets('scrolling up loads the older page', (tester) async {
       final t = DateTime.now().subtract(const Duration(hours: 1));
       final newest = [

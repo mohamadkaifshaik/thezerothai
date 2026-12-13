@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, HapticFeedback;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +19,7 @@ import '../../domain/message_controls.dart' show kMessageTimerCopied;
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
+import '../../presentation/widgets/swipe_to_reply.dart';
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';
@@ -75,6 +77,7 @@ class GroupThreadScreen extends StatefulWidget {
 class _GroupThreadScreenState extends State<GroupThreadScreen> {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
+  final _composerFocus = FocusNode(debugLabel: 'group composer');
 
   /// The group's boxes in the desktop shell's side column ([GroupSideBoxes]).
   final _sideColumn = ShellSideColumnLease();
@@ -115,6 +118,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     _highlightTimer?.cancel();
     _sideColumn.dispose();
     _scroll.dispose();
+    _composerFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -237,7 +241,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     GroupThreadCubit cubit,
     GroupThreadItem item,
   ) async {
+    unawaited(HapticFeedback.selectionClick());
     final isText = item.kind == GroupItemKind.text;
+    final thread = cubit.state.thread;
+    final canReply = thread != null && _canSend(thread);
     final canChange = item.mine && isText;
     final inWindow =
         widget.now().difference(item.message.createdAt.toDateTime()) <
@@ -248,7 +255,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (isText)
+            if (isText && canReply)
               ListTile(
                 leading: const Icon(Icons.reply),
                 title: const Text('Reply'),
@@ -315,6 +322,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
       if (_editing != null) _controller.clear();
       _editing = null;
     });
+    _composerFocus.requestFocus();
   }
 
   void _lendSideColumn(GroupThreadCubit cubit) {
@@ -461,6 +469,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                     top: false,
                     child: MessageInputBar(
                       controller: _controller,
+                      focusNode: _composerFocus,
                       draft: draft,
                       enabled: !blocked,
                       busy: state.sending,
@@ -533,7 +542,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
           ),
         );
       case GroupFeedMessage():
-        final bubble = _bubble(context, cubit, thread, row, byId);
+        final canReply =
+            row.item.kind == GroupItemKind.text && _canSend(thread);
+        final bubble = SwipeToReply(
+          onReply: canReply ? () => _startReply(row.item) : null,
+          child: _bubble(context, cubit, thread, row, byId),
+        );
         if (row.item.id != _highlightId) return bubble;
         return KeyedSubtree(
           key: _highlightKey,
@@ -545,6 +559,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         );
     }
   }
+
+  /// Whether this device can write to [thread] now.
+  static bool _canSend(GroupThread thread) =>
+      !thread.encrypted || (thread.joined && (thread.trust?.trusted ?? true));
 
   Widget _bubble(
     BuildContext context,
