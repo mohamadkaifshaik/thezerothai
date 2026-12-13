@@ -726,10 +726,12 @@ class AppDatabase extends _$AppDatabase {
     )..where((t) => t.userId.equals(userId))).getSingleOrNull();
   }
 
+  /// Handles are unique case-insensitively, so the lookup is too.
   Future<CachedProfile?> profileByHandle(String handle) {
-    return (select(
-      profileCacheEntries,
-    )..where((t) => t.handle.equals(handle))).getSingleOrNull();
+    return (select(profileCacheEntries)
+          ..where((t) => t.handle.lower().equals(handle.toLowerCase()))
+          ..limit(1))
+        .getSingleOrNull();
   }
 
   /// Guarded writes: the write is dropped when the session ended since

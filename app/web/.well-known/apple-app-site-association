@@ -21,6 +21,10 @@
           {
             "/": "/communities/*",
             "comment": "Shared Communities"
+          },
+          {
+            "/": "/profile/*",
+            "comment": "Shared Profiles (/profile/<handle> and its follower lists)"
           }
         ]
       }

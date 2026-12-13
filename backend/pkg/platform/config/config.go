@@ -877,6 +877,16 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: EXPLORE_HIDDEN_PER_DAY must be > 0 (got %d)", exploreHiddenPerDay)
 	}
 	rl.ExploreHiddenPerDay = int64(exploreHiddenPerDay)
+	// UpdateNotificationPrefs daily call cap (limit_name "notification_prefs_update_daily"); see
+	// RateLimitConfig.NotificationPrefsUpdatesPerDay. A cap of 0 would lock every user out of their push settings.
+	notificationPrefsUpdatesPerDay, err := getInt("NOTIFICATION_PREFS_UPDATES_PER_DAY", 100)
+	if err != nil {
+		return Config{}, err
+	}
+	if notificationPrefsUpdatesPerDay <= 0 {
+		return Config{}, fmt.Errorf("config: NOTIFICATION_PREFS_UPDATES_PER_DAY must be > 0 (got %d)", notificationPrefsUpdatesPerDay)
+	}
+	rl.NotificationPrefsUpdatesPerDay = int64(notificationPrefsUpdatesPerDay)
 	// RecordImpressions daily call cap (limit_name "impressions_daily"); see RateLimitConfig.ImpressionsRecordedPerDay. A cap
 	// of 0 would lock every user out of the RPC.
 	impressionsRecordedPerDay, err := getInt("IMPRESSIONS_RECORDED_PER_DAY", 500)

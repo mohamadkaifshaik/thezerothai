@@ -210,6 +210,11 @@ type RateLimitConfig struct {
 	// ratelimit.DailyCap), env EXPLORE_HIDDEN_PER_DAY, default 300, logged as limit_name "explore_hidden_daily"; it counts
 	// every call, a repeat hide included. The per-minute limit is the AddBookmark / RemoveBookmark bucket.
 	ExploreHiddenPerDay int64
+	// NotificationPrefsUpdatesPerDay is UpdateNotificationPrefs's in-memory daily call cap (one counter per uid per
+	// instance, ratelimit.DailyCap), env NOTIFICATION_PREFS_UPDATES_PER_DAY, default 100, logged as limit_name
+	// "notification_prefs_update_daily"; it counts every call, a no-op save included. Before it the RPC had only the
+	// 60/min default bucket, so one account could rewrite its settings document about 86,000 times a day per instance.
+	NotificationPrefsUpdatesPerDay int64
 
 	// PollVotePerUserPerMinute is the VotePoll bucket, env RATE_LIMIT_POLL_VOTE_PER_MIN, default 30, per
 	// instance (180 per minute with 6).
