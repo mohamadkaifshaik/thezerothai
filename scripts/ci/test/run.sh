@@ -344,6 +344,19 @@ expect_err gate-pkg-slash "must end in /" bash "$ci/cover.sh" gate-pkg "$cov/pkg
 expect_err gate-pkg-none "no blocks of internal/media/" bash "$ci/cover.sh" gate-pkg "$cov/pkg.out" 70 internal/media/
 expect_err gate-pkg-no-profile "no profile at" bash "$ci/cover.sh" gate-pkg "$cov/absent.out" 70 internal/media/
 expect usage-cover 1 bash "$ci/cover.sh" frobnicate
+# --- lcov-summary.sh ---
+printf 'SF:lib/features/media/a.dart\nDA:1,1\nDA:2,0\nend_of_record\nSF:lib/features/media/a.dart\nDA:2,3\nDA:3,0\nend_of_record\nSF:lib/other/b.dart\nDA:1,1\nend_of_record\n' >"$cov/l.info"
+# Line 2 appears twice and is hit once: it counts once, as hit. lib/other/ is outside both prefixes.
+# Run from $cov: lib/features/media/ holds a.dart (recorded) and c.dart (no test loads it); lib/shared/media/ is absent.
+mkdir -p "$cov/lib/features/media"
+touch "$cov/lib/features/media/a.dart" "$cov/lib/features/media/c.dart" "$cov/lib/features/media/c.g.dart"
+expect_out lcov-merge-and-prefix "| Path | Lines hit | Lines | Coverage | Files no test loads |
+|---|---:|---:|---:|---:|
+| \`lib/features/media/\` | 2 | 3 | 66.7% | 1 |
+| \`lib/shared/media/\` | | | no records |  |" bash -c "cd '$cov' && bash '$ci/lcov-summary.sh' l.info lib/features/media/ lib/shared/media/"
+expect_err lcov-no-file "no lcov file" bash "$ci/lcov-summary.sh" "$cov/absent.info" lib/
+expect_err lcov-usage "usage" bash "$ci/lcov-summary.sh" "$cov/l.info"
+
 
 # --- refresh-timings.sh go-names from `go test -v` logs: per-test times, not a package's seconds split over its names ---
 rt=$tmp/refresh
