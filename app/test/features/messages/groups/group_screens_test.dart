@@ -5,6 +5,8 @@ import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_sender_colors.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_inbox_row.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto_ports.dart'
     show GroupMessageLocalState;
@@ -405,10 +407,15 @@ void main() {
       expect(find.text('Edit'), findsNothing);
       await tester.tap(find.text('Unsend'));
       await tester.pumpAndSettle();
+      // Unsend asks first: nothing is sent until confirmed.
+      expect(find.text(kGroupUnsendTitle), findsOneWidget);
+      expect(chats.calls, isNot(contains('unsend m1')));
+      await tester.tap(find.text('Unsend').last);
+      await tester.pumpAndSettle();
       expect(chats.calls, contains('unsend m1'));
     });
 
-    testWidgets("others' messages offer Reply only", (tester) async {
+    testWidgets("others' messages offer Reply and Copy only", (tester) async {
       await pumpThread(
         tester,
         GroupThread(group: aGroup(), items: [textItem('m1', 'hi')]),
@@ -416,8 +423,116 @@ void main() {
       await tester.longPress(find.text('hi'));
       await tester.pumpAndSettle();
       expect(find.text('Reply'), findsOneWidget);
+      expect(find.text('Copy'), findsOneWidget);
       expect(find.text('Edit'), findsNothing);
       expect(find.text('Unsend'), findsNothing);
+    });
+
+    testWidgets('a run shows the sender name once, in their colour', (
+      tester,
+    ) async {
+      final t = DateTime.now();
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(),
+          items: [
+            textItem('m1', 'one', at: t),
+            textItem('m2', 'two', at: t.add(const Duration(seconds: 5))),
+            textItem(
+              'm3',
+              'three',
+              from: 'u-sam',
+              at: t.add(const Duration(seconds: 9)),
+            ),
+          ],
+        ),
+      );
+      expect(find.text('Ada'), findsOneWidget);
+      expect(find.text('Sam'), findsOneWidget);
+      final ada = tester.widget<Text>(find.text('Ada'));
+      expect(
+        ada.style?.color,
+        kGroupSenderColorsLight[groupSenderColorIndex('u-ada')],
+      );
+    });
+
+    testWidgets('a reply quote names the original and replies send its id', (
+      tester,
+    ) async {
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(),
+          items: [
+            textItem('m1', 'dinner at 8?'),
+            GroupThreadItem(
+              message: textItem('m2', 'yes', from: 'u-sam').message,
+              kind: GroupItemKind.text,
+              text: 'yes',
+              replyToMessageId: 'm1',
+            ),
+          ],
+        ),
+      );
+      expect(find.byKey(MessageBubble.quoteKey), findsOneWidget);
+      expect(find.text('dinner at 8?'), findsNWidgets(2));
+      await tester.tap(find.byKey(MessageBubble.quoteKey));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('yes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reply'));
+      await tester.pumpAndSettle();
+      expect(find.text('Replying to Sam'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'great');
+      await tester.pump();
+      await tester.tap(find.byKey(MessageInputBar.sendKey));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('send great reply:m2'));
+    });
+
+    testWidgets('the unread divider sits above the first unread message', (
+      tester,
+    ) async {
+      final t = DateTime.now();
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(unread: 2),
+          items: [
+            textItem('m1', 'read', at: t),
+            textItem('m2', 'new one', at: t.add(const Duration(minutes: 1))),
+            textItem('m3', 'new two', at: t.add(const Duration(minutes: 2))),
+          ],
+        ),
+      );
+      expect(find.byKey(GroupThreadScreen.unreadKey), findsOneWidget);
+      expect(find.text('2 unread messages'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+    });
+
+    testWidgets('scrolling up loads the older page', (tester) async {
+      final t = DateTime.now().subtract(const Duration(hours: 1));
+      final newest = [
+        for (var i = 0; i < 40; i++)
+          textItem('n$i', 'newer $i', at: t.add(Duration(minutes: i))),
+      ];
+      chats.olderPages['p2'] = GroupPage(
+        items: [
+          textItem('o1', 'oldest', at: t.subtract(const Duration(days: 1))),
+        ],
+      );
+      final cubit = await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: newest, nextPageToken: 'p2'),
+      );
+      await tester.fling(find.byType(ListView), const Offset(0, 4000), 4000);
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('older p2'));
+      expect(cubit.state.thread!.items.first.id, 'o1');
+      expect(cubit.state.thread!.nextPageToken, '');
+      expect(find.byKey(GroupThreadScreen.jumpKey), findsOneWidget);
     });
 
     testWidgets('an encrypted group waiting for its welcome cannot send', (

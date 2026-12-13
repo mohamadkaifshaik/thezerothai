@@ -44,6 +44,9 @@ bool messageNoLongerStored(pb.Message message) =>
 /// assistive-technology action).
 const kReportMessageLabel = 'Report message';
 
+/// The assistive action of a reply quote: scroll to the quoted message.
+const kOpenQuotedMessageLabel = 'Go to replied message';
+
 /// Key of the shared post's card inside a bubble.
 const kSharedPostCardKey = ValueKey('shared-post-card');
 
@@ -200,7 +203,13 @@ class MessageBubble extends StatelessWidget {
     bool isMls = false,
   }) : _data = _BubbleData.fromProto(message, isMls: isMls),
        onRetry = null,
-       onDiscard = null;
+       onDiscard = null,
+       senderLabel = null,
+       senderColor = null,
+       quote = null,
+       onOpenQuote = null,
+       warning = null,
+       leading = null;
 
   /// A decrypted message of an encrypted thread. Its side is `entry.mine`
   /// (never the server's `from_self`), except for an `undecryptable` row, which
@@ -228,7 +237,76 @@ class MessageBubble extends StatelessWidget {
     this.onDiscard,
     DateTime? seenAt,
   }) : _data = _BubbleData.fromEntry(entry),
-       seenAt = seenAt ?? entry.seenAt;
+       seenAt = seenAt ?? entry.seenAt,
+       senderLabel = null,
+       senderColor = null,
+       quote = null,
+       onOpenQuote = null,
+       warning = null,
+       leading = null;
+
+  /// A message of a group feed. [peerName] is the sender's name (the "name
+  /// said" of the label). [senderLabel] (an incoming run's first bubble) is
+  /// drawn in [senderColor] at the top of the bubble. [quote] is the message
+  /// this one replies to; tapping it calls [onOpenQuote]. [placeholder] draws
+  /// [text] as a tombstone (unsent, unreadable, decrypting). [warning] is a
+  /// line in the error colour under the bubble (an unverified sender).
+  /// [leading] sits beside an incoming bubble (the sender's avatar on the
+  /// last bubble of a run, else a spacer of the same width).
+  MessageBubble.group({
+    super.key,
+    required String id,
+    required bool own,
+    required String text,
+    required DateTime? at,
+    required this.peerName,
+    required this.now,
+    required this.firstOfGroup,
+    required this.lastOfGroup,
+    required this.onOpenLink,
+    bool placeholder = false,
+    bool edited = false,
+    this.use24Hour = false,
+    this.onActions,
+    this.senderLabel,
+    this.senderColor,
+    this.quote,
+    this.onOpenQuote,
+    this.warning,
+    this.leading,
+  }) : _data = _BubbleData(
+         id: id,
+         own: own,
+         tombstone: placeholder,
+         text: text,
+         at: at,
+         reportable: false,
+         edited: edited && !placeholder,
+       ),
+       linksEnabled = true,
+       onReport = null,
+       seenAt = null,
+       onOpenPost = null,
+       onRetry = null,
+       onDiscard = null;
+
+  /// Group feed: the sender's name over the bubble's content.
+  final String? senderLabel;
+
+  /// The colour of [senderLabel] (and of a quote by the same sender).
+  final Color? senderColor;
+
+  /// The message this one replies to, drawn as a tappable quote on top.
+  final BubbleQuote? quote;
+
+  /// Jumps to [quote]'s message. Null: the quote is not tappable.
+  final VoidCallback? onOpenQuote;
+
+  /// An error-coloured line under the bubble.
+  final String? warning;
+
+  /// Beside an incoming bubble (start side), bottom-aligned.
+  final Widget? leading;
 
   /// What the build reads, from either source. Holds readable text: no
   /// `toString`.
@@ -283,6 +361,9 @@ class MessageBubble extends StatelessWidget {
 
   /// Key of the "Edited" mark beside the time.
   static const editedKey = ValueKey('message-edited');
+
+  /// Key of a reply quote's tap target.
+  static const quoteKey = ValueKey('message-quote');
 
   @override
   Widget build(BuildContext context) {
@@ -349,37 +430,46 @@ class MessageBubble extends StatelessWidget {
           : decoration,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: tombstone
-            ? Text(
-                text,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontStyle: FontStyle.italic,
-                  color: colors.onSurfaceVariant,
-                ),
-              )
-            : _content(
-                context,
-                text: text.isEmpty
-                    ? null
-                    : MessageText(
-                        text: text,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: foreground,
-                          fontSize: 15,
-                          height: 1.4,
-                          fontWeight:
-                              onAccent && theme.brightness == Brightness.dark
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+        child: _withHeader(
+          context,
+          senderLabel: senderLabel,
+          senderColor: senderColor,
+          quote: quote,
+          onOpenQuote: onOpenQuote,
+          own: onAccent,
+          foreground: foreground,
+          child: tombstone
+              ? Text(
+                  text,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: colors.onSurfaceVariant,
+                  ),
+                )
+              : _content(
+                  context,
+                  text: text.isEmpty
+                      ? null
+                      : MessageText(
+                          text: text,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: foreground,
+                            fontSize: 15,
+                            height: 1.4,
+                            fontWeight:
+                                onAccent && theme.brightness == Brightness.dark
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                          linkColor: linkColor,
+                          linksEnabled: linksEnabled,
+                          onOpenLink: onOpenLink,
                         ),
-                        linkColor: linkColor,
-                        linksEnabled: linksEnabled,
-                        onOpenLink: onOpenLink,
-                      ),
-                shared: shared,
-                idCard: data.idCard,
-                openPost: openPost,
-              ),
+                  shared: shared,
+                  idCard: data.idCard,
+                  openPost: openPost,
+                ),
+        ),
       ),
     );
     final report = data.reportable ? onReport : null;
@@ -403,7 +493,14 @@ class MessageBubble extends StatelessWidget {
     final retry = retryId != null && onRetry != null
         ? () => onRetry!(retryId)
         : null;
-    final semanticsLabel = status.isEmpty ? label : '$label. $status';
+    final quoted = quote;
+    final quotedLabel = quoted == null
+        ? label
+        : '$label, replying to ${quoted.author}: ${quoted.text}';
+    final semanticsLabel = status.isEmpty
+        ? quotedLabel
+        : '$quotedLabel. $status';
+    final openQuote = quoted == null ? null : onOpenQuote;
     Widget core = bubble;
     if (status.isNotEmpty) {
       final column = Column(
@@ -439,130 +536,295 @@ class MessageBubble extends StatelessWidget {
           : column;
     }
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 14, end: 14, top: 6),
-      child: Align(
-        alignment: own
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: constraints.maxWidth.clamp(0.0, 270.0).toDouble(),
-              ),
-              child: Column(
-                crossAxisAlignment: own
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    label: semanticsLabel,
-                    container: true,
-                    excludeSemantics: true,
-                    button: status.isNotEmpty ? retry != null : null,
-                    onTap: retry,
-                    customSemanticsActions:
-                        links.isEmpty &&
-                            report == null &&
-                            actions == null &&
-                            openPost == null
-                        ? null
-                        : {
+    final lead = own ? null : leading;
+    final body = Align(
+      alignment: own
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: constraints.maxWidth.clamp(0.0, 270.0).toDouble(),
+            ),
+            child: Column(
+              crossAxisAlignment: own
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  label: semanticsLabel,
+                  container: true,
+                  excludeSemantics: true,
+                  button: status.isNotEmpty ? retry != null : null,
+                  onTap: retry,
+                  customSemanticsActions:
+                      links.isEmpty &&
+                          report == null &&
+                          actions == null &&
+                          openPost == null &&
+                          openQuote == null
+                      ? null
+                      : {
+                          const CustomSemanticsAction(
+                            label: kOpenQuotedMessageLabel,
+                          ): ?openQuote,
+                          const CustomSemanticsAction(
+                            label: kOpenSharedPostLabel,
+                          ): ?openPost,
+                          for (final link in links)
+                            CustomSemanticsAction(
+                              label: 'Open link ${link.url!.host}',
+                            ): () =>
+                                onOpenLink(link.url!),
+                          if (report != null)
                             const CustomSemanticsAction(
-                              label: kOpenSharedPostLabel,
-                            ): ?openPost,
-                            for (final link in links)
-                              CustomSemanticsAction(
-                                label: 'Open link ${link.url!.host}',
-                              ): () =>
-                                  onOpenLink(link.url!),
-                            if (report != null)
-                              const CustomSemanticsAction(
-                                label: kReportMessageLabel,
-                              ): () =>
-                                  report(_globalRect(context)),
-                            if (actions != null)
-                              const CustomSemanticsAction(
-                                label: kMessageOptionsLabel,
-                              ): () =>
-                                  actions(_globalRect(context)),
-                          },
-                    child: core,
-                  ),
-                  if (discardId != null && onDiscard != null)
-                    AppPillButton(
-                      label: kUnsentDiscardAction,
-                      variant: AppButtonVariant.text,
-                      onPressed: () => onDiscard!(discardId),
+                              label: kReportMessageLabel,
+                            ): () =>
+                                report(_globalRect(context)),
+                          if (actions != null)
+                            const CustomSemanticsAction(
+                              label: kMessageOptionsLabel,
+                            ): () =>
+                                actions(_globalRect(context)),
+                        },
+                  child: core,
+                ),
+                if (warning != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      warning!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        color: colors.error,
+                      ),
                     ),
-                  if (status.isEmpty &&
-                      (seenAt != null || (lastOfGroup && clock.isNotEmpty)))
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      // The peer's time is already in the bubble's label.
-                      child: ExcludeSemantics(
-                        excluding: !own,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (data.edited) ...[
-                              Text(
-                                kMessageEditedLabel,
-                                key: editedKey,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontSize: 11,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            if (data.isDisappearing) ...[
-                              Icon(
-                                Icons.timer_outlined,
-                                size: 12,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 3),
-                            ],
+                  ),
+                if (discardId != null && onDiscard != null)
+                  AppPillButton(
+                    label: kUnsentDiscardAction,
+                    variant: AppButtonVariant.text,
+                    onPressed: () => onDiscard!(discardId),
+                  ),
+                if (status.isEmpty &&
+                    (seenAt != null || (lastOfGroup && clock.isNotEmpty)))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    // The peer's time is already in the bubble's label.
+                    child: ExcludeSemantics(
+                      excluding: !own,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (data.edited) ...[
                             Text(
-                              seenAt == null
-                                  ? clock
-                                  : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
-                              key: timeKey,
+                              kMessageEditedLabel,
+                              key: editedKey,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 fontSize: 11,
                                 color: colors.onSurfaceVariant,
                               ),
                             ),
-                            if (own && !tombstone) ...[
-                              const SizedBox(width: 3),
-                              Icon(
-                                data.isSending
-                                    ? Icons.schedule
-                                    : (data.deliveryState >= 1 || seenAt != null
-                                          ? Icons.done_all
-                                          : Icons.check),
-                                size: 13,
-                                color:
-                                    (data.deliveryState >= 2 || seenAt != null)
-                                    ? context.appColors.accentText
-                                    : colors.onSurfaceVariant,
-                              ),
-                            ],
+                            const SizedBox(width: 4),
                           ],
-                        ),
+                          if (data.isDisappearing) ...[
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 12,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 3),
+                          ],
+                          Text(
+                            seenAt == null
+                                ? clock
+                                : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
+                            key: timeKey,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          if (own && !tombstone) ...[
+                            const SizedBox(width: 3),
+                            Icon(
+                              data.isSending
+                                  ? Icons.schedule
+                                  : (data.deliveryState >= 1 || seenAt != null
+                                        ? Icons.done_all
+                                        : Icons.check),
+                              size: 13,
+                              color: (data.deliveryState >= 2 || seenAt != null)
+                                  ? context.appColors.accentText
+                                  : colors.onSurfaceVariant,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
-                ],
-              ),
-            );
-          },
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: lead == null ? 14 : 8,
+        end: 14,
+        top: firstOfGroup ? 6 : 2,
+      ),
+      child: lead == null
+          ? body
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                // Beside the bubble, not the time line under it.
+                Padding(
+                  padding: EdgeInsets.only(
+                    bottom: lastOfGroup && status.isEmpty && clock.isNotEmpty
+                        ? 2 + MediaQuery.textScalerOf(context).scale(11) * 1.45
+                        : 0,
+                  ),
+                  child: lead,
+                ),
+                const SizedBox(width: 6),
+                Expanded(child: body),
+              ],
+            ),
+    );
+  }
+}
+
+/// A sender's name and a reply quote over a bubble's [child] (group feed);
+/// just [child] when there is neither.
+Widget _withHeader(
+  BuildContext context, {
+  required String? senderLabel,
+  required Color? senderColor,
+  required BubbleQuote? quote,
+  required VoidCallback? onOpenQuote,
+  required bool own,
+  required Color foreground,
+  required Widget child,
+}) {
+  if (senderLabel == null && quote == null) return child;
+  final theme = Theme.of(context);
+  final accent = own
+      ? foreground
+      : (senderColor ?? context.appColors.accentText);
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (senderLabel != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Text(
+            senderLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      if (quote != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 6),
+          child: _QuoteBlock(
+            quote: quote,
+            own: own,
+            foreground: foreground,
+            onTap: onOpenQuote,
+          ),
+        ),
+      child,
+    ],
+  );
+}
+
+/// The message a bubble replies to: a bar in the author's colour, the
+/// author's name and two lines of the text, on a tint of the bubble.
+class _QuoteBlock extends StatelessWidget {
+  const _QuoteBlock({
+    required this.quote,
+    required this.own,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  final BubbleQuote quote;
+  final bool own;
+  final Color foreground;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final bar = own
+        ? foreground
+        : (quote.color ?? context.appColors.accentText);
+    final radius = BorderRadius.circular(AppRadius.cardSmall);
+    return Material(
+      color: foreground.withValues(alpha: 0.08),
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: MessageBubble.quoteKey,
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: BorderDirectional(start: BorderSide(color: bar, width: 3)),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  quote.author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: bar,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  quote.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: foreground.withValues(alpha: 0.8),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// The message a bubble replies to, as [MessageBubble.group] draws it.
+class BubbleQuote {
+  const BubbleQuote({required this.author, required this.text, this.color});
+
+  /// "You" or the author's name.
+  final String author;
+
+  /// The quoted text, or the placeholder when it can't be shown.
+  final String text;
+
+  /// The author's sender colour (incoming bubbles only).
+  final Color? color;
 }
 
 /// The inside of a visible bubble: the text, and for a share the card under

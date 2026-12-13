@@ -133,6 +133,13 @@ class FakeGroupChats implements GroupChats {
   Future<GroupThread> open(String groupId) =>
       _do('open $groupId', () => thread!);
 
+  /// Token => the older page [older] answers.
+  final Map<String, GroupPage> olderPages = {};
+
+  @override
+  Future<GroupPage> older(pb.Group group, String pageToken) =>
+      _do('older $pageToken', () => olderPages[pageToken]!);
+
   @override
   Future<void> send(pb.Group group, String text, {String replyTo = ''}) =>
       _do('send $text${replyTo.isEmpty ? '' : ' reply:$replyTo'}', () {});

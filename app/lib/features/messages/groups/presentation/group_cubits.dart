@@ -136,10 +136,14 @@ class GroupThreadState {
     this.error,
     this.sending = false,
     this.notice,
+    this.loadingOlder = false,
   });
 
   final bool loading;
   final GroupThread? thread;
+
+  /// An older page is on its way ([GroupThreadCubit.loadOlder]).
+  final bool loadingOlder;
 
   /// The thread could not be loaded.
   final String? error;
@@ -155,12 +159,14 @@ class GroupThreadState {
     bool? sending,
     String? notice,
     bool clearNotice = false,
+    bool? loadingOlder,
   }) => GroupThreadState(
     loading: loading ?? this.loading,
     thread: thread ?? this.thread,
     error: error,
     sending: sending ?? this.sending,
     notice: clearNotice ? null : (notice ?? this.notice),
+    loadingOlder: loadingOlder ?? this.loadingOlder,
   );
 }
 
@@ -172,8 +178,9 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
 
   Future<void> load() async {
     try {
-      final thread = await _chats.open(groupId);
+      final fresh = await _chats.open(groupId);
       if (isClosed) return;
+      final thread = keepOlderPages(state.thread, fresh);
       emit(state.copyWith(loading: false, thread: thread));
       if (thread.group.unreadCount > 0) {
         await _chats.markRead(groupId).catchError((Object _) {});
@@ -181,6 +188,44 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     } on Object catch (e) {
       if (isClosed) return;
       emit(state.copyWith(loading: false, error: groupErrorMessage(e)));
+    }
+  }
+
+  /// The next older page, when there is one and none is loading. A failure
+  /// is quiet: scrolling up again retries.
+  Future<void> loadOlder() async {
+    final thread = state.thread;
+    if (thread == null ||
+        thread.nextPageToken.isEmpty ||
+        state.loadingOlder ||
+        state.loading) {
+      return;
+    }
+    emit(state.copyWith(loadingOlder: true));
+    try {
+      final page = await _chats.older(thread.group, thread.nextPageToken);
+      if (isClosed) return;
+      final current = state.thread ?? thread;
+      final have = {for (final i in current.items) i.id};
+      emit(
+        state.copyWith(
+          loadingOlder: false,
+          thread: GroupThread(
+            group: current.group,
+            items: [
+              for (final i in page.items)
+                if (!have.contains(i.id)) i,
+              ...current.items,
+            ],
+            trust: current.trust,
+            joined: current.joined,
+            nextPageToken: page.nextPageToken,
+          ),
+        ),
+      );
+    } on Object {
+      if (isClosed) return;
+      emit(state.copyWith(loadingOlder: false));
     }
   }
 
@@ -225,4 +270,29 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       _run((g) => _chats.leave(g, ownUserId: ownUserId));
 
   void clearNotice() => emit(state.copyWith(clearNotice: true));
+}
+
+/// [fresh] (the newest page again) with the older pages [previous] had
+/// loaded kept below it, so a refresh after a send or a push does not drop
+/// what the person scrolled back to. Pure, for tests.
+GroupThread keepOlderPages(GroupThread? previous, GroupThread fresh) {
+  if (previous == null || previous.items.isEmpty || fresh.items.isEmpty) {
+    return fresh;
+  }
+  final freshIds = {for (final i in fresh.items) i.id};
+  final oldest = fresh.items.first.message.createdAt.toDateTime();
+  final kept = [
+    for (final i in previous.items)
+      if (!freshIds.contains(i.id) &&
+          i.message.createdAt.toDateTime().isBefore(oldest))
+        i,
+  ];
+  if (kept.isEmpty) return fresh;
+  return GroupThread(
+    group: fresh.group,
+    items: [...kept, ...fresh.items],
+    trust: fresh.trust,
+    joined: fresh.joined,
+    nextPageToken: previous.nextPageToken,
+  );
 }
