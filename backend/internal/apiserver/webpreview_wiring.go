@@ -54,6 +54,7 @@ func (a webPreviewCommunityAdapter) GetPublicCommunity(ctx context.Context, comm
 
 type webPreviewPlanAdapter struct {
 	reader beacons.PublicReader
+	media  previewMedia
 }
 
 func (a webPreviewPlanAdapter) GetPublicPlan(ctx context.Context, beaconID string) (*webpreview.PlanPreview, error) {
@@ -85,7 +86,7 @@ func (a webPreviewPlanAdapter) GetPublicPlan(ctx context.Context, beaconID strin
 		Organiser: webpreview.AuthorInfo{
 			Handle:               v.OrganiserHandle,
 			DisplayName:          v.OrganiserDisplayName,
-			AvatarURL:            v.OrganiserAvatarURL,
+			AvatarURL:            a.media.signed(ctx, v.OrganiserAvatarURL),
 			Verified:             v.OrganiserVerified,
 			SubscriptionVerified: v.OrganiserSubscriptionVerified,
 		},
@@ -93,6 +94,7 @@ func (a webPreviewPlanAdapter) GetPublicPlan(ctx context.Context, beaconID strin
 }
 
 type webPreviewPostAdapter struct {
+	media          previewMedia
 	posts          posts.Reader
 	directory      identity.Directory
 	protected      *identity.ProtectedSetLoader
@@ -162,8 +164,8 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 	media := make([]webpreview.MediaPreview, 0, len(p.Media))
 	for _, m := range p.Media {
 		media = append(media, webpreview.MediaPreview{
-			URL:         m.URL,
-			ThumbURL:    m.ThumbURL,
+			URL:         a.media.signed(ctx, m.URL),
+			ThumbURL:    a.media.signed(ctx, m.ThumbURL),
 			Width:       m.Width,
 			Height:      m.Height,
 			AltText:     m.AltText,
@@ -214,7 +216,7 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 				Author: webpreview.AuthorInfo{
 					Handle:      p.Embedded.Author.Handle,
 					DisplayName: p.Embedded.Author.DisplayName,
-					AvatarURL:   p.Embedded.Author.AvatarURL,
+					AvatarURL:   a.media.signed(ctx, p.Embedded.Author.AvatarURL),
 					Verified:    p.Embedded.Author.Verified,
 				},
 				Text:      p.Embedded.Text,
@@ -255,7 +257,7 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 		Author: webpreview.AuthorInfo{
 			Handle:               author.Handle,
 			DisplayName:          author.DisplayName,
-			AvatarURL:            avatarURL,
+			AvatarURL:            a.media.signed(ctx, avatarURL),
 			Verified:             author.Verified,
 			SubscriptionVerified: author.SubscriptionVerified,
 		},
@@ -277,7 +279,8 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 }
 
 type webPreviewRankingsAdapter struct {
-	svc *rankings.Service
+	svc   *rankings.Service
+	media previewMedia
 }
 
 func (a webPreviewRankingsAdapter) GetPublicLeaderboard(ctx context.Context, scopeRaw, geoCode, windowRaw, categoryRaw string) (*webpreview.LeaderboardPreview, error) {
@@ -320,7 +323,7 @@ func (a webPreviewRankingsAdapter) GetPublicLeaderboard(ctx context.Context, sco
 			Creator: webpreview.AuthorInfo{
 				Handle:               e.Handle,
 				DisplayName:          e.DisplayName,
-				AvatarURL:            e.AvatarURL,
+				AvatarURL:            a.media.signed(ctx, e.AvatarURL),
 				Verified:             e.Verified,
 				SubscriptionVerified: e.SubscriptionVerified,
 			},
@@ -387,7 +390,7 @@ func (a webPreviewRankingsAdapter) GetPublicCreatorRank(ctx context.Context, han
 		Creator: webpreview.AuthorInfo{
 			Handle:               cr.Handle,
 			DisplayName:          cr.DisplayName,
-			AvatarURL:            cr.AvatarURL,
+			AvatarURL:            a.media.signed(ctx, cr.AvatarURL),
 			Verified:             cr.Verified,
 			SubscriptionVerified: cr.SubscriptionVerified,
 		},
@@ -416,6 +419,8 @@ type webPreviewDeps struct {
 	featureFlags     *flags.Registry
 	rankingsSvc      *rankings.Service
 	communities      communities.Reader
+	// mediaSign signs a serving-bucket object for previews (objstore SignedMediaURL); nil serves references as they are.
+	mediaSign func(context.Context, string, time.Duration) (string, error)
 }
 
 // registerWebPreview mounts the public server-rendered previews (/plans/, /post/, /communities/, /rankings/, /og/). Extracted from
@@ -430,10 +435,12 @@ func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger,
 	if pr, ok := beaconsSvc.(beacons.PublicReader); ok {
 		publicBeacons = pr
 	}
+	media := newPreviewMedia(cfg.MediaPublicBaseURL, d.mediaSign, log)
 	webPreviewHandler := webpreview.NewHandler(webpreview.Deps{
 		Origin: cfg.PublicWebOrigin,
-		Plans:  webPreviewPlanAdapter{reader: publicBeacons},
+		Plans:  webPreviewPlanAdapter{reader: publicBeacons, media: media},
 		Posts: webPreviewPostAdapter{
+			media:          media,
 			posts:          postsSvc,
 			directory:      identitySvc.(identity.Directory),
 			protected:      protectedAuthors,
@@ -442,7 +449,7 @@ func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger,
 			viewsThreshold: cfg.PostViewsPublicThreshold,
 		},
 		Communities: webPreviewCommunityAdapter{reader: d.communities, flags: featureFlags},
-		Rankings:    webPreviewRankingsAdapter{svc: rankingsSvc},
+		Rankings:    webPreviewRankingsAdapter{svc: rankingsSvc, media: media},
 		Flags:       featureFlags,
 		Log:         log,
 		CacheTTL:    5 * time.Minute,
