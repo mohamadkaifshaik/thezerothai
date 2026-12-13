@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
     show kMessageTimerTitle, messageTimerLabel;
@@ -391,15 +392,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               const ListTile(title: Text(kGroupNoMemberMatch)),
             for (final m in members)
               ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: groupSenderColor(context, m.user.userId),
-                  foregroundColor: theme.colorScheme.surface,
-                  backgroundImage: m.user.avatarUrl.isEmpty
-                      ? null
-                      : NetworkImage(m.user.avatarUrl),
-                  child: m.user.avatarUrl.isEmpty
-                      ? Text(groupMemberName(m).characters.first)
-                      : null,
+                leading: AppAvatar(
+                  url: m.user.avatarUrl,
+                  name: groupMemberName(m),
+                  fallbackTint: groupSenderColor(context, m.user.userId),
                 ),
                 title: Text(
                   m.user.userId == widget.ownUserId
