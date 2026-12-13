@@ -59,6 +59,27 @@ class PostContextLabel extends StatelessWidget {
     trailing: trailing,
   );
 
+  /// The author's own post that its community's post approval holds:
+  /// "Waiting for approval in name" or "Not approved in name". Never tappable
+  /// (the community feed does not list it).
+  factory PostContextLabel.communityHeld({
+    Key? key,
+    required String name,
+    required bool declined,
+    Widget? trailing,
+  }) {
+    final text = declined
+        ? 'Not approved in $name'
+        : 'Waiting for approval in $name';
+    return PostContextLabel(
+      key: key,
+      icon: declined ? Icons.block_outlined : Icons.schedule_outlined,
+      text: text,
+      semanticsLabel: text,
+      trailing: trailing,
+    );
+  }
+
   final IconData icon;
   final String text;
   final String? semanticsLabel;

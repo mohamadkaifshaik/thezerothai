@@ -63,6 +63,11 @@ const kNotificationTypeCommunityOwner = 'community_owner';
 const kNotificationTypeCommunityJoinRequest = 'community_join_request';
 const kNotificationTypeCommunityJoinApproved = 'community_join_approved';
 
+/// A moderator approved or declined your post waiting in a community (opens
+/// the community).
+const kNotificationTypeCommunityPostApproved = 'community_post_approved';
+const kNotificationTypeCommunityPostDeclined = 'community_post_declined';
+
 bool isCommunityNotificationType(String type) =>
     type == kNotificationTypeCommunityBanned ||
     type == kNotificationTypeCommunityUnbanned ||
@@ -71,7 +76,9 @@ bool isCommunityNotificationType(String type) =>
     type == kNotificationTypeCommunityRemoved ||
     type == kNotificationTypeCommunityOwner ||
     type == kNotificationTypeCommunityJoinRequest ||
-    type == kNotificationTypeCommunityJoinApproved;
+    type == kNotificationTypeCommunityJoinApproved ||
+    type == kNotificationTypeCommunityPostApproved ||
+    type == kNotificationTypeCommunityPostDeclined;
 
 /// A community id: the 19-digit Snowflake decimal.
 final RegExp _communityId = RegExp(r'^[0-9]{19}$');

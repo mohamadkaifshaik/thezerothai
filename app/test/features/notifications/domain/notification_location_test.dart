@@ -276,6 +276,8 @@ void main() {
       kNotificationTypeCommunityRemoved,
       kNotificationTypeCommunityOwner,
       kNotificationTypeCommunityJoinApproved,
+      kNotificationTypeCommunityPostApproved,
+      kNotificationTypeCommunityPostDeclined,
     ]) {
       expect(isCommunityNotificationType(t), isTrue, reason: t);
       expect(

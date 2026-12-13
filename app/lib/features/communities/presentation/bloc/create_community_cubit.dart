@@ -186,6 +186,8 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
     pb.CommunityCategory category =
         pb.CommunityCategory.COMMUNITY_CATEGORY_UNSPECIFIED,
     bool private = false,
+    pb.CommunityPostApproval postApproval =
+        pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_UNSPECIFIED,
   }) async {
     if (state.busy) return;
     final picked =
@@ -195,6 +197,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
       description,
       category.value,
       private ? 'private' : 'public',
+      postApproval.value,
       for (final r in rules) '${r.title}\u0001${r.text}',
     ].join('\u0000');
     if (_payload != payload) {
@@ -211,11 +214,16 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
                   rules[i].text != existingRules[i].text,
           ].any((c) => c);
       final categoryChanged = picked && category != before.category;
+      final approvalChanged =
+          postApproval !=
+              pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_UNSPECIFIED &&
+          postApproval != effectivePostApproval(before);
       final avatarChanged = state.avatarChanged;
       if (name == before.name &&
           description == before.description &&
           !rulesChanged &&
           !categoryChanged &&
+          !approvalChanged &&
           !avatarChanged) {
         emit(state.copyWith(created: before));
         return;
@@ -247,6 +255,7 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
           rules: rulesChanged ? rules : null,
           category: categoryChanged ? category : null,
           avatarMediaId: avatarId,
+          postApproval: approvalChanged ? postApproval : null,
         );
         if (isClosed) return;
         emit(state.copyWith(busy: false, created: r.community));
@@ -303,3 +312,11 @@ class CreateCommunityCubit extends Cubit<CreateCommunityState> {
     }
   }
 }
+
+/// The community's post approval as stored, with never set (UNSPECIFIED)
+/// read as OFF.
+pb.CommunityPostApproval effectivePostApproval(pb.Community c) =>
+    c.postApproval ==
+        pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_UNSPECIFIED
+    ? pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF
+    : c.postApproval;

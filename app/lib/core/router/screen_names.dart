@@ -50,6 +50,7 @@ const Map<String, String> kScreenNames = {
   '/communities/:id/moderation-log': 'community_moderation_log',
   '/communities/:id/hidden-posts': 'community_hidden_posts',
   '/communities/:id/requests': 'community_requests',
+  '/communities/:id/pending': 'community_pending_posts',
   '/plans': 'plans',
   '/plans/new': 'plan_create',
   '/plans/:id': 'plan_detail',

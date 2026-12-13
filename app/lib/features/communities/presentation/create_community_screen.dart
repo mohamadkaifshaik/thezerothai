@@ -276,6 +276,7 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
         _name.text.trim() != before.name ||
         _description.text.trim() != before.description ||
         _category != before.category ||
+        _approval != effectivePostApproval(before) ||
         _rules.length != old.length) {
       return true;
     }
@@ -297,7 +298,15 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
     ],
     category: _category,
     private: _private,
+    postApproval: _editing
+        ? _approval
+        : pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_UNSPECIFIED,
   );
+
+  /// Edit only: which new posts wait for a moderator.
+  late pb.CommunityPostApproval _approval = widget.existing == null
+      ? pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF
+      : effectivePostApproval(widget.existing!);
 
   /// Create only: a private community (fixed once created).
   bool _private = false;
@@ -424,6 +433,13 @@ class _CreateCommunityScreenState extends State<CreateCommunityScreen> {
                               value: _private,
                               enabled: !busy,
                               onChanged: (v) => setState(() => _private = v),
+                            ),
+                            const SizedBox(height: AppSpacing.smd),
+                          ] else ...[
+                            CommunityPostApprovalPicker(
+                              selected: _approval,
+                              enabled: !busy,
+                              onChanged: (v) => setState(() => _approval = v),
                             ),
                             const SizedBox(height: AppSpacing.smd),
                           ],
@@ -582,6 +598,79 @@ class CommunityCategoryPicker extends StatelessWidget {
                 semanticLabel: 'Category ${communityCategoryLabel(c)}',
                 selected: c == selected,
                 onTap: enabled ? () => onChanged(c) : null,
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The choices of [CommunityPostApprovalPicker], in order.
+const kCommunityPostApprovalChoices = [
+  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_OFF, 'Off'),
+  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS, 'New members'),
+  (pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL, 'Everyone'),
+];
+
+/// Edit's "Post approval" choice: one pill per setting, the picked one
+/// filled, and a line that says what the pick does. The owner and moderators
+/// never wait; replies never wait.
+class CommunityPostApprovalPicker extends StatelessWidget {
+  const CommunityPostApprovalPicker({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final pb.CommunityPostApproval selected;
+  final ValueChanged<pb.CommunityPostApproval> onChanged;
+  final bool enabled;
+
+  static String explain(pb.CommunityPostApproval a) => switch (a) {
+    pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS =>
+      'Posts from people who joined in the last 7 days wait for a '
+          'moderator to approve them.',
+    pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL =>
+      "Every member's new post waits for a moderator to approve it.",
+    _ => 'Members\' posts show in the Community right away.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Post approval',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: context.appColors.text2,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          '${explain(selected)} You and your moderators never wait.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Wrap(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final (value, label) in kCommunityPostApprovalChoices)
+              CommunityChoicePill(
+                key: ValueKey('post-approval-${value.name}'),
+                label: label,
+                semanticLabel: 'Post approval $label',
+                selected: value == selected,
+                onTap: enabled ? () => onChanged(value) : null,
               ),
           ],
         ),

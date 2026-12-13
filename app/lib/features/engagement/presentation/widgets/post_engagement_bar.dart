@@ -152,7 +152,9 @@ class PostEngagementBar extends StatelessWidget {
     // A private community's post stays in the community: the server refuses
     // a repost, a quote and a share in a message, and its link opens for
     // members only, so neither Repost nor Share is offered.
-    final membersOnly = view.post.communityMembersOnly;
+    // A post waiting for approval (its author's own view) likewise.
+    final membersOnly =
+        view.post.communityMembersOnly || heldByCommunity(view.post);
     final shareLinks = membersOnly ? null : ShareLinksScope.maybeOf(context);
     final canSendInMessage = _canSendInMessage(context);
     // The share count is drawn, and outside shares are reported, only with

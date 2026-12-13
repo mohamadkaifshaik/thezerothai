@@ -41,6 +41,12 @@ extension CommunityRoles on pb.Community {
   /// joining is a request the owner or a moderator answers.
   bool get isPrivate =>
       visibility == pb.CommunityVisibility.COMMUNITY_VISIBILITY_PRIVATE;
+
+  /// Post approval is on: some members' new posts wait for a moderator.
+  bool get postApprovalOn =>
+      postApproval ==
+          pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_NEW_MEMBERS ||
+      postApproval == pb.CommunityPostApproval.COMMUNITY_POST_APPROVAL_ALL;
 }
 
 extension CommunityMemberRoles on pb.CommunityMember {

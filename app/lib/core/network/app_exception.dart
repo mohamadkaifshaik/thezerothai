@@ -448,6 +448,13 @@ enum CommunityStateReason {
     "Posts in a private community can't be shared outside it.",
   ),
 
+  /// A post waiting for (or declined by) its community's post approval is
+  /// replied to, reposted, quoted or shared.
+  postPending(
+    'post_pending',
+    'This post is waiting for a moderator to approve it.',
+  ),
+
   /// A reason this build does not know. Safe generic text; never the
   /// profile-required flow.
   unknown('', "This community can't be changed right now.");

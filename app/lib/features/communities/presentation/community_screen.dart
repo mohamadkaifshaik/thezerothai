@@ -256,6 +256,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
   void _openHiddenPosts() =>
       context.push(AppRouter.communityHiddenPostsPath(widget.communityId));
 
+  /// Opens the posts waiting for approval; back here, the feed reloads so an
+  /// approved post shows.
+  Future<void> _openPendingPosts() async {
+    await context.push(AppRouter.communityPendingPostsPath(widget.communityId));
+    if (mounted) unawaited(_timeline.reloadFromServer());
+  }
+
   /// Opens the join requests; back here, the header is read again so the
   /// pending count follows the answers.
   Future<void> _openRequests() async {
@@ -561,6 +568,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     final pending = community != null && community.isPrivate
                         ? community.pendingRequestCount.toInt()
                         : null;
+                    // Post approval on: the review queue (owner and mods).
+                    final reviewInMenu =
+                        canModerate &&
+                        community != null &&
+                        community.postApprovalOn;
                     final composeInMenu =
                         !wide &&
                         !shellFabCovers(context) &&
@@ -629,6 +641,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
                                     label: pending > 0
                                         ? 'Join requests ($pending)'
                                         : 'Join requests',
+                                  ),
+                                ),
+                              if (reviewInMenu)
+                                PopupMenuItem(
+                                  value: _openPendingPosts,
+                                  child: const AppMenuItemRow(
+                                    icon: Icons.fact_check_outlined,
+                                    label: 'Posts to review',
                                   ),
                                 ),
                               if (canModerate)

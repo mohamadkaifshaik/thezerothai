@@ -61,6 +61,10 @@ String _notificationVerb(NotificationType type) => switch (type) {
     'asked to join a private community you moderate',
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
     'approved your request to join a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED =>
+    'approved your post in a community',
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED =>
+    "didn't approve your post in a community",
   _ => 'interacted with you',
 };
 
@@ -96,6 +100,10 @@ IconData notificationIcon(NotificationType type) => switch (type) {
     Icons.how_to_reg_outlined,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
     Icons.groups_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED =>
+    Icons.fact_check_outlined,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED =>
+    Icons.block_outlined,
   _ => Icons.notifications_none,
 };
 
@@ -121,7 +129,9 @@ bool isCommunityType(NotificationType type) =>
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_REMOVED ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_OWNER ||
     type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_REQUEST ||
-    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED;
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED ||
+    type == NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED;
 
 /// Lines of "Name action" a row shows before it ends in an ellipsis.
 const kNotificationTextLines = 3;
@@ -508,5 +518,9 @@ String notificationTypeWire(NotificationType type) => switch (type) {
     kNotificationTypeCommunityJoinRequest,
   NotificationType.NOTIFICATION_TYPE_COMMUNITY_JOIN_APPROVED =>
     kNotificationTypeCommunityJoinApproved,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_APPROVED =>
+    kNotificationTypeCommunityPostApproved,
+  NotificationType.NOTIFICATION_TYPE_COMMUNITY_POST_DECLINED =>
+    kNotificationTypeCommunityPostDeclined,
   _ => '',
 };

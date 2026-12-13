@@ -63,7 +63,20 @@ ReplyPolicy _normalised(ReplyPolicy p) =>
 /// NOT_ALLOWED counts: UNSPECIFIED (an older server) and UNKNOWN stay
 /// allowed. Advisory only: the server's REPLY_NOT_ALLOWED still decides.
 bool replyKnownNotAllowed(pb.PostView view) =>
-    view.viewerReplyPermission == ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED;
+    view.viewerReplyPermission ==
+        ReplyPermission.REPLY_PERMISSION_NOT_ALLOWED ||
+    heldByCommunity(view.post);
+
+/// A post waiting for (or declined by) its community's post approval. Only
+/// its author ever receives one; it takes no reply, repost, quote or share.
+bool heldByCommunity(pb.Post post) =>
+    post.communityPostState ==
+        pb.CommunityPostState.COMMUNITY_POST_STATE_PENDING ||
+    post.communityPostState ==
+        pb.CommunityPostState.COMMUNITY_POST_STATE_DECLINED;
+
+/// The hint on a held post's disabled Reply button.
+const kHeldReplyHint = 'Replies open once a moderator approves this post';
 
 /// The hint on a disabled Reply button. It never says why.
 const kReplyNotAllowedHint = "You can't reply to this post";
@@ -72,6 +85,7 @@ const kReplyNotAllowedHint = "You can't reply to this post";
 /// community it says who may reply (members only), otherwise the
 /// why-less [kReplyNotAllowedHint].
 String replyNotAllowedHint(pb.PostView view) {
+  if (heldByCommunity(view.post)) return kHeldReplyHint;
   final name = view.post.hasCommunity() ? view.post.community.name : '';
   return name.isEmpty ? kReplyNotAllowedHint : communityRepliesHint(name);
 }
