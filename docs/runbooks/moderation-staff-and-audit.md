@@ -75,3 +75,34 @@ The `reports` step of account deletion (`PurgeReporter`) also deletes `staffRole
 entry that names the account as the staff actor or as an `ACCOUNT` / `STAFF` target, replaces the uid with `deleted`.
 That is the only update any code path makes to an audit entry: the action, states, reason, note and time are kept, so
 the decision record survives without the identity. Neither collection is exported.
+
+## Moderation cases and the console API
+
+Every report is folded into one case per target (`moderationCases/{caseId}`, `caseId` = SHA-256 of type and target) in
+the same transaction that writes the report. The case carries the reporter count, a trust-weighted count (an account
+under a day old counts 0.2, under a week 0.5, older 1), per-reason counts, a severity and a queue priority.
+
+- Severity: `URGENT` needs an urgent reason (self-harm, illegal, violence) from at least one reporter whose account is a
+  week old or more; urgent reasons from newer accounts, or a weighted count of 5 or more, give `HIGH`; else `NORMAL`.
+  Reports never take anything down on their own: counts only order the queue, so a brigade of fresh accounts reaches
+  `HIGH` at most.
+- States: `PENDING` -> `IN_REVIEW` (ClaimCase, a 15-minute lease) -> `ACTIONED` or `DISMISSED` (ResolveCase). A new
+  report on a closed case reopens it to `PENDING`; the earlier decision stays in the audit log.
+- Concurrency: every transition carries `expected_version` and runs in one transaction that re-reads the caller's staff
+  role, checks the version and the claim, writes the case with version + 1 and writes its audit entry. A stale version
+  is `ABORTED` (`MODERATION_CONFLICT`), another moderator's live claim is `FAILED_PRECONDITION`. ResolveCase takes an
+  idempotency key; a retry after success is a replay that writes nothing and does not take the post down again.
+- ResolveCase resolves every OPEN report of the case (400 per transaction, 200 for messages, the rest in follow-up
+  transactions of the same call) and writes one `CASE_RESOLVED` entry. Resolving the last OPEN report of a case with
+  `opsctl reports resolve` (or an enforcement command's `--report`) closes the case too.
+- Reporter ids are shown to `ADMIN` only; moderators see the reporter's account-age bucket.
+- Closed cases expire 90 days after resolution (TTL `moderation_cases_expire_at`); open cases never expire. Account
+  deletion deletes the cases about the account and releases any case it held as a moderator.
+
+After the first deploy, fold the reports filed before cases existed:
+
+```
+OPSCTL_ACTOR=<your uid> opsctl reports backfill-cases --project P
+```
+
+It is safe to re-run: a report that already has a case is skipped.

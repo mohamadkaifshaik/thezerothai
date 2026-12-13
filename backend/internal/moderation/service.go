@@ -197,6 +197,7 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	rep := Report{
 		ID: ReportID(uid, in.TargetType, in.TargetID), ReporterID: uid, TargetType: in.TargetType, TargetID: in.TargetID,
 		Reason: in.Reason, Note: note, Status: StatusOpen, CreatedAt: s.d.Now().UTC(),
+		CaseID: CaseID(in.TargetType, in.TargetID), ReporterAge: ReporterAgeOf(me.CreatedAt, s.d.Now()),
 	}
 	switch in.TargetType {
 	case TargetPost:
@@ -304,10 +305,15 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	}
 	if !cr.Existing {
 		// One line per report a moderator now has to look at: the moderation_report_opened log metric counts them by
-		// priority, and the prod alert fires on every urgent one (UrgentReasons). Enums only, no ids.
+		// priority, and the prod alert fires on every urgent one. Enums only, no ids. Anti-brigading: an urgent reason
+		// from an account under a week old is "high", so fresh accounts cannot page the on-call (the case still sorts
+		// ahead of normal ones).
 		priority := "normal"
 		if rep.Reason.IsUrgent() {
-			priority = "urgent"
+			priority = "high"
+			if rep.ReporterAge == ReporterOlder {
+				priority = "urgent"
+			}
 		}
 		slog.InfoContext(ctx, "moderation_report_opened", "priority", priority, "reason", string(rep.Reason), "target", string(rep.TargetType))
 	}

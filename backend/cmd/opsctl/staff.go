@@ -60,8 +60,11 @@ func moderatorCommand(cmd, sub string) (modCommand, bool) {
 	}
 	switch cmd {
 	case "reports":
-		if sub == "resolve" {
+		switch sub {
+		case "resolve":
 			return modCommand{moderation.PermResolveReports, true, name}, true
+		case "backfill-cases": // a data migration, not a decision: staff only, no ENFORCEMENT entry
+			return modCommand{moderation.PermResolveReports, false, name}, true
 		}
 		return modCommand{moderation.PermReadReports, false, name}, true
 	case "takedown-post", "restore-post":

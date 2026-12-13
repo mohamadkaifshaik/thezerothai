@@ -93,6 +93,8 @@ type uidScanWorld struct {
 	Article, ArticleNew, ArticleSpare                                       string
 	SchedCancel, SchedPublish, SchedUpdate                                  string
 	ExportID, AreaID, Tag                                                   string
+	// Case is the moderation case of A's report about C's account (F is an ADMIN).
+	Case string
 }
 
 func newUidScanWorld() *uidScanWorld {
@@ -728,6 +730,30 @@ func uidScanCaseTable() map[string]uidScanCase {
 			return &moderationv1.ReportContentRequest{IdempotencyKey: uidScanKey("report"), TargetType: moderationv1.ReportTargetType_REPORT_TARGET_TYPE_ACCOUNT,
 				TargetId: v.id(w.C), Reason: moderationv1.ReportReason_REPORT_REASON_SPAM, Note: "scan"}
 		}},
+
+		// ---- moderation console (F is an ADMIN; the case is A's report about C's account) ----
+		moderationv1connect.ModerationAdminServiceGetStaffRoleProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &moderationv1.GetStaffRoleRequest{}
+		}},
+		moderationv1connect.ModerationAdminServiceListCasesProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &moderationv1.ListCasesRequest{State: moderationv1.CaseState_CASE_STATE_PENDING, TargetType: moderationv1.ReportTargetType_REPORT_TARGET_TYPE_ACCOUNT}
+		}},
+		moderationv1connect.ModerationAdminServiceGetCaseProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &moderationv1.GetCaseRequest{CaseId: w.Case}
+		}},
+		moderationv1connect.ModerationAdminServiceClaimCaseProcedure: {Phase: uidScanWrite, Want: "any", Why: "the version moves with every report and claim, so a stale one is a MODERATION_CONFLICT",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.ClaimCaseRequest{CaseId: w.Case, ExpectedVersion: 1}
+			}},
+		moderationv1connect.ModerationAdminServiceReleaseCaseProcedure: {Phase: uidScanWrite, Want: "any", Why: "a release needs the claim and its version, which the other sweeps move",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.ReleaseCaseRequest{CaseId: w.Case, ExpectedVersion: 2}
+			}},
+		moderationv1connect.ModerationAdminServiceResolveCaseProcedure: {Phase: uidScanWrite, Want: "any", Why: "a resolve needs F's live claim at the current version",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.ResolveCaseRequest{CaseId: w.Case, ExpectedVersion: 2, Action: moderationv1.CaseAction_CASE_ACTION_DISMISS,
+					RuleCode: "UIDSCAN", IdempotencyKey: uidScanKey("resolvecase")}
+			}},
 
 		// ---- notifications ----
 		notificationsv1connect.NotificationServiceListNotificationsProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {

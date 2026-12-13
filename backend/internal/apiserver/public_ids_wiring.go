@@ -26,14 +26,16 @@ const (
 	publicIDNoneEntries = 10_000
 )
 
-// publicIDConditionalRules is the rule of every CONDITIONAL user_ref field of the API; both are registered, none is
+// publicIDConditionalRules is the rule of every CONDITIONAL user_ref field of the API; all are registered, none is
 // passed through untranslated. BuildPlans refuses to start the process when a CONDITIONAL field reachable from an RPC
 // has no rule here (or a rule names a field that is not one), so a new CONDITIONAL field cannot ship without a rule.
 //   - ReportContentRequest.target_id: a user id only for an ACCOUNT report (reportTargetRule).
+//   - ModerationCase.target_id: a user id only for an ACCOUNT case (caseTargetRule, the same test on the case).
 //   - Notification.id: the actor's uid as the last "_" segment of an actor-keyed row (notifications.NotificationIDRule,
 //     the same span WireNotificationID rewrites in the push).
 var publicIDConditionalRules = map[protoreflect.FullName]publicid.Rule{
 	reportTargetField:                 reportTargetRule,
+	caseTargetField:                   caseTargetRule,
 	notifications.NotificationIDField: notifications.NotificationIDRule,
 }
 
@@ -55,6 +57,26 @@ func reportTargetRule(parent protoreflect.Message, value string) (publicid.Span,
 		return publicid.Span{}, false
 	}
 	fd := md.Fields().ByNumber(reportTargetTypeNumber)
+	if fd == nil || fd.Kind() != protoreflect.EnumKind {
+		return publicid.Span{}, false
+	}
+	return publicid.WholeValue(value), parent.Get(fd).Enum() == protoreflect.EnumNumber(moderationv1.ReportTargetType_REPORT_TARGET_TYPE_ACCOUNT)
+}
+
+// caseTargetField is ModerationCase.target_id.
+const caseTargetField protoreflect.FullName = "dzeroth.moderation.v1.ModerationCase.target_id"
+
+// caseTargetTypeNumber is ModerationCase.target_type's field number.
+var caseTargetTypeNumber = (&moderationv1.ModerationCase{}).ProtoReflect().Descriptor().Fields().ByName("target_type").Number()
+
+// caseTargetRule: a case's target_id is a user id, as a whole, exactly when its target_type is
+// REPORT_TARGET_TYPE_ACCOUNT; a post, list, community, beacon or message target is left untouched.
+func caseTargetRule(parent protoreflect.Message, value string) (publicid.Span, bool) {
+	md := parent.Descriptor()
+	if md.FullName() != caseTargetField.Parent() {
+		return publicid.Span{}, false
+	}
+	fd := md.Fields().ByNumber(caseTargetTypeNumber)
 	if fd == nil || fd.Kind() != protoreflect.EnumKind {
 		return publicid.Span{}, false
 	}

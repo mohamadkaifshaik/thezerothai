@@ -170,12 +170,18 @@ type reportDoc struct {
 	Resolution     string       `firestore:"resolution,omitempty"`
 	ResolutionNote string       `firestore:"resolutionNote,omitempty"`
 	ExpireAt       *time.Time   `firestore:"expireAt,omitempty"`
+	// CaseID links the report to moderationCases/{caseId}; ReporterAge is the reporter's account age bucket at filing
+	// (all a moderator learns about the reporter). Both additive: reports filed before cases have neither until
+	// `opsctl reports backfill-cases`.
+	CaseID      string `firestore:"caseId,omitempty"`
+	ReporterAge string `firestore:"reporterAge,omitempty"`
 }
 
 func toDoc(r Report) reportDoc {
 	d := reportDoc{
 		ReporterID: r.ReporterID, TargetType: string(r.TargetType), TargetID: r.TargetID, TargetOwnerID: r.TargetOwnerID,
 		Reason: string(r.Reason), Note: r.Note, Status: string(r.Status), CreatedAt: r.CreatedAt,
+		CaseID: r.CaseID, ReporterAge: string(r.ReporterAge),
 	}
 	if r.Evidence != nil {
 		ids := r.Evidence.MediaIDs
@@ -202,6 +208,7 @@ func (d reportDoc) toReport(id string) Report {
 		ID: id, ReporterID: d.ReporterID, TargetType: TargetType(d.TargetType), TargetID: d.TargetID,
 		TargetOwnerID: d.TargetOwnerID, Reason: Reason(d.Reason), Note: d.Note, Status: Status(d.Status),
 		CreatedAt: d.CreatedAt.UTC(), Resolution: Resolution(d.Resolution), ResolutionNote: d.ResolutionNote,
+		CaseID: d.CaseID, ReporterAge: ReporterAge(d.ReporterAge),
 	}
 	if d.Evidence != nil {
 		r.Evidence = &Evidence{Text: d.Evidence.Text, AuthorHandle: d.Evidence.AuthorHandle,
@@ -253,6 +260,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 	if r.quotas == nil {
 		return CreateResult{}, errors.New("moderation: repo has no quota store")
 	}
+	p.Report.CaseID = CaseID(p.Report.TargetType, p.Report.TargetID)
 	ctx, cancel := context.WithTimeout(ctx, txTimeout)
 	defer cancel()
 	var res CreateResult
@@ -280,6 +288,11 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		if err != nil {
 			return fmt.Errorf("moderation: quota lookup: %w", err)
 		}
+		// The target's case is read before any write (Firestore: all reads first) and folded in below.
+		cs, err := r.readCaseTx(tx, CaseID(p.Report.TargetType, p.Report.TargetID))
+		if err != nil {
+			return err
+		}
 		b := store.NewFirestoreTxBatch(tx)
 		if err := quota.CheckAndReserve(b, r.quotas.Ref(p.Report.ReporterID), qrec, quota.Reports, p.QuotaLimit); err != nil {
 			return err
@@ -299,6 +312,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		} else {
 			b.Create(r.ref(p.Report.ID), toDoc(p.Report))
 		}
+		r.writeCaseForReport(b, cs, p.Report, !reopen)
 		// The private text of a MESSAGE report goes to a child document with its own TTL (a full Set, so a reopen
 		// replaces the old copy and a leftover of a TTL-deleted parent cannot make the write fail).
 		if p.Report.TargetType == TargetMessage && p.Report.Evidence != nil {
@@ -348,6 +362,8 @@ func reopenUpdates(rep Report) []firestore.Update {
 		{Path: "resolution", Value: firestore.Delete},
 		{Path: "resolutionNote", Value: firestore.Delete},
 		{Path: "expireAt", Value: firestore.Delete},
+		{Path: "caseId", Value: d.CaseID},
+		{Path: "reporterAge", Value: d.ReporterAge},
 	}
 	if d.Evidence != nil {
 		u = append(u, firestore.Update{Path: "evidence", Value: d.Evidence})
@@ -523,9 +539,36 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, actor Actor, id string, res
 				return fmt.Errorf("moderation: get report evidence %s: %w", id, err)
 			}
 		}
+		// Keep the report's case in step: resolving its last OPEN report closes it (one pipeline, whether the report
+		// was resolved here or through the console's ResolveCase).
+		var closeCase *caseSnapshot
+		if d.CaseID != "" {
+			cs, err := r.readCaseTx(tx, d.CaseID)
+			if err != nil {
+				return err
+			}
+			if cs.exists && cs.c.State.Open() {
+				others, err := tx.Documents(r.client.Collection(reportsCollection).Where("caseId", "==", d.CaseID).
+					Where("status", "==", string(StatusOpen)).Limit(2)).GetAll()
+				if err != nil {
+					return fmt.Errorf("moderation: open reports of case: %w", err)
+				}
+				if len(others) == 0 || (len(others) == 1 && others[0].Ref.ID == id) {
+					closeCase = &cs
+				}
+			}
+		}
 		exp := now.Add(Retention).UTC()
 		at := now.UTC()
 		b := store.NewFirestoreTxBatch(tx)
+		if closeCase != nil {
+			next := closeCase.c.closeByReport(actor, res, now)
+			b.Set(r.caseRef(next.ID), toCaseDoc(next))
+			if err := r.writeAudit(b, AuditEntry{Actor: actor, Action: AuditCaseResolved, TargetType: next.TargetType, TargetID: next.TargetID,
+				ReportID: id, ReasonCode: "REPORT:" + string(res), PriorState: string(closeCase.c.State), NewState: string(next.State), At: at}); err != nil {
+				return err
+			}
+		}
 		b.Update(r.ref(id), []firestore.Update{
 			{Path: "status", Value: string(StatusResolved)},
 			{Path: "resolvedAt", Value: at},

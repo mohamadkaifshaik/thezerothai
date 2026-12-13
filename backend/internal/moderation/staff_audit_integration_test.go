@@ -27,13 +27,20 @@ func seedModerator(t *testing.T, repo *FirestoreRepo) Actor {
 	return StaffActor(uid, RolePlatformModerator)
 }
 
+// auditFor returns the target's audit entries except the case transitions (case_integration_test covers those).
 func auditFor(t *testing.T, repo *FirestoreRepo, tt TargetType, id string) []AuditEntry {
 	t.Helper()
 	es, err := repo.ListAudit(context.Background(), tt, id, 50)
 	if err != nil {
 		t.Fatalf("ListAudit: %v", err)
 	}
-	return es
+	out := es[:0]
+	for _, e := range es {
+		if !strings.HasPrefix(string(e.Action), "CASE_") {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 func TestResolve_WritesAuditEntryInTransaction(t *testing.T) {

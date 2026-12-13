@@ -244,10 +244,11 @@ func reportState(st Status, res Resolution) string {
 const deletedAccount = "deleted"
 
 // purgeStaffAndAudit is the account-deletion part of the audit model (run by PurgeReporter once the account's reports
-// are anonymised): it deletes staffRoles/{uid} and, in every audit entry that names the account (as the staff actor,
-// or as an ACCOUNT or STAFF target), replaces the uid with "deleted". This is the only update any code path makes to an
-// audit entry: the action, states, reason, note and time stay, so the decision record survives without the identity.
-// One page per kind per call; updated entries leave the queries, so the step converges and is self-resuming.
+// are anonymised). It deletes staffRoles/{uid}, purges the account from moderation cases (purgeCases), and in every
+// audit entry that names the account (as the staff actor, or as an ACCOUNT or STAFF target) replaces the uid with
+// "deleted". That is the only update any code path makes to an audit entry: the action, states, reason, note and time
+// stay, so the decision record survives without the identity. One page per kind per call; updated entries leave the
+// queries, so the step converges and is self-resuming.
 func (r *FirestoreRepo) purgeStaffAndAudit(ctx context.Context, uid string, cp Checkpoint) (Checkpoint, bool, error) {
 	if _, err := r.client.Collection(staffCollection).Doc(uid).Delete(ctx); err != nil && status.Code(err) != codes.NotFound {
 		return cp, false, fmt.Errorf("moderation: purge staff role: %w", err)
@@ -279,10 +280,13 @@ func (r *FirestoreRepo) purgeStaffAndAudit(ctx context.Context, uid string, cp C
 		if err := b.Commit(ctx); err != nil {
 			return cp, false, fmt.Errorf("moderation: purge audit: %w", err)
 		}
-		cp.Cleared += len(docs)
 		if len(docs) == opsPage {
 			done = false
 		}
 	}
-	return cp, done, nil
+	_, casesDone, err := r.purgeCases(ctx, uid)
+	if err != nil {
+		return cp, false, err
+	}
+	return cp, done && casesDone, nil
 }

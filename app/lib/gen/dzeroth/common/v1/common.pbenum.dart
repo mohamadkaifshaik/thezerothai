@@ -239,6 +239,11 @@ class ErrorReason extends $pb.ProtobufEnum {
   static const ErrorReason ERROR_REASON_SUBSCRIPTION_REQUIRED = ErrorReason._(
       28, _omitEnumNames ? '' : 'ERROR_REASON_SUBSCRIPTION_REQUIRED');
 
+  /// ABORTED or FAILED_PRECONDITION from moderation.v1.ModerationAdminService: another moderator changed or holds the
+  /// case (stale expected_version, someone else's live claim, already resolved). Reload the case; never blind-retry.
+  static const ErrorReason ERROR_REASON_MODERATION_CONFLICT = ErrorReason._(
+      29, _omitEnumNames ? '' : 'ERROR_REASON_MODERATION_CONFLICT');
+
   static const $core.List<ErrorReason> values = <ErrorReason>[
     ERROR_REASON_UNSPECIFIED,
     ERROR_REASON_VALIDATION,
@@ -269,10 +274,11 @@ class ErrorReason extends $pb.ProtobufEnum {
     ERROR_REASON_SESSION_ENDED,
     ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED,
     ERROR_REASON_SUBSCRIPTION_REQUIRED,
+    ERROR_REASON_MODERATION_CONFLICT,
   ];
 
   static final $core.List<ErrorReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 28);
+      $pb.ProtobufEnum.$_initByValueList(values, 29);
   static ErrorReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

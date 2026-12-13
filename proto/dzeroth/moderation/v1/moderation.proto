@@ -11,6 +11,7 @@ syntax = "proto3";
 package dzeroth.moderation.v1;
 
 import "dzeroth/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1";
 
@@ -120,4 +121,225 @@ message ReportContentResponse {
   string report_id = 1;
   // True when this reporter had already reported this target; nothing was written.
   bool already_reported = 2;
+}
+
+// ModerationAdminService is the platform moderators' queue (the moderation console). Every RPC first reads the caller's
+// staff role server-side (staffRoles/{uid}, never anything in the request) and refuses a caller whose role lacks the
+// permission with PERMISSION_DENIED + ERROR_REASON_FORBIDDEN, before any other lookup. Regular users and community
+// moderators are never staff: community moderators keep acting through dzeroth.communities.v1 only. No flag gates this
+// service: until an ADMIN grants a role (`opsctl staff`), no caller passes the role check.
+//
+// A case (moderationCases/{caseId}) groups every report about one target. Its state machine:
+//   PENDING -> IN_REVIEW (ClaimCase) -> ACTIONED | DISMISSED (ResolveCase); IN_REVIEW -> PENDING (ReleaseCase or lease expiry);
+//   DISMISSED -> PENDING when a new distinct reporter reports it again. APPEALED and APPEAL_RESOLVED are set by appeals.
+// Concurrency: every write carries the case's expected_version; a stale version is ABORTED + ERROR_REASON_MODERATION_CONFLICT and
+// writes nothing, so two moderators can never both act on one case. A claim is a 15-minute lease: another moderator's
+// live claim is FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT. Every state change writes its moderationAudit entry in the
+// same transaction. Reports never trigger an automated takedown: counts and weights only order the queue.
+// Privacy: reporter ids are returned to ADMIN only; a moderator sees each reporter's account age bucket.
+service ModerationAdminService {
+  // The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+  // A display hint only: every other RPC checks the role again.
+  rpc GetStaffRole(GetStaffRoleRequest) returns (GetStaffRoleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+  // target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+  // VALIDATION "page_token".
+  rpc ListCases(ListCasesRequest) returns (ListCasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+  // (newest first, at most 50). Missing => NOT_FOUND.
+  rpc GetCase(GetCaseRequest) returns (GetCaseResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+  // => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+  rpc ClaimCase(ClaimCaseRequest) returns (ClaimCaseResponse);
+  // IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+  rpc ReleaseCase(ReleaseCaseRequest) returns (ReleaseCaseResponse);
+  // Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+  // be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+  // case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+  // post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+  rpc ResolveCase(ResolveCaseRequest) returns (ResolveCaseResponse);
+}
+
+enum StaffRole {
+  STAFF_ROLE_UNSPECIFIED = 0;
+  STAFF_ROLE_NONE = 1;
+  STAFF_ROLE_PLATFORM_MODERATOR = 2;
+  STAFF_ROLE_ADMIN = 3;
+}
+
+enum CaseState {
+  CASE_STATE_UNSPECIFIED = 0;
+  CASE_STATE_PENDING = 1;
+  CASE_STATE_IN_REVIEW = 2;
+  CASE_STATE_ACTIONED = 3;
+  CASE_STATE_DISMISSED = 4;
+  CASE_STATE_APPEALED = 5;
+  CASE_STATE_APPEAL_RESOLVED = 6;
+}
+
+// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence) from at least one
+// established reporter (account at least a week old), so a fresh account cannot page the on-call; HIGH is an urgent reason
+// from newer accounts only, or 5 or more weighted reporters; NORMAL is the rest.
+enum CaseSeverity {
+  CASE_SEVERITY_UNSPECIFIED = 0;
+  CASE_SEVERITY_NORMAL = 1;
+  CASE_SEVERITY_HIGH = 2;
+  CASE_SEVERITY_URGENT = 3;
+}
+
+enum CaseAction {
+  CASE_ACTION_UNSPECIFIED = 0;
+  // No violation: every open report is resolved DISMISSED.
+  CASE_ACTION_DISMISS = 1;
+  // Take the content down (POST only for now): reports resolved TAKEDOWN.
+  CASE_ACTION_TAKEDOWN_CONTENT = 2;
+}
+
+// The reporter's account age when reporting, so a moderator can weigh a burst of new accounts without seeing who they are.
+enum ReporterAge {
+  REPORTER_AGE_UNSPECIFIED = 0;
+  REPORTER_AGE_UNDER_1_DAY = 1;
+  REPORTER_AGE_UNDER_1_WEEK = 2;
+  REPORTER_AGE_OLDER = 3;
+}
+
+message ReasonCount {
+  ReportReason reason = 1;
+  int32 count = 2;
+}
+
+message ModerationCase {
+  string case_id = 1;
+  ReportTargetType target_type = 2;
+  string target_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_CONDITIONAL];
+  string target_owner_id = 4 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  CaseState state = 5;
+  CaseSeverity severity = 6;
+  // Higher first. Derived from severity and the weighted reporter count; never set by a client.
+  int64 priority = 7;
+  // Distinct reporters, and their sum of trust weights (1 established, 0.5 under a week, 0.2 under a day).
+  int32 reporter_count = 8;
+  double weighted_reporters = 9;
+  repeated ReasonCount reasons = 10;
+  google.protobuf.Timestamp first_reported_at = 11;
+  google.protobuf.Timestamp last_reported_at = 12;
+  // Set while IN_REVIEW with a live lease.
+  string claimed_by = 13 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  google.protobuf.Timestamp claim_expires_at = 14;
+  // Optimistic-lock version; send it back as expected_version.
+  int64 version = 15;
+  CaseAction resolution = 16;
+  string rule_code = 17;
+  google.protobuf.Timestamp resolved_at = 18;
+}
+
+message CaseReport {
+  string report_id = 1;
+  ReportReason reason = 2;
+  string note = 3;
+  google.protobuf.Timestamp created_at = 4;
+  ReporterAge reporter_age = 5;
+  // ADMIN only; "" for a moderator and for a reporter who deleted the account.
+  string reporter_id = 6 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  bool open = 7;
+}
+
+// The newest report's snapshot of the target, as the reporter saw it.
+message CaseEvidence {
+  // Ordered label/value pairs ("text", "author_handle", "display_name", "title", ...); only non-empty ones.
+  repeated EvidenceField fields = 1;
+  repeated string media_ids = 2;
+  // MESSAGE reports of an end-to-end encrypted message: the text was disclosed by the reporter; verified says it matches
+  // the sender's commitment. An encrypted, unverified message must be shown as NOT verified.
+  bool message_encrypted = 3;
+  bool message_verified = 4;
+  // The copied message text was deleted by its retention TTL.
+  bool text_expired = 5;
+}
+
+message EvidenceField {
+  string label = 1;
+  string value = 2;
+}
+
+message AuditTrailEntry {
+  string action = 1;
+  StaffRole actor_role = 2;
+  // "" for the system and for a reporter (never named).
+  string actor_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  string prior_state = 4;
+  string new_state = 5;
+  string reason_code = 6;
+  string note = 7;
+  google.protobuf.Timestamp at = 8;
+}
+
+message GetStaffRoleRequest {}
+
+message GetStaffRoleResponse {
+  StaffRole role = 1;
+}
+
+message ListCasesRequest {
+  CaseState state = 1;
+  ReportTargetType target_type = 2;
+  CaseSeverity severity = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListCasesResponse {
+  repeated ModerationCase cases = 1;
+  string next_page_token = 2;
+}
+
+message GetCaseRequest {
+  string case_id = 1;
+}
+
+message GetCaseResponse {
+  ModerationCase case = 1;
+  repeated CaseReport reports = 2;
+  CaseEvidence evidence = 3;
+  repeated AuditTrailEntry audit = 4;
+}
+
+message ClaimCaseRequest {
+  string case_id = 1;
+  int64 expected_version = 2;
+}
+
+message ClaimCaseResponse {
+  ModerationCase case = 1;
+}
+
+message ReleaseCaseRequest {
+  string case_id = 1;
+  int64 expected_version = 2;
+}
+
+message ReleaseCaseResponse {
+  ModerationCase case = 1;
+}
+
+message ResolveCaseRequest {
+  string case_id = 1;
+  int64 expected_version = 2;
+  CaseAction action = 3;
+  string rule_code = 4;
+  // Optional, <= 500 code points; kept in the audit log.
+  string note = 5;
+  string idempotency_key = 6;
+}
+
+message ResolveCaseResponse {
+  ModerationCase case = 1;
+  // Reports of the case closed by this call (0 on a replay).
+  int32 reports_resolved = 2;
 }
