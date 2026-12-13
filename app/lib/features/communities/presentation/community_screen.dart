@@ -482,12 +482,19 @@ class _CommunityScreenState extends State<CommunityScreen> {
           ),
         ],
         // The phone's floating button posts into this community.
-        child: BlocBuilder<CommunityDetailCubit, CommunityDetailState>(
-          builder: (context, state) => ShellFab(
-            action: _canCompose(context, state)
+        child: BlocSelector<
+          CommunityDetailCubit,
+          CommunityDetailState,
+          ({bool canCompose, String name})
+        >(
+          selector: (state) => (
+            canCompose: _canCompose(context, state),
+            name: state.community?.name ?? 'this Community',
+          ),
+          builder: (context, fab) => ShellFab(
+            action: fab.canCompose
                 ? ShellFabAction(
-                    tooltip:
-                        'Post in ${state.community?.name ?? 'this Community'}',
+                    tooltip: 'Post in ${fab.name}',
                     icon: Icons.edit_outlined,
                     onPressed: _composeHere,
                   )

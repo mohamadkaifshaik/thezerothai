@@ -162,6 +162,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   final _anchorKeys = <int, GlobalKey>{};
   final _selectedAnchorKeys = <int, GlobalKey>{};
 
+  /// Preserves [widget.body]'s Element subtree across 600dp / 1200dp
+  /// breakpoint crossings so resizing the window never unmounts the active
+  /// screen or resets its scroll position and local state.
+  final _bodyKey = GlobalKey(debugLabel: 'responsive-scaffold-body');
+
+  Widget get _keyedBody => KeyedSubtree(key: _bodyKey, child: widget.body);
+
   void _selectOnRail(int index) {
     final activate = widget.destinations[index].onActivate;
     if (activate == null) {
@@ -192,25 +199,29 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   /// The tablet shell (600-1199dp): the pinned rail,
   /// then the body as one pane over the rest of the width.
   Widget _tablet(BuildContext context, Size window) {
-    final media = MediaQuery.of(context);
+    final padding = MediaQuery.paddingOf(context);
     final direction = Directionality.of(context);
     final geometry = ShellGeometry.contentRectFor(
       window,
-      media.padding,
+      padding,
       ShellLayout.tablet,
       textDirection: direction,
     );
     final ltr = direction == TextDirection.ltr;
-    final trailing = ltr ? media.padding.right : media.padding.left;
+    final trailing = ltr ? padding.right : padding.left;
+    final baseTheme = Theme.of(context);
     // A modal opened from anywhere in the shell (the rail's account menu
     // included, not only the panes) is over the rail: it centres on the
     // content area. This is the root Scaffold of the shell's routes, so it
     // shows their snack bars: centred over the pane area, not the rail.
+    // Restoring [baseTheme] inside Scaffold.body prevents resize-driven
+    // snackBarTheme.insetPadding updates from invalidating Theme.of(context)
+    // dependents in the active screen.
     return TabletModalScope(
       host: const TabletModalHost(overShell: true),
       child: TabletSnackBarTheme(
         content: geometry.content,
-        child: _tabletScaffold(context, geometry, trailing),
+        child: _tabletScaffold(context, geometry, trailing, baseTheme),
       ),
     );
   }
@@ -219,6 +230,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     BuildContext context,
     ShellGeometryData geometry,
     double trailing,
+    ThemeData baseTheme,
   ) {
     final compose = widget.onCompose;
     final bandB = geometry.band == ShellBand.expanded;
@@ -227,7 +239,9 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final master = bandB ? widget.masterPane : null;
     final colors = context.appColors;
     return Scaffold(
-      body: Row(
+      body: Theme(
+        data: baseTheme,
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
@@ -284,7 +298,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               removeRight: true,
               child: ShellGeometry(
                 data: geometry,
-                child: FocusTraversalGroup(child: widget.body),
+                child: FocusTraversalGroup(child: _keyedBody),
               ),
             ),
           ),
@@ -297,6 +311,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -328,13 +343,13 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   /// buttons of nested scaffolds all end above the pill). The padding stays
   /// while the bar is scrolled away, so the page does not jump.
   Widget _narrowFloating(BuildContext context, List<int> bar, int selected) {
-    final media = MediaQuery.of(context);
+    final padding = MediaQuery.paddingOf(context);
     // An open keyboard takes the bar away: it would float over the field.
-    final keyboardOpen = media.viewInsets.bottom > 0;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final hidden = !widget.showBottomBar || !_showMobileNavigation;
     final movement = AppMotion.of(context).movement;
     const duration = Duration(milliseconds: 180);
-    final reserved = media.padding.bottom + AppFloatingBottomBar.reservedHeight;
+    final reserved = padding.bottom + AppFloatingBottomBar.reservedHeight;
     final page = SafeArea(
       top: !widget.extendBodyUnderStatusBar,
       bottom: false,
@@ -347,24 +362,24 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
             // Below the SafeArea: only the bottom edge changes.
             final inner = MediaQuery.of(context);
             if (keyboardOpen || !widget.showBottomBar) {
-              return MediaQuery(data: inner, child: widget.body);
+              return MediaQuery(data: inner, child: _keyedBody);
             }
             return MediaQuery(
               data: inner.copyWith(
                 padding: inner.padding.copyWith(bottom: reserved),
                 viewPadding: inner.viewPadding.copyWith(bottom: reserved),
               ),
-              child: widget.body,
+              child: _keyedBody,
             );
           },
         ),
       ),
     );
-    final fabRight = AppSpacing.md + media.padding.right;
+    final fabRight = AppSpacing.md + padding.right;
     // DzHome, DzPlans, DzMessages: `bottom: 96px` = the bar's 78 dp
     // (64 + 14) + 18.
     final fabRaised = reserved + AppSize.floatingFabGap;
-    final fabDropped = media.padding.bottom + AppSpacing.md;
+    final fabDropped = padding.bottom + AppSpacing.md;
     // The bar and the button are children of the body, not the Scaffold's
     // own slots: the Scaffold paints snack bars above its body but under
     // those slots, and lifts them above both. Here a snack bar sits at the
@@ -439,7 +454,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
       data: theme.copyWith(
         snackBarTheme: snack.copyWith(
           insetPadding: inset.copyWith(
-            bottom: inset.bottom + media.padding.bottom,
+            bottom: inset.bottom + padding.bottom,
           ),
         ),
       ),
@@ -513,7 +528,8 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
   /// the feed column, and Tab moves through the rail, the master pane, the
   /// column and the side column in turn.
   Widget _wide(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final baseTheme = Theme.of(context);
+    final colors = baseTheme.colorScheme;
     final master = widget.masterPane;
     final side =
         master == null ||
@@ -527,7 +543,9 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     final style = _RailStyle.of(context);
     Widget group(Widget child) => FocusTraversalGroup(child: child);
     final scaffold = Scaffold(
-      body: SafeArea(
+      body: Theme(
+        data: baseTheme,
+        child: SafeArea(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -563,7 +581,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
                       vertical: BorderSide(color: colors.outlineVariant),
                     ),
                   ),
-                  child: group(widget.body),
+                  child: group(_keyedBody),
                 ),
               ),
             ),
@@ -583,6 +601,7 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
               ),
           ],
         ),
+      ),
       ),
     );
     final slots = DesktopColumnSlots(
@@ -613,40 +632,49 @@ class _ResponsiveScaffoldState extends State<ResponsiveScaffold> {
     VoidCallback? compose,
     Widget? accountChip,
   ) {
-    return NavigationRail(
-      extended: true,
-      selectedIndex: widget.selectedIndex,
-      onDestinationSelected: _selectOnRail,
-      indicatorShape: style.indicatorShape,
-      indicatorColor: style.indicatorColor,
-      selectedIconTheme: style.selectedIconTheme,
-      unselectedIconTheme: style.unselectedIconTheme,
-      selectedLabelTextStyle: style.selectedLabelTextStyle,
-      unselectedLabelTextStyle: style.unselectedLabelTextStyle,
-      // X's order: the items, then the Post control right below them,
-      // then (pushed to the bottom) the account chip.
-      trailing: Expanded(
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            if (compose != null)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: _GradientPostPill(onPressed: compose),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: IntrinsicHeight(
+            child: NavigationRail(
+              extended: true,
+              selectedIndex: widget.selectedIndex,
+              onDestinationSelected: _selectOnRail,
+              indicatorShape: style.indicatorShape,
+              indicatorColor: style.indicatorColor,
+              selectedIconTheme: style.selectedIconTheme,
+              unselectedIconTheme: style.unselectedIconTheme,
+              selectedLabelTextStyle: style.selectedLabelTextStyle,
+              unselectedLabelTextStyle: style.unselectedLabelTextStyle,
+              // X's order: the items, then the Post control right below them,
+              // then (pushed to the bottom) the account chip.
+              trailing: Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    if (compose != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.md),
+                        child: _GradientPostPill(onPressed: compose),
+                      ),
+                    const Spacer(),
+                    if (accountChip != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: accountChip,
+                      ),
+                  ],
+                ),
               ),
-            const Spacer(),
-            if (accountChip != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: accountChip,
-              ),
-          ],
+              destinations: [
+                for (var i = 0; i < widget.destinations.length; i++)
+                  _railDestination(i, widget.destinations[i]),
+              ],
+            ),
+          ),
         ),
       ),
-      destinations: [
-        for (var i = 0; i < widget.destinations.length; i++)
-          _railDestination(i, widget.destinations[i]),
-      ],
     );
   }
 }

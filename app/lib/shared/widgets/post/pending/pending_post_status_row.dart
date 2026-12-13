@@ -236,6 +236,12 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
                         : ExcludeSemantics(
                             child: Image.memory(
                               thumb,
+                              cacheWidth:
+                                  (AppSpacing.xl *
+                                          MediaQuery.devicePixelRatioOf(
+                                            context,
+                                          ))
+                                      .round(),
                               fit: BoxFit.cover,
                               gaplessPlayback: true,
                               errorBuilder: (_, _, _) =>

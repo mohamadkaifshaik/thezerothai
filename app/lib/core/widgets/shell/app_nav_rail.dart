@@ -809,19 +809,24 @@ class _BrandMark extends StatelessWidget {
   static const double slot = _size + AppSpacing.sm;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Image.asset(
-          'assets/branding/icon.png',
-          width: _size,
-          height: _size,
-          errorBuilder: (context, error, stack) =>
-              const SizedBox.square(dimension: _size),
+  Widget build(BuildContext context) {
+    final px = (_size * MediaQuery.devicePixelRatioOf(context)).round();
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: Image.asset(
+            'assets/branding/icon.png',
+            width: _size,
+            height: _size,
+            cacheWidth: px > 0 ? px : null,
+            cacheHeight: px > 0 ? px : null,
+            errorBuilder: (context, error, stack) =>
+                const SizedBox.square(dimension: _size),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

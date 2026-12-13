@@ -233,6 +233,44 @@ List<PostSpan> parsePostText(String text, Iterable<pb.Mention> mentions) {
   return spans;
 }
 
+const int _kPostLinksCacheMax = 256;
+final _postLinksCache = <String, ({List<Uri> links, bool linkOnly})>{};
+
+/// Distinct destinations in the order they appear, plus whether the trimmed
+/// text consists solely of a single link span. Results are memoized in a
+/// bounded LRU map so feed rebuilds avoid re-running regexes on unchanged text.
+({List<Uri> links, bool linkOnly}) analyzePostLinks(String text) {
+  if (text.isEmpty) return const (links: <Uri>[], linkOnly: false);
+  final hit = _postLinksCache.remove(text);
+  if (hit != null) {
+    _postLinksCache[text] = hit;
+    return hit;
+  }
+  final spans = parsePostText(text, const []);
+  final links = List<Uri>.unmodifiable({
+    for (final span in spans) ?span.url,
+  });
+  var linkOnly = false;
+  if (links.length == 1) {
+    var linkSpans = 0;
+    var hasNonWhitespaceOther = false;
+    for (final span in spans) {
+      if (span.url != null) {
+        linkSpans++;
+      } else if (span.text.trim().isNotEmpty) {
+        hasNonWhitespaceOther = true;
+        break;
+      }
+    }
+    linkOnly = linkSpans == 1 && !hasNonWhitespaceOther;
+  }
+  final result = (links: links, linkOnly: linkOnly);
+  if (_postLinksCache.length >= _kPostLinksCacheMax) {
+    _postLinksCache.remove(_postLinksCache.keys.first);
+  }
+  _postLinksCache[text] = result;
+  return result;
+}
+
 /// Distinct destinations in the order they appear.
-List<Uri> postLinks(String text) =>
-    {for (final span in parsePostText(text, const [])) ?span.url}.toList();
+List<Uri> postLinks(String text) => analyzePostLinks(text).links;

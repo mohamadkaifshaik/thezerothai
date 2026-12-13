@@ -457,15 +457,17 @@ ThemeData buildAppTheme({required Brightness brightness}) {
   );
 }
 
-ThemeData get appLightTheme => buildAppTheme(brightness: Brightness.light);
-ThemeData get appDarkTheme => buildAppTheme(brightness: Brightness.dark);
+final ThemeData appLightTheme = buildAppTheme(brightness: Brightness.light);
+final ThemeData appDarkTheme = buildAppTheme(brightness: Brightness.dark);
 
 /// The photo and video viewers' theme: the dark theme with X's near-black
 /// sheets and menus ([AppPhotoPanel.menu]). A sheet opened inside a viewer
 /// captures it, so every sheet there (More, Share, Repost, Report...) is
 /// black whatever the app theme; outside the viewers sheets follow the
 /// user's light or dark theme.
-ThemeData get appViewerTheme {
+final ThemeData appViewerTheme = _buildAppViewerTheme();
+
+ThemeData _buildAppViewerTheme() {
   final dark = appDarkTheme;
   return dark.copyWith(
     bottomSheetTheme: dark.bottomSheetTheme.copyWith(

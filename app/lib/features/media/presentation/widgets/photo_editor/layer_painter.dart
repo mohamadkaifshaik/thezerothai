@@ -54,7 +54,7 @@ Future<LayerImages> decodeLayerImages(
         out[bytes] = kept;
         continue;
       }
-      final codec = await ui.instantiateImageCodec(bytes);
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1600);
       try {
         final image = (await codec.getNextFrame()).image;
         decoded.add(image);

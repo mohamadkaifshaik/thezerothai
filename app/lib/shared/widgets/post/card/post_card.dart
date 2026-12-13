@@ -464,10 +464,9 @@ class PostCard extends StatelessWidget {
         media.isNotEmpty &&
         !(isRepost ? embedded!.hasArticle() : _post.hasArticle());
     final mentions = isRepost ? const <pb.Mention>[] : _post.mentions;
-    final links = postLinks(text);
-    final linkOnly =
-        links.length == 1 &&
-        parsePostText(text.trim(), const []).singleOrNull?.url != null;
+    final linkInfo = analyzePostLinks(text);
+    final links = linkInfo.links;
+    final linkOnly = linkInfo.linkOnly;
     final previewOnly =
         linkOnly &&
         !showsMedia &&

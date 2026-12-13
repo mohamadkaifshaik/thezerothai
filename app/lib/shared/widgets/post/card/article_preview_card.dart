@@ -74,7 +74,10 @@ class ArticlePreviewCard extends StatelessWidget {
                   children: [
                     SizedBox(
                       height: height,
-                      child: _Cover(url: article.coverUrl),
+                      child: _Cover(
+                        url: article.coverUrl,
+                        logicalWidth: constraints.maxWidth,
+                      ),
                     ),
                     text,
                   ],
@@ -94,7 +97,14 @@ class ArticlePreviewCard extends StatelessWidget {
                             AppSize.articleCardWideCoverFraction,
                         child: Stack(
                           fit: StackFit.expand,
-                          children: [_Cover(url: article.coverUrl)],
+                          children: [
+                            _Cover(
+                              url: article.coverUrl,
+                              logicalWidth:
+                                  constraints.maxWidth *
+                                  AppSize.articleCardWideCoverFraction,
+                            ),
+                          ],
                         ),
                       ),
                       Expanded(child: Center(child: text)),
@@ -122,20 +132,27 @@ String articleCardLabel(int readMinutes) =>
 /// The cover, center-cropped to its box; the placeholder while it loads and
 /// when it fails.
 class _Cover extends StatelessWidget {
-  const _Cover({required this.url});
+  const _Cover({required this.url, required this.logicalWidth});
 
   final String url;
+  final double logicalWidth;
 
   @override
-  Widget build(BuildContext context) => CachedNetworkImage(
-    imageUrl: url,
-    cacheKey: stableMediaCacheKey(url),
-    imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-    fit: BoxFit.cover,
-    alignment: Alignment.center,
-    placeholder: (_, _) => const ArticleCoverFallback(),
-    errorWidget: (_, _, _) => const ArticleCoverFallback(showIcon: true),
-  );
+  Widget build(BuildContext context) {
+    final px = logicalWidth.isFinite && logicalWidth > 0
+        ? (logicalWidth * MediaQuery.devicePixelRatioOf(context)).round()
+        : null;
+    return CachedNetworkImage(
+      imageUrl: url,
+      cacheKey: stableMediaCacheKey(url),
+      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+      memCacheWidth: px != null && px > 0 ? px : null,
+      fit: BoxFit.cover,
+      alignment: Alignment.center,
+      placeholder: (_, _) => const ArticleCoverFallback(),
+      errorWidget: (_, _, _) => const ArticleCoverFallback(showIcon: true),
+    );
+  }
 }
 
 /// The brand placeholder for a cover that is loading or failed.

@@ -202,27 +202,25 @@ class _ComposerHeader extends StatelessWidget {
               ),
               if (onDrafts != null) ...[
                 const SizedBox(width: 6),
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        foregroundColor: light
-                            ? AppPalette.tealText
-                            : context.appColors.accentText,
-                        textStyle: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      foregroundColor: light
+                          ? AppPalette.tealText
+                          : context.appColors.accentText,
+                      textStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
-                      onPressed: onDrafts,
-                      child: const Text(
-                        'Drafts',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    ),
+                    onPressed: onDrafts,
+                    child: const Text(
+                      'Drafts',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ),

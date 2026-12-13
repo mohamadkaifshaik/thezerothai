@@ -72,7 +72,7 @@ class _JoinNoteSheetState extends State<JoinNoteSheet> {
     final issue = beaconNoteIssue(_note.text);
     final missing =
         widget.noteRequired && normalizeListText(_note.text).isEmpty;
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
         0,

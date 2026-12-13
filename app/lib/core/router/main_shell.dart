@@ -80,6 +80,7 @@ class MainShell extends StatelessWidget {
     required this.location,
     required this.child,
     this.uri,
+    this.navigationShell,
     this.splitFolder,
     this.rootPage = false,
   });
@@ -87,6 +88,11 @@ class MainShell extends StatelessWidget {
   /// The matched location (a path, no query).
   final String location;
   final Widget child;
+
+  /// Non-null when built by [StatefulShellRoute.indexedStack]: switching
+  /// between primary tabs uses `goBranch` so each branch preserves its
+  /// navigator, scroll positions, and screen-local Cubits.
+  final StatefulNavigationShell? navigationShell;
 
   /// Non-null when this shell is the Messages split page: built by `ThreadRoutePage` inside the root thread route at
   /// 840-1199dp, not by the `ShellRoute`. [location] is then the thread's
@@ -364,10 +370,13 @@ class MainShell extends StatelessWidget {
   }
 
   Widget _build(BuildContext context) {
-    final ownProfile = context.select(
-      (OnboardingBloc bloc) => bloc.state.profile,
+    final ownIdentity = context.select(
+      (OnboardingBloc bloc) => (
+        handle: bloc.state.profile?.handle,
+        userId: bloc.state.profile?.userId,
+      ),
     );
-    final ownHandle = ownProfile?.handle;
+    final ownHandle = ownIdentity.handle;
 
     final refreshFailed = context.select(
       (OnboardingBloc bloc) => bloc.state.refreshFailed,
@@ -406,8 +415,8 @@ class MainShell extends StatelessWidget {
     final exploreEntry = isFeatureEnabled(context, kFeatureSearch);
     final shellEntries = shellEntriesFor(context);
     // The tablet shell (600-1199dp).
-    final width = MediaQuery.sizeOf(context).width;
-    final tabletLayout = ShellBand.of(width).isTablet;
+    final band = ShellBand.of(MediaQuery.sizeOf(context).width);
+    final tabletLayout = band.isTablet;
     // More's own rows: the shell entries and Articles (`posts`).
     final moreHasOwnRows =
         shellEntries.isNotEmpty || isFeatureEnabled(context, kFeaturePosts);
@@ -430,7 +439,7 @@ class MainShell extends StatelessWidget {
     );
     final selected = _selectedTab(
       ownHandle: ownHandle,
-      ownUserId: ownProfile?.userId,
+      ownUserId: ownIdentity.userId,
     );
     final selectedIndex = selected == null
         ? null
@@ -480,16 +489,15 @@ class MainShell extends StatelessWidget {
     // the desktop, as rows of the categories list, with their own routes.
     final onSidePage = isSettingsSidePage(location);
     final masterDetail =
-        (onSettings || onSidePage) && width >= AppBreakpoints.desktop;
+        (onSettings || onSidePage) && band == ShellBand.desktop;
     final settingsListDetail =
-        tabletLayout && onSettings && ShellBand.of(width) == ShellBand.expanded;
+        tabletLayout && onSettings && band == ShellBand.expanded;
     // Plans is list-detail in band B too (T5), on `/plans` and `/plans/:id`
     // only, with `beacons` on and the app's hoisted list (`PlansSession`).
     // The decision is published to the page ([PlansMasterScope]), which then
     // draws the placeholder (`/plans`) or drops its back arrow (the plan).
     final beaconsOn = isFeatureEnabled(context, kFeatureBeacons);
-    final plansBandB =
-        tabletLayout && ShellBand.of(width) == ShellBand.expanded;
+    final plansBandB = tabletLayout && band == ShellBand.expanded;
     // The top page of the shell's own navigator decides, not the shell's
     // base route: My plans, New plan, a plan's People or Edit (or a profile)
     // pushed over `/plans` or `/plans/:id` have no list pane beside them,
@@ -514,7 +522,7 @@ class MainShell extends StatelessWidget {
     // navigator's top page, as Plans) beside the route's placeholder, and in
     // the split page beside the thread.
     final messagesListDetail =
-        (plansBandB || width >= AppBreakpoints.desktop) &&
+        (plansBandB || band == ShellBand.desktop) &&
         context.read<ConversationsSession?>() != null &&
         !featureNeedsUpdate(context, kFeatureMessaging);
     final messagesMaster = !messagesListDetail
@@ -529,6 +537,18 @@ class MainShell extends StatelessWidget {
         ? location
         : _shellTopLocation(context) ?? location;
 
+    void goBranchOrPath(int branchIndex, String fallbackPath) {
+      final shell = navigationShell;
+      if (shell != null && !rootPage && splitFolder == null) {
+        shell.goBranch(
+          branchIndex,
+          initialLocation: shell.currentIndex == branchIndex,
+        );
+      } else {
+        context.go(fallbackPath);
+      }
+    }
+
     void select(int index) {
       switch (tabs[index].tab) {
         case _Tab.home:
@@ -541,7 +561,7 @@ class MainShell extends StatelessWidget {
               retap != null) {
             retap.retap();
           } else {
-            context.go('/home');
+            goBranchOrPath(0, '/home');
           }
         case _Tab.explore:
           // Explore again, with Explore itself on top (no page pushed over
@@ -554,20 +574,20 @@ class MainShell extends StatelessWidget {
               retap != null) {
             retap.retap();
           } else {
-            context.go(AppRouter.explorePath);
+            goBranchOrPath(1, AppRouter.explorePath);
           }
-        case _Tab.notifications:
-          context.go(AppRouter.notificationsPath);
+        case _Tab.plans:
+          goBranchOrPath(2, AppRouter.plansPath);
+        case _Tab.rankings:
+          goBranchOrPath(3, AppRouter.rankingsPath);
         case _Tab.messages:
-          context.go(AppRouter.messagesPath);
+          goBranchOrPath(4, AppRouter.messagesPath);
+        case _Tab.notifications:
+          goBranchOrPath(5, AppRouter.notificationsPath);
         case _Tab.lists:
           context.go(AppRouter.listsPath);
         case _Tab.communities:
           context.go(AppRouter.communitiesPath);
-        case _Tab.plans:
-          context.go(AppRouter.plansPath);
-        case _Tab.rankings:
-          context.go(AppRouter.rankingsPath);
         case _Tab.bookmarks:
           context.go(AppRouter.bookmarksPath);
         case _Tab.more:

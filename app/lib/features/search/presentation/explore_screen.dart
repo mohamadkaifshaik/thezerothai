@@ -311,7 +311,7 @@ class _ExploreScreenState extends State<ExploreScreen>
           child: RefreshIndicator(
             onRefresh: nearby.load,
             child: ScrollPrefetchListener(
-              enabled: nearby.state.hasMore && !nearby.state.loadingMore,
+              enabled: true,
               onPrefetch: () => unawaited(nearby.loadMore()),
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

@@ -11,6 +11,32 @@ import '../../../../features/posts/data/posts_repository.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../link_preview/link_preview_metadata.dart';
 
+const int _kInternalPreviewCacheMax = 128;
+const Duration _kInternalPreviewTtl = Duration(minutes: 5);
+final _internalPreviewCache =
+    <String, (DateTime, Future<LinkPreviewMetadata?>)>{};
+
+Future<LinkPreviewMetadata?> _cachedInternalPreview(
+  String cacheKey,
+  Future<LinkPreviewMetadata?> Function() loader,
+) {
+  final now = DateTime.now();
+  final hit = _internalPreviewCache.remove(cacheKey);
+  if (hit != null && now.difference(hit.$1) < _kInternalPreviewTtl) {
+    _internalPreviewCache[cacheKey] = hit;
+    return hit.$2;
+  }
+  if (_internalPreviewCache.length >= _kInternalPreviewCacheMax) {
+    _internalPreviewCache.remove(_internalPreviewCache.keys.first);
+  }
+  final future = loader().catchError((Object _) {
+    _internalPreviewCache.remove(cacheKey);
+    return null;
+  });
+  _internalPreviewCache[cacheKey] = (now, future);
+  return future;
+}
+
 /// Opens an HTTP(S) link in the external browser (a new tab on web).
 Future<bool> launchPostLink(Uri uri) async {
   try {
@@ -80,38 +106,45 @@ class _PostLinkPreviewState extends State<PostLinkPreview> {
     _handle = handle;
     if (handle != null) {
       final locale = Localizations.localeOf(context).toString();
-      final profile = context.read<IdentityRepository?>()?.getProfile(
-        handle: handle,
-      );
-      _metadata = profile?.then((value) {
-        final name = value.displayName.isEmpty
-            ? '@${value.handle}'
-            : value.displayName;
-        final title = compact
-            ? '$name · profile'
-            : value.displayName.isEmpty
-            ? '$name · dzeroth profile'
-            : '$name (@${value.handle}) · dzeroth profile';
-        return (
-          title: title,
-          description: compact ? '' : _profileStats(locale, value),
-        );
-      });
+      final identityRepo = context.read<IdentityRepository?>();
+      _metadata = identityRepo == null
+          ? null
+          : _cachedInternalPreview(
+              'profile:${identityRepo.hashCode}:$handle:$compact:$locale',
+              () => identityRepo.getProfile(handle: handle).then((value) {
+                final name = value.displayName.isEmpty
+                    ? '@${value.handle}'
+                    : value.displayName;
+                final title = compact
+                    ? '$name · profile'
+                    : value.displayName.isEmpty
+                    ? '$name · dzeroth profile'
+                    : '$name (@${value.handle}) · dzeroth profile';
+                return (
+                  title: title,
+                  description: compact ? '' : _profileStats(locale, value),
+                );
+              }),
+            );
     } else if (_appLink &&
         segments.length == 2 &&
         segments.first == 'post' &&
         RegExp(r'^\d{19}$').hasMatch(segments.last)) {
-      _metadata = context.read<PostsRepository?>()?.getPost(segments.last).then(
-        (view) {
-          final post = view.post;
-          return (
-            title: post.hasArticle()
-                ? post.article.title
-                : post.author.displayName,
-            description: post.text,
-          );
-        },
-      );
+      final postsRepo = context.read<PostsRepository?>();
+      _metadata = postsRepo == null
+          ? null
+          : _cachedInternalPreview(
+              'post:${postsRepo.hashCode}:${segments.last}',
+              () => postsRepo.getPost(segments.last).then((view) {
+                final post = view.post;
+                return (
+                  title: post.hasArticle()
+                      ? post.article.title
+                      : post.author.displayName,
+                  description: post.text,
+                );
+              }),
+            );
     } else {
       _metadata = _appLink ? null : fetchLinkPreview(uri);
     }

@@ -76,6 +76,10 @@ class _ImpressionDetectorState extends State<ImpressionDetector> {
       _done = false;
       _dwell?.cancel();
       _dwell = null;
+      if (_position == null && _tracker != null) {
+        _position = Scrollable.maybeOf(context)?.position
+          ?..addListener(_queueCheck);
+      }
     }
     _queueCheck();
   }

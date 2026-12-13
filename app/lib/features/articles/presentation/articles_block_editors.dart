@@ -25,22 +25,50 @@ extension _ArticlesBlockEditors on _ArticlesScreenState {
                   minHeight: 96,
                   maxHeight: 240,
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                  child: ColoredBox(
-                    color: colors.surfaceContainerHigh,
-                    child: bytes != null
-                        ? Image.memory(bytes, fit: BoxFit.contain)
-                        : thumbUrl.isNotEmpty
-                        ? CachedNetworkImage(
-                            imageUrl: thumbUrl,
-                            cacheKey: stableMediaCacheKey(thumbUrl),
-                            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                            fit: BoxFit.contain,
-                            errorWidget: (_, _, _) =>
-                                const Icon(Icons.broken_image_outlined),
-                          )
-                        : const Center(child: Icon(Icons.image_outlined)),
+                child: AspectRatio(
+                  aspectRatio:
+                      ref != null && ref.width > 0 && ref.height > 0
+                      ? (ref.width / ref.height).clamp(0.75, 2.5)
+                      : 16 / 9,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    child: ColoredBox(
+                      color: colors.surfaceContainerHigh,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final px = constraints.maxWidth.isFinite &&
+                                  constraints.maxWidth > 0
+                              ? (constraints.maxWidth *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .round()
+                              : null;
+                          if (bytes != null) {
+                            return Image.memory(
+                              bytes,
+                              cacheWidth: px != null && px > 0 ? px : null,
+                              fit: BoxFit.contain,
+                            );
+                          }
+                          if (thumbUrl.isNotEmpty) {
+                            return CachedNetworkImage(
+                              imageUrl: thumbUrl,
+                              cacheKey: stableMediaCacheKey(thumbUrl),
+                              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                              memCacheWidth: px != null && px > 0 ? px : null,
+                              fit: BoxFit.contain,
+                              placeholder: (_, _) => ColoredBox(
+                                color: colors.surfaceContainerHigh,
+                              ),
+                              errorWidget: (_, _, _) =>
+                                  const Icon(Icons.broken_image_outlined),
+                            );
+                          }
+                          return const Center(
+                            child: Icon(Icons.image_outlined),
+                          );
+                        },
+                      ),
+                    ),
                   ),
                 ),
               ),

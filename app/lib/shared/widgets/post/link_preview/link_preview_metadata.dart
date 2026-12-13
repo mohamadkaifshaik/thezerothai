@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 
@@ -98,24 +99,28 @@ Future<LinkPreviewMetadata?> _readPreview(http.Client client, Uri uri) async {
         markup = utf8.decode(bytes, allowMalformed: true);
       }
     }
-    final head = html.parse(markup).head;
-    String read(String selector, int limit) {
-      final element = head?.querySelector(selector);
-      final value = (element?.attributes['content'] ?? element?.text ?? '')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-      return String.fromCharCodes(value.runes.take(limit));
-    }
-
-    final socialTitle = read('meta[property="og:title"]', 200);
-    final title = socialTitle.isEmpty ? read('title', 200) : socialTitle;
-    final socialDescription = read('meta[property="og:description"]', 280);
-    final description = socialDescription.isEmpty
-        ? read('meta[name="description"]', 280)
-        : socialDescription;
-    return title.isEmpty && description.isEmpty
-        ? null
-        : (title: title, description: description);
+    return compute(_parseHtmlMetadata, markup);
   }
   return null;
+}
+
+LinkPreviewMetadata? _parseHtmlMetadata(String markup) {
+  final head = html.parse(markup).head;
+  String read(String selector, int limit) {
+    final element = head?.querySelector(selector);
+    final value = (element?.attributes['content'] ?? element?.text ?? '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return String.fromCharCodes(value.runes.take(limit));
+  }
+
+  final socialTitle = read('meta[property="og:title"]', 200);
+  final title = socialTitle.isEmpty ? read('title', 200) : socialTitle;
+  final socialDescription = read('meta[property="og:description"]', 280);
+  final description = socialDescription.isEmpty
+      ? read('meta[name="description"]', 280)
+      : socialDescription;
+  return title.isEmpty && description.isEmpty
+      ? null
+      : (title: title, description: description);
 }

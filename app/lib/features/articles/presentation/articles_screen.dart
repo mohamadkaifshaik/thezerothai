@@ -195,7 +195,9 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   bool _dirty = false;
   /// What is in flight, each on its own so one does not block the others.
   bool _creating = false;
+  bool _createInFlight = false;
   bool _publishing = false;
+  bool _publishInFlight = false;
   bool _coverUploading = false;
 
   /// The cover upload's progress, 0 to 1 (0: not known yet).
@@ -210,7 +212,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   List<Object?> _contentSnapshot = const [];
 
   /// The header's word count, counted again after typing pauses.
-  int _words = 0;
+  final ValueNotifier<int> _words = ValueNotifier<int>(0);
   String? _coverMediaId;
   Uint8List? _coverBytes;
   UploadJob? _coverJob;
@@ -346,7 +348,9 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       _publishedTab = published;
       _error = null;
     });
-    unawaited(_refreshTab(published));
+    if (_pages[published] == null || _listFailed.contains(published)) {
+      unawaited(_refreshTab(published));
+    }
   }
 
   /// A list read failed. With nothing listed, the tab shows the failure and
@@ -398,6 +402,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
       unawaited(_writeLocal());
     }
     _unloadGuard.dispose();
+    _words.dispose();
     _title.dispose();
     for (final b in _blocks) {
       b.dispose();
@@ -506,7 +511,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     }
     _active = 0;
     _hoveredBlock = null;
-    _words = _wordCount;
+    _words.value = _wordCount;
   }
 
   /// The body's words, as [ArticleDraft.wordCount] counts them.
@@ -594,7 +599,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
     _localWrite?.cancel();
     _localWrite = Timer(const Duration(milliseconds: 250), () {
       if (!mounted || _record == null) return;
-      setState(() => _words = _wordCount);
+      _words.value = _wordCount;
       unawaited(_writeLocal());
     });
   }

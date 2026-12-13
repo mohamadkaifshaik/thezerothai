@@ -45,6 +45,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
   Widget build(BuildContext context) =>
       BlocBuilder<PasswordResetCubit, PasswordResetState>(
         builder: (context, state) => AlertDialog(
+          scrollable: true,
           // PasswordReset.html: the accent eyebrow over the display headline.
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

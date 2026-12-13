@@ -101,23 +101,25 @@ class FullStorySheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                SizedBox(
-                  height: height,
-                  child: switch (state.status) {
-                    FullStoryStatus.loading => const Center(
-                      child: CircularProgressIndicator(),
-                    ),
-                    FullStoryStatus.failed => _Failed(
-                      featureOff: state.featureOff,
-                      onRetry: context.read<FullStoryCubit>().load,
-                    ),
-                    FullStoryStatus.ready => TabBarView(
-                      children: [
-                        _Timeline(state: state, labels: labels),
-                        _Pending(state: state, labels: labels),
-                      ],
-                    ),
-                  },
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: height),
+                    child: switch (state.status) {
+                      FullStoryStatus.loading => const Center(
+                        child: CircularProgressIndicator(),
+                      ),
+                      FullStoryStatus.failed => _Failed(
+                        featureOff: state.featureOff,
+                        onRetry: context.read<FullStoryCubit>().load,
+                      ),
+                      FullStoryStatus.ready => TabBarView(
+                        children: [
+                          _Timeline(state: state, labels: labels),
+                          _Pending(state: state, labels: labels),
+                        ],
+                      ),
+                    },
+                  ),
                 ),
                 if (!state.featureOff)
                   Material(

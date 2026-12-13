@@ -57,19 +57,30 @@ class ArticleImageBlock extends StatelessWidget {
                   media: ref,
                   alt: block.altText,
                 ),
-                child: CachedNetworkImage(
-                  imageUrl: thumb,
-                  cacheKey: stableMediaCacheKey(thumb),
-                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) =>
-                      ColoredBox(color: colors.surfaceContainerHigh),
-                  errorWidget: (_, _, _) => Center(
-                    child: Icon(
-                      Icons.broken_image_outlined,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final px = constraints.maxWidth.isFinite &&
+                            constraints.maxWidth > 0
+                        ? (constraints.maxWidth *
+                                  MediaQuery.devicePixelRatioOf(context))
+                              .round()
+                        : null;
+                    return CachedNetworkImage(
+                      imageUrl: thumb,
+                      cacheKey: stableMediaCacheKey(thumb),
+                      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                      memCacheWidth: px != null && px > 0 ? px : null,
+                      fit: BoxFit.cover,
+                      placeholder: (_, _) =>
+                          ColoredBox(color: colors.surfaceContainerHigh),
+                      errorWidget: (_, _, _) => Center(
+                        child: Icon(
+                          Icons.broken_image_outlined,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

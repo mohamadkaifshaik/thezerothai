@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
+import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../domain/people_source.dart';
 
 /// Opens a people picker; answers the picked user ids (null when cancelled).
@@ -62,7 +63,10 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
 
   Future<void> _loadMore() async {
     if (!_more) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final page = await widget.source.page(pageSize: 50, pageToken: _token);
       if (!mounted) return;
@@ -130,7 +134,20 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
               ),
             ),
           if (_error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _loading ? null : () => unawaited(_loadMore()),
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: NotificationListener<ScrollNotification>(
               onNotification: (n) {
@@ -152,6 +169,7 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
                   final id = p.user.userId;
                   final picked = _picked.containsKey(id);
                   return CheckboxListTile(
+                    key: ValueKey(id),
                     value: picked,
                     onChanged: !picked && _picked.length >= widget.max
                         ? null
@@ -160,20 +178,12 @@ class _GroupMemberPickerState extends State<GroupMemberPicker> {
                                 ? _picked[id] = p
                                 : _picked.remove(id),
                           ),
-                    secondary: CircleAvatar(
-                      backgroundImage: p.user.avatarUrl.isEmpty
-                          ? null
-                          : NetworkImage(p.user.avatarUrl),
-                      child: p.user.avatarUrl.isEmpty
-                          ? Text(
-                              (p.user.displayName.isEmpty
-                                          ? p.user.handle
-                                          : p.user.displayName)
-                                      .characters
-                                      .firstOrNull ??
-                                  '?',
-                            )
-                          : null,
+                    secondary: AppAvatar(
+                      url: p.user.avatarUrl,
+                      name: p.user.displayName.isEmpty
+                          ? p.user.handle
+                          : p.user.displayName,
+                      radius: 20,
                     ),
                     title: Text(
                       p.user.displayName.isEmpty

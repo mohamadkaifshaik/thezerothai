@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
@@ -351,8 +352,8 @@ class AppRouter {
     initialLocation: '/',
     refreshListenable: Listenable.merge([
       _refreshStream ??= GoRouterRefreshStream([
-        _authBloc.stream,
-        _onboardingBloc.stream,
+        _authBloc.stream.map((s) => s.status).distinct(),
+        _onboardingBloc.stream.map(_OnboardingRedirectKey.from).distinct(),
       ]),
       ?_messagingGate,
     ]),
@@ -919,4 +920,61 @@ class AppRouter {
     if (match != null) return profilePath(match.group(1)!);
     return null;
   }
+}
+
+/// Subset of [OnboardingState] fields read by [AppRouter._redirect], used to
+/// deduplicate [GoRouterRefreshStream] notifications so unrelated state updates
+/// (e.g. unread counts, following counts, profile bio edits) do not re-run all
+/// redirect checks.
+class _OnboardingRedirectKey {
+  const _OnboardingRedirectKey({
+    required this.status,
+    required this.photoStepPending,
+    required this.flagsPending,
+    required this.myUserId,
+    required this.isPrivate,
+    required this.enabledFeatures,
+    required this.featuresNeedingUpdate,
+  });
+
+  factory _OnboardingRedirectKey.from(OnboardingState state) =>
+      _OnboardingRedirectKey(
+        status: state.status,
+        photoStepPending: state.photoStepPending,
+        flagsPending: state.flagsPending,
+        myUserId: state.myUserId,
+        isPrivate: state.profile?.isPrivate ?? false,
+        enabledFeatures: state.enabledFeatures,
+        featuresNeedingUpdate: state.featuresNeedingUpdate,
+      );
+
+  final OnboardingStatus status;
+  final bool photoStepPending;
+  final bool flagsPending;
+  final String? myUserId;
+  final bool isPrivate;
+  final Set<String> enabledFeatures;
+  final Set<String> featuresNeedingUpdate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _OnboardingRedirectKey &&
+      status == other.status &&
+      photoStepPending == other.photoStepPending &&
+      flagsPending == other.flagsPending &&
+      myUserId == other.myUserId &&
+      isPrivate == other.isPrivate &&
+      setEquals(enabledFeatures, other.enabledFeatures) &&
+      setEquals(featuresNeedingUpdate, other.featuresNeedingUpdate);
+
+  @override
+  int get hashCode => Object.hash(
+    status,
+    photoStepPending,
+    flagsPending,
+    myUserId,
+    isPrivate,
+    Object.hashAllUnordered(enabledFeatures),
+    Object.hashAllUnordered(featuresNeedingUpdate),
+  );
 }

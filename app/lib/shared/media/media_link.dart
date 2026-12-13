@@ -37,6 +37,9 @@ class _Fetched {
   bool within(Duration time) => DateTime.now().difference(at) < time;
 }
 
+/// Maximum number of post media entries cached per [PostsRepository].
+const _kMaxFetchedEntries = 256;
+
 /// What was fetched, per repository: a clip scrolled back to does not ask for
 /// its post again while the link it got still works.
 final _fetched = Expando<Map<String, _Fetched>>();
@@ -77,6 +80,13 @@ Future<List<common.MediaRef>> loadPostMedia(
 
 _Fetched _fetch(PostsRepository repository, String postId) {
   final cache = _fetched[repository] ??= {};
+  cache.remove(postId);
+  if (cache.length >= _kMaxFetchedEntries) {
+    cache.removeWhere((_, entry) => !entry.within(_kTrustedFor));
+    while (cache.length >= _kMaxFetchedEntries) {
+      cache.remove(cache.keys.first);
+    }
+  }
   return cache[postId] = _Fetched(
     Future.sync(() => repository.getPost(postId))
         .then((view) => view.post.media),

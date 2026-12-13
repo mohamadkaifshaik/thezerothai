@@ -53,6 +53,11 @@ class _PostRichTextState extends State<PostRichText> {
   late List<PostSpan> _spans;
   bool _expanded = false;
   final List<TapGestureRecognizer> _recognizers = [];
+  _RichTextLayoutKey? _layoutKey;
+  bool _cachedOverflows = false;
+  int _cachedCutCount = 0;
+  double _cachedInlineHeight = 0;
+  Rect _cachedTarget = Rect.zero;
 
   @override
   void initState() {
@@ -173,25 +178,58 @@ class _PostRichTextState extends State<PostRichText> {
     // Measure first: the control exists only when the text really overflows.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final painter = TextPainter(
-          text: TextSpan(
-            style: DefaultTextStyle.of(context).style.merge(widget.style),
-            children: children,
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-          maxLines: limit,
-        )..layout(maxWidth: constraints.maxWidth);
-        final overflows = painter.didExceedMaxLines;
-        painter.dispose();
-        if (!overflows) return Text.rich(span);
+        final effectiveStyle = DefaultTextStyle.of(
+          context,
+        ).style.merge(widget.style);
+        final direction = Directionality.of(context);
+        final scaler = MediaQuery.textScalerOf(context);
+        final key = _RichTextLayoutKey(
+          maxWidth: constraints.maxWidth,
+          limit: limit,
+          scaler: scaler,
+          style: effectiveStyle,
+          direction: direction,
+          spans: _spans,
+          inlineShowMore: widget.inlineShowMore,
+          highlight: highlight,
+          tappableStyle: tappableStyle,
+        );
+        if (_layoutKey != key) {
+          final painter = TextPainter(
+            text: TextSpan(style: effectiveStyle, children: children),
+            textDirection: direction,
+            textScaler: scaler,
+            maxLines: limit,
+          )..layout(maxWidth: constraints.maxWidth);
+          final overflows = painter.didExceedMaxLines;
+          if (overflows && widget.inlineShowMore) {
+            final measured = _measureInline(
+              painter,
+              constraints.maxWidth,
+              limit,
+              children,
+              effectiveStyle,
+              tappableStyle,
+              scaler,
+              direction,
+            );
+            _cachedCutCount = measured.cutCount;
+            _cachedInlineHeight = measured.totalHeight;
+            _cachedTarget = measured.target;
+          }
+          painter.dispose();
+          _cachedOverflows = overflows;
+          _layoutKey = key;
+        }
+        if (!_cachedOverflows) return Text.rich(span);
         if (widget.inlineShowMore) {
-          return _inline(
-            context,
-            constraints.maxWidth,
-            limit,
+          return _buildInline(
             children,
+            effectiveStyle,
             tappableStyle,
+            _cachedCutCount,
+            _cachedInlineHeight,
+            _cachedTarget,
           );
         }
         if (widget.homeReferenceStyle) {
@@ -358,26 +396,23 @@ class _PostRichTextState extends State<PostRichText> {
     return out;
   }
 
-  /// The text cut to the longest prefix that still fits [limit] lines with
-  /// "... Show more" after it (found by bisection on the character count),
-  /// the control tappable through a 48 dp target laid over it. At one-line
-  /// heights the target reaches a few dp below the second line, so the block
-  /// is that much taller (the target must be inside its parent to be hit).
-  Widget _inline(
-    BuildContext context,
+  /// Measures the longest prefix of [children] that fits in [limit] lines with
+  /// "... Show more" after it, using the already-laid-out [overflowPainter]'s
+  /// line metrics and [TextPainter.getPositionForOffset] to narrow the search
+  /// range to a handful of characters.
+  ({int cutCount, double totalHeight, Rect target}) _measureInline(
+    TextPainter overflowPainter,
     double maxWidth,
     int limit,
     List<InlineSpan> children,
+    TextStyle base,
     TextStyle tappableStyle,
+    TextScaler scaler,
+    TextDirection direction,
   ) {
-    final base = DefaultTextStyle.of(context).style.merge(widget.style);
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
     final more = TextSpan(
       text: 'Show more',
       style: tappableStyle,
-      // The 48 dp overlay below takes the tap and is the screen-reader
-      // button; the span itself stays out of the semantics tree.
       semanticsLabel: '',
     );
     TextSpan build(int count) => TextSpan(
@@ -399,6 +434,42 @@ class _PostRichTextState extends State<PostRichText> {
     }
     var lo = 0;
     var hi = total;
+    final metrics = overflowPainter.computeLineMetrics();
+    if (metrics.length >= limit) {
+      final lastLine = metrics[limit - 1];
+      final y = lastLine.baseline;
+      final endX = direction == TextDirection.rtl ? 0.0 : maxWidth;
+      final endOffset = overflowPainter
+          .getPositionForOffset(Offset(endX, y))
+          .offset
+          .clamp(0, total);
+      // The cutoff cannot exceed the end of the last allowed line (+1 for
+      // trailing whitespace that `_take` trims).
+      hi = math.min(total, endOffset + 1);
+      final suffixPainter = paint(
+        TextSpan(
+          style: base,
+          children: [const TextSpan(text: '\u2026 '), more],
+        ),
+      );
+      final suffixWidth = suffixPainter.width;
+      suffixPainter.dispose();
+      final estX = direction == TextDirection.rtl
+          ? math.min(maxWidth, suffixWidth)
+          : math.max(0.0, maxWidth - suffixWidth);
+      final est = overflowPainter
+          .getPositionForOffset(Offset(estX, y))
+          .offset
+          .clamp(0, hi);
+      final estPainter = paint(build(est));
+      final estFits = estPainter.computeLineMetrics().length <= limit;
+      estPainter.dispose();
+      if (estFits) {
+        lo = est;
+      } else {
+        hi = math.max(0, est - 1);
+      }
+    }
     while (lo < hi) {
       final mid = (lo + hi + 1) ~/ 2;
       final p = paint(build(mid));
@@ -438,8 +509,35 @@ class _PostRichTextState extends State<PostRichText> {
       target = Rect.fromLTWH(left, top, width, height);
       extra = math.max(0.0, target.bottom - size.height);
     }
+    return (cutCount: lo, totalHeight: size.height + extra, target: target);
+  }
+
+  /// Renders the clamped inline "... Show more" text using the memoized cutoff
+  /// and tap target rect.
+  Widget _buildInline(
+    List<InlineSpan> children,
+    TextStyle base,
+    TextStyle tappableStyle,
+    int cutCount,
+    double totalHeight,
+    Rect target,
+  ) {
+    final cut = TextSpan(
+      style: base,
+      children: [
+        ..._take(children, cutCount),
+        const TextSpan(text: '\u2026 '),
+        TextSpan(
+          text: 'Show more',
+          style: tappableStyle,
+          // The 48 dp overlay below takes the tap and is the screen-reader
+          // button; the span itself stays out of the semantics tree.
+          semanticsLabel: '',
+        ),
+      ],
+    );
     return SizedBox(
-      height: size.height + extra,
+      height: totalHeight,
       child: Stack(
         children: [
           Positioned(top: 0, left: 0, right: 0, child: Text.rich(cut)),
@@ -462,4 +560,54 @@ class _PostRichTextState extends State<PostRichText> {
       ),
     );
   }
+}
+
+class _RichTextLayoutKey {
+  const _RichTextLayoutKey({
+    required this.maxWidth,
+    required this.limit,
+    required this.scaler,
+    required this.style,
+    required this.direction,
+    required this.spans,
+    required this.inlineShowMore,
+    required this.highlight,
+    required this.tappableStyle,
+  });
+
+  final double maxWidth;
+  final int limit;
+  final TextScaler scaler;
+  final TextStyle style;
+  final TextDirection direction;
+  final List<PostSpan> spans;
+  final bool inlineShowMore;
+  final ({Pattern pattern, Color fill, Color ink})? highlight;
+  final TextStyle tappableStyle;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _RichTextLayoutKey &&
+      maxWidth == other.maxWidth &&
+      limit == other.limit &&
+      scaler == other.scaler &&
+      style == other.style &&
+      direction == other.direction &&
+      identical(spans, other.spans) &&
+      inlineShowMore == other.inlineShowMore &&
+      highlight == other.highlight &&
+      tappableStyle == other.tappableStyle;
+
+  @override
+  int get hashCode => Object.hash(
+    maxWidth,
+    limit,
+    scaler,
+    style,
+    direction,
+    identityHashCode(spans),
+    inlineShowMore,
+    highlight,
+    tappableStyle,
+  );
 }

@@ -1011,7 +1011,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
       reportsEnabled: reportsEnabled,
     );
     // Absent today (nothing provides it): the thread is then today's.
-    final statusCubit = context.watch<EncryptionStatusCubit?>();
+    final statusCubit = context.read<EncryptionStatusCubit?>();
     return MessagingAccessBuilder(
       builder: (context, access) => EncryptionAccessBuilder(
         builder: (context, encryption) => _scaffold(
@@ -1112,6 +1112,19 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
                   ),
                   Expanded(
                     child: BlocBuilder<ThreadCubit, ThreadState>(
+                      buildWhen: (a, b) =>
+                          a.status != b.status ||
+                          !identical(a.messages, b.messages) ||
+                          !identical(a.entries, b.entries) ||
+                          a.conversation != b.conversation ||
+                          a.encrypted != b.encrypted ||
+                          a.hasMore != b.hasMore ||
+                          a.loadingMore != b.loadingMore ||
+                          a.encryptedHasMore != b.encryptedHasMore ||
+                          a.error != b.error ||
+                          a.security != b.security ||
+                          a.peerBlocked != b.peerBlocked ||
+                          a.cannotMessage != b.cannotMessage,
                       builder: (context, state) => _content(
                         cubit,
                         state,

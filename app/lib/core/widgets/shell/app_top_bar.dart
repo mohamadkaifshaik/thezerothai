@@ -723,16 +723,12 @@ class _BarRow extends StatelessWidget {
       children: [..._spaced(actions), endGap],
     );
     if (centered) {
-      return Row(
-        children: [
-          Expanded(
-            child: Align(alignment: Alignment.centerLeft, child: leading),
-          ),
-          Expanded(flex: 2, child: Center(child: titleBlock())),
-          Expanded(
-            child: Align(alignment: Alignment.centerRight, child: trailing),
-          ),
-        ],
+      return NavigationToolbar(
+        leading: leading,
+        middle: titleBlock(),
+        trailing: trailing,
+        centerMiddle: true,
+        middleSpacing: AppSpacing.xs,
       );
     }
     return Row(

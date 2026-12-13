@@ -311,25 +311,4 @@ void main() {
       });
     });
   }
-
-  test('Jakarta Sans is bundled and measures differently from Inter', () {
-    double width(String family) {
-      final p = TextPainter(
-        text: TextSpan(
-          text: 'Hamburgefonstiv',
-          style: TextStyle(
-            fontFamily: family,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    expect(width('PlusJakartaSans'), isNot(width('Inter')));
-  });
 }

@@ -51,7 +51,6 @@ void main() {
     if (!_enabled) return;
     for (final (family, file) in [
       ('Inter', 'Inter'),
-      ('PlusJakartaSans', 'PlusJakartaSans'),
     ]) {
       await (FontLoader(
         family,

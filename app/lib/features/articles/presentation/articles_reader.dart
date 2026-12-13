@@ -208,15 +208,26 @@ extension _ArticlesReader on _ArticlesScreenState {
     final image = ExcludeSemantics(
       child: url.isEmpty
           ? fallback
-          : CachedNetworkImage(
-              key: const ValueKey('article-reader-cover'),
-              imageUrl: url,
-              cacheKey: stableMediaCacheKey(url),
-              imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-              fit: BoxFit.cover,
-              placeholder: (_, _) =>
-                  const ColoredBox(color: AppArticleReader.ink),
-              errorWidget: (_, _, _) => fallback,
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final px = constraints.maxWidth.isFinite &&
+                        constraints.maxWidth > 0
+                    ? (constraints.maxWidth *
+                              MediaQuery.devicePixelRatioOf(context))
+                          .round()
+                    : null;
+                return CachedNetworkImage(
+                  key: const ValueKey('article-reader-cover'),
+                  imageUrl: url,
+                  cacheKey: stableMediaCacheKey(url),
+                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                  memCacheWidth: px != null && px > 0 ? px : null,
+                  fit: BoxFit.cover,
+                  placeholder: (_, _) =>
+                      const ColoredBox(color: AppArticleReader.ink),
+                  errorWidget: (_, _, _) => fallback,
+                );
+              },
             ),
     );
     if (!wide) {

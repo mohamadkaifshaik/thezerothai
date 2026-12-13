@@ -18,17 +18,22 @@ extension _ArticlesLayout on _ArticlesScreenState {
       );
     }
     final theme = Theme.of(context);
-    final words = '$_words words';
     final muted = theme.textTheme.labelMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    if (phone) return Text(words, style: muted, maxLines: 1);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Article'),
-        Text('Draft · $words', style: muted),
-      ],
+    return ValueListenableBuilder<int>(
+      valueListenable: _words,
+      builder: (context, count, _) {
+        final words = '$count words';
+        if (phone) return Text(words, style: muted, maxLines: 1);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Article'),
+            Text('Draft · $words', style: muted),
+          ],
+        );
+      },
     );
   }
 

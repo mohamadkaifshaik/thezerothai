@@ -1229,6 +1229,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _userSummaries.close();
     _suggestions.close();
     _trends?.close();
+    unawaited(_rankings?.close());
     _plans?.dispose();
     _happening?.dispose();
     widget.messagingRepository.gate.removeListener(_onMessagingAccess);
