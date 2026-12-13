@@ -131,3 +131,49 @@ resource "google_storage_bucket_iam_member" "runtime_exports_admin" {
   role   = "roles/storage.objectAdmin"
   member = "serviceAccount:${var.runtime_service_account_email}"
 }
+
+// Encrypted chat images (messaging phase 3.7). Private, never public: the app encrypts each image with its own
+// AES-256-GCM key before upload, so this bucket only ever holds ciphertext, and the key travels inside the MLS
+// message. Clients PUT and GET through short-lived V4 signed URLs that the API issues to chat members only
+// (backend/internal/messaging/chat_media.go). Objects are deleted 30 days after upload (KK decision 2026-12-13);
+// soft delete is off so a deleted image is gone, not recoverable for 7 more days. Same US region for the free tier.
+resource "google_storage_bucket" "chat_media" {
+  project                     = var.project_id
+  name                        = "${var.project_id}-chat-media" # must equal config.go's default CHAT_MEDIA_BUCKET
+  location                    = var.region
+  storage_class               = "STANDARD"
+  uniform_bucket_level_access = true
+  force_destroy               = false
+
+  public_access_prevention = "enforced"
+
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+
+  lifecycle_rule {
+    condition {
+      age = 30 # days; equals messaging.ChatMediaRetention, which the API reports to the client as delete_after
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  # Same exact header list as the upload bucket (objstore_cors_test.go checks both): the browser sends these on the
+  # signed PUT. GET serves the ciphertext download.
+  cors {
+    origin          = var.cors_origins
+    method          = ["PUT", "GET", "HEAD", "OPTIONS"]
+    response_header = ["Content-Type", "Content-MD5", "x-goog-content-length-range", "x-goog-if-generation-match"]
+    max_age_seconds = 3600
+  }
+
+  labels = var.labels
+}
+
+resource "google_storage_bucket_iam_member" "runtime_chat_media_admin" {
+  bucket = google_storage_bucket.chat_media.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${var.runtime_service_account_email}"
+}

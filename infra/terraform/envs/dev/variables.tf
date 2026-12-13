@@ -1081,6 +1081,34 @@ variable "feature_groups_percent" {
   }
 }
 
+variable "feature_chat_media" {
+  description = "FEATURE_CHAT_MEDIA rollout mode for encrypted chat images (CreateChatMediaUpload / GetChatMediaDownload; checked after messaging): off | allowlist | percent | on. Default off. Needs the chat-media bucket (modules/media-buckets) applied first. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_chat_media)
+    error_message = "feature_chat_media must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_chat_media_allowlist" {
+  description = "FEATURE_CHAT_MEDIA_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_chat_media_percent" {
+  description = "FEATURE_CHAT_MEDIA_PERCENT: 0-100, only meaningful when feature_chat_media = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_chat_media_percent >= 0 && var.feature_chat_media_percent <= 100 && floor(var.feature_chat_media_percent) == var.feature_chat_media_percent
+    error_message = "feature_chat_media_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_rankings" {
   description = "FEATURE_RANKINGS rollout mode for Regional Influencer Rankings (RankingService): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6."
   type        = string

@@ -672,10 +672,15 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 
 	// Messaging (messaging_wiring.go): the service, its routes and the realtime hub; the suggestion sources and the key
 	// directory are late-bound below, once beacons, communities and keys exist.
+	// Encrypted chat images: the chat-media bucket (lazy client, signing only; FEATURE_CHAT_MEDIA gates the RPCs).
+	chatMediaStore, err := objstore.New(cfg.ChatMediaBucket)
+	if err != nil {
+		return nil, nil, fmt.Errorf("chat media store: %w", err)
+	}
 	msgWiring, err := registerMessaging(routes, cfg, log, messagingDeps{
 		messagingRepo: messagingRepo, graphSvc: graphSvc, graphRepo: graphRepo, identitySvc: identitySvc, identityRepo: identityRepo,
 		identityCache: identityCache, sharedCaps: sharedCaps, notifSlot: notifSlot, postsSvc: postsSvc, engagementMod: engagementMod,
-		lateMessages: lateMessages, floors: floors, featureFlags: featureFlags,
+		lateMessages: lateMessages, floors: floors, featureFlags: featureFlags, chatMedia: chatMediaStore,
 	})
 	if err != nil {
 		return nil, nil, err

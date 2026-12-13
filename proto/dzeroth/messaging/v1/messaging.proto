@@ -814,6 +814,25 @@ service MessagingService {
   // only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
   // limit: "messages_mutation_daily".
   rpc UpdateGroupSettings(UpdateGroupSettingsRequest) returns (UpdateGroupSettingsResponse);
+
+  // ---- Encrypted chat images (FEATURE_CHAT_MEDIA, wire name "chat_media"; checked after messaging) ----
+  // The app encrypts an image on the device (AES-256-GCM under a fresh key that travels inside the MLS message,
+  // MessageContent.media); the server only stores the ciphertext and never sees the key. Objects live in the private
+  // chat-media bucket and are deleted 30 days after upload (bucket lifecycle), whatever the message's own timer.
+  // Exactly one of conversation_id (an end-to-end encrypted conversation the caller is in) and group_id (an encrypted
+  // group the caller is a member of) names the chat: NOT_FOUND otherwise, FAILED_PRECONDITION for a chat that is not
+  // encrypted.
+
+  // A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+  // base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
+  // size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
+  // idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
+  rpc CreateChatMediaUpload(CreateChatMediaUploadRequest) returns (CreateChatMediaUploadResponse);
+  // A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
+  // Rate limit: the messaging read bucket.
+  rpc GetChatMediaDownload(GetChatMediaDownloadRequest) returns (GetChatMediaDownloadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -1669,6 +1688,34 @@ message UpdateGroupSettingsRequest {
 
 message UpdateGroupSettingsResponse {
   Group group = 1;
+}
+
+message CreateChatMediaUploadRequest {
+  string idempotency_key = 1;
+  string conversation_id = 2;
+  string group_id = 3;
+  int64 size_bytes = 4;
+  string content_md5 = 5;
+}
+
+message CreateChatMediaUploadResponse {
+  // Opaque; goes into MessageContent.media.object_id.
+  string object_id = 1;
+  string upload_url = 2;
+  // The exact headers the PUT must carry.
+  map<string, string> upload_headers = 3;
+  // When the object is deleted (upload time + 30 days, at the latest a day after: bucket lifecycle).
+  google.protobuf.Timestamp delete_after = 4;
+}
+
+message GetChatMediaDownloadRequest {
+  string conversation_id = 1;
+  string group_id = 2;
+  string object_id = 3;
+}
+
+message GetChatMediaDownloadResponse {
+  string url = 1;
 }
 
 message AddGroupMembersRequest {

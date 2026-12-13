@@ -13,3 +13,7 @@ output "media_bucket_public_url" {
 output "exports_bucket_name" {
   value = google_storage_bucket.exports.name
 }
+
+output "chat_media_bucket_name" {
+  value = google_storage_bucket.chat_media.name
+}

@@ -395,6 +395,13 @@ type Config struct {
 	// FeatureGroups is the flag (wire name `groups`) gating plaintext group chats (the MessagingService group RPCs), checked
 	// after FEATURE_MESSAGING. FEATURE_GROUPS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureGroups flags.Spec
+	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
+	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
+	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
+	FeatureChatMedia flags.Spec
+	// ChatMediaBucket is CHAT_MEDIA_BUCKET: the private bucket of encrypted chat images (30-day lifecycle). Default
+	// `<project>-chat-media`, the name Terraform gives it.
+	ChatMediaBucket string
 	// FeatureFullStory is the flag (wire name `full_story`) gating Full Story: the StoryService RPCs, Post.story on every
 	// post producer, the create-time scam-link check and Explore's misleading filter. FEATURE_FULL_STORY[_ALLOWLIST|_PERCENT],
 	// default off in every environment; globally off is the kill switch (no pill, no link check).
@@ -1436,6 +1443,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1616,6 +1627,8 @@ func Load() (Config, error) {
 		FeatureTrendingPosts:         featureTrendingPosts,
 		FeatureExploreFeed:           featureExploreFeed,
 		FeatureGroups:                featureGroups,
+		FeatureChatMedia:             featureChatMedia,
+		ChatMediaBucket:              getenv("CHAT_MEDIA_BUCKET", projectID+"-chat-media"),
 		FeatureFullStory:             featureFullStory,
 		FeaturePublicIDs:             featurePublicIDs,
 		FeaturePolls:                 featurePolls,

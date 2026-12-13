@@ -6590,6 +6590,374 @@ class UpdateGroupSettingsResponse extends $pb.GeneratedMessage {
   Group ensureGroup() => $_ensure(0);
 }
 
+class CreateChatMediaUploadRequest extends $pb.GeneratedMessage {
+  factory CreateChatMediaUploadRequest({
+    $core.String? idempotencyKey,
+    $core.String? conversationId,
+    $core.String? groupId,
+    $fixnum.Int64? sizeBytes,
+    $core.String? contentMd5,
+  }) {
+    final result = CreateChatMediaUploadRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (conversationId != null) result.conversationId = conversationId;
+    if (groupId != null) result.groupId = groupId;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (contentMd5 != null) result.contentMd5 = contentMd5;
+    return result;
+  }
+
+  CreateChatMediaUploadRequest._();
+
+  factory CreateChatMediaUploadRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateChatMediaUploadRequest()..mergeFromBuffer(data, registry);
+  factory CreateChatMediaUploadRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateChatMediaUploadRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateChatMediaUploadRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CreateChatMediaUploadRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'conversationId')
+    ..aOS(3, _omitFieldNames ? '' : 'groupId')
+    ..aInt64(4, _omitFieldNames ? '' : 'sizeBytes')
+    ..aOS(5, _omitFieldNames ? '' : 'contentMd5')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateChatMediaUploadRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateChatMediaUploadRequest copyWith(
+          void Function(CreateChatMediaUploadRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CreateChatMediaUploadRequest))
+          as CreateChatMediaUploadRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateChatMediaUploadRequest() / CreateChatMediaUploadRequest.new instead')
+  static CreateChatMediaUploadRequest create() =>
+      CreateChatMediaUploadRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CreateChatMediaUploadRequest._();
+  @$core.override
+  CreateChatMediaUploadRequest createEmptyInstance() =>
+      CreateChatMediaUploadRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CreateChatMediaUploadRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateChatMediaUploadRequest>(
+          CreateChatMediaUploadRequest.$_createMessage);
+  static CreateChatMediaUploadRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get conversationId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set conversationId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConversationId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConversationId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get groupId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set groupId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasGroupId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearGroupId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get sizeBytes => $_getI64(3);
+  @$pb.TagNumber(4)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSizeBytes() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSizeBytes() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get contentMd5 => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set contentMd5($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasContentMd5() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearContentMd5() => $_clearField(5);
+}
+
+class CreateChatMediaUploadResponse extends $pb.GeneratedMessage {
+  factory CreateChatMediaUploadResponse({
+    $core.String? objectId,
+    $core.String? uploadUrl,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? uploadHeaders,
+    $1.Timestamp? deleteAfter,
+  }) {
+    final result = CreateChatMediaUploadResponse._();
+    if (objectId != null) result.objectId = objectId;
+    if (uploadUrl != null) result.uploadUrl = uploadUrl;
+    if (uploadHeaders != null) result.uploadHeaders.addEntries(uploadHeaders);
+    if (deleteAfter != null) result.deleteAfter = deleteAfter;
+    return result;
+  }
+
+  CreateChatMediaUploadResponse._();
+
+  factory CreateChatMediaUploadResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateChatMediaUploadResponse()..mergeFromBuffer(data, registry);
+  factory CreateChatMediaUploadResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CreateChatMediaUploadResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CreateChatMediaUploadResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: CreateChatMediaUploadResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'objectId')
+    ..aOS(2, _omitFieldNames ? '' : 'uploadUrl')
+    ..m<$core.String, $core.String>(3, _omitFieldNames ? '' : 'uploadHeaders',
+        entryClassName: 'CreateChatMediaUploadResponse.UploadHeadersEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('dzeroth.messaging.v1'))
+    ..aOM<$1.Timestamp>(4, _omitFieldNames ? '' : 'deleteAfter',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateChatMediaUploadResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CreateChatMediaUploadResponse copyWith(
+          void Function(CreateChatMediaUploadResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as CreateChatMediaUploadResponse))
+          as CreateChatMediaUploadResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CreateChatMediaUploadResponse() / CreateChatMediaUploadResponse.new instead')
+  static CreateChatMediaUploadResponse create() =>
+      CreateChatMediaUploadResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CreateChatMediaUploadResponse._();
+  @$core.override
+  CreateChatMediaUploadResponse createEmptyInstance() =>
+      CreateChatMediaUploadResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CreateChatMediaUploadResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CreateChatMediaUploadResponse>(
+          CreateChatMediaUploadResponse.$_createMessage);
+  static CreateChatMediaUploadResponse? _defaultInstance;
+
+  /// Opaque; goes into MessageContent.media.object_id.
+  @$pb.TagNumber(1)
+  $core.String get objectId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set objectId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasObjectId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearObjectId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get uploadUrl => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set uploadUrl($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUploadUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUploadUrl() => $_clearField(2);
+
+  /// The exact headers the PUT must carry.
+  @$pb.TagNumber(3)
+  $pb.PbMap<$core.String, $core.String> get uploadHeaders => $_getMap(2);
+
+  /// When the object is deleted (upload time + 30 days, at the latest a day after: bucket lifecycle).
+  @$pb.TagNumber(4)
+  $1.Timestamp get deleteAfter => $_getN(3);
+  @$pb.TagNumber(4)
+  set deleteAfter($1.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDeleteAfter() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDeleteAfter() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $1.Timestamp ensureDeleteAfter() => $_ensure(3);
+}
+
+class GetChatMediaDownloadRequest extends $pb.GeneratedMessage {
+  factory GetChatMediaDownloadRequest({
+    $core.String? conversationId,
+    $core.String? groupId,
+    $core.String? objectId,
+  }) {
+    final result = GetChatMediaDownloadRequest._();
+    if (conversationId != null) result.conversationId = conversationId;
+    if (groupId != null) result.groupId = groupId;
+    if (objectId != null) result.objectId = objectId;
+    return result;
+  }
+
+  GetChatMediaDownloadRequest._();
+
+  factory GetChatMediaDownloadRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetChatMediaDownloadRequest()..mergeFromBuffer(data, registry);
+  factory GetChatMediaDownloadRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetChatMediaDownloadRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetChatMediaDownloadRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GetChatMediaDownloadRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'conversationId')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..aOS(3, _omitFieldNames ? '' : 'objectId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetChatMediaDownloadRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetChatMediaDownloadRequest copyWith(
+          void Function(GetChatMediaDownloadRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetChatMediaDownloadRequest))
+          as GetChatMediaDownloadRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetChatMediaDownloadRequest() / GetChatMediaDownloadRequest.new instead')
+  static GetChatMediaDownloadRequest create() =>
+      GetChatMediaDownloadRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetChatMediaDownloadRequest._();
+  @$core.override
+  GetChatMediaDownloadRequest createEmptyInstance() =>
+      GetChatMediaDownloadRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetChatMediaDownloadRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetChatMediaDownloadRequest>(
+          GetChatMediaDownloadRequest.$_createMessage);
+  static GetChatMediaDownloadRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get conversationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set conversationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConversationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConversationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get objectId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set objectId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasObjectId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearObjectId() => $_clearField(3);
+}
+
+class GetChatMediaDownloadResponse extends $pb.GeneratedMessage {
+  factory GetChatMediaDownloadResponse({
+    $core.String? url,
+  }) {
+    final result = GetChatMediaDownloadResponse._();
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  GetChatMediaDownloadResponse._();
+
+  factory GetChatMediaDownloadResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetChatMediaDownloadResponse()..mergeFromBuffer(data, registry);
+  factory GetChatMediaDownloadResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetChatMediaDownloadResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetChatMediaDownloadResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: GetChatMediaDownloadResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetChatMediaDownloadResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetChatMediaDownloadResponse copyWith(
+          void Function(GetChatMediaDownloadResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetChatMediaDownloadResponse))
+          as GetChatMediaDownloadResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetChatMediaDownloadResponse() / GetChatMediaDownloadResponse.new instead')
+  static GetChatMediaDownloadResponse create() =>
+      GetChatMediaDownloadResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetChatMediaDownloadResponse._();
+  @$core.override
+  GetChatMediaDownloadResponse createEmptyInstance() =>
+      GetChatMediaDownloadResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetChatMediaDownloadResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetChatMediaDownloadResponse>(
+          GetChatMediaDownloadResponse.$_createMessage);
+  static GetChatMediaDownloadResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get url => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set url($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUrl() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUrl() => $_clearField(1);
+}
+
 class AddGroupMembersRequest extends $pb.GeneratedMessage {
   factory AddGroupMembersRequest({
     $core.String? idempotencyKey,
@@ -9569,6 +9937,22 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, UpdateGroupSettingsRequest request) =>
       _client.invoke<UpdateGroupSettingsResponse>(ctx, 'MessagingService',
           'UpdateGroupSettings', request, UpdateGroupSettingsResponse());
+
+  /// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+  /// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
+  /// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
+  /// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
+  $async.Future<CreateChatMediaUploadResponse> createChatMediaUpload(
+          $pb.ClientContext? ctx, CreateChatMediaUploadRequest request) =>
+      _client.invoke<CreateChatMediaUploadResponse>(ctx, 'MessagingService',
+          'CreateChatMediaUpload', request, CreateChatMediaUploadResponse());
+
+  /// A V4 signed GET URL (15 minutes) for an object of the named chat (an object id of another chat is NOT_FOUND).
+  /// Rate limit: the messaging read bucket.
+  $async.Future<GetChatMediaDownloadResponse> getChatMediaDownload(
+          $pb.ClientContext? ctx, GetChatMediaDownloadRequest request) =>
+      _client.invoke<GetChatMediaDownloadResponse>(ctx, 'MessagingService',
+          'GetChatMediaDownload', request, GetChatMediaDownloadResponse());
 }
 
 const $core.bool _omitFieldNames =
