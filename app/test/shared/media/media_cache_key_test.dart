@@ -25,13 +25,21 @@ void main() {
       );
     });
 
+    test('keys only the extensions the server publishes (M-18)', () {
+      const base =
+          'https://storage.googleapis.com/test-media/m/1234567890123456789';
+      for (final ext in ['jpg', 'webp', 'gif', 'mp4']) {
+        expect(stableMediaCacheKey('$base.$ext?sig=1'), '$base.$ext');
+      }
+      for (final ext in ['png', 'jpeg']) {
+        expect(stableMediaCacheKey('$base.$ext?sig=1'), isNull);
+      }
+    });
+
     test('returns null for non-serving or invalid URLs', () {
       expect(stableMediaCacheKey(''), isNull);
       expect(stableMediaCacheKey('not-a-url'), isNull);
-      expect(
-        stableMediaCacheKey('https://example.com/avatar.jpg?v=2'),
-        isNull,
-      );
+      expect(stableMediaCacheKey('https://example.com/avatar.jpg?v=2'), isNull);
       expect(
         stableMediaCacheKey(
           'https://storage.googleapis.com/test-media/u/uid/1234567890123456789.jpg?sig=1',
