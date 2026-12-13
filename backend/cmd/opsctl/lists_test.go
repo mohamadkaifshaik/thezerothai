@@ -97,7 +97,7 @@ func TestLists_HideRestoreAndOutput(t *testing.T) {
 		want []string
 		not  []string
 	}{
-		{"hide", []string{"lists", "hide", testListID}, []string{"hidden: list_hash=" + hash, "within 60 s", "wrote=true"}, nil},
+		{"hide", []string{"lists", "hide", testListID}, []string{"hidden: list_hash=" + hash, "within 15 s", "wrote=true"}, nil},
 		{"hide again", []string{"lists", "hide", testListID}, []string{"already hidden", "wrote=false"}, nil},
 		{"dry-run restore writes nothing", []string{"lists", "restore", testListID, "--dry-run"}, []string{"currently hidden=true", "would write"}, []string{"audit:"}},
 		{"restore", []string{"lists", "restore", testListID}, []string{"restored: list_hash=" + hash, "wrote=true"}, nil},

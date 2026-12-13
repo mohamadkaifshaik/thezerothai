@@ -32,6 +32,9 @@ const (
 	outcomeNoop       = "noop"
 	outcomeNotFound   = "rejected:not_found"
 	outcomeContention = "contention"
+
+	// fieldRevokedFollows is the follow markers an UpdateList to private removed (a count).
+	fieldRevokedFollows = "revoked_follows"
 )
 
 // limitLists is the LIMIT_REACHED metadata["limit"] value of the per-owner cap (lists.proto).
@@ -265,7 +268,8 @@ func (s *service) CreateList(ctx context.Context, uid string, in CreateInput) (V
 	return View{Header: res.Header, Owner: prof}, nil
 }
 
-// UpdateList implements Service. A replay answers with the stored header and leaves the cache alone (the list may have
+// UpdateList implements Service. A request that sets is_private=true on a list that is private after the write (or the
+// replay) revokes its followers (Repo.RevokeFollowers) before answering. A replay answers with the stored header and leaves the cache alone (the list may have
 // changed since). A write that makes the list private evicts it; any other write refreshes the entry from the written data.
 // A rename of a pinned list refreshes the stored tab title through Pins, after the commit and best effort.
 func (s *service) UpdateList(ctx context.Context, uid string, in UpdateInput) (View, error) {
@@ -299,6 +303,20 @@ func (s *service) UpdateList(ctx context.Context, uid string, in UpdateInput) (V
 		return View{}, mapErr(ctx, "update", uid, in.ListID, err)
 	}
 	noteOutcome(ctx, res.Outcome)
+	if in.IsPrivate != nil && *in.IsPrivate && res.Header.IsPrivate {
+		// Going private revokes the followers for good (also on a replay: a retry after a failed sweep finishes it). The list
+		// is already private, so they lost access at the commit; this removes their markers and the count. A failure is
+		// returned, so the client's retry with the same key replays and sweeps again.
+		revoked, rerr := s.d.Repo.RevokeFollowers(ctx, in.ListID)
+		if rerr != nil {
+			return View{}, mapErr(ctx, "update", uid, in.ListID, rerr)
+		}
+		logger.SetRequestField(ctx, fieldRevokedFollows, revoked)
+		res.Header.FollowerCount = max(res.Header.FollowerCount-revoked, 0)
+		if res.List != nil {
+			res.List.FollowerCount = res.Header.FollowerCount
+		}
+	}
 	prof, err := s.profile(ctx, uid)
 	if err != nil {
 		return View{}, mapErr(ctx, "update", uid, in.ListID, err)

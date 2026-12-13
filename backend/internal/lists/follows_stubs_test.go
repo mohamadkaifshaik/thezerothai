@@ -21,6 +21,10 @@ func (followStubs) Unfollow(context.Context, UnfollowParams) (UnfollowResult, er
 	return UnfollowResult{}, errStubNotUsed
 }
 
+func (followStubs) RevokeFollowers(context.Context, string) (int, error) {
+	return 0, errStubNotUsed
+}
+
 func (followStubs) FollowedPage(context.Context, string, *FollowAnchor, int) ([]FollowRow, error) {
 	return nil, errStubNotUsed
 }
