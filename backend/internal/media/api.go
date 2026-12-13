@@ -74,6 +74,14 @@ const (
 	// MaxPixels bounds width x height of a verified image (FinalizeUpload reads the real size, B14). It is the square of
 	// MaxDimension, so it never refuses a size CreateUpload accepted; a tighter cap would have to be declared there too.
 	MaxPixels = MaxDimension * MaxDimension
+	// MaxPostImageEdge and MaxAvatarEdge are the longest side a still image (JPEG or WebP) may declare for its purpose:
+	// what the official client has always produced (posts 1,600 then 2,048 px, app image_processor.dart kPostFullEdge;
+	// avatars a 400 px square, kAvatarFullEdge). A larger declaration only comes from a modified client and would publish
+	// bytes every viewer downloads and decodes (a 4,096 px avatar shown in every list), so CreateUpload refuses it; verify
+	// then holds the real pixels to the declaration (geometryOK). Avatars must also be square. GIFs (GIF_MAX_EDGE) and
+	// videos (1,920) keep their own bounds. No aspect-ratio bound: the composer deliberately allows very thin photos.
+	MaxPostImageEdge = 2048
+	MaxAvatarEdge    = 400
 	// MaxBlurhashLen is the BlurHash length bound (common.MediaRef.blurhash <= 64 chars).
 	MaxBlurhashLen = 64
 	// UploadURLTTL is how long a signed PUT URL is valid.
