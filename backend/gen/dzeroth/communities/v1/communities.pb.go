@@ -145,7 +145,7 @@
 //   - "community_join_declined": a request declined less than 7 days ago; retry_after says when the caller may ask again.
 //   Nothing is written.
 // - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
-//   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
+//   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the mutations;
 //   - RATE_LIMIT_COMMUNITIES_READ_PER_MIN (30): GetCommunity, ListCommunities, ListMyCommunities,
 //     ListCommunityMembers, SearchCommunityMembers, ListModerationLog;
 //   - daily caps, in memory, metadata["limit"]: "community_mod_actions_daily" (COMMUNITY_MOD_ACTIONS_PER_DAY 200 per
@@ -651,6 +651,10 @@ const (
 	ModerationLogAction_MODERATION_LOG_ACTION_APPROVE_REQUEST ModerationLogAction = 13
 	// target's join request was declined.
 	ModerationLogAction_MODERATION_LOG_ACTION_DECLINE_REQUEST ModerationLogAction = 14
+	// A waiting post was approved (post_id set).
+	ModerationLogAction_MODERATION_LOG_ACTION_APPROVE_POST ModerationLogAction = 15
+	// A waiting post was declined (post_id set).
+	ModerationLogAction_MODERATION_LOG_ACTION_DECLINE_POST ModerationLogAction = 16
 )
 
 // Enum value maps for ModerationLogAction.
@@ -671,6 +675,8 @@ var (
 		12: "MODERATION_LOG_ACTION_UNPIN",
 		13: "MODERATION_LOG_ACTION_APPROVE_REQUEST",
 		14: "MODERATION_LOG_ACTION_DECLINE_REQUEST",
+		15: "MODERATION_LOG_ACTION_APPROVE_POST",
+		16: "MODERATION_LOG_ACTION_DECLINE_POST",
 	}
 	ModerationLogAction_value = map[string]int32{
 		"MODERATION_LOG_ACTION_UNSPECIFIED":      0,
@@ -688,6 +694,8 @@ var (
 		"MODERATION_LOG_ACTION_UNPIN":            12,
 		"MODERATION_LOG_ACTION_APPROVE_REQUEST":  13,
 		"MODERATION_LOG_ACTION_DECLINE_REQUEST":  14,
+		"MODERATION_LOG_ACTION_APPROVE_POST":     15,
+		"MODERATION_LOG_ACTION_DECLINE_POST":     16,
 	}
 )
 
@@ -716,6 +724,64 @@ func (x ModerationLogAction) Number() protoreflect.EnumNumber {
 // Deprecated: Use ModerationLogAction.Descriptor instead.
 func (ModerationLogAction) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{7}
+}
+
+// Which new root posts and quotes wait for a moderator before the community lists them (Post approval). Replies are
+// never held. The owner and moderators are never held.
+type CommunityPostApproval int32
+
+const (
+	// Unset: OFF on read; on UpdateCommunity, unchanged.
+	CommunityPostApproval_COMMUNITY_POST_APPROVAL_UNSPECIFIED CommunityPostApproval = 0
+	// Every member's post is listed at once (the default).
+	CommunityPostApproval_COMMUNITY_POST_APPROVAL_OFF CommunityPostApproval = 1
+	// Posts by members who joined less than 7 days ago wait for approval.
+	CommunityPostApproval_COMMUNITY_POST_APPROVAL_NEW_MEMBERS CommunityPostApproval = 2
+	// Every member's post waits for approval.
+	CommunityPostApproval_COMMUNITY_POST_APPROVAL_ALL CommunityPostApproval = 3
+)
+
+// Enum value maps for CommunityPostApproval.
+var (
+	CommunityPostApproval_name = map[int32]string{
+		0: "COMMUNITY_POST_APPROVAL_UNSPECIFIED",
+		1: "COMMUNITY_POST_APPROVAL_OFF",
+		2: "COMMUNITY_POST_APPROVAL_NEW_MEMBERS",
+		3: "COMMUNITY_POST_APPROVAL_ALL",
+	}
+	CommunityPostApproval_value = map[string]int32{
+		"COMMUNITY_POST_APPROVAL_UNSPECIFIED": 0,
+		"COMMUNITY_POST_APPROVAL_OFF":         1,
+		"COMMUNITY_POST_APPROVAL_NEW_MEMBERS": 2,
+		"COMMUNITY_POST_APPROVAL_ALL":         3,
+	}
+)
+
+func (x CommunityPostApproval) Enum() *CommunityPostApproval {
+	p := new(CommunityPostApproval)
+	*p = x
+	return p
+}
+
+func (x CommunityPostApproval) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CommunityPostApproval) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_communities_v1_communities_proto_enumTypes[8].Descriptor()
+}
+
+func (CommunityPostApproval) Type() protoreflect.EnumType {
+	return &file_dzeroth_communities_v1_communities_proto_enumTypes[8]
+}
+
+func (x CommunityPostApproval) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CommunityPostApproval.Descriptor instead.
+func (CommunityPostApproval) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{8}
 }
 
 // One community rule, shown numbered in the community's About.
@@ -852,8 +918,10 @@ type Community struct {
 	// Pending join requests of a PRIVATE community, for its owner and moderators only (0 for everyone else and for a
 	// PUBLIC community). Up to 60 s stale.
 	PendingRequestCount int64 `protobuf:"varint,13,opt,name=pending_request_count,json=pendingRequestCount,proto3" json:"pending_request_count,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// The community's post approval setting (OFF when never set). Up to 60 s stale.
+	PostApproval  CommunityPostApproval `protobuf:"varint,14,opt,name=post_approval,json=postApproval,proto3,enum=dzeroth.communities.v1.CommunityPostApproval" json:"post_approval,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Community) Reset() {
@@ -975,6 +1043,13 @@ func (x *Community) GetPendingRequestCount() int64 {
 		return x.PendingRequestCount
 	}
 	return 0
+}
+
+func (x *Community) GetPostApproval() CommunityPostApproval {
+	if x != nil {
+		return x.PostApproval
+	}
+	return CommunityPostApproval_COMMUNITY_POST_APPROVAL_UNSPECIFIED
 }
 
 // One row of a community's member page.
@@ -1305,6 +1380,10 @@ type UpdateCommunityRequest struct {
 	// not attached to any community yet (anything else => FAILED_PRECONDITION + MEDIA_NOT_READY); "" removes it. The
 	// same id as the current avatar changes nothing. A replaced or removed avatar is retired and can never be set again.
 	AvatarMediaId *string `protobuf:"bytes,7,opt,name=avatar_media_id,json=avatarMediaId,proto3,oneof" json:"avatar_media_id,omitempty"`
+	// Set and not UNSPECIFIED => the post approval setting (owner only, like every field here). A value this server does
+	// not know => VALIDATION "post_approval". It applies to posts created from then on: posts already waiting stay in the
+	// queue when it is turned OFF.
+	PostApproval  CommunityPostApproval `protobuf:"varint,8,opt,name=post_approval,json=postApproval,proto3,enum=dzeroth.communities.v1.CommunityPostApproval" json:"post_approval,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1386,6 +1465,13 @@ func (x *UpdateCommunityRequest) GetAvatarMediaId() string {
 		return *x.AvatarMediaId
 	}
 	return ""
+}
+
+func (x *UpdateCommunityRequest) GetPostApproval() CommunityPostApproval {
+	if x != nil {
+		return x.PostApproval
+	}
+	return CommunityPostApproval_COMMUNITY_POST_APPROVAL_UNSPECIFIED
 }
 
 type UpdateCommunityResponse struct {
@@ -2839,6 +2925,316 @@ func (x *ListHiddenCommunityPostsResponse) GetNextPageToken() string {
 	return ""
 }
 
+type ListPendingCommunityPostsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CommunityId string                 `protobuf:"bytes,1,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
+	// 0 => 20; max 50 (clamped).
+	PageSize      int32  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPendingCommunityPostsRequest) Reset() {
+	*x = ListPendingCommunityPostsRequest{}
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPendingCommunityPostsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPendingCommunityPostsRequest) ProtoMessage() {}
+
+func (x *ListPendingCommunityPostsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPendingCommunityPostsRequest.ProtoReflect.Descriptor instead.
+func (*ListPendingCommunityPostsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ListPendingCommunityPostsRequest) GetCommunityId() string {
+	if x != nil {
+		return x.CommunityId
+	}
+	return ""
+}
+
+func (x *ListPendingCommunityPostsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListPendingCommunityPostsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+// One post waiting for approval.
+type PendingCommunityPost struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	PostId string                 `protobuf:"bytes,1,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	// The author's live snapshot (identity, up to 60 s stale); unset when the account is gone or not ACTIVE.
+	Author *v11.AuthorSnapshot `protobuf:"bytes,2,opt,name=author,proto3" json:"author,omitempty"`
+	// The post's text as written.
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// How many images or videos it carries (the queue does not show them).
+	MediaCount int32                  `protobuf:"varint,4,opt,name=media_count,json=mediaCount,proto3" json:"media_count,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// A quote (else a root post).
+	IsQuote       bool `protobuf:"varint,6,opt,name=is_quote,json=isQuote,proto3" json:"is_quote,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PendingCommunityPost) Reset() {
+	*x = PendingCommunityPost{}
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PendingCommunityPost) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PendingCommunityPost) ProtoMessage() {}
+
+func (x *PendingCommunityPost) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PendingCommunityPost.ProtoReflect.Descriptor instead.
+func (*PendingCommunityPost) Descriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *PendingCommunityPost) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+func (x *PendingCommunityPost) GetAuthor() *v11.AuthorSnapshot {
+	if x != nil {
+		return x.Author
+	}
+	return nil
+}
+
+func (x *PendingCommunityPost) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *PendingCommunityPost) GetMediaCount() int32 {
+	if x != nil {
+		return x.MediaCount
+	}
+	return 0
+}
+
+func (x *PendingCommunityPost) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *PendingCommunityPost) GetIsQuote() bool {
+	if x != nil {
+		return x.IsQuote
+	}
+	return false
+}
+
+type ListPendingCommunityPostsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Post id ascending (oldest first).
+	Posts []*PendingCommunityPost `protobuf:"bytes,1,rep,name=posts,proto3" json:"posts,omitempty"`
+	// "" => no more.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPendingCommunityPostsResponse) Reset() {
+	*x = ListPendingCommunityPostsResponse{}
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPendingCommunityPostsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPendingCommunityPostsResponse) ProtoMessage() {}
+
+func (x *ListPendingCommunityPostsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPendingCommunityPostsResponse.ProtoReflect.Descriptor instead.
+func (*ListPendingCommunityPostsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ListPendingCommunityPostsResponse) GetPosts() []*PendingCommunityPost {
+	if x != nil {
+		return x.Posts
+	}
+	return nil
+}
+
+func (x *ListPendingCommunityPostsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type DecideCommunityPostRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	CommunityId    string                 `protobuf:"bytes,2,opt,name=community_id,json=communityId,proto3" json:"community_id,omitempty"`
+	// 19-digit post id.
+	PostId string `protobuf:"bytes,3,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	// true approves, false declines.
+	Approve       bool `protobuf:"varint,4,opt,name=approve,proto3" json:"approve,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideCommunityPostRequest) Reset() {
+	*x = DecideCommunityPostRequest{}
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideCommunityPostRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideCommunityPostRequest) ProtoMessage() {}
+
+func (x *DecideCommunityPostRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideCommunityPostRequest.ProtoReflect.Descriptor instead.
+func (*DecideCommunityPostRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *DecideCommunityPostRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *DecideCommunityPostRequest) GetCommunityId() string {
+	if x != nil {
+		return x.CommunityId
+	}
+	return ""
+}
+
+func (x *DecideCommunityPostRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+func (x *DecideCommunityPostRequest) GetApprove() bool {
+	if x != nil {
+		return x.Approve
+	}
+	return false
+}
+
+type DecideCommunityPostResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideCommunityPostResponse) Reset() {
+	*x = DecideCommunityPostResponse{}
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideCommunityPostResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideCommunityPostResponse) ProtoMessage() {}
+
+func (x *DecideCommunityPostResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideCommunityPostResponse.ProtoReflect.Descriptor instead.
+func (*DecideCommunityPostResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{38}
+}
+
 type SetCommunityPinRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -2853,7 +3249,7 @@ type SetCommunityPinRequest struct {
 
 func (x *SetCommunityPinRequest) Reset() {
 	*x = SetCommunityPinRequest{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2865,7 +3261,7 @@ func (x *SetCommunityPinRequest) String() string {
 func (*SetCommunityPinRequest) ProtoMessage() {}
 
 func (x *SetCommunityPinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[34]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2878,7 +3274,7 @@ func (x *SetCommunityPinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCommunityPinRequest.ProtoReflect.Descriptor instead.
 func (*SetCommunityPinRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{34}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *SetCommunityPinRequest) GetIdempotencyKey() string {
@@ -2919,7 +3315,7 @@ type SetCommunityPinResponse struct {
 
 func (x *SetCommunityPinResponse) Reset() {
 	*x = SetCommunityPinResponse{}
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2931,7 +3327,7 @@ func (x *SetCommunityPinResponse) String() string {
 func (*SetCommunityPinResponse) ProtoMessage() {}
 
 func (x *SetCommunityPinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[35]
+	mi := &file_dzeroth_communities_v1_communities_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2944,7 +3340,7 @@ func (x *SetCommunityPinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCommunityPinResponse.ProtoReflect.Descriptor instead.
 func (*SetCommunityPinResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{35}
+	return file_dzeroth_communities_v1_communities_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SetCommunityPinResponse) GetCommunity() *Community {
@@ -2963,7 +3359,7 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"P\n" +
 	"\x11CommunityRuleList\x12;\n" +
-	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\x84\x05\n" +
+	"\x05rules\x18\x01 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xd8\x05\n" +
 	"\tCommunity\x12!\n" +
 	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -2983,7 +3379,8 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	" \x01(\tR\tavatarUrl\x12(\n" +
 	"\x10avatar_thumb_url\x18\v \x01(\tR\x0eavatarThumbUrl\x12&\n" +
 	"\x0fpinned_post_ids\x18\f \x03(\tR\rpinnedPostIds\x122\n" +
-	"\x15pending_request_count\x18\r \x01(\x03R\x13pendingRequestCount\"\x80\x01\n" +
+	"\x15pending_request_count\x18\r \x01(\x03R\x13pendingRequestCount\x12R\n" +
+	"\rpost_approval\x18\x0e \x01(\x0e2-.dzeroth.communities.v1.CommunityPostApprovalR\fpostApproval\"\x80\x01\n" +
 	"\x0fCommunityMember\x122\n" +
 	"\x04user\x18\x01 \x01(\v2\x1e.dzeroth.graph.v1.UserListItemR\x04user\x129\n" +
 	"\x04role\x18\x02 \x01(\x0e2%.dzeroth.communities.v1.CommunityRoleR\x04role\"\xf0\x02\n" +
@@ -3007,7 +3404,7 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"visibility\"\x97\x01\n" +
 	"\x17CreateCommunityResponse\x12?\n" +
 	"\tcommunity\x18\x01 \x01(\v2!.dzeroth.communities.v1.CommunityR\tcommunity\x12;\n" +
-	"\x05rules\x18\x02 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\x98\x03\n" +
+	"\x05rules\x18\x02 \x03(\v2%.dzeroth.communities.v1.CommunityRuleR\x05rules\"\xec\x03\n" +
 	"\x16UpdateCommunityRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12!\n" +
 	"\fcommunity_id\x18\x02 \x01(\tR\vcommunityId\x12\x17\n" +
@@ -3015,7 +3412,8 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\vdescription\x18\x04 \x01(\tH\x01R\vdescription\x88\x01\x01\x12?\n" +
 	"\x05rules\x18\x05 \x01(\v2).dzeroth.communities.v1.CommunityRuleListR\x05rules\x12J\n" +
 	"\bcategory\x18\x06 \x01(\x0e2).dzeroth.communities.v1.CommunityCategoryH\x02R\bcategory\x88\x01\x01\x12+\n" +
-	"\x0favatar_media_id\x18\a \x01(\tH\x03R\ravatarMediaId\x88\x01\x01B\a\n" +
+	"\x0favatar_media_id\x18\a \x01(\tH\x03R\ravatarMediaId\x88\x01\x01\x12R\n" +
+	"\rpost_approval\x18\b \x01(\x0e2-.dzeroth.communities.v1.CommunityPostApprovalR\fpostApprovalB\a\n" +
 	"\x05_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
 	"\t_categoryB\x12\n" +
@@ -3113,7 +3511,30 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\thidden_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bhiddenAt\"\x8d\x01\n" +
 	" ListHiddenCommunityPostsResponse\x12A\n" +
 	"\x05posts\x18\x01 \x03(\v2+.dzeroth.communities.v1.HiddenCommunityPostR\x05posts\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x95\x01\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x81\x01\n" +
+	" ListPendingCommunityPostsRequest\x12!\n" +
+	"\fcommunity_id\x18\x01 \x01(\tR\vcommunityId\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"\xf5\x01\n" +
+	"\x14PendingCommunityPost\x12\x17\n" +
+	"\apost_id\x18\x01 \x01(\tR\x06postId\x129\n" +
+	"\x06author\x18\x02 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x06author\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1f\n" +
+	"\vmedia_count\x18\x04 \x01(\x05R\n" +
+	"mediaCount\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x19\n" +
+	"\bis_quote\x18\x06 \x01(\bR\aisQuote\"\x8f\x01\n" +
+	"!ListPendingCommunityPostsResponse\x12B\n" +
+	"\x05posts\x18\x01 \x03(\v2,.dzeroth.communities.v1.PendingCommunityPostR\x05posts\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\x9b\x01\n" +
+	"\x1aDecideCommunityPostRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12!\n" +
+	"\fcommunity_id\x18\x02 \x01(\tR\vcommunityId\x12\x17\n" +
+	"\apost_id\x18\x03 \x01(\tR\x06postId\x12\x18\n" +
+	"\aapprove\x18\x04 \x01(\bR\aapprove\"\x1d\n" +
+	"\x1bDecideCommunityPostResponse\"\x95\x01\n" +
 	"\x16SetCommunityPinRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12!\n" +
 	"\fcommunity_id\x18\x02 \x01(\tR\vcommunityId\x12\x17\n" +
@@ -3167,7 +3588,7 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	" MEMBER_ROLE_ACTION_REMOVE_MEMBER\x10\x05\x12)\n" +
 	"%MEMBER_ROLE_ACTION_TRANSFER_OWNERSHIP\x10\x06\x12&\n" +
 	"\"MEMBER_ROLE_ACTION_APPROVE_REQUEST\x10\a\x12&\n" +
-	"\"MEMBER_ROLE_ACTION_DECLINE_REQUEST\x10\b*\xc8\x04\n" +
+	"\"MEMBER_ROLE_ACTION_DECLINE_REQUEST\x10\b*\x98\x05\n" +
 	"\x13ModerationLogAction\x12%\n" +
 	"!MODERATION_LOG_ACTION_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aMODERATION_LOG_ACTION_HIDE\x10\x01\x12!\n" +
@@ -3184,7 +3605,14 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\x19MODERATION_LOG_ACTION_PIN\x10\v\x12\x1f\n" +
 	"\x1bMODERATION_LOG_ACTION_UNPIN\x10\f\x12)\n" +
 	"%MODERATION_LOG_ACTION_APPROVE_REQUEST\x10\r\x12)\n" +
-	"%MODERATION_LOG_ACTION_DECLINE_REQUEST\x10\x0e2\xcd\x0e\n" +
+	"%MODERATION_LOG_ACTION_DECLINE_REQUEST\x10\x0e\x12&\n" +
+	"\"MODERATION_LOG_ACTION_APPROVE_POST\x10\x0f\x12&\n" +
+	"\"MODERATION_LOG_ACTION_DECLINE_POST\x10\x10*\xab\x01\n" +
+	"\x15CommunityPostApproval\x12'\n" +
+	"#COMMUNITY_POST_APPROVAL_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bCOMMUNITY_POST_APPROVAL_OFF\x10\x01\x12'\n" +
+	"#COMMUNITY_POST_APPROVAL_NEW_MEMBERS\x10\x02\x12\x1f\n" +
+	"\x1bCOMMUNITY_POST_APPROVAL_ALL\x10\x032\xe5\x10\n" +
 	"\x10CommunityService\x12r\n" +
 	"\x0fCreateCommunity\x12..dzeroth.communities.v1.CreateCommunityRequest\x1a/.dzeroth.communities.v1.CreateCommunityResponse\x12r\n" +
 	"\x0fUpdateCommunity\x12..dzeroth.communities.v1.UpdateCommunityRequest\x1a/.dzeroth.communities.v1.UpdateCommunityResponse\x12n\n" +
@@ -3200,7 +3628,9 @@ const file_dzeroth_communities_v1_communities_proto_rawDesc = "" +
 	"\rSetMemberRole\x12,.dzeroth.communities.v1.SetMemberRoleRequest\x1a-.dzeroth.communities.v1.SetMemberRoleResponse\x12}\n" +
 	"\x11ListModerationLog\x120.dzeroth.communities.v1.ListModerationLogRequest\x1a1.dzeroth.communities.v1.ListModerationLogResponse\"\x03\x90\x02\x01\x12\x92\x01\n" +
 	"\x18ListHiddenCommunityPosts\x127.dzeroth.communities.v1.ListHiddenCommunityPostsRequest\x1a8.dzeroth.communities.v1.ListHiddenCommunityPostsResponse\"\x03\x90\x02\x01\x12r\n" +
-	"\x0fSetCommunityPin\x12..dzeroth.communities.v1.SetCommunityPinRequest\x1a/.dzeroth.communities.v1.SetCommunityPinResponseBMZKgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1;communitiesv1b\x06proto3"
+	"\x0fSetCommunityPin\x12..dzeroth.communities.v1.SetCommunityPinRequest\x1a/.dzeroth.communities.v1.SetCommunityPinResponse\x12\x95\x01\n" +
+	"\x19ListPendingCommunityPosts\x128.dzeroth.communities.v1.ListPendingCommunityPostsRequest\x1a9.dzeroth.communities.v1.ListPendingCommunityPostsResponse\"\x03\x90\x02\x01\x12~\n" +
+	"\x13DecideCommunityPost\x122.dzeroth.communities.v1.DecideCommunityPostRequest\x1a3.dzeroth.communities.v1.DecideCommunityPostResponseBMZKgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1;communitiesv1b\x06proto3"
 
 var (
 	file_dzeroth_communities_v1_communities_proto_rawDescOnce sync.Once
@@ -3214,135 +3644,150 @@ func file_dzeroth_communities_v1_communities_proto_rawDescGZIP() []byte {
 	return file_dzeroth_communities_v1_communities_proto_rawDescData
 }
 
-var file_dzeroth_communities_v1_communities_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_dzeroth_communities_v1_communities_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_dzeroth_communities_v1_communities_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_dzeroth_communities_v1_communities_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_dzeroth_communities_v1_communities_proto_goTypes = []any{
-	(CommunityRole)(0),                       // 0: dzeroth.communities.v1.CommunityRole
-	(CommunityStatus)(0),                     // 1: dzeroth.communities.v1.CommunityStatus
-	(CommunityVisibility)(0),                 // 2: dzeroth.communities.v1.CommunityVisibility
-	(CommunityCategory)(0),                   // 3: dzeroth.communities.v1.CommunityCategory
-	(CommunityDirectorySort)(0),              // 4: dzeroth.communities.v1.CommunityDirectorySort
-	(CommunityMemberFilter)(0),               // 5: dzeroth.communities.v1.CommunityMemberFilter
-	(MemberRoleAction)(0),                    // 6: dzeroth.communities.v1.MemberRoleAction
-	(ModerationLogAction)(0),                 // 7: dzeroth.communities.v1.ModerationLogAction
-	(*CommunityRule)(nil),                    // 8: dzeroth.communities.v1.CommunityRule
-	(*CommunityRuleList)(nil),                // 9: dzeroth.communities.v1.CommunityRuleList
-	(*Community)(nil),                        // 10: dzeroth.communities.v1.Community
-	(*CommunityMember)(nil),                  // 11: dzeroth.communities.v1.CommunityMember
-	(*ModerationLogEntry)(nil),               // 12: dzeroth.communities.v1.ModerationLogEntry
-	(*CreateCommunityRequest)(nil),           // 13: dzeroth.communities.v1.CreateCommunityRequest
-	(*CreateCommunityResponse)(nil),          // 14: dzeroth.communities.v1.CreateCommunityResponse
-	(*UpdateCommunityRequest)(nil),           // 15: dzeroth.communities.v1.UpdateCommunityRequest
-	(*UpdateCommunityResponse)(nil),          // 16: dzeroth.communities.v1.UpdateCommunityResponse
-	(*GetCommunityRequest)(nil),              // 17: dzeroth.communities.v1.GetCommunityRequest
-	(*GetCommunityResponse)(nil),             // 18: dzeroth.communities.v1.GetCommunityResponse
-	(*ListCommunitiesRequest)(nil),           // 19: dzeroth.communities.v1.ListCommunitiesRequest
-	(*ListCommunitiesResponse)(nil),          // 20: dzeroth.communities.v1.ListCommunitiesResponse
-	(*ListMyCommunitiesRequest)(nil),         // 21: dzeroth.communities.v1.ListMyCommunitiesRequest
-	(*ListMyCommunitiesResponse)(nil),        // 22: dzeroth.communities.v1.ListMyCommunitiesResponse
-	(*JoinCommunityRequest)(nil),             // 23: dzeroth.communities.v1.JoinCommunityRequest
-	(*JoinCommunityResponse)(nil),            // 24: dzeroth.communities.v1.JoinCommunityResponse
-	(*LeaveCommunityRequest)(nil),            // 25: dzeroth.communities.v1.LeaveCommunityRequest
-	(*LeaveCommunityResponse)(nil),           // 26: dzeroth.communities.v1.LeaveCommunityResponse
-	(*ListCommunityMembersRequest)(nil),      // 27: dzeroth.communities.v1.ListCommunityMembersRequest
-	(*ListCommunityMembersResponse)(nil),     // 28: dzeroth.communities.v1.ListCommunityMembersResponse
-	(*SearchCommunityMembersRequest)(nil),    // 29: dzeroth.communities.v1.SearchCommunityMembersRequest
-	(*SearchCommunityMembersResponse)(nil),   // 30: dzeroth.communities.v1.SearchCommunityMembersResponse
-	(*HideCommunityPostRequest)(nil),         // 31: dzeroth.communities.v1.HideCommunityPostRequest
-	(*HideCommunityPostResponse)(nil),        // 32: dzeroth.communities.v1.HideCommunityPostResponse
-	(*RestoreCommunityPostRequest)(nil),      // 33: dzeroth.communities.v1.RestoreCommunityPostRequest
-	(*RestoreCommunityPostResponse)(nil),     // 34: dzeroth.communities.v1.RestoreCommunityPostResponse
-	(*SetMemberRoleRequest)(nil),             // 35: dzeroth.communities.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),            // 36: dzeroth.communities.v1.SetMemberRoleResponse
-	(*ListModerationLogRequest)(nil),         // 37: dzeroth.communities.v1.ListModerationLogRequest
-	(*ListModerationLogResponse)(nil),        // 38: dzeroth.communities.v1.ListModerationLogResponse
-	(*ListHiddenCommunityPostsRequest)(nil),  // 39: dzeroth.communities.v1.ListHiddenCommunityPostsRequest
-	(*HiddenCommunityPost)(nil),              // 40: dzeroth.communities.v1.HiddenCommunityPost
-	(*ListHiddenCommunityPostsResponse)(nil), // 41: dzeroth.communities.v1.ListHiddenCommunityPostsResponse
-	(*SetCommunityPinRequest)(nil),           // 42: dzeroth.communities.v1.SetCommunityPinRequest
-	(*SetCommunityPinResponse)(nil),          // 43: dzeroth.communities.v1.SetCommunityPinResponse
-	(*timestamppb.Timestamp)(nil),            // 44: google.protobuf.Timestamp
-	(*v1.UserListItem)(nil),                  // 45: dzeroth.graph.v1.UserListItem
-	(*v11.AuthorSnapshot)(nil),               // 46: dzeroth.common.v1.AuthorSnapshot
+	(CommunityRole)(0),                        // 0: dzeroth.communities.v1.CommunityRole
+	(CommunityStatus)(0),                      // 1: dzeroth.communities.v1.CommunityStatus
+	(CommunityVisibility)(0),                  // 2: dzeroth.communities.v1.CommunityVisibility
+	(CommunityCategory)(0),                    // 3: dzeroth.communities.v1.CommunityCategory
+	(CommunityDirectorySort)(0),               // 4: dzeroth.communities.v1.CommunityDirectorySort
+	(CommunityMemberFilter)(0),                // 5: dzeroth.communities.v1.CommunityMemberFilter
+	(MemberRoleAction)(0),                     // 6: dzeroth.communities.v1.MemberRoleAction
+	(ModerationLogAction)(0),                  // 7: dzeroth.communities.v1.ModerationLogAction
+	(CommunityPostApproval)(0),                // 8: dzeroth.communities.v1.CommunityPostApproval
+	(*CommunityRule)(nil),                     // 9: dzeroth.communities.v1.CommunityRule
+	(*CommunityRuleList)(nil),                 // 10: dzeroth.communities.v1.CommunityRuleList
+	(*Community)(nil),                         // 11: dzeroth.communities.v1.Community
+	(*CommunityMember)(nil),                   // 12: dzeroth.communities.v1.CommunityMember
+	(*ModerationLogEntry)(nil),                // 13: dzeroth.communities.v1.ModerationLogEntry
+	(*CreateCommunityRequest)(nil),            // 14: dzeroth.communities.v1.CreateCommunityRequest
+	(*CreateCommunityResponse)(nil),           // 15: dzeroth.communities.v1.CreateCommunityResponse
+	(*UpdateCommunityRequest)(nil),            // 16: dzeroth.communities.v1.UpdateCommunityRequest
+	(*UpdateCommunityResponse)(nil),           // 17: dzeroth.communities.v1.UpdateCommunityResponse
+	(*GetCommunityRequest)(nil),               // 18: dzeroth.communities.v1.GetCommunityRequest
+	(*GetCommunityResponse)(nil),              // 19: dzeroth.communities.v1.GetCommunityResponse
+	(*ListCommunitiesRequest)(nil),            // 20: dzeroth.communities.v1.ListCommunitiesRequest
+	(*ListCommunitiesResponse)(nil),           // 21: dzeroth.communities.v1.ListCommunitiesResponse
+	(*ListMyCommunitiesRequest)(nil),          // 22: dzeroth.communities.v1.ListMyCommunitiesRequest
+	(*ListMyCommunitiesResponse)(nil),         // 23: dzeroth.communities.v1.ListMyCommunitiesResponse
+	(*JoinCommunityRequest)(nil),              // 24: dzeroth.communities.v1.JoinCommunityRequest
+	(*JoinCommunityResponse)(nil),             // 25: dzeroth.communities.v1.JoinCommunityResponse
+	(*LeaveCommunityRequest)(nil),             // 26: dzeroth.communities.v1.LeaveCommunityRequest
+	(*LeaveCommunityResponse)(nil),            // 27: dzeroth.communities.v1.LeaveCommunityResponse
+	(*ListCommunityMembersRequest)(nil),       // 28: dzeroth.communities.v1.ListCommunityMembersRequest
+	(*ListCommunityMembersResponse)(nil),      // 29: dzeroth.communities.v1.ListCommunityMembersResponse
+	(*SearchCommunityMembersRequest)(nil),     // 30: dzeroth.communities.v1.SearchCommunityMembersRequest
+	(*SearchCommunityMembersResponse)(nil),    // 31: dzeroth.communities.v1.SearchCommunityMembersResponse
+	(*HideCommunityPostRequest)(nil),          // 32: dzeroth.communities.v1.HideCommunityPostRequest
+	(*HideCommunityPostResponse)(nil),         // 33: dzeroth.communities.v1.HideCommunityPostResponse
+	(*RestoreCommunityPostRequest)(nil),       // 34: dzeroth.communities.v1.RestoreCommunityPostRequest
+	(*RestoreCommunityPostResponse)(nil),      // 35: dzeroth.communities.v1.RestoreCommunityPostResponse
+	(*SetMemberRoleRequest)(nil),              // 36: dzeroth.communities.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),             // 37: dzeroth.communities.v1.SetMemberRoleResponse
+	(*ListModerationLogRequest)(nil),          // 38: dzeroth.communities.v1.ListModerationLogRequest
+	(*ListModerationLogResponse)(nil),         // 39: dzeroth.communities.v1.ListModerationLogResponse
+	(*ListHiddenCommunityPostsRequest)(nil),   // 40: dzeroth.communities.v1.ListHiddenCommunityPostsRequest
+	(*HiddenCommunityPost)(nil),               // 41: dzeroth.communities.v1.HiddenCommunityPost
+	(*ListHiddenCommunityPostsResponse)(nil),  // 42: dzeroth.communities.v1.ListHiddenCommunityPostsResponse
+	(*ListPendingCommunityPostsRequest)(nil),  // 43: dzeroth.communities.v1.ListPendingCommunityPostsRequest
+	(*PendingCommunityPost)(nil),              // 44: dzeroth.communities.v1.PendingCommunityPost
+	(*ListPendingCommunityPostsResponse)(nil), // 45: dzeroth.communities.v1.ListPendingCommunityPostsResponse
+	(*DecideCommunityPostRequest)(nil),        // 46: dzeroth.communities.v1.DecideCommunityPostRequest
+	(*DecideCommunityPostResponse)(nil),       // 47: dzeroth.communities.v1.DecideCommunityPostResponse
+	(*SetCommunityPinRequest)(nil),            // 48: dzeroth.communities.v1.SetCommunityPinRequest
+	(*SetCommunityPinResponse)(nil),           // 49: dzeroth.communities.v1.SetCommunityPinResponse
+	(*timestamppb.Timestamp)(nil),             // 50: google.protobuf.Timestamp
+	(*v1.UserListItem)(nil),                   // 51: dzeroth.graph.v1.UserListItem
+	(*v11.AuthorSnapshot)(nil),                // 52: dzeroth.common.v1.AuthorSnapshot
 }
 var file_dzeroth_communities_v1_communities_proto_depIdxs = []int32{
-	8,  // 0: dzeroth.communities.v1.CommunityRuleList.rules:type_name -> dzeroth.communities.v1.CommunityRule
+	9,  // 0: dzeroth.communities.v1.CommunityRuleList.rules:type_name -> dzeroth.communities.v1.CommunityRule
 	1,  // 1: dzeroth.communities.v1.Community.status:type_name -> dzeroth.communities.v1.CommunityStatus
 	2,  // 2: dzeroth.communities.v1.Community.visibility:type_name -> dzeroth.communities.v1.CommunityVisibility
 	0,  // 3: dzeroth.communities.v1.Community.viewer_role:type_name -> dzeroth.communities.v1.CommunityRole
-	44, // 4: dzeroth.communities.v1.Community.created_at:type_name -> google.protobuf.Timestamp
+	50, // 4: dzeroth.communities.v1.Community.created_at:type_name -> google.protobuf.Timestamp
 	3,  // 5: dzeroth.communities.v1.Community.category:type_name -> dzeroth.communities.v1.CommunityCategory
-	45, // 6: dzeroth.communities.v1.CommunityMember.user:type_name -> dzeroth.graph.v1.UserListItem
-	0,  // 7: dzeroth.communities.v1.CommunityMember.role:type_name -> dzeroth.communities.v1.CommunityRole
-	44, // 8: dzeroth.communities.v1.ModerationLogEntry.at:type_name -> google.protobuf.Timestamp
-	7,  // 9: dzeroth.communities.v1.ModerationLogEntry.action:type_name -> dzeroth.communities.v1.ModerationLogAction
-	46, // 10: dzeroth.communities.v1.ModerationLogEntry.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
-	46, // 11: dzeroth.communities.v1.ModerationLogEntry.target:type_name -> dzeroth.common.v1.AuthorSnapshot
-	8,  // 12: dzeroth.communities.v1.CreateCommunityRequest.rules:type_name -> dzeroth.communities.v1.CommunityRule
-	3,  // 13: dzeroth.communities.v1.CreateCommunityRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
-	2,  // 14: dzeroth.communities.v1.CreateCommunityRequest.visibility:type_name -> dzeroth.communities.v1.CommunityVisibility
-	10, // 15: dzeroth.communities.v1.CreateCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	8,  // 16: dzeroth.communities.v1.CreateCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
-	9,  // 17: dzeroth.communities.v1.UpdateCommunityRequest.rules:type_name -> dzeroth.communities.v1.CommunityRuleList
-	3,  // 18: dzeroth.communities.v1.UpdateCommunityRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
-	10, // 19: dzeroth.communities.v1.UpdateCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	8,  // 20: dzeroth.communities.v1.UpdateCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
-	10, // 21: dzeroth.communities.v1.GetCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	8,  // 22: dzeroth.communities.v1.GetCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
-	45, // 23: dzeroth.communities.v1.GetCommunityResponse.owner:type_name -> dzeroth.graph.v1.UserListItem
-	45, // 24: dzeroth.communities.v1.GetCommunityResponse.moderators:type_name -> dzeroth.graph.v1.UserListItem
-	4,  // 25: dzeroth.communities.v1.ListCommunitiesRequest.sort:type_name -> dzeroth.communities.v1.CommunityDirectorySort
-	3,  // 26: dzeroth.communities.v1.ListCommunitiesRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
-	10, // 27: dzeroth.communities.v1.ListCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
-	10, // 28: dzeroth.communities.v1.ListMyCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
-	10, // 29: dzeroth.communities.v1.JoinCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	10, // 30: dzeroth.communities.v1.LeaveCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
-	5,  // 31: dzeroth.communities.v1.ListCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
-	11, // 32: dzeroth.communities.v1.ListCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
-	5,  // 33: dzeroth.communities.v1.SearchCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
-	11, // 34: dzeroth.communities.v1.SearchCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
-	6,  // 35: dzeroth.communities.v1.SetMemberRoleRequest.action:type_name -> dzeroth.communities.v1.MemberRoleAction
-	0,  // 36: dzeroth.communities.v1.SetMemberRoleResponse.role:type_name -> dzeroth.communities.v1.CommunityRole
-	10, // 37: dzeroth.communities.v1.SetMemberRoleResponse.community:type_name -> dzeroth.communities.v1.Community
-	12, // 38: dzeroth.communities.v1.ListModerationLogResponse.entries:type_name -> dzeroth.communities.v1.ModerationLogEntry
-	44, // 39: dzeroth.communities.v1.HiddenCommunityPost.hidden_at:type_name -> google.protobuf.Timestamp
-	40, // 40: dzeroth.communities.v1.ListHiddenCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.HiddenCommunityPost
-	10, // 41: dzeroth.communities.v1.SetCommunityPinResponse.community:type_name -> dzeroth.communities.v1.Community
-	13, // 42: dzeroth.communities.v1.CommunityService.CreateCommunity:input_type -> dzeroth.communities.v1.CreateCommunityRequest
-	15, // 43: dzeroth.communities.v1.CommunityService.UpdateCommunity:input_type -> dzeroth.communities.v1.UpdateCommunityRequest
-	17, // 44: dzeroth.communities.v1.CommunityService.GetCommunity:input_type -> dzeroth.communities.v1.GetCommunityRequest
-	19, // 45: dzeroth.communities.v1.CommunityService.ListCommunities:input_type -> dzeroth.communities.v1.ListCommunitiesRequest
-	21, // 46: dzeroth.communities.v1.CommunityService.ListMyCommunities:input_type -> dzeroth.communities.v1.ListMyCommunitiesRequest
-	23, // 47: dzeroth.communities.v1.CommunityService.JoinCommunity:input_type -> dzeroth.communities.v1.JoinCommunityRequest
-	25, // 48: dzeroth.communities.v1.CommunityService.LeaveCommunity:input_type -> dzeroth.communities.v1.LeaveCommunityRequest
-	27, // 49: dzeroth.communities.v1.CommunityService.ListCommunityMembers:input_type -> dzeroth.communities.v1.ListCommunityMembersRequest
-	29, // 50: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:input_type -> dzeroth.communities.v1.SearchCommunityMembersRequest
-	31, // 51: dzeroth.communities.v1.CommunityService.HideCommunityPost:input_type -> dzeroth.communities.v1.HideCommunityPostRequest
-	33, // 52: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:input_type -> dzeroth.communities.v1.RestoreCommunityPostRequest
-	35, // 53: dzeroth.communities.v1.CommunityService.SetMemberRole:input_type -> dzeroth.communities.v1.SetMemberRoleRequest
-	37, // 54: dzeroth.communities.v1.CommunityService.ListModerationLog:input_type -> dzeroth.communities.v1.ListModerationLogRequest
-	39, // 55: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:input_type -> dzeroth.communities.v1.ListHiddenCommunityPostsRequest
-	42, // 56: dzeroth.communities.v1.CommunityService.SetCommunityPin:input_type -> dzeroth.communities.v1.SetCommunityPinRequest
-	14, // 57: dzeroth.communities.v1.CommunityService.CreateCommunity:output_type -> dzeroth.communities.v1.CreateCommunityResponse
-	16, // 58: dzeroth.communities.v1.CommunityService.UpdateCommunity:output_type -> dzeroth.communities.v1.UpdateCommunityResponse
-	18, // 59: dzeroth.communities.v1.CommunityService.GetCommunity:output_type -> dzeroth.communities.v1.GetCommunityResponse
-	20, // 60: dzeroth.communities.v1.CommunityService.ListCommunities:output_type -> dzeroth.communities.v1.ListCommunitiesResponse
-	22, // 61: dzeroth.communities.v1.CommunityService.ListMyCommunities:output_type -> dzeroth.communities.v1.ListMyCommunitiesResponse
-	24, // 62: dzeroth.communities.v1.CommunityService.JoinCommunity:output_type -> dzeroth.communities.v1.JoinCommunityResponse
-	26, // 63: dzeroth.communities.v1.CommunityService.LeaveCommunity:output_type -> dzeroth.communities.v1.LeaveCommunityResponse
-	28, // 64: dzeroth.communities.v1.CommunityService.ListCommunityMembers:output_type -> dzeroth.communities.v1.ListCommunityMembersResponse
-	30, // 65: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:output_type -> dzeroth.communities.v1.SearchCommunityMembersResponse
-	32, // 66: dzeroth.communities.v1.CommunityService.HideCommunityPost:output_type -> dzeroth.communities.v1.HideCommunityPostResponse
-	34, // 67: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:output_type -> dzeroth.communities.v1.RestoreCommunityPostResponse
-	36, // 68: dzeroth.communities.v1.CommunityService.SetMemberRole:output_type -> dzeroth.communities.v1.SetMemberRoleResponse
-	38, // 69: dzeroth.communities.v1.CommunityService.ListModerationLog:output_type -> dzeroth.communities.v1.ListModerationLogResponse
-	41, // 70: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:output_type -> dzeroth.communities.v1.ListHiddenCommunityPostsResponse
-	43, // 71: dzeroth.communities.v1.CommunityService.SetCommunityPin:output_type -> dzeroth.communities.v1.SetCommunityPinResponse
-	57, // [57:72] is the sub-list for method output_type
-	42, // [42:57] is the sub-list for method input_type
-	42, // [42:42] is the sub-list for extension type_name
-	42, // [42:42] is the sub-list for extension extendee
-	0,  // [0:42] is the sub-list for field type_name
+	8,  // 6: dzeroth.communities.v1.Community.post_approval:type_name -> dzeroth.communities.v1.CommunityPostApproval
+	51, // 7: dzeroth.communities.v1.CommunityMember.user:type_name -> dzeroth.graph.v1.UserListItem
+	0,  // 8: dzeroth.communities.v1.CommunityMember.role:type_name -> dzeroth.communities.v1.CommunityRole
+	50, // 9: dzeroth.communities.v1.ModerationLogEntry.at:type_name -> google.protobuf.Timestamp
+	7,  // 10: dzeroth.communities.v1.ModerationLogEntry.action:type_name -> dzeroth.communities.v1.ModerationLogAction
+	52, // 11: dzeroth.communities.v1.ModerationLogEntry.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
+	52, // 12: dzeroth.communities.v1.ModerationLogEntry.target:type_name -> dzeroth.common.v1.AuthorSnapshot
+	9,  // 13: dzeroth.communities.v1.CreateCommunityRequest.rules:type_name -> dzeroth.communities.v1.CommunityRule
+	3,  // 14: dzeroth.communities.v1.CreateCommunityRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
+	2,  // 15: dzeroth.communities.v1.CreateCommunityRequest.visibility:type_name -> dzeroth.communities.v1.CommunityVisibility
+	11, // 16: dzeroth.communities.v1.CreateCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	9,  // 17: dzeroth.communities.v1.CreateCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
+	10, // 18: dzeroth.communities.v1.UpdateCommunityRequest.rules:type_name -> dzeroth.communities.v1.CommunityRuleList
+	3,  // 19: dzeroth.communities.v1.UpdateCommunityRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
+	8,  // 20: dzeroth.communities.v1.UpdateCommunityRequest.post_approval:type_name -> dzeroth.communities.v1.CommunityPostApproval
+	11, // 21: dzeroth.communities.v1.UpdateCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	9,  // 22: dzeroth.communities.v1.UpdateCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
+	11, // 23: dzeroth.communities.v1.GetCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	9,  // 24: dzeroth.communities.v1.GetCommunityResponse.rules:type_name -> dzeroth.communities.v1.CommunityRule
+	51, // 25: dzeroth.communities.v1.GetCommunityResponse.owner:type_name -> dzeroth.graph.v1.UserListItem
+	51, // 26: dzeroth.communities.v1.GetCommunityResponse.moderators:type_name -> dzeroth.graph.v1.UserListItem
+	4,  // 27: dzeroth.communities.v1.ListCommunitiesRequest.sort:type_name -> dzeroth.communities.v1.CommunityDirectorySort
+	3,  // 28: dzeroth.communities.v1.ListCommunitiesRequest.category:type_name -> dzeroth.communities.v1.CommunityCategory
+	11, // 29: dzeroth.communities.v1.ListCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
+	11, // 30: dzeroth.communities.v1.ListMyCommunitiesResponse.communities:type_name -> dzeroth.communities.v1.Community
+	11, // 31: dzeroth.communities.v1.JoinCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	11, // 32: dzeroth.communities.v1.LeaveCommunityResponse.community:type_name -> dzeroth.communities.v1.Community
+	5,  // 33: dzeroth.communities.v1.ListCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
+	12, // 34: dzeroth.communities.v1.ListCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
+	5,  // 35: dzeroth.communities.v1.SearchCommunityMembersRequest.filter:type_name -> dzeroth.communities.v1.CommunityMemberFilter
+	12, // 36: dzeroth.communities.v1.SearchCommunityMembersResponse.members:type_name -> dzeroth.communities.v1.CommunityMember
+	6,  // 37: dzeroth.communities.v1.SetMemberRoleRequest.action:type_name -> dzeroth.communities.v1.MemberRoleAction
+	0,  // 38: dzeroth.communities.v1.SetMemberRoleResponse.role:type_name -> dzeroth.communities.v1.CommunityRole
+	11, // 39: dzeroth.communities.v1.SetMemberRoleResponse.community:type_name -> dzeroth.communities.v1.Community
+	13, // 40: dzeroth.communities.v1.ListModerationLogResponse.entries:type_name -> dzeroth.communities.v1.ModerationLogEntry
+	50, // 41: dzeroth.communities.v1.HiddenCommunityPost.hidden_at:type_name -> google.protobuf.Timestamp
+	41, // 42: dzeroth.communities.v1.ListHiddenCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.HiddenCommunityPost
+	52, // 43: dzeroth.communities.v1.PendingCommunityPost.author:type_name -> dzeroth.common.v1.AuthorSnapshot
+	50, // 44: dzeroth.communities.v1.PendingCommunityPost.created_at:type_name -> google.protobuf.Timestamp
+	44, // 45: dzeroth.communities.v1.ListPendingCommunityPostsResponse.posts:type_name -> dzeroth.communities.v1.PendingCommunityPost
+	11, // 46: dzeroth.communities.v1.SetCommunityPinResponse.community:type_name -> dzeroth.communities.v1.Community
+	14, // 47: dzeroth.communities.v1.CommunityService.CreateCommunity:input_type -> dzeroth.communities.v1.CreateCommunityRequest
+	16, // 48: dzeroth.communities.v1.CommunityService.UpdateCommunity:input_type -> dzeroth.communities.v1.UpdateCommunityRequest
+	18, // 49: dzeroth.communities.v1.CommunityService.GetCommunity:input_type -> dzeroth.communities.v1.GetCommunityRequest
+	20, // 50: dzeroth.communities.v1.CommunityService.ListCommunities:input_type -> dzeroth.communities.v1.ListCommunitiesRequest
+	22, // 51: dzeroth.communities.v1.CommunityService.ListMyCommunities:input_type -> dzeroth.communities.v1.ListMyCommunitiesRequest
+	24, // 52: dzeroth.communities.v1.CommunityService.JoinCommunity:input_type -> dzeroth.communities.v1.JoinCommunityRequest
+	26, // 53: dzeroth.communities.v1.CommunityService.LeaveCommunity:input_type -> dzeroth.communities.v1.LeaveCommunityRequest
+	28, // 54: dzeroth.communities.v1.CommunityService.ListCommunityMembers:input_type -> dzeroth.communities.v1.ListCommunityMembersRequest
+	30, // 55: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:input_type -> dzeroth.communities.v1.SearchCommunityMembersRequest
+	32, // 56: dzeroth.communities.v1.CommunityService.HideCommunityPost:input_type -> dzeroth.communities.v1.HideCommunityPostRequest
+	34, // 57: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:input_type -> dzeroth.communities.v1.RestoreCommunityPostRequest
+	36, // 58: dzeroth.communities.v1.CommunityService.SetMemberRole:input_type -> dzeroth.communities.v1.SetMemberRoleRequest
+	38, // 59: dzeroth.communities.v1.CommunityService.ListModerationLog:input_type -> dzeroth.communities.v1.ListModerationLogRequest
+	40, // 60: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:input_type -> dzeroth.communities.v1.ListHiddenCommunityPostsRequest
+	48, // 61: dzeroth.communities.v1.CommunityService.SetCommunityPin:input_type -> dzeroth.communities.v1.SetCommunityPinRequest
+	43, // 62: dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts:input_type -> dzeroth.communities.v1.ListPendingCommunityPostsRequest
+	46, // 63: dzeroth.communities.v1.CommunityService.DecideCommunityPost:input_type -> dzeroth.communities.v1.DecideCommunityPostRequest
+	15, // 64: dzeroth.communities.v1.CommunityService.CreateCommunity:output_type -> dzeroth.communities.v1.CreateCommunityResponse
+	17, // 65: dzeroth.communities.v1.CommunityService.UpdateCommunity:output_type -> dzeroth.communities.v1.UpdateCommunityResponse
+	19, // 66: dzeroth.communities.v1.CommunityService.GetCommunity:output_type -> dzeroth.communities.v1.GetCommunityResponse
+	21, // 67: dzeroth.communities.v1.CommunityService.ListCommunities:output_type -> dzeroth.communities.v1.ListCommunitiesResponse
+	23, // 68: dzeroth.communities.v1.CommunityService.ListMyCommunities:output_type -> dzeroth.communities.v1.ListMyCommunitiesResponse
+	25, // 69: dzeroth.communities.v1.CommunityService.JoinCommunity:output_type -> dzeroth.communities.v1.JoinCommunityResponse
+	27, // 70: dzeroth.communities.v1.CommunityService.LeaveCommunity:output_type -> dzeroth.communities.v1.LeaveCommunityResponse
+	29, // 71: dzeroth.communities.v1.CommunityService.ListCommunityMembers:output_type -> dzeroth.communities.v1.ListCommunityMembersResponse
+	31, // 72: dzeroth.communities.v1.CommunityService.SearchCommunityMembers:output_type -> dzeroth.communities.v1.SearchCommunityMembersResponse
+	33, // 73: dzeroth.communities.v1.CommunityService.HideCommunityPost:output_type -> dzeroth.communities.v1.HideCommunityPostResponse
+	35, // 74: dzeroth.communities.v1.CommunityService.RestoreCommunityPost:output_type -> dzeroth.communities.v1.RestoreCommunityPostResponse
+	37, // 75: dzeroth.communities.v1.CommunityService.SetMemberRole:output_type -> dzeroth.communities.v1.SetMemberRoleResponse
+	39, // 76: dzeroth.communities.v1.CommunityService.ListModerationLog:output_type -> dzeroth.communities.v1.ListModerationLogResponse
+	42, // 77: dzeroth.communities.v1.CommunityService.ListHiddenCommunityPosts:output_type -> dzeroth.communities.v1.ListHiddenCommunityPostsResponse
+	49, // 78: dzeroth.communities.v1.CommunityService.SetCommunityPin:output_type -> dzeroth.communities.v1.SetCommunityPinResponse
+	45, // 79: dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts:output_type -> dzeroth.communities.v1.ListPendingCommunityPostsResponse
+	47, // 80: dzeroth.communities.v1.CommunityService.DecideCommunityPost:output_type -> dzeroth.communities.v1.DecideCommunityPostResponse
+	64, // [64:81] is the sub-list for method output_type
+	47, // [47:64] is the sub-list for method input_type
+	47, // [47:47] is the sub-list for extension type_name
+	47, // [47:47] is the sub-list for extension extendee
+	0,  // [0:47] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_communities_v1_communities_proto_init() }
@@ -3356,8 +3801,8 @@ func file_dzeroth_communities_v1_communities_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_communities_v1_communities_proto_rawDesc), len(file_dzeroth_communities_v1_communities_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   36,
+			NumEnums:      9,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

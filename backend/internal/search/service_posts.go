@@ -593,7 +593,7 @@ func (r *postsRuntime) filterSnap(ctx context.Context, uid string, rows []*posts
 		}
 		// A private community's post is never indexed: search, hashtags and Explore leave it out for everyone, its
 		// members included (they read it in the community). Free: the field arrived with the row.
-		if p.PrivateCommunityID != "" {
+		if p.PrivateCommunityID != "" || p.HeldByCommunity() { // a held post (post approval) is never indexed either
 			f.tally.private++
 			continue
 		}

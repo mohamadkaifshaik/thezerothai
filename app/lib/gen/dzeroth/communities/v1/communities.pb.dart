@@ -173,6 +173,7 @@ class Community extends $pb.GeneratedMessage {
     $core.String? avatarThumbUrl,
     $core.Iterable<$core.String>? pinnedPostIds,
     $fixnum.Int64? pendingRequestCount,
+    CommunityPostApproval? postApproval,
   }) {
     final result = Community._();
     if (communityId != null) result.communityId = communityId;
@@ -189,6 +190,7 @@ class Community extends $pb.GeneratedMessage {
     if (pinnedPostIds != null) result.pinnedPostIds.addAll(pinnedPostIds);
     if (pendingRequestCount != null)
       result.pendingRequestCount = pendingRequestCount;
+    if (postApproval != null) result.postApproval = postApproval;
     return result;
   }
 
@@ -224,6 +226,8 @@ class Community extends $pb.GeneratedMessage {
     ..aOS(11, _omitFieldNames ? '' : 'avatarThumbUrl')
     ..pPS(12, _omitFieldNames ? '' : 'pinnedPostIds')
     ..aInt64(13, _omitFieldNames ? '' : 'pendingRequestCount')
+    ..aE<CommunityPostApproval>(14, _omitFieldNames ? '' : 'postApproval',
+        enumValues: CommunityPostApproval.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -372,6 +376,16 @@ class Community extends $pb.GeneratedMessage {
   $core.bool hasPendingRequestCount() => $_has(12);
   @$pb.TagNumber(13)
   void clearPendingRequestCount() => $_clearField(13);
+
+  /// The community's post approval setting (OFF when never set). Up to 60 s stale.
+  @$pb.TagNumber(14)
+  CommunityPostApproval get postApproval => $_getN(13);
+  @$pb.TagNumber(14)
+  set postApproval(CommunityPostApproval value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasPostApproval() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearPostApproval() => $_clearField(14);
 }
 
 /// One row of a community's member page.
@@ -819,6 +833,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     CommunityRuleList? rules,
     CommunityCategory? category,
     $core.String? avatarMediaId,
+    CommunityPostApproval? postApproval,
   }) {
     final result = UpdateCommunityRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -828,6 +843,7 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     if (rules != null) result.rules = rules;
     if (category != null) result.category = category;
     if (avatarMediaId != null) result.avatarMediaId = avatarMediaId;
+    if (postApproval != null) result.postApproval = postApproval;
     return result;
   }
 
@@ -854,6 +870,8 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
     ..aE<CommunityCategory>(6, _omitFieldNames ? '' : 'category',
         enumValues: CommunityCategory.values)
     ..aOS(7, _omitFieldNames ? '' : 'avatarMediaId')
+    ..aE<CommunityPostApproval>(8, _omitFieldNames ? '' : 'postApproval',
+        enumValues: CommunityPostApproval.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -952,6 +970,18 @@ class UpdateCommunityRequest extends $pb.GeneratedMessage {
   $core.bool hasAvatarMediaId() => $_has(6);
   @$pb.TagNumber(7)
   void clearAvatarMediaId() => $_clearField(7);
+
+  /// Set and not UNSPECIFIED => the post approval setting (owner only, like every field here). A value this server does
+  /// not know => VALIDATION "post_approval". It applies to posts created from then on: posts already waiting stay in the
+  /// queue when it is turned OFF.
+  @$pb.TagNumber(8)
+  CommunityPostApproval get postApproval => $_getN(7);
+  @$pb.TagNumber(8)
+  set postApproval(CommunityPostApproval value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPostApproval() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPostApproval() => $_clearField(8);
 }
 
 class UpdateCommunityResponse extends $pb.GeneratedMessage {
@@ -2968,6 +2998,449 @@ class ListHiddenCommunityPostsResponse extends $pb.GeneratedMessage {
   void clearNextPageToken() => $_clearField(2);
 }
 
+class ListPendingCommunityPostsRequest extends $pb.GeneratedMessage {
+  factory ListPendingCommunityPostsRequest({
+    $core.String? communityId,
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListPendingCommunityPostsRequest._();
+    if (communityId != null) result.communityId = communityId;
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListPendingCommunityPostsRequest._();
+
+  factory ListPendingCommunityPostsRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingCommunityPostsRequest()..mergeFromBuffer(data, registry);
+  factory ListPendingCommunityPostsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingCommunityPostsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListPendingCommunityPostsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: ListPendingCommunityPostsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'communityId')
+    ..aI(2, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(3, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingCommunityPostsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingCommunityPostsRequest copyWith(
+          void Function(ListPendingCommunityPostsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListPendingCommunityPostsRequest))
+          as ListPendingCommunityPostsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListPendingCommunityPostsRequest() / ListPendingCommunityPostsRequest.new instead')
+  static ListPendingCommunityPostsRequest create() =>
+      ListPendingCommunityPostsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListPendingCommunityPostsRequest._();
+  @$core.override
+  ListPendingCommunityPostsRequest createEmptyInstance() =>
+      ListPendingCommunityPostsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListPendingCommunityPostsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListPendingCommunityPostsRequest>(
+          ListPendingCommunityPostsRequest.$_createMessage);
+  static ListPendingCommunityPostsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get communityId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set communityId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCommunityId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCommunityId() => $_clearField(1);
+
+  /// 0 => 20; max 50 (clamped).
+  @$pb.TagNumber(2)
+  $core.int get pageSize => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set pageSize($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageSize() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageSize() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get pageToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set pageToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPageToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPageToken() => $_clearField(3);
+}
+
+/// One post waiting for approval.
+class PendingCommunityPost extends $pb.GeneratedMessage {
+  factory PendingCommunityPost({
+    $core.String? postId,
+    $2.AuthorSnapshot? author,
+    $core.String? text,
+    $core.int? mediaCount,
+    $0.Timestamp? createdAt,
+    $core.bool? isQuote,
+  }) {
+    final result = PendingCommunityPost._();
+    if (postId != null) result.postId = postId;
+    if (author != null) result.author = author;
+    if (text != null) result.text = text;
+    if (mediaCount != null) result.mediaCount = mediaCount;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (isQuote != null) result.isQuote = isQuote;
+    return result;
+  }
+
+  PendingCommunityPost._();
+
+  factory PendingCommunityPost.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PendingCommunityPost()..mergeFromBuffer(data, registry);
+  factory PendingCommunityPost.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PendingCommunityPost()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PendingCommunityPost',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: PendingCommunityPost.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'postId')
+    ..aOM<$2.AuthorSnapshot>(2, _omitFieldNames ? '' : 'author',
+        subBuilder: $2.AuthorSnapshot.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'text')
+    ..aI(4, _omitFieldNames ? '' : 'mediaCount')
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(6, _omitFieldNames ? '' : 'isQuote')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PendingCommunityPost clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PendingCommunityPost copyWith(void Function(PendingCommunityPost) updates) =>
+      super.copyWith((message) => updates(message as PendingCommunityPost))
+          as PendingCommunityPost;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PendingCommunityPost() / PendingCommunityPost.new instead')
+  static PendingCommunityPost create() => PendingCommunityPost._();
+  static $pb.GeneratedMessage $_createMessage() => PendingCommunityPost._();
+  @$core.override
+  PendingCommunityPost createEmptyInstance() => PendingCommunityPost._();
+  @$core.pragma('dart2js:noInline')
+  static PendingCommunityPost getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PendingCommunityPost>(
+          PendingCommunityPost.$_createMessage);
+  static PendingCommunityPost? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get postId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set postId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPostId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPostId() => $_clearField(1);
+
+  /// The author's live snapshot (identity, up to 60 s stale); unset when the account is gone or not ACTIVE.
+  @$pb.TagNumber(2)
+  $2.AuthorSnapshot get author => $_getN(1);
+  @$pb.TagNumber(2)
+  set author($2.AuthorSnapshot value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAuthor() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAuthor() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $2.AuthorSnapshot ensureAuthor() => $_ensure(1);
+
+  /// The post's text as written.
+  @$pb.TagNumber(3)
+  $core.String get text => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set text($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasText() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearText() => $_clearField(3);
+
+  /// How many images or videos it carries (the queue does not show them).
+  @$pb.TagNumber(4)
+  $core.int get mediaCount => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set mediaCount($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMediaCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMediaCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $0.Timestamp get createdAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set createdAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCreatedAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCreatedAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureCreatedAt() => $_ensure(4);
+
+  /// A quote (else a root post).
+  @$pb.TagNumber(6)
+  $core.bool get isQuote => $_getBF(5);
+  @$pb.TagNumber(6)
+  set isQuote($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasIsQuote() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearIsQuote() => $_clearField(6);
+}
+
+class ListPendingCommunityPostsResponse extends $pb.GeneratedMessage {
+  factory ListPendingCommunityPostsResponse({
+    $core.Iterable<PendingCommunityPost>? posts,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListPendingCommunityPostsResponse._();
+    if (posts != null) result.posts.addAll(posts);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListPendingCommunityPostsResponse._();
+
+  factory ListPendingCommunityPostsResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingCommunityPostsResponse()..mergeFromBuffer(data, registry);
+  factory ListPendingCommunityPostsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingCommunityPostsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListPendingCommunityPostsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: ListPendingCommunityPostsResponse.$_createMessage)
+    ..pPM<PendingCommunityPost>(1, _omitFieldNames ? '' : 'posts',
+        subBuilder: PendingCommunityPost.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingCommunityPostsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingCommunityPostsResponse copyWith(
+          void Function(ListPendingCommunityPostsResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as ListPendingCommunityPostsResponse))
+          as ListPendingCommunityPostsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListPendingCommunityPostsResponse() / ListPendingCommunityPostsResponse.new instead')
+  static ListPendingCommunityPostsResponse create() =>
+      ListPendingCommunityPostsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListPendingCommunityPostsResponse._();
+  @$core.override
+  ListPendingCommunityPostsResponse createEmptyInstance() =>
+      ListPendingCommunityPostsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListPendingCommunityPostsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListPendingCommunityPostsResponse>(
+          ListPendingCommunityPostsResponse.$_createMessage);
+  static ListPendingCommunityPostsResponse? _defaultInstance;
+
+  /// Post id ascending (oldest first).
+  @$pb.TagNumber(1)
+  $pb.PbList<PendingCommunityPost> get posts => $_getList(0);
+
+  /// "" => no more.
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+class DecideCommunityPostRequest extends $pb.GeneratedMessage {
+  factory DecideCommunityPostRequest({
+    $core.String? idempotencyKey,
+    $core.String? communityId,
+    $core.String? postId,
+    $core.bool? approve,
+  }) {
+    final result = DecideCommunityPostRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (communityId != null) result.communityId = communityId;
+    if (postId != null) result.postId = postId;
+    if (approve != null) result.approve = approve;
+    return result;
+  }
+
+  DecideCommunityPostRequest._();
+
+  factory DecideCommunityPostRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideCommunityPostRequest()..mergeFromBuffer(data, registry);
+  factory DecideCommunityPostRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideCommunityPostRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DecideCommunityPostRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: DecideCommunityPostRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'communityId')
+    ..aOS(3, _omitFieldNames ? '' : 'postId')
+    ..aOB(4, _omitFieldNames ? '' : 'approve')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideCommunityPostRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideCommunityPostRequest copyWith(
+          void Function(DecideCommunityPostRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as DecideCommunityPostRequest))
+          as DecideCommunityPostRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DecideCommunityPostRequest() / DecideCommunityPostRequest.new instead')
+  static DecideCommunityPostRequest create() => DecideCommunityPostRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DecideCommunityPostRequest._();
+  @$core.override
+  DecideCommunityPostRequest createEmptyInstance() =>
+      DecideCommunityPostRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DecideCommunityPostRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DecideCommunityPostRequest>(
+          DecideCommunityPostRequest.$_createMessage);
+  static DecideCommunityPostRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get communityId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set communityId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCommunityId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCommunityId() => $_clearField(2);
+
+  /// 19-digit post id.
+  @$pb.TagNumber(3)
+  $core.String get postId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set postId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPostId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPostId() => $_clearField(3);
+
+  /// true approves, false declines.
+  @$pb.TagNumber(4)
+  $core.bool get approve => $_getBF(3);
+  @$pb.TagNumber(4)
+  set approve($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasApprove() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearApprove() => $_clearField(4);
+}
+
+class DecideCommunityPostResponse extends $pb.GeneratedMessage {
+  factory DecideCommunityPostResponse() => DecideCommunityPostResponse._();
+
+  DecideCommunityPostResponse._();
+
+  factory DecideCommunityPostResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideCommunityPostResponse()..mergeFromBuffer(data, registry);
+  factory DecideCommunityPostResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DecideCommunityPostResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DecideCommunityPostResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.communities.v1'),
+      createEmptyInstance: DecideCommunityPostResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideCommunityPostResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DecideCommunityPostResponse copyWith(
+          void Function(DecideCommunityPostResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as DecideCommunityPostResponse))
+          as DecideCommunityPostResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DecideCommunityPostResponse() / DecideCommunityPostResponse.new instead')
+  static DecideCommunityPostResponse create() =>
+      DecideCommunityPostResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DecideCommunityPostResponse._();
+  @$core.override
+  DecideCommunityPostResponse createEmptyInstance() =>
+      DecideCommunityPostResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DecideCommunityPostResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DecideCommunityPostResponse>(
+          DecideCommunityPostResponse.$_createMessage);
+  static DecideCommunityPostResponse? _defaultInstance;
+}
+
 class SetCommunityPinRequest extends $pb.GeneratedMessage {
   factory SetCommunityPinRequest({
     $core.String? idempotencyKey,
@@ -3391,6 +3864,35 @@ class CommunityServiceApi {
           $pb.ClientContext? ctx, SetCommunityPinRequest request) =>
       _client.invoke<SetCommunityPinResponse>(ctx, 'CommunityService',
           'SetCommunityPin', request, SetCommunityPinResponse());
+
+  /// The posts waiting for approval in this community (Post approval): the queue behind "Posts to review". Owner and
+  /// moderators only, else FORBIDDEN "not_moderator" (role cache-first, up to 60 s stale); missing or SUSPENDED =>
+  /// NOT_FOUND; ARCHIVED is readable. Rows carry the post's text, author and media count, because a waiting post is
+  /// withheld from everyone but its author (GetPost answers "post not found" to a moderator too). Order: post id
+  /// ascending (oldest first), one equality query on the posts collection's automatic indexes (no composite index).
+  /// Paging as ListHiddenCommunityPosts: page_size 0 => 20, max 50; page_token sealed to the caller and the community,
+  /// 24 h; "" => no more.
+  $async.Future<ListPendingCommunityPostsResponse> listPendingCommunityPosts(
+          $pb.ClientContext? ctx, ListPendingCommunityPostsRequest request) =>
+      _client.invoke<ListPendingCommunityPostsResponse>(
+          ctx,
+          'CommunityService',
+          'ListPendingCommunityPosts',
+          request,
+          ListPendingCommunityPostsResponse());
+
+  /// Approve (approve=true) or decline a waiting post. Owner and moderators only, else FORBIDDEN "not_moderator";
+  /// missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived". A post that is not waiting in
+  /// this community (never was, or already decided, or deleted) => success, the idempotency doc only. Approve lists the
+  /// post in the community feed (at its creation time); decline keeps it withheld for good (its author still sees it,
+  /// marked declined, and may delete it). Both write an APPROVE_POST or DECLINE_POST log entry and notify the author
+  /// (community_post_approved, community_post_declined). One transaction: idempotency doc, the community (fresh), the
+  /// actor's memberships, the post (fresh), then the post, the community (log) and idempotency. Counts toward
+  /// "community_mod_actions_daily".
+  $async.Future<DecideCommunityPostResponse> decideCommunityPost(
+          $pb.ClientContext? ctx, DecideCommunityPostRequest request) =>
+      _client.invoke<DecideCommunityPostResponse>(ctx, 'CommunityService',
+          'DecideCommunityPost', request, DecideCommunityPostResponse());
 }
 
 const $core.bool _omitFieldNames =

@@ -130,7 +130,7 @@ func notificationID(t Type, actorID, subject string, at time.Time) string {
 	case TypeCommunityJoinRequest:
 		return string(t) + "_" + subject + "_" + at.UTC().Format("2006010215") // one per community per hour
 	case TypeBeaconUpdated, TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
-		TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinApproved:
+		TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinApproved, TypeCommunityPostApproved, TypeCommunityPostDeclined:
 		// One per edit or role change: its commit time (the beacon's updatedAt, the community's role-change commit) is in
 		// the id, so a redelivery of the same change is AlreadyExists while a later one (an unban, then a second ban) is a
 		// new row.

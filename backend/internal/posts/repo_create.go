@@ -243,8 +243,9 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 
 	// Step 3: the caller's member doc, read fresh after the replay check (a replay never reads it) and before anything is
 	// staged. The gate maps a missing doc to not_member itself, so a QUOTE into a community cannot be mistaken for a vanished parent.
+	hold := false
 	if p.Community != nil {
-		if err := p.Community.Gate.CheckMember(ctx, tx, p.Draft.CommunityID, p.AuthorID); err != nil {
+		if hold, err = p.Community.Gate.CheckMember(ctx, tx, p.Draft.CommunityID, p.AuthorID); err != nil {
 			return CreateResult{}, nil, err
 		}
 	}
@@ -298,6 +299,9 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 	}
 	post := p.Draft
 	post.ID, post.CreatedAt = id, createdAt
+	if hold {
+		holdForApproval(&post)
+	}
 	if p.Poll != nil {
 		post.Poll = p.Poll.newPoll(createdAt) // fresh per attempt: a retry never reuses a closesAt from an earlier id
 	}

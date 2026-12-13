@@ -160,6 +160,42 @@ type Community struct {
 	PinnedPostIDs []string
 	// PendingRequests is how many join requests wait (a PRIVATE community); shown to the owner and moderators only.
 	PendingRequests int64
+	// PostApproval is which new root posts and quotes wait for a moderator (PostApprovalOff when never set).
+	PostApproval PostApproval
+}
+
+// PostApproval is a community's post approval setting (UpdateCommunity, owner only). Stored as written; absent is PostApprovalOff.
+type PostApproval string
+
+const (
+	PostApprovalOff        PostApproval = ""
+	PostApprovalNewMembers PostApproval = "new_members"
+	PostApprovalAll        PostApproval = "all"
+	// postApprovalUnknown is a wire value this server does not know: VALIDATION "post_approval".
+	postApprovalUnknown PostApproval = "unknown"
+)
+
+// NewMemberWindow is how long after joining a member counts as new for PostApprovalNewMembers.
+const NewMemberWindow = 7 * 24 * time.Hour
+
+// Valid reports a setting UpdateCommunity accepts.
+func (a PostApproval) Valid() bool {
+	return a == PostApprovalOff || a == PostApprovalNewMembers || a == PostApprovalAll
+}
+
+// HoldsPostOf reports whether a new root post or quote by uid, JOINED at joinedAt (zero when unknown: treated as new), waits for approval
+// at now. The owner and moderators are never held.
+func (c Community) HoldsPostOf(uid string, joinedAt, now time.Time) bool {
+	if c.RoleOf(uid) != RoleNone {
+		return false
+	}
+	switch c.PostApproval {
+	case PostApprovalAll:
+		return true
+	case PostApprovalNewMembers:
+		return joinedAt.IsZero() || now.Sub(joinedAt) < NewMemberWindow
+	}
+	return false
 }
 
 // MaxPins is how many posts a community can pin (COMMUNITY_MAX_PINS).
@@ -228,6 +264,8 @@ type UpdateInput struct {
 	Category *Category
 	// AvatarMediaID nil is unchanged; "" removes the avatar; otherwise a COMMUNITY_AVATAR media id of the caller's.
 	AvatarMediaID *string
+	// PostApproval nil is unchanged; set, it must be Valid.
+	PostApproval *PostApproval
 }
 
 // View is a community as one caller sees it: the document and the caller's role.
@@ -359,6 +397,7 @@ type UpdateParams struct {
 	Rules                         *[]Rule
 	Category                      *Category
 	AvatarMediaID                 *string
+	PostApproval                  *PostApproval
 	ModlogMax                     int
 }
 

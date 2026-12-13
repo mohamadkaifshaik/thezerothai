@@ -39,6 +39,11 @@ type Moderation interface {
 	// SetCommunityPin pins or unpins a root post (pins.go). Owner or moderator (FORBIDDEN not_moderator otherwise), ARCHIVED is
 	// COMMUNITY_STATE, a pin of a post not listed in this community is NOT_FOUND, a fourth pin is LIMIT_REACHED community_pins.
 	SetCommunityPin(ctx context.Context, uid string, in PinInput) (View, error)
+	// ListPendingCommunityPosts is one page of the posts waiting for approval, oldest first, for the owner and moderators (approval.go).
+	ListPendingCommunityPosts(ctx context.Context, uid string, in HiddenInput) (PendingPostsPage, error)
+	// DecideCommunityPost approves or declines a waiting post (approval.go). Owner or moderator (FORBIDDEN not_moderator otherwise),
+	// ARCHIVED is COMMUNITY_STATE; a post not waiting in this community is a success that writes the idempotency doc only.
+	DecideCommunityPost(ctx context.Context, uid string, in DecideInput) error
 }
 
 // HiddenInput is a ListHiddenCommunityPosts request after the transport layer. PageSize 0 is HiddenPageDefault; over HiddenPageMax is

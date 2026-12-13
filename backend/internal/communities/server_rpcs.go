@@ -49,6 +49,10 @@ func (s *Server) UpdateCommunity(ctx context.Context, req *connect.Request[commu
 		in.Category = &c
 	}
 	in.AvatarMediaID = m.AvatarMediaId // "" removes the avatar
+	if a := m.GetPostApproval(); a != communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_UNSPECIFIED {
+		v := postApprovalFromProto(a)
+		in.PostApproval = &v
+	}
 	v, err := s.svc.UpdateCommunity(ctx, uid, in)
 	if err != nil {
 		return nil, err
@@ -109,7 +113,7 @@ func toProtoCommunity(v View) *communitiesv1.Community {
 		Status: statusToProto(c.Status), Visibility: visibilityToProto(c.Visibility),
 		ViewerRole: roleToProto(v.Role), CreatedAt: timestamppb.New(c.CreatedAt), Category: categoryToProto(c.Category),
 		AvatarUrl: c.Avatar.URL, AvatarThumbUrl: c.Avatar.ThumbURL, PinnedPostIds: slices.Clone(c.PinnedPostIDs),
-		PendingRequestCount: pendingFor(v),
+		PendingRequestCount: pendingFor(v), PostApproval: postApprovalToProto(c.PostApproval),
 	}
 }
 
@@ -119,6 +123,30 @@ func pendingFor(v View) int64 {
 		return 0
 	}
 	return v.Community.PendingRequests
+}
+
+var postApprovalWire = map[PostApproval]communitiesv1.CommunityPostApproval{
+	PostApprovalOff:        communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_OFF,
+	PostApprovalNewMembers: communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_NEW_MEMBERS,
+	PostApprovalAll:        communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_ALL,
+}
+
+// postApprovalToProto is the stored setting on the wire (anything unknown reads OFF).
+func postApprovalToProto(a PostApproval) communitiesv1.CommunityPostApproval {
+	if v, ok := postApprovalWire[a]; ok {
+		return v
+	}
+	return communitiesv1.CommunityPostApproval_COMMUNITY_POST_APPROVAL_OFF
+}
+
+// postApprovalFromProto maps a set wire value; one this server does not know is postApprovalUnknown (VALIDATION in the service).
+func postApprovalFromProto(a communitiesv1.CommunityPostApproval) PostApproval {
+	for k, v := range postApprovalWire {
+		if v == a {
+			return k
+		}
+	}
+	return postApprovalUnknown
 }
 
 var categoryWire = map[Category]communitiesv1.CommunityCategory{

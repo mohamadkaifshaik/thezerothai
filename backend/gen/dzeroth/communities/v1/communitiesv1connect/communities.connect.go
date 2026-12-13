@@ -145,7 +145,7 @@
 //   - "community_join_declined": a request declined less than 7 days ago; retry_after says when the caller may ask again.
 //     Nothing is written.
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED, honour retry_after. Limits are per uid per instance (x 6 instances):
-//   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the seven mutations;
+//   - RATE_LIMIT_COMMUNITIES_WRITE_PER_MIN (20): the mutations;
 //   - RATE_LIMIT_COMMUNITIES_READ_PER_MIN (30): GetCommunity, ListCommunities, ListMyCommunities,
 //     ListCommunityMembers, SearchCommunityMembers, ListModerationLog;
 //   - daily caps, in memory, metadata["limit"]: "community_mod_actions_daily" (COMMUNITY_MOD_ACTIONS_PER_DAY 200 per
@@ -229,6 +229,12 @@ const (
 	// CommunityServiceSetCommunityPinProcedure is the fully-qualified name of the CommunityService's
 	// SetCommunityPin RPC.
 	CommunityServiceSetCommunityPinProcedure = "/dzeroth.communities.v1.CommunityService/SetCommunityPin"
+	// CommunityServiceListPendingCommunityPostsProcedure is the fully-qualified name of the
+	// CommunityService's ListPendingCommunityPosts RPC.
+	CommunityServiceListPendingCommunityPostsProcedure = "/dzeroth.communities.v1.CommunityService/ListPendingCommunityPosts"
+	// CommunityServiceDecideCommunityPostProcedure is the fully-qualified name of the
+	// CommunityService's DecideCommunityPost RPC.
+	CommunityServiceDecideCommunityPostProcedure = "/dzeroth.communities.v1.CommunityService/DecideCommunityPost"
 )
 
 // CommunityServiceClient is a client for the dzeroth.communities.v1.CommunityService service.
@@ -428,6 +434,23 @@ type CommunityServiceClient interface {
 	// idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
 	// "community_mod_actions_daily". Returns the community as stored.
 	SetCommunityPin(context.Context, *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error)
+	// The posts waiting for approval in this community (Post approval): the queue behind "Posts to review". Owner and
+	// moderators only, else FORBIDDEN "not_moderator" (role cache-first, up to 60 s stale); missing or SUSPENDED =>
+	// NOT_FOUND; ARCHIVED is readable. Rows carry the post's text, author and media count, because a waiting post is
+	// withheld from everyone but its author (GetPost answers "post not found" to a moderator too). Order: post id
+	// ascending (oldest first), one equality query on the posts collection's automatic indexes (no composite index).
+	// Paging as ListHiddenCommunityPosts: page_size 0 => 20, max 50; page_token sealed to the caller and the community,
+	// 24 h; "" => no more.
+	ListPendingCommunityPosts(context.Context, *connect.Request[v1.ListPendingCommunityPostsRequest]) (*connect.Response[v1.ListPendingCommunityPostsResponse], error)
+	// Approve (approve=true) or decline a waiting post. Owner and moderators only, else FORBIDDEN "not_moderator";
+	// missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived". A post that is not waiting in
+	// this community (never was, or already decided, or deleted) => success, the idempotency doc only. Approve lists the
+	// post in the community feed (at its creation time); decline keeps it withheld for good (its author still sees it,
+	// marked declined, and may delete it). Both write an APPROVE_POST or DECLINE_POST log entry and notify the author
+	// (community_post_approved, community_post_declined). One transaction: idempotency doc, the community (fresh), the
+	// actor's memberships, the post (fresh), then the post, the community (log) and idempotency. Counts toward
+	// "community_mod_actions_daily".
+	DecideCommunityPost(context.Context, *connect.Request[v1.DecideCommunityPostRequest]) (*connect.Response[v1.DecideCommunityPostResponse], error)
 }
 
 // NewCommunityServiceClient constructs a client for the dzeroth.communities.v1.CommunityService
@@ -538,26 +561,41 @@ func NewCommunityServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(communityServiceMethods.ByName("SetCommunityPin")),
 			connect.WithClientOptions(opts...),
 		),
+		listPendingCommunityPosts: connect.NewClient[v1.ListPendingCommunityPostsRequest, v1.ListPendingCommunityPostsResponse](
+			httpClient,
+			baseURL+CommunityServiceListPendingCommunityPostsProcedure,
+			connect.WithSchema(communityServiceMethods.ByName("ListPendingCommunityPosts")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		decideCommunityPost: connect.NewClient[v1.DecideCommunityPostRequest, v1.DecideCommunityPostResponse](
+			httpClient,
+			baseURL+CommunityServiceDecideCommunityPostProcedure,
+			connect.WithSchema(communityServiceMethods.ByName("DecideCommunityPost")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // communityServiceClient implements CommunityServiceClient.
 type communityServiceClient struct {
-	createCommunity          *connect.Client[v1.CreateCommunityRequest, v1.CreateCommunityResponse]
-	updateCommunity          *connect.Client[v1.UpdateCommunityRequest, v1.UpdateCommunityResponse]
-	getCommunity             *connect.Client[v1.GetCommunityRequest, v1.GetCommunityResponse]
-	listCommunities          *connect.Client[v1.ListCommunitiesRequest, v1.ListCommunitiesResponse]
-	listMyCommunities        *connect.Client[v1.ListMyCommunitiesRequest, v1.ListMyCommunitiesResponse]
-	joinCommunity            *connect.Client[v1.JoinCommunityRequest, v1.JoinCommunityResponse]
-	leaveCommunity           *connect.Client[v1.LeaveCommunityRequest, v1.LeaveCommunityResponse]
-	listCommunityMembers     *connect.Client[v1.ListCommunityMembersRequest, v1.ListCommunityMembersResponse]
-	searchCommunityMembers   *connect.Client[v1.SearchCommunityMembersRequest, v1.SearchCommunityMembersResponse]
-	hideCommunityPost        *connect.Client[v1.HideCommunityPostRequest, v1.HideCommunityPostResponse]
-	restoreCommunityPost     *connect.Client[v1.RestoreCommunityPostRequest, v1.RestoreCommunityPostResponse]
-	setMemberRole            *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
-	listModerationLog        *connect.Client[v1.ListModerationLogRequest, v1.ListModerationLogResponse]
-	listHiddenCommunityPosts *connect.Client[v1.ListHiddenCommunityPostsRequest, v1.ListHiddenCommunityPostsResponse]
-	setCommunityPin          *connect.Client[v1.SetCommunityPinRequest, v1.SetCommunityPinResponse]
+	createCommunity           *connect.Client[v1.CreateCommunityRequest, v1.CreateCommunityResponse]
+	updateCommunity           *connect.Client[v1.UpdateCommunityRequest, v1.UpdateCommunityResponse]
+	getCommunity              *connect.Client[v1.GetCommunityRequest, v1.GetCommunityResponse]
+	listCommunities           *connect.Client[v1.ListCommunitiesRequest, v1.ListCommunitiesResponse]
+	listMyCommunities         *connect.Client[v1.ListMyCommunitiesRequest, v1.ListMyCommunitiesResponse]
+	joinCommunity             *connect.Client[v1.JoinCommunityRequest, v1.JoinCommunityResponse]
+	leaveCommunity            *connect.Client[v1.LeaveCommunityRequest, v1.LeaveCommunityResponse]
+	listCommunityMembers      *connect.Client[v1.ListCommunityMembersRequest, v1.ListCommunityMembersResponse]
+	searchCommunityMembers    *connect.Client[v1.SearchCommunityMembersRequest, v1.SearchCommunityMembersResponse]
+	hideCommunityPost         *connect.Client[v1.HideCommunityPostRequest, v1.HideCommunityPostResponse]
+	restoreCommunityPost      *connect.Client[v1.RestoreCommunityPostRequest, v1.RestoreCommunityPostResponse]
+	setMemberRole             *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	listModerationLog         *connect.Client[v1.ListModerationLogRequest, v1.ListModerationLogResponse]
+	listHiddenCommunityPosts  *connect.Client[v1.ListHiddenCommunityPostsRequest, v1.ListHiddenCommunityPostsResponse]
+	setCommunityPin           *connect.Client[v1.SetCommunityPinRequest, v1.SetCommunityPinResponse]
+	listPendingCommunityPosts *connect.Client[v1.ListPendingCommunityPostsRequest, v1.ListPendingCommunityPostsResponse]
+	decideCommunityPost       *connect.Client[v1.DecideCommunityPostRequest, v1.DecideCommunityPostResponse]
 }
 
 // CreateCommunity calls dzeroth.communities.v1.CommunityService.CreateCommunity.
@@ -633,6 +671,17 @@ func (c *communityServiceClient) ListHiddenCommunityPosts(ctx context.Context, r
 // SetCommunityPin calls dzeroth.communities.v1.CommunityService.SetCommunityPin.
 func (c *communityServiceClient) SetCommunityPin(ctx context.Context, req *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error) {
 	return c.setCommunityPin.CallUnary(ctx, req)
+}
+
+// ListPendingCommunityPosts calls
+// dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts.
+func (c *communityServiceClient) ListPendingCommunityPosts(ctx context.Context, req *connect.Request[v1.ListPendingCommunityPostsRequest]) (*connect.Response[v1.ListPendingCommunityPostsResponse], error) {
+	return c.listPendingCommunityPosts.CallUnary(ctx, req)
+}
+
+// DecideCommunityPost calls dzeroth.communities.v1.CommunityService.DecideCommunityPost.
+func (c *communityServiceClient) DecideCommunityPost(ctx context.Context, req *connect.Request[v1.DecideCommunityPostRequest]) (*connect.Response[v1.DecideCommunityPostResponse], error) {
+	return c.decideCommunityPost.CallUnary(ctx, req)
 }
 
 // CommunityServiceHandler is an implementation of the dzeroth.communities.v1.CommunityService
@@ -833,6 +882,23 @@ type CommunityServiceHandler interface {
 	// idempotency. A hide of a pinned post unpins it in the hide's own write. Counts toward
 	// "community_mod_actions_daily". Returns the community as stored.
 	SetCommunityPin(context.Context, *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error)
+	// The posts waiting for approval in this community (Post approval): the queue behind "Posts to review". Owner and
+	// moderators only, else FORBIDDEN "not_moderator" (role cache-first, up to 60 s stale); missing or SUSPENDED =>
+	// NOT_FOUND; ARCHIVED is readable. Rows carry the post's text, author and media count, because a waiting post is
+	// withheld from everyone but its author (GetPost answers "post not found" to a moderator too). Order: post id
+	// ascending (oldest first), one equality query on the posts collection's automatic indexes (no composite index).
+	// Paging as ListHiddenCommunityPosts: page_size 0 => 20, max 50; page_token sealed to the caller and the community,
+	// 24 h; "" => no more.
+	ListPendingCommunityPosts(context.Context, *connect.Request[v1.ListPendingCommunityPostsRequest]) (*connect.Response[v1.ListPendingCommunityPostsResponse], error)
+	// Approve (approve=true) or decline a waiting post. Owner and moderators only, else FORBIDDEN "not_moderator";
+	// missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived". A post that is not waiting in
+	// this community (never was, or already decided, or deleted) => success, the idempotency doc only. Approve lists the
+	// post in the community feed (at its creation time); decline keeps it withheld for good (its author still sees it,
+	// marked declined, and may delete it). Both write an APPROVE_POST or DECLINE_POST log entry and notify the author
+	// (community_post_approved, community_post_declined). One transaction: idempotency doc, the community (fresh), the
+	// actor's memberships, the post (fresh), then the post, the community (log) and idempotency. Counts toward
+	// "community_mod_actions_daily".
+	DecideCommunityPost(context.Context, *connect.Request[v1.DecideCommunityPostRequest]) (*connect.Response[v1.DecideCommunityPostResponse], error)
 }
 
 // NewCommunityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -939,6 +1005,19 @@ func NewCommunityServiceHandler(svc CommunityServiceHandler, opts ...connect.Han
 		connect.WithSchema(communityServiceMethods.ByName("SetCommunityPin")),
 		connect.WithHandlerOptions(opts...),
 	)
+	communityServiceListPendingCommunityPostsHandler := connect.NewUnaryHandler(
+		CommunityServiceListPendingCommunityPostsProcedure,
+		svc.ListPendingCommunityPosts,
+		connect.WithSchema(communityServiceMethods.ByName("ListPendingCommunityPosts")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	communityServiceDecideCommunityPostHandler := connect.NewUnaryHandler(
+		CommunityServiceDecideCommunityPostProcedure,
+		svc.DecideCommunityPost,
+		connect.WithSchema(communityServiceMethods.ByName("DecideCommunityPost")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.communities.v1.CommunityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CommunityServiceCreateCommunityProcedure:
@@ -971,6 +1050,10 @@ func NewCommunityServiceHandler(svc CommunityServiceHandler, opts ...connect.Han
 			communityServiceListHiddenCommunityPostsHandler.ServeHTTP(w, r)
 		case CommunityServiceSetCommunityPinProcedure:
 			communityServiceSetCommunityPinHandler.ServeHTTP(w, r)
+		case CommunityServiceListPendingCommunityPostsProcedure:
+			communityServiceListPendingCommunityPostsHandler.ServeHTTP(w, r)
+		case CommunityServiceDecideCommunityPostProcedure:
+			communityServiceDecideCommunityPostHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1038,4 +1121,12 @@ func (UnimplementedCommunityServiceHandler) ListHiddenCommunityPosts(context.Con
 
 func (UnimplementedCommunityServiceHandler) SetCommunityPin(context.Context, *connect.Request[v1.SetCommunityPinRequest]) (*connect.Response[v1.SetCommunityPinResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.SetCommunityPin is not implemented"))
+}
+
+func (UnimplementedCommunityServiceHandler) ListPendingCommunityPosts(context.Context, *connect.Request[v1.ListPendingCommunityPostsRequest]) (*connect.Response[v1.ListPendingCommunityPostsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.ListPendingCommunityPosts is not implemented"))
+}
+
+func (UnimplementedCommunityServiceHandler) DecideCommunityPost(context.Context, *connect.Request[v1.DecideCommunityPostRequest]) (*connect.Response[v1.DecideCommunityPostResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.communities.v1.CommunityService.DecideCommunityPost is not implemented"))
 }

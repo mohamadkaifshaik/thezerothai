@@ -611,7 +611,7 @@ type IDSource interface {
 
 // TxCommunityReader reads community status and membership in the acceptance transaction.
 type TxCommunityReader interface {
-	communities.TxMemberReader
+	MemberInTx(ctx context.Context, tx *firestore.Transaction, communityID, uid string) (communities.MemberState, error)
 	GetInTx(context.Context, *firestore.Transaction, string) (communities.Community, error)
 }
 

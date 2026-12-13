@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 	"testing"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
@@ -29,17 +30,18 @@ func (gateReader) Memberships(context.Context, string) (Memberships, error) {
 
 // gateMembers is a TxMemberReader; mu guards state because tests may call it from several goroutines under -race.
 type gateMembers struct {
-	mu    sync.Mutex
-	state MemberState
-	err   error
-	calls int
+	mu       sync.Mutex
+	state    MemberState
+	joinedAt time.Time
+	err      error
+	calls    int
 }
 
-func (m *gateMembers) MemberInTx(context.Context, *firestore.Transaction, string, string) (MemberState, error) {
+func (m *gateMembers) MemberSinceInTx(context.Context, *firestore.Transaction, string, string) (MemberState, time.Time, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.calls++
-	return m.state, m.err
+	return m.state, m.joinedAt, m.err
 }
 
 func wantErr(t *testing.T, err error, code connect.Code, reason commonv1.ErrorReason, meta, val string) {
@@ -119,7 +121,11 @@ func TestPostGate_CheckMember(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			m := &gateMembers{state: tt.state}
-			tt.fn(t, NewPostGate(gateReader{}, m, nil).CheckMember(context.Background(), nil, testCID, "u1"))
+			hold, err := NewPostGate(gateReader{}, m, nil).CheckMember(context.Background(), nil, testCID, "u1")
+			if hold {
+				t.Fatal("hold with post approval off")
+			}
+			tt.fn(t, err)
 			if m.calls != 1 {
 				t.Fatalf("member reads = %d, want 1", m.calls)
 			}
@@ -128,7 +134,7 @@ func TestPostGate_CheckMember(t *testing.T) {
 	t.Run("read error passes through", func(t *testing.T) {
 		t.Parallel()
 		boom := errors.New("boom")
-		err := NewPostGate(gateReader{}, &gateMembers{err: boom}, nil).CheckMember(context.Background(), nil, testCID, "u1")
+		_, err := NewPostGate(gateReader{}, &gateMembers{err: boom}, nil).CheckMember(context.Background(), nil, testCID, "u1")
 		if !errors.Is(err, boom) {
 			t.Fatalf("err = %v", err)
 		}
@@ -253,3 +259,37 @@ type roleReader struct {
 }
 
 func (r roleReader) Role(context.Context, string, string) (Role, error) { return r.role, r.err }
+
+// TestPostGate_CheckMemberHold: post approval holds a plain member's post per the setting; the owner and moderators never wait; a new
+// member is one who joined less than NewMemberWindow ago (an unknown join time counts as new).
+func TestPostGate_CheckMemberHold(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	old, recent := now.Add(-NewMemberWindow-time.Hour), now.Add(-time.Hour)
+	for _, tt := range []struct {
+		name     string
+		mode     PostApproval
+		uid      string
+		joinedAt time.Time
+		want     bool
+	}{
+		{"off", PostApprovalOff, "u1", recent, false},
+		{"all holds an old member", PostApprovalAll, "u1", old, true},
+		{"all never holds the owner", PostApprovalAll, "owner", recent, false},
+		{"all never holds a moderator", PostApprovalAll, "mod", recent, false},
+		{"new members holds a recent joiner", PostApprovalNewMembers, "u1", recent, true},
+		{"new members passes an old member", PostApprovalNewMembers, "u1", old, false},
+		{"new members holds an unknown join time", PostApprovalNewMembers, "u1", time.Time{}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := Community{ID: testCID, OwnerID: "owner", ModeratorIDs: []string{"mod"}, Status: StatusActive, PostApproval: tt.mode}
+			g := NewPostGate(gateReader{c: c}, &gateMembers{state: MemberJoined, joinedAt: tt.joinedAt}, nil)
+			g.now = func() time.Time { return now }
+			hold, err := g.CheckMember(context.Background(), nil, testCID, tt.uid)
+			if err != nil || hold != tt.want {
+				t.Fatalf("hold=%v err=%v, want %v", hold, err, tt.want)
+			}
+		})
+	}
+}

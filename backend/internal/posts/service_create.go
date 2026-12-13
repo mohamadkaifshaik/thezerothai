@@ -164,6 +164,12 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 		if parent, err = s.replyParent(ctx, uid, in.ReplyToPostID); err != nil {
 			return nil, err
 		}
+		// A post waiting for (or declined by) post approval takes no replies, its author's included: only its author can see it,
+		// and a reply would be listed on its own.
+		if parent.HeldByCommunity() {
+			logger.SetRequestField(ctx, fieldAudience, "community_pending")
+			return nil, ErrCommunityPendingShare()
+		}
 		// After the visibility check (NOT_FOUND first), before mentions and the transaction.
 		if err = s.enforceReplyPolicy(ctx, uid, parent); err != nil {
 			return nil, err

@@ -302,6 +302,13 @@ func uidScanCaseTable() map[string]uidScanCase {
 		communitiesv1connect.CommunityServiceListHiddenCommunityPostsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &communitiesv1.ListHiddenCommunityPostsRequest{CommunityId: w.KF, PageSize: 20}
 		}},
+		communitiesv1connect.CommunityServiceListPendingCommunityPostsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &communitiesv1.ListPendingCommunityPostsRequest{CommunityId: w.KF, PageSize: 20}
+		}},
+		// A decision on a post that is not waiting: a success that writes the idempotency doc only, whatever the scan's order.
+		communitiesv1connect.CommunityServiceDecideCommunityPostProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &communitiesv1.DecideCommunityPostRequest{IdempotencyKey: uidScanKey("cdecide"), CommunityId: w.KF, PostId: w.KFPost, Approve: true}
+		}},
 
 		// ---- engagement ----
 		engagementv1connect.EngagementServiceLikePostProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {

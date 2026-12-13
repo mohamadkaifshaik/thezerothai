@@ -172,6 +172,10 @@ func logActionToProto(a string) communitiesv1.ModerationLogAction {
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_APPROVE_REQUEST
 	case ActionDeclineReq:
 		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_DECLINE_REQUEST
+	case ActionApprovePost:
+		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_APPROVE_POST
+	case ActionDeclinePost:
+		return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_DECLINE_POST
 	}
 	return communitiesv1.ModerationLogAction_MODERATION_LOG_ACTION_UNSPECIFIED
 }

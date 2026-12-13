@@ -66,6 +66,10 @@ func pushText(t Type) (title, body string) {
 		return "New join request", "Someone asked to join a private community you moderate"
 	case TypeCommunityJoinApproved:
 		return "Request approved", "You're now a member of a private community"
+	case TypeCommunityPostApproved:
+		return "Post approved", "A moderator approved your post. It's now in the community"
+	case TypeCommunityPostDeclined:
+		return "Post not approved", "A moderator didn't approve your post for a community"
 	}
 	return "Notification", "You have a new notification"
 }

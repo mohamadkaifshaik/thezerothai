@@ -29,6 +29,7 @@ type fakeGate struct {
 	memberErr   error
 	replyChecks int
 	memberAsks  int
+	hold        bool // CheckMember's post approval answer
 }
 
 func (g *fakeGate) CanReply(context.Context, string, string) error {
@@ -59,8 +60,10 @@ func (g *fakeGate) Admit(_ context.Context, cid string) (string, bool, error) {
 	return g.name, g.private, g.admitErr
 }
 
-func (g *fakeGate) CheckMember(context.Context, *firestore.Transaction, string, string) error {
-	return nil
+func (g *fakeGate) CheckMember(context.Context, *firestore.Transaction, string, string) (bool, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.hold, nil
 }
 
 func (g *fakeGate) AllowPost(context.Context, string, string) error { return nil }

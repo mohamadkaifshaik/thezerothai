@@ -82,5 +82,6 @@ func (f *audienceFilter) finish() error {
 
 // offFeed is the Home and list rule for a private community's posts: they are never fanned out to followers, members
 // included (members read them in the community, and in a pinned COMMUNITY tab, which is the community feed). The author's
-// own profile and the community feed decide them through Audience instead.
-func offFeed(p *posts.Post) bool { return p.PrivateCommunityID == "" }
+// own profile and the community feed decide them through Audience instead. A post held by its community's post approval is never
+// fanned out either (only its author may see it, on their own profile).
+func offFeed(p *posts.Post) bool { return p.PrivateCommunityID == "" && !p.HeldByCommunity() }

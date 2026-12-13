@@ -426,7 +426,7 @@ func (s *Server) filterEmbeds(ctx context.Context, caller, target string, ps []*
 			need = true
 			break
 		}
-		if p.PrivateCommunityID != "" && p.AuthorID != caller { // a private community's post: members only (Decide)
+		if (p.PrivateCommunityID != "" || p.HeldByCommunity()) && p.AuthorID != caller { // members only, or author only (Decide)
 			need = true
 			break
 		}

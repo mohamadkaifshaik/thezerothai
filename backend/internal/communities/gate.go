@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"cloud.google.com/go/firestore"
 
@@ -11,9 +12,10 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
-// TxMemberReader reads a member doc inside a transaction (FirestoreRepo.MemberInTx).
+// TxMemberReader reads a member doc inside a transaction (FirestoreRepo.MemberSinceInTx): the state and, for JOINED, the join time
+// (zero when the doc has none).
 type TxMemberReader interface {
-	MemberInTx(ctx context.Context, tx *firestore.Transaction, communityID, uid string) (MemberState, error)
+	MemberSinceInTx(ctx context.Context, tx *firestore.Transaction, communityID, uid string) (MemberState, time.Time, error)
 }
 
 // PostGate implements posts.CommunityGate: posts declares the seam and never imports this package, so the methods
@@ -23,11 +25,12 @@ type PostGate struct {
 	members     TxMemberReader
 	cap         *ratelimit.DailyCap
 	cached      CachedMembers // the Reader itself when it can answer a member lookup alone; nil = use Reader.Role
+	now         func() time.Time
 }
 
 // NewPostGate builds the gate. cap is the per (uid, community) daily cap (COMMUNITY_POSTS_PER_COMMUNITY_PER_DAY); nil means no cap.
 func NewPostGate(r Reader, m TxMemberReader, cap *ratelimit.DailyCap) *PostGate {
-	g := &PostGate{communities: r, members: m, cap: cap}
+	g := &PostGate{communities: r, members: m, cap: cap, now: time.Now}
 	if c, ok := r.(CachedMembers); ok {
 		g.cached = c
 	}
@@ -54,20 +57,30 @@ func (g *PostGate) Admit(ctx context.Context, cid string) (string, bool, error) 
 	return c.Name, c.Private(), nil
 }
 
-// CheckMember is step 3: the caller's member doc read fresh inside tx. JOINED passes; BANNED is FORBIDDEN banned; no doc is FORBIDDEN
-// not_member.
-func (g *PostGate) CheckMember(ctx context.Context, tx *firestore.Transaction, cid, uid string) error {
-	st, err := g.members.MemberInTx(ctx, tx, cid, uid)
+// CheckMember is step 3: the caller's member doc read fresh inside tx. JOINED passes; BANNED is FORBIDDEN banned; no doc (and a pending
+// join request) is FORBIDDEN not_member. For a JOINED caller, hold is the community's post approval (Community.HoldsPostOf): the setting
+// and the roles from the 60 s community cache (Admit already loaded the entry, so this is a memory read), the join time from the fresh
+// doc. A setting turned on or off reaches this path within a minute.
+func (g *PostGate) CheckMember(ctx context.Context, tx *firestore.Transaction, cid, uid string) (bool, error) {
+	st, joinedAt, err := g.members.MemberSinceInTx(ctx, tx, cid, uid)
 	if err != nil {
-		return err
+		return false, err
 	}
 	switch st {
 	case MemberJoined:
-		return nil
 	case MemberBanned:
-		return Forbidden(ReasonBanned)
+		return false, Forbidden(ReasonBanned)
+	default:
+		return false, Forbidden(ReasonNotMember)
 	}
-	return Forbidden(ReasonNotMember)
+	c, err := g.communities.Get(ctx, cid)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return false, NotFoundError()
+		}
+		return false, logger.RedactErr(fmt.Errorf("communities: gate: load community: %w", err), cid)
+	}
+	return c.HoldsPostOf(uid, joinedAt, g.now()), nil
 }
 
 // AllowPost is the end of step 4: one unit of the (uid, community) cap, keyed "uid|cid", per instance and IST day. RATE_LIMITED

@@ -40,6 +40,9 @@ type CommunityModerator interface {
 	// ListedRoot reads the post FRESH inside tx and reports whether it is a root POST or QUOTE whose community.id is cid, listed now
 	// (communityId == cid) and without `moderation`. Missing is false with no error. It writes nothing (the pin check, communities.SetPin).
 	ListedRoot(ctx context.Context, tx *firestore.Transaction, postID, cid string) (bool, error)
+	// ListPending and DecidePending are post approval; see community_pending.go.
+	ListPending(ctx context.Context, cid, after string, limit int) (rows []PendingRow, last string, n int, err error)
+	DecidePending(ctx context.Context, tx *firestore.Transaction, postID, cid string, approve bool) (found bool, authorID string, err error)
 	// ListHidden and RestoreHiddenPage are the platform's side; see community_hidden.go.
 	ListHidden(ctx context.Context, cid, after string, limit int, each HiddenRowFunc) (rows int, last string, err error)
 	RestoreHiddenPage(ctx context.Context, tx *firestore.Transaction, cid, after string, limit int, want HiddenRowFunc) (res HiddenPageResult, err error)
@@ -54,6 +57,8 @@ type listingDoc struct {
 	Moderation              string        `firestore:"moderation"`
 	CommunityHidden         bool          `firestore:"communityHidden"`
 	Community               *communityDoc `firestore:"community"`
+	PendingCommunityID      string        `firestore:"pendingCommunityId"`
+	CommunityDeclined       bool          `firestore:"communityDeclined"`
 }
 
 // firestoreModerator implements CommunityModerator on the process's Firestore client.
@@ -89,7 +94,8 @@ func (m *firestoreModerator) SetCommunityListing(ctx context.Context, tx *firest
 	case !reply && (d.Kind == string(KindRepost) || d.Community == nil || d.Community.ID != cid):
 		return false, false, false, nil
 	}
-	if d.Moderation != "" {
+	// A post held by post approval is the queue's (DecideCommunityPost): a restore must never list it past the approval.
+	if d.Moderation != "" || d.PendingCommunityID != "" || d.CommunityDeclined {
 		return false, false, false, nil
 	}
 	if guard != nil {

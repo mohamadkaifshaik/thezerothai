@@ -399,6 +399,7 @@ func TestUpdateCommunity_Validation(t *testing.T) {
 		{"bad rule", UpdateInput{Key: goodKey, CommunityID: testCID, Rules: &[]Rule{{Title: ""}}}, "rules"},
 		{"category cannot be cleared", UpdateInput{Key: goodKey, CommunityID: testCID, Category: catPtr("")}, "category"},
 		{"unknown category", UpdateInput{Key: goodKey, CommunityID: testCID, Category: catPtr(categoryUnknown)}, "category"},
+		{"unknown post approval", UpdateInput{Key: goodKey, CommunityID: testCID, PostApproval: approvalPtr(postApprovalUnknown)}, "post_approval"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -435,20 +436,20 @@ func TestUpdateCommunity_PassesSetFieldsAndMapsErrors(t *testing.T) {
 	})
 	t.Run("a nil Rules list is not an empty one in the idempotency hash", func(t *testing.T) {
 		empty := []Rule{}
-		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, &empty, nil, nil) {
+		if updateHash(testCID, nil, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, &empty, nil, nil, nil) {
 			t.Error("unset rules and an empty rule list hash alike")
 		}
-		if updateHash(testCID, str(""), nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil, nil) {
+		if updateHash(testCID, str(""), nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil, nil, nil) {
 			t.Error("an empty name and an unset name hash alike")
 		}
-		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(otherCID, nil, nil, nil, nil, nil) {
+		if updateHash(testCID, nil, nil, nil, nil, nil, nil) == updateHash(otherCID, nil, nil, nil, nil, nil, nil) {
 			t.Error("the community id is not in the hash")
 		}
 		tech := CategoryTech
-		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, &tech, nil) {
+		if updateHash(testCID, nil, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, &tech, nil, nil) {
 			t.Error("the category is not in the hash")
 		}
-		if updateHash(testCID, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil, str("")) {
+		if updateHash(testCID, nil, nil, nil, nil, nil, nil) == updateHash(testCID, nil, nil, nil, nil, str(""), nil) {
 			t.Error("removing the avatar and leaving it unset hash alike")
 		}
 	})
@@ -705,5 +706,18 @@ func TestCategories_ValidIsTheFixedList(t *testing.T) {
 		if c.Valid() {
 			t.Errorf("%q is Valid", c)
 		}
+	}
+}
+
+func approvalPtr(a PostApproval) *PostApproval { return &a }
+
+// TestUpdateHash_PostApproval: the setting is in the idempotency hash only when set, so an older request hashes as before.
+func TestUpdateHash_PostApproval(t *testing.T) {
+	base := updateHash(testCID, nil, nil, nil, nil, nil, nil)
+	if base == updateHash(testCID, nil, nil, nil, nil, nil, approvalPtr(PostApprovalAll)) {
+		t.Error("the post approval setting is not in the hash")
+	}
+	if updateHash(testCID, nil, nil, nil, nil, nil, approvalPtr(PostApprovalOff)) == base {
+		t.Error("turning post approval off and leaving it unset hash alike")
 	}
 }

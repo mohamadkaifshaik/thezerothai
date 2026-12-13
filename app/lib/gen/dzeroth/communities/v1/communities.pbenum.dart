@@ -391,6 +391,16 @@ class ModerationLogAction extends $pb.ProtobufEnum {
       ModerationLogAction._(
           14, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_DECLINE_REQUEST');
 
+  /// A waiting post was approved (post_id set).
+  static const ModerationLogAction MODERATION_LOG_ACTION_APPROVE_POST =
+      ModerationLogAction._(
+          15, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_APPROVE_POST');
+
+  /// A waiting post was declined (post_id set).
+  static const ModerationLogAction MODERATION_LOG_ACTION_DECLINE_POST =
+      ModerationLogAction._(
+          16, _omitEnumNames ? '' : 'MODERATION_LOG_ACTION_DECLINE_POST');
+
   static const $core.List<ModerationLogAction> values = <ModerationLogAction>[
     MODERATION_LOG_ACTION_UNSPECIFIED,
     MODERATION_LOG_ACTION_HIDE,
@@ -407,14 +417,55 @@ class ModerationLogAction extends $pb.ProtobufEnum {
     MODERATION_LOG_ACTION_UNPIN,
     MODERATION_LOG_ACTION_APPROVE_REQUEST,
     MODERATION_LOG_ACTION_DECLINE_REQUEST,
+    MODERATION_LOG_ACTION_APPROVE_POST,
+    MODERATION_LOG_ACTION_DECLINE_POST,
   ];
 
   static final $core.List<ModerationLogAction?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 14);
+      $pb.ProtobufEnum.$_initByValueList(values, 16);
   static ModerationLogAction? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ModerationLogAction._(super.value, super.name);
+}
+
+/// Which new root posts and quotes wait for a moderator before the community lists them (Post approval). Replies are
+/// never held. The owner and moderators are never held.
+class CommunityPostApproval extends $pb.ProtobufEnum {
+  /// Unset: OFF on read; on UpdateCommunity, unchanged.
+  static const CommunityPostApproval COMMUNITY_POST_APPROVAL_UNSPECIFIED =
+      CommunityPostApproval._(
+          0, _omitEnumNames ? '' : 'COMMUNITY_POST_APPROVAL_UNSPECIFIED');
+
+  /// Every member's post is listed at once (the default).
+  static const CommunityPostApproval COMMUNITY_POST_APPROVAL_OFF =
+      CommunityPostApproval._(
+          1, _omitEnumNames ? '' : 'COMMUNITY_POST_APPROVAL_OFF');
+
+  /// Posts by members who joined less than 7 days ago wait for approval.
+  static const CommunityPostApproval COMMUNITY_POST_APPROVAL_NEW_MEMBERS =
+      CommunityPostApproval._(
+          2, _omitEnumNames ? '' : 'COMMUNITY_POST_APPROVAL_NEW_MEMBERS');
+
+  /// Every member's post waits for approval.
+  static const CommunityPostApproval COMMUNITY_POST_APPROVAL_ALL =
+      CommunityPostApproval._(
+          3, _omitEnumNames ? '' : 'COMMUNITY_POST_APPROVAL_ALL');
+
+  static const $core.List<CommunityPostApproval> values =
+      <CommunityPostApproval>[
+    COMMUNITY_POST_APPROVAL_UNSPECIFIED,
+    COMMUNITY_POST_APPROVAL_OFF,
+    COMMUNITY_POST_APPROVAL_NEW_MEMBERS,
+    COMMUNITY_POST_APPROVAL_ALL,
+  ];
+
+  static final $core.List<CommunityPostApproval?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static CommunityPostApproval? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CommunityPostApproval._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

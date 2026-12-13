@@ -299,4 +299,34 @@ abstract final class CommunityService {
     dzerothcommunitiesv1communities.SetCommunityPinRequest.new,
     dzerothcommunitiesv1communities.SetCommunityPinResponse.new,
   );
+
+  /// The posts waiting for approval in this community (Post approval): the queue behind "Posts to review". Owner and
+  /// moderators only, else FORBIDDEN "not_moderator" (role cache-first, up to 60 s stale); missing or SUSPENDED =>
+  /// NOT_FOUND; ARCHIVED is readable. Rows carry the post's text, author and media count, because a waiting post is
+  /// withheld from everyone but its author (GetPost answers "post not found" to a moderator too). Order: post id
+  /// ascending (oldest first), one equality query on the posts collection's automatic indexes (no composite index).
+  /// Paging as ListHiddenCommunityPosts: page_size 0 => 20, max 50; page_token sealed to the caller and the community,
+  /// 24 h; "" => no more.
+  static const listPendingCommunityPosts = connect.Spec(
+    '/$name/ListPendingCommunityPosts',
+    connect.StreamType.unary,
+    dzerothcommunitiesv1communities.ListPendingCommunityPostsRequest.new,
+    dzerothcommunitiesv1communities.ListPendingCommunityPostsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Approve (approve=true) or decline a waiting post. Owner and moderators only, else FORBIDDEN "not_moderator";
+  /// missing or SUSPENDED => NOT_FOUND; ARCHIVED => COMMUNITY_STATE "community_archived". A post that is not waiting in
+  /// this community (never was, or already decided, or deleted) => success, the idempotency doc only. Approve lists the
+  /// post in the community feed (at its creation time); decline keeps it withheld for good (its author still sees it,
+  /// marked declined, and may delete it). Both write an APPROVE_POST or DECLINE_POST log entry and notify the author
+  /// (community_post_approved, community_post_declined). One transaction: idempotency doc, the community (fresh), the
+  /// actor's memberships, the post (fresh), then the post, the community (log) and idempotency. Counts toward
+  /// "community_mod_actions_daily".
+  static const decideCommunityPost = connect.Spec(
+    '/$name/DecideCommunityPost',
+    connect.StreamType.unary,
+    dzerothcommunitiesv1communities.DecideCommunityPostRequest.new,
+    dzerothcommunitiesv1communities.DecideCommunityPostResponse.new,
+  );
 }
