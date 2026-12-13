@@ -76,6 +76,13 @@ func (s *service) Delete(ctx context.Context, uid, idempotencyKey, postID string
 		// precondition is the batch's only guard).
 		stage = append(stage, func(b store.Batch) { s.links.StageRelease(b, p.RepostOfID, uid) })
 	}
+	// The counts this post holds on its parent and quoted post: their pending releases ride the same batch, so they
+	// exist exactly when the delete committed and the post_delete job can finish them (counter_release.go).
+	if cr, ok := s.repo.(counterReleaser); ok {
+		for k, target := range counterReleasesOf(p) {
+			stage = append(stage, func(b store.Batch) { cr.stageCounterRelease(b, p.ID, k, target) })
+		}
+	}
 	// The post_delete outbox item rides the same batch, so it exists exactly when the delete committed.
 	work, durable, err := s.postDeleteEntry(uid, p)
 	if err != nil {

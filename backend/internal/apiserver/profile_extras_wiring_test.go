@@ -175,3 +175,36 @@ func TestPostDeleteChain_ArticlesStep(t *testing.T) {
 		})
 	}
 }
+
+// TestPostDeleteChain_CountersStep: the counter release step runs on every message; only a release it had to finish is
+// appended, and its failure nacks while the other steps still ran.
+func TestPostDeleteChain_CountersStep(t *testing.T) {
+	tests := []struct {
+		name     string
+		counters stepFake
+		want     string
+		wantErr  string
+	}{
+		{"nothing pending adds nothing", stepFake{out: "noop"}, "done", ""},
+		{"a finished release is appended", stepFake{out: "counts_released"}, "done+counts_released", ""},
+		{"the counters step failing nacks", stepFake{err: errors.New("counters failed")}, "", "counters failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			media, eng, pins, art, cnt := stepFake{out: "noop"}, stepFake{out: "done"}, stepFake{out: "noop"}, stepFake{out: "noop"}, tt.counters
+			out, err := postDeleteChain{media: &media, eng: &eng, pins: &pins, articles: &art, counters: &cnt}.Handle(context.Background(), []byte(`{}`))
+			if media.n != 1 || eng.n != 1 || pins.n != 1 || art.n != 1 || cnt.n != 1 {
+				t.Fatalf("every step must run exactly once: media=%d eng=%d pins=%d articles=%d counters=%d", media.n, eng.n, pins.n, art.n, cnt.n)
+			}
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || out != tt.want {
+				t.Fatalf("outcome = %q, %v; want %q", out, err, tt.want)
+			}
+		})
+	}
+}

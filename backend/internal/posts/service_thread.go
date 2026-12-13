@@ -99,8 +99,9 @@ func (s *service) replyParent(ctx context.Context, uid, parentID string) (*Post,
 }
 
 // releaseParent decrements a deleted reply's parent counter. It runs after the reply's own delete committed
-// (exactly one caller wins the Exists precondition, so it runs once per reply) and is best effort: a failure
-// leaves the count one too high, which is cosmetic, and is logged (no ids).
+// (exactly one caller wins the Exists precondition, so it runs once per reply). With a durable repo the release was
+// staged in the delete batch and applies at most once: a failure here is logged (no ids) and the post_delete job
+// finishes it (counter_release.go). Without one (unit-test fakes) it is the plain best-effort decrement.
 func (s *service) releaseParent(ctx context.Context, p *Post) {
 	if p.ReplyToID == "" {
 		return
@@ -113,7 +114,13 @@ func (s *service) releaseParent(ctx context.Context, p *Post) {
 			author = parent.AuthorID
 		}
 	}
-	if err := s.repo.AddReplyCount(ctx, p.ReplyToID, -1, author, p.AuthorID); err != nil {
+	var err error
+	if cr, ok := s.repo.(counterReleaser); ok {
+		_, err = cr.releaseCounter(ctx, p.ID, releaseReply, p.ReplyToID, author, p.AuthorID)
+	} else {
+		err = s.repo.AddReplyCount(ctx, p.ReplyToID, -1, author, p.AuthorID)
+	}
+	if err != nil {
 		slog.WarnContext(ctx, "posts_reply_count_release_failed", "error", logger.RedactErr(err, p.AuthorID).Error())
 	}
 	s.cache.DeletePost(p.ReplyToID) // its replyCount changed; other instances converge within the cache TTL
