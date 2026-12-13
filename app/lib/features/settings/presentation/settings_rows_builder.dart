@@ -121,7 +121,7 @@ class _SettingsRows {
     required this.signInMethods,
     required this.signInMethodsReviewBanner,
     required this.scheduled,
-    required this.darkMode,
+    required this.appearance,
     required this.textSize,
     required this.dataUsage,
     required this.undoSend,
@@ -150,7 +150,8 @@ class _SettingsRows {
   final Widget? signInMethods;
   final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
-  final Widget darkMode;
+  /// The theme: System, Light or Dark (System follows the device).
+  final Widget appearance;
   final Widget? textSize;
   final Widget? dataUsage;
   final Widget? undoSend;
@@ -202,7 +203,7 @@ class _SettingsRows {
     // Only decides whether the category shows: its page is the push
     // switches themselves (`NotificationSettingsBody`).
     SettingsCategory.notifications => [?notifications],
-    SettingsCategory.display => [darkMode, ?textSize, ?dataUsage, ?undoSend],
+    SettingsCategory.display => [appearance, ?textSize, ?dataUsage, ?undoSend],
     SettingsCategory.about => [help, communityRules, privacyPolicy],
   };
 
@@ -239,7 +240,7 @@ class _SettingsRows {
           ],
         ),
         ('Posting & content', [?scheduled, ?undoSend]),
-        ('Preferences', [?notifications, darkMode, ?textSize, ?dataUsage]),
+        ('Preferences', [?notifications, appearance, ?textSize, ?dataUsage]),
         ('Data', [?export, ?unsent, ?deleteAccount]),
         ('About & support', [help, communityRules, privacyPolicy]),
       ];
@@ -262,7 +263,7 @@ class _SettingsRows {
       (
         'App',
         [
-          darkMode,
+          appearance,
           ?textSize,
           ?dataUsage,
           ?undoSend,
@@ -312,7 +313,7 @@ class _SettingsRows {
         'followers',
       ],
       SettingsCategory.display => [
-        'dark mode',
+        'appearance',
         if (textSize != null) 'text size',
         if (dataUsage != null) 'data usage',
         if (undoSend != null) 'undo send',
@@ -342,10 +343,6 @@ _SettingsRows _rowsFor(
     (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
   );
   final themeMode = context.select((ThemeModeCubit cubit) => cubit.state);
-  final darkMode =
-      themeMode == ThemeMode.dark ||
-      (themeMode == ThemeMode.system &&
-          Theme.of(context).brightness == Brightness.dark);
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
@@ -491,14 +488,17 @@ _SettingsRows _rowsFor(
     // A full-screen page over the shell, also in master-detail and in the
     // tablet list (never a detail page; the selection stays).
     scheduled: scheduledEnabled ? const ScheduledPostsRow() : null,
-    darkMode: SettingsRow(
+    // Applies at once; System follows the device's light or dark setting.
+    appearance: SettingsChoiceRow<ThemeMode>(
       icon: Icons.dark_mode_outlined,
-      title: 'Dark mode',
-      subtitle: 'Use the dark navy theme everywhere.',
-      toggled: darkMode,
-      onTap: () => context.read<ThemeModeCubit>().select(
-        darkMode ? ThemeMode.light : ThemeMode.dark,
-      ),
+      title: kAppearanceTitle,
+      selected: themeMode,
+      choices: const [
+        SettingsChoice(ThemeMode.system, 'System'),
+        SettingsChoice(ThemeMode.light, 'Light'),
+        SettingsChoice(ThemeMode.dark, 'Dark'),
+      ],
+      onSelected: (mode) => context.read<ThemeModeCubit>().select(mode),
     ),
     // Phones keep the mock's plain row; elsewhere it is an external link
     // like its About neighbours.
@@ -637,6 +637,9 @@ _SettingsRows _rowsFor(
     plansOn: plansOn,
   );
 }
+
+/// The theme row's title.
+const kAppearanceTitle = 'Appearance';
 
 String _maskedEmail(String email) {
   final separator = email.lastIndexOf('@');
