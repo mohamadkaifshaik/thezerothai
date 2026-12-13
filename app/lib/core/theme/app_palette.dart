@@ -67,6 +67,33 @@ abstract final class AppPalette {
     AppPostDetail.actionLight,
   ];
 
+  /// Group feed sender names on the light theme: each at least 5.7:1 on the
+  /// white incoming bubble (teal ink, sky, violet, amber, rose, green, blue,
+  /// magenta).
+  static const groupSendersLight = <Color>[
+    Color(0xFF087066),
+    Color(0xFF0369A1),
+    Color(0xFF7C3AED),
+    Color(0xFF8A4B00),
+    Color(0xFFBE123C),
+    Color(0xFF2B6E3A),
+    Color(0xFF1D4ED8),
+    Color(0xFFAA356B),
+  ];
+
+  /// The same eight hues on the dark theme: each at least 7.6:1 on the navy
+  /// incoming bubble (`#1B2A44`).
+  static const groupSendersDark = <Color>[
+    Color(0xFF19D3BE),
+    Color(0xFF7DD3FC),
+    Color(0xFFC4B5FD),
+    Color(0xFFF5B942),
+    Color(0xFFFDA4AF),
+    Color(0xFF86EFAC),
+    Color(0xFF93C5FD),
+    Color(0xFFF9A8D4),
+  ];
+
   /// The photo viewer's scrim: black at 60 %, and the same black clear (so
   /// the gradient does not pass through grey).
   static const Color photoScrim = Color(0x99000000);

@@ -20,7 +20,9 @@ GroupThreadItem system(String id, DateTime at) => GroupThreadItem(
 );
 
 void main() {
-  final t = DateTime(2026, 12, 10, 9);
+  // Relative to today, never a fixed date (test/guards/fixed_date_guard).
+  final now = DateTime.now();
+  final t = DateTime(now.year, now.month, now.day, 9);
 
   List<GroupFeedMessage> messages(List<GroupFeedRow> rows) =>
       rows.whereType<GroupFeedMessage>().toList().reversed.toList();
