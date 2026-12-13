@@ -67,6 +67,9 @@ type MediaServiceClient interface {
 	// "items"); full <= 2 MiB (the same signed range); declared width and height <= 1,280; thumb_content_type must be
 	// "image/jpeg" or "image/webp" (else VALIDATION field "thumb_content_type").
 	// A post video is uploaded alone: H.264 MP4, optional AAC, up to 5 minutes and 1920 pixels per side.
+	// A video may instead be uploaded in 8 MiB parts (UploadItem.full_part_md5s): one signed create-only PUT per part
+	// (x-goog-content-length-range <= 8 MiB, Content-MD5 of that part), so a dropped connection costs one part, not the
+	// file. Replaying the same idempotency_key re-signs every URL; a part already stored answers 412.
 	CreateUpload(context.Context, *connect.Request[v1.CreateUploadRequest]) (*connect.Response[v1.CreateUploadResponse], error)
 	// Verify and moderate uploaded objects, then publish. Per item: GCS object attrs + 512-byte ranged read
 	// (magic bytes) -> SafeSearch on every image, always (the full image, plus the thumbnail when VISION_SCREEN_THUMB
@@ -94,6 +97,10 @@ type MediaServiceClient interface {
 	// media item is REJECTED with reason "attempts" after 3 attempts that produced a valid assessment, or 8 claims in total;
 	// its objects are deleted. A busy GIF slot consumes no attempt.
 	// For videos the server screens a sheet of 4-15 sampled frames and the still thumbnail before publication.
+	// A video uploaded in parts is first assembled: every part's attrs (1 Class B each) must show its exact size and
+	// declared MD5, then one compose (1 Class A) pinned to those generations builds the full object, whose CRC32C must
+	// equal full_crc32c; the parts are then deleted. A part not stored yet answers MEDIA_NOT_READY ("the upload is not
+	// complete yet"); a part of the wrong size or MD5, or a CRC32C mismatch, is REJECTED ("invalid").
 	FinalizeUpload(context.Context, *connect.Request[v1.FinalizeUploadRequest]) (*connect.Response[v1.FinalizeUploadResponse], error)
 	// Transcribe an explicitly selected clip segment. Only its audio is sent.
 	// A segment is mono Ogg Opus, up to 55 seconds.
@@ -171,6 +178,9 @@ type MediaServiceHandler interface {
 	// "items"); full <= 2 MiB (the same signed range); declared width and height <= 1,280; thumb_content_type must be
 	// "image/jpeg" or "image/webp" (else VALIDATION field "thumb_content_type").
 	// A post video is uploaded alone: H.264 MP4, optional AAC, up to 5 minutes and 1920 pixels per side.
+	// A video may instead be uploaded in 8 MiB parts (UploadItem.full_part_md5s): one signed create-only PUT per part
+	// (x-goog-content-length-range <= 8 MiB, Content-MD5 of that part), so a dropped connection costs one part, not the
+	// file. Replaying the same idempotency_key re-signs every URL; a part already stored answers 412.
 	CreateUpload(context.Context, *connect.Request[v1.CreateUploadRequest]) (*connect.Response[v1.CreateUploadResponse], error)
 	// Verify and moderate uploaded objects, then publish. Per item: GCS object attrs + 512-byte ranged read
 	// (magic bytes) -> SafeSearch on every image, always (the full image, plus the thumbnail when VISION_SCREEN_THUMB
@@ -198,6 +208,10 @@ type MediaServiceHandler interface {
 	// media item is REJECTED with reason "attempts" after 3 attempts that produced a valid assessment, or 8 claims in total;
 	// its objects are deleted. A busy GIF slot consumes no attempt.
 	// For videos the server screens a sheet of 4-15 sampled frames and the still thumbnail before publication.
+	// A video uploaded in parts is first assembled: every part's attrs (1 Class B each) must show its exact size and
+	// declared MD5, then one compose (1 Class A) pinned to those generations builds the full object, whose CRC32C must
+	// equal full_crc32c; the parts are then deleted. A part not stored yet answers MEDIA_NOT_READY ("the upload is not
+	// complete yet"); a part of the wrong size or MD5, or a CRC32C mismatch, is REJECTED ("invalid").
 	FinalizeUpload(context.Context, *connect.Request[v1.FinalizeUploadRequest]) (*connect.Response[v1.FinalizeUploadResponse], error)
 	// Transcribe an explicitly selected clip segment. Only its audio is sent.
 	// A segment is mono Ogg Opus, up to 55 seconds.

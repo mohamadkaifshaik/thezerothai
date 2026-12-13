@@ -7,6 +7,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/media/v1/media.pb.dart' as pb;
 import '../../domain/processed_image.dart';
 import 'media_repository.dart';
+import 'video_parts.dart';
 
 /// One image to upload. [id] is the caller's stable local id.
 class UploadJob {
@@ -64,6 +65,11 @@ class _Reservation {
   final List<String> group;
   bool putDone = false;
 
+  /// Parts of a video in parts that storage has stored. A re-signed
+  /// reservation of the same media id keeps them, so a resumed upload PUTs
+  /// only the parts still missing.
+  final Set<int> partsDone = {};
+
   /// The signed URLs are known to be unusable (storage refused the PUT).
   bool urlsDead = false;
 }
@@ -82,6 +88,10 @@ class _Reservation {
 ///   the image set is unchanged: the server returns the same media ids with
 ///   fresh URLs and charges no quota (backend `media/service.go`). A changed
 ///   set mints a new key;
+/// - a video larger than one part ([kUploadPartBytes], 8 MiB) goes up in
+///   parts, one signed PUT each: a dropped connection or expired URL costs the
+///   part in flight, and the retry (re-signed by the same replay when needed)
+///   sends only the parts not yet stored;
 /// - a rejected image stays rejected until the caller drops it.
 ///
 /// Create one per screen/intent; it holds no UI state.
@@ -141,6 +151,19 @@ class MediaUploader {
   final Map<String, UploadOutcome> _final = {};
   final Map<String, String> _keys = {};
 
+  /// Part checksums per job, keyed by the file's MD5 so an edited clip is
+  /// hashed again (hashing 96 MiB is not free).
+  final Map<String, (String, VideoParts)> _parts = {};
+
+  Future<VideoParts?> _partsOf(UploadJob job) async {
+    if (!uploadsInParts(job.image)) return null;
+    final cached = _parts[job.id];
+    if (cached != null && cached.$1 == job.image.fullMd5) return cached.$2;
+    final parts = await videoPartsOf(job.image.fullBytes);
+    _parts[job.id] = (job.image.fullMd5, parts);
+    return parts;
+  }
+
   UploadInterruptedException _anomaly(String message) {
     final error = UploadInterruptedException(message);
     _onUnexpectedError?.call(error, StackTrace.current);
@@ -179,6 +202,7 @@ class MediaUploader {
   void forget(String jobId) {
     _reservations.remove(jobId);
     _final.remove(jobId);
+    _parts.remove(jobId);
     // The create keys that named this photo go too: the server replays an
     // answer for a key it has seen, and that answer is signed for the old
     // pixels (an edited photo must reserve afresh).
@@ -373,10 +397,13 @@ class MediaUploader {
                 '${j.image.width}x${j.image.height}'
                 '${j.image.videoLabels == 0 ? '' : ':labels=${j.image.videoLabels}'}'].join(',')}';
       check();
+      final parts = [for (final job in batch) await _partsOf(job)];
+      check();
       final targets = await _repository.createUpload(
         idempotencyKey: _key(intent),
         purpose: purpose,
         images: [for (final job in batch) job.image],
+        parts: parts.any((p) => p != null) ? parts : null,
       );
       final received = _clock();
       final group = [for (final job in batch) job.id];
@@ -387,12 +414,17 @@ class MediaUploader {
             existing.target.mediaId == targets[i].mediaId) {
           continue; // replayed ids: already PUT, keep as is
         }
-        _reservations[batch[i].id] = _Reservation(
+        final renewed = _Reservation(
           target: targets[i],
           receivedAt: received,
           intent: intent,
           group: group,
         );
+        if (existing != null && existing.target.mediaId == targets[i].mediaId) {
+          // Fresh URLs for the same media id: the parts already stored stay.
+          renewed.partsDone.addAll(existing.partsDone);
+        }
+        _reservations[batch[i].id] = renewed;
       }
     }
 
@@ -416,8 +448,29 @@ class MediaUploader {
             onProgress == null || bytes.length < _streamedPutBytes
             ? null
             : (n) => onProgress(job.id, (before + n) / total);
-        check();
-        await _putObject(reservation.target.full, full, sent(0, full));
+        final fullParts = reservation.target.fullParts;
+        if (fullParts.isEmpty) {
+          check();
+          await _putObject(reservation.target.full, full, sent(0, full));
+        } else {
+          // One part at a time, in order: a failure keeps the parts already
+          // stored, and the retry (re-signed if needed) sends only the rest.
+          for (var p = 0; p < fullParts.length; p++) {
+            if (reservation.partsDone.contains(p)) continue;
+            check();
+            final part = partOf(full, p);
+            await _putObject(
+              fullParts[p],
+              part,
+              sent(p * kUploadPartBytes, part),
+            );
+            reservation.partsDone.add(p);
+            onProgress?.call(
+              job.id,
+              (p * kUploadPartBytes + part.length) / total,
+            );
+          }
+        }
         onProgress?.call(job.id, full.length / total);
         check();
         await _putObject(
@@ -480,14 +533,18 @@ class MediaUploader {
         // The server did not find the object: PUT it again (re-signed).
         final jobId = jobIdForMedia(error.mediaId ?? '');
         final reservation = jobId == null ? null : _reservations[jobId];
+        // A part the server did not find is sent again with the rest (the
+        // stored ones answer 412, which is success).
         if (reservation != null) {
           reservation.putDone = false;
           reservation.urlsDead = true;
+          reservation.partsDone.clear();
         } else {
           // Unknown media id: any object may be the missing one.
           for (final (_, r) in toFinalize) {
             r.putDone = false;
             r.urlsDead = true;
+            r.partsDone.clear();
           }
         }
         rethrow;

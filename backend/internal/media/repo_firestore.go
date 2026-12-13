@@ -55,11 +55,15 @@ type Doc struct {
 	Height           int    `firestore:"h"`
 	FullMD5          string `firestore:"fullMd5"`
 	ThumbMD5         string `firestore:"thumbMd5"`
-	Blurhash         string `firestore:"blurhash,omitempty"`
-	UploadPath       string `firestore:"uploadPath"`
-	ThumbUploadPath  string `firestore:"thumbUploadPath"`
-	PublicPath       string `firestore:"publicPath,omitempty"`
-	ThumbPath        string `firestore:"thumbPath,omitempty"`
+	// PartMD5s and FullCRC32C are set on a video uploaded in parts (UploadItem.PartMD5s): FullMD5 is then empty, the parts are
+	// u/{uid}/{id}.mp4.pNN (partObject) and FinalizeUpload composes them into UploadPath first.
+	PartMD5s        []string `firestore:"partMd5s,omitempty"`
+	FullCRC32C      string   `firestore:"fullCrc32c,omitempty"`
+	Blurhash        string   `firestore:"blurhash,omitempty"`
+	UploadPath      string   `firestore:"uploadPath"`
+	ThumbUploadPath string   `firestore:"thumbUploadPath"`
+	PublicPath      string   `firestore:"publicPath,omitempty"`
+	ThumbPath       string   `firestore:"thumbPath,omitempty"`
 	// NameSuffix is the random part of the public object names : 32 lowercase hex characters
 	// chosen at CreateUpload and written with the document. Empty on documents created earlier, whose objects keep
 	// the old "m/{id}.{ext}" names (founder B1). Finalize, the converge path, the retire step, the eraser and post_delete

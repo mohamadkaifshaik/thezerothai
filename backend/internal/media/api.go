@@ -55,6 +55,12 @@ const (
 	ContentTypeGIF = "image/gif"
 	ContentTypeMP4 = "video/mp4"
 	MaxVideoBytes  = 96 << 20
+	// UploadPartBytes is the size of every part of a video uploaded in parts but the last (which holds the rest). A part is
+	// the most a dropped connection costs; 8 MiB is 32 s at 2 Mbit/s and a multiple of 256 KiB.
+	UploadPartBytes = 8 << 20
+	// MaxUploadParts is the most parts a video can have: MaxVideoBytes / UploadPartBytes, well under GCS's 32 sources per
+	// compose, so one compose assembles any video.
+	MaxUploadParts = MaxVideoBytes / UploadPartBytes
 )
 
 // GifFlagName is the wire name of FEATURE_GIF. CreateUpload with image/gif needs it on for the caller on
@@ -159,6 +165,10 @@ type Objects interface {
 	// conditional on the source still being srcGeneration (the generation verify recorded): a replaced object answers
 	// objstore.ErrGenerationChanged and nothing is published.
 	Publish(ctx context.Context, uploadObject string, srcGeneration int64, publicObject, contentType string) error
+	// ComposeUpload assembles the parts of a video, in order and pinned to the generations verify read, into one create-only
+	// object of the upload bucket (1 Class A) and answers its attributes. A part replaced since, or a destination already
+	// there, is objstore.ErrGenerationChanged; a missing part is objstore.ErrObjectNotFound.
+	ComposeUpload(ctx context.Context, object, contentType string, parts []objstore.Part) (objstore.Attrs, error)
 	// DeleteUpload and DeletePublic remove an object; a missing object is success (free operations).
 	DeleteUpload(ctx context.Context, object string) error
 	DeletePublic(ctx context.Context, object string) error
@@ -191,7 +201,17 @@ type UploadItem struct {
 	// ThumbContentType is the thumbnail's type: "" means the same as ContentType.
 	ThumbContentType string
 	VideoLabels      uint32
+	// PartMD5s are the base64 MD5s of a video's UploadPartBytes parts (exactly PartCount(FullBytes) of them) when it is
+	// uploaded in parts; FullMD5 is then empty and FullCRC32C (base64, big-endian) is required. Empty = one PUT.
+	PartMD5s   []string
+	FullCRC32C string
 }
+
+// PartCount is how many UploadPartBytes parts a full file of n bytes is cut into.
+func PartCount(n int64) int { return int((n + UploadPartBytes - 1) / UploadPartBytes) }
+
+// partSize is the size of part i of a full file of n bytes.
+func partSize(n int64, i int) int64 { return min(UploadPartBytes, n-int64(i)*UploadPartBytes) }
 
 // SignedPut is one signed upload URL.
 type SignedPut struct {
@@ -203,8 +223,10 @@ type SignedPut struct {
 // UploadTarget is the signed pair for one media id.
 type UploadTarget struct {
 	MediaID string
-	Full    SignedPut
-	Thumb   SignedPut
+	// Full is unset when the item is uploaded in parts: Parts then holds one URL per part, in order.
+	Full  SignedPut
+	Parts []SignedPut
+	Thumb SignedPut
 }
 
 // FinalizeItem is one image of FinalizeUpload.

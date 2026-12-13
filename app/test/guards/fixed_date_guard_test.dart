@@ -50,6 +50,9 @@ const Map<String, String> _allowlist = {
   'features/media/data/upload/media_uploader_test.dart':
       'MediaUploader gets clock: () => now; upload expiry is compared only '
       'with that clock',
+  'features/media/data/upload/media_uploader_parts_test.dart':
+      'MediaUploader gets clock: () => now; upload expiry is compared only '
+      'with that clock',
   'features/beacons/domain/plan_quick_start_test.dart':
       'quickStartFor is a pure function that takes now as an argument; every '
       'comparison is between fixed values',

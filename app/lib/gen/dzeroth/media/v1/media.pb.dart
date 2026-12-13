@@ -255,6 +255,8 @@ class UploadItem extends $pb.GeneratedMessage {
     $core.String? thumbMd5,
     $core.String? thumbContentType,
     $core.int? videoLabels,
+    $core.Iterable<$core.String>? fullPartMd5s,
+    $core.String? fullCrc32c,
   }) {
     final result = UploadItem._();
     if (contentType != null) result.contentType = contentType;
@@ -266,6 +268,8 @@ class UploadItem extends $pb.GeneratedMessage {
     if (thumbMd5 != null) result.thumbMd5 = thumbMd5;
     if (thumbContentType != null) result.thumbContentType = thumbContentType;
     if (videoLabels != null) result.videoLabels = videoLabels;
+    if (fullPartMd5s != null) result.fullPartMd5s.addAll(fullPartMd5s);
+    if (fullCrc32c != null) result.fullCrc32c = fullCrc32c;
     return result;
   }
 
@@ -293,6 +297,8 @@ class UploadItem extends $pb.GeneratedMessage {
     ..aOS(8, _omitFieldNames ? '' : 'thumbContentType')
     ..aI(9, _omitFieldNames ? '' : 'videoLabels',
         fieldType: $pb.PbFieldType.OU3)
+    ..pPS(10, _omitFieldNames ? '' : 'fullPartMd5s')
+    ..aOS(11, _omitFieldNames ? '' : 'fullCrc32c')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -403,6 +409,23 @@ class UploadItem extends $pb.GeneratedMessage {
   $core.bool hasVideoLabels() => $_has(8);
   @$pb.TagNumber(9)
   void clearVideoLabels() => $_clearField(9);
+
+  /// Only for video/mp4, optional: the base64 MD5 of each consecutive 8 MiB (8,388,608-byte) part of the full file, the
+  /// last part holding the rest, so exactly ceil(full_size_bytes / 8 MiB) entries (at most 12). When set, full_md5 must be
+  /// empty (GCS keeps no MD5 for a composed object), full_crc32c is required, and the response carries
+  /// UploadTarget.full_parts instead of UploadTarget.full. Empty = one PUT of the whole file, as before.
+  @$pb.TagNumber(10)
+  $pb.PbList<$core.String> get fullPartMd5s => $_getList(9);
+
+  /// Base64 of the big-endian CRC32C (Castagnoli) of the whole full file. Required with full_part_md5s, otherwise empty.
+  @$pb.TagNumber(11)
+  $core.String get fullCrc32c => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set fullCrc32c($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasFullCrc32c() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearFullCrc32c() => $_clearField(11);
 }
 
 class SignedUpload extends $pb.GeneratedMessage {
@@ -507,11 +530,13 @@ class UploadTarget extends $pb.GeneratedMessage {
     $core.String? mediaId,
     SignedUpload? full,
     SignedUpload? thumb,
+    $core.Iterable<SignedUpload>? fullParts,
   }) {
     final result = UploadTarget._();
     if (mediaId != null) result.mediaId = mediaId;
     if (full != null) result.full = full;
     if (thumb != null) result.thumb = thumb;
+    if (fullParts != null) result.fullParts.addAll(fullParts);
     return result;
   }
 
@@ -533,6 +558,8 @@ class UploadTarget extends $pb.GeneratedMessage {
     ..aOM<SignedUpload>(2, _omitFieldNames ? '' : 'full',
         subBuilder: SignedUpload.$_createMessage)
     ..aOM<SignedUpload>(3, _omitFieldNames ? '' : 'thumb',
+        subBuilder: SignedUpload.$_createMessage)
+    ..pPM<SignedUpload>(4, _omitFieldNames ? '' : 'fullParts',
         subBuilder: SignedUpload.$_createMessage)
     ..hasRequiredFields = false;
 
@@ -588,6 +615,11 @@ class UploadTarget extends $pb.GeneratedMessage {
   void clearThumb() => $_clearField(3);
   @$pb.TagNumber(3)
   SignedUpload ensureThumb() => $_ensure(2);
+
+  /// Set instead of full when the item declared full_part_md5s: one URL per part, in part order. PUT part i as bytes
+  /// [i * 8 MiB, min((i + 1) * 8 MiB, full_size_bytes)). A 412 answer means that part is already stored.
+  @$pb.TagNumber(4)
+  $pb.PbList<SignedUpload> get fullParts => $_getList(3);
 }
 
 class CreateUploadRequest extends $pb.GeneratedMessage {
@@ -1037,6 +1069,9 @@ class MediaServiceApi {
   /// "items"); full <= 2 MiB (the same signed range); declared width and height <= 1,280; thumb_content_type must be
   /// "image/jpeg" or "image/webp" (else VALIDATION field "thumb_content_type").
   /// A post video is uploaded alone: H.264 MP4, optional AAC, up to 5 minutes and 1920 pixels per side.
+  /// A video may instead be uploaded in 8 MiB parts (UploadItem.full_part_md5s): one signed create-only PUT per part
+  /// (x-goog-content-length-range <= 8 MiB, Content-MD5 of that part), so a dropped connection costs one part, not the
+  /// file. Replaying the same idempotency_key re-signs every URL; a part already stored answers 412.
   $async.Future<CreateUploadResponse> createUpload(
           $pb.ClientContext? ctx, CreateUploadRequest request) =>
       _client.invoke<CreateUploadResponse>(
@@ -1068,6 +1103,10 @@ class MediaServiceApi {
   /// media item is REJECTED with reason "attempts" after 3 attempts that produced a valid assessment, or 8 claims in total;
   /// its objects are deleted. A busy GIF slot consumes no attempt.
   /// For videos the server screens a sheet of 4-15 sampled frames and the still thumbnail before publication.
+  /// A video uploaded in parts is first assembled: every part's attrs (1 Class B each) must show its exact size and
+  /// declared MD5, then one compose (1 Class A) pinned to those generations builds the full object, whose CRC32C must
+  /// equal full_crc32c; the parts are then deleted. A part not stored yet answers MEDIA_NOT_READY ("the upload is not
+  /// complete yet"); a part of the wrong size or MD5, or a CRC32C mismatch, is REJECTED ("invalid").
   $async.Future<FinalizeUploadResponse> finalizeUpload(
           $pb.ClientContext? ctx, FinalizeUploadRequest request) =>
       _client.invoke<FinalizeUploadResponse>(ctx, 'MediaService',
