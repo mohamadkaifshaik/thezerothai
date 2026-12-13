@@ -63,6 +63,9 @@ const (
 	// reasonLocation is a photo or video that still carries where it was taken (metascan.go). The app strips it before
 	// upload, so this mostly reaches older builds and other clients.
 	reasonLocation = "This file includes location data, so it can't be posted. Update the app or choose another."
+	// reasonIdentifying is a JPEG whose EXIF carries an embedded thumbnail or a serial number or owner name (metascan.go).
+	// Like reasonLocation it reaches older builds and other clients only: the app clears all EXIF before upload.
+	reasonIdentifying = "This photo includes camera details that could identify it, so it can't be posted. Update the app or choose another."
 )
 
 // Deps is everything New needs.

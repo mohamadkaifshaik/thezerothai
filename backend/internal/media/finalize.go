@@ -567,6 +567,9 @@ func (s *service) verify(ctx context.Context, d *Doc) (reason string, gens verif
 		if hasLocationMetadata(o.contentType, head, a.Size) {
 			return reasonLocation, gens, nil
 		}
+		if o.contentType == ContentTypeJPEG && jpegHasIdentifyingEXIF(head, a.Size) {
+			return reasonIdentifying, gens, nil
+		}
 		// This generation is what the size, type and MD5 above describe; Vision, the GIF read and Publish are tied to it.
 		if i == 0 {
 			gens.full = a.Generation
