@@ -22,6 +22,7 @@ import '../receiver/mls_control_processor.dart' show kMaxDisappearingTtlSeconds;
 import '../sender/mls_envelope.dart';
 import 'pipeline_support.dart' show kServerRequestDeadline;
 import '../conversation/thread_view.dart';
+import '../sync/receipt_coordinator.dart';
 
 part 'encrypted_messaging_controls.dart';
 part 'encrypted_messaging_reads.dart';
@@ -58,8 +59,21 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   EncryptedMessagingImpl(
     E2eePipeline pipeline, {
     Duration partsWait = kServerRequestDeadline,
+    bool Function()? readReceiptsOn,
+    Duration receiptDebounce = const Duration(seconds: 2),
   }) : _pipeline = pipeline,
-       _partsWait = partsWait {
+       _partsWait = partsWait,
+       _readReceiptsOn = readReceiptsOn ?? _off {
+    _receipts = ReceiptCoordinator(
+      sendReceipt: _sendReceipt,
+      isReadReceiptsEnabled: (_) => _readReceiptsOn(),
+      debounce: receiptDebounce,
+    );
+    _pipeline.onPeerMessageStored = (id, mid, at) => _receipts.noteDelivered(
+      id,
+      messageId: mid,
+      createdAtUnixMs: at ~/ 1000,
+    );
     _pipeline.changes.listen(_onChanged);
     _pipeline.resumed.listen((_) {
       for (final t in [..._threads.values]) {
@@ -73,6 +87,13 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
 
   final E2eePipeline _pipeline;
   final Duration _partsWait;
+
+  /// This account's read receipts setting (fail closed: off while unknown).
+  final bool Function() _readReceiptsOn;
+  static bool _off() => false;
+
+  /// Batches delivered and read receipts (audit PR 3.1).
+  late final ReceiptCoordinator _receipts;
   final StreamController<String> _previewChanged = StreamController.broadcast();
 
   VaultSession get _session => _pipeline.session;
@@ -898,6 +919,15 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   }) {
     _checkVault();
     return _search(query, conversationId: conversationId, limit: limit);
+  }
+
+  @override
+  void noteRead(String conversationId, DateTime upTo) {
+    if (!isConversationId(conversationId)) return;
+    _receipts.noteRead(
+      conversationId,
+      watermarkUnixMs: upTo.millisecondsSinceEpoch,
+    );
   }
 
   @override

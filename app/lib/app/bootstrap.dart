@@ -741,7 +741,11 @@ Future<void> bootstrap() async {
       : null;
   // Handed to AppWidget below (5b Task 14); null where the vault is not
   // supported (the access is then `unsupported`).
-  final encryptedMessaging = encryptedMessagingOver(e2eePipeline);
+  final encryptedMessaging = encryptedMessagingOver(
+    e2eePipeline,
+    // Read receipts follow this account's setting, off while unknown.
+    readReceiptsOn: () => ownPrivacy.value?.readReceipts ?? false,
+  );
   // Read-only device facts for the screens (forwards only; its one fact of
   // its own, the 24 h `unavailable` rule, lives in the cache database). Built
   // on every platform: on one with no vault the session answers

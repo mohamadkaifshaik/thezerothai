@@ -501,6 +501,13 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   /// The timer [disappearingTimer] answers, per conversation.
   final Map<String, int> timers = {};
 
+  /// Every [noteRead] call, in order.
+  final List<(String, DateTime)> readNotes = [];
+
+  @override
+  void noteRead(String conversationId, DateTime upTo) =>
+      readNotes.add((conversationId, upTo));
+
   @override
   Future<MessageControlResult> editMessage(
     String conversationId,

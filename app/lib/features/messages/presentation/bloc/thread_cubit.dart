@@ -422,6 +422,33 @@ class ThreadCubit extends Cubit<ThreadState> {
         unreadableUnsent: thread.unreadableUnsent,
       ),
     );
+    _noteEncryptedRead();
+  }
+
+  /// The newest peer message READ was noted for (a receipt never repeats).
+  DateTime? _readNotedUpTo;
+
+  /// While the thread is visible: the newest visible peer message it shows
+  /// is read ([EncryptedMessaging.noteRead], which honours the person's read
+  /// receipts setting and batches).
+  void _noteEncryptedRead() {
+    final port = _port;
+    if (port == null || !_visible || !state.encrypted) return;
+    DateTime? newest;
+    for (final e in state.entries) {
+      if (e is! DecryptedMessage ||
+          e.mine ||
+          e.state != EncryptedMessageState.visible) {
+        continue;
+      }
+      final at = e.at;
+      if (newest == null || at.isAfter(newest)) newest = at;
+    }
+    if (newest == null) return;
+    final noted = _readNotedUpTo;
+    if (noted != null && !newest.isAfter(noted)) return;
+    _readNotedUpTo = newest;
+    port.noteRead(conversationId, newest);
   }
 
   /// Opens the screen: cache first, then one refresh.
@@ -685,7 +712,10 @@ class ThreadCubit extends Cubit<ThreadState> {
     if (_visible == visible) return;
     _visible = visible;
     _poller.setVisible(visible);
-    if (visible) unawaited(_markReadIfNeeded());
+    if (visible) {
+      unawaited(_markReadIfNeeded());
+      _noteEncryptedRead();
+    }
   }
 
   /// A tap or scroll: keeps the thread "hot" (15 s polls).

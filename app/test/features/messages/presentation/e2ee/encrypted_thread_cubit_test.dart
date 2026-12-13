@@ -17,6 +17,11 @@ import '../../../../support/fakes/fake_encrypted_messaging.dart';
 import '../../../../support/fixtures/messaging_fixtures.dart';
 import '../../../../support/fixtures/thread_test_support.dart';
 
+const _ready = ConversationSecurity(
+  state: ConversationEncryptionState.ready,
+  canSend: true,
+);
+
 class _MockRepo extends Mock implements MessagingRepository {}
 
 /// Reports whether the thread stream it handed out is still listened to.
@@ -119,6 +124,86 @@ void main() {
     mine: mine,
     text: 'secret $id',
   );
+
+  group('read receipts (audit PR 3.1)', () {
+    test('a visible thread notes the newest peer message once', () async {
+      final base = DateTime.now().toUtc().subtract(const Duration(days: 1));
+      final older = DecryptedMessage(
+        id: 'p1',
+        at: base.add(const Duration(hours: 9)),
+        mine: false,
+        text: 'x',
+      );
+      final newer = DecryptedMessage(
+        id: 'p2',
+        at: base.add(const Duration(hours: 10)),
+        mine: false,
+        text: 'y',
+      );
+      final own = DecryptedMessage(
+        id: 'm1',
+        at: base.add(const Duration(hours: 11)),
+        mine: true,
+        text: 'z',
+      );
+      port.setThread(
+        ref,
+        EncryptedThread(
+          conversationId: kThreadId,
+          entries: [own, newer, older],
+          security: _ready,
+        ),
+      );
+      await open(network: snap(const [], header(mls)));
+      expect(port.readNotes, [(kThreadId, newer.at)]);
+      // The same rows again (or hidden then shown): no second receipt.
+      port.setThread(
+        ref,
+        EncryptedThread(
+          conversationId: kThreadId,
+          entries: [own, newer],
+          security: _ready,
+        ),
+      );
+      cubit
+        ..setVisible(false)
+        ..setVisible(true);
+      await pumpEventQueue();
+      expect(port.readNotes, hasLength(1));
+    });
+
+    test('a hidden thread notes nothing until shown', () async {
+      port.setThread(
+        ref,
+        EncryptedThread(
+          conversationId: kThreadId,
+          entries: [entry('a')],
+          security: _ready,
+        ),
+      );
+      await open(network: snap(const [], header(mls)));
+      port.readNotes.clear();
+      cubit.setVisible(false);
+      final later = DecryptedMessage(
+        id: 'b',
+        at: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+        mine: false,
+        text: 'x',
+      );
+      port.setThread(
+        ref,
+        EncryptedThread(
+          conversationId: kThreadId,
+          entries: [later],
+          security: _ready,
+        ),
+      );
+      await pumpEventQueue();
+      expect(port.readNotes, isEmpty);
+      cubit.setVisible(true);
+      expect(port.readNotes.single.$2, later.at);
+    });
+  });
 
   group('whether the conversation is encrypted', () {
     test('an MLS header with a usable vault subscribes and copies entries, '

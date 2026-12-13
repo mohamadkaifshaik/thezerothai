@@ -374,6 +374,12 @@ final class ResetRefusedException implements Exception {
 enum MessageControlResult { done, tooLate, unavailable }
 
 abstract interface class EncryptedMessaging {
+  /// The person has seen [conversationId] up to a peer message sent at
+  /// [upTo] (the newest one shown). Sends a batched, encrypted READ receipt
+  /// when this account's read receipts are on; nothing otherwise, and
+  /// nothing for a request not accepted yet. Best effort, never throws.
+  void noteRead(String conversationId, DateTime upTo);
+
   // ----- this device -----
   /// R17: true once this device, after a confirmed registration, was missing from two consecutive successful
   /// ListMyKeyDevices answers. The pipeline has then stopped syncing, decrypting and sending. It returns to false

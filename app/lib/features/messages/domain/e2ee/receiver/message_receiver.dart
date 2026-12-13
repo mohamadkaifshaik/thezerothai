@@ -182,6 +182,12 @@ class MessageReceiver implements EpochMessageSink {
   final ReceiveRecords _records;
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
 
+  /// Called once a peer's message is stored visible on this device (the
+  /// delivered receipt's source, audit PR 3.1). Set by the pipeline's parts;
+  /// never given text. Null: nothing is told.
+  void Function(String conversationId, String messageId, int createdAtMicros)?
+  onPeerMessageStored;
+
   /// The daily ledger of the lost-send follow-up (R7): Task 9's self-update
   /// reads it; nothing here writes it.
   final DailyLedger ledger;
@@ -855,6 +861,14 @@ class MessageReceiver implements EpochMessageSink {
         );
         // A receive record written outside a page's own update.
         if (cleared0 != null && write.record == null) context.serial++;
+        final row = a.row;
+        if (wrote == _Step.wrote &&
+            row != null &&
+            !row.mine &&
+            row.kind == StoredMessageKind.message &&
+            row.state == StoredMessageState.visible) {
+          onPeerMessageStored?.call(id, mid, at);
+        }
         return wrote;
       });
       if (notify) _onChanged(id);

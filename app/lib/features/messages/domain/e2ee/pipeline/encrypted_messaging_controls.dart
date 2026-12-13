@@ -54,6 +54,37 @@ extension _Controls on EncryptedMessagingImpl {
     return MessageControlResult.done;
   }
 
+  /// One batched receipt from [_receipts]: an encrypted RECEIPT control
+  /// through the sender's queue. Never for a request the person has not
+  /// accepted (no read or delivered signal to a stranger), nor while the
+  /// pipeline is stopped.
+  Future<void> _sendReceipt(
+    String conversationId,
+    pb.MessageReceiptKind kind,
+    List<String> messageIds,
+    int watermarkUnixMs,
+  ) async {
+    final parts = _pipeline.parts;
+    if (parts == null || !isConversationId(conversationId)) return;
+    try {
+      if (await parts.unacceptedIncoming(conversationId)) return;
+      await _enqueueControl(
+        parts,
+        conversationId,
+        MlsEnvelopeBuilder.receipt(
+          kind: kind,
+          reportKey: const [],
+          messageIds: messageIds,
+          watermarkUnixMs: watermarkUnixMs,
+        ),
+      );
+    } on Object catch (e, s) {
+      if (EncryptedMessagingImpl._isBug(e)) {
+        _pipeline.reportPortError('port.sendReceipt', s);
+      }
+    }
+  }
+
   Future<MessageControlResult> _editMessage(
     String conversationId,
     String messageId,
