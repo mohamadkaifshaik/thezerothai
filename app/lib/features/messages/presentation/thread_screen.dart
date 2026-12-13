@@ -255,6 +255,8 @@ class ThreadScreen extends StatelessWidget {
                 // Plan 6 Task 1.B: read live at each send; fails closed
                 // while the flag set is unknown or another user's.
                 encryptionRequired: e2eeRequiredOf(onboarding),
+                // Longer messages (audit PR 3.5) while the chat is encrypted.
+                encryptedChat: () => thread.state.encrypted || thread.isMls,
                 repository: context.read<MessagingRepository>(),
                 conversationId: conversationId,
                 outbox: context.read<MessagingRepository>().outbox,

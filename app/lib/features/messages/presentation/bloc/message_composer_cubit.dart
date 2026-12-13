@@ -11,6 +11,7 @@ import '../../../posts/domain/post_text_rules.dart';
 import '../../data/message_outbox.dart';
 import '../../data/messaging_repository.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/message_text_rules.dart';
 
 export '../../data/message_outbox.dart' show OutgoingMessage, OutgoingStatus;
 
@@ -130,6 +131,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     EncryptedMessaging? encrypted,
     bool Function()? vaultNotOpen,
     required bool Function() encryptionRequired,
+    bool Function()? encryptedChat,
     this.onConversationCreated,
     this.onActivity,
     this.onSent,
@@ -149,6 +151,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
        _encrypted = encrypted,
        _vaultNotOpen = vaultNotOpen,
        _encryptionRequired = encryptionRequired,
+       _encryptedChat = encryptedChat,
        _conversationId = conversationId,
        _uuid = uuid ?? const Uuid(),
        _outbox = outbox.lease(),
@@ -213,6 +216,15 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
   /// `SendMessage` is made from this composer ([_plaintextRefused]).
   final bool Function() _encryptionRequired;
 
+  /// Whether this chat is end-to-end encrypted (read at each keystroke):
+  /// its drafts take up to 4,000 characters ([analyzeMessageDraft]).
+  final bool Function()? _encryptedChat;
+
+  PostDraft _analyze(String raw) => analyzeMessageDraft(
+    raw,
+    encrypted: _encrypted != null && (_encryptedChat?.call() ?? false),
+  );
+
   /// Whether sends go through the encrypted port (the field then keeps the
   /// text until the port answers).
   bool get hasPort => _encrypted != null;
@@ -240,7 +252,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         !state.outgoing.any((m) => m.status == OutgoingStatus.failed);
     emit(
       state.copyWith(
-        draft: analyzePostDraft(raw),
+        draft: _analyze(raw),
         degraded: liftDegraded ? false : null,
         clearError: true,
       ),
@@ -373,7 +385,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         state.copyWith(
           sendPending: false,
           draft: retried == null && state.draft.text.isEmpty
-              ? analyzePostDraft(text)
+              ? _analyze(text)
               : null,
           outgoing: retried == null
               ? _replace(key, null)
@@ -449,6 +461,21 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         // it did, nothing goes out in plaintext and the optimistic/retried
         // row becomes failed via `_refuseUnderRequired`.
         if (_plaintextRefused(key, retried: retried)) return;
+        if (!fitsPlaintextMessage(text)) {
+          // Longer than a plaintext chat takes (the chat was thought
+          // encrypted): nothing goes out; the text comes back to the field.
+          emit(
+            state.copyWith(
+              sendPending: false,
+              draft: retried == null && state.draft.text.isEmpty
+                  ? analyzePostDraft(text)
+                  : null,
+              outgoing: _replace(key, null),
+              error: const ValidationException(kMessageTooLongForPlaintext),
+            ),
+          );
+          return;
+        }
         emit(state.copyWith(sendPending: false));
         // Both retried and optimistic new rows are already in `outgoing` as
         // `sending`: deliver directly.
@@ -463,7 +490,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
           state.copyWith(
             sendPending: false,
             draft: retried == null && state.draft.text.isEmpty
-                ? analyzePostDraft(text)
+                ? _analyze(text)
                 : null,
             outgoing: retried == null
                 ? _replace(key, null)
