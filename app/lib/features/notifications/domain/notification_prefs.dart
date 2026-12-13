@@ -21,6 +21,12 @@ enum NotificationPrefsGroup {
 /// save always sends every group, so it is built from this value and never
 /// from defaults (`UpdateNotificationPrefs` is a full replace and a missing
 /// group would be off).
+///
+/// [serverExtras] keeps the groups this build does not know: the unknown
+/// fields of the server's `NotificationPrefs`, encoded as they came. A save
+/// sends them back unchanged, so a group the server adds later is never
+/// switched off by an older build. It is opaque here and not part of
+/// equality (two values with the same known groups are the same choice).
 class NotificationPushPrefs {
   const NotificationPushPrefs({
     required this.plans,
@@ -28,6 +34,7 @@ class NotificationPushPrefs {
     required this.likesReposts,
     required this.followers,
     required this.messages,
+    this.serverExtras,
   });
 
   final bool plans;
@@ -35,6 +42,9 @@ class NotificationPushPrefs {
   final bool likesReposts;
   final bool followers;
   final bool messages;
+
+  /// The server's unknown groups, wire-encoded; null when it sent none.
+  final List<int>? serverExtras;
 
   bool isOn(NotificationPrefsGroup group) => switch (group) {
     NotificationPrefsGroup.plans => plans,
@@ -56,6 +66,7 @@ class NotificationPushPrefs {
             : likesReposts,
         followers: group == NotificationPrefsGroup.followers ? on : followers,
         messages: group == NotificationPrefsGroup.messages ? on : messages,
+        serverExtras: serverExtras,
       );
 
   @override

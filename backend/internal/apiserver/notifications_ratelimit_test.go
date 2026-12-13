@@ -52,3 +52,45 @@ func TestNotificationsListBucket_UsesTheConfiguredRate(t *testing.T) {
 		}
 	}
 }
+
+// TestUpdateNotificationPrefs_DailyCap: UpdateNotificationPrefs draws on its own per-uid daily call cap
+// (NOTIFICATION_PREFS_UPDATES_PER_DAY, limit_name "notification_prefs_update_daily") that no other procedure shares, keeps
+// the default per-minute bucket, and refuses the (cap+1)-th call of the day for one uid only. GetNotificationPrefs, a read,
+// has no daily cap.
+func TestUpdateNotificationPrefs_DailyCap(t *testing.T) {
+	update := notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure
+	const dailyCap = 5
+	cfg := defaultRateLimitCfg()
+	cfg.RateLimit.NotificationPrefsUpdatesPerDay = dailyCap
+	rl := RateLimitConfig(cfg)
+
+	named, ok := rl.DailyCaps[update]
+	if !ok || named.Cap == nil {
+		t.Fatalf("%s has no daily call cap", update)
+	}
+	if named.Name != "notification_prefs_update_daily" {
+		t.Errorf("limit name = %q, want notification_prefs_update_daily", named.Name)
+	}
+	for p, other := range rl.DailyCaps {
+		if p != update && other.Cap == named.Cap {
+			t.Errorf("%s shares the notification_prefs_update_daily cap", p)
+		}
+	}
+	if _, ok := rl.PerProcedure[update]; ok {
+		t.Errorf("%s should keep the default per-minute bucket", update)
+	}
+	if _, ok := rl.DailyCaps[notificationsv1connect.NotificationServiceGetNotificationPrefsProcedure]; ok {
+		t.Error("GetNotificationPrefs must not have a daily call cap")
+	}
+	for i := 0; i < dailyCap; i++ {
+		if !named.Cap.Allow("uid-1") {
+			t.Fatalf("call %d refused, want %d allowed", i+1, dailyCap)
+		}
+	}
+	if named.Cap.Allow("uid-1") {
+		t.Errorf("call %d allowed, want the daily cap reached", dailyCap+1)
+	}
+	if !named.Cap.Allow("uid-2") {
+		t.Error("another uid was refused: the cap must be per user")
+	}
+}
