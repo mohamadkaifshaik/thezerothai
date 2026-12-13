@@ -71,6 +71,16 @@ class GroupLocalPreview {
   final bool mine;
 }
 
+/// A page of older group messages, oldest first.
+class GroupPage {
+  const GroupPage({required this.items, this.nextPageToken = ''});
+
+  final List<GroupThreadItem> items;
+
+  /// "" once the oldest message is loaded.
+  final String nextPageToken;
+}
+
 /// One open group: the group and its newest messages, oldest first.
 class GroupThread {
   const GroupThread({
@@ -78,10 +88,14 @@ class GroupThread {
     required this.items,
     this.trust,
     this.joined = true,
+    this.nextPageToken = '',
   });
 
   final pb.Group group;
   final List<GroupThreadItem> items;
+
+  /// The token of the next older page ("" once the oldest is loaded).
+  final String nextPageToken;
 
   /// Encrypted groups: the tree checked against the member list.
   final GroupTrust? trust;
@@ -233,7 +247,27 @@ class GroupChats {
       items: items,
       trust: trust,
       joined: !encrypted || joined,
+      nextPageToken: first.nextPageToken,
     );
+  }
+
+  /// The page of [group]'s messages older than [pageToken], oldest first,
+  /// joined with this device's decrypted copies (no sync: the newer page
+  /// already ran one).
+  Future<GroupPage> older(pb.Group group, String pageToken) async {
+    final page = await _repo.listMessages(
+      pb.ListGroupMessagesRequest(
+        groupId: group.id,
+        pageSize: 50,
+        pageToken: pageToken,
+      ),
+    );
+    final encrypted = group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS;
+    final items = <GroupThreadItem>[];
+    for (final m in page.messages.reversed) {
+      items.add(await _item(group.id, m, encrypted));
+    }
+    return GroupPage(items: items, nextPageToken: page.nextPageToken);
   }
 
   Future<GroupThreadItem> _item(

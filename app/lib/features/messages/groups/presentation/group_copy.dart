@@ -25,6 +25,18 @@ const kGroupMessageWaiting = 'Decrypting…';
 const kGroupMessageUnverified = 'Couldn\'t verify who sent this message';
 const kGroupDeletedMember = 'Deleted account';
 
+/// A reply quote whose original is not in the loaded pages.
+const kGroupReplyEarlier = 'Earlier message';
+const kGroupReplyNotLoaded = 'Tap to find it';
+
+/// A reply quote whose original is gone (older than the history kept).
+const kGroupReplyOriginalGone = 'That message is no longer in this chat.';
+
+/// The unsend confirmation.
+const kGroupUnsendTitle = 'Unsend message?';
+const kGroupUnsendBody =
+    'It will be removed for everyone in the group. They may already have seen it.';
+
 /// A plaintext group action refused because messages must be end-to-end
 /// encrypted (`e2ee_required`).
 const kGroupPlainRefused =
