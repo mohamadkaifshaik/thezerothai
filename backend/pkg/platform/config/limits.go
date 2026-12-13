@@ -193,6 +193,9 @@ type RateLimitConfig struct {
 	SuggestionsPerUserPerMinute         int
 	LikesListPerUserPerMinute           int
 	ProfileRelationshipPerUserPerMinute int
+	// ProfileViewPerUserPerMinute is GetProfile's own bucket, env RATE_LIMIT_PROFILE_VIEW_PER_MIN, default 60 (360 per
+	// minute with 6 instances), so profile reads neither starve nor are starved by the shared default.
+	ProfileViewPerUserPerMinute int
 
 	// SearchPeoplePerUserPerMinute is SearchPeople, env RATE_LIMIT_SEARCH_PEOPLE_PER_MIN, default 30;
 	// SearchPostsPerUserPerMinute is SearchPosts, env RATE_LIMIT_SEARCH_POSTS_PER_MIN, default 20. Both per instance, so the
@@ -245,6 +248,10 @@ type RateLimitConfig struct {
 	// still sets them keeps the new defaults.
 	SearchPeopleCallsPerDay int64
 	FollowListCallsPerDay   int64
+	// ProfileViewsPerDay is the in-memory daily cap on GetProfile per uid (ratelimit.DailyCap), env PROFILE_VIEWS_PER_DAY,
+	// default 1500, logged as limit_name "profile_view_daily": the scraping bound on profile reads, alongside
+	// search_people_daily and follow_list_daily. Per instance, so the effective limit is x max-instances.
+	ProfileViewsPerDay int64
 
 	// BeaconsCreatedPerDay is the in-memory daily cap on CreateBeacon per uid (ratelimit.DailyCap), env
 	// BEACONS_CREATED_PER_DAY, default 10, logged as limit_name "beacons_created_daily". Per instance, so the effective

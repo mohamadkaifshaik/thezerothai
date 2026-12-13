@@ -73,7 +73,9 @@ func (s *service) suggestHandles(ctx context.Context, input string, issue func(s
 	out := make([]string, 0, MaxHandleSuggestions)
 	for _, c := range unknown {
 		if uid, taken := owners[c]; taken {
-			s.cache.SetHandleUID(c, uid)
+			if uid != HeldHandleOwner { // a held handle is taken but has no owner to cache
+				s.cache.SetHandleUID(c, uid)
+			}
 			continue
 		}
 		if len(out) < MaxHandleSuggestions {

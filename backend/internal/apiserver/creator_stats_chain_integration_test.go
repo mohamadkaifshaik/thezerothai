@@ -23,6 +23,7 @@ import (
 	graphv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1"
 	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
 	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 )
@@ -56,8 +57,11 @@ func readStatsSum(t *testing.T, fs *firestore.Client, uid string) statsSum {
 				*dst += v.(int64)
 			}
 		}
-		if exp, err := d.DataAt("expireAt"); err != nil || exp.(time.Time).Before(time.Now().Add(399*24*time.Hour)) {
-			t.Errorf("dailyStats %s expireAt = %v, want about 400 days out", d.Ref.ID, exp)
+		// expireAt is the doc's IST day start + DailyStatsTTL. Measured from the day key, not time.Now, so a run that
+		// crosses IST midnight (18:30 UTC) still reads yesterday's doc correctly.
+		dayStart, perr := time.ParseInLocation("20060102", d.Ref.ID[:8], time.FixedZone("IST", 5*3600+30*60))
+		if exp, err := d.DataAt("expireAt"); err != nil || perr != nil || !exp.(time.Time).Equal(dayStart.Add(identity.DailyStatsTTL)) {
+			t.Errorf("dailyStats %s expireAt = %v, want its IST day start + %v", d.Ref.ID, exp, identity.DailyStatsTTL)
 		}
 	}
 	return s

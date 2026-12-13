@@ -209,9 +209,15 @@ func statusToString(s AccountStatus) string {
 
 // handleDoc is the handles/{handleLower} shape: uniqueness by transactional Create. publicIds/{publicId} has the
 // same shape (the owning uid and when the id was minted).
+//
+// A handle released by ChangeHandle stays as a held document for HandleReleaseHold (handle_hold.go): no uid, heldFor
+// (the hash of the uid that released it) and expireAt (the end of the hold, the field of the handles TTL policy). The
+// publicIds documents never carry those two fields.
 type handleDoc struct {
-	UID       string    `firestore:"uid"`
-	CreatedAt time.Time `firestore:"createdAt"`
+	UID       string     `firestore:"uid"`
+	CreatedAt time.Time  `firestore:"createdAt"`
+	HeldFor   string     `firestore:"heldFor,omitempty"`
+	ExpireAt  *time.Time `firestore:"expireAt,omitempty"`
 }
 
 // FirestoreRepo is the Firestore implementation of Repo.
@@ -219,11 +225,14 @@ type FirestoreRepo struct {
 	client                *firestore.Client
 	graph                 GraphInitializer
 	stageAvatarRetirement func(store.Batch, Profile, Profile) error
+	// now decides whether a held handle's hold is still in force on the read paths (ResolveHandle, ResolveHandles).
+	// The transactions take their instant from the caller.
+	now func() time.Time
 }
 
 // NewFirestoreRepo builds a Repo. graphInit is the seam used only by CreateProfile (see api.go).
 func NewFirestoreRepo(client *firestore.Client, graphInit GraphInitializer) *FirestoreRepo {
-	return &FirestoreRepo{client: client, graph: graphInit}
+	return &FirestoreRepo{client: client, graph: graphInit, now: time.Now}
 }
 
 func (r *FirestoreRepo) userRef(uid string) *firestore.DocumentRef {
@@ -286,12 +295,18 @@ func (r *FirestoreRepo) ResolveHandle(ctx context.Context, handleLower string) (
 	if err := snap.DataTo(&d); err != nil {
 		return "", fmt.Errorf("identity: decode handle %s: %w", handleLower, err)
 	}
+	if d.held() {
+		if d.heldAt(r.now()) {
+			return "", ErrHandleHeld
+		}
+		return "", ErrNotFound // the hold is over; the TTL sweep has not removed the document yet
+	}
 	return d.UID, nil
 }
 
 // ResolveHandles: one GetAll on handles/{lower} for every id in handleLowers (the service caps it at 12, SuggestHandles, or
-// MaxResolveHandles). Handles with no
-// document are absent from the result (not an error).
+// MaxResolveHandles). Handles with no document, or whose release hold is over, are absent from the result (not an
+// error). A handle in its release hold is present with the uid "" (HeldHandleOwner): taken, but nobody's.
 func (r *FirestoreRepo) ResolveHandles(ctx context.Context, handleLowers []string) (map[string]string, error) {
 	return r.resolveOwners(ctx, handlesCollection, handleLowers)
 }
@@ -317,6 +332,7 @@ func (r *FirestoreRepo) resolveOwners(ctx context.Context, collection string, ke
 	if err != nil {
 		return nil, fmt.Errorf("identity: resolve %d %s: %w", len(keys), collection, err)
 	}
+	now := r.now()
 	for i, snap := range snaps {
 		if !snap.Exists() {
 			continue
@@ -324,6 +340,12 @@ func (r *FirestoreRepo) resolveOwners(ctx context.Context, collection string, ke
 		var d handleDoc
 		if err := snap.DataTo(&d); err != nil {
 			return nil, fmt.Errorf("identity: decode %s entry %d: %w", collection, i, err)
+		}
+		if d.held() {
+			if d.heldAt(now) {
+				out[keys[i]] = HeldHandleOwner
+			}
+			continue
 		}
 		out[keys[i]] = d.UID
 	}
@@ -380,13 +402,20 @@ func (r *FirestoreRepo) CreateProfile(ctx context.Context, uid, handle, handleLo
 		// this fell through to b.Create() on the handle doc regardless, which fails with AlreadyExists and
 		// surfaces as a generic Internal error instead of succeeding (minor fix, phase0 code review
 		// repo_firestore.go:205-211) — skip re-creating it instead.
-		handleOwnedByCaller := false
+		// A held handle whose hold is over is free: overwritten like an absent one (handleOverwrite).
+		handleOwnedByCaller, handleOverwrite := false, false
 		if herr == nil {
 			var hd handleDoc
-			if derr := handleSnap.DataTo(&hd); derr == nil && hd.UID == uid {
-				handleOwnedByCaller = true
-			} else {
+			if derr := handleSnap.DataTo(&hd); derr != nil {
 				return ErrHandleTaken
+			}
+			switch {
+			case !hd.held() && hd.UID == uid:
+				handleOwnedByCaller = true
+			case hd.claimBy(uid, now) == claimTaken, !hd.held():
+				return ErrHandleTaken
+			default:
+				handleOverwrite = true
 			}
 		} else if status.Code(herr) != codes.NotFound {
 			return fmt.Errorf("identity: get handle %s: %w", handleLower, herr)
@@ -404,7 +433,10 @@ func (r *FirestoreRepo) CreateProfile(ctx context.Context, uid, handle, handleLo
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Create(r.userRef(uid), doc)
-		if !handleOwnedByCaller {
+		switch {
+		case handleOverwrite:
+			b.Set(r.handleRef(handleLower), handleDoc{UID: uid, CreatedAt: now})
+		case !handleOwnedByCaller:
 			b.Create(r.handleRef(handleLower), handleDoc{UID: uid, CreatedAt: now})
 		}
 		if publicID != "" {
@@ -641,6 +673,7 @@ func (r *FirestoreRepo) ChangeHandle(ctx context.Context, uid, newHandle, newHan
 		// handleOwnedByCaller: handles/{new} already points at uid (e.g. a retried ChangeHandle whose
 		// earlier attempt got far enough to write the new handle doc before the caller saw a response) —
 		// treat as a successful idempotent retry rather than ErrHandleTaken.
+		// The same Set covers the caller taking back its own held handle and a held handle whose hold is over.
 		handleOwnedByCaller := false
 		switch {
 		case herr == nil:
@@ -648,7 +681,7 @@ func (r *FirestoreRepo) ChangeHandle(ctx context.Context, uid, newHandle, newHan
 			if derr := handleSnap.DataTo(&hd); derr != nil {
 				return fmt.Errorf("identity: decode handle %s: %w", newHandleLower, derr)
 			}
-			if hd.UID != uid {
+			if hd.claimBy(uid, now) == claimTaken {
 				return ErrHandleTaken
 			}
 			handleOwnedByCaller = true
@@ -669,7 +702,8 @@ func (r *FirestoreRepo) ChangeHandle(ctx context.Context, uid, newHandle, newHan
 		} else {
 			b.Create(r.handleRef(newHandleLower), handleDoc{UID: uid, CreatedAt: now})
 		}
-		b.Delete(r.handleRef(oldHandleLower))
+		// The old handle is held, not freed: nobody else can claim it for HandleReleaseHold (handle_hold.go).
+		b.Set(r.handleRef(oldHandleLower), heldHandleDoc(uid, now))
 		b.Set(r.userRef(uid), d)
 		if b.Err() != nil {
 			return b.Err()

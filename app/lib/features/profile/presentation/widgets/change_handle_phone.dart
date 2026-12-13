@@ -263,7 +263,7 @@ class _ChangeHandlePhone extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 'You can change your handle once every 7 days. '
-                                'Your old handle may be taken by someone else.',
+                                'Your old handle is kept for you for 14 days.',
                                 style: _text(13, warningInk, height: 19 / 13),
                               ),
                             ),
