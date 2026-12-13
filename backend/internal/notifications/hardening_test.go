@@ -236,3 +236,42 @@ func TestNewRecipientCapNonPositiveIsUnlimited(t *testing.T) {
 		t.Error("a non-positive limit must mean no cap")
 	}
 }
+
+// Mention rows are capped per (actor, recipient): past the cap the row is not written, and other pairs are unaffected.
+func TestDeliver_MentionRowLimitCapsRowsPerPair(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, nil)
+	r.f.d.MentionRowLimit = NewMentionRowLimiter(2)
+	posts := []string{postA, postB, "1000000000000000003"}
+	capped := 0
+	for i, p := range posts {
+		out, err := r.f.Deliver(context.Background(), Event{Type: TypeMention, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: p, At: t0})
+		mustNoErr(t, err)
+		capped += out.MentionCapped
+		if i < 2 && out.Created != 1 {
+			t.Fatalf("mention %d under the cap was not written: %+v", i, out)
+		}
+	}
+	if capped != 1 || len(r.repo.rows["bob"]) != 2 {
+		t.Fatalf("capped %d rows %d, want 1 and 2", capped, len(r.repo.rows["bob"]))
+	}
+	// Another recipient of the same actor has their own count.
+	out, err := r.f.Deliver(context.Background(), Event{Type: TypeMention, ActorID: "alice", RecipientIDs: []string{"carol"}, PostID: posts[2], At: t0})
+	mustNoErr(t, err)
+	if out.Created != 1 || out.MentionCapped != 0 {
+		t.Fatalf("carol outcome = %+v", out)
+	}
+	// A reply is not a mention and is never capped here.
+	out, err = r.f.Deliver(context.Background(), Event{Type: TypeReply, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: posts[2], At: t0})
+	mustNoErr(t, err)
+	if out.Created != 1 || out.MentionCapped != 0 {
+		t.Fatalf("reply outcome = %+v", out)
+	}
+}
+
+func TestNewMentionRowLimiterNonPositiveIsUnlimited(t *testing.T) {
+	t.Parallel()
+	if NewMentionRowLimiter(0) != nil {
+		t.Error("0 must mean no limiter")
+	}
+}

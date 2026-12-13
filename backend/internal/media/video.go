@@ -146,7 +146,7 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	raw, err := decoder.run(ctx, dir, "ffprobe", "-v", "error", "-f", "mov", "-show_entries", "stream=codec_name,codec_type,width,height:stream_side_data=rotation:format=duration", "-of", "json", "/clip.mp4")
+	raw, err := decoder.run(ctx, dir, "ffprobe", "-v", "error", "-f", "mov", "-show_entries", "stream=codec_name,codec_type,width,height:stream_tags:stream_side_data=rotation:format=duration:format_tags", "-of", "json", "/clip.mp4")
 	if err != nil {
 		return nil, err
 	}
@@ -156,11 +156,25 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 			Kind          string `json:"codec_type"`
 			Width, Height int
 			Side          []struct{ Rotation int } `json:"side_data_list"`
+			Tags          map[string]string
 		}
-		Format struct{ Duration string }
+		Format struct {
+			Duration string
+			Tags     map[string]string
+		}
 	}
 	if json.Unmarshal(raw, &probe) != nil {
 		return nil, refuseInvalid("video_metadata")
+	}
+	// Privacy: a clip that still carries where it was recorded (a QuickTime or ISO location tag) is refused; the client
+	// drops all metadata (-map_metadata -1), so this reaches only other clients.
+	if tagsHaveLocation(probe.Format.Tags) {
+		return nil, refuseLocation("video_location")
+	}
+	for _, st := range probe.Streams {
+		if tagsHaveLocation(st.Tags) {
+			return nil, refuseLocation("video_location")
+		}
 	}
 	duration, err := strconv.ParseFloat(probe.Format.Duration, 64)
 	samples := videoSampleCount(duration)
