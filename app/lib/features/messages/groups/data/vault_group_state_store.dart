@@ -166,6 +166,23 @@ class VaultGroupStateStore implements GroupStateStore {
   );
 
   @override
+  Future<int?> lastSelfUpdate(String groupId) async =>
+      (await _vault.conversation(groupVaultId(groupId)))
+          ?.sync
+          .lastSelfUpdateAtMicros;
+
+  @override
+  Future<void> putLastSelfUpdate(String groupId, int micros) async {
+    final id = groupVaultId(groupId);
+    final sync =
+        (await _vault.conversation(id))?.sync ?? const ConversationSync();
+    await _tx.putConversationSync(
+      id,
+      sync.copyWith(lastSelfUpdateAtMicros: micros),
+    );
+  }
+
+  @override
   Future<int> disappearingTtl(String groupId) async =>
       (await _vault.conversation(groupVaultId(groupId)))
           ?.sync

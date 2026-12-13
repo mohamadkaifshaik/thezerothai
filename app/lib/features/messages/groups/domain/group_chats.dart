@@ -347,10 +347,14 @@ class GroupChats {
         // thread up; a failure (offline, a race) is tried again on the next
         // open.
         final current = group;
+        // Then the leaf renewal when due (audit PR 3.6), only in a group
+        // whose tree matches its members.
+        final renew = trust.trusted;
         unawaited(
           crypto
               .addOwnDevices(groupId, current)
               .then((_) => crypto.addRejoinDevices(groupId, current))
+              .then((_) => renew ? crypto.selfUpdateIfDue(groupId) : false)
               .then((_) {}, onError: (Object _) {}),
         );
       }
@@ -616,7 +620,12 @@ class GroupChats {
   /// Sends [text] to [group] (encrypted when the group is).
   Future<void> send(pb.Group group, String text, {String replyTo = ''}) async {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
-      await _requireCrypto().sendText(group.id, text, replyTo: replyTo);
+      final crypto = _requireCrypto();
+      await crypto.sendText(group.id, text, replyTo: replyTo);
+      // After a send, as one-to-one chats: the leaf renewal when due.
+      unawaited(
+        crypto.selfUpdateIfDue(group.id).then((_) {}, onError: (Object _) {}),
+      );
       return;
     }
     _refusePlaintext(GroupCryptoFailure.encryptionRequired);

@@ -234,6 +234,30 @@ void main() {
     );
   });
 
+  // Audit PR 3.6: each device renews its leaf every 30 days, counted from
+  // when it first saw the group; the group keeps working after.
+  test(
+    'a leaf renewal is due 30 days after the group was first seen',
+    () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      expect(await a1.selfUpdateIfDue(g.id), isFalse, reason: 'first seen');
+      final epoch = (await world.store('a1').group(g.id))!.epoch;
+      world.clock = world.clock.add(const Duration(days: 29));
+      expect(await a1.selfUpdateIfDue(g.id), isFalse);
+      world.clock = world.clock.add(const Duration(days: 2));
+      expect(await a1.selfUpdateIfDue(g.id), isTrue);
+      expect((await world.store('a1').group(g.id))!.epoch, epoch + 1);
+      expect(await a1.selfUpdateIfDue(g.id), isFalse, reason: 'just renewed');
+      // The other member follows the commit and reads what comes next.
+      await a1.sendText(g.id, 'after renewal');
+      await b1.sync(g.id);
+      expect(await world.texts('b1', g.id), ['after renewal']);
+    },
+  );
+
   // Audit PR 3.2: reactions are encrypted controls every member stores.
   test('a reaction reaches every device; a remove takes it back', () async {
     final a1 = world.crypto('a1');
@@ -492,6 +516,9 @@ class _World {
   final Map<String, GroupCrypto> _cryptos = {};
   var _keyN = 0;
 
+  /// The cryptos' clock (moved by tests of time-based rules).
+  DateTime clock = DateTime.now();
+
   Future<void> addDevice(String user, String name) async {
     final id = _dev(name);
     final created = await _engine.createDevice(
@@ -524,6 +551,7 @@ class _World {
       keys: keys,
       ownUserId: () => _owner[name]!,
       newKey: () async => (_keyN++).toRadixString(16).padLeft(32, '0'),
+      now: () => clock,
       ownDeviceIds: () async {
         listCalls++;
         return [for (final d in keys.devices[_owner[name]!]!) d.id];
@@ -655,6 +683,14 @@ class _Store implements GroupStateStore {
   }
 
   final Map<String, int> _ttl = {};
+  final Map<String, int> _renewed = {};
+
+  @override
+  Future<int?> lastSelfUpdate(String groupId) async => _renewed[groupId];
+
+  @override
+  Future<void> putLastSelfUpdate(String groupId, int micros) async =>
+      _renewed[groupId] = micros;
 
   @override
   Future<int> disappearingTtl(String groupId) async => _ttl[groupId] ?? 0;

@@ -192,6 +192,11 @@ abstract interface class GroupStateStore {
   /// off). Set only by an authenticated timer change (audit PR 3.4).
   Future<int> disappearingTtl(String groupId);
   Future<void> putDisappearingTtl(String groupId, int ttlSeconds);
+
+  /// When this device last renewed its leaf in the group (a self-update
+  /// commit), in microseconds; null: never seen (audit PR 3.6).
+  Future<int?> lastSelfUpdate(String groupId);
+  Future<void> putLastSelfUpdate(String groupId, int micros);
   Future<GroupPendingCreate?> pendingCreate();
   Future<void> putPendingCreate(GroupPendingCreate? pending);
 }
