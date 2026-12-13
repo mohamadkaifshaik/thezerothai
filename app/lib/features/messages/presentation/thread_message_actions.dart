@@ -142,6 +142,22 @@ extension _ThreadMessageActions on _ThreadViewState {
     ];
   }
 
+  /// The encrypted image of [message] in this conversation, or null.
+  Widget? _photoOf(
+    String? conversationId,
+    DecryptedMessage message, {
+    required bool autoLoad,
+  }) {
+    final media = message.media;
+    if (media == null || conversationId == null) return null;
+    return ChatImageView(
+      key: ValueKey('photo-${media.objectId}'),
+      scope: ChatScope.conversation(conversationId),
+      media: media,
+      autoLoad: autoLoad,
+    );
+  }
+
   /// Whether the caller can react to [message] now: a stored visible
   /// message of a chat they can write to, with the port there.
   bool _canReact(ThreadState state, DecryptedMessage message) =>

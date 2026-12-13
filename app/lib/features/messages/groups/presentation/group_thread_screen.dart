@@ -17,6 +17,8 @@ import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart' show kMessageTimerCopied;
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
+import '../../domain/chat_images.dart';
+import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
 import '../../presentation/widgets/message_reactions.dart';
@@ -85,6 +87,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
   final _sideColumn = ShellSideColumnLease();
   GroupThreadItem? _replyTo;
   GroupThreadItem? _editing;
+
+  /// A photo is being prepared and uploaded.
+  bool _photoBusy = false;
+
+  /// Why the last photo did not go (above the field until the next try).
+  String? _photoError;
 
   /// Where the unread divider goes, fixed when the thread first arrives so
   /// marking it read (and later refreshes) does not move or hide it.
@@ -238,6 +246,44 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         _editing = null;
       });
       _jumpToNewest();
+    }
+  }
+
+  /// Picks, encrypts and uploads a photo, then sends it with the field's
+  /// text as its caption (encrypted groups only).
+  Future<void> _sendPhoto(GroupThreadCubit cubit) async {
+    final thread = cubit.state.thread;
+    if (thread == null || !thread.encrypted || _photoBusy) return;
+    setState(() {
+      _photoBusy = true;
+      _photoError = null;
+    });
+    try {
+      final media = await pickAndUploadChatImage(
+        context,
+        ChatScope.group(thread.group.id),
+      );
+      if (media == null || !mounted) return;
+      final draft = analyzeMessageDraft(_controller.text, encrypted: true);
+      final caption = draft.canPost ? photoCaptionOf(draft.text) : '';
+      final ok = await cubit.sendPhoto(
+        media,
+        caption: caption,
+        replyTo: _replyTo?.id ?? '',
+      );
+      if (ok && mounted) {
+        setState(() {
+          if (caption.isNotEmpty) _controller.clear();
+          _replyTo = null;
+        });
+        _jumpToNewest();
+      }
+    } on ChatImageException catch (e) {
+      if (mounted) setState(() => _photoError = e.message);
+    } on Object {
+      if (mounted) setState(() => _photoError = ChatImageCopy.failed);
+    } finally {
+      if (mounted) setState(() => _photoBusy = false);
     }
   }
 
@@ -517,7 +563,18 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                           : 'Message',
                       sendTooltip: _editing != null ? 'Save edit' : null,
                       sendIcon: _editing != null ? Icons.check : null,
+                      onAttach:
+                          thread.encrypted &&
+                              !blocked &&
+                              !state.sending &&
+                              _editing == null &&
+                              watchChatImages(context) != null
+                          ? () => unawaited(_sendPhoto(cubit))
+                          : null,
+                      attachBusy: _photoBusy,
                       header: [
+                        if (_photoError != null)
+                          MessageInputErrorLine(text: _photoError!),
                         if (_editing != null)
                           _ComposerBanner(
                             title: 'Editing message',
@@ -533,7 +590,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                             title: _replyTo!.mine
                                 ? 'Replying to yourself'
                                 : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
-                            text: _replyTo!.text,
+                            text: groupItemSnippet(_replyTo!),
                             color: _replyTo!.mine
                                 ? context.appColors.accentText
                                 : groupSenderColor(
@@ -633,7 +690,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
         text: original == null
             ? kGroupReplyNotLoaded
             : original.kind == GroupItemKind.text
-            ? original.text
+            ? groupItemSnippet(original)
             : kGroupMessageUnreadable,
         color: original == null || original.mine
             ? null
@@ -663,6 +720,13 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
           : () => unawaited(_reveal(cubit, replyId)),
       warning: item.unverified ? kGroupMessageUnverified : null,
       reactions: item.reactions,
+      photo: item.media == null || placeholder
+          ? null
+          : ChatImageView(
+              key: ValueKey('photo-${item.media!.objectId}'),
+              scope: ChatScope.group(group.id),
+              media: item.media!,
+            ),
       onToggleReaction: thread.encrypted && !placeholder && _canSend(thread)
           ? (emoji) => unawaited(_toggleReaction(cubit, item, emoji))
           : null,
@@ -958,4 +1022,12 @@ class _ComposerBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What a quote or the reply banner shows of [item]: its text, or "📷 Photo"
+/// (and its caption) for a photo.
+String groupItemSnippet(GroupThreadItem item) {
+  if (item.media == null) return item.text;
+  final caption = item.text.trim();
+  return '📷 ${caption.isEmpty ? ChatImageCopy.label : caption}';
 }

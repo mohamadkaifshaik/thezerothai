@@ -73,6 +73,7 @@ extension _Route on GroupStarter {
     required String? conversationId,
     required String text,
     required String sharedPostId,
+    pb.MessageMedia? media,
   }) async {
     final vault = _session.vault;
     // Review I1. Decision: a vault exists on this device and cannot be
@@ -131,6 +132,7 @@ extension _Route on GroupStarter {
         localId: localId,
         text: text,
         sharedPostId: sharedPostId,
+        media: media,
       );
       // Review F1 (c): a new send is an explicit trigger. When the vault
       // shows this device was never a member (its own init was refused or
@@ -189,6 +191,7 @@ extension _Route on GroupStarter {
     final content = encodeMessageContent(
       text: text,
       sharedPostId: sharedPostId,
+      media: media,
       reportKey: await _random(kReportKeyBytes),
     );
     final outcome = await _begin(
@@ -198,6 +201,7 @@ extension _Route on GroupStarter {
         content: content,
         text: text,
         sharedPostId: sharedPostId,
+        media: media,
         recipient: conversationId == null ? peer : null,
         conversationId: conversationId,
       ),
@@ -219,6 +223,7 @@ extension _Route on GroupStarter {
     required String localId,
     required String text,
     required String sharedPostId,
+    pb.MessageMedia? media,
   }) async {
     if (_session.vault == null || _removedElsewhere() || _engineDown()) {
       return _out(StartResult.unavailable, id);
@@ -229,6 +234,7 @@ extension _Route on GroupStarter {
         conversationId: id,
         text: text,
         sharedPostId: sharedPostId,
+        media: media,
       );
     } on StateError {
       // The vault closed meanwhile: nothing was saved.
@@ -270,6 +276,7 @@ class _Draft {
     required this.content,
     this.text,
     this.sharedPostId = '',
+    this.media,
     this.recipient,
     this.conversationId,
     this.replaces,
@@ -285,6 +292,9 @@ class _Draft {
   /// turns out to exist); null for a rebuild.
   final String? text;
   final String sharedPostId;
+
+  /// The image of a new draft (with [text], for the sender).
+  final pb.MessageMedia? media;
 
   /// The recipient reference exactly as sent, for a draft addressed by
   /// recipient; null for one addressed by [conversationId].

@@ -553,11 +553,13 @@ class GroupCrypto {
   // ------------------------------------------------------------------ send
 
   /// Encrypts and sends [text]; returns the stored message. [replyTo] is a
-  /// message id of this group.
+  /// message id of this group. [media] is an uploaded encrypted image
+  /// (`ChatImages.upload`); its key travels only inside this message.
   Future<pb.GroupMessage> sendText(
     String groupId,
     String text, {
     String replyTo = '',
+    pb.MessageMedia? media,
   }) => _locks.run(groupId, () async {
     final reportKey = await _engine().randomBytes(kReportKeyBytes);
     final ttl = await _store.disappearingTtl(groupId);
@@ -566,6 +568,7 @@ class GroupCrypto {
       reportKey: reportKey,
       replyToMessageId: replyTo,
       ttlSeconds: ttl,
+      media: media,
     );
     return _sendLocked(groupId, content, control: false);
   });
@@ -1175,11 +1178,16 @@ class GroupCrypto {
         createdAtMicros: target.createdAtMicros,
         mine: target.mine,
         epoch: target.epoch,
-        content: encodeMessageContent(
+        // The edit changes the text (a photo's caption) and keeps the rest,
+        // the photo included; written as the one-to-one edit is, without the
+        // send-time size check (an edited caption beside a photo can pass
+        // 4096 bytes, and the edit must still apply).
+        content: pb.MessageContent(
           text: newText,
           reportKey: reportKey,
           replyToMessageId: old.replyToMessageId,
-        ),
+          media: old.media,
+        ).writeToBuffer(),
         check: target.check,
         senderDeviceId: target.senderDeviceId,
         editedAtMicros: _micros(_now()),

@@ -311,12 +311,14 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     required String localId,
     required String text,
     String sharedPostId = '',
+    pb.MessageMedia? media,
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
     // Throws ArgumentError over the limit; the bytes are not kept.
     encodeMessageContent(
       text: text,
       sharedPostId: sharedPostId,
+      media: media,
       reportKey: Uint8List(kReportKeyBytes),
     );
     final conversationId = to.conversationId;
@@ -339,6 +341,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
         localId: localId,
         text: text,
         sharedPostId: sharedPostId,
+        media: media,
       );
       // K2 (gate item 29): the recipient's thread continues under the id.
       final bound = out.conversationId;
@@ -523,6 +526,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     required String localId,
     required String text,
     required String sharedPostId,
+    pb.MessageMedia? media,
   }) async {
     final known = parts.known;
     if (!known.isLoadedFor(parts.vault)) await known.load(parts.vault);
@@ -542,6 +546,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
           localId,
           text,
           sharedPostId,
+          media,
         );
       }
     }
@@ -551,6 +556,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       conversationId: conversationId,
       text: text,
       sharedPostId: sharedPostId,
+      media: media,
     );
     return _outcomeOf(parts, outcome, conversationId, peer);
   }
@@ -565,6 +571,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     String localId,
     String text,
     String sharedPostId,
+    pb.MessageMedia? media,
   ) async {
     final encrypted =
         parts.known.contains(conversationId) ||
@@ -578,6 +585,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       conversationId: conversationId,
       text: text,
       sharedPostId: sharedPostId,
+      media: media,
     );
     return SendOutcome(SendOutcomeKind.queued, conversationId: conversationId);
   }

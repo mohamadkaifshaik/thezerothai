@@ -26,6 +26,7 @@ Uint8List encodeMessageContent({
   pb.MessageDelete? delete,
   int ttlSeconds = 0,
   pb.MessageTtlUpdate? ttlUpdate,
+  pb.MessageMedia? media,
 }) {
   if (reportKey.length != kReportKeyBytes) {
     throw ArgumentError.value(
@@ -48,6 +49,13 @@ Uint8List encodeMessageContent({
   if (ttlSeconds > 0) msg.ttlSeconds = Int64(ttlSeconds);
   // A group's timer change (group chats carry it in the encryption).
   if (ttlUpdate != null) msg.ttlUpdate = ttlUpdate;
+  // An encrypted image (phase 3.7): its key travels only in here.
+  if (media != null) {
+    if (!validMessageMedia(media)) {
+      throw ArgumentError('The media is not valid.');
+    }
+    msg.media = media;
+  }
   final bytes = msg.writeToBuffer();
   if (bytes.length > kMaxMessageContentBytes) {
     throw ArgumentError.value(
@@ -84,6 +92,33 @@ class DecodedDelete {
   final String targetMessageId;
 }
 
+/// Content types an encrypted chat image may carry.
+const kChatMediaMimeTypes = {'image/jpeg', 'image/png', 'image/webp'};
+
+/// The largest edge a chat image may declare.
+const kChatMediaMaxEdge = 8192;
+
+/// Whether [m] names an image this app can fetch and open: an object id of the chat-media shape (`c/` or `g/`, at
+/// most 200 characters), a 32-byte key, an image content type, a ciphertext size of 29 bytes to 1 MiB + 28, and
+/// edges of at most [kChatMediaMaxEdge]. A message whose media fails this shows no image (its text still shows).
+bool validMessageMedia(pb.MessageMedia m) {
+  final id = m.objectId;
+  if (id.length < 3 || id.length > 200) return false;
+  if (!id.startsWith('c/') && !id.startsWith('g/')) return false;
+  if (!_mediaIdShape.hasMatch(id)) return false;
+  if (m.mediaKey.length != 32) return false;
+  if (!kChatMediaMimeTypes.contains(m.mimeType)) return false;
+  final size = m.sizeBytes.toInt();
+  if (size < 29 || size > 1048576 + 28) return false;
+  if (m.width > kChatMediaMaxEdge || m.height > kChatMediaMaxEdge) {
+    return false;
+  }
+  if (m.blurhash.length > 64) return false;
+  return true;
+}
+
+final _mediaIdShape = RegExp(r'^[cg]/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$');
+
 class DecodedContent {
   const DecodedContent({
     required this.text,
@@ -94,6 +129,7 @@ class DecodedContent {
     this.reaction,
     this.edit,
     this.delete,
+    this.media,
   });
 
   const DecodedContent._malformed()
@@ -104,7 +140,8 @@ class DecodedContent {
       replyToMessageId = '',
       reaction = null,
       edit = null,
-      delete = null;
+      delete = null,
+      media = null;
 
   final String text;
   final String sharedPostId;
@@ -114,6 +151,9 @@ class DecodedContent {
   final DecodedReaction? reaction;
   final DecodedEdit? edit;
   final DecodedDelete? delete;
+
+  /// An encrypted image that passed [validMessageMedia]; null when absent or invalid.
+  final pb.MessageMedia? media;
 }
 
 class _Malformed implements Exception {
@@ -324,6 +364,15 @@ DecodedDelete? _decodeDelete(Uint8List b) {
   return DecodedDelete(targetMessageId: targetId);
 }
 
+pb.MessageMedia? _decodeMedia(Uint8List b) {
+  try {
+    final m = pb.MessageMedia.fromBuffer(b);
+    return validMessageMedia(m) ? m : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Never throws (catches every Error and Exception). wireOk false => text and sharedPostId are '' and reportKey null.
 DecodedContent decodeMessageContentLenient(Uint8List bytes) {
   try {
@@ -334,11 +383,16 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
     Uint8List? reactionBytes;
     Uint8List? editBytes;
     Uint8List? deleteBytes;
+    Uint8List? mediaBytes;
     var pos = 0;
     while (pos < bytes.length) {
       final (num, type, next) = _readTag(bytes, pos);
       pos = next;
-      if (type == 2 && (num >= 1 && num <= 7)) {
+      if (type == 2 && num == 14) {
+        final (start, len) = _readLength(bytes, pos);
+        mediaBytes = Uint8List.fromList(bytes.sublist(start, start + len));
+        pos = start + len;
+      } else if (type == 2 && (num >= 1 && num <= 7)) {
         final (start, len) = _readLength(bytes, pos);
         final value = Uint8List.fromList(bytes.sublist(start, start + len));
         switch (num) {
@@ -375,6 +429,7 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
       reaction: reactionBytes == null ? null : _decodeReaction(reactionBytes),
       edit: editBytes == null ? null : _decodeEdit(editBytes),
       delete: deleteBytes == null ? null : _decodeDelete(deleteBytes),
+      media: mediaBytes == null ? null : _decodeMedia(mediaBytes),
     );
   } catch (_) {
     return const DecodedContent._malformed();

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../../core/network/app_exception.dart';
 import '../../../../../gen/dzeroth/common/v1/common.pb.dart'
     show AuthorSnapshot;
+import '../../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../sender/message_content_codec.dart';
 
 /// Which thread: an existing conversation, or a first message to a person (draft thread).
@@ -125,6 +126,7 @@ final class DecryptedMessage extends ThreadEntry {
     this.check = MessageCheck.ok,
     this.text = '',
     this.sharedPostId = '',
+    this.media,
     this.progress = SendProgress.delivered,
     this.problem = SendProblem.none,
     this.error,
@@ -157,6 +159,9 @@ final class DecryptedMessage extends ThreadEntry {
   final MessageCheck check; // meaningful only for `visible`; unverified and undecodable carry no text
   final String text; // '' unless visible and check == ok
   final String sharedPostId; // '' unless visible and check == ok
+
+  /// An encrypted image (phase 3.7); null unless visible and check == ok. Its key opens the file.
+  final pb.MessageMedia? media;
   final SendProgress progress; // `delivered` for every received message; an own unsent row is not delivered.
   // A message sent on a provisional group (R6) is `sending` until it is confirmed.
   final SendProblem problem; // != none only with progress == notSent
@@ -483,6 +488,7 @@ abstract interface class EncryptedMessaging {
     required String localId,
     required String text,
     String sharedPostId = '',
+    pb.MessageMedia? media,
   });
 
   /// The user tapped a "Not sent. Tap to retry" row. An unknown id is a no-op.

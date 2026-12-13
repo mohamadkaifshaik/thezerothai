@@ -92,6 +92,8 @@ import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
 import 'groups_wiring.dart';
+import '../features/messages/data/chat_images_repository.dart';
+import '../features/messages/domain/chat_images.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -805,6 +807,24 @@ Future<void> bootstrap() async {
     onExpiringStored: () => e2eePipeline?.sweepExpiredSoon(),
   );
 
+  // Encrypted chat images (flag `chat_media`, messaging phase 3.7): only
+  // where the vault is supported (photos go only in encrypted chats).
+  final chatImages = e2eeVaultSupported
+      ? ChatImages(
+          api: ChatImagesRepository(
+            apiClient: apiClient,
+            gate: buildServiceGate(
+              onboardingBloc,
+              kFeatureChatMedia,
+              onUnexpectedError: reportUnexpectedError,
+            ),
+            httpClient: http.Client(),
+          ),
+          engine: engine,
+          newKey: const Uuid().v4,
+        )
+      : null;
+
   // `public_ids` appearing or disappearing for the signed-in account: the ids
   // cached so far are of the other kind (wiped once per transition, before the
   // GetMe answer that carries the flag is cached or shown).
@@ -934,6 +954,7 @@ Future<void> bootstrap() async {
       flagsRefresh: resumeFlags,
       encryptedMessaging: encryptedMessaging,
       groupChats: groupChats,
+      chatImages: chatImages,
     ),
   );
   // Italic and photo editor faces load after the first frame, so the web

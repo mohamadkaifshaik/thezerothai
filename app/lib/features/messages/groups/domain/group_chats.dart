@@ -5,7 +5,7 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../domain/e2ee/conversation/thread_view.dart'
-    show summarizeReactions;
+    show kPhotoPreviewLabel, kPhotoPreviewMark, summarizeReactions;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show ReactionSummary, validReactionEmoji;
 import '../../domain/e2ee/sender/message_content_codec.dart';
@@ -44,6 +44,7 @@ class GroupThreadItem {
     this.reactions = const [],
     this.timerSeconds,
     this.expiresAt,
+    this.media,
   });
 
   final pb.GroupMessage message;
@@ -66,6 +67,9 @@ class GroupThreadItem {
   /// When this message disappears from this device (null: it stays).
   final DateTime? expiresAt;
 
+  /// An encrypted image (phase 3.7), its key included; null for none.
+  final pb.MessageMedia? media;
+
   String get id => message.id;
   bool get mine => message.fromSelf;
 
@@ -81,6 +85,7 @@ class GroupThreadItem {
         reactions: kind == GroupItemKind.text ? reactions : const [],
         timerSeconds: timerSeconds,
         expiresAt: expiresAt,
+        media: media,
       );
 }
 
@@ -301,10 +306,14 @@ class GroupChats {
       final newest = await crypto.messages(groupId, limit: 1);
       if (newest.isEmpty) return null;
       final m = newest.first;
-      final text =
-          m.state == GroupMessageLocalState.visible && m.content != null
-          ? decodeMessageContentLenient(m.content!).text
-          : '';
+      final d = m.state == GroupMessageLocalState.visible && m.content != null
+          ? decodeMessageContentLenient(m.content!)
+          : null;
+      final typed = d?.text ?? '';
+      // An image reads "📷 Photo", or "📷 " and its caption.
+      final text = d?.media == null
+          ? typed
+          : '$kPhotoPreviewMark${typed.trim().isEmpty ? kPhotoPreviewLabel : typed}';
       return GroupLocalPreview(
         createdAt: DateTime.fromMicrosecondsSinceEpoch(
           m.createdAtMicros,
@@ -607,6 +616,7 @@ class GroupChats {
           edited: stored.editedAtMicros != null,
           unverified: stored.check != 'ok',
           replyToMessageId: d.replyToMessageId,
+          media: d.media,
           expiresAt: stored.expiresAtMicros == null
               ? null
               : DateTime.fromMicrosecondsSinceEpoch(
@@ -618,16 +628,23 @@ class GroupChats {
   }
 
   /// Sends [text] to [group] (encrypted when the group is).
-  Future<void> send(pb.Group group, String text, {String replyTo = ''}) async {
+  Future<void> send(
+    pb.Group group,
+    String text, {
+    String replyTo = '',
+    pb.MessageMedia? media,
+  }) async {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
       final crypto = _requireCrypto();
-      await crypto.sendText(group.id, text, replyTo: replyTo);
+      await crypto.sendText(group.id, text, replyTo: replyTo, media: media);
       // After a send, as one-to-one chats: the leaf renewal when due.
       unawaited(
         crypto.selfUpdateIfDue(group.id).then((_) {}, onError: (Object _) {}),
       );
       return;
     }
+    // A photo goes only inside an encrypted message.
+    if (media != null) throw ArgumentError('A photo needs an encrypted group.');
     _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.sendPlain(
       idempotencyKey: await _newKey(),

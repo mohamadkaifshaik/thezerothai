@@ -372,6 +372,17 @@ extension _ThreadViewBuilders on _ThreadViewState {
                             onOpenPost: _openPost,
                             onRetry: _retryEncrypted,
                             onDiscard: (id) => unawaited(_discardEncrypted(id)),
+                            photo: _photoOf(
+                              cubit.conversationId,
+                              item.message,
+                              // A request's photo waits for a tap.
+                              autoLoad:
+                                  item.message.mine ||
+                                  (conversation != null &&
+                                      conversation.state !=
+                                          ConversationState
+                                              .CONVERSATION_STATE_REQUEST),
+                            ),
                             onToggleReaction: _canReact(state, item.message)
                                 ? (emoji) => unawaited(
                                     _toggleReaction(
