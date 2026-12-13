@@ -45,7 +45,9 @@ func hasLocationMetadata(contentType string, head []byte, size int64) bool {
 //   - a walk that leaves the bytes read before reaching SOS while the file goes on (metadata may lie beyond).
 //
 // A file read whole that simply ends (the test fixtures carry no scan) is clean.
-func jpegHasLocation(head []byte, size int64) bool { return jpegAPP1Refused(head, size, app1HasLocation) }
+func jpegHasLocation(head []byte, size int64) bool {
+	return jpegAPP1Refused(head, size, app1HasLocation)
+}
 
 // jpegAPP1Refused walks a JPEG's marker segments from SOI to the first SOS and reports true when refuse reports true for
 // an APP1 payload (after its length field), or when the walk cannot be completed within head while the file goes on
