@@ -914,3 +914,130 @@ resource "google_monitoring_alert_policy" "creator_insights_stats_staged_budget"
     auto_close = "86400s"
   }
 }
+
+// 14. Reports that need a moderator now (Posts audit P1-4). ReportContent writes one INFO `moderation_report_opened`
+// line per report it creates or reopens, with priority=urgent for self-harm, illegal and violence reports
+// (moderation.UrgentReasons) and normal otherwise; enums only, no ids. Free log-based metric in every env; the alert is
+// part of the prod ops alerts (enable_ops_alerts).
+resource "google_logging_metric" "moderation_report_opened" {
+  project     = var.project_id
+  name        = "moderation_report_opened"
+  description = "Reports created or reopened by ReportContent, by priority (urgent or normal)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"moderation_report_opened\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "priority"
+      value_type  = "STRING"
+      description = "urgent (self-harm, illegal, violence) or normal."
+    }
+  }
+
+  label_extractors = {
+    "priority" = "EXTRACT(jsonPayload.priority)"
+  }
+}
+
+// Every urgent report opens an incident, so a self-harm or illegal-content report does not wait for someone to run
+// `opsctl reports list`. ~$0.20/month (one condition), prod only.
+resource "google_monitoring_alert_policy" "moderation_urgent_report" {
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Urgent report waiting for a moderator (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "moderation_report_opened priority=urgent, 10 min sum"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.moderation_report_opened.name}\" resource.type=\"cloud_run_revision\" metric.label.priority=\"urgent\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "A self-harm, illegal-content or violence report was opened. Run `opsctl reports list --project <project>`: urgent reports are listed first. Take the post down (`opsctl takedown-post --report <id>`) or resolve the report. A self-harm report can mean a person is at risk, so look at it first."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// 15. Post counters left too high after a delete (Posts audit P2-4). When a deleted post's parent reply count, quoted
+// post's quote count or repost release fails after the delete commits, posts writes one WARN line
+// (posts_reply_count_release_failed, posts_quote_count_release_failed, posts_repost_release_failed). Free log-based
+// metric labelled by which line; the alert is part of the prod ops alerts.
+resource "google_logging_metric" "posts_counter_release_failed" {
+  project     = var.project_id
+  name        = "posts_counter_release_failed"
+  description = "Post counter releases that failed after a delete, by log line."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND severity>=WARNING AND jsonPayload.message=(\"posts_reply_count_release_failed\" OR \"posts_quote_count_release_failed\" OR \"posts_repost_release_failed\")"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "line"
+      value_type  = "STRING"
+      description = "The log line (which counter failed to release)."
+    }
+  }
+
+  label_extractors = {
+    "line" = "EXTRACT(jsonPayload.message)"
+  }
+}
+
+// A failure leaves a visible count one too high until `opsctl recount-replies` / `recount-quotes` repairs it. One
+// incident per hour with any failure; ~$0.20/month, prod only.
+resource "google_monitoring_alert_policy" "posts_counter_release_failed" {
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Post counter release failed after a delete (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "posts_counter_release_failed, 1 h sum"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.posts_counter_release_failed.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.line"]
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "A deleted post's parent reply count, quoted post's quote count or a repost was not released, so a visible count is one too high. Logs Explorer: jsonPayload.message=\"posts_reply_count_release_failed\" (or the quote and repost lines) shows the redacted cause. Repair with `opsctl recount-replies --post <parent>` or `opsctl recount-quotes --post <quoted>` once the cause (usually Firestore contention or an outage) has passed."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
