@@ -128,10 +128,12 @@ func runHomeLoad(t *testing.T, f, want, conc int, lat time.Duration) homeLoadRes
 		r3.srv.deps.Posts = m3
 		seedHeavyFeed(r3, "u0", f, 1)
 		lats := make([]time.Duration, conc)
+		for c := 1; c < conc; c++ {
+			r3.graph.snaps[fmt.Sprintf("u%d", c)] = r3.graph.snaps["u0"]
+		}
 		var wg sync.WaitGroup
 		for c := range conc {
 			caller := fmt.Sprintf("u%d", c)
-			r3.graph.snaps[caller] = r3.graph.snaps["u0"]
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
@@ -167,5 +169,65 @@ func TestHomeLoad(t *testing.T) {
 			res.firstLatency.Milliseconds(), res.firstPosts, res.firstQueries, res.reads,
 			res.scrollCalls, res.scrollQueries, res.scrollReads, res.scrollLatency.Milliseconds(),
 			res.concurrentP50.Milliseconds(), res.concP95.Milliseconds())
+	}
+}
+
+// TestHomeLoad_ConcurrentAtTheFollowingCap: 50 distinct callers at the 5,000-follow cap open Home at once on one
+// instance, every call cold (noCache), sharing the instance's chunk-read budget, with a modelled Firestore round
+// trip per chunk query. Every call must succeed (none starved past the RPC deadline), return posts, and p95 must stay
+// under rpcDeadline. Runs in CI; TestHomeLoad prints the wider table on request.
+func TestHomeLoad_ConcurrentAtTheFollowingCap(t *testing.T) {
+	if testing.Short() {
+		t.Skip("load test")
+	}
+	const (
+		users     = 50
+		following = 5000
+	)
+	r := newRig(t)
+	m := &meteredPosts{fakePosts: r.posts, latency: 5 * time.Millisecond, noCache: true}
+	r.srv.deps.Posts = m
+	// One author in ten has a post: every 30-author chunk holds a few, so chunks fill k and refill.
+	for i, a := range r.follow("u0", following) {
+		if i%10 == 0 {
+			r.posts.add(a, r.ms(-time.Duration(i+1)*time.Minute))
+		}
+	}
+	lats := make([]time.Duration, users)
+	errs := make([]error, users)
+	counts := make([]int, users)
+	// Every caller's graph is in place before any call reads the fake's map.
+	for c := 1; c < users; c++ {
+		r.graph.snaps[fmt.Sprintf("u%d", c)] = r.graph.snaps["u0"]
+	}
+	var wg sync.WaitGroup
+	for c := range users {
+		caller := fmt.Sprintf("u%d", c)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			st := time.Now()
+			resp, err := r.srv.GetHomeTimeline(ctxFor(caller), connect.NewRequest(&timelinev1.GetHomeTimelineRequest{PageSize: 20}))
+			lats[c] = time.Since(st)
+			errs[c] = err
+			if err == nil {
+				counts[c] = len(resp.Msg.GetPosts())
+			}
+		}()
+	}
+	wg.Wait()
+	for c, err := range errs {
+		if err != nil {
+			t.Fatalf("caller u%d: %v (starved of chunk reads?)", c, err)
+		}
+		if counts[c] == 0 {
+			t.Fatalf("caller u%d got an empty first page", c)
+		}
+	}
+	sort.Slice(lats, func(i, j int) bool { return lats[i] < lats[j] })
+	p95 := lats[(users*95+99)/100-1]
+	t.Logf("%d callers at F=%d: p50 %v, p95 %v, %d chunk queries", users, following, lats[users/2], p95, m.queries.Load())
+	if p95 >= rpcDeadline {
+		t.Fatalf("p95 = %v, want under the %v RPC deadline", p95, rpcDeadline)
 	}
 }
