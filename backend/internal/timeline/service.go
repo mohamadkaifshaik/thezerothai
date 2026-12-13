@@ -67,7 +67,7 @@ func (s *Server) home(ctx context.Context, uid string, req *timelinev1.GetHomeTi
 	start := s.now()
 	limit := limits.ClampPageSize(req.GetPageSize())
 	f := homeFeed(uid)
-	tok, err := s.codec.parse(f, req.GetSinceToken(), req.GetPageToken())
+	tok, err := s.codec.parseRev(f, req.GetSinceToken(), req.GetPageToken())
 	if err != nil {
 		return nil, err
 	}
@@ -84,6 +84,14 @@ func (s *Server) home(ctx context.Context, uid string, req *timelinev1.GetHomeTi
 		return nil, logger.RedactErr(fmt.Errorf("timeline: caller graph: %w", err), uid)
 	}
 	authors := homeAuthors(uid, snap)
+	// A since_token only knows the authors Home had when it was issued: a newly muted or blocked author leaves rows
+	// the client still holds (its hide is in memory only and is lost on restart), and a new followee has older posts
+	// it never saw. Retire the token, as lists do, so the client reads Home again from the first page; tokens from
+	// before the fingerprint existed carry none and are retired once.
+	rev := authorsRev(authors)
+	if tok.Since != nil && tok.SinceRev != rev {
+		return nil, apierr.Validation(fieldSince, "since_token is invalid or expired")
+	}
 	// The graph is read first: the removal log answers for exactly the authors this feed shows.
 	removed, err := s.removedIDs(ctx, tok, authors)
 	if err != nil {
@@ -113,7 +121,7 @@ func (s *Server) home(ctx context.Context, uid string, req *timelinev1.GetHomeTi
 	}
 
 	out := &timelinev1.GetHomeTimelineResponse{Posts: s.toViews(ctx, uid, snap.Following, nil, items, af.embed), RemovedIds: removed}
-	it := s.tokens(f, md, tok, page, res.entries, start)
+	it := s.tokensRev(f, md, tok, page, res.entries, start, rev)
 	out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap
 	logger.SetRequestField(ctx, fieldClamped, it.clamped)
 	logger.SetRequestField(ctx, fieldChunks, res.chunks)

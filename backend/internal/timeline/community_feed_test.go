@@ -301,7 +301,7 @@ func TestCommunity_RefillWithFullPageReplacesEntry(t *testing.T) {
 	c := newCommRig(t)
 	c.seed(30, 400)
 	c.must("", "", 20)
-	c.clock.Advance(5 * time.Minute) // entry past the TTL but inside the LRU max age
+	c.clock.Advance(4 * time.Minute) // entry past the TTL but inside the max age (5 min after the full read it is filled again)
 	var fresh []*posts.Post          // newest first
 	for i := 0; i < 25; i++ {
 		fresh = append(fresh, c.cp.add(testCID, "a2", c.ms(-time.Duration(i)*time.Second)))
@@ -413,6 +413,24 @@ func TestCommunity_RemovalsTruncationAndOverflow(t *testing.T) {
 		resp := c.must(first.GetSinceToken(), "", 20)
 		if len(resp.GetRemovedIds()) != 50 || resp.GetRemovedIds()[0] != rs[0].PostID {
 			t.Fatalf("removed_ids = %d, want all 50 newest first", len(resp.GetRemovedIds()))
+		}
+	})
+	t.Run("more than 50 removals since the token reset it instead of cutting the list", func(t *testing.T) {
+		t.Parallel()
+		c := newCommRig(t)
+		c.seed(2, 100)
+		first := c.must("", "", 20)
+		c.clock.Advance(time.Minute)
+		var rs []communities.Removal
+		for i := 0; i < communityMaxRemovedIDs+1; i++ {
+			rs = append(rs, communities.Removal{PostID: pid(int64(9000 + i)), At: c.clock.Now().Add(-time.Duration(i) * time.Second)})
+		}
+		c.fc.set(func(cm *communities.Community) { cm.RecentRemovals = rs })
+		calls := len(c.cp.callsSnapshot())
+		_, err := c.get("me", testCID, first.GetSinceToken(), "", 20)
+		wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION, map[string]string{"field": "since_token"})
+		if len(c.cp.callsSnapshot()) != calls {
+			t.Fatalf("posts were queried for a rejected token")
 		}
 	})
 	t.Run("a dropped removal newer than the token rejects it before any post is read", func(t *testing.T) {

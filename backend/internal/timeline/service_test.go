@@ -336,7 +336,7 @@ func TestHome_RefreshGapFollowsToTheOldSinceAndEndsEmpty(t *testing.T) {
 	}
 	cold := r.mustHome("", "", 5)
 	r.posts.recent = map[string]posts.Recent{}
-	oldSince, err := newCodec(r.clock).parse(homeFeed("me"), cold.SinceToken, "")
+	oldSince, err := newCodec(r.clock).parseRev(homeFeed("me"), cold.SinceToken, "")
 	if err != nil {
 		t.Fatal(err)
 	}

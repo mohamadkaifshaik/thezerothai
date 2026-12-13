@@ -528,8 +528,9 @@ func TestW320_TabRowsLeaveWhenPostsAreDeletedOrHidden(t *testing.T) {
 	if ids := tabPostIDs(refresh); slices.Contains(ids, del) || slices.Contains(ids, hide) {
 		t.Errorf("refresh rows = %v: a deleted or taken-down post came back", ids)
 	}
-	if !slices.Contains(refresh.GetRemovedIds(), hide) {
-		t.Errorf("removed_ids = %v, want the taken-down post %s (the removal log lists moderation, not a user delete)", refresh.GetRemovedIds(), hide)
+	// The removal log lists a takedown and an author's own delete alike, so a refreshing client drops both cached cards.
+	if got := refresh.GetRemovedIds(); !slices.Contains(got, hide) || !slices.Contains(got, del) {
+		t.Errorf("removed_ids = %v, want the taken-down post %s and the deleted post %s", got, hide, del)
 	}
 	t.Logf("removed_ids after a delete and a takedown: %v", refresh.GetRemovedIds())
 }

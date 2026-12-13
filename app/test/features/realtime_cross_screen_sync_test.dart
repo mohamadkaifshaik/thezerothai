@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/communities/data/communities_repository.dart';
 import 'package:dzeroth/features/communities/presentation/bloc/communities_cubit.dart';
 import 'package:dzeroth/features/communities/presentation/bloc/community_detail_cubit.dart';
@@ -126,6 +127,51 @@ void main() {
     expect(engagement.state.liveCounters['p1']?.likeCount, Int64(42));
     expect(engagement.state.liveCounters['p1']?.repostCount, Int64(7));
     expect(engagement.state.liveCounters['p1']?.replyCount, Int64(3));
+
+    await cubit.close();
+    await engagement.close();
+    await removed.close();
+  });
+
+  test('TimelineCubit.refreshCounters reads a post the counters left out once and drops it when gone', () async {
+    final timeline = _MockTimelineRepo();
+    final posts = _MockPostsRepo();
+    final engagement = EngagementCubit(repository: _MockEngagementRepo());
+    final removed = StreamController<String>.broadcast();
+    when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
+    final snap = TimelineSnapshot(
+      entries: [
+        TimelineEntry.post('k1', '1', _post('p1')),
+        TimelineEntry.post('k2', '2', _post('p2')),
+      ],
+    );
+    when(() => timeline.cached(any())).thenAnswer((_) async => snap);
+    when(() => timeline.sinceRefresh(any())).thenReturn(Duration.zero);
+    // p2 was deleted by its author: the counters answer leaves it out.
+    when(() => posts.getPostCounters(['p1', 'p2'])).thenAnswer(
+      (_) async => [posts_pb.PostCounters(postId: 'p1', likeCount: Int64(1))],
+    );
+    when(() => posts.getPost('p2')).thenAnswer((_) async {
+      removed.add('p2'); // what PostsRepository.getPost does on NOT_FOUND
+      throw const NotFoundException('gone');
+    });
+
+    final cubit = TimelineCubit(
+      feed: const FeedKey.home(),
+      timeline: timeline,
+      posts: posts,
+      engagement: engagement,
+    );
+    await cubit.load();
+    await cubit.refreshCounters();
+    await pumpEventQueue();
+
+    verify(() => posts.getPost('p2')).called(1);
+    verifyNever(() => posts.getPost('p1'));
+    expect(
+      [for (final e in cubit.state.entries) e.postView?.post.postId],
+      ['p1'],
+    );
 
     await cubit.close();
     await engagement.close();

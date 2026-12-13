@@ -19,6 +19,18 @@ import 'timeline_state.dart';
 /// Automatic refreshes happen at most this often (section 7).
 const kAutoRefreshInterval = Duration(seconds: 60);
 
+/// Each automatic refresh in a row that brings no new post doubles the wait
+/// before the next one, at most this many times (60 s, 2, 4, then 8 minutes).
+/// A refresh that brings a new post, or a pull, starts again at 60 s. An open
+/// app on a quiet Home otherwise costs the server one read per followed
+/// 30-author chunk every minute.
+const kMaxQuietRefreshDoublings = 3;
+
+/// At most this many posts missing from one counters answer are read again
+/// per tick to learn whether they were deleted
+/// (see [TimelineCubit.refreshCounters]).
+const kMaxMissingChecks = 2;
+
 /// Lightweight live-counter refreshes happen at most this often per feed.
 const kCountersRefreshInterval = Duration(seconds: 20);
 
@@ -120,6 +132,12 @@ class TimelineCubit extends Cubit<TimelineState> {
   String? _excludedPostId;
   final Map<String, String> _deleteKeys = {};
   bool _refreshingCounters = false;
+  // Automatic refreshes in a row that brought no new post (see
+  // [kMaxQuietRefreshDoublings]).
+  int _quietRefreshes = 0;
+  // Post ids a counters answer left out that were already read again: each is
+  // checked once per cubit.
+  final Set<String> _missingChecked = {};
   DateTime? _lastCountersRefresh;
 
   /// Opens the feed: cache first, then (throttled) one refresh.
@@ -179,8 +197,19 @@ class TimelineCubit extends Cubit<TimelineState> {
     // Throttle on the last attempt, not the last success: during an outage the
     // tick must not retry every 30 s.
     final since = _timeline.sinceRefreshAttempt(_feed);
-    if (since != null && since < kAutoRefreshInterval) return;
-    await _refresh(userInitiated: false);
+    if (since != null && since < autoRefreshWait) return;
+    final fresh = await _refresh(userInitiated: false);
+    if (fresh == null) return; // failed or skipped: the throttle above holds
+    _quietRefreshes = fresh ? 0 : _quietRefreshes + 1;
+  }
+
+  /// How long [refreshIfStale] waits after the last attempt: 60 s, doubled for
+  /// each automatic refresh in a row that brought no new post.
+  Duration get autoRefreshWait {
+    final doublings = _quietRefreshes < kMaxQuietRefreshDoublings
+        ? _quietRefreshes
+        : kMaxQuietRefreshDoublings;
+    return kAutoRefreshInterval * (1 << doublings);
   }
 
   /// Lightweight batch refresh of live counters for up to 30 visible posts,
@@ -218,6 +247,7 @@ class TimelineCubit extends Cubit<TimelineState> {
       final counters = await _posts.getPostCounters(ids);
       if (isClosed || counters.isEmpty) return;
       engagement.applyLiveCounters(counters);
+      _checkMissing(ids, counters);
     } on Object {
       // Best-effort: live counters never surface errors or disrupt the feed.
     } finally {
@@ -225,19 +255,43 @@ class TimelineCubit extends Cubit<TimelineState> {
     }
   }
 
-  Future<void> _refresh({required bool userInitiated}) async {
-    if (isClosed || state.refreshing) return;
+  /// A counters answer leaves out posts the viewer can no longer see: deleted
+  /// by their author, hidden by a moderator, or behind a new block. A since
+  /// refresh never re-sends saved rows, so such a row would stay on screen.
+  /// Reading the post once confirms it: a NOT_FOUND removes it from every
+  /// cached feed ([PostsRepository.getPost]) and from this one through
+  /// `removedPosts`. Best-effort, a few per tick, each id once.
+  void _checkMissing(List<String> asked, List<pb.PostCounters> counters) {
+    final answered = {for (final c in counters) c.postId};
+    var checks = 0;
+    for (final id in asked) {
+      if (checks >= kMaxMissingChecks) break;
+      if (answered.contains(id) || !_missingChecked.add(id)) continue;
+      checks++;
+      // A NOT_FOUND is handled inside getPost; any other failure is ignored.
+      _posts.getPost(id).ignore();
+    }
+  }
+
+  /// Returns whether the refresh brought a post this cubit had not seen, or
+  /// null when it was skipped or failed.
+  Future<bool?> _refresh({required bool userInitiated}) async {
+    if (isClosed || state.refreshing) return null;
     final limited = _timeline.rateLimitedFor();
     if (limited != null) {
       _holdBack(limited);
-      return;
+      return null;
     }
     final hadPosts = state.hasPosts;
     emit(state.copyWith(refreshing: true));
     try {
       final snapshot = await _timeline.refresh(_feed);
-      if (isClosed) return;
-      if (userInitiated) _held.clear();
+      if (isClosed) return null;
+      final fresh = _postIds(snapshot).any((id) => !_known.contains(id));
+      if (userInitiated) {
+        _held.clear();
+        _quietRefreshes = 0;
+      }
       _engagement?.clearReplyDeltasFor(_postIds(snapshot));
       _apply(snapshot, holdNew: !userInitiated && hadPosts);
       emit(
@@ -249,11 +303,13 @@ class TimelineCubit extends Cubit<TimelineState> {
           unavailable: false,
         ),
       );
+      return fresh;
     } on AppException catch (e) {
       _fail(e);
     } catch (_) {
       _fail(const UnknownApiException('Something went wrong.'));
     }
+    return null;
   }
 
   /// Shows the rows a refresh held back (the pill was tapped).
