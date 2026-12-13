@@ -3,6 +3,7 @@ package media
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"sync"
@@ -218,6 +219,21 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 		logger.SetRequestField(ctx, fieldAttemptsExhausted, which)
 		r, err := s.reject(ctx, d, reasonAttempts)
 		return r, 0, err
+	}
+	// 0c. A video uploaded in parts is assembled into its full object first (no Vision unit, no claim): a part not stored yet
+	// is the retryable "not complete", a part that is not what CreateUpload signed is a rejection.
+	if len(d.PartMD5s) > 0 {
+		reason, err := s.assembleParts(ctx, d)
+		if errors.Is(err, errUploadMissing) {
+			return s.uploadMissing(ctx, uid, d, false, nil)
+		}
+		if err != nil {
+			return Result{}, 0, logger.RedactErr(err, uid)
+		}
+		if reason != "" {
+			r, err := s.reject(ctx, d, reason)
+			return r, 0, err
+		}
 	}
 	// 1. Verify what the signed URL already enforced (defence in depth) and the magic bytes.
 	reason, gens, err := s.verify(ctx, d)
@@ -496,6 +512,55 @@ func (s *service) reload(ctx context.Context, uid, id string, spent int64) (Resu
 	return s.resultOf(d), spent, nil
 }
 
+// assembleParts composes the parts of a video uploaded in parts into d.UploadPath: every part's attributes (1 Class B
+// each) must show its exact size, the video type and the MD5 CreateUpload signed, and one compose (1 Class A) pinned to
+// those generations writes the full object, create-only. verify then holds the result to the declared size and
+// FullCRC32C. A full object already there (an earlier call composed it, and its parts may be gone) is left to verify. The
+// parts are deleted once composed; the bucket's 2-day lifecycle rule removes any a failed delete leaves.
+func (s *service) assembleParts(ctx context.Context, d *Doc) (reason string, err error) {
+	switch _, err := s.Objects.UploadAttrs(ctx, d.UploadPath); {
+	case err == nil:
+		return "", nil
+	case !errors.Is(err, objstore.ErrObjectNotFound):
+		return "", fmt.Errorf("media: object attrs: %w", err)
+	}
+	parts := make([]objstore.Part, len(d.PartMD5s))
+	for i, m := range d.PartMD5s {
+		obj := partObject(d.UploadPath, i)
+		a, err := s.Objects.UploadAttrs(ctx, obj)
+		switch {
+		case errors.Is(err, objstore.ErrObjectNotFound):
+			return "", errUploadMissing
+		case err != nil:
+			return "", fmt.Errorf("media: part attrs: %w", err)
+		case a.Generation <= 0:
+			return "", errors.New("media: part attributes carry no generation") // fail closed (M-4)
+		}
+		want, derr := base64.StdEncoding.DecodeString(m)
+		if derr != nil || a.Size != partSize(d.Bytes, i) || a.ContentType != d.ContentType || string(a.MD5) != string(want) {
+			return reasonInvalid, nil
+		}
+		parts[i] = objstore.Part{Object: obj, Generation: a.Generation}
+	}
+	_, err = s.Objects.ComposeUpload(ctx, d.UploadPath, d.ContentType, parts)
+	switch {
+	case errors.Is(err, objstore.ErrGenerationChanged):
+		// A concurrent call composed it first (the destination is create-only). verify reads what is there; if nothing is,
+		// it answers "not complete" and the retry assembles again.
+		return "", nil
+	case errors.Is(err, objstore.ErrObjectNotFound):
+		return "", errUploadMissing
+	case err != nil:
+		return "", fmt.Errorf("media: compose parts: %w", err)
+	}
+	for _, p := range parts {
+		if err := s.Objects.DeleteUpload(ctx, p.Object); err != nil {
+			s.Log.WarnContext(ctx, "media_upload_delete_failed", append([]any{"error", logger.CauseChain(logger.ScrubErr(err, d.OwnerID))}, logger.TraceAttrs(ctx)...)...)
+		}
+	}
+	return "", nil
+}
+
 // verifiedGens are the object generations verify read attributes for (and that the GIF sampler and Publish then pin).
 type verifiedGens struct{ full, thumb int64 }
 
@@ -525,13 +590,12 @@ func (s *service) verify(ctx context.Context, d *Doc) (reason string, gens verif
 			// Fail closed (M-4): without a generation there is nothing to pin the read and the copy to, so nothing is published.
 			return "", gens, errors.New("media: object attributes carry no generation")
 		}
-		want, derr := base64.StdEncoding.DecodeString(o.md5)
 		switch {
 		case a.Size <= 0 || a.Size > o.max || a.Size != o.size:
 			return reasonInvalid, gens, nil
 		case a.ContentType != o.contentType:
 			return reasonInvalid, gens, nil
-		case derr != nil || string(a.MD5) != string(want):
+		case !checksumMatches(d, i == 0, o.md5, a):
 			return reasonInvalid, gens, nil
 		}
 		head, err := s.Objects.UploadHead(ctx, o.object, headBytesFor(o.contentType), a.Generation) // pinned: the sniffed bytes are the ones the attributes describe (same one call; a JPEG or WebP reads 64 KiB)
@@ -578,6 +642,18 @@ func (s *service) verify(ctx context.Context, d *Doc) (reason string, gens verif
 		}
 	}
 	return "", gens, nil
+}
+
+// checksumMatches compares the stored object with the declared checksum: the MD5, or for a full video composed from parts
+// (which GCS keeps no MD5 for) the CRC32C of the whole file.
+func checksumMatches(d *Doc, full bool, md5b64 string, a objstore.Attrs) bool {
+	if full && len(d.PartMD5s) > 0 {
+		var want [4]byte
+		binary.BigEndian.PutUint32(want[:], a.CRC32C)
+		return d.FullCRC32C != "" && base64.StdEncoding.EncodeToString(want[:]) == d.FullCRC32C
+	}
+	want, err := base64.StdEncoding.DecodeString(md5b64)
+	return err == nil && len(a.MD5) > 0 && string(a.MD5) == string(want)
 }
 
 // screensThumb reports whether the thumbnail is screened too: always for a GIF (: sheet by bytes + thumbnail = 2 units; the thumbnail is
@@ -733,7 +809,7 @@ func (s *service) reject(ctx context.Context, d *Doc, reason string) (Result, er
 // deleteUploads removes both private objects. A failure is only logged: the upload bucket's 2-day lifecycle rule
 // removes whatever is left, and the objects are private either way.
 func (s *service) deleteUploads(ctx context.Context, d *Doc) {
-	for _, o := range []string{d.UploadPath, d.ThumbUploadPath} {
+	for _, o := range uploadObjects(d) {
 		if err := s.Objects.DeleteUpload(ctx, o); err != nil {
 			s.Log.WarnContext(ctx, "media_upload_delete_failed", append([]any{"error", logger.CauseChain(logger.ScrubErr(err, d.OwnerID))}, logger.TraceAttrs(ctx)...)...)
 		}

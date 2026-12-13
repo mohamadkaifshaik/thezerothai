@@ -53,6 +53,9 @@ var blurhashPattern = regexp.MustCompile(`^[0-9A-Za-z#$%*+,\-.:;=?@\[\]^_{|}~]{0
 // md5b64Pattern is the base64 of a 16-byte MD5 (22 chars + "==").
 var md5b64Pattern = regexp.MustCompile(`^[A-Za-z0-9+/]{22}==$`)
 
+// crc32cB64Pattern is the base64 of a 4-byte CRC32C (6 chars + "==").
+var crc32cB64Pattern = regexp.MustCompile(`^[A-Za-z0-9+/]{6}==$`)
+
 // Rejection reasons are safe to show to the user (MediaResult.rejection_reason).
 const (
 	reasonInvalid  = "This image could not be used. Please choose a different one."
@@ -216,12 +219,25 @@ func storedThumbType(it UploadItem) string {
 func uploadObject(uid, id, ext string) string      { return "u/" + uid + "/" + id + "." + ext }
 func uploadThumbObject(uid, id, ext string) string { return "u/" + uid + "/" + id + "_t." + ext }
 
+// partObject is part i of a video uploaded in parts, next to the object FinalizeUpload composes it into.
+func partObject(uploadPath string, i int) string { return fmt.Sprintf("%s.p%02d", uploadPath, i) }
+
+// uploadObjects is every private object a document may have in the upload bucket: the full file, its parts and the
+// thumbnail.
+func uploadObjects(d *Doc) []string {
+	out := []string{d.UploadPath}
+	for i := range d.PartMD5s {
+		out = append(out, partObject(d.UploadPath, i))
+	}
+	return append(out, d.ThumbUploadPath)
+}
+
 // nameSuffixLen is the number of random bytes behind a public object name suffix (128 bits).
 const nameSuffixLen = 16
 
-// newNameSuffix returns 128 bits from crypto/rand as 32 lowercase hex characters. The public bucket is public-read,
-// so a name that can be derived from the media id would let anyone who learns an id fetch an image whose post they
-// may not see; the suffix makes new names unguessable. The alphabet has no "_" and no "-",
+// newNameSuffix returns 128 bits from crypto/rand as 32 lowercase hex characters. The serving bucket is private now
+// (reads go through signed URLs after an audience check), but a signed URL can be passed on and older objects were
+// public-read, so names stay unguessable from the media id: defence in depth, not the access control itself. The alphabet has no "_" and no "-",
 // so the suffix can never be confused with the id separator or the thumbnail marker.
 func newNameSuffix() (string, error) {
 	var b [nameSuffixLen]byte
@@ -293,20 +309,42 @@ func (s *service) validateUploadItem(i int, p Purpose, it UploadItem) error {
 		return apierr.Validation(field("full_size_bytes"), fmt.Sprintf("the image must be at most %s after compression", byteSize(maxFull)))
 	case it.ThumbBytes <= 0 || it.ThumbBytes > maxThumb:
 		return apierr.Validation(field("thumb_size_bytes"), fmt.Sprintf("the thumbnail must be at most %s", byteSize(maxThumb)))
-	case it.Width <= 0 || it.Width > MaxDimension || it.Height <= 0 || it.Height > MaxDimension:
-		return apierr.Validation(field("width"), "width and height must be between 1 and 4096")
-	case it.ContentType == ContentTypeMP4 && (it.Width > 1920 || it.Height > 1920):
-		return apierr.Validation(field("width"), "videos can be up to 1920 pixels on each side")
-	case it.ContentType == ContentTypeGIF && (it.Width > s.gifMaxEdge() || it.Height > s.gifMaxEdge()):
-		return apierr.Validation(field("width"), fmt.Sprintf("a GIF can be at most %d pixels on each side", s.gifMaxEdge()))
-	case isStill(it.ContentType) && IsAvatarPurpose(p) && (it.Width != it.Height || it.Width > MaxAvatarEdge):
-		return apierr.Validation(field("width"), fmt.Sprintf("an avatar must be a square of at most %d pixels", MaxAvatarEdge))
-	case isStill(it.ContentType) && (it.Width > MaxPostImageEdge || it.Height > MaxPostImageEdge):
-		return apierr.Validation(field("width"), fmt.Sprintf("a photo can be at most %d pixels on each side", MaxPostImageEdge))
-	case !md5b64Pattern.MatchString(it.FullMD5):
+	case it.Width <= 0 || it.Height <= 0:
+		return apierr.Validation(field("width"), "width and height must be at least 1 pixel")
+	case it.Width > s.maxEdge(p, it.ContentType) || it.Height > s.maxEdge(p, it.ContentType):
+		return apierr.Validation(field("width"), s.maxEdgeMessage(p, it.ContentType))
+	case isStill(it.ContentType) && IsAvatarPurpose(p) && it.Width != it.Height:
+		return apierr.Validation(field("width"), s.maxEdgeMessage(p, it.ContentType))
+	case len(it.PartMD5s) == 0 && it.FullCRC32C != "":
+		return apierr.Validation(field("full_crc32c"), "full_crc32c is only for an upload in parts")
+	case len(it.PartMD5s) == 0 && !md5b64Pattern.MatchString(it.FullMD5):
 		return apierr.Validation(field("full_md5"), "full_md5 must be the base64 MD5 of the file")
 	case !md5b64Pattern.MatchString(it.ThumbMD5):
 		return apierr.Validation(field("thumb_md5"), "thumb_md5 must be the base64 MD5 of the file")
+	}
+	return validateParts(field, it)
+}
+
+// validateParts checks an upload in parts: a video only, exactly one MD5 per UploadPartBytes part of full_size_bytes,
+// full_md5 empty (a composed object has none) and a full_crc32c to check the composed object against.
+func validateParts(field func(string) string, it UploadItem) error {
+	if len(it.PartMD5s) == 0 {
+		return nil
+	}
+	switch {
+	case it.ContentType != ContentTypeMP4:
+		return apierr.Validation(field("full_part_md5s"), "only a video can be uploaded in parts")
+	case len(it.PartMD5s) != PartCount(it.FullBytes):
+		return apierr.Validation(field("full_part_md5s"), fmt.Sprintf("a file of %d bytes has %d parts of %s", it.FullBytes, PartCount(it.FullBytes), byteSize(UploadPartBytes)))
+	case it.FullMD5 != "":
+		return apierr.Validation(field("full_md5"), "full_md5 must be empty for an upload in parts")
+	case !crc32cB64Pattern.MatchString(it.FullCRC32C):
+		return apierr.Validation(field("full_crc32c"), "full_crc32c must be the base64 CRC32C of the file")
+	}
+	for _, m := range it.PartMD5s {
+		if !md5b64Pattern.MatchString(m) {
+			return apierr.Validation(field("full_part_md5s"), "each part needs the base64 MD5 of its bytes")
+		}
 	}
 	return nil
 }
@@ -328,6 +366,34 @@ func validateThumbType(field string, it UploadItem) error {
 }
 
 // gifMaxEdge is GIF_MAX_EDGE, 1,280 when unset.
+// maxEdge is the largest width or height CreateUpload accepts for one item of contentType (already validated) uploaded
+// for p, never more than MaxDimension.
+func (s *service) maxEdge(p Purpose, contentType string) int {
+	switch {
+	case contentType == ContentTypeMP4:
+		return MaxVideoEdge
+	case contentType == ContentTypeGIF:
+		return min(s.gifMaxEdge(), MaxDimension)
+	case IsAvatarPurpose(p):
+		return MaxAvatarEdge
+	}
+	return MaxPostImageEdge
+}
+
+// maxEdgeMessage names the limit maxEdge applies, so a refusal tells the caller the cap that applies to this item
+// rather than the 4096 px frame (media audit M-21).
+func (s *service) maxEdgeMessage(p Purpose, contentType string) string {
+	switch {
+	case contentType == ContentTypeMP4:
+		return fmt.Sprintf("videos can be up to %d pixels on each side", MaxVideoEdge)
+	case contentType == ContentTypeGIF:
+		return fmt.Sprintf("a GIF can be at most %d pixels on each side", s.maxEdge(p, contentType))
+	case IsAvatarPurpose(p):
+		return fmt.Sprintf("an avatar must be a square of at most %d pixels", MaxAvatarEdge)
+	}
+	return fmt.Sprintf("a photo can be at most %d pixels on each side", MaxPostImageEdge)
+}
+
 func (s *service) gifMaxEdge() int {
 	if s.GifMaxEdge > 0 {
 		return s.GifMaxEdge
@@ -354,6 +420,9 @@ func requestHash(purpose Purpose, items []UploadItem) string {
 		}
 		if it.VideoLabels != 0 {
 			fmt.Fprintf(&sb, ",vl=%d", it.VideoLabels)
+		}
+		if len(it.PartMD5s) > 0 { // only for an upload in parts, so every other request hashes as before
+			fmt.Fprintf(&sb, ",parts=%s,crc=%s", strings.Join(it.PartMD5s, ";"), it.FullCRC32C)
 		}
 	}
 	return idempotency.HashRequest(sb.String())
@@ -410,7 +479,7 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 			ID: id, OwnerID: uid, Purpose: string(in.Purpose), Status: string(StatusPending),
 			ContentType: it.ContentType, ThumbContentType: storedThumbType(it), Bytes: it.FullBytes, ThumbBytes: it.ThumbBytes, Width: it.Width, Height: it.Height,
 			VideoLabels: it.VideoLabels,
-			FullMD5:     it.FullMD5, ThumbMD5: it.ThumbMD5,
+			FullMD5:     it.FullMD5, ThumbMD5: it.ThumbMD5, PartMD5s: it.PartMD5s, FullCRC32C: it.FullCRC32C,
 			UploadPath: uploadObject(uid, id, ext), ThumbUploadPath: uploadThumbObject(uid, id, extension(thumbTypeOf(it))),
 			NameSuffix: suffix,
 			CreatedAt:  now, ExpireAt: &expire,
@@ -448,15 +517,27 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 	targets := make([]UploadTarget, n)
 	for i, it := range in.Items {
 		ext := extension(it.ContentType)
-		full, err := s.sign(ctx, uploadObject(uid, ids[i], ext), it.ContentType, it.FullMD5, maxFull, now)
-		if err != nil {
-			return nil, logger.RedactErr(fmt.Errorf("media: sign full: %w", err), uid)
+		var full SignedPut
+		var parts []SignedPut
+		if len(it.PartMD5s) == 0 {
+			full, err = s.sign(ctx, uploadObject(uid, ids[i], ext), it.ContentType, it.FullMD5, maxFull, now)
+			if err != nil {
+				return nil, logger.RedactErr(fmt.Errorf("media: sign full: %w", err), uid)
+			}
+		}
+		// A replay signs the parts afresh too, so a client resumes a long upload by replaying the key for new URLs.
+		for p, md5 := range it.PartMD5s {
+			part, err := s.sign(ctx, partObject(uploadObject(uid, ids[i], ext), p), it.ContentType, md5, UploadPartBytes, now)
+			if err != nil {
+				return nil, logger.RedactErr(fmt.Errorf("media: sign part: %w", err), uid)
+			}
+			parts = append(parts, part)
 		}
 		thumb, err := s.sign(ctx, uploadThumbObject(uid, ids[i], extension(thumbTypeOf(it))), thumbTypeOf(it), it.ThumbMD5, maxThumb, now)
 		if err != nil {
 			return nil, logger.RedactErr(fmt.Errorf("media: sign thumb: %w", err), uid)
 		}
-		targets[i] = UploadTarget{MediaID: ids[i], Full: full, Thumb: thumb}
+		targets[i] = UploadTarget{MediaID: ids[i], Full: full, Parts: parts, Thumb: thumb}
 	}
 	return targets, nil
 }

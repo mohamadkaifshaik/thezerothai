@@ -70,6 +70,11 @@ func (b *Buckets) Publish(ctx context.Context, uploadObject string, srcGeneratio
 	return b.Upload.CopyTo(ctx, uploadObject, srcGeneration, b.Public, publicObject, contentType, servingCacheControl)
 }
 
+// ComposeUpload implements Objects.
+func (b *Buckets) ComposeUpload(ctx context.Context, object, contentType string, parts []objstore.Part) (objstore.Attrs, error) {
+	return b.Upload.Compose(ctx, object, contentType, parts)
+}
+
 // DeleteUpload implements Objects.
 func (b *Buckets) DeleteUpload(ctx context.Context, object string) error {
 	return b.Upload.Delete(ctx, object)

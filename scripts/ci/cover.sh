@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Usage: cover.sh gate <profile> <threshold> <label>      fail when the profile's total coverage is under <threshold>%
 #        cover.sh merge <out> <shard profile>...          merge one run's shard profiles (*-shard-<i>-of-<n>.out) into <out>
+#        cover.sh gate-pkg <profile> <threshold> <pkg>    gate only the blocks of one package directory (e.g. internal/media/),
+#                                                         so a well-tested package cannot quietly lose coverage inside a
+#                                                         module-wide total that other packages hold up
 # The coverage gates of `make test` / `make test-cover` (pkg/platform) and `make test-int` / `make test-int-cover` (internal/,
 # 70%). gate runs `go tool cover` from the profile's directory, which must be the Go module (backend/), because the
 # tool reads the source files to find functions.
@@ -18,6 +21,22 @@ gate() {
 	pct=$(awk '{print $NF}' <<<"$total" | tr -d '%')
 	awk -v p="$pct" -v t="$threshold" 'BEGIN { exit !(p != "" && p + 0 >= t + 0) }' ||
 		fail "$label coverage ${pct}% < ${threshold}% threshold"
+}
+
+gate_pkg() {
+	local profile=$1 threshold=$2 pkg=$3 sub
+	[ -f "$profile" ] || fail "no profile at $profile"
+	[[ $pkg == */ ]] || fail "gate-pkg: <pkg> must end in / (got $pkg)"
+	sub="$(dirname "$profile")/.cover-pkg-$(tr '/' '_' <<<"$pkg").out"
+	{
+		head -1 "$profile"
+		# Blocks of files directly in <pkg>; a subpackage (internal/media/x/) has its own gate or none.
+		awk -v pkg="/$pkg" 'NR > 1 { f = $0; sub(/:.*/, "", f); d = f; sub(/[^\/]*$/, "", d)
+			if (length(d) >= length(pkg) && substr(d, length(d) - length(pkg) + 1) == pkg) print }' "$profile"
+	} >"$sub"
+	[ "$(wc -l <"$sub")" -gt 1 ] || fail "gate-pkg: no blocks of $pkg in $profile"
+	gate "$sub" "$threshold" "$pkg"
+	rm -f "$sub"
 }
 
 merge() {
@@ -52,6 +71,7 @@ merge() {
 
 case "${1:-}" in
 gate) [ "$#" = 4 ] || fail "usage: cover.sh gate <profile> <threshold> <label>"; gate "$2" "$3" "$4" ;;
+gate-pkg) [ "$#" = 4 ] || fail "usage: cover.sh gate-pkg <profile> <threshold> <pkg>"; gate_pkg "$2" "$3" "$4" ;;
 merge) [ "$#" -ge 2 ] || fail "usage: cover.sh merge <out> <shard profile>..."; shift; merge "$@" ;;
-*) fail "usage: cover.sh gate|merge ..." ;;
+*) fail "usage: cover.sh gate|gate-pkg|merge ..." ;;
 esac

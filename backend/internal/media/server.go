@@ -80,6 +80,8 @@ func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[mediav1.
 			Width: int(it.GetWidth()), Height: int(it.GetHeight()), FullMD5: it.GetFullMd5(), ThumbMD5: it.GetThumbMd5(),
 			ThumbContentType: it.GetThumbContentType(),
 			VideoLabels:      it.GetVideoLabels(),
+			PartMD5s:         it.GetFullPartMd5S(),
+			FullCRC32C:       it.GetFullCrc32C(),
 		})
 	}
 	targets, err := s.svc.CreateUpload(ctx, uid, in)
@@ -88,7 +90,14 @@ func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[mediav1.
 	}
 	out := &mediav1.CreateUploadResponse{Targets: make([]*mediav1.UploadTarget, len(targets))}
 	for i, t := range targets {
-		out.Targets[i] = &mediav1.UploadTarget{MediaId: t.MediaID, Full: signedToProto(t.Full), Thumb: signedToProto(t.Thumb)}
+		pt := &mediav1.UploadTarget{MediaId: t.MediaID, Thumb: signedToProto(t.Thumb)}
+		if len(t.Parts) == 0 {
+			pt.Full = signedToProto(t.Full)
+		}
+		for _, p := range t.Parts {
+			pt.FullParts = append(pt.FullParts, signedToProto(p))
+		}
+		out.Targets[i] = pt
 	}
 	return connect.NewResponse(out), nil
 }
