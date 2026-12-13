@@ -409,4 +409,20 @@ void main() {
       await cubit.close();
     });
   });
+
+  group('memory', () {
+    test('forgets the least recently used targets past the cap', () async {
+      like().thenAnswer((_) async => _answer(liked: true, likes: 5));
+      final cubit = build();
+      const n = EngagementCubit.maxTargets + 1;
+      for (var i = 0; i < n; i++) {
+        await cubit.setLiked(postId(100 + i), liked: true, shown: row);
+      }
+      expect(cubit.state.entries, hasLength(EngagementCubit.maxTargets));
+      expect(cubit.state.entries.containsKey(postId(100)), isFalse);
+      expect(cubit.state.entries.containsKey(postId(101)), isTrue);
+      expect(cubit.state.entries.containsKey(postId(100 + n - 1)), isTrue);
+      await cubit.close();
+    });
+  });
 }
