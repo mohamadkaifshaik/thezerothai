@@ -19,6 +19,12 @@ ArticleBlock _text(ArticleBlockKind kind, String text, {String? link}) =>
     );
 
 class _Repo implements ArticlesRepository {
+  @override
+  Future<ArticleRecord> update(
+    ArticleDraft draft, {
+    required int expectedRevision,
+  }) => throw UnimplementedError();
+
   _Repo(this.record);
   ArticleRecord record;
   int saves = 0;

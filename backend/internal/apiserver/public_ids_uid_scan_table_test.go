@@ -185,6 +185,11 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &articlesv1.PublishArticleRequest{ArticleId: w.Article, ExpectedRevision: 1, IdempotencyKey: uidScanKey("publish"), Caption: "scan"}
 			}},
+		articlesv1connect.ArticleServiceUpdateArticleProcedure: {Phase: uidScanWrite, Want: "error",
+			Why: "nothing can be published on the emulator chain (no billing), so the seeded article is a draft and the update is refused; the error is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &articlesv1.UpdateArticleRequest{ArticleId: w.Article, ExpectedRevision: 1, Title: "Scan update", BodyJson: uidScanArticleBody}
+			}},
 
 		// ---- beacons ----
 		beaconsv1connect.BeaconServiceCreateBeaconProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {

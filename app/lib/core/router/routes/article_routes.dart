@@ -16,6 +16,7 @@ List<RouteBase> articleRoutes() => [
     '/edit/:id/preview',
     '/edit/:id/focus',
     '/edit/:id/preview/focus',
+    '/edit/:id/update',
   ])
     GoRoute(
       path: '${AppRouter.articlesPath}$suffix',
@@ -29,6 +30,7 @@ List<RouteBase> articleRoutes() => [
             articleId: state.pathParameters['id'],
             preview: suffix.contains('/preview'),
             focus: suffix.endsWith('/focus'),
+            update: suffix.endsWith('/update'),
           ),
         ),
       ),
