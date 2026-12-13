@@ -58,6 +58,9 @@ type deviceDoc struct {
 	// refuse its id with ErrDeviceRemoved. It still counts toward MaxDevicesPerUser in Register until the removal deletes
 	// it, so a user never has more than MaxDevicesPerUser device documents and the Limit-5 readers always see all of them.
 	RemovedAt *time.Time `firestore:"removedAt,omitempty"`
+	// HeldUntil is the end of the new-device hold (absent: not held). Set only when Register creates a device for a
+	// user who already has a live one; Approve deletes it; it is never moved later.
+	HeldUntil *time.Time `firestore:"heldUntil,omitempty"`
 }
 
 // removed reports whether the document carries removedAt.
@@ -89,10 +92,14 @@ func (m markDoc) state() MarkState {
 }
 
 func (d deviceDoc) device(id string) Device {
-	return Device{
+	out := Device{
 		ID: id, SignatureKey: cloneBytes(d.SignatureKey), CreatedAt: d.CreatedAt, LastSeenAt: d.LastSeenAt,
 		PoolCount: d.PoolCount, HasLastResort: len(d.LastResort) > 0,
 	}
+	if d.HeldUntil != nil {
+		out.HeldUntil = *d.HeldUntil
+	}
+	return out
 }
 
 // packageDoc is users/{uid}/keyDevices/{deviceId}/keyPackages/{id}.
@@ -343,6 +350,21 @@ func (r *FirestoreRepo) Register(ctx context.Context, uid string, d Device, now 
 			return ErrDeviceLimit
 		}
 		doc := deviceDoc{SignatureKey: cloneBytes(d.SignatureKey), CreatedAt: now, LastSeenAt: now}
+		if !d.HeldUntil.IsZero() {
+			// The new-device hold: only when the user already has a live device (decided on the documents the count
+			// query read; no extra read). A user's first device is never held.
+			for _, s := range existing {
+				var have deviceDoc
+				if err := s.DataTo(&have); err != nil {
+					return fmt.Errorf("keys: decode device: %w", err)
+				}
+				if !have.removed() {
+					until := d.HeldUntil.UTC()
+					doc.HeldUntil = &until
+					break
+				}
+			}
+		}
 		b := store.NewFirestoreTxBatch(tx)
 		b.Create(ref, doc)
 		if err := b.Err(); err != nil {
@@ -556,9 +578,64 @@ func (r *FirestoreRepo) ActiveDevices(ctx context.Context, uid string, now time.
 	}
 	out := make([]Device, 0, len(all))
 	for _, d := range all {
-		if d.Active(now) {
+		if d.Usable(now) {
 			out = append(out, d)
 		}
+	}
+	return out, nil
+}
+
+// Approve implements Repo: one transaction, one GetAll of the device and the approver (2 reads), at most 1 write.
+func (r *FirestoreRepo) Approve(ctx context.Context, uid, deviceID, approverDeviceID string, now time.Time, verify func(approverKey, approvedKey []byte) bool) (Device, error) {
+	now = now.UTC()
+	var out Device
+	err := r.run(ctx, uid, deviceID, func(_ context.Context, tx *firestore.Transaction) error {
+		out = Device{}
+		ref := r.deviceRef(uid, deviceID)
+		snaps, err := tx.GetAll([]*firestore.DocumentRef{ref, r.deviceRef(uid, approverDeviceID)})
+		if err != nil {
+			return fmt.Errorf("keys: read device and approver: %w", err)
+		}
+		if len(snaps) != 2 {
+			return fmt.Errorf("keys: read device and approver: got %d documents, want 2", len(snaps))
+		}
+		if !snaps[0].Exists() {
+			return ErrNotFound
+		}
+		var cur deviceDoc
+		if err := snaps[0].DataTo(&cur); err != nil {
+			return fmt.Errorf("keys: decode device: %w", err)
+		}
+		if cur.removed() {
+			return ErrNotFound
+		}
+		out = cur.device(deviceID)
+		if !out.Held(now) {
+			return nil
+		}
+		if approverDeviceID == deviceID || !snaps[1].Exists() {
+			return ErrApproverInvalid
+		}
+		var ap deviceDoc
+		if err := snaps[1].DataTo(&ap); err != nil {
+			return fmt.Errorf("keys: decode approver: %w", err)
+		}
+		if ap.removed() || !ap.device(approverDeviceID).Usable(now) {
+			return ErrApproverInvalid
+		}
+		if !verify(ap.SignatureKey, cur.SignatureKey) {
+			return ErrBadApproval
+		}
+		b := store.NewFirestoreTxBatch(tx)
+		b.Update(ref, []firestore.Update{{Path: "heldUntil", Value: firestore.Delete}})
+		if err := b.Err(); err != nil {
+			return err
+		}
+		out.HeldUntil = time.Time{}
+		return nil
+	})
+	if err != nil {
+		return Device{}, err
 	}
 	return out, nil
 }
@@ -624,7 +701,7 @@ func (r *FirestoreRepo) Claim(ctx context.Context, targetUID, excludeDeviceID st
 			excluded = true
 			continue
 		}
-		if d.device(s.Ref.ID).Active(now) {
+		if d.device(s.Ref.ID).Usable(now) {
 			targets = append(targets, claimTarget{ref: s.Ref, doc: d})
 		}
 	}

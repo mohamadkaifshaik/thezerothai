@@ -204,4 +204,32 @@ extension type KeyServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
+  /// caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /
+  /// dzmls::device_approval_message: "dzeroth/device-approval/v1", a zero byte, the approver id and the approved id each
+  /// prefixed by its one-byte length, then the approved device's 32-byte key as the directory lists it). The server
+  /// verifies the Ed25519 signature under the approver's registered key, so a sign-in alone cannot release a device.
+  /// Needs FEATURE_DEVICE_HOLD (wire name "device_hold") on for the caller, else FAILED_PRECONDITION + FEATURE_DISABLED,
+  /// metadata["feature"] = "device_hold". Validation: device_id and approver_device_id formats (and different),
+  /// signature exactly 64 bytes, idempotency_key format. A device that is not held is success (idempotent); a device the
+  /// caller does not have is NOT_FOUND; an approver that is not a live, active, unheld device of the caller is VALIDATION
+  /// "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
+  /// 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
+  Future<dzerothkeysv1keys.ApproveKeyDeviceResponse> approveKeyDevice(
+    dzerothkeysv1keys.ApproveKeyDeviceRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.KeyService.approveKeyDevice,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

@@ -437,12 +437,18 @@ class DeviceDirectory {
           DirectoryDevice(
             deviceId: Uint8List.fromList(utf8.encode(d.deviceId)),
             signatureKey: Uint8List.fromList(d.signaturePublicKey),
-            inactive: d.inactive,
+            // The new-device hold (audit P1-14): an own device the server
+            // still holds is never added (the server refuses it as a welcome
+            // target) and never removed, exactly as an inactive one.
+            inactive: d.inactive || _held(d),
           )
         else
           throw const FormatException('device'),
     ];
   }
+
+  bool _held(pb.KeyDevice d) =>
+      d.hasHeldUntil() && d.heldUntil.toDateTime().isAfter(_now());
 
   Future<T> _deadline<T>(Future<T> call) => call.timeout(kMlsRpcTimeout);
 }

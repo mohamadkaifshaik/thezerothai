@@ -114,6 +114,26 @@ class KeysRepository {
   /// Adds [keyPackages] (0-100) to the device's pool and, when given,
   /// replaces its last-resort package. The private parts of every package
   /// must already be persisted (the caller's rule).
+  /// ApproveKeyDevice (the new-device hold, audit P1-14): [approverDeviceId]
+  /// (this device) releases the held [deviceId] with [signature], its
+  /// engine's `approveDevice` over that device's directory key. Needs
+  /// `device_hold` on for the caller (FEATURE_DISABLED otherwise).
+  Future<pb.ApproveKeyDeviceResponse> approveDevice({
+    required String deviceId,
+    required String approverDeviceId,
+    required List<int> signature,
+    required String idempotencyKey,
+  }) => _open(
+    () => _apiClient.keys.approveKeyDevice(
+      pb.ApproveKeyDeviceRequest(
+        idempotencyKey: idempotencyKey,
+        deviceId: deviceId,
+        approverDeviceId: approverDeviceId,
+        signature: signature,
+      ),
+    ),
+  );
+
   Future<pb.UploadKeyPackagesResponse> uploadKeyPackages({
     required String deviceId,
     required List<Uint8List> keyPackages,

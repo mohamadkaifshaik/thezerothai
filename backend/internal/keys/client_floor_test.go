@@ -33,6 +33,7 @@ var keyFloorGated = map[string]bool{
 	"GetKeyDevices":     true,
 	"ListMyKeyDevices":  false,
 	"RemoveKeyDevice":   false,
+	"ApproveKeyDevice":  true,
 }
 
 // TestServer_KeyFloorClassesCoverEveryKeyRPC: the floor classification and the srvRPCs table the floor tests drive both
@@ -63,7 +64,7 @@ func TestServer_KeyFloorClassesCoverEveryKeyRPC(t *testing.T) {
 func TestServer_AKeyRPCBelowTheFloorAnswersFeatureDisabledWithUpdateRequired(t *testing.T) {
 	floors := clientinfo.Floors{Android: 1, Web: 1, IOS: 1}
 	// states[0] is the flag on for the caller: there an exempt RPC must reach the service.
-	states := []FlagChecker{fakeFlags{on: map[string]bool{srvCaller: true}}, fakeFlags{on: map[string]bool{srvOther: true}}, fakeFlags{off: true}, nil}
+	states := []FlagChecker{fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, fakeFlags{on: map[string]bool{srvOther: true}}, fakeFlags{off: true}, nil}
 	for si, fc := range states {
 		for _, header := range []string{"android/0", "ios/0", "other/0", "", "web/1/2"} {
 			for _, rpc := range srvRPCs {
@@ -104,7 +105,7 @@ func TestServer_AKeyRPCBelowTheFloorAnswersFeatureDisabledWithUpdateRequired(t *
 			t.Errorf("%s with no caller: %v, want UNAUTHENTICATED", rpc.name, err)
 		}
 		svc := &fakeService{byUser: map[string][]Device{}}
-		if err := rpc.run(floorCtx(srvCaller, "android/1"), NewServer(fakeFlags{on: map[string]bool{srvCaller: true}}, svc, WithClientFloor(floors)), srvKey); err != nil || len(svc.calls) != 1 {
+		if err := rpc.run(floorCtx(srvCaller, "android/1"), NewServer(fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, svc, WithClientFloor(floors)), srvKey); err != nil || len(svc.calls) != 1 {
 			t.Errorf("%s at the floor: err %v calls %v, want the service called once", rpc.name, err, svc.calls)
 		}
 	}
@@ -120,7 +121,7 @@ func TestServer_KeysFloor0ChangesNothing(t *testing.T) {
 		}
 		return fmt.Sprintf("%v", connect.CodeOf(err))
 	}
-	for _, fc := range []FlagChecker{fakeFlags{on: map[string]bool{srvCaller: true}}, fakeFlags{on: map[string]bool{srvOther: true}}, fakeFlags{off: true}, nil} {
+	for _, fc := range []FlagChecker{fakeFlags{on: map[string]bool{srvCaller: true}, hold: map[string]bool{srvCaller: true}}, fakeFlags{on: map[string]bool{srvOther: true}}, fakeFlags{off: true}, nil} {
 		for _, rpc := range srvRPCs {
 			baseSvc := &fakeService{byUser: map[string][]Device{}}
 			want := answer(rpc.run(srvCtx(srvCaller), NewServer(fc, baseSvc), srvKey))

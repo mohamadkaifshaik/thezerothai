@@ -43,6 +43,13 @@ void main() {
               lastSeenAt: DateTime.now().subtract(const Duration(days: 1)),
               inConversations: true,
             ),
+            // The new-device hold: the longest row (its note and Approve).
+            OwnDevice(
+              ref: 'ref-held',
+              thisDevice: false,
+              addedAt: DateTime.now().subtract(const Duration(hours: 2)),
+              heldUntil: DateTime.now().add(const Duration(hours: 22)),
+            ),
           ],
         ),
       );
@@ -70,7 +77,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text(kEncryptionSettingsTitle), findsWidgets);
         if (width < 600) {
-          final devices = find.text('YOUR DEVICES \u00b7 2');
+          final devices = find.text('YOUR DEVICES \u00b7 3');
           final troubleshooting = find.text('TROUBLESHOOTING');
           expect(devices, findsOneWidget);
           expect(troubleshooting, findsOneWidget);
@@ -330,7 +337,7 @@ void main() {
       await tester.tap(row());
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.encryptionSettingsPath);
-      expect(find.text('YOUR DEVICES \u00b7 2'), findsOneWidget);
+      expect(find.text('YOUR DEVICES \u00b7 3'), findsOneWidget);
     });
   });
 }

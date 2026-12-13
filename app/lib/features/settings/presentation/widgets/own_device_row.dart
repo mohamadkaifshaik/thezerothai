@@ -5,6 +5,7 @@ import '../../../../core/icons/dz_icon.dart';
 import '../../../../core/icons/dz_icon_data.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/display/app_status_pill.dart';
 import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -35,6 +36,8 @@ class OwnDeviceRow extends StatelessWidget {
     this.onRemove,
     this.removing = false,
     this.phone = false,
+    this.onApprove,
+    this.approving = false,
   });
 
   final OwnDevice device;
@@ -43,6 +46,18 @@ class OwnDeviceRow extends StatelessWidget {
   final VoidCallback? onRemove;
   final bool removing;
   final bool phone;
+
+  /// The new-device hold (audit P1-14): Approve, shown for another device
+  /// still held when set; [approving] shows it busy.
+  final VoidCallback? onApprove;
+  final bool approving;
+
+  /// The local date and time the hold ends, e.g. "on Dec 14 at 9:30 AM".
+  static String _when(DateTime at) {
+    final local = at.toLocal();
+    return 'on ${DateFormat.MMMd().format(local)} at '
+        '${DateFormat.jm().format(local)}';
+  }
 
   static String _date(DateTime at) => DateFormat.yMMMd().format(at.toLocal());
 
@@ -56,27 +71,34 @@ class OwnDeviceRow extends StatelessWidget {
         directoryKnown && device.inDirectory && !device.inConversations;
     final String title;
     final String? subtitle;
+    final heldUntil = device.heldUntil;
+    final held = heldUntil != null && heldUntil.isAfter(now);
     if (device.thisDevice) {
       title = kDeviceThisTitle;
-      subtitle =
-          directoryKnown && !device.inDirectory && !device.inConversations
+      subtitle = held
+          ? deviceThisHeldSubtitle(_when(heldUntil))
+          : directoryKnown && !device.inDirectory && !device.inConversations
           ? kDeviceNotSetUp
           : (addedAt == null ? null : deviceAddedSubtitle(date));
     } else {
       title = addedAt == null ? kDeviceUnknownDate : deviceAddedTitle(date);
       final lastSeen = device.lastSeenAt;
-      subtitle = device.inactive
+      subtitle = held
+          ? deviceHeldSubtitle(_when(heldUntil))
+          : device.inactive
           ? kDeviceInactive
           : (lastSeen == null
                 ? null
                 : deviceLastActive(formatRelativeTimeSpoken(lastSeen, now)));
     }
+    final showApprove =
+        held && !device.thisDevice && (onApprove != null || approving);
     final pill = unlisted
         ? const AppStatusPill(
             label: kDeviceUnlistedPill,
             tone: AppStatusTone.danger,
           )
-        : notJoined
+        : notJoined && !held
         ? const AppStatusPill(label: kDeviceNotJoinedPill)
         : null;
     final canRemove = onRemove != null || removing;
@@ -155,6 +177,24 @@ class OwnDeviceRow extends StatelessWidget {
                           value: pill,
                         ),
                 ),
+                if (showApprove)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: Semantics(
+                      container: true,
+                      button: true,
+                      enabled: onApprove != null && !approving,
+                      label: deviceApproveLabel(date),
+                      excludeSemantics: true,
+                      onTap: approving ? null : onApprove,
+                      child: AppPillButton(
+                        label: kDeviceApproveAction,
+                        compact: true,
+                        busy: approving,
+                        onPressed: approving ? null : onApprove,
+                      ),
+                    ),
+                  ),
                 if (canRemove)
                   Padding(
                     padding: phone

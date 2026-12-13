@@ -472,6 +472,47 @@ class FakeCryptoEngine implements CryptoEngine {
   Future<int> wireEpoch(Uint8List wire) async =>
       _Wire.parseProtocol(wire).epoch;
 
+  /// The fake approval: 64 bytes derived from the approver's id and the
+  /// approved id and key (deterministic, not a signature). Refuses what the
+  /// real engine refuses.
+  @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) async {
+    final device = _Device.decode(deviceState);
+    if (approvedDeviceId.length < 16 || approvedDeviceId.length > 64) {
+      throw const MlsException(MlsErrorCode.badInput, 'approved device id');
+    }
+    if (approvedSignatureKey.length != 32) {
+      throw const MlsException(MlsErrorCode.badInput, 'approved key');
+    }
+    if (_sameBytes(device.id, approvedDeviceId)) {
+      throw const MlsException(
+        MlsErrorCode.badInput,
+        'a device cannot approve itself',
+      );
+    }
+    final seed = [
+      ...device.id,
+      0,
+      ...approvedDeviceId,
+      ...approvedSignatureKey,
+    ];
+    return Uint8List.fromList([
+      for (var i = 0; i < 64; i++) (seed[i % seed.length] + i) & 0xff,
+    ]);
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   @override
   Future<String> securityCode(SecurityParty a, SecurityParty b) async {
     for (final p in [a, b]) {

@@ -29,6 +29,8 @@ const (
 	// from an allowlist can still see and remove their devices and look up a peer they share an encrypted
 	// conversation with.
 	gateNotOff
+	// gateHold: ApproveKeyDevice needs FlagName on for the caller (gateOn) and DeviceHoldFlag on too.
+	gateHold
 )
 
 // Server is the KeyService handler. Every route is mounted so the interceptor chain (App Check, ID token, account
@@ -87,6 +89,8 @@ func (s *Server) entry(ctx context.Context, rpc string, class gateClass, key *st
 		err = Guard(ctx, s.flags, uid)
 	case gateNotOff:
 		err = GuardNotOff(ctx, s.flags, uid)
+	case gateHold:
+		err = GuardHold(ctx, s.flags, uid)
 	}
 	if err != nil {
 		return nil, nil, "", err
@@ -224,6 +228,22 @@ func (s *Server) ClaimKeyPackages(ctx context.Context, req *connect.Request[keys
 	return connect.NewResponse(out), nil
 }
 
+// ApproveKeyDevice needs FEATURE_E2EE_DM and FEATURE_DEVICE_HOLD on for the caller.
+func (s *Server) ApproveKeyDevice(ctx context.Context, req *connect.Request[keysv1.ApproveKeyDeviceRequest]) (*connect.Response[keysv1.ApproveKeyDeviceResponse], error) {
+	m := req.Msg
+	key := m.GetIdempotencyKey()
+	ctx, cancel, uid, err := s.entry(ctx, "ApproveKeyDevice", gateHold, &key)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	d, err := s.svc.Approve(ctx, uid, m.GetDeviceId(), m.GetApproverDeviceId(), m.GetSignature())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&keysv1.ApproveKeyDeviceResponse{Device: toKeyDevice(d)}), nil
+}
+
 func toKeyDevices(ds []Device) []*keysv1.KeyDevice {
 	out := make([]*keysv1.KeyDevice, 0, len(ds))
 	for _, d := range ds {
@@ -236,6 +256,7 @@ func toKeyDevice(d Device) *keysv1.KeyDevice {
 	return &keysv1.KeyDevice{
 		DeviceId: d.ID, SignaturePublicKey: d.SignatureKey, CreatedAt: ts(d.CreatedAt), LastSeenAt: ts(d.LastSeenAt),
 		KeyPackageCount: count32(d.PoolCount), HasLastResort: d.HasLastResort, Inactive: d.Inactive,
+		HeldUntil: ts(d.HeldUntil),
 	}
 }
 

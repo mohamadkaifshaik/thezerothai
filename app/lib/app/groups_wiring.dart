@@ -58,10 +58,15 @@ GroupChats buildGroupChats({
           keys: KeysGroupClaims(keysRepository),
           ownUserId: () => onboardingBloc.state.myUserId ?? '',
           newKey: newKey,
-          // Device upkeep (audit PR 1.4): the caller's active key devices.
+          // Device upkeep (audit PR 1.4): the caller's active key devices,
+          // without one the new-device hold still holds (audit P1-14: the
+          // server refuses it as a welcome target until it is approved).
           ownDeviceIds: () async => [
             for (final d in (await keysRepository.listMine()).devices)
-              if (!d.inactive) d.deviceId,
+              if (!d.inactive &&
+                  !(d.hasHeldUntil() &&
+                      d.heldUntil.toDateTime().isAfter(DateTime.now())))
+                d.deviceId,
           ],
           // Disappearing group messages (audit PR 3.4): the vault's sweeper.
           onExpiringStored: onExpiringStored,

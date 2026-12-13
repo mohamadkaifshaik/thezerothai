@@ -20,7 +20,7 @@ import '../sender/message_content_codec.dart';
 import '../../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../receiver/mls_control_processor.dart' show kMaxDisappearingTtlSeconds;
 import '../sender/mls_envelope.dart';
-import 'pipeline_support.dart' show kServerRequestDeadline;
+import 'pipeline_support.dart' show hexOf, kServerRequestDeadline, randomOf;
 import '../conversation/thread_view.dart';
 import '../sync/receipt_coordinator.dart';
 
@@ -1005,6 +1005,12 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   Future<DeviceRemoval> removeDevice(String ref) {
     _checkVault();
     return _removeDevice(ref);
+  }
+
+  @override
+  Future<void> approveDevice(String ref) {
+    _checkVault();
+    return _approveDevice(ref);
   }
 
   /// The open vault's removal queue count (the pipeline follows each

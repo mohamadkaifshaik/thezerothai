@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/mls_derivations.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../../../../../support/fakes/fake_crypto_engine.dart';
 import '../../../../../support/rigs/e2ee_pipeline_harness.dart';
 import '../../../../../support/rigs/e2ee_pipeline_rig.dart';
 
@@ -659,6 +661,58 @@ void main() {
       expect(list.directoryKnown, isFalse);
       expect(list.devices.map((d) => d.ref).toSet(), {me, lost.idString});
       expect(list.devices.every((d) => d.inDirectory), isTrue);
+    });
+
+    test('approveDevice signs the held device\'s directory key and sends it; '
+        'a device not held makes no call; refs outside the list and this '
+        'device are ArgumentErrors', () async {
+      await joined();
+      final me = h.rig.device.deviceIdString;
+      final other = await RigPeer.create('other');
+      final until = DateTime.now().toUtc().add(const Duration(hours: 20));
+      h.rig.keys.own
+        ..clear()
+        ..addAll([
+          kpb.KeyDevice(
+            deviceId: me,
+            signaturePublicKey: h.rig.device.signatureKey,
+          ),
+          kpb.KeyDevice(
+            deviceId: other.idString,
+            signaturePublicKey: other.key,
+            heldUntil: ts.Timestamp.fromDateTime(until),
+          ),
+        ]);
+      await expectLater(
+        port.approveDevice(other.idString),
+        throwsArgumentError,
+      );
+      final list = await port.ownDevices();
+      final held = list.devices.firstWhere((d) => d.ref == other.idString);
+      expect(held.heldUntil, until);
+      await expectLater(port.approveDevice(me), throwsArgumentError);
+      await expectLater(port.approveDevice('f' * 32), throwsArgumentError);
+      expect(h.rig.keys.approveCalls, isEmpty);
+
+      await port.approveDevice(other.idString);
+      expect(h.rig.keys.approveCalls, hasLength(1));
+      final call = h.rig.keys.approveCalls.single;
+      expect(call.deviceId, other.idString);
+      expect(call.approverDeviceId, me);
+      expect(call.signature, hasLength(64));
+      // The signature is the engine's approval of exactly that device and key.
+      final state = (await vault().deviceState())!;
+      expect(
+        call.signature,
+        await FakeCryptoEngine().approveDevice(
+          state,
+          approvedDeviceId: Uint8List.fromList(utf8.encode(other.idString)),
+          approvedSignatureKey: Uint8List.fromList(other.key),
+        ),
+      );
+      // No longer held: nothing more to send.
+      await port.approveDevice(other.idString);
+      expect(h.rig.keys.approveCalls, hasLength(1));
     });
 
     test('removeDevice completes on the directory answer and removalsPending '

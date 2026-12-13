@@ -8,6 +8,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/sync/sync_budget.dart';
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as pb;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as ts;
 
 final DateTime _epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
@@ -285,6 +287,23 @@ void main() {
     expect(rig.keys.getCalls, isEmpty);
     expect(utf8.decode(own.devices.single.deviceId), 'device-000000000001');
     expect(own.devices.single.signatureKey, List.filled(32, 1));
+  });
+
+  test('an own device still held reads as inactive: never added, never '
+      'removed; once the hold ends it is active', () async {
+    final rig = _Rig();
+    final until = rig.clock.add(const Duration(hours: 3));
+    rig.keys.onList = () async => pb.ListMyKeyDevicesResponse(
+      devices: [
+        _device(1),
+        _device(2)..heldUntil = ts.Timestamp.fromDateTime(until.toUtc()),
+      ],
+    );
+    var own = await rig.directory.own(fresh: true);
+    expect(own.devices.map((d) => d.inactive), [false, true]);
+    rig.advance(const Duration(hours: 3));
+    own = await rig.directory.own(fresh: true);
+    expect(own.devices.map((d) => d.inactive), [false, false]);
   });
 
   test('ownDeviceCount counts inactive devices', () async {

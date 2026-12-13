@@ -399,6 +399,11 @@ type Config struct {
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
 	FeatureChatMedia flags.Spec
+	// FeatureDeviceHold is the flag (wire name `device_hold`) of the new-device hold (audit P1-14): on for a user, a device
+	// registered while the user already has a live one is held for 24 hours or until another device approves it
+	// (ApproveKeyDevice). Off stops new holds only; a stored hold still runs out or is approved.
+	// FEATURE_DEVICE_HOLD[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureDeviceHold flags.Spec
 	// ChatMediaBucket is CHAT_MEDIA_BUCKET: the private bucket of encrypted chat images (30-day lifecycle). Default
 	// `<project>-chat-media`, the name Terraform gives it.
 	ChatMediaBucket string
@@ -1447,6 +1452,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureDeviceHold, err := flags.LoadSpec("DEVICE_HOLD", "device_hold", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1628,6 +1637,7 @@ func Load() (Config, error) {
 		FeatureExploreFeed:           featureExploreFeed,
 		FeatureGroups:                featureGroups,
 		FeatureChatMedia:             featureChatMedia,
+		FeatureDeviceHold:            featureDeviceHold,
 		ChatMediaBucket:              getenv("CHAT_MEDIA_BUCKET", projectID+"-chat-media"),
 		FeatureFullStory:             featureFullStory,
 		FeaturePublicIDs:             featurePublicIDs,

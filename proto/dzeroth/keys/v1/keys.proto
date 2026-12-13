@@ -205,6 +205,18 @@ service KeyService {
   // is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
   // KEYS_CLAIMS_PER_TARGET_PER_DAY (see Errors).
   rpc ClaimKeyPackages(ClaimKeyPackagesRequest) returns (ClaimKeyPackagesResponse);
+  // Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
+  // caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /
+  // dzmls::device_approval_message: "dzeroth/device-approval/v1", a zero byte, the approver id and the approved id each
+  // prefixed by its one-byte length, then the approved device's 32-byte key as the directory lists it). The server
+  // verifies the Ed25519 signature under the approver's registered key, so a sign-in alone cannot release a device.
+  // Needs FEATURE_DEVICE_HOLD (wire name "device_hold") on for the caller, else FAILED_PRECONDITION + FEATURE_DISABLED,
+  // metadata["feature"] = "device_hold". Validation: device_id and approver_device_id formats (and different),
+  // signature exactly 64 bytes, idempotency_key format. A device that is not held is success (idempotent); a device the
+  // caller does not have is NOT_FOUND; an approver that is not a live, active, unheld device of the caller is VALIDATION
+  // "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
+  // 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
+  rpc ApproveKeyDevice(ApproveKeyDeviceRequest) returns (ApproveKeyDeviceResponse);
 }
 
 message KeyDevice {
@@ -225,6 +237,13 @@ message KeyDevice {
   // ListMyKeyDevices and GetKeyDevices; computed on the server's clock, never stored. An inactive device cannot be
   // claimed for or addressed by a welcome; it is still a registered device and is NOT a removed one.
   bool inactive = 7;
+  // The new-device hold (audit P1-14): with FEATURE_DEVICE_HOLD on for the user, a device registered while the user
+  // already has a live one is held for 24 hours, or until another of the user's devices approves it
+  // (ApproveKeyDevice). While held it is left out of GetKeyDevices (for everyone, a shared conversation included),
+  // ClaimKeyPackages and every welcome target, as an inactive device is; it may still upload key packages. A user's first
+  // device is never held. Set on the caller's own devices only (ListMyKeyDevices, RegisterKeyDevice), and only while the
+  // hold lasts; absent otherwise. Clients must not add their own held devices to groups.
+  google.protobuf.Timestamp held_until = 8;
 }
 
 message RegisterKeyDeviceRequest {
@@ -235,6 +254,20 @@ message RegisterKeyDeviceRequest {
 }
 
 message RegisterKeyDeviceResponse {
+  KeyDevice device = 1;
+}
+
+message ApproveKeyDeviceRequest {
+  string idempotency_key = 1;
+  // The held device to release.
+  string device_id = 2;
+  // The approving device: another live, active, unheld device of the caller.
+  string approver_device_id = 3;
+  // 64 bytes: the approver's Ed25519 signature over the approval bytes (see ApproveKeyDevice).
+  bytes signature = 4;
+}
+
+message ApproveKeyDeviceResponse {
   KeyDevice device = 1;
 }
 

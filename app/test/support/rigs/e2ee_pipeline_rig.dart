@@ -301,6 +301,17 @@ class RigEngine implements CryptoEngine {
       inner.securityCode(a, b);
 
   @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) => inner.approveDevice(
+    deviceState,
+    approvedDeviceId: approvedDeviceId,
+    approvedSignatureKey: approvedSignatureKey,
+  );
+
+  @override
   Future<Uint8List> seal(Uint8List key, Uint8List aad, Uint8List plaintext) =>
       inner.seal(key, aad, plaintext);
 
@@ -1919,6 +1930,35 @@ class RigKeys implements KeysRepository {
     own.removeWhere((d) => d.deviceId == deviceId);
     await onRemoved?.call();
     return kpb.RemoveKeyDeviceResponse(otherSessionsEnded: otherSessionsEnded);
+  }
+
+  /// Every `ApproveKeyDevice` call, in order (a refused one too).
+  final List<({String deviceId, String approverDeviceId, List<int> signature})>
+  approveCalls = [];
+
+  /// Thrown by every `ApproveKeyDevice` call while set.
+  Object? approveError;
+
+  /// `ApproveKeyDevice` (the new-device hold): as the server does, the device
+  /// is no longer held. The signature is recorded, not checked.
+  @override
+  Future<kpb.ApproveKeyDeviceResponse> approveDevice({
+    required String deviceId,
+    required String approverDeviceId,
+    required List<int> signature,
+    required String idempotencyKey,
+  }) async {
+    approveCalls.add((
+      deviceId: deviceId,
+      approverDeviceId: approverDeviceId,
+      signature: [...signature],
+    ));
+    final error = approveError;
+    if (error != null) throw error;
+    for (final d in own) {
+      if (d.deviceId == deviceId) d.clearHeldUntil();
+    }
+    return kpb.ApproveKeyDeviceResponse();
   }
 
   /// Thrown by every `ListMyKeyDevices` call while set (RATE_LIMITED...).

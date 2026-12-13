@@ -527,6 +527,10 @@ func uidScanCaseTable() map[string]uidScanCase {
 		keysv1connect.KeyServiceClaimKeyPackagesProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &keysv1.ClaimKeyPackagesRequest{IdempotencyKey: uidScanKey("keyclaim"), UserId: v.id(w.A)}
 		}},
+		keysv1connect.KeyServiceApproveKeyDeviceProcedure: {Phase: uidScanWrite, Want: "any", Why: "device_hold is off on the emulator chain (FEATURE_DISABLED), and with it on the scan device is not held (success); either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &keysv1.ApproveKeyDeviceRequest{IdempotencyKey: uidScanKey("keyapprove"), DeviceId: uidScanKeyDevice, ApproverDeviceId: uidScanKeyDevice + "x", Signature: make([]byte, 64)}
+			}},
 		keysv1connect.KeyServiceRemoveKeyDeviceProcedure: {Phase: uidScanDestroy, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &keysv1.RemoveKeyDeviceRequest{IdempotencyKey: uidScanKey("keyrm"), DeviceId: uidScanKeyDevice}
 		}},

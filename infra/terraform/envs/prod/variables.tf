@@ -2212,3 +2212,31 @@ variable "feature_chat_media_percent" {
     error_message = "feature_chat_media_percent must be an integer 0-100."
   }
 }
+
+variable "feature_device_hold" {
+  description = "FEATURE_DEVICE_HOLD rollout mode for the new-device hold (a new encryption device of a user who already has one gets no new messages for 24 h or until another device approves it; ApproveKeyDevice): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_device_hold)
+    error_message = "feature_device_hold must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_device_hold_allowlist" {
+  description = "FEATURE_DEVICE_HOLD_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_device_hold_percent" {
+  description = "FEATURE_DEVICE_HOLD_PERCENT: 0-100, only meaningful when feature_device_hold = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_device_hold_percent >= 0 && var.feature_device_hold_percent <= 100 && floor(var.feature_device_hold_percent) == var.feature_device_hold_percent
+    error_message = "feature_device_hold_percent must be an integer 0-100."
+  }
+}

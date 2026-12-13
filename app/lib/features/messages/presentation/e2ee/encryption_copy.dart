@@ -1062,3 +1062,35 @@ const kSearchSavedIdleSubtitle =
 /// Search subtitle, empty.
 const kSearchSavedEmptySubtitle =
     'Only messages saved on this device are searched.';
+
+// ----- the new-device hold (audit P1-14) -----
+
+/// Another device's row while the hold lasts. [when] is the local date and
+/// time it joins on its own.
+String deviceHeldSubtitle(String when) =>
+    'Waiting for your approval. It joins your encrypted chats $when, unless '
+    'you remove it.';
+
+/// This device's row while the hold lasts.
+String deviceThisHeldSubtitle(String when) =>
+    'Waiting for approval from your other device. Otherwise this device '
+    'joins your encrypted chats $when.';
+
+/// Approve: the row's button.
+const kDeviceApproveAction = 'Approve';
+
+/// Approve: the button's spoken label.
+String deviceApproveLabel(String date) =>
+    date.isEmpty ? 'Approve device' : 'Approve device added $date';
+
+/// Approve: confirmation dialog.
+const kDeviceApproveTitle = 'Approve this device?';
+const kDeviceApproveMessage =
+    'It will get your new encrypted messages from now on. Only approve a '
+    "device you just set up yourself. If you don't recognise it, remove it "
+    'instead.';
+
+/// Approve: the answers.
+const kDeviceApprovedText = 'Device approved.';
+const kDeviceApproveFailedText =
+    "Couldn't approve the device. Check your connection and try again.";

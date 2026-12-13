@@ -260,6 +260,18 @@ pub fn security_code(a: &JsValue, b: &JsValue) -> Result<JsValue, JsValue> {
     Ok(object(&[("code", JsValue::from_str(&code))]))
 }
 
+/// `{ signature }`: this device's 64-byte Ed25519 approval of another device of the same user (the new-device hold).
+#[wasm_bindgen(js_name = approveDevice)]
+pub fn approve_device(
+    device_state: &[u8],
+    approved_device_id: &[u8],
+    approved_signature_key: &[u8],
+) -> Result<JsValue, JsValue> {
+    let signature = dzmls::approve_device(device_state, approved_device_id, approved_signature_key)
+        .map_err(fail)?;
+    Ok(object(&[("signature", bytes(&signature))]))
+}
+
 /// `{ sealed }`: `nonce (12) || ciphertext || tag (16)` under a 32-byte key (AES-256-GCM, local storage).
 #[wasm_bindgen]
 pub fn seal(key: &[u8], aad: &[u8], plaintext: &[u8]) -> Result<JsValue, JsValue> {

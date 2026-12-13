@@ -171,6 +171,9 @@ func (s *service) Register(ctx context.Context, uid, deviceID string, signatureK
 	}
 	now := s.now()
 	in := Device{ID: deviceID, SignatureKey: cloneBytes(signatureKey), CreatedAt: now, LastSeenAt: now}
+	if s.flags != nil && s.flags.Enabled(uid, DeviceHoldFlag) {
+		in.HeldUntil = now.Add(DeviceHold)
+	}
 	d, err := s.repo.Register(ctx, uid, in, now)
 	var stuck *StuckRemovalsError
 	if errors.As(err, &stuck) {
@@ -199,7 +202,9 @@ func (s *service) Register(ctx context.Context, uid, deviceID string, signatureK
 	} else {
 		logger.SetRequestField(ctx, fieldOutcome, outcomeNoop)
 	}
-	return cloneDevice(d), nil
+	d = cloneDevice(d)
+	d.HeldUntil = holdEnds(d, now)
+	return d, nil
 }
 
 // ListMine answers the caller's devices, oldest first, inactive ones included and marked (Inactive, from the clock).
@@ -214,6 +219,7 @@ func (s *service) ListMine(ctx context.Context, uid string) ([]Device, error) {
 	for _, d := range ds {
 		d = cloneDevice(d)
 		d.Inactive = !d.Active(now)
+		d.HeldUntil = holdEnds(d, now)
 		out = append(out, d)
 	}
 	logger.SetRequestField(ctx, fieldOutcome, outcomeDone)
@@ -779,6 +785,9 @@ func (s *service) GetDevices(ctx context.Context, uid string, userIDs []string) 
 	for i, id := range userIDs {
 		list := make([]Device, 0, len(found[i]))
 		for _, d := range found[i] {
+			if d.Held(now) {
+				continue // the new-device hold: no one encrypts to a held device, a shared pair included
+			}
 			inactive := !d.Active(now)
 			if inactive && !shared[i] {
 				continue // the activity filter of the ActiveDevices paths; a shared pair gets every registered device
@@ -789,7 +798,7 @@ func (s *service) GetDevices(ctx context.Context, uid string, userIDs []string) 
 				// Another user's device: only its id, signature key and the Inactive marker. No counts and no
 				// timestamps (the handler sends zero times as absent); Inactive has already used LastSeenAt.
 				d.PoolCount, d.HasLastResort = 0, false
-				d.CreatedAt, d.LastSeenAt = time.Time{}, time.Time{}
+				d.CreatedAt, d.LastSeenAt, d.HeldUntil = time.Time{}, time.Time{}, time.Time{}
 			}
 			list = append(list, d)
 		}
@@ -813,7 +822,7 @@ func (s *service) ActiveDeviceIDs(ctx context.Context, uid string) ([]string, er
 	}
 	out := make([]string, 0, len(ds))
 	for _, d := range ds {
-		if d.Active(now) {
+		if d.Usable(now) {
 			out = append(out, d.ID)
 		}
 	}
@@ -946,6 +955,10 @@ func (s *service) mapErr(ctx context.Context, op, uid string, err error) error {
 		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_DEVICE_REMOVED, deviceRemovedText)
 	case errors.Is(err, ErrKeyMismatch):
 		return invalid(ctx, "signature_public_key", "this device is already registered with a different key")
+	case errors.Is(err, ErrApproverInvalid):
+		return invalid(ctx, "approver_device_id", "approver_device_id must be another of your active encryption devices")
+	case errors.Is(err, ErrBadApproval):
+		return invalid(ctx, "signature", "the approval signature does not verify")
 	case errors.Is(err, ErrNotFound):
 		logger.SetRequestField(ctx, fieldOutcome, outcomeRejected+"not_found")
 		return apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "device not found")

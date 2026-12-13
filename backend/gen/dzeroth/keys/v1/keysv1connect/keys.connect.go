@@ -143,6 +143,9 @@ const (
 	// KeyServiceClaimKeyPackagesProcedure is the fully-qualified name of the KeyService's
 	// ClaimKeyPackages RPC.
 	KeyServiceClaimKeyPackagesProcedure = "/dzeroth.keys.v1.KeyService/ClaimKeyPackages"
+	// KeyServiceApproveKeyDeviceProcedure is the fully-qualified name of the KeyService's
+	// ApproveKeyDevice RPC.
+	KeyServiceApproveKeyDeviceProcedure = "/dzeroth.keys.v1.KeyService/ApproveKeyDevice"
 )
 
 // KeyServiceClient is a client for the dzeroth.keys.v1.KeyService service.
@@ -248,6 +251,18 @@ type KeyServiceClient interface {
 	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
 	// KEYS_CLAIMS_PER_TARGET_PER_DAY (see Errors).
 	ClaimKeyPackages(context.Context, *connect.Request[v1.ClaimKeyPackagesRequest]) (*connect.Response[v1.ClaimKeyPackagesResponse], error)
+	// Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
+	// caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /
+	// dzmls::device_approval_message: "dzeroth/device-approval/v1", a zero byte, the approver id and the approved id each
+	// prefixed by its one-byte length, then the approved device's 32-byte key as the directory lists it). The server
+	// verifies the Ed25519 signature under the approver's registered key, so a sign-in alone cannot release a device.
+	// Needs FEATURE_DEVICE_HOLD (wire name "device_hold") on for the caller, else FAILED_PRECONDITION + FEATURE_DISABLED,
+	// metadata["feature"] = "device_hold". Validation: device_id and approver_device_id formats (and different),
+	// signature exactly 64 bytes, idempotency_key format. A device that is not held is success (idempotent); a device the
+	// caller does not have is NOT_FOUND; an approver that is not a live, active, unheld device of the caller is VALIDATION
+	// "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
+	// 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
+	ApproveKeyDevice(context.Context, *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error)
 }
 
 // NewKeyServiceClient constructs a client for the dzeroth.keys.v1.KeyService service. By default,
@@ -299,6 +314,12 @@ func NewKeyServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(keyServiceMethods.ByName("ClaimKeyPackages")),
 			connect.WithClientOptions(opts...),
 		),
+		approveKeyDevice: connect.NewClient[v1.ApproveKeyDeviceRequest, v1.ApproveKeyDeviceResponse](
+			httpClient,
+			baseURL+KeyServiceApproveKeyDeviceProcedure,
+			connect.WithSchema(keyServiceMethods.ByName("ApproveKeyDevice")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -310,6 +331,7 @@ type keyServiceClient struct {
 	uploadKeyPackages *connect.Client[v1.UploadKeyPackagesRequest, v1.UploadKeyPackagesResponse]
 	getKeyDevices     *connect.Client[v1.GetKeyDevicesRequest, v1.GetKeyDevicesResponse]
 	claimKeyPackages  *connect.Client[v1.ClaimKeyPackagesRequest, v1.ClaimKeyPackagesResponse]
+	approveKeyDevice  *connect.Client[v1.ApproveKeyDeviceRequest, v1.ApproveKeyDeviceResponse]
 }
 
 // RegisterKeyDevice calls dzeroth.keys.v1.KeyService.RegisterKeyDevice.
@@ -340,6 +362,11 @@ func (c *keyServiceClient) GetKeyDevices(ctx context.Context, req *connect.Reque
 // ClaimKeyPackages calls dzeroth.keys.v1.KeyService.ClaimKeyPackages.
 func (c *keyServiceClient) ClaimKeyPackages(ctx context.Context, req *connect.Request[v1.ClaimKeyPackagesRequest]) (*connect.Response[v1.ClaimKeyPackagesResponse], error) {
 	return c.claimKeyPackages.CallUnary(ctx, req)
+}
+
+// ApproveKeyDevice calls dzeroth.keys.v1.KeyService.ApproveKeyDevice.
+func (c *keyServiceClient) ApproveKeyDevice(ctx context.Context, req *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error) {
+	return c.approveKeyDevice.CallUnary(ctx, req)
 }
 
 // KeyServiceHandler is an implementation of the dzeroth.keys.v1.KeyService service.
@@ -445,6 +472,18 @@ type KeyServiceHandler interface {
 	// is ignored. Limited by RATE_LIMIT_KEYS_CLAIM_PER_MIN and the daily caps KEYS_CLAIMS_PER_DAY and
 	// KEYS_CLAIMS_PER_TARGET_PER_DAY (see Errors).
 	ClaimKeyPackages(context.Context, *connect.Request[v1.ClaimKeyPackagesRequest]) (*connect.Response[v1.ClaimKeyPackagesResponse], error)
+	// Release one of the caller's held devices (the new-device hold, audit P1-14; KeyDevice.held_until): another of the
+	// caller's devices signs, with its own signature key, the fixed approval bytes (keys.DeviceApprovalMessage /
+	// dzmls::device_approval_message: "dzeroth/device-approval/v1", a zero byte, the approver id and the approved id each
+	// prefixed by its one-byte length, then the approved device's 32-byte key as the directory lists it). The server
+	// verifies the Ed25519 signature under the approver's registered key, so a sign-in alone cannot release a device.
+	// Needs FEATURE_DEVICE_HOLD (wire name "device_hold") on for the caller, else FAILED_PRECONDITION + FEATURE_DISABLED,
+	// metadata["feature"] = "device_hold". Validation: device_id and approver_device_id formats (and different),
+	// signature exactly 64 bytes, idempotency_key format. A device that is not held is success (idempotent); a device the
+	// caller does not have is NOT_FOUND; an approver that is not a live, active, unheld device of the caller is VALIDATION
+	// "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
+	// 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
+	ApproveKeyDevice(context.Context, *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error)
 }
 
 // NewKeyServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -492,6 +531,12 @@ func NewKeyServiceHandler(svc KeyServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(keyServiceMethods.ByName("ClaimKeyPackages")),
 		connect.WithHandlerOptions(opts...),
 	)
+	keyServiceApproveKeyDeviceHandler := connect.NewUnaryHandler(
+		KeyServiceApproveKeyDeviceProcedure,
+		svc.ApproveKeyDevice,
+		connect.WithSchema(keyServiceMethods.ByName("ApproveKeyDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.keys.v1.KeyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KeyServiceRegisterKeyDeviceProcedure:
@@ -506,6 +551,8 @@ func NewKeyServiceHandler(svc KeyServiceHandler, opts ...connect.HandlerOption) 
 			keyServiceGetKeyDevicesHandler.ServeHTTP(w, r)
 		case KeyServiceClaimKeyPackagesProcedure:
 			keyServiceClaimKeyPackagesHandler.ServeHTTP(w, r)
+		case KeyServiceApproveKeyDeviceProcedure:
+			keyServiceApproveKeyDeviceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -537,4 +584,8 @@ func (UnimplementedKeyServiceHandler) GetKeyDevices(context.Context, *connect.Re
 
 func (UnimplementedKeyServiceHandler) ClaimKeyPackages(context.Context, *connect.Request[v1.ClaimKeyPackagesRequest]) (*connect.Response[v1.ClaimKeyPackagesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.keys.v1.KeyService.ClaimKeyPackages is not implemented"))
+}
+
+func (UnimplementedKeyServiceHandler) ApproveKeyDevice(context.Context, *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.keys.v1.KeyService.ApproveKeyDevice is not implemented"))
 }

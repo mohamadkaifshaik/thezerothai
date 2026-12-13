@@ -28,6 +28,7 @@ class EncryptionDevicesState {
     this.removalsPending = 0,
     this.error,
     this.confirming = false,
+    this.approving,
   });
 
   final EncryptionDevicesStatus status;
@@ -39,6 +40,10 @@ class EncryptionDevicesState {
   /// A removal's "Confirm it's you" is open (fix round ruling 5, N7): no
   /// removal can start, so the screen disables every Remove.
   final bool confirming;
+
+  /// The ref being approved (the new-device hold): no removal or second
+  /// approval starts meanwhile.
+  final String? approving;
   final int removalsPending;
   final AppException? error;
 }
@@ -202,7 +207,10 @@ class EncryptionDevicesCubit extends Cubit<EncryptionDevicesState> {
     required Future<bool> Function() confirmItsYou,
     bool continued = false,
   }) async {
-    if (isClosed || state.removing != null || _confirming) {
+    if (isClosed ||
+        state.removing != null ||
+        state.approving != null ||
+        _confirming) {
       return RemoveOutcome.notAttempted;
     }
     _startRun(continued: continued);
@@ -253,6 +261,47 @@ class EncryptionDevicesCubit extends Cubit<EncryptionDevicesState> {
     await _probeIfEnded();
     await _reloadAfterRemoval(before.list);
     return RemoveOutcome.removed;
+  }
+
+  /// The new-device hold (audit P1-14): this device approves the held [ref],
+  /// then the list is read again. True when the approval answered (a device
+  /// no longer held counts); false when it failed ([EncryptionDevicesState]
+  /// keeps the list and carries the typed error) or was not attempted (closed,
+  /// or a removal, an approval or a "Confirm it's you" is running).
+  Future<bool> approve(String ref) async {
+    if (isClosed ||
+        state.removing != null ||
+        state.approving != null ||
+        _confirming) {
+      return false;
+    }
+    final before = state;
+    emit(
+      EncryptionDevicesState(
+        status: before.status,
+        list: before.list,
+        removalsPending: before.removalsPending,
+        approving: ref,
+      ),
+    );
+    try {
+      await _messaging.approveDevice(ref);
+    } catch (e, stack) {
+      if (e is! AppException) _report('approveDevice', stack);
+      if (!isClosed) {
+        emit(
+          EncryptionDevicesState(
+            status: before.status,
+            list: before.list,
+            removalsPending: state.removalsPending,
+            error: e is AppException ? e : null,
+          ),
+        );
+      }
+      return false;
+    }
+    await _reloadAfterRemoval(before.list);
+    return true;
   }
 
   /// The list again after a removal answered; a failed read keeps [previous].

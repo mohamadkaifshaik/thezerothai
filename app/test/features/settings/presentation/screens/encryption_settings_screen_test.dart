@@ -358,6 +358,95 @@ void main() {
       },
     );
 
+    testWidgets('a held device says when it joins and offers Approve; '
+        'Approve confirms, asks the port and says it worked', (tester) async {
+      final until = _now.add(const Duration(hours: 20));
+      port.setOwnDevices(
+        OwnDeviceList(
+          devices: [
+            _mine,
+            OwnDevice(
+              ref: 'ref-held',
+              thisDevice: false,
+              addedAt: _now.subtract(const Duration(hours: 4)),
+              inConversations: false,
+              heldUntil: until,
+            ),
+          ],
+        ),
+      );
+      await pump(tester);
+      expect(find.textContaining('Waiting for your approval.'), findsOneWidget);
+      expect(find.text(kDeviceNotJoinedPill), findsNothing);
+      expect(_removeButtons(), findsOneWidget);
+      final approve = find.widgetWithText(AppPillButton, kDeviceApproveAction);
+      expect(approve, findsOneWidget);
+      expect(tester.getSize(approve).height, greaterThanOrEqualTo(44));
+      await tester.tap(approve);
+      await tester.pumpAndSettle();
+      expect(find.text(kDeviceApproveTitle), findsOneWidget);
+      await tester.tap(_inDialog(kDeviceApproveAction));
+      await tester.pumpAndSettle();
+      expect(port.approvedDevices, ['ref-held']);
+      expect(find.text(kDeviceApprovedText), findsOneWidget);
+    });
+
+    testWidgets('this device, held, says it waits for approval; no Approve', (
+      tester,
+    ) async {
+      port.setOwnDevices(
+        OwnDeviceList(
+          devices: [
+            OwnDevice(
+              ref: 'ref-mine',
+              thisDevice: true,
+              addedAt: _now,
+              heldUntil: _now.add(const Duration(hours: 23)),
+            ),
+            _older,
+          ],
+        ),
+      );
+      await pump(tester);
+      expect(
+        find.textContaining('Waiting for approval from your other device.'),
+        findsOneWidget,
+      );
+      expect(
+        find.widgetWithText(AppPillButton, kDeviceApproveAction),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a failed approval says so and keeps the row', (tester) async {
+      port.setOwnDevices(
+        OwnDeviceList(
+          devices: [
+            _mine,
+            OwnDevice(
+              ref: 'ref-held',
+              thisDevice: false,
+              addedAt: _now,
+              heldUntil: _now.add(const Duration(hours: 1)),
+            ),
+          ],
+        ),
+      );
+      port.failApprove = const NetworkException('x');
+      await pump(tester);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, kDeviceApproveAction),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_inDialog(kDeviceApproveAction));
+      await tester.pumpAndSettle();
+      expect(find.text(kDeviceApproveFailedText), findsOneWidget);
+      expect(
+        find.widgetWithText(AppPillButton, kDeviceApproveAction),
+        findsOneWidget,
+      );
+    });
+
     testWidgets(
       'an inactive device says "Not used for 30 days" and still has Remove',
       (tester) async {
