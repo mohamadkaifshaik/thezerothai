@@ -744,6 +744,8 @@ func Load() (Config, error) {
 		{"RATE_LIMIT_SUGGESTIONS_PER_MIN", 10, &rl.SuggestionsPerUserPerMinute},
 		{"RATE_LIMIT_LIKES_LIST_PER_MIN", 10, &rl.LikesListPerUserPerMinute},
 		{"RATE_LIMIT_PROFILE_RELATIONSHIP_PER_MIN", 60, &rl.ProfileRelationshipPerUserPerMinute},
+		// GetProfile 60/min per instance (360 with 6), its own bucket.
+		{"RATE_LIMIT_PROFILE_VIEW_PER_MIN", 60, &rl.ProfileViewPerUserPerMinute},
 		// RespondToFollowRequest 60/min per instance (360 with 6). ListFollowRequests uses the graph list bucket.
 		{"RATE_LIMIT_FOLLOW_REQUESTS_RESPOND_PER_MIN", 60, &rl.FollowRequestsRespondPerUserPerMinute},
 		// SendMessage 20/min (per instance, 120 with 6); the read RPCs (lists, polls, mark-read) 30/min.
@@ -913,6 +915,8 @@ func Load() (Config, error) {
 		{&rl.CommunityPostsPerCommunityPerDay, "COMMUNITY_POSTS_PER_COMMUNITY_PER_DAY", 20},
 		{&rl.SearchPeopleCallsPerDay, "SEARCH_PEOPLE_CALLS_PER_DAY", 1000},
 		{&rl.FollowListCallsPerDay, "FOLLOW_LIST_CALLS_PER_DAY", 1000},
+		// GetProfile per uid, limit_name "profile_view_daily".
+		{&rl.ProfileViewsPerDay, "PROFILE_VIEWS_PER_DAY", 1500},
 		// CreateBeacon per uid, limit_name "beacons_created_daily".
 		{&rl.BeaconsCreatedPerDay, "BEACONS_CREATED_PER_DAY", 10},
 		// CancelBeacon per uid, limit_name "beacons_cancelled_daily" (R24: bounds the cap-exempt cancellation fan-out).

@@ -51,6 +51,9 @@ func defaultRateLimitCfg() config.Config {
 	cfg.RateLimit.FollowRequestsRespondPerUserPerMinute = 60
 	cfg.RateLimit.GraphListPerMinute = 20    // ListFollowRequests shares the graph list bucket (RATE_LIMIT_GRAPH_LIST_PER_MIN)
 	cfg.RateLimit.ProfileUpdatesPerDay = 100 // L-4
+	// GetProfile's own bucket and daily cap (the config.Load defaults, profile audit P1-3).
+	cfg.RateLimit.ProfileViewPerUserPerMinute = 60
+	cfg.RateLimit.ProfileViewsPerDay = 1500
 	// Messaging limits (the config.Load defaults).
 	cfg.RateLimit.MessagesSendPerUserPerMinute = 20
 	cfg.RateLimit.MessagesReadPerUserPerMinute = 30
