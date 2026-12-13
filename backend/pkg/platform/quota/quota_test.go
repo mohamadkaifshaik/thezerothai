@@ -2,6 +2,7 @@ package quota
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -103,7 +104,7 @@ func TestCheckAndReserve(t *testing.T) {
 				if err != nil {
 					t.Fatalf("err = %v", err)
 				}
-				if len(b.sets) != 1 || b.sets[0].(Record) != tt.wantRec {
+				if len(b.sets) != 1 || !reflect.DeepEqual(b.sets[0].(Record), tt.wantRec) {
 					t.Fatalf("sets = %+v, want one Set of %+v", b.sets, tt.wantRec)
 				}
 				return
@@ -137,7 +138,7 @@ func TestTouch(t *testing.T) {
 	rec := Record{Day: "d", Reports: 3, DMNew: 2, Seq: 7}
 	Touch(b, ref, rec)
 	want := Record{Day: "d", Reports: 3, DMNew: 2, Seq: 8}
-	if len(b.sets) != 1 || b.sets[0].(Record) != want {
+	if len(b.sets) != 1 || !reflect.DeepEqual(b.sets[0].(Record), want) {
 		t.Fatalf("sets = %+v, want one Set of %+v", b.sets, want)
 	}
 }
