@@ -175,7 +175,7 @@ func TestB14_FinalizeChecksRealDimensions(t *testing.T) {
 		// The official client declares exactly what it encoded.
 		{"client post JPEG", upload{PurposePost, ContentTypeJPEG, 160, 120, fixture("client-post-160x120.jpg"), fixture("client-thumb-40x30.jpg")}, true},
 		{"client small post whose thumb is the photo itself", upload{PurposePost, ContentTypeJPEG, 40, 30, fixture("client-thumb-40x30.jpg"), fixture("client-thumb-40x30.jpg")}, true},
-		{"client avatar JPEG", upload{PurposeAvatar, ContentTypeJPEG, 40, 30, fixture("client-thumb-40x30.jpg"), fixture("client-thumb-40x30.jpg")}, true},
+		{"client avatar JPEG (a square)", upload{PurposeAvatar, ContentTypeJPEG, 400, 400, fixed(jpegSized("F", 400, 400)), fixed(jpegSized("T", 96, 96))}, true},
 		{"WebP post", upload{PurposePost, ContentTypeWebP, 1200, 800, fixed(webpSized("F", 1200, 800)), fixed(riff(chunk("VP8L", vp8lHeader(400, 267))))}, true},
 
 		// Declared and real size disagree.
