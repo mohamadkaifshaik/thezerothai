@@ -41,7 +41,7 @@ const _signedFields = {
 
 /// Whether [message], or any message inside it, holds a signed media link
 /// that has run out, or will within [margin]. Saved rows keep the links they
-/// were fetched with, and a link lasts 30 minutes.
+/// were fetched with, and a link arrives with 30 to 60 minutes left.
 bool hasExpiredMediaLink(
   GeneratedMessage message, {
   Duration margin = kMediaLinkMargin,
