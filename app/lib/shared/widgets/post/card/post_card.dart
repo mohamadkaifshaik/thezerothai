@@ -25,6 +25,8 @@ import '../../../../core/widgets/states/app_tap_area.dart';
 import '../../../../features/beacons/presentation/widgets/cards/post_beacon_embed.dart';
 import '../../../../features/communities/domain/communities_feature_flag.dart';
 import '../../../../features/communities/presentation/communities_error_messages.dart';
+import '../../../../features/posts/domain/reply_audience.dart'
+    show heldByCommunity;
 import '../../../../features/profile/presentation/bloc/profile_cubit.dart';
 import '../../../../features/profile/presentation/bloc/user_summary_cubit.dart';
 import '../../../../features/engagement/domain/engagement_entry.dart';
@@ -1178,6 +1180,15 @@ class PostCard extends StatelessWidget {
             reposter: _post.author,
             isOwn: _isOwn,
             homeReferenceStyle: homeReferenceStyle,
+          )
+        : _post.hasCommunity() &&
+              _post.community.name.isNotEmpty &&
+              heldByCommunity(_post)
+        ? PostContextLabel.communityHeld(
+            name: _post.community.name,
+            declined:
+                _post.communityPostState ==
+                pb.CommunityPostState.COMMUNITY_POST_STATE_DECLINED,
           )
         : !communityReferenceStyle &&
               _post.hasCommunity() &&

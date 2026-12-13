@@ -12,6 +12,7 @@ import '../../../features/communities/presentation/communities_screen.dart';
 import '../../../features/communities/presentation/community_members_screen.dart';
 import '../../../features/communities/presentation/community_moderation_log_screen.dart';
 import '../../../features/communities/presentation/community_hidden_posts_screen.dart';
+import '../../../features/communities/presentation/community_pending_posts_screen.dart';
 import '../../../features/communities/presentation/community_requests_screen.dart';
 import '../../../features/communities/presentation/community_screen.dart';
 import '../../../features/communities/presentation/create_community_screen.dart';
@@ -247,6 +248,14 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       path: '/communities/:id/requests',
       builder: (context, state) => AuthGate(
         child: CommunityRequestsScreen(
+          communityId: state.pathParameters['id']!,
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/communities/:id/pending',
+      builder: (context, state) => AuthGate(
+        child: CommunityPendingPostsScreen(
           communityId: state.pathParameters['id']!,
         ),
       ),

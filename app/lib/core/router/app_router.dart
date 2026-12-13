@@ -235,6 +235,8 @@ class AppRouter {
 
   static String communityRequestsPath(String communityId) =>
       '${communityPath(communityId)}/requests';
+  static String communityPendingPostsPath(String communityId) =>
+      '${communityPath(communityId)}/pending';
   static String communityMembersPath(
     String communityId, {
     bool showLog = false,

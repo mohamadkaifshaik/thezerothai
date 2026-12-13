@@ -66,6 +66,15 @@ class HiddenPostsPage {
   bool get hasMore => nextPageToken.isNotEmpty;
 }
 
+/// One page of [CommunitiesRepository.listPendingPosts].
+class PendingPostsPage {
+  const PendingPostsPage({required this.posts, this.nextPageToken = ''});
+
+  final List<pb.PendingCommunityPost> posts;
+  final String nextPageToken;
+  bool get hasMore => nextPageToken.isNotEmpty;
+}
+
 /// Safely reads [CommunitiesRepository.changes], returning `null` for test
 /// mocks that did not stub the getter.
 Stream<pb.Community>? communityChangesOf(CommunitiesRepository repo) {
@@ -247,6 +256,7 @@ class CommunitiesRepository {
     List<pb.CommunityRule>? rules,
     pb.CommunityCategory? category,
     String? avatarMediaId,
+    pb.CommunityPostApproval? postApproval,
   }) {
     final request = pb.UpdateCommunityRequest(
       idempotencyKey: idempotencyKey,
@@ -258,6 +268,7 @@ class CommunitiesRepository {
     if (category != null) request.category = category;
     // "" removes the avatar; null leaves it.
     if (avatarMediaId != null) request.avatarMediaId = avatarMediaId;
+    if (postApproval != null) request.postApproval = postApproval;
     return _call(() => _apiClient.communities.updateCommunity(request))
         .then((r) {
           _noteJoined(r.community);
@@ -560,6 +571,50 @@ class CommunitiesRepository {
     return HiddenPostsPage(
       posts: r.posts.toList(),
       nextPageToken: r.nextPageToken,
+    );
+  }
+
+  /// One page of the posts waiting for approval in [communityId], oldest
+  /// first, with their text and author (owner and moderators only: FORBIDDEN
+  /// `not_moderator` otherwise). A page may be short while
+  /// [PendingPostsPage.hasMore].
+  Future<PendingPostsPage> listPendingPosts({
+    required String communityId,
+    int pageSize = 0,
+    String pageToken = '',
+  }) async {
+    final r = await _call(
+      () => _apiClient.communities.listPendingCommunityPosts(
+        pb.ListPendingCommunityPostsRequest(
+          communityId: communityId,
+          pageSize: pageSize,
+          pageToken: pageToken,
+        ),
+      ),
+    );
+    return PendingPostsPage(
+      posts: r.posts.toList(),
+      nextPageToken: r.nextPageToken,
+    );
+  }
+
+  /// Approves ([approve] true) or declines a waiting post. A post no longer
+  /// waiting (decided by another moderator, or deleted) is a success.
+  Future<void> decidePost({
+    required String idempotencyKey,
+    required String communityId,
+    required String postId,
+    required bool approve,
+  }) async {
+    await _call(
+      () => _apiClient.communities.decideCommunityPost(
+        pb.DecideCommunityPostRequest(
+          idempotencyKey: idempotencyKey,
+          communityId: communityId,
+          postId: postId,
+          approve: approve,
+        ),
+      ),
     );
   }
 
