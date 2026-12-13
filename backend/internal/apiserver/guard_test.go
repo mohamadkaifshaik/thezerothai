@@ -46,7 +46,8 @@ func defaultRateLimitCfg() config.Config {
 	cfg.RateLimit.SearchPeoplePerUserPerMinute = 30
 	cfg.RateLimit.SearchPostsPerUserPerMinute = 20
 	cfg.RateLimit.SearchDirectoryPerUserPerMinute = 20
-	cfg.RateLimit.ExploreHiddenPerDay = 300 // MarkNotInterested
+	cfg.RateLimit.ExploreHiddenPerDay = 300            // MarkNotInterested
+	cfg.RateLimit.NotificationPrefsUpdatesPerDay = 100 // UpdateNotificationPrefs
 	// Follow request limits (the config.Load default).
 	cfg.RateLimit.FollowRequestsRespondPerUserPerMinute = 60
 	cfg.RateLimit.GraphListPerMinute = 20    // ListFollowRequests shares the graph list bucket (RATE_LIMIT_GRAPH_LIST_PER_MIN)
