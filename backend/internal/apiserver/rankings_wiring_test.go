@@ -2,6 +2,10 @@ package apiserver
 
 import (
 	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -66,5 +70,71 @@ func TestRankingPostEvents_ReplyScoresAndDeleteRevokes(t *testing.T) {
 	ev.Deleted(ctx, "r1", "fan")
 	if len(w.content) != 1 || w.content[0] != "r1" {
 		t.Fatalf("revoked content = %v", w.content)
+	}
+}
+
+type stubPostViewer struct {
+	gotViewer string
+	gotPostID string
+	post      *posts.Post
+	err       error
+}
+
+func (s *stubPostViewer) GetForViewer(_ context.Context, viewerUID, postID string) (*posts.Post, error) {
+	s.gotViewer = viewerUID
+	s.gotPostID = postID
+	return s.post, s.err
+}
+
+func TestRankingsPostMetaAdapter_EnforcesViewerAuth(t *testing.T) {
+	v := &stubPostViewer{err: posts.ErrNotFound}
+	a := rankingsPostMetaAdapter{viewer: v}
+
+	// Empty caller fails closed without querying viewer.
+	if meta, err := a.RankingPostMeta(context.Background(), "", "123"); err == nil || meta != nil {
+		t.Fatalf("empty caller: meta=%v err=%v, want error", meta, err)
+	}
+	if v.gotPostID != "" {
+		t.Fatalf("empty caller should not invoke GetForViewer")
+	}
+
+	// Unauthorized/hidden post returns ErrNotFound.
+	if meta, err := a.RankingPostMeta(context.Background(), "viewer1", "p-secret"); err == nil || meta != nil {
+		t.Fatalf("unauthorized post: meta=%v err=%v, want error", meta, err)
+	}
+	if v.gotViewer != "viewer1" || v.gotPostID != "p-secret" {
+		t.Fatalf("GetForViewer called with (%q, %q), want (viewer1, p-secret)", v.gotViewer, v.gotPostID)
+	}
+
+	// Authorized video post returns metadata.
+	v.err = nil
+	v.post = &posts.Post{
+		ID:       "p-vid",
+		AuthorID: "creator1",
+		Media:    []posts.MediaRef{{ContentType: "video/mp4"}},
+	}
+	meta, err := a.RankingPostMeta(context.Background(), "viewer1", "p-vid")
+	if err != nil || meta == nil || !meta.HasVideo || meta.AuthorID != "creator1" {
+		t.Fatalf("authorized video post: meta=%+v err=%v", meta, err)
+	}
+}
+
+func TestRankingsRollupHandler_ReadOnlyAndRecover(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	// ReadOnly returns 204 without calling svc (nil svc would panic if reached).
+	h := rankingsRollupHandler(nil, true, log, "proj")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/internal/cron/rankings-rollup", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("readonly status = %d, want 204", rec.Code)
+	}
+
+	// Non-readonly with nil svc panics inside handler; mw.RecoverHTTP must catch it and return 500.
+	hPanic := rankingsRollupHandler(nil, false, log, "proj")
+	rec2 := httptest.NewRecorder()
+	hPanic.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, "/internal/cron/rankings-rollup", nil))
+	if rec2.Code != http.StatusInternalServerError {
+		t.Fatalf("panic recovery status = %d, want 500", rec2.Code)
 	}
 }

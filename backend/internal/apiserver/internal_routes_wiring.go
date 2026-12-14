@@ -67,7 +67,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// The daily rankings rollup rides the same hourly tick last, at most once a day from 02:30 IST (rankings_wiring.go).
 	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
 	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
-	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, log))
+	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, cfg.Degraded == config.DegradedReadonly, log, cfg.ProjectID))
 	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
 	// recovery. The kill switch (FEATURE_SCHEDULED_POSTS / FEATURE_POSTS globally off) and
 	// DEGRADED_MODE=readonly are checked inside the sweep, which then answers 204.
@@ -80,7 +80,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandler(postsSvc.(posts.Sweeper), log, cfg.ProjectID), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
-	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep))
+	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep, log, cfg.ProjectID))
 	// The notifications-fanout push endpoint. Behind the OIDC verifier like every /internal/* route; the
 	// FEATURE_NOTIFICATIONS flag and DEGRADED_MODE=readonly are checked per event inside the handler, which then
 	// acknowledges and drops (never a 5xx, so a switched-off feature cannot fill the DLQ).

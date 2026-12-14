@@ -45,9 +45,11 @@ const (
 	// ciphertextSweepMaxPages caps one run (at most 20 x 300 documents read and written) whatever the budget.
 	ciphertextSweepMaxPages = 20
 	// ciphertextLagWarnHours: a run that finds something due for longer than this logs WARN whatever its outcome.
-	ciphertextLagWarnHours = 24
-	ciphertextSweepEvent   = "ciphertext_sweep"
-	ciphertextSweepOp      = "cron/daily-maintenance/ciphertext-sweep"
+	ciphertextLagWarnHours  = 24
+	ciphertextSweepEvent    = "ciphertext_sweep"
+	ciphertextSweepOp       = "cron/daily-maintenance/ciphertext-sweep"
+	ciphertextRouteOp       = "cron/ciphertext-sweep"
+	ciphertextRouteDeadline = 25 * time.Second
 )
 
 // ciphertextSweepStep runs messaging.CiphertextSweeper page after page inside its budget.
@@ -59,13 +61,27 @@ type ciphertextSweepStep struct {
 	now      func() time.Time
 }
 
-// Refresh implements trendsStep. It returns nil whatever happens and never panics out. One log line per run.
+// Refresh implements trendsStep for piggybacked daily/hourly ticks. It caps at ciphertextSweepMax, returns nil
+// whatever happens, and never panics out. One log line per run.
 func (s ciphertextSweepStep) Refresh(ctx context.Context) error {
+	defer func() {
+		if v := recover(); v != nil {
+			s.log.ErrorContext(ctx, ciphertextSweepEvent, "outcome", "failed", "error", "panic")
+			mw.ReportError(ctx, s.log.With(logger.TraceAttrs(ctx)...), ciphertextSweepOp, logger.ScrubErr(panicError{v}))
+		}
+	}()
+	_ = s.runWithBudget(ctx, ciphertextSweepMax)
+	return nil
+}
+
+// runWithBudget sweeps pages within min(maxBudget, ctx remaining deadline). It returns a non-nil error only on
+// outcome == "failed" so dedicated cron routes can answer 500 for Cloud Scheduler retry.
+func (s ciphertextSweepStep) runWithBudget(ctx context.Context, maxBudget time.Duration) error {
 	if s.readOnly {
 		s.log.InfoContext(ctx, ciphertextSweepEvent, "outcome", "skipped_readonly")
 		return nil
 	}
-	budget := ciphertextSweepMax
+	budget := maxBudget
 	if dl, ok := ctx.Deadline(); ok {
 		budget = min(budget, time.Until(dl))
 	}
@@ -75,12 +91,6 @@ func (s ciphertextSweepStep) Refresh(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
-	defer func() {
-		if v := recover(); v != nil {
-			s.log.ErrorContext(ctx, ciphertextSweepEvent, "outcome", "failed", "error", "panic")
-			mw.ReportError(ctx, s.log.With(logger.TraceAttrs(ctx)...), ciphertextSweepOp, logger.ScrubErr(panicError{v}))
-		}
-	}()
 	started := s.now()
 	total, last, pages, err := s.run(ctx)
 	lag := lagHours(started, total.OldestDue)
@@ -110,6 +120,9 @@ func (s ciphertextSweepStep) Refresh(ctx context.Context) error {
 		mw.ReportError(ctx, s.log.With(logger.TraceAttrs(ctx)...), ciphertextSweepOp, logger.ScrubErr(err))
 	}
 	s.log.Log(ctx, level, ciphertextSweepEvent, attrs...)
+	if outcome == "failed" {
+		return err
+	}
 	return nil
 }
 
@@ -144,17 +157,10 @@ func withCiphertextSweep(inner http.Handler, step ciphertextSweepStep, projectID
 	}, step.Refresh, step.log, projectID, now)
 }
 
-// ciphertextSweepHandler serves /internal/cron/ciphertext-sweep (POST only, 25 s deadline)
-// so ephemeral disappearing ciphertexts can be purged on a dedicated 5-minute Cloud Scheduler tick.
-func ciphertextSweepHandler(step ciphertextSweepStep) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
-		defer cancel()
-		_ = step.Refresh(ctx)
-		w.WriteHeader(http.StatusNoContent)
-	})
+// ciphertextSweepHandler serves /internal/cron/ciphertext-sweep (POST only, 25 s deadline, panic recovery, 500 on
+// error) so ephemeral disappearing ciphertexts can be purged on a dedicated 5-minute Cloud Scheduler tick.
+func ciphertextSweepHandler(step ciphertextSweepStep, log *slog.Logger, projectID string) http.Handler {
+	return cronStepHandler(func(ctx context.Context) error {
+		return step.runWithBudget(ctx, ciphertextRouteDeadline)
+	}, ciphertextRouteOp, ciphertextRouteDeadline, log, projectID)
 }

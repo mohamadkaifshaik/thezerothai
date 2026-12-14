@@ -120,6 +120,30 @@ func (f *FirestoreStore) MarkNotified(ctx context.Context, store Platform, email
 	return changed, nil
 }
 
+// Summary holds platform totals and pending counts computed in a single collection scan.
+type Summary struct {
+	Counts         map[Platform]int
+	PendingAndroid int
+	PendingIOS     int
+}
+
+// Summary tallies platform totals and pending counts in a single scan.
+func (f *FirestoreStore) Summary(ctx context.Context) (Summary, error) {
+	all, err := f.all(ctx)
+	if err != nil {
+		return Summary{}, err
+	}
+	return summarize(all), nil
+}
+
+func summarize(all []Entry) Summary {
+	return Summary{
+		Counts:         counts(all),
+		PendingAndroid: len(pending(all, Android)),
+		PendingIOS:     len(pending(all, IOS)),
+	}
+}
+
 // Counts tallies entries per platform.
 func (f *FirestoreStore) Counts(ctx context.Context) (map[Platform]int, error) {
 	all, err := f.all(ctx)

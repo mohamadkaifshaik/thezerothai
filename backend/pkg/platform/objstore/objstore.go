@@ -336,13 +336,7 @@ func (s *Store) SignedPutURL(ctx context.Context, object, contentType, md5b64 st
 	}
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
-	if _, err := s.handle(ctx, object); err != nil { // builds the client once
-		return "", nil, err
-	}
-	s.mu.Lock()
-	c := s.client
-	s.mu.Unlock()
-	u, err := c.Bucket(s.bucket).SignedURL(object, opts)
+	u, err := s.signWithContext(ctx, object, opts)
 	if err != nil {
 		return "", nil, fmt.Errorf("objstore: sign put url: %w", err)
 	}
@@ -376,17 +370,39 @@ func (s *Store) signedDownload(ctx context.Context, object string, opts *storage
 	}
 	ctx, cancel := context.WithTimeout(ctx, opTimeout)
 	defer cancel()
+	u, err := s.signWithContext(ctx, object, opts)
+	if err != nil {
+		return "", fmt.Errorf("objstore: sign url: %w", err)
+	}
+	return u, nil
+}
+
+// signWithContext enforces ctx cancellation and opTimeout around GCS Bucket.SignedURL (which has no ctx parameter).
+func (s *Store) signWithContext(ctx context.Context, object string, opts *storage.SignedURLOptions) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if _, err := s.handle(ctx, object); err != nil { // builds the client once
 		return "", err
 	}
 	s.mu.Lock()
 	c := s.client
 	s.mu.Unlock()
-	u, err := c.Bucket(s.bucket).SignedURL(object, opts)
-	if err != nil {
-		return "", fmt.Errorf("objstore: sign url: %w", err)
+	type res struct {
+		u   string
+		err error
 	}
-	return u, nil
+	ch := make(chan res, 1)
+	go func() {
+		u, err := c.Bucket(s.bucket).SignedURL(object, opts)
+		ch <- res{u: u, err: err}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case r := <-ch:
+		return r.u, r.err
+	}
 }
 
 // SetCustomTime sets the object's customTime metadata to t (1 Class A operation, a metadata patch). It is the only

@@ -103,7 +103,7 @@ type PostMeta struct {
 	HasArticle bool
 }
 
-// PostMetaReader resolves post ownership and content type (posts module seam).
+// PostMetaReader resolves viewer-authorized post ownership and content type (posts module seam).
 type PostMetaReader interface {
-	RankingPostMeta(ctx context.Context, postID string) (*PostMeta, error)
+	RankingPostMeta(ctx context.Context, callerUID, postID string) (*PostMeta, error)
 }

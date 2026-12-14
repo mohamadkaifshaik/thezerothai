@@ -89,7 +89,8 @@ module "firestore" {
   project_id = var.project_id
   location   = var.firestore_location # PERMANENT — see variables.tf warning; confirm before apply
 
-  weekly_backup_enabled = true # Weekly, 14-day retention (founder-approved 2026-09-27)
+  point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_ENABLED"
+  weekly_backup_enabled             = true # Weekly, 14-day retention (founder-approved 2026-09-27)
 
   depends_on = [module.project_services]
 }
@@ -538,7 +539,7 @@ module "cloud_run_api" {
   pubsub_push_service_account_email = module.iam.pubsub_push_service_account_email
   image                             = var.image
   degraded_mode                     = "off"
-  app_check_mode                    = "monitor" # ADR-0006: monitor in both envs for now
+  app_check_mode                    = var.app_check_mode # Parameterized (defaults to "monitor"); flip to "enforce" in prod.tfvars once release attestation is active
   internal_oidc_audience            = local.api_url
   internal_oidc_allowed_emails      = [module.iam.pubsub_push_service_account_email]
   labels                            = merge(local.labels, { module = "cloud-run-api" })
@@ -731,17 +732,18 @@ module "apikeys" {
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
     "firebaseappcheck.googleapis.com",
+    "fcmregistrations.googleapis.com",
   ]
   ios_api_targets = [
     "identitytoolkit.googleapis.com",
     "securetoken.googleapis.com",
     "firebaseinstallations.googleapis.com",
     "firebaseappcheck.googleapis.com",
+    "fcmregistrations.googleapis.com",
   ]
 
-  ios_bundle_id = var.ios_bundle_id
-  # android_allowed_applications left at its default ([]): no Play Console
-  # signing cert yet.
+  ios_bundle_id                = var.ios_bundle_id
+  android_allowed_applications = var.android_allowed_applications
 
   depends_on = [module.project_services]
 }

@@ -23,6 +23,7 @@ type record struct {
 	Revision     int64  `firestore:"revision"`
 	Title        string `firestore:"title"`
 	Body         string `firestore:"body"`
+	Excerpt      string `firestore:"excerpt"`
 	CoverMediaID string `firestore:"coverMediaId"`
 	// ImageMediaIDs are the media ids of the body's inline image blocks, derived from the body on every save (never from
 	// the client). The orphan-sweep hold queries this array (array-contains-any, automatic index).
@@ -130,10 +131,18 @@ func (r *firestoreRepo) transact(ctx context.Context, id string, fn func(*firest
 	})
 	return out, err
 }
+
+// listSelectFields fetches every article field needed for ListArticles EXCEPT the ~180 KB body.
+var listSelectFields = []string{
+	"authorId", "revision", "title", "excerpt", "coverMediaId", "imageMediaIds",
+	"postId", "published", "updatedAt", "editedAt", "pendingKey", "pendingAt", "caption", "replyPolicy",
+}
+
 func (r *firestoreRepo) list(ctx context.Context, uid string, published bool, n int, after *listCursor) ([]*record, error) {
 	// Served by the (authorId, published, updatedAt desc, __name__ desc) composite index.
 	q := r.client.Collection("articles").Where("authorId", "==", uid).Where("published", "==", published).
-		OrderBy("updatedAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).Limit(n)
+		OrderBy("updatedAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).
+		Select(listSelectFields...).Limit(n)
 	if after != nil {
 		q = q.StartAfter(after.UpdatedAt, after.ID)
 	}
@@ -142,12 +151,35 @@ func (r *firestoreRepo) list(ctx context.Context, uid string, published bool, n 
 		return nil, err
 	}
 	out := make([]*record, 0, len(docs))
+	var legacyIdx []int
+	var legacyRefs []*firestore.DocumentRef
 	for _, d := range docs {
 		a := &record{ID: d.Ref.ID}
 		if err = d.DataTo(a); err != nil {
 			return nil, err
 		}
+		if _, hasExcerpt := d.Data()["excerpt"]; !hasExcerpt {
+			legacyIdx = append(legacyIdx, len(out))
+			legacyRefs = append(legacyRefs, d.Ref)
+		}
 		out = append(out, a)
+	}
+	// Backward compatibility: pre-existing articles written before the denormalized excerpt field was added still
+	// return their computed excerpt until opsctl backfill-article-excerpts completes.
+	if len(legacyRefs) > 0 {
+		snaps, err := r.client.GetAll(ctx, legacyRefs)
+		if err != nil {
+			return nil, err
+		}
+		for i, snap := range snaps {
+			if snap == nil || !snap.Exists() {
+				continue
+			}
+			var full record
+			if err := snap.DataTo(&full); err == nil {
+				out[legacyIdx[i]].Excerpt = excerptOf(full.Body)
+			}
+		}
 	}
 	return out, nil
 }

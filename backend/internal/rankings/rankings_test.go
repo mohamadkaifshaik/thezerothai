@@ -262,18 +262,19 @@ func (m *memRepo) GetCreatorWindowScore(_ context.Context, uid string, days []st
 	return total, nil
 }
 
-func (m *memRepo) ListDailyScoresInDays(_ context.Context, days []string) ([]DailyScore, error) {
+func (m *memRepo) StreamDailyScoresInDays(_ context.Context, days []string, fn func(DailyScore) error) error {
 	set := map[string]bool{}
 	for _, d := range days {
 		set[d] = true
 	}
-	out := make([]DailyScore, 0, len(m.daily))
 	for _, ds := range m.daily {
 		if set[ds.Day] {
-			out = append(out, ds)
+			if err := fn(ds); err != nil {
+				return err
+			}
 		}
 	}
-	return out, nil
+	return nil
 }
 
 func (m *memRepo) GetSnapshot(_ context.Context, boardKey string) (*BoardSnapshot, error) {
@@ -287,6 +288,27 @@ func (m *memRepo) GetSnapshot(_ context.Context, boardKey string) (*BoardSnapsho
 
 func (m *memRepo) PutSnapshot(_ context.Context, snap BoardSnapshot) error {
 	m.snapshots[snap.BoardKey] = snap
+	m.snapshotWrites++
+	return nil
+}
+
+func (m *memRepo) RemoveFromSnapshot(_ context.Context, boardKey, uid string) error {
+	s, ok := m.snapshots[boardKey]
+	if !ok {
+		return nil
+	}
+	kept := s.Entries[:0:0]
+	for _, e := range s.Entries {
+		if e.UID != uid {
+			kept = append(kept, e)
+		}
+	}
+	if len(kept) == len(s.Entries) {
+		return nil
+	}
+	s.Entries = kept
+	s.ContentHash = snapshotHash(s)
+	m.snapshots[boardKey] = s
 	m.snapshotWrites++
 	return nil
 }

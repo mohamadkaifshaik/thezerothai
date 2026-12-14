@@ -245,12 +245,15 @@ func (o *Operator) BackfillScam(ctx context.Context, storyID string) (linked, sk
 	seen := map[string]bool{}
 	for chunk := range slices.Chunk(st.FlaggedURLs, maxMatchKeys) {
 		after := ""
-		for linked+skipped < MaxBackfillPosts {
+		for linked < MaxBackfillPosts {
 			ids, err := finder.PostIDsWithLinkKeys(ctx, chunk, after, 200)
 			if err != nil {
 				return linked, skipped, fmt.Errorf("stories: backfill: find posts: %w", err)
 			}
 			for _, id := range ids {
+				if linked >= MaxBackfillPosts {
+					break
+				}
 				if seen[id] {
 					continue
 				}

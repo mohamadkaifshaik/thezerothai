@@ -119,9 +119,23 @@ func (r *FirestoreRepo) AcceptPendingPage(ctx context.Context, a PendingPageArgs
 		}
 		graphs := make([]doc, len(uids))
 		exists := make([]bool, len(uids))
-		for i, requester := range uids {
-			if graphs[i], exists[i], err = r.getGraphTxExists(ctx, tx, requester); err != nil {
-				return err
+		if len(uids) > 0 {
+			refs := make([]*firestore.DocumentRef, len(uids))
+			for i, requester := range uids {
+				refs[i] = r.graphRef(requester)
+			}
+			gSnaps, err := tx.GetAll(refs)
+			if err != nil {
+				return fmt.Errorf("graph: batch get requester graphs: %w", err)
+			}
+			for i, gs := range gSnaps {
+				if !gs.Exists() {
+					continue
+				}
+				if err := gs.DataTo(&graphs[i]); err != nil {
+					return fmt.Errorf("graph: decode requester graph: %w", err)
+				}
+				exists[i] = true
 			}
 		}
 

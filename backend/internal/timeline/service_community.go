@@ -301,11 +301,14 @@ func (s *Server) communityEntryRows(ctx context.Context, cid string, limit int, 
 	case ok && start.Sub(e.filledAt) < communityEntryMaxAge:
 		filledAt = e.filledAt
 		w := Watermark(start, []time.Time{e.loadedAt}, s.settle) // A post that committed late is not missed
-		fresh, err := s.deps.Posts.ByCommunity(ctx, cid, posts.Window{After: &w}, limit)
+		// Floor refill at the default page size (20) so a tiny page_size (e.g. 1) cannot truncate the shared cache
+		// while preserving the W536 cost bound (normal page_size=20 still reads at most 20 rows).
+		fetch := max(limit, limits.DefaultPageSize)
+		fresh, err := s.deps.Posts.ByCommunity(ctx, cid, posts.Window{After: &w}, fetch)
 		if err != nil {
 			return nil, false, time.Time{}, false, logger.RedactErr(fmt.Errorf("timeline: community refill: %w", err), cid)
 		}
-		if len(fresh) >= limit {
+		if len(fresh) >= fetch {
 			rows, exhaustive, filledAt = fresh, false, start // every row was just read
 		} else {
 			rows, exhaustive = mergeNewestFirst(fresh, e.posts), e.exhaustive

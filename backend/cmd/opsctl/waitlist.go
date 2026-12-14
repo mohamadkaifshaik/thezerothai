@@ -113,12 +113,30 @@ func runWaitlist(ctx context.Context, w waitlist.Admin, a waitlistArgs, out io.W
 	store, _ := waitlist.ParsePlatform(a.store)
 	switch a.sub {
 	case "counts":
+		if sumStore, ok := w.(interface {
+			Summary(context.Context) (waitlist.Summary, error)
+		}); ok {
+			s, err := sumStore.Summary(ctx)
+			if err != nil {
+				return err
+			}
+			c := s.Counts
+			_, err = fmt.Fprintf(out, "android_only=%d\nios_only=%d\nboth=%d\ntotal=%d\npending_android=%d\npending_ios=%d\n",
+				c[waitlist.Android], c[waitlist.IOS], c[waitlist.Both], c[waitlist.Android]+c[waitlist.IOS]+c[waitlist.Both], s.PendingAndroid, s.PendingIOS)
+			return err
+		}
 		c, err := w.Counts(ctx)
 		if err != nil {
 			return err
 		}
-		pa, _ := w.Pending(ctx, waitlist.Android)
-		pi, _ := w.Pending(ctx, waitlist.IOS)
+		pa, err := w.Pending(ctx, waitlist.Android)
+		if err != nil {
+			return fmt.Errorf("waitlist pending android: %w", err)
+		}
+		pi, err := w.Pending(ctx, waitlist.IOS)
+		if err != nil {
+			return fmt.Errorf("waitlist pending ios: %w", err)
+		}
 		_, err = fmt.Fprintf(out, "android_only=%d\nios_only=%d\nboth=%d\ntotal=%d\npending_android=%d\npending_ios=%d\n",
 			c[waitlist.Android], c[waitlist.IOS], c[waitlist.Both], c[waitlist.Android]+c[waitlist.IOS]+c[waitlist.Both], len(pa), len(pi))
 		return err

@@ -36,6 +36,17 @@ func backfillThreadFields(ctx context.Context, b *backends, after string, dryRun
 		b.threadBackfiller.BackfillThreadFields, after, dryRun, out)
 }
 
+// backfillArticleExcerpts is `opsctl backfill-article-excerpts`: populates the denormalized `excerpt` field on legacy
+// articles/{id} documents so ListArticles avoids fetching 180 KB bodies.
+func backfillArticleExcerpts(ctx context.Context, b *backends, after string, dryRun bool, out io.Writer) error {
+	if b.articleExcerptBackfiller == nil {
+		return errors.New("backfill-article-excerpts: no article excerpt backfiller configured")
+	}
+	return runPostsBackfill(ctx, "backfill-article-excerpts",
+		"more articles may lack excerpt: rerun on another day with --after %s (a rerun without --after is also idempotent)\n",
+		b.articleExcerptBackfiller.BackfillExcerpts, after, dryRun, out)
+}
+
 func runPostsBackfill(
 	ctx context.Context,
 	name, cappedHint string,

@@ -570,3 +570,121 @@ func TestListArticlesNewestFirstAndPages(t *testing.T) {
 		}
 	}
 }
+
+func TestPublishArticle_DefinitiveFailureUnlocksEvenIfRequestCanceled(t *testing.T) {
+	s, r, p, ctx := setup()
+	save(t, s, ctx)
+	reqCtx, cancel := context.WithCancel(ctx)
+	p.fail = connect.NewError(connect.CodeInvalidArgument, errors.New("bad caption"))
+	// Cancel caller context before Create returns to simulate a disconnecting client on definitive error.
+	cancel()
+	_, err := s.PublishArticle(reqCtx, publication())
+	if err == nil {
+		t.Fatal("expected publish error")
+	}
+	rec := r.rows[testID]
+	if rec.PendingKey != "" || !rec.PendingAt.IsZero() {
+		t.Fatalf("draft stayed locked after definitive failure: PendingKey=%q PendingAt=%v", rec.PendingKey, rec.PendingAt)
+	}
+}
+
+func TestPublishArticle_StaleLockRecovery(t *testing.T) {
+	s, r, p, ctx := setup()
+	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return now }
+	save(t, s, ctx)
+
+	// Transient failure leaves PendingKey set.
+	p.fail = connect.NewError(connect.CodeUnavailable, errors.New("transient backend error"))
+	if _, err := s.PublishArticle(ctx, publication()); err == nil {
+		t.Fatal("expected transient publish error")
+	}
+	if r.rows[testID].PendingKey == "" {
+		t.Fatal("expected PendingKey to be set after transient failure")
+	}
+
+	// Before TTL expires: Save, Delete, and Publish with a new key are all locked.
+	now = now.Add(stalePublishLockTTL - time.Second)
+	if _, err := s.SaveArticle(ctx, connect.NewRequest(&av.SaveArticleRequest{
+		ExpectedRevision: 1,
+		Article:          &av.Article{ArticleId: testID, Title: "Edited", BodyJson: testBody},
+	})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("Save before TTL: err=%v, want FailedPrecondition", err)
+	}
+	if _, err := s.DeleteArticle(ctx, connect.NewRequest(&av.DeleteArticleRequest{ArticleId: testID, ExpectedRevision: 1})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("Delete before TTL: err=%v, want FailedPrecondition", err)
+	}
+	newPub := publication()
+	newPub.Msg.IdempotencyKey = "new-publish-key-00000001"
+	if _, err := s.PublishArticle(ctx, newPub); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("Publish new key before TTL: err=%v, want FailedPrecondition", err)
+	}
+
+	// After TTL expires: Save succeeds and clears the stale lock.
+	now = now.Add(2 * time.Second)
+	saved, err := s.SaveArticle(ctx, connect.NewRequest(&av.SaveArticleRequest{
+		ExpectedRevision: 1,
+		Article:          &av.Article{ArticleId: testID, Title: "Recovered", BodyJson: testBody},
+	}))
+	if err != nil {
+		t.Fatalf("Save after TTL: %v", err)
+	}
+	if saved.Msg.Article.PublicationPending || saved.Msg.Article.Revision != 2 {
+		t.Fatalf("saved article = %+v, want PublicationPending=false Revision=2", saved.Msg.Article)
+	}
+
+	// Re-lock with transient failure, advance past TTL, and verify Publish with a new key succeeds.
+	if _, err := s.PublishArticle(ctx, connect.NewRequest(&av.PublishArticleRequest{
+		ArticleId: testID, ExpectedRevision: 2, IdempotencyKey: "stuck-key-000000000001",
+	})); err == nil {
+		t.Fatal("expected transient publish error")
+	}
+	now = now.Add(stalePublishLockTTL + time.Second)
+	p.fail = nil
+	pubRes, err := s.PublishArticle(ctx, connect.NewRequest(&av.PublishArticleRequest{
+		ArticleId: testID, ExpectedRevision: 2, IdempotencyKey: "fresh-key-000000000002",
+	}))
+	if err != nil {
+		t.Fatalf("Publish with new key after TTL: %v", err)
+	}
+	if pubRes.Msg.Article.PostId == "" {
+		t.Fatal("expected published post id")
+	}
+}
+
+func TestArticleExcerpt_DenormalizedOnSaveAndBackwardCompatibleList(t *testing.T) {
+	s, r, _, ctx := setup()
+	save(t, s, ctx)
+	if r.rows[testID].Excerpt != "Hello world" {
+		t.Fatalf("stored Excerpt = %q, want %q", r.rows[testID].Excerpt, "Hello world")
+	}
+
+	// Simulate a projected ListArticles row with Body omitted (as .Select(...) returns) and stored Excerpt.
+	r.rows["abcdefghijklmnop0011"] = &record{
+		ID: "abcdefghijklmnop0011", AuthorID: "alice", Revision: 1, Title: "Projected",
+		Body: "", Excerpt: "Denormalized excerpt", UpdatedAt: time.Now().UTC(),
+	}
+	// Simulate a legacy row that still has Body populated and Excerpt empty.
+	r.rows["abcdefghijklmnop0012"] = &record{
+		ID: "abcdefghijklmnop0012", AuthorID: "alice", Revision: 1, Title: "Legacy",
+		Body: testBody, Excerpt: "", UpdatedAt: time.Now().UTC().Add(-time.Minute),
+	}
+
+	res, err := s.ListArticles(ctx, connect.NewRequest(&av.ListArticlesRequest{PageSize: 10}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, a := range res.Msg.Articles {
+		if a.BodyJson != "" {
+			t.Fatalf("ListArticles leaked BodyJson for %s", a.ArticleId)
+		}
+		got[a.ArticleId] = a.Excerpt
+	}
+	if got["abcdefghijklmnop0011"] != "Denormalized excerpt" {
+		t.Fatalf("projected excerpt = %q, want %q", got["abcdefghijklmnop0011"], "Denormalized excerpt")
+	}
+	if got["abcdefghijklmnop0012"] != "Hello world" {
+		t.Fatalf("legacy fallback excerpt = %q, want %q", got["abcdefghijklmnop0012"], "Hello world")
+	}
+}

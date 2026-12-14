@@ -218,6 +218,29 @@ func (s *service) resolvePublicBatch(ctx context.Context, viewer string, rows []
 		return nil, fmt.Errorf("lists: load owner profiles: %w", err)
 	}
 	ownerSnaps := make(map[string]graph.Snapshot, len(ownerIDs))
+	if br, ok := s.d.Graph.(graph.BatchReader); ok {
+		need := make([]string, 0, len(ownerIDs))
+		needSeen := make(map[string]struct{}, len(ownerIDs))
+		for _, l := range afterViewer {
+			op, ok := profs[l.OwnerID]
+			if !ok || op.Status != identity.AccountStatusActive || hiddenByProtection(op, l.OwnerID, viewerSnap) {
+				continue
+			}
+			if _, dup := needSeen[l.OwnerID]; !dup {
+				needSeen[l.OwnerID] = struct{}{}
+				need = append(need, l.OwnerID)
+			}
+		}
+		if len(need) > 0 {
+			batched, err := br.Snapshots(ctx, need)
+			if err != nil {
+				return nil, fmt.Errorf("lists: load owner graphs: %w", err)
+			}
+			for uid, snap := range batched {
+				ownerSnaps[uid] = snap
+			}
+		}
+	}
 	views := make([]View, 0, len(afterViewer))
 	for _, l := range afterViewer {
 		op, ok := profs[l.OwnerID]

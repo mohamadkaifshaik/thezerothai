@@ -50,6 +50,8 @@ func runMediaScreen(ctx context.Context, c mediaScreenConfig, log *slog.Logger) 
 		Addr:              ":" + c.port,
 		Handler:           media.NewSheetHandler(&media.Buckets{Upload: upload}, log),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      35 * time.Second,
 		MaxHeaderBytes:    64 << 10,
 		IdleTimeout:       120 * time.Second,
 	}

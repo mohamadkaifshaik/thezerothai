@@ -53,7 +53,14 @@
   {{else if gt (len .Media) 0}}
     <div class="media-grid {{if eq (len .Media) 1}}media-grid-1{{else}}media-grid-2{{end}}">
       {{range .Media}}
-        <img class="media-img" src="{{.URL}}" alt="{{if .AltText}}{{.AltText}}{{else}}Post media{{end}}" loading="lazy">
+        {{if .Sensitive}}
+          <details class="cw-box">
+            <summary>Sensitive photo · Tap to reveal</summary>
+            <img class="media-img" style="margin-top:12px;" src="{{.URL}}" alt="{{if .AltText}}{{.AltText}}{{else}}Post media{{end}}" loading="lazy">
+          </details>
+        {{else}}
+          <img class="media-img" src="{{.URL}}" alt="{{if .AltText}}{{.AltText}}{{else}}Post media{{end}}" loading="lazy">
+        {{end}}
       {{end}}
     </div>
   {{end}}

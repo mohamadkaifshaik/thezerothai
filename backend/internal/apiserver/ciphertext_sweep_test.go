@@ -306,3 +306,49 @@ func (o *orderCheck) SweepCiphertext(ctx context.Context, now time.Time, limit i
 	}
 	return o.fakeCiphertextSweeper.SweepCiphertext(ctx, now, limit)
 }
+
+func TestCiphertextSweepHandler_FullBudgetAndErrorStatus(t *testing.T) {
+	t.Parallel()
+
+	t.Run("uses 25s budget and returns 204 on success", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		sw := &fakeCiphertextSweeper{pages: []messaging.CiphertextSweepResult{{Due: 2, Swept: 2}}}
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		h := ciphertextSweepHandler(newCiphertextStep(sw, false, &buf), log, "p")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/internal/cron/ciphertext-sweep", nil))
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204", rec.Code)
+		}
+		if sw.budget <= ciphertextSweepMax || sw.budget > ciphertextRouteDeadline {
+			t.Fatalf("budget = %v, want > %v and <= %v", sw.budget, ciphertextSweepMax, ciphertextRouteDeadline)
+		}
+	})
+
+	t.Run("returns 500 on sweeper error", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		sw := &fakeCiphertextSweeper{pages: []messaging.CiphertextSweepResult{{}}, err: missingIndex}
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		h := ciphertextSweepHandler(newCiphertextStep(sw, false, &buf), log, "p")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/internal/cron/ciphertext-sweep", nil))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500", rec.Code)
+		}
+	})
+
+	t.Run("recovers panic and returns 500", func(t *testing.T) {
+		t.Parallel()
+		var buf bytes.Buffer
+		sw := &fakeCiphertextSweeper{pages: []messaging.CiphertextSweepResult{{}}, panics: true}
+		log := slog.New(slog.NewJSONHandler(&buf, nil))
+		h := ciphertextSweepHandler(newCiphertextStep(sw, false, &buf), log, "p")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/internal/cron/ciphertext-sweep", nil))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want 500", rec.Code)
+		}
+	})
+}

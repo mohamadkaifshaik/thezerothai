@@ -118,13 +118,13 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 		}
 		return nil, err
 	}
-	if p == nil || !p.Visible() {
+	if p == nil || !p.Visible() || p.CommunityHidden {
 		return nil, webpreview.ErrNotFound
 	}
 	// If someone shared a REPOST row id directly, follow once to the original post.
 	if p.Kind == posts.KindRepost && p.RepostOfID != "" {
 		orig, origErr := a.posts.Get(ctx, p.RepostOfID)
-		if origErr != nil || orig == nil || !orig.Visible() {
+		if origErr != nil || orig == nil || !orig.Visible() || orig.CommunityHidden {
 			return nil, webpreview.ErrNotFound
 		}
 		p = orig
@@ -148,7 +148,15 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 		}
 	}
 
-	profiles, err := a.directory.GetProfiles(ctx, []string{p.AuthorID})
+	profileUIDs := []string{p.AuthorID}
+	embAuthorID := ""
+	if p.Kind == posts.KindQuote && p.Embedded != nil && !p.Embedded.Unavailable {
+		embAuthorID = p.EmbeddedAuthor()
+		if embAuthorID != "" && embAuthorID != p.AuthorID {
+			profileUIDs = append(profileUIDs, embAuthorID)
+		}
+	}
+	profiles, err := a.directory.GetProfiles(ctx, profileUIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +216,14 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 
 	var embedded *webpreview.EmbeddedPostPreview
 	if p.Kind == posts.KindQuote && p.Embedded != nil {
-		if p.Embedded.Unavailable || (protectedSet != nil && protectedSet.Has(p.EmbeddedAuthor())) {
+		embUnavailable := p.Embedded.Unavailable || embAuthorID == "" || (protectedSet != nil && protectedSet.Has(embAuthorID))
+		if !embUnavailable {
+			embAuthor, ok := profiles[embAuthorID]
+			if !ok || embAuthor.Status != identity.AccountStatusActive || embAuthor.IsPrivate {
+				embUnavailable = true
+			}
+		}
+		if embUnavailable {
 			embedded = &webpreview.EmbeddedPostPreview{Unavailable: true}
 		} else {
 			embedded = &webpreview.EmbeddedPostPreview{

@@ -160,35 +160,34 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	for _, d := range RollingDays(now, WindowWeek.Days()) {
 		weekSet[d] = true
 	}
-	var dailyRows []DailyScore
-	if len(profByUID) > 0 {
-		if dailyRows, err = s.repo.ListDailyScoresInDays(ctx, monthDays); err != nil {
-			return RollupResult{}, err
-		}
-	}
-
 	type standing struct {
 		b    ScoreBreakdown
 		last time.Time
 	}
 	weekByUID := make(map[string]standing, len(profByUID))
 	monthByUID := make(map[string]standing, len(profByUID))
-	for _, row := range dailyRows {
-		p, ok := profByUID[row.UID]
-		if !ok || !p.CountsInRegion(row.Day) || row.Breakdown.TotalPoints <= 0 {
-			continue
-		}
-		add := func(m map[string]standing) {
-			st := m[row.UID]
-			st.b.Add(row.Breakdown)
-			if row.UpdatedAt.After(st.last) {
-				st.last = row.UpdatedAt
+	if len(profByUID) > 0 {
+		err = s.repo.StreamDailyScoresInDays(ctx, monthDays, func(row DailyScore) error {
+			p, ok := profByUID[row.UID]
+			if !ok || !p.CountsInRegion(row.Day) || row.Breakdown.TotalPoints <= 0 {
+				return nil
 			}
-			m[row.UID] = st
-		}
-		add(monthByUID)
-		if weekSet[row.Day] {
-			add(weekByUID)
+			add := func(m map[string]standing) {
+				st := m[row.UID]
+				st.b.Add(row.Breakdown)
+				if row.UpdatedAt.After(st.last) {
+					st.last = row.UpdatedAt
+				}
+				m[row.UID] = st
+			}
+			add(monthByUID)
+			if weekSet[row.Day] {
+				add(weekByUID)
+			}
+			return nil
+		})
+		if err != nil {
+			return RollupResult{}, err
 		}
 	}
 

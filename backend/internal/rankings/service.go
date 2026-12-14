@@ -222,10 +222,13 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	for _, e := range snap.Entries {
 		uids = append(uids, e.UID)
 	}
-	profiles := s.batchProfiles(ctx, uids)
+	profiles, err := s.batchProfiles(ctx, uids)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range snap.Entries {
 		p := profiles[e.UID]
-		if p != nil && (p.IsPrivate || p.Status != identity.AccountStatusActive) {
+		if s.directory != nil && (p == nil || p.IsPrivate || p.Status != identity.AccountStatusActive) {
 			continue
 		}
 		entries = append(entries, HydratedEntry{SnapshotEntry: e, Profile: p})
@@ -304,7 +307,10 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 		window = WindowWeek
 	}
 
-	profiles := s.batchProfiles(ctx, []string{creatorUID})
+	profiles, err := s.batchProfiles(ctx, []string{creatorUID})
+	if err != nil {
+		return nil, err
+	}
 	p := profiles[creatorUID]
 	if p == nil || p.Status != identity.AccountStatusActive || (p.IsPrivate && creatorUID != callerUID) {
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
@@ -471,7 +477,7 @@ func (s *Service) RecordContentSignal(ctx context.Context, callerUID, postID str
 	if s.postMeta == nil {
 		return false, nil
 	}
-	meta, err := s.postMeta.RankingPostMeta(ctx, postID)
+	meta, err := s.postMeta.RankingPostMeta(ctx, callerUID, postID)
 	if err != nil || meta == nil {
 		return false, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "post not found")
 	}
@@ -642,18 +648,20 @@ func (s *Service) withoutWithdrawn(ctx context.Context, snap BoardSnapshot) (Boa
 	return snap, nil
 }
 
-func (s *Service) batchProfiles(ctx context.Context, uids []string) map[string]*identity.Profile {
+func (s *Service) batchProfiles(ctx context.Context, uids []string) (map[string]*identity.Profile, error) {
 	out := make(map[string]*identity.Profile, len(uids))
 	if s.directory == nil || len(uids) == 0 {
-		return out
+		return out, nil
 	}
-	if batch, err := s.directory.GetProfiles(ctx, uids); err == nil {
-		for uid, p := range batch {
-			cp := p
-			out[uid] = &cp
-		}
+	batch, err := s.directory.GetProfiles(ctx, uids)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	for uid, p := range batch {
+		cp := p
+		out[uid] = &cp
+	}
+	return out, nil
 }
 
 func hashBody(s string) string {
@@ -693,8 +701,8 @@ func (s *Service) canonicalProfilePtr(p *RankingProfile) *RankingProfile {
 	return &c
 }
 
-// removeFromBoards drops uid from every stored board of its region (3 scopes x 2 windows x 5 categories, at most 30
-// snapshot reads and only the changed ones written) and deletes its rank docs.
+// removeFromBoards transactionally drops uid from every stored board of its region (3 scopes x 2 windows x 5
+// categories, at most 30 boards) and deletes its rank docs.
 func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingProfile) {
 	for _, scope := range allScopes {
 		geo := p.GeoCodeFor(scope)
@@ -704,25 +712,7 @@ func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingPro
 		for _, win := range allWindows {
 			for _, cat := range allCategories {
 				key := BoardKey(scope, geo, win, cat)
-				snap, err := s.repo.GetSnapshot(ctx, key)
-				if err != nil {
-					slog.WarnContext(ctx, "rankings_withdraw_board_read_failed", "board", key, "err", err)
-					continue
-				}
-				if snap == nil {
-					continue
-				}
-				kept := snap.Entries[:0:0]
-				for _, e := range snap.Entries {
-					if e.UID != uid {
-						kept = append(kept, e)
-					}
-				}
-				if len(kept) == len(snap.Entries) {
-					continue
-				}
-				snap.Entries = kept
-				if err := s.repo.PutSnapshot(ctx, *snap); err != nil {
+				if err := s.repo.RemoveFromSnapshot(ctx, key, uid); err != nil {
 					slog.WarnContext(ctx, "rankings_withdraw_board_write_failed", "board", key, "err", err)
 				}
 			}

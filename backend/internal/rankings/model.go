@@ -334,10 +334,12 @@ type Repo interface {
 	RevokeContentEvents(ctx context.Context, postID string) (int, error)
 
 	GetCreatorWindowScore(ctx context.Context, uid string, days []string) (ScoreBreakdown, error)
-	ListDailyScoresInDays(ctx context.Context, days []string) ([]DailyScore, error)
+	StreamDailyScoresInDays(ctx context.Context, days []string, fn func(DailyScore) error) error
 
 	GetSnapshot(ctx context.Context, boardKey string) (*BoardSnapshot, error)
 	PutSnapshot(ctx context.Context, snap BoardSnapshot) error
+	// RemoveFromSnapshot transactionally removes uid from boardKey's snapshot if present.
+	RemoveFromSnapshot(ctx context.Context, boardKey, uid string) error
 	// AcquireLease takes the named lease for holder until now+ttl unless another holder has it. ReleaseLease drops it
 	// if holder still has it.
 	AcquireLease(ctx context.Context, name, holder string, now time.Time, ttl time.Duration) (bool, error)

@@ -88,12 +88,17 @@ func (r *FirestoreRepo) GetProfiles(ctx context.Context, uids []string) (map[str
 }
 
 func (r *FirestoreRepo) ListOptedInProfiles(ctx context.Context) ([]RankingProfile, error) {
-	docs, err := r.client.Collection(colProfiles).Where("optedIn", "==", true).Documents(ctx).GetAll()
-	if err != nil {
-		return nil, fmt.Errorf("rankings: list opted-in profiles: %w", err)
-	}
-	out := make([]RankingProfile, 0, len(docs))
-	for _, d := range docs {
+	it := r.client.Collection(colProfiles).Where("optedIn", "==", true).Documents(ctx)
+	defer it.Stop()
+	var out []RankingProfile
+	for {
+		d, err := it.Next()
+		if errors.Is(err, iterator.Done) {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("rankings: list opted-in profiles: %w", err)
+		}
 		var p RankingProfile
 		if err := d.DataTo(&p); err != nil {
 			continue
@@ -483,36 +488,37 @@ func (r *FirestoreRepo) GetCreatorWindowScore(ctx context.Context, uid string, d
 	return total, nil
 }
 
-func (r *FirestoreRepo) ListDailyScoresInDays(ctx context.Context, days []string) ([]DailyScore, error) {
+func (r *FirestoreRepo) StreamDailyScoresInDays(ctx context.Context, days []string, fn func(DailyScore) error) error {
 	if len(days) == 0 {
-		return nil, nil
+		return nil
 	}
 	minDay := days[len(days)-1]
 	daySet := make(map[string]bool, len(days))
 	for _, d := range days {
 		daySet[d] = true
 	}
-	// Streamed, not GetAll: the window can hold opted-in creators x 30 docs.
+	// Streamed directly to caller callback so 30-day rollup never buffers all DailyScore docs in memory.
 	it := r.client.Collection(colDaily).Where("day", ">=", minDay).Documents(ctx)
 	defer it.Stop()
-	var out []DailyScore
 	for {
 		d, err := it.Next()
 		if errors.Is(err, iterator.Done) {
 			break
 		}
 		if err != nil {
-			return nil, fmt.Errorf("rankings: list daily scores: %w", err)
+			return fmt.Errorf("rankings: list daily scores: %w", err)
 		}
 		var ds DailyScore
 		if err := d.DataTo(&ds); err != nil {
 			continue
 		}
 		if daySet[ds.Day] {
-			out = append(out, ds)
+			if err := fn(ds); err != nil {
+				return err
+			}
 		}
 	}
-	return out, nil
+	return nil
 }
 
 func (r *FirestoreRepo) GetSnapshot(ctx context.Context, boardKey string) (*BoardSnapshot, error) {
@@ -533,6 +539,35 @@ func (r *FirestoreRepo) GetSnapshot(ctx context.Context, boardKey string) (*Boar
 func (r *FirestoreRepo) PutSnapshot(ctx context.Context, snap BoardSnapshot) error {
 	_, err := r.client.Collection(colSnapshots).Doc(snap.BoardKey).Set(ctx, snap)
 	return err
+}
+
+func (r *FirestoreRepo) RemoveFromSnapshot(ctx context.Context, boardKey, uid string) error {
+	ref := r.client.Collection(colSnapshots).Doc(boardKey)
+	return r.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		snap, err := tx.Get(ref)
+		if err != nil {
+			if status.Code(err) == codes.NotFound {
+				return nil
+			}
+			return fmt.Errorf("rankings: get snapshot %s: %w", boardKey, err)
+		}
+		var b BoardSnapshot
+		if err := snap.DataTo(&b); err != nil {
+			return fmt.Errorf("rankings: decode snapshot %s: %w", boardKey, err)
+		}
+		kept := b.Entries[:0:0]
+		for _, e := range b.Entries {
+			if e.UID != uid {
+				kept = append(kept, e)
+			}
+		}
+		if len(kept) == len(b.Entries) {
+			return nil
+		}
+		b.Entries = kept
+		b.ContentHash = snapshotHash(b)
+		return tx.Set(ref, b)
+	})
 }
 
 func (r *FirestoreRepo) GetUserRanks(ctx context.Context, uid string) (map[string]UserRankDoc, bool, error) {
@@ -684,25 +719,35 @@ func (r *FirestoreRepo) PutRollupMeta(ctx context.Context, m RollupMeta) error {
 	return err
 }
 
+const purgeBatchLimit = 400
+
 // PurgeUser erases the caller's rankingsProfile, rankingsDaily, and rankingsUserRanks documents on account deletion.
 func (r *FirestoreRepo) PurgeUser(ctx context.Context, uid string) error {
 	if _, err := r.client.Collection(colProfiles).Doc(uid).Delete(ctx); err != nil {
 		return logger.RedactErr(fmt.Errorf("rankings: purge profile %s: %w", logger.HashUID(uid), err), uid)
 	}
+	if _, err := r.client.Collection(colUserRanks).Doc(uid).Delete(ctx); err != nil {
+		return logger.RedactErr(fmt.Errorf("rankings: purge user rank %s: %w", logger.HashUID(uid), err), uid)
+	}
 	for _, col := range []string{colDaily, colUserRanks} {
-		docs, err := r.client.Collection(col).Where("uid", "==", uid).Select().Documents(ctx).GetAll()
-		if err != nil {
-			return logger.RedactErr(fmt.Errorf("rankings: purge %s %s: %w", col, logger.HashUID(uid), err), uid)
-		}
-		if len(docs) == 0 {
-			continue
-		}
-		b := store.NewFirestoreBatch(r.client)
-		for _, d := range docs {
-			b.Delete(d.Ref)
-		}
-		if err := b.Commit(ctx); err != nil {
-			return logger.RedactErr(fmt.Errorf("rankings: purge commit %s %s: %w", col, logger.HashUID(uid), err), uid)
+		for {
+			docs, err := r.client.Collection(col).Where("uid", "==", uid).Select().Limit(purgeBatchLimit).Documents(ctx).GetAll()
+			if err != nil {
+				return logger.RedactErr(fmt.Errorf("rankings: purge %s %s: %w", col, logger.HashUID(uid), err), uid)
+			}
+			if len(docs) == 0 {
+				break
+			}
+			b := store.NewFirestoreBatch(r.client)
+			for _, d := range docs {
+				b.Delete(d.Ref)
+			}
+			if err := b.Commit(ctx); err != nil {
+				return logger.RedactErr(fmt.Errorf("rankings: purge commit %s %s: %w", col, logger.HashUID(uid), err), uid)
+			}
+			if len(docs) < purgeBatchLimit {
+				break
+			}
 		}
 	}
 	return nil

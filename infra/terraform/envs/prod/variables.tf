@@ -92,6 +92,26 @@ variable "ios_key_uid" {
   default = "0bbd8085-c7ab-4077-bebf-938efd9384ba"
 }
 
+variable "app_check_mode" {
+  description = "APP_CHECK_MODE for prod Cloud Run API: off | monitor | enforce. Flip to enforce in prod.tfvars only after Play Integrity / App Attest release attestation is verified."
+  type        = string
+  default     = "monitor"
+
+  validation {
+    condition     = contains(["off", "monitor", "enforce"], var.app_check_mode)
+    error_message = "app_check_mode must be one of: off, monitor, enforce."
+  }
+}
+
+variable "android_allowed_applications" {
+  description = "Play App Signing (package_name, sha1_fingerprint) pairs allowed to use the prod Android API key. Populate in prod.tfvars before public launch."
+  type = list(object({
+    package_name     = string
+    sha1_fingerprint = string
+  }))
+  default = []
+}
+
 variable "feature_graph" {
   description = "FEATURE_GRAPH rollout mode for the graph slice (ADR-0008 D6): off | allowlist | percent | on."
   type        = string
