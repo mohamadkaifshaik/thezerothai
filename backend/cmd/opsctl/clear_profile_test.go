@@ -91,7 +91,7 @@ func (c *clearFixture) run(stdin string, args ...string) (code int, stdout, stde
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
 		c.opened++
-		return &backends{reports: c.ops, profiles: c.clearer, retire: c.retire, retireMode: c.mode, retireErr: c.modeErr, close: func() {}}, nil
+		return &backends{reports: c.ops, profiles: c.clearer, retire: c.retire, retireMode: c.mode, retireErr: c.modeErr, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)

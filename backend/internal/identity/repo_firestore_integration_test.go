@@ -145,7 +145,9 @@ func TestCreateProfile_Integration_HandleTaken(t *testing.T) {
 
 const changeHandleCooldown = 7 * 24 * time.Hour
 
-func TestChangeHandle_Integration_FreesOldHandle(t *testing.T) {
+// TestChangeHandle_Integration_HoldsOldHandle: a released handle is held for HandleReleaseHold. During the hold it
+// resolves to nobody and no other account can claim it; once the hold is over it is free again.
+func TestChangeHandle_Integration_HoldsOldHandle(t *testing.T) {
 	client := newTestClient(t)
 	graphRepo := graph.NewFirestoreRepo(client)
 	repo := identity.NewFirestoreRepo(client, graphRepo)
@@ -168,10 +170,67 @@ func TestChangeHandle_Integration_FreesOldHandle(t *testing.T) {
 		t.Fatalf("invalidateOldHandleLower = %q, want alice", oldLower)
 	}
 
-	// The old handle must be free again.
-	ctx3 := context.Background()
-	if _, _, err := repo.CreateProfile(ctx3, "uid-2", "Alice", "alice", "New Alice", "", now, nil); err != nil {
-		t.Fatalf("expected old handle 'alice' to be free after rename: %v", err)
+	renamedAt := now.Add(8 * 24 * time.Hour)
+	// During the hold the old handle names nobody and is not free.
+	if _, err := repo.ResolveHandle(ctx, "alice"); !errors.Is(err, identity.ErrHandleHeld) {
+		t.Fatalf("ResolveHandle(alice) during hold = %v, want ErrHandleHeld", err)
+	}
+	if _, _, err := repo.CreateProfile(ctx, "uid-2", "Alice", "alice", "New Alice", "", renamedAt.Add(time.Hour), nil); err != identity.ErrHandleTaken {
+		t.Fatalf("CreateProfile on a held handle = %v, want ErrHandleTaken", err)
+	}
+	if _, _, err := repo.CreateProfile(ctx, "uid-3", "Carol", "carol", "Carol", "", now, nil); err != nil {
+		t.Fatalf("CreateProfile carol: %v", err)
+	}
+	if _, _, err := repo.ChangeHandle(ctx, "uid-3", "Alice", "alice", renamedAt.Add(time.Hour), changeHandleCooldown); err != identity.ErrHandleTaken {
+		t.Fatalf("ChangeHandle onto a held handle = %v, want ErrHandleTaken", err)
+	}
+	snap, err := client.Collection("handles").Doc("alice").Get(ctx)
+	if err != nil {
+		t.Fatalf("held handles/alice: %v", err)
+	}
+	if uid, _ := snap.DataAt("uid"); uid != "" {
+		t.Fatalf("held handles/alice keeps uid %v, want none", uid)
+	}
+	if _, err := snap.DataAt("expireAt"); err != nil {
+		t.Fatalf("held handles/alice has no expireAt: %v", err)
+	}
+
+	// Once the hold is over the handle is free again, even before the TTL sweep removes the document.
+	after := renamedAt.Add(identity.HandleReleaseHold + time.Second)
+	if _, _, err := repo.CreateProfile(ctx, "uid-2", "Alice", "alice", "New Alice", "", after, nil); err != nil {
+		t.Fatalf("expected old handle 'alice' to be free after its hold: %v", err)
+	}
+	if uid, err := repo.ResolveHandle(ctx, "alice"); err != nil || uid != "uid-2" {
+		t.Fatalf("ResolveHandle(alice) = %q, %v; want uid-2", uid, err)
+	}
+}
+
+// TestChangeHandle_Integration_ReclaimHeldHandle: the account that released a handle can take it back during the
+// hold (after the normal cooldown), and the handle it leaves is held in turn.
+func TestChangeHandle_Integration_ReclaimHeldHandle(t *testing.T) {
+	client := newTestClient(t)
+	repo := identity.NewFirestoreRepo(client, graph.NewFirestoreRepo(client))
+	ctx := context.Background()
+	now := time.Now().UTC()
+	if _, _, err := repo.CreateProfile(ctx, "uid-1", "Alice", "alice", "Alice A.", "", now, nil); err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	if _, _, err := repo.ChangeHandle(ctx, "uid-1", "Alicia", "alicia", now, changeHandleCooldown); err != nil {
+		t.Fatalf("rename: %v", err)
+	}
+	back := now.Add(changeHandleCooldown + time.Hour)
+	p, oldLower, err := repo.ChangeHandle(ctx, "uid-1", "Alice", "alice", back, changeHandleCooldown)
+	if err != nil {
+		t.Fatalf("reclaim: %v", err)
+	}
+	if p.HandleLower != "alice" || oldLower != "alicia" {
+		t.Fatalf("reclaim = (%q, %q), want (alice, alicia)", p.HandleLower, oldLower)
+	}
+	if uid, err := repo.ResolveHandle(ctx, "alice"); err != nil || uid != "uid-1" {
+		t.Fatalf("ResolveHandle(alice) = %q, %v; want uid-1", uid, err)
+	}
+	if _, _, err := repo.CreateProfile(ctx, "uid-2", "Alicia", "alicia", "Other", "", back.Add(time.Hour), nil); err != identity.ErrHandleTaken {
+		t.Fatalf("CreateProfile on the newly held handle = %v, want ErrHandleTaken", err)
 	}
 }
 
@@ -284,9 +343,10 @@ func TestChangeHandle_Integration_IdempotentRetryOwnedHandle(t *testing.T) {
 		t.Fatalf("got (profile=%+v, oldLower=%q), want (HandleLower=bob, oldLower=alice)", updated, oldLower)
 	}
 
+	// The old handle is held, not freed (HandleReleaseHold).
 	ctx3 := context.Background()
-	if _, _, err := repo.CreateProfile(ctx3, "uid-2", "Alice", "alice", "New Alice", "", now, nil); err != nil {
-		t.Fatalf("expected old handle 'alice' to be free after rename: %v", err)
+	if _, _, err := repo.CreateProfile(ctx3, "uid-2", "Alice", "alice", "New Alice", "", now, nil); err != identity.ErrHandleTaken {
+		t.Fatalf("CreateProfile on the held old handle = %v, want ErrHandleTaken", err)
 	}
 }
 

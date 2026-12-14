@@ -25,9 +25,10 @@ func runClearCLI(t *testing.T, client *firestore.Client, stdin string, args ...s
 	t.Helper()
 	open := func(context.Context, string) (*backends, error) {
 		return &backends{
-			reports:  moderation.NewFirestoreRepo(client, quota.New(client)),
+			reports:  seededModRepo(t, client),
 			profiles: identity.NewFirestoreRepo(client, graph.NewFirestoreRepo(client)),
-			close:    func() {},
+			staff:    seededModRepo(t, client), audit: seededModRepo(t, client),
+			close: func() {},
 		}, nil
 	}
 	var out, errOut bytes.Buffer

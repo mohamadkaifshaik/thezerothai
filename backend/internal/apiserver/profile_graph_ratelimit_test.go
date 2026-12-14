@@ -5,6 +5,7 @@ import (
 
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
+	identityv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 )
 
 // Wiring: ListSuggestedUsers, ListLikedPosts and GetProfileRelationship each draw on their
@@ -31,5 +32,25 @@ func TestProfileGraphBuckets_AreSeparateAndUnexempt(t *testing.T) {
 		if _, ok := rl.DailyCaps[p]; ok {
 			t.Errorf("%s must not have a daily call cap", p)
 		}
+	}
+}
+
+// GetProfile (profile audit P1-3) has its own per-user bucket and the profile_view_daily cap, so profile reads have
+// a scraping bound like SearchPeople and the follower lists.
+func TestGetProfile_HasOwnBucketAndDailyCap(t *testing.T) {
+	rl := RateLimitConfig(defaultRateLimitCfg())
+	p := identityv1connect.IdentityServiceGetProfileProcedure
+	lim := rl.PerProcedure[p]
+	if lim == nil || lim == rl.Default {
+		t.Fatalf("GetProfile must have its own limiter, got %v", lim)
+	}
+	for q, other := range rl.PerProcedure {
+		if q != p && other == lim {
+			t.Errorf("GetProfile shares its limiter with %s", q)
+		}
+	}
+	dc, ok := rl.DailyCaps[p]
+	if !ok || dc.Name != "profile_view_daily" || dc.Cap == nil {
+		t.Fatalf("GetProfile daily cap = %+v, %v; want profile_view_daily", dc, ok)
 	}
 }

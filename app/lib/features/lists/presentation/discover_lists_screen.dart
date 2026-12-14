@@ -11,7 +11,7 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
-import '../../../shared/widgets/user/user_list_skeleton.dart';
+import 'widgets/list_row_skeleton.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../gen/dzeroth/lists/v1/lists.pb.dart' show ListInfo;
 import '../data/lists_repository.dart';
@@ -197,7 +197,7 @@ class _DiscoverListsScreenState extends State<DiscoverListsScreen> {
   Widget _body(BuildContext context, ListFeedState state, String? viewer) {
     switch (state.status) {
       case ListFeedStatus.loading:
-        return const UserListSkeleton(semanticsLabel: 'Loading Lists');
+        return const ListRowSkeleton();
       case ListFeedStatus.error:
         final error = state.error;
         if (error is FeatureDisabledException) {

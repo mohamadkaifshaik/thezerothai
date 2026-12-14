@@ -97,6 +97,7 @@ import '../features/stories/data/stories_repository.dart';
 import '../features/search/domain/explore_feed.dart';
 import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
+import '../features/moderation/data/moderation_admin_repository.dart';
 import '../features/moderation/data/moderation_repository.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/push_messaging.dart' show PushMessage;
@@ -157,6 +158,7 @@ class AppWidget extends StatefulWidget {
     required this.notificationsRepository,
     required this.messagingRepository,
     required this.moderationRepository,
+    this.moderationAdminRepository,
     required this.engagementRepository,
     this.impressionTracker,
     required this.bookmarksRepository,
@@ -236,6 +238,9 @@ class AppWidget extends StatefulWidget {
   /// Direct messages: the inbox and the screens after it.
   final MessagingRepository messagingRepository;
   final ModerationRepository moderationRepository;
+
+  /// The moderator console's client; null in test harnesses (no console).
+  final ModerationAdminRepository? moderationAdminRepository;
 
   /// Likes, reposts and quotes (`FEATURE_ENGAGEMENT`).
   final EngagementRepository engagementRepository;
@@ -1332,6 +1337,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         if (widget.chatImages != null)
           RepositoryProvider<ChatImages>.value(value: widget.chatImages!),
         RepositoryProvider.value(value: widget.moderationRepository),
+        if (widget.moderationAdminRepository != null)
+          RepositoryProvider<ModerationAdminRepository>.value(
+            value: widget.moderationAdminRepository!,
+          ),
         RepositoryProvider.value(value: widget.engagementRepository),
         if (widget.impressionTracker != null)
           RepositoryProvider<ImpressionTracker>.value(

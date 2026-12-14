@@ -258,4 +258,7 @@ enum ErrorReason {
   // upsell where Plus can be bought; never retry. A billing provider outage is UNAVAILABLE instead, not this. A client
   // built before this value sees UNSPECIFIED and falls back to the PERMISSION_DENIED code mapping.
   ERROR_REASON_SUBSCRIPTION_REQUIRED = 28;
+  // ABORTED or FAILED_PRECONDITION from moderation.v1.ModerationAdminService: another moderator changed or holds the
+  // case (stale expected_version, someone else's live claim, already resolved). Reload the case; never blind-retry.
+  ERROR_REASON_MODERATION_CONFLICT = 29;
 }

@@ -1,5 +1,6 @@
 import '../../core/network/app_exception.dart';
 import 'rate_limited_message.dart';
+import 'restriction_message.dart';
 
 /// Shared non-blocking banner copy for a cached list (timeline, notifications)
 /// when a refresh or page fetch failed while cached rows remain on screen.
@@ -47,6 +48,10 @@ String commonActionErrorMessage(
     NetworkException() => networkMessage,
     EmailNotVerifiedException() when emailNotVerifiedMessage != null =>
       emailNotVerifiedMessage,
+    // A moderation restriction says what is blocked and until when, whatever
+    // the screen's own wording for a suspended or deleting account.
+    AccountRestrictedException(:final restriction?, :final until) =>
+      restrictionMessage(restriction, until),
     AccountRestrictedException() when accountRestrictedMessage != null =>
       accountRestrictedMessage,
     UnauthenticatedException() when unauthenticatedMessage != null =>

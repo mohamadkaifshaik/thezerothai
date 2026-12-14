@@ -16,7 +16,7 @@ import (
 
 // The platform hide (security review M-4) against the emulator: SetHidden is the write, the existing read
 // paths are the effect. A non-owner needs a FRESH service after the write (a cold doc cache): a warm instance serves its cached
-// copy for at most cacheTTL (60 s), which is the documented bound and not what these tests measure.
+// copy for at most cacheTTL (15 s), which is the documented bound and not what these tests measure.
 
 func hideEnv(t *testing.T) *membersEnv {
 	t.Helper()

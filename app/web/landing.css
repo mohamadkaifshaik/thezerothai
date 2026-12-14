@@ -1,7 +1,7 @@
 /* DZEROTH landing page.
    Brand tokens (do not override): Deep Navy #0D1528 / #08101F, Elevated Navy #1B2A44, Pearl #F6F4EF,
    Electric Teal #12B8A6 / #19D3BE. Inter Display (Inter at the display optical size) for headings,
-   Plus Jakarta Sans for body and UI. Rounded pill controls. */
+   Inter for body and UI. Rounded pill controls. */
 
 :root {
   --navy: #0d1528;
@@ -22,7 +22,7 @@
   --line-dark: rgba(246, 244, 239, 0.12);
 
   --font-display: "Inter Display", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   --container: 1200px;
   --gutter: clamp(20px, 5vw, 64px);

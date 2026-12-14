@@ -84,7 +84,21 @@ AppException mapConnectError(Object error) {
       case common.ErrorReason.ERROR_REASON_IDEMPOTENCY_KEY_REUSED:
         return IdempotencyKeyReusedException(message);
       case common.ErrorReason.ERROR_REASON_ACCOUNT_RESTRICTED:
-        return AccountRestrictedException(message);
+        final restriction = AccountRestriction.fromWire(
+          detail.metadata['restriction'],
+        );
+        return AccountRestrictedException(
+          message,
+          restriction: restriction,
+          until: restriction == null
+              ? null
+              : DateTime.tryParse(detail.metadata['until'] ?? '')?.toUtc(),
+        );
+      case common.ErrorReason.ERROR_REASON_MODERATION_CONFLICT:
+        return ModerationConflictException(
+          message,
+          ModerationConflict.fromWire(detail.metadata['conflict']),
+        );
       // Added in the graph slice: the caller blocks the
       // target (e.g. Follow) — unblock first, never auto-unblocked.
       case common.ErrorReason.ERROR_REASON_TARGET_BLOCKED:

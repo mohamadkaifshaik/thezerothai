@@ -11,6 +11,7 @@ import '../../../posts/domain/composer_attachment_rules.dart' show kFeatureGif;
 import '../../domain/media_feature_flag.dart';
 import '../../domain/processed_image.dart';
 import '../../domain/video_edit.dart';
+import 'video_parts.dart';
 
 /// Storage answered a signed-URL PUT with a 4xx: the URL is expired or
 /// otherwise unusable, so retrying the same URL cannot work. The uploader
@@ -106,13 +107,15 @@ class MediaRepository {
     ];
   }
 
-  /// Reserves media ids and signed PUT URLs for [images]. Reuse the same
+  /// Reserves media ids and signed PUT URLs for [images] ([parts], aligned
+  /// with [images], names the videos uploaded in parts). Reuse the same
   /// [idempotencyKey] when retrying the same call (the server replays the
   /// stored result and never charges the quota twice).
   Future<List<pb.UploadTarget>> createUpload({
     required String idempotencyKey,
     required pb.MediaPurpose purpose,
     required List<ProcessedImage> images,
+    List<VideoParts?>? parts,
   }) async {
     // With `gif` off no GIF RPC is sent (the server would answer
     // FEATURE_DISABLED feature=gif, 0 reads).
@@ -128,14 +131,19 @@ class MediaRepository {
           idempotencyKey: idempotencyKey,
           purpose: purpose,
           items: [
-            for (final image in images)
+            for (final (i, image) in images.indexed)
               pb.UploadItem(
                 contentType: image.contentType,
                 fullSizeBytes: Int64(image.fullBytes.length),
                 thumbSizeBytes: Int64(image.thumbBytes.length),
                 width: image.width,
                 height: image.height,
-                fullMd5: image.fullMd5,
+                // A video in parts: one signed PUT per part instead of one
+                // for the file, and no whole-file MD5 (GCS keeps none for the
+                // object the server composes); its CRC32C is checked instead.
+                fullMd5: parts?[i] == null ? image.fullMd5 : '',
+                fullPartMd5s: parts?[i]?.md5s,
+                fullCrc32c: parts?[i]?.crc32c,
                 thumbMd5: image.thumbMd5,
                 // Empty for photos (= the full image's type); `image/jpeg`
                 // for a GIF. The signed thumbnail URL pins it.
@@ -146,7 +154,11 @@ class MediaRepository {
         ),
       ),
     );
-    if (response.targets.length != images.length) {
+    if (response.targets.length != images.length ||
+        [
+          for (final (i, t) in response.targets.indexed)
+            t.fullParts.length != (parts?[i]?.md5s.length ?? 0),
+        ].any((bad) => bad)) {
       // Runs after [_run] returned, so report it here (once).
       const error = UnknownApiException('Unexpected upload response.');
       _onUnexpectedError?.call(error, StackTrace.current);

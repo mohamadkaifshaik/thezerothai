@@ -1,0 +1,205 @@
+//go:build integration
+
+package moderation
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
+)
+
+var enfIT0 = time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+
+// claimedCase files a report about owner's post and claims its case as the seeded moderator.
+func claimedCase(t *testing.T, repo *FirestoreRepo, post, owner string) (Case, Actor) {
+	t.Helper()
+	r := sampleReport("reporter-x", TargetPost, post, owner, enfIT0)
+	if _, err := repo.Create(context.Background(), CreateParams{Report: r, QuotaLimit: 100}); err != nil {
+		t.Fatal(err)
+	}
+	mod := seedModerator(t, repo)
+	c, err := repo.ClaimCase(context.Background(), mod, CaseID(TargetPost, post), 1, enfIT0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c, mod
+}
+
+func TestEnforce_RestrictionAppealOverturn(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	cs, mod := claimedCase(t, repo, pidN(901), "owner-9")
+	p := EnforceParams{CaseID: cs.ID, Kind: EnforceRestrictPosting, Days: 7, RuleCode: "SPAM_LINKS", Note: "link farm",
+		IdempotencyKey: "enforce-0123456789ab", Now: enfIT0.Add(time.Minute)}
+	e, replay, err := repo.EnforceAccount(ctx, mod, p)
+	if err != nil || replay || e.UID != "owner-9" || e.TargetID != pidN(901) || !e.ExpiresAt.Equal(p.Now.Add(7*24*time.Hour)) {
+		t.Fatalf("enforce = %+v %v %v", e, replay, err)
+	}
+	r, err := repo.Restrictions(ctx, "owner-9")
+	if err != nil || !r.Posting(p.Now) || r.Messaging(p.Now) {
+		t.Fatalf("restrictions = %+v %v", r, err)
+	}
+	again, replay, err := repo.EnforceAccount(ctx, mod, p)
+	if err != nil || !replay || again.ID != e.ID {
+		t.Fatalf("retry = %+v %v %v", again, replay, err)
+	}
+	if n := countAction(caseAuditActions(t, repo, TargetAccount, "owner-9"), AuditEnforcement); n != 1 {
+		t.Fatalf("ENFORCEMENT entries = %d, want 1", n)
+	}
+
+	// Close the case, then the subject appeals: the case moves to APPEALED.
+	if _, err := repo.ResolveCase(ctx, mod, ResolveCaseParams{ID: cs.ID, Expected: cs.Version, Action: CaseActionDismiss, RuleCode: "SPAM_LINKS",
+		IdempotencyKey: "resolve-0123456789ab", Now: enfIT0.Add(2 * time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SubmitAppeal(ctx, "someone-else", e.ID, "not me", "appeal-0123456789ab", enfIT0.Add(time.Hour)); !errors.Is(err, ErrEnforcementNotFound) {
+		t.Fatalf("someone else's appeal = %v", err)
+	}
+	ap, err := repo.SubmitAppeal(ctx, "owner-9", e.ID, "it was a quote", "appeal-0123456789ab", enfIT0.Add(time.Hour))
+	if err != nil || ap.Appeal != AppealPending {
+		t.Fatalf("appeal = %+v %v", ap, err)
+	}
+	if d, _ := repo.GetCase(ctx, cs.ID); d.Case.State != CaseStateAppealed {
+		t.Fatalf("case after the appeal = %s", d.Case.State)
+	}
+	page, err := repo.ListAppeals(ctx, 10, "")
+	if err != nil || len(page.Appeals) != 1 || page.Appeals[0].ID != e.ID {
+		t.Fatalf("appeals = %+v %v", page, err)
+	}
+
+	// The issuing moderator cannot decide it; another one overturns it and the restriction is gone at once.
+	if _, err := repo.ResolveAppeal(ctx, mod, e.ID, AppealOverturn, "", enfIT0.Add(2*time.Hour)); !errors.Is(err, ErrOwnDecision) {
+		t.Fatalf("own decision = %v", err)
+	}
+	if _, err := repo.staffRef("mod-b").Set(ctx, staffDoc{Role: string(RolePlatformModerator), GrantedAt: enfIT0}); err != nil {
+		t.Fatal(err)
+	}
+	other := StaffActor("mod-b", RolePlatformModerator)
+	ov, err := repo.ResolveAppeal(ctx, other, e.ID, AppealOverturn, "quote context", enfIT0.Add(2*time.Hour))
+	if err != nil || ov.Appeal != AppealOverturned || ov.LiftedAt.IsZero() {
+		t.Fatalf("overturn = %+v %v", ov, err)
+	}
+	if r, _ := repo.Restrictions(ctx, "owner-9"); r.Posting(enfIT0.Add(2 * time.Hour)) {
+		t.Fatalf("restriction survived the overturn: %+v", r)
+	}
+	if d, _ := repo.GetCase(ctx, cs.ID); d.Case.State != CaseStateAppealResolved {
+		t.Fatalf("case after the decision = %s", d.Case.State)
+	}
+	if _, err := repo.ResolveAppeal(ctx, other, e.ID, AppealUphold, "", enfIT0.Add(3*time.Hour)); !errors.Is(err, ErrAppealState) {
+		t.Fatalf("contrary decision = %v", err)
+	}
+	mine, err := repo.MyEnforcements(ctx, "owner-9")
+	if err != nil || len(mine) != 1 || mine[0].Appeal != AppealOverturned {
+		t.Fatalf("mine = %+v %v", mine, err)
+	}
+	acts := caseAuditActions(t, repo, TargetAccount, "owner-9")
+	if countAction(acts, AuditAppealSubmitted) != 1 || countAction(acts, AuditAppealResolved) != 1 {
+		t.Fatalf("audit = %v", acts)
+	}
+}
+
+func TestEnforce_NeedsOwnClaimAndStaff(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	cs, mod := claimedCase(t, repo, pidN(902), "owner-8")
+	p := EnforceParams{CaseID: cs.ID, Kind: EnforceWarn, RuleCode: "R", IdempotencyKey: "enforce-aaaaaaaaaaaa", Now: enfIT0}
+	if _, _, err := repo.EnforceAccount(ctx, StaffActor("nobody", RoleAdmin), p); !errors.Is(err, ErrNotStaff) {
+		t.Fatalf("forged admin = %v", err)
+	}
+	if _, err := repo.staffRef("mod-c").Set(ctx, staffDoc{Role: string(RolePlatformModerator), GrantedAt: enfIT0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.EnforceAccount(ctx, StaffActor("mod-c", RolePlatformModerator), p); !errors.Is(err, ErrCaseState) {
+		t.Fatalf("another moderator's claim = %v", err)
+	}
+	p.Now = enfIT0.Add(ClaimLease + time.Second)
+	if _, _, err := repo.EnforceAccount(ctx, mod, p); !errors.Is(err, ErrCaseState) {
+		t.Fatalf("after the lease = %v", err)
+	}
+	if r, _ := repo.Restrictions(ctx, "owner-8"); r != (Restrictions{}) {
+		t.Fatalf("a refused enforcement wrote restrictions: %+v", r)
+	}
+}
+
+// Two moderators' concurrent enforcements on one account both land, and the summary holds both.
+func TestEnforce_ConcurrentEnforcementsSummarizeTogether(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	cs, mod := claimedCase(t, repo, pidN(903), "owner-7")
+	var wg sync.WaitGroup
+	errs := make([]error, 2)
+	for i, k := range []EnforcementKind{EnforceRestrictPosting, EnforceRestrictMessaging} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, _, errs[i] = repo.EnforceAccount(ctx, mod, EnforceParams{CaseID: cs.ID, Kind: k, Days: 1, RuleCode: "R",
+				IdempotencyKey: "enforce-concurrent-" + string(rune('a'+i)) + "0000", Now: enfIT0})
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, _ := repo.Restrictions(ctx, "owner-7")
+	if !r.Posting(enfIT0) || !r.Messaging(enfIT0) {
+		t.Fatalf("summary lost one of two concurrent enforcements: %+v", r)
+	}
+}
+
+func TestEnforce_BanRecordLiftAndLeaderboard(t *testing.T) {
+	c := newTestClient(t)
+	repo := NewFirestoreRepo(c, quota.New(c))
+	ctx := context.Background()
+	mod := seedModerator(t, repo)
+	b1, err := repo.RecordBan(ctx, mod, "owner-6", "ACCOUNT_SUSPENDED", enfIT0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := repo.RecordBan(ctx, mod, "owner-6", "ACCOUNT_SUSPENDED", enfIT0.Add(time.Hour))
+	if err != nil || b2.ID != b1.ID {
+		t.Fatalf("second record = %+v %v, want the same ban", b2, err)
+	}
+	if _, err := repo.SubmitAppeal(ctx, "owner-6", b1.ID, "please", "appeal-ban-000000000", enfIT0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := repo.LiftBans(ctx, mod, "owner-6", enfIT0.Add(2*time.Hour)); err != nil || n != 1 {
+		t.Fatalf("lift = %d %v", n, err)
+	}
+	got, _ := repo.GetEnforcement(ctx, b1.ID)
+	if got.Active(enfIT0.Add(3*time.Hour)) || got.Appeal != AppealOverturned || got.LiftedReason != LiftUnsuspended {
+		t.Fatalf("lifted ban = %+v", got)
+	}
+
+	cs, _ := claimedCase(t, repo, pidN(904), "owner-5")
+	if _, _, err := repo.EnforceAccount(ctx, mod, EnforceParams{CaseID: cs.ID, Kind: EnforceLeaderboard, Days: 30, RuleCode: "VOTE_RING",
+		IdempotencyKey: "enforce-leaderboard00", Now: enfIT0}); err != nil {
+		t.Fatal(err)
+	}
+	dq, err := repo.LeaderboardDisqualified(ctx, enfIT0.Add(time.Hour))
+	if _, in := dq[("owner-5")]; err != nil || !in {
+		t.Fatalf("disqualified = %v %v", dq, err)
+	}
+	if dq, _ := repo.LeaderboardDisqualified(ctx, enfIT0.Add(31*24*time.Hour)); len(dq) != 0 {
+		t.Fatalf("expired disqualification still listed: %v", dq)
+	}
+
+	// Account deletion removes the subject's enforcements and summary.
+	if _, done, err := repo.PurgeReporter(ctx, "owner-5", Checkpoint{}); err != nil || !done {
+		t.Fatal(err)
+	}
+	if mine, _ := repo.MyEnforcements(ctx, "owner-5"); len(mine) != 0 {
+		t.Fatalf("enforcements survived deletion: %+v", mine)
+	}
+	if r, _ := repo.Restrictions(ctx, "owner-5"); r != (Restrictions{}) {
+		t.Fatalf("summary survived deletion: %+v", r)
+	}
+}

@@ -1713,6 +1713,7 @@ const GroupMessage$json = {
       '5': 8,
       '10': 'ciphertextRemoved'
     },
+    {'1': 'removed', '3': 20, '4': 1, '5': 8, '10': 'removed'},
   ],
 };
 
@@ -1731,7 +1732,7 @@ final $typed_data.Uint8List groupMessageDescriptor = $convert.base64Decode(
     'X2Vwb2NoGA8gASgEUghtbHNFcG9jaBIrChFyZXBvcnRfY29tbWl0bWVudBgQIAEoDFIQcmVwb3'
     'J0Q29tbWl0bWVudBIcCgllbmNyeXB0ZWQYESABKAhSCWVuY3J5cHRlZBInCg9jb250cm9sX21l'
     'c3NhZ2UYEiABKAhSDmNvbnRyb2xNZXNzYWdlEi0KEmNpcGhlcnRleHRfcmVtb3ZlZBgTIAEoCF'
-    'IRY2lwaGVydGV4dFJlbW92ZWQ=');
+    'IRY2lwaGVydGV4dFJlbW92ZWQSGAoHcmVtb3ZlZBgUIAEoCFIHcmVtb3ZlZA==');
 
 @$core.Deprecated('Use createGroupRequestDescriptor instead')
 const CreateGroupRequest$json = {

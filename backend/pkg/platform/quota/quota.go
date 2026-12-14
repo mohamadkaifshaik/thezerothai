@@ -1,5 +1,5 @@
-// Package quota implements the per-user daily counters at quotas/{uid}. Only two remain: ReportContent writes and new
-// direct-message conversations, both kept against spam rather than cost. The mutating RPC reads the doc inside its own
+// Package quota implements the per-user daily counters at quotas/{uid}: ReportContent writes, new direct-message
+// conversations, sign-in method removals, posts and list follows, all kept against spam and abuse rather than cost. The mutating RPC reads the doc inside its own
 // transaction, rejects RESOURCE_EXHAUSTED if the caller is already at the limit, and appends the updated counters to the
 // same atomic batch/transaction it's already using for the entity write (no extra round trip).
 //
@@ -41,6 +41,9 @@ const (
 	// Posts counts CreatePost writes per IST day, a spam cap well above normal use. A replay is not charged, and a
 	// scheduled post publishing is not either (the scheduled window cap bounds it).
 	Posts Kind = "posts"
+	// ListFollows counts FollowList calls that wrote a follow marker, per IST day (anti-brigading: a ring of accounts can not
+	// churn follows to push a list up DiscoverLists). A repeat follow, a replay and following one's own list are not charged.
+	ListFollows Kind = "listFollows"
 )
 
 // RecentPostKeysKept is how many of today's root-post text keys Record keeps for the repeat-text check.
@@ -77,6 +80,8 @@ type Record struct {
 	SignInMethodRemovals int64 `firestore:"signInMethodRemovals"`
 	// Posts counts CreatePost writes. Absent in docs written while posts had no daily cap, so it decodes as 0.
 	Posts int64 `firestore:"posts"`
+	// ListFollows counts FollowList writes. Absent in docs written before the cap, so it decodes as 0.
+	ListFollows int64 `firestore:"listFollows"`
 	// RecentPostKeys are short hashes of today's root-post texts (at most RecentPostKeysKept, oldest first), never the
 	// text itself. CreatePost refuses a root post whose key is already here.
 	RecentPostKeys []string `firestore:"recentPostKeys"`
@@ -95,6 +100,8 @@ func (r Record) valueFor(k Kind) int64 {
 		return r.SignInMethodRemovals
 	case Posts:
 		return r.Posts
+	case ListFollows:
+		return r.ListFollows
 	default:
 		return 0
 	}
@@ -110,6 +117,8 @@ func (r *Record) increment(k Kind, n int64) {
 		r.SignInMethodRemovals += n
 	case Posts:
 		r.Posts += n
+	case ListFollows:
+		r.ListFollows += n
 	}
 }
 

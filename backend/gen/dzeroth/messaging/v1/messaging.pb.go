@@ -4895,8 +4895,11 @@ type GroupMessage struct {
 	// True once the server deleted the ciphertext of an encrypted message 30 days after it was sent (the retention sweep):
 	// a device that had not decrypted it by then never will.
 	CiphertextRemoved bool `protobuf:"varint,19,opt,name=ciphertext_removed,json=ciphertextRemoved,proto3" json:"ciphertext_removed,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// True when moderators took the message down (after a report). unsent is then true too, so a client that does not know
+	// this field shows no content either; one that does says "Removed by moderators".
+	Removed       bool `protobuf:"varint,20,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GroupMessage) Reset() {
@@ -5058,6 +5061,13 @@ func (x *GroupMessage) GetControlMessage() bool {
 func (x *GroupMessage) GetCiphertextRemoved() bool {
 	if x != nil {
 		return x.CiphertextRemoved
+	}
+	return false
+}
+
+func (x *GroupMessage) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
 	}
 	return false
 }
@@ -7838,7 +7848,7 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x1apending_removal_device_ids\x18\x10 \x03(\tR\x17pendingRemovalDeviceIds\x12 \n" +
 	"\vdescription\x18\x11 \x01(\tR\vdescription\x12(\n" +
 	"\x10info_admins_only\x18\x12 \x01(\bR\x0einfoAdminsOnly\x12!\n" +
-	"\fcaller_muted\x18\x13 \x01(\bR\vcallerMuted\"\xe4\x05\n" +
+	"\fcaller_muted\x18\x13 \x01(\bR\vcallerMuted\"\xfe\x05\n" +
 	"\fGroupMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
 	"\bgroup_id\x18\x02 \x01(\tR\agroupId\x12!\n" +
@@ -7864,7 +7874,8 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\x11report_commitment\x18\x10 \x01(\fR\x10reportCommitment\x12\x1c\n" +
 	"\tencrypted\x18\x11 \x01(\bR\tencrypted\x12'\n" +
 	"\x0fcontrol_message\x18\x12 \x01(\bR\x0econtrolMessage\x12-\n" +
-	"\x12ciphertext_removed\x18\x13 \x01(\bR\x11ciphertextRemoved\"\xb7\x01\n" +
+	"\x12ciphertext_removed\x18\x13 \x01(\bR\x11ciphertextRemoved\x12\x18\n" +
+	"\aremoved\x18\x14 \x01(\bR\aremoved\"\xb7\x01\n" +
 	"\x12CreateGroupRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12#\n" +

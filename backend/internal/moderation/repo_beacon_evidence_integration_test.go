@@ -42,7 +42,7 @@ func TestRepo_BeaconEvidenceRoundTripAndRetention(t *testing.T) {
 	if !got.ExpireAt.IsZero() {
 		t.Errorf("an OPEN beacon report has expireAt %v", got.ExpireAt)
 	}
-	res, err := repo.Resolve(ctx, rep.ID, ResolutionTakedown, "beacon hidden", t0.Add(time.Hour))
+	res, err := repo.Resolve(ctx, seedModerator(t, repo), rep.ID, ResolutionTakedown, "beacon hidden", t0.Add(time.Hour))
 	if err != nil || !res.ExpireAt.Equal(t0.Add(time.Hour+Retention)) {
 		t.Fatalf("resolve = %+v err=%v, want expireAt resolvedAt + 90 days", res, err)
 	}

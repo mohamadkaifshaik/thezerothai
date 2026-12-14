@@ -19,6 +19,12 @@ variable "ttl_fields" {
     field      = string
   }))
   default = {
+    # A handle released by a rename (handles/{handle}); expireAt = the rename + 14 days (identity.HandleReleaseHold).
+    # Live handles never carry the field. The API treats a hold past expireAt as free, so the sweep is clean-up only.
+    handles_expire_at = {
+      collection = "handles"
+      field      = "expireAt"
+    }
     idempotency_expire_at = {
       collection = "idempotency"
       field      = "expireAt"
@@ -40,6 +46,18 @@ variable "ttl_fields" {
     # Set when a report is resolved (resolvedAt + 90 days); absent while OPEN, so open reports never expire.
     reports_expire_at = {
       collection = "reports"
+      field      = "expireAt"
+    }
+    # An ended enforcement (enforcements/{id}): expireAt = when it stopped restricting (expiry, lift, or issue for a
+    # warning) + 365 days; absent on an active ban and while an appeal is pending.
+    enforcements_expire_at = {
+      collection = "enforcements"
+      field      = "expireAt"
+    }
+    # A closed moderation case (moderationCases/{caseId}); expireAt = resolvedAt + 90 days, absent while the case
+    # is open (a new report reopens it and removes the field), so open cases never expire.
+    moderation_cases_expire_at = {
+      collection = "moderationCases"
       field      = "expireAt"
     }
     # The copied text of a MESSAGE report at reports/{id}/evidence/message; expireAt =

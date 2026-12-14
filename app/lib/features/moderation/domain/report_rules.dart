@@ -6,11 +6,15 @@ const kMaxReportNoteCodePoints = 500;
 /// The reasons offered, in display order (UNSPECIFIED is never offered).
 const kReportReasons = <ReportReason>[
   ReportReason.REPORT_REASON_SPAM,
+  ReportReason.REPORT_REASON_SCAM,
   ReportReason.REPORT_REASON_HARASSMENT,
   ReportReason.REPORT_REASON_HATE,
   ReportReason.REPORT_REASON_VIOLENCE,
+  ReportReason.REPORT_REASON_CREDIBLE_THREAT,
   ReportReason.REPORT_REASON_SEXUAL,
+  ReportReason.REPORT_REASON_CHILD_SAFETY,
   ReportReason.REPORT_REASON_SELF_HARM,
+  ReportReason.REPORT_REASON_PRIVACY,
   ReportReason.REPORT_REASON_ILLEGAL,
   ReportReason.REPORT_REASON_IMPERSONATION,
   ReportReason.REPORT_REASON_OTHER,
@@ -19,6 +23,18 @@ const kReportReasons = <ReportReason>[
 /// Short user-facing label of [reason].
 String reportReasonLabel(ReportReason reason) {
   if (reason == ReportReason.REPORT_REASON_SPAM) return "It's spam";
+  if (reason == ReportReason.REPORT_REASON_SCAM) {
+    return "It's a scam or phishing";
+  }
+  if (reason == ReportReason.REPORT_REASON_CREDIBLE_THREAT) {
+    return 'It threatens a specific person or place';
+  }
+  if (reason == ReportReason.REPORT_REASON_CHILD_SAFETY) {
+    return 'It endangers or exploits a child';
+  }
+  if (reason == ReportReason.REPORT_REASON_PRIVACY) {
+    return "It shares someone's private information";
+  }
   if (reason == ReportReason.REPORT_REASON_HARASSMENT) {
     return "It's abusive or harassing";
   }

@@ -63,6 +63,7 @@ func VerifyReportPayload(m ReportedMessage, payload []byte) bool {
 // (moderation defines the interface and never imports messaging); the service returned by New implements it.
 type MessageReporter interface {
 	ReportableMessage(ctx context.Context, callerUID, convID, msgID string) (ReportedMessage, error)
+	ReportableGroupMessage(ctx context.Context, callerUID, gid, msgID string) (ReportedMessage, error)
 }
 
 var _ MessageReporter = (*service)(nil)
@@ -138,4 +139,59 @@ func reportLookupErr(err error, ids ...string) error {
 		return ErrNotFound
 	}
 	return redactErr(fmt.Errorf("messaging: report lookup: %w", err), ids...)
+}
+
+// ReportableGroupMessage implements MessageReporter for a group chat message: the caller must be a current member who
+// could see it (sent at or after they joined), and it must be someone else's text message that is not unsent (a
+// moderator takedown is unsent too) and not an encrypted control payload. Every other cause is ErrNotFound, so the wire
+// answer cannot tell them apart; the caller's own message is ErrOwnMessage. It checks no flag (the report handler
+// requires `groups` not globally off). Reads: the group and the message (never cached), and the sender's handle from
+// the directory (cache-first).
+func (s *service) ReportableGroupMessage(ctx context.Context, uid, gid, msgID string) (ReportedMessage, error) {
+	if s.d.Groups == nil || s.d.Profiles == nil {
+		return ReportedMessage{}, errors.New("messaging: group message reports are not configured")
+	}
+	if !ValidID(gid) || !ValidID(msgID) {
+		return ReportedMessage{}, ErrNotFound
+	}
+	logger.SetRequestField(ctx, fieldConvHash, logger.HashConversation(gid))
+	g, found, err := s.d.Groups.GetGroup(ctx, gid)
+	if err != nil {
+		return ReportedMessage{}, reportLookupErr(err, uid, gid, msgID)
+	}
+	if !found || !g.isMember(uid) {
+		return ReportedMessage{}, ErrNotFound
+	}
+	m, found, err := s.d.Groups.GetGroupMessage(ctx, gid, msgID)
+	if err != nil {
+		return ReportedMessage{}, reportLookupErr(err, uid, gid, msgID)
+	}
+	switch {
+	case !found:
+		return ReportedMessage{}, ErrNotFound
+	case m.SenderID == uid:
+		return ReportedMessage{}, ErrOwnMessage
+	case m.Event != groupEvText || m.Unsent || m.Control || m.SenderID == "" || m.SenderID == DeletedUID:
+		return ReportedMessage{}, ErrNotFound
+	case m.CreatedAt.Before(g.JoinedAt[uid]):
+		return ReportedMessage{}, ErrNotFound // sent before the caller joined: they never saw it
+	case m.Text == "" && m.MlsGen < 1:
+		return ReportedMessage{}, ErrNotFound
+	}
+	handle := ""
+	got, err := s.d.Profiles.GetProfiles(ctx, []string{m.SenderID})
+	if err != nil {
+		return ReportedMessage{}, reportLookupErr(err, uid, gid, msgID, m.SenderID)
+	}
+	if p, ok := got[m.SenderID]; ok {
+		handle = p.Handle
+	}
+	out := ReportedMessage{SenderUID: m.SenderID, SenderHandle: handle, Text: m.Text, CreatedAt: m.CreatedAt, Encrypted: m.MlsGen >= 1}
+	if out.Encrypted {
+		out.Text = ""
+		if !m.CtRemoved && len(m.Ciphertext) > 0 && len(m.Commitment) == CommitmentBytes {
+			out.Commitment = bytes.Clone(m.Commitment)
+		}
+	}
+	return out, nil
 }

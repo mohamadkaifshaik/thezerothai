@@ -69,13 +69,22 @@ type modArgs struct {
 const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED] [--limit N (default 20, max 50)]
   opsctl reports show     --project P --id REPORT
   opsctl reports resolve  --project P --id REPORT --resolution NO_ACTION|DISMISSED [--note TEXT]
-                          (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report)
+                          (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report;
+                          resolving a case's last open report closes the case)
+  opsctl reports backfill-cases --project P   (one-off after the cases deploy: folds OPEN reports filed before it into
+                          their moderation cases; re-running is safe, a report with a case is skipped)
+  opsctl reports hold          --project P --id CASE --note TEXT   (ADMIN: preservation hold, e.g. a law-enforcement request;
+                          nothing of the case expires and the target's account deletion keeps it)
+  opsctl reports release-hold  --project P --id CASE --note TEXT   (ADMIN: the hold no longer applies; the case's reports
+                          and evidence expire again, counted from now. Re-running either one repairs an interrupted run)
   opsctl takedown-post    --project P --post POSTID [--report REPORT] [--note TEXT]
   opsctl restore-post     --project P --post POSTID
   opsctl suspend-user     --project P --uid U [--report REPORT] [--dry-run]   (hides every post, waits ~75 s, settle pass)
   opsctl unsuspend-user   --project P --uid U [--dry-run]                    (restores only suspension-hidden posts)
   opsctl messages takedown CONVERSATION_ID:MESSAGE_ID --project P [--report REPORT] [--note TEXT] [--dry-run]
                           (tombstones one direct message as REMOVED: text cleared, both inbox previews rewritten)
+  opsctl messages takedown-group GROUP_ID:MESSAGE_ID --project P [--report REPORT] [--note TEXT] [--dry-run]
+                          (removes one group text message for every member: text and ciphertext cleared, preview rewritten)
   opsctl messages loghash CONVERSATION_ID   (no --project, no Firestore: prints the keyed conversation_hash of the request logs; needs CURSOR_HMAC_KEY in the environment)
   opsctl polls loghash POST_ID   (no --project, no Firestore: prints the keyed post_hash of the VotePoll request line and the poll_vote_contention WARN; needs CURSOR_HMAC_KEY in the environment)
   opsctl messages migrate-placeholder --project P [--dry-run]   (DEV ONLY, one-off: placeholder "deleted" -> "_deleted" in conversations, messages and entries; refuses *-prod)
@@ -93,7 +102,7 @@ const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED]
                           writes nothing, not even a checkpoint. Confirm the result with messages plaintext-count)
 `
 
-// reportsCommand dispatches `opsctl reports <list|show|resolve>`. sub is the first positional argument.
+// reportsCommand dispatches `opsctl reports <list|show|resolve|backfill-cases|hold|release-hold>`. sub is the first positional argument.
 func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out io.Writer, now func() time.Time) error {
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
@@ -133,14 +142,70 @@ func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out
 		if res != moderation.ResolutionNoAction && res != moderation.ResolutionDismissed {
 			return usageErr("--resolution must be NO_ACTION or DISMISSED (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report)")
 		}
-		r, err := b.reports.Resolve(cctx, a.id, res, a.note, now())
+		r, err := b.reports.Resolve(cctx, b.actor, a.id, res, a.note, now())
 		if err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "report %s: %s (%s); evidence expires %s\n", r.ID, r.Status, r.Resolution, r.ExpireAt.Format(time.RFC3339))
 		return nil
+	case "backfill-cases":
+		return backfillCases(ctx, b, out)
+	case "hold", "release-hold":
+		if !reportIDRe.MatchString(a.id) {
+			return usageErr("--id must be a 32-character case id")
+		}
+		if strings.TrimSpace(a.note) == "" {
+			return usageErr("--note is required: the request or the reason the hold no longer applies")
+		}
+		if b.cases == nil {
+			return errors.New("reports " + sub + ": no case store configured")
+		}
+		c, err := b.cases.SetHold(ctx, b.actor, a.id, sub == "hold", strings.TrimSpace(a.note), now())
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "case %s: hold=%t (%s)\n", c.ID, c.Hold, c.HoldReason)
+		return nil
 	}
-	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve)", sub)
+	return fmt.Errorf("unknown reports subcommand %q (list, show, resolve, backfill-cases, hold, release-hold)", sub)
+}
+
+// banRule is the rule code of the BAN that suspend-user records.
+const banRule = "ACCOUNT_SUSPENDED"
+
+// banRecorder is moderation.FirestoreRepo's ban records.
+type banRecorder interface {
+	RecordBan(ctx context.Context, actor moderation.Actor, uid, rule string, now time.Time) (moderation.Enforcement, error)
+	LiftBans(ctx context.Context, actor moderation.Actor, uid string, now time.Time) (int, error)
+}
+
+// caseStore is moderation.FirestoreRepo's case backfill and preservation hold.
+type caseStore interface {
+	BackfillCases(ctx context.Context, after string, limit int) (next string, folded int, err error)
+	SetHold(ctx context.Context, actor moderation.Actor, id string, hold bool, note string, now time.Time) (moderation.Case, error)
+}
+
+// backfillCases pages through the OPEN reports, folding each one that has no case into its case. Each page has its
+// own timeout; the run stops at the first error with the resume point printed (re-running from the start is also safe).
+func backfillCases(ctx context.Context, b *backends, out io.Writer) error {
+	if b.cases == nil {
+		return errors.New("reports backfill-cases: no case store configured")
+	}
+	after, total := "", 0
+	for {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		next, folded, err := b.cases.BackfillCases(cctx, after, 100)
+		cancel()
+		total += folded
+		if err != nil {
+			return fmt.Errorf("backfill-cases stopped after %d folded (resume after report %s): %w", total, checkpointOrDash(after), err)
+		}
+		if next == "" {
+			fmt.Fprintf(out, "backfill-cases: complete: folded=%d\n", total)
+			return nil
+		}
+		after = next
+	}
 }
 
 // encryptedVerdictLine is the one verdict line of an encrypted message's report, printed by `reports show` and by every
@@ -283,7 +348,12 @@ func orDash(s string) string {
 func resolveReport(ctx context.Context, b *backends, id string, res moderation.Resolution, note string, out io.Writer, now func() time.Time) error {
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
-	r, err := b.reports.Resolve(cctx, id, res, note, now())
+	r, err := b.reports.Resolve(cctx, b.actor, id, res, note, now())
+	if errors.Is(err, moderation.ErrResolutionConflict) {
+		// The action above applied; the report already carries another moderator's decision, which stands.
+		fmt.Fprintf(out, "warning: report %s was already resolved as %s; it keeps that resolution (not %s)\n", r.ID, r.Resolution, res)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("resolve report %s: %w", id, err)
 	}
@@ -555,6 +625,15 @@ func suspendUser(ctx context.Context, b *backends, uid string, a modArgs, out io
 	} else {
 		fmt.Fprintln(out, "status: already SUSPENDED; continuing with the posts")
 	}
+	if b.bans != nil {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		e, err := b.bans.RecordBan(cctx, b.actor, uid, banRule, suspendedAt)
+		cancel()
+		if err != nil {
+			return fmt.Errorf("record the ban (re-run suspend-user to resume): %w", err)
+		}
+		fmt.Fprintf(out, "enforcement: BAN %s recorded (the account sees it and can appeal it)\n", e.ID)
+	}
 	if err := driveLoop(ctx, out, posts.ModerationCheckpoint{},
 		func(ctx context.Context, cp posts.ModerationCheckpoint) (posts.ModerationCheckpoint, bool, error) {
 			return hideAuthorPage(ctx, b, uid, cp, now, &removals)
@@ -651,6 +730,15 @@ func unsuspendUser(ctx context.Context, b *backends, uid string, dryRun bool, ou
 		fmt.Fprintln(out, "status: SUSPENDED -> ACTIVE")
 	} else {
 		fmt.Fprintln(out, "status: already ACTIVE; continuing with the posts")
+	}
+	if b.bans != nil {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		n, err := b.bans.LiftBans(cctx, b.actor, uid, now())
+		cancel()
+		if err != nil {
+			return fmt.Errorf("lift the ban record (re-run unsuspend-user to resume): %w", err)
+		}
+		fmt.Fprintf(out, "enforcement: %d BAN record(s) lifted (a pending appeal is closed as overturned)\n", n)
 	}
 	if err := driveLoop(ctx, out, posts.ModerationCheckpoint{},
 		func(ctx context.Context, cp posts.ModerationCheckpoint) (posts.ModerationCheckpoint, bool, error) {

@@ -31,6 +31,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// ModerationServiceName is the fully-qualified name of the ModerationService service.
 	ModerationServiceName = "dzeroth.moderation.v1.ModerationService"
+	// ModerationAdminServiceName is the fully-qualified name of the ModerationAdminService service.
+	ModerationAdminServiceName = "dzeroth.moderation.v1.ModerationAdminService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -44,6 +46,39 @@ const (
 	// ModerationServiceReportContentProcedure is the fully-qualified name of the ModerationService's
 	// ReportContent RPC.
 	ModerationServiceReportContentProcedure = "/dzeroth.moderation.v1.ModerationService/ReportContent"
+	// ModerationServiceGetMyEnforcementsProcedure is the fully-qualified name of the
+	// ModerationService's GetMyEnforcements RPC.
+	ModerationServiceGetMyEnforcementsProcedure = "/dzeroth.moderation.v1.ModerationService/GetMyEnforcements"
+	// ModerationServiceSubmitAppealProcedure is the fully-qualified name of the ModerationService's
+	// SubmitAppeal RPC.
+	ModerationServiceSubmitAppealProcedure = "/dzeroth.moderation.v1.ModerationService/SubmitAppeal"
+	// ModerationAdminServiceGetStaffRoleProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetStaffRole RPC.
+	ModerationAdminServiceGetStaffRoleProcedure = "/dzeroth.moderation.v1.ModerationAdminService/GetStaffRole"
+	// ModerationAdminServiceListCasesProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListCases RPC.
+	ModerationAdminServiceListCasesProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ListCases"
+	// ModerationAdminServiceGetCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's GetCase RPC.
+	ModerationAdminServiceGetCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/GetCase"
+	// ModerationAdminServiceClaimCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's ClaimCase RPC.
+	ModerationAdminServiceClaimCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ClaimCase"
+	// ModerationAdminServiceReleaseCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's ReleaseCase RPC.
+	ModerationAdminServiceReleaseCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ReleaseCase"
+	// ModerationAdminServiceResolveCaseProcedure is the fully-qualified name of the
+	// ModerationAdminService's ResolveCase RPC.
+	ModerationAdminServiceResolveCaseProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ResolveCase"
+	// ModerationAdminServiceEnforceAccountProcedure is the fully-qualified name of the
+	// ModerationAdminService's EnforceAccount RPC.
+	ModerationAdminServiceEnforceAccountProcedure = "/dzeroth.moderation.v1.ModerationAdminService/EnforceAccount"
+	// ModerationAdminServiceListAppealsProcedure is the fully-qualified name of the
+	// ModerationAdminService's ListAppeals RPC.
+	ModerationAdminServiceListAppealsProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ListAppeals"
+	// ModerationAdminServiceResolveAppealProcedure is the fully-qualified name of the
+	// ModerationAdminService's ResolveAppeal RPC.
+	ModerationAdminServiceResolveAppealProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ResolveAppeal"
 )
 
 // ModerationServiceClient is a client for the dzeroth.moderation.v1.ModerationService service.
@@ -68,6 +103,16 @@ type ModerationServiceClient interface {
 	// idempotency_key. idempotency_key (required, <= 64 chars) is still validated for contract uniformity.
 	// A new report creates the report doc and charges the quota; a replay does neither. No async work.
 	ReportContent(context.Context, *connect.Request[v1.ReportContentRequest]) (*connect.Response[v1.ReportContentResponse], error)
+	// The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+	// decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+	// FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+	GetMyEnforcements(context.Context, *connect.Request[v1.GetMyEnforcementsRequest]) (*connect.Response[v1.GetMyEnforcementsResponse], error)
+	// Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+	// characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+	// was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+	// idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+	// suspended account.
+	SubmitAppeal(context.Context, *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error)
 }
 
 // NewModerationServiceClient constructs a client for the dzeroth.moderation.v1.ModerationService
@@ -87,17 +132,42 @@ func NewModerationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(moderationServiceMethods.ByName("ReportContent")),
 			connect.WithClientOptions(opts...),
 		),
+		getMyEnforcements: connect.NewClient[v1.GetMyEnforcementsRequest, v1.GetMyEnforcementsResponse](
+			httpClient,
+			baseURL+ModerationServiceGetMyEnforcementsProcedure,
+			connect.WithSchema(moderationServiceMethods.ByName("GetMyEnforcements")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		submitAppeal: connect.NewClient[v1.SubmitAppealRequest, v1.SubmitAppealResponse](
+			httpClient,
+			baseURL+ModerationServiceSubmitAppealProcedure,
+			connect.WithSchema(moderationServiceMethods.ByName("SubmitAppeal")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // moderationServiceClient implements ModerationServiceClient.
 type moderationServiceClient struct {
-	reportContent *connect.Client[v1.ReportContentRequest, v1.ReportContentResponse]
+	reportContent     *connect.Client[v1.ReportContentRequest, v1.ReportContentResponse]
+	getMyEnforcements *connect.Client[v1.GetMyEnforcementsRequest, v1.GetMyEnforcementsResponse]
+	submitAppeal      *connect.Client[v1.SubmitAppealRequest, v1.SubmitAppealResponse]
 }
 
 // ReportContent calls dzeroth.moderation.v1.ModerationService.ReportContent.
 func (c *moderationServiceClient) ReportContent(ctx context.Context, req *connect.Request[v1.ReportContentRequest]) (*connect.Response[v1.ReportContentResponse], error) {
 	return c.reportContent.CallUnary(ctx, req)
+}
+
+// GetMyEnforcements calls dzeroth.moderation.v1.ModerationService.GetMyEnforcements.
+func (c *moderationServiceClient) GetMyEnforcements(ctx context.Context, req *connect.Request[v1.GetMyEnforcementsRequest]) (*connect.Response[v1.GetMyEnforcementsResponse], error) {
+	return c.getMyEnforcements.CallUnary(ctx, req)
+}
+
+// SubmitAppeal calls dzeroth.moderation.v1.ModerationService.SubmitAppeal.
+func (c *moderationServiceClient) SubmitAppeal(ctx context.Context, req *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error) {
+	return c.submitAppeal.CallUnary(ctx, req)
 }
 
 // ModerationServiceHandler is an implementation of the dzeroth.moderation.v1.ModerationService
@@ -123,6 +193,16 @@ type ModerationServiceHandler interface {
 	// idempotency_key. idempotency_key (required, <= 64 chars) is still validated for contract uniformity.
 	// A new report creates the report doc and charges the quota; a replay does neither. No async work.
 	ReportContent(context.Context, *connect.Request[v1.ReportContentRequest]) (*connect.Response[v1.ReportContentResponse], error)
+	// The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+	// decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+	// FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+	GetMyEnforcements(context.Context, *connect.Request[v1.GetMyEnforcementsRequest]) (*connect.Response[v1.GetMyEnforcementsResponse], error)
+	// Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+	// characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+	// was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+	// idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+	// suspended account.
+	SubmitAppeal(context.Context, *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error)
 }
 
 // NewModerationServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -138,10 +218,27 @@ func NewModerationServiceHandler(svc ModerationServiceHandler, opts ...connect.H
 		connect.WithSchema(moderationServiceMethods.ByName("ReportContent")),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationServiceGetMyEnforcementsHandler := connect.NewUnaryHandler(
+		ModerationServiceGetMyEnforcementsProcedure,
+		svc.GetMyEnforcements,
+		connect.WithSchema(moderationServiceMethods.ByName("GetMyEnforcements")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationServiceSubmitAppealHandler := connect.NewUnaryHandler(
+		ModerationServiceSubmitAppealProcedure,
+		svc.SubmitAppeal,
+		connect.WithSchema(moderationServiceMethods.ByName("SubmitAppeal")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.moderation.v1.ModerationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ModerationServiceReportContentProcedure:
 			moderationServiceReportContentHandler.ServeHTTP(w, r)
+		case ModerationServiceGetMyEnforcementsProcedure:
+			moderationServiceGetMyEnforcementsHandler.ServeHTTP(w, r)
+		case ModerationServiceSubmitAppealProcedure:
+			moderationServiceSubmitAppealHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -153,4 +250,353 @@ type UnimplementedModerationServiceHandler struct{}
 
 func (UnimplementedModerationServiceHandler) ReportContent(context.Context, *connect.Request[v1.ReportContentRequest]) (*connect.Response[v1.ReportContentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationService.ReportContent is not implemented"))
+}
+
+func (UnimplementedModerationServiceHandler) GetMyEnforcements(context.Context, *connect.Request[v1.GetMyEnforcementsRequest]) (*connect.Response[v1.GetMyEnforcementsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationService.GetMyEnforcements is not implemented"))
+}
+
+func (UnimplementedModerationServiceHandler) SubmitAppeal(context.Context, *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationService.SubmitAppeal is not implemented"))
+}
+
+// ModerationAdminServiceClient is a client for the dzeroth.moderation.v1.ModerationAdminService
+// service.
+type ModerationAdminServiceClient interface {
+	// The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+	// A display hint only: every other RPC checks the role again.
+	GetStaffRole(context.Context, *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error)
+	// The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+	// target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+	// VALIDATION "page_token".
+	ListCases(context.Context, *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error)
+	// One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+	// (newest first, at most 50). Missing => NOT_FOUND.
+	GetCase(context.Context, *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error)
+	// PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+	// => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+	ClaimCase(context.Context, *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error)
+	// IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+	ReleaseCase(context.Context, *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error)
+	// Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+	// be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+	// case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+	// post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+	ResolveCase(context.Context, *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error)
+	// Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+	// content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+	// `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+	// LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+	// the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+	// enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+	// idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+	EnforceAccount(context.Context, *connect.Request[v1.EnforceAccountRequest]) (*connect.Response[v1.EnforceAccountResponse], error)
+	// Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+	ListAppeals(context.Context, *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error)
+	// Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+	// moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+	// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+	// ERROR_REASON_MODERATION_CONFLICT.
+	ResolveAppeal(context.Context, *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error)
+}
+
+// NewModerationAdminServiceClient constructs a client for the
+// dzeroth.moderation.v1.ModerationAdminService service. By default, it uses the Connect protocol
+// with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To
+// use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb()
+// options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ModerationAdminServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	moderationAdminServiceMethods := v1.File_dzeroth_moderation_v1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
+	return &moderationAdminServiceClient{
+		getStaffRole: connect.NewClient[v1.GetStaffRoleRequest, v1.GetStaffRoleResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetStaffRoleProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetStaffRole")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCases: connect.NewClient[v1.ListCasesRequest, v1.ListCasesResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListCasesProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListCases")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		getCase: connect.NewClient[v1.GetCaseRequest, v1.GetCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceGetCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("GetCase")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		claimCase: connect.NewClient[v1.ClaimCaseRequest, v1.ClaimCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceClaimCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ClaimCase")),
+			connect.WithClientOptions(opts...),
+		),
+		releaseCase: connect.NewClient[v1.ReleaseCaseRequest, v1.ReleaseCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceReleaseCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ReleaseCase")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveCase: connect.NewClient[v1.ResolveCaseRequest, v1.ResolveCaseResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceResolveCaseProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveCase")),
+			connect.WithClientOptions(opts...),
+		),
+		enforceAccount: connect.NewClient[v1.EnforceAccountRequest, v1.EnforceAccountResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceEnforceAccountProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("EnforceAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		listAppeals: connect.NewClient[v1.ListAppealsRequest, v1.ListAppealsResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceListAppealsProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ListAppeals")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		resolveAppeal: connect.NewClient[v1.ResolveAppealRequest, v1.ResolveAppealResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceResolveAppealProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveAppeal")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// moderationAdminServiceClient implements ModerationAdminServiceClient.
+type moderationAdminServiceClient struct {
+	getStaffRole   *connect.Client[v1.GetStaffRoleRequest, v1.GetStaffRoleResponse]
+	listCases      *connect.Client[v1.ListCasesRequest, v1.ListCasesResponse]
+	getCase        *connect.Client[v1.GetCaseRequest, v1.GetCaseResponse]
+	claimCase      *connect.Client[v1.ClaimCaseRequest, v1.ClaimCaseResponse]
+	releaseCase    *connect.Client[v1.ReleaseCaseRequest, v1.ReleaseCaseResponse]
+	resolveCase    *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
+	enforceAccount *connect.Client[v1.EnforceAccountRequest, v1.EnforceAccountResponse]
+	listAppeals    *connect.Client[v1.ListAppealsRequest, v1.ListAppealsResponse]
+	resolveAppeal  *connect.Client[v1.ResolveAppealRequest, v1.ResolveAppealResponse]
+}
+
+// GetStaffRole calls dzeroth.moderation.v1.ModerationAdminService.GetStaffRole.
+func (c *moderationAdminServiceClient) GetStaffRole(ctx context.Context, req *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error) {
+	return c.getStaffRole.CallUnary(ctx, req)
+}
+
+// ListCases calls dzeroth.moderation.v1.ModerationAdminService.ListCases.
+func (c *moderationAdminServiceClient) ListCases(ctx context.Context, req *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error) {
+	return c.listCases.CallUnary(ctx, req)
+}
+
+// GetCase calls dzeroth.moderation.v1.ModerationAdminService.GetCase.
+func (c *moderationAdminServiceClient) GetCase(ctx context.Context, req *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error) {
+	return c.getCase.CallUnary(ctx, req)
+}
+
+// ClaimCase calls dzeroth.moderation.v1.ModerationAdminService.ClaimCase.
+func (c *moderationAdminServiceClient) ClaimCase(ctx context.Context, req *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error) {
+	return c.claimCase.CallUnary(ctx, req)
+}
+
+// ReleaseCase calls dzeroth.moderation.v1.ModerationAdminService.ReleaseCase.
+func (c *moderationAdminServiceClient) ReleaseCase(ctx context.Context, req *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error) {
+	return c.releaseCase.CallUnary(ctx, req)
+}
+
+// ResolveCase calls dzeroth.moderation.v1.ModerationAdminService.ResolveCase.
+func (c *moderationAdminServiceClient) ResolveCase(ctx context.Context, req *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error) {
+	return c.resolveCase.CallUnary(ctx, req)
+}
+
+// EnforceAccount calls dzeroth.moderation.v1.ModerationAdminService.EnforceAccount.
+func (c *moderationAdminServiceClient) EnforceAccount(ctx context.Context, req *connect.Request[v1.EnforceAccountRequest]) (*connect.Response[v1.EnforceAccountResponse], error) {
+	return c.enforceAccount.CallUnary(ctx, req)
+}
+
+// ListAppeals calls dzeroth.moderation.v1.ModerationAdminService.ListAppeals.
+func (c *moderationAdminServiceClient) ListAppeals(ctx context.Context, req *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error) {
+	return c.listAppeals.CallUnary(ctx, req)
+}
+
+// ResolveAppeal calls dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal.
+func (c *moderationAdminServiceClient) ResolveAppeal(ctx context.Context, req *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error) {
+	return c.resolveAppeal.CallUnary(ctx, req)
+}
+
+// ModerationAdminServiceHandler is an implementation of the
+// dzeroth.moderation.v1.ModerationAdminService service.
+type ModerationAdminServiceHandler interface {
+	// The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+	// A display hint only: every other RPC checks the role again.
+	GetStaffRole(context.Context, *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error)
+	// The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+	// target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+	// VALIDATION "page_token".
+	ListCases(context.Context, *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error)
+	// One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+	// (newest first, at most 50). Missing => NOT_FOUND.
+	GetCase(context.Context, *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error)
+	// PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+	// => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+	ClaimCase(context.Context, *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error)
+	// IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+	ReleaseCase(context.Context, *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error)
+	// Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+	// be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+	// case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+	// post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+	ResolveCase(context.Context, *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error)
+	// Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+	// content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+	// `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+	// LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+	// the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+	// enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+	// idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+	EnforceAccount(context.Context, *connect.Request[v1.EnforceAccountRequest]) (*connect.Response[v1.EnforceAccountResponse], error)
+	// Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+	ListAppeals(context.Context, *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error)
+	// Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+	// moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+	// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+	// ERROR_REASON_MODERATION_CONFLICT.
+	ResolveAppeal(context.Context, *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error)
+}
+
+// NewModerationAdminServiceHandler builds an HTTP handler from the service implementation. It
+// returns the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	moderationAdminServiceMethods := v1.File_dzeroth_moderation_v1_moderation_proto.Services().ByName("ModerationAdminService").Methods()
+	moderationAdminServiceGetStaffRoleHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetStaffRoleProcedure,
+		svc.GetStaffRole,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetStaffRole")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListCasesHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListCasesProcedure,
+		svc.ListCases,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListCases")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceGetCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceGetCaseProcedure,
+		svc.GetCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("GetCase")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceClaimCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceClaimCaseProcedure,
+		svc.ClaimCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ClaimCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceReleaseCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceReleaseCaseProcedure,
+		svc.ReleaseCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ReleaseCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceResolveCaseHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceResolveCaseProcedure,
+		svc.ResolveCase,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveCase")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceEnforceAccountHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceEnforceAccountProcedure,
+		svc.EnforceAccount,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("EnforceAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceListAppealsHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceListAppealsProcedure,
+		svc.ListAppeals,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ListAppeals")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	moderationAdminServiceResolveAppealHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceResolveAppealProcedure,
+		svc.ResolveAppeal,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveAppeal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/dzeroth.moderation.v1.ModerationAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ModerationAdminServiceGetStaffRoleProcedure:
+			moderationAdminServiceGetStaffRoleHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListCasesProcedure:
+			moderationAdminServiceListCasesHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceGetCaseProcedure:
+			moderationAdminServiceGetCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceClaimCaseProcedure:
+			moderationAdminServiceClaimCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceReleaseCaseProcedure:
+			moderationAdminServiceReleaseCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceResolveCaseProcedure:
+			moderationAdminServiceResolveCaseHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceEnforceAccountProcedure:
+			moderationAdminServiceEnforceAccountHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceListAppealsProcedure:
+			moderationAdminServiceListAppealsHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceResolveAppealProcedure:
+			moderationAdminServiceResolveAppealHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedModerationAdminServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedModerationAdminServiceHandler struct{}
+
+func (UnimplementedModerationAdminServiceHandler) GetStaffRole(context.Context, *connect.Request[v1.GetStaffRoleRequest]) (*connect.Response[v1.GetStaffRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.GetStaffRole is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListCases(context.Context, *connect.Request[v1.ListCasesRequest]) (*connect.Response[v1.ListCasesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ListCases is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) GetCase(context.Context, *connect.Request[v1.GetCaseRequest]) (*connect.Response[v1.GetCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.GetCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ClaimCase(context.Context, *connect.Request[v1.ClaimCaseRequest]) (*connect.Response[v1.ClaimCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ClaimCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ReleaseCase(context.Context, *connect.Request[v1.ReleaseCaseRequest]) (*connect.Response[v1.ReleaseCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ReleaseCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ResolveCase(context.Context, *connect.Request[v1.ResolveCaseRequest]) (*connect.Response[v1.ResolveCaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ResolveCase is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) EnforceAccount(context.Context, *connect.Request[v1.EnforceAccountRequest]) (*connect.Response[v1.EnforceAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.EnforceAccount is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ListAppeals(context.Context, *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ListAppeals is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) ResolveAppeal(context.Context, *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal is not implemented"))
 }

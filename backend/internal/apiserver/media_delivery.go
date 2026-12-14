@@ -32,7 +32,10 @@ var mediaFields = map[protoreflect.FullName]bool{
 	"dzeroth.articles.v1.Article.cover_url":             true,
 	"dzeroth.posts.v1.ArticlePreview.cover_url":         true,
 }
-var servingName = regexp.MustCompile(`^m/[0-9]{19}(-[0-9a-f]{32})?(_t)?\.(jpg|jpeg|png|webp|gif|mp4)$`)
+
+// servingName matches the published object names media writes: m/<19-digit id>[-<32 hex>][_t].<ext>, where <ext> is
+// exactly what media's extension() produces (jpg, webp, gif, mp4; media audit M-18).
+var servingName = regexp.MustCompile(`^m/[0-9]{19}(-[0-9a-f]{32})?(_t)?\.(jpg|webp|gif|mp4)$`)
 
 type mediaDelivery struct {
 	prefix string

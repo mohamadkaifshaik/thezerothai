@@ -80,6 +80,9 @@ func (f *fakeRepo) ResolveHandle(_ context.Context, handleLower string) (string,
 	if !ok {
 		return "", ErrNotFound
 	}
+	if uid == HeldHandleOwner { // a handle in its release hold (handle_hold.go)
+		return "", ErrHandleHeld
+	}
 	return uid, nil
 }
 

@@ -5579,6 +5579,7 @@ class GroupMessage extends $pb.GeneratedMessage {
     $core.bool? encrypted,
     $core.bool? controlMessage,
     $core.bool? ciphertextRemoved,
+    $core.bool? removed,
   }) {
     final result = GroupMessage._();
     if (id != null) result.id = id;
@@ -5600,6 +5601,7 @@ class GroupMessage extends $pb.GeneratedMessage {
     if (encrypted != null) result.encrypted = encrypted;
     if (controlMessage != null) result.controlMessage = controlMessage;
     if (ciphertextRemoved != null) result.ciphertextRemoved = ciphertextRemoved;
+    if (removed != null) result.removed = removed;
     return result;
   }
 
@@ -5646,6 +5648,7 @@ class GroupMessage extends $pb.GeneratedMessage {
     ..aOB(17, _omitFieldNames ? '' : 'encrypted')
     ..aOB(18, _omitFieldNames ? '' : 'controlMessage')
     ..aOB(19, _omitFieldNames ? '' : 'ciphertextRemoved')
+    ..aOB(20, _omitFieldNames ? '' : 'removed')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5853,6 +5856,17 @@ class GroupMessage extends $pb.GeneratedMessage {
   $core.bool hasCiphertextRemoved() => $_has(18);
   @$pb.TagNumber(19)
   void clearCiphertextRemoved() => $_clearField(19);
+
+  /// True when moderators took the message down (after a report). unsent is then true too, so a client that does not know
+  /// this field shows no content either; one that does says "Removed by moderators".
+  @$pb.TagNumber(20)
+  $core.bool get removed => $_getBF(19);
+  @$pb.TagNumber(20)
+  set removed($core.bool value) => $_setBool(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasRemoved() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearRemoved() => $_clearField(20);
 }
 
 class CreateGroupRequest extends $pb.GeneratedMessage {

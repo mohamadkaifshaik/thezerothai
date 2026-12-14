@@ -62,8 +62,8 @@
 //   "list_members" (LIST_MAX_MEMBERS, 150 members per list); nothing is written.
 // - FAILED_PRECONDITION + PROTECTED_ACCOUNT (AddListMember only, above).
 // - RESOURCE_EXHAUSTED + RATE_LIMITED: the per-minute buckets RATE_LIMIT_LISTS_WRITE_PER_MIN (30) and
-//   RATE_LIMIT_LISTS_READ_PER_MIN (30) per uid per instance (x 6 instances); honour retry_after. There is no daily
-//   cap and no persisted daily quota on lists: the 20-list and 150-member caps bound them.
+//   RATE_LIMIT_LISTS_READ_PER_MIN (30) per uid per instance (x 6 instances); honour retry_after. The one daily
+//   quota is FollowList's (30 new follows per IST day, QUOTA_EXCEEDED "listFollows"); the list and member caps bound the rest.
 // - DEGRADED_MODE=readonly refuses every mutation through the existing interceptor; the reads still answer.
 
 package listsv1

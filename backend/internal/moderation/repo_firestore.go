@@ -63,6 +63,9 @@ type CreateResult struct {
 	Existing bool
 	Reopened bool
 	Attempts int
+	// NewHold: this report placed the case's preservation hold (Create then clears the expiries of the case's older
+	// reports, applyHold).
+	NewHold bool
 }
 
 // FirestoreRepo implements Ops, Eraser, Exporter and the report transaction.
@@ -170,12 +173,42 @@ type reportDoc struct {
 	Resolution     string       `firestore:"resolution,omitempty"`
 	ResolutionNote string       `firestore:"resolutionNote,omitempty"`
 	ExpireAt       *time.Time   `firestore:"expireAt,omitempty"`
+	// CaseID links the report to moderationCases/{caseId}; ReporterAge is the reporter's account age bucket at filing
+	// (all a moderator learns about the reporter). Both additive: reports filed before cases have neither until
+	// `opsctl reports backfill-cases`.
+	CaseID      string `firestore:"caseId,omitempty"`
+	ReporterAge string `firestore:"reporterAge,omitempty"`
+	// LinkFlags are the server-computed link signals of the evidence (linkrisk.go).
+	LinkFlags []string `firestore:"linkFlags,omitempty"`
+}
+
+func flagStrings(fs []LinkFlag) []string {
+	if len(fs) == 0 {
+		return nil
+	}
+	out := make([]string, len(fs))
+	for i, f := range fs {
+		out[i] = string(f)
+	}
+	return out
+}
+
+func flagsOf(ss []string) []LinkFlag {
+	if len(ss) == 0 {
+		return nil
+	}
+	out := make([]LinkFlag, len(ss))
+	for i, f := range ss {
+		out[i] = LinkFlag(f)
+	}
+	return out
 }
 
 func toDoc(r Report) reportDoc {
 	d := reportDoc{
 		ReporterID: r.ReporterID, TargetType: string(r.TargetType), TargetID: r.TargetID, TargetOwnerID: r.TargetOwnerID,
 		Reason: string(r.Reason), Note: r.Note, Status: string(r.Status), CreatedAt: r.CreatedAt,
+		CaseID: r.CaseID, ReporterAge: string(r.ReporterAge), LinkFlags: flagStrings(r.LinkFlags),
 	}
 	if r.Evidence != nil {
 		ids := r.Evidence.MediaIDs
@@ -190,7 +223,7 @@ func toDoc(r Report) reportDoc {
 			BeaconTitle: r.Evidence.BeaconTitle, BeaconDetails: r.Evidence.BeaconDetails, BeaconVenue: r.Evidence.BeaconVenue,
 			ArticleID: r.Evidence.ArticleID, ArticleTitle: r.Evidence.ArticleTitle, ArticleRevision: r.Evidence.ArticleRevision,
 			ArticleBody: r.Evidence.ArticleBody, ArticleBodyTruncated: r.Evidence.ArticleBodyTruncated}
-		if r.TargetType == TargetMessage {
+		if r.TargetType.hasEvidenceChild() {
 			d.Evidence.Text = "" // the text lives in the child document
 		}
 	}
@@ -202,6 +235,7 @@ func (d reportDoc) toReport(id string) Report {
 		ID: id, ReporterID: d.ReporterID, TargetType: TargetType(d.TargetType), TargetID: d.TargetID,
 		TargetOwnerID: d.TargetOwnerID, Reason: Reason(d.Reason), Note: d.Note, Status: Status(d.Status),
 		CreatedAt: d.CreatedAt.UTC(), Resolution: Resolution(d.Resolution), ResolutionNote: d.ResolutionNote,
+		CaseID: d.CaseID, ReporterAge: ReporterAge(d.ReporterAge), LinkFlags: flagsOf(d.LinkFlags),
 	}
 	if d.Evidence != nil {
 		r.Evidence = &Evidence{Text: d.Evidence.Text, AuthorHandle: d.Evidence.AuthorHandle,
@@ -239,11 +273,12 @@ func (r *FirestoreRepo) evidenceRef(id string) *firestore.DocumentRef {
 // verified) and sharedPostId (the disclosed id, when there was one). A plaintext report's child keeps its two fields.
 // Nothing else of the reporter's payload is stored (no report_key, no raw bytes) and never the ciphertext or the commitment.
 type evidenceChild struct {
-	Text         string    `firestore:"text"`
-	ExpireAt     time.Time `firestore:"expireAt"`
-	Encrypted    bool      `firestore:"encrypted,omitempty"`
-	Verified     bool      `firestore:"verified,omitempty"`
-	SharedPostID string    `firestore:"sharedPostId,omitempty"`
+	Text string `firestore:"text"`
+	// ExpireAt is absent while the report's case is under a preservation hold.
+	ExpireAt     *time.Time `firestore:"expireAt,omitempty"`
+	Encrypted    bool       `firestore:"encrypted,omitempty"`
+	Verified     bool       `firestore:"verified,omitempty"`
+	SharedPostID string     `firestore:"sharedPostId,omitempty"`
 	// Undecodable: verified bytes that are not well-formed protobuf (text empty). Present only when true.
 	Undecodable bool `firestore:"undecodable,omitempty"`
 }
@@ -253,6 +288,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 	if r.quotas == nil {
 		return CreateResult{}, errors.New("moderation: repo has no quota store")
 	}
+	p.Report.CaseID = CaseID(p.Report.TargetType, p.Report.TargetID)
 	ctx, cancel := context.WithTimeout(ctx, txTimeout)
 	defer cancel()
 	var res CreateResult
@@ -260,6 +296,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		res = CreateResult{}
 		snap, err := tx.Get(r.ref(p.Report.ID))
 		reopen := false
+		prevResolution := ""
 		switch {
 		case err == nil:
 			var cur reportDoc
@@ -271,12 +308,18 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 				return nil
 			}
 			reopen = true
+			prevResolution = cur.Resolution
 		case status.Code(err) != codes.NotFound:
 			return fmt.Errorf("moderation: get report: %w", err)
 		}
 		qrec, err := r.quotas.Get(ctx, tx, p.Report.ReporterID)
 		if err != nil {
 			return fmt.Errorf("moderation: quota lookup: %w", err)
+		}
+		// The target's case is read before any write (Firestore: all reads first) and folded in below.
+		cs, err := r.readCaseTx(tx, CaseID(p.Report.TargetType, p.Report.TargetID))
+		if err != nil {
+			return err
 		}
 		b := store.NewFirestoreTxBatch(tx)
 		if err := quota.CheckAndReserve(b, r.quotas.Ref(p.Report.ReporterID), qrec, quota.Reports, p.QuotaLimit); err != nil {
@@ -285,15 +328,38 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		if reopen {
 			res.Reopened = true
 			b.Update(r.ref(p.Report.ID), reopenUpdates(p.Report))
+			// The decision being reopened stays in the audit log (its REPORT_RESOLVED entry); this entry records the
+			// reopen itself. The reporter is never named in the log.
+			if err := r.writeAudit(b, AuditEntry{
+				Actor: Actor{Kind: ActorReporter}, Action: AuditReportReopened, TargetType: p.Report.TargetType, TargetID: p.Report.TargetID,
+				ReportID: p.Report.ID, ReasonCode: string(p.Report.Reason), PriorState: reportState(StatusResolved, Resolution(prevResolution)),
+				NewState: string(StatusOpen), At: p.Report.CreatedAt,
+			}); err != nil {
+				return err
+			}
 		} else {
 			b.Create(r.ref(p.Report.ID), toDoc(p.Report))
 		}
+		held := r.writeCaseForReport(b, cs, p.Report, !reopen)
+		res.NewHold = held && !cs.c.Hold
+		if res.NewHold {
+			if err := r.writeAudit(b, AuditEntry{Actor: Actor{Kind: ActorReporter}, Action: AuditHoldPlaced,
+				TargetType: p.Report.TargetType, TargetID: p.Report.TargetID, ReportID: p.Report.ID, ReasonCode: HoldChildSafety,
+				NewState: "HELD", At: p.Report.CreatedAt}); err != nil {
+				return err
+			}
+		}
 		// The private text of a MESSAGE report goes to a child document with its own TTL (a full Set, so a reopen
-		// replaces the old copy and a leftover of a TTL-deleted parent cannot make the write fail).
-		if p.Report.TargetType == TargetMessage && p.Report.Evidence != nil {
+		// replaces the old copy and a leftover of a TTL-deleted parent cannot make the write fail). Under a
+		// preservation hold it has no expiry.
+		if p.Report.TargetType.hasEvidenceChild() && p.Report.Evidence != nil {
 			ev := p.Report.Evidence
+			var exp *time.Time
+			if !held {
+				exp = optTime(p.Report.CreatedAt.Add(MessageEvidenceRetention))
+			}
 			b.Set(r.evidenceRef(p.Report.ID), evidenceChild{Text: ev.Text,
-				ExpireAt:  p.Report.CreatedAt.Add(MessageEvidenceRetention).UTC(),
+				ExpireAt:  exp,
 				Encrypted: ev.MessageEncrypted, Verified: ev.MessageEncrypted && ev.MessageVerified, SharedPostID: ev.SharedPostID,
 				Undecodable: ev.MessageEncrypted && ev.MessageUndecodable})
 		}
@@ -302,6 +368,15 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 	res.Attempts = attempts
 	if err != nil {
 		return CreateResult{Attempts: attempts}, err
+	}
+	if res.NewHold {
+		// The hold is recorded on the case (and audited) in the transaction; clearing the expiries of the case's older
+		// reports follows. A failure is logged and alerted on, not returned: the report itself is written, and
+		// `opsctl reports hold` re-applies the hold idempotently.
+		caseID := CaseID(p.Report.TargetType, p.Report.TargetID)
+		if err := r.applyHold(ctx, caseID); err != nil {
+			slog.ErrorContext(ctx, "moderation_hold_apply_failed", "case_id", caseID, "error", err)
+		}
 	}
 	return res, nil
 }
@@ -337,6 +412,13 @@ func reopenUpdates(rep Report) []firestore.Update {
 		{Path: "resolution", Value: firestore.Delete},
 		{Path: "resolutionNote", Value: firestore.Delete},
 		{Path: "expireAt", Value: firestore.Delete},
+		{Path: "caseId", Value: d.CaseID},
+		{Path: "reporterAge", Value: d.ReporterAge},
+	}
+	if d.LinkFlags != nil {
+		u = append(u, firestore.Update{Path: "linkFlags", Value: d.LinkFlags})
+	} else {
+		u = append(u, firestore.Update{Path: "linkFlags", Value: firestore.Delete})
 	}
 	if d.Evidence != nil {
 		u = append(u, firestore.Update{Path: "evidence", Value: d.Evidence})
@@ -435,7 +517,7 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (Report, error) {
 	}
 	rep := d.toReport(id)
 	// A MESSAGE report's text is in the child document; gone = its TTL ran.
-	if rep.TargetType == TargetMessage && rep.Evidence != nil {
+	if rep.TargetType.hasEvidenceChild() && rep.Evidence != nil {
 		cs, err := r.evidenceRef(id).Get(ctx)
 		switch {
 		case err == nil:
@@ -455,17 +537,30 @@ func (r *FirestoreRepo) Get(ctx context.Context, id string) (Report, error) {
 	return rep, nil
 }
 
-// Resolve implements Ops: one transaction that writes nothing when the report is already resolved. A MESSAGE report also
-// reads its evidence child and, when the child outlives resolvedAt + Retention, shortens it to that instant.
-func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, note string, now time.Time) (Report, error) {
+// Resolve implements Ops: one transaction that re-reads the actor's staff role, the report and (MESSAGE) its evidence
+// child, then writes the resolution and its REPORT_RESOLVED audit entry together. An already resolved report writes
+// nothing: the same resolution is an idempotent success, a different one is ErrResolutionConflict (two moderators raced).
+// A MESSAGE report's evidence child is shortened to resolvedAt + Retention when it would outlive that.
+func (r *FirestoreRepo) Resolve(ctx context.Context, actor Actor, id string, res Resolution, note string, now time.Time) (Report, error) {
 	if !res.Valid() {
 		return Report{}, fmt.Errorf("moderation: invalid resolution %q", res)
 	}
 	if id == "" {
 		return Report{}, ErrNotFound
 	}
+	if actor.Kind != ActorStaff {
+		return Report{}, fmt.Errorf("%w (%s)", ErrNotStaff, PermResolveReports)
+	}
 	var out Report
 	_, err := store.RunTransaction(ctx, r.client, func(ctx context.Context, tx *firestore.Transaction) error {
+		role, err := r.readStaffTx(tx, actor.UID)
+		if err != nil {
+			return err
+		}
+		actor := StaffActor(actor.UID, role)
+		if err := Authorize(actor, PermResolveReports); err != nil {
+			return err
+		}
 		s, err := tx.Get(r.ref(id))
 		if err != nil {
 			if status.Code(err) == codes.NotFound {
@@ -479,11 +574,14 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, 
 		}
 		if Status(d.Status) == StatusResolved {
 			out = d.toReport(id)
+			if Resolution(d.Resolution) != res {
+				return ErrResolutionConflict
+			}
 			return nil
 		}
 		// Read the child before any write; it must not outlive the report (a TTL'd parent does not delete it).
 		var child *evidenceChild
-		if TargetType(d.TargetType) == TargetMessage {
+		if TargetType(d.TargetType).hasEvidenceChild() {
 			cs, err := tx.Get(r.evidenceRef(id))
 			switch {
 			case err == nil:
@@ -496,26 +594,73 @@ func (r *FirestoreRepo) Resolve(ctx context.Context, id string, res Resolution, 
 				return fmt.Errorf("moderation: get report evidence %s: %w", id, err)
 			}
 		}
+		// Keep the report's case in step: resolving its last OPEN report closes it (one pipeline, whether the report
+		// was resolved here or through the console's ResolveCase).
+		// A report of a case under a preservation hold keeps no expiry (and its evidence's is not shortened).
+		var closeCase *caseSnapshot
+		held := false
+		if d.CaseID != "" {
+			cs, err := r.readCaseTx(tx, d.CaseID)
+			if err != nil {
+				return err
+			}
+			held = cs.exists && cs.c.Hold
+			if cs.exists && cs.c.State.Open() {
+				others, err := tx.Documents(r.client.Collection(reportsCollection).Where("caseId", "==", d.CaseID).
+					Where("status", "==", string(StatusOpen)).Limit(2)).GetAll()
+				if err != nil {
+					return fmt.Errorf("moderation: open reports of case: %w", err)
+				}
+				if len(others) == 0 || (len(others) == 1 && others[0].Ref.ID == id) {
+					closeCase = &cs
+				}
+			}
+		}
 		exp := now.Add(Retention).UTC()
+		var expVal any = exp
+		if held {
+			expVal = firestore.Delete
+		}
 		at := now.UTC()
 		b := store.NewFirestoreTxBatch(tx)
+		if closeCase != nil {
+			next := closeCase.c.closeByReport(actor, res, now)
+			b.Set(r.caseRef(next.ID), toCaseDoc(next))
+			if err := r.writeAudit(b, AuditEntry{Actor: actor, Action: AuditCaseResolved, TargetType: next.TargetType, TargetID: next.TargetID,
+				ReportID: id, ReasonCode: "REPORT:" + string(res), PriorState: string(closeCase.c.State), NewState: string(next.State), At: at}); err != nil {
+				return err
+			}
+		}
 		b.Update(r.ref(id), []firestore.Update{
 			{Path: "status", Value: string(StatusResolved)},
 			{Path: "resolvedAt", Value: at},
 			{Path: "resolution", Value: string(res)},
 			{Path: "resolutionNote", Value: note},
-			{Path: "expireAt", Value: exp},
+			{Path: "expireAt", Value: expVal},
 		})
-		if child != nil && child.ExpireAt.After(exp) {
+		if child != nil && !held && child.ExpireAt != nil && child.ExpireAt.After(exp) {
 			b.Update(r.evidenceRef(id), []firestore.Update{{Path: "expireAt", Value: exp}})
+		}
+		if err := r.writeAudit(b, AuditEntry{
+			Actor: actor, Action: AuditReportResolved, TargetType: TargetType(d.TargetType), TargetID: d.TargetID, ReportID: id,
+			ReasonCode: string(res), PriorState: reportState(Status(d.Status), Resolution(d.Resolution)),
+			NewState: reportState(StatusResolved, res), Note: note, At: at,
+		}); err != nil {
+			return err
 		}
 		if err := b.Err(); err != nil {
 			return err
 		}
 		d.Status, d.ResolvedAt, d.Resolution, d.ResolutionNote, d.ExpireAt = string(StatusResolved), &at, string(res), note, &exp
+		if held {
+			d.ExpireAt = nil
+		}
 		out = d.toReport(id)
 		return nil
 	})
+	if errors.Is(err, ErrResolutionConflict) {
+		return out, err
+	}
 	if err != nil {
 		return Report{}, err
 	}
@@ -531,7 +676,8 @@ func (r *FirestoreRepo) PurgeReporter(ctx context.Context, uid string, cp Checkp
 		return cp, false, fmt.Errorf("moderation: purge %s: query: %w", logger.HashUID(uid), err)
 	}
 	if len(docs) == 0 {
-		return cp, true, nil
+		// The reports are done: the staff role and the account's identifiers in the audit log go next.
+		return r.purgeStaffAndAudit(ctx, uid, cp)
 	}
 	b := store.NewFirestoreBatch(r.client)
 	for _, s := range docs {
@@ -549,5 +695,8 @@ func (r *FirestoreRepo) PurgeReporter(ctx context.Context, uid string, cp Checkp
 	}
 	next := Checkpoint{Cleared: cp.Cleared + len(docs)}
 	slog.InfoContext(ctx, "moderation_purge_batch", "uid_hash", logger.HashUID(uid), "reports", len(docs), "cleared_total", next.Cleared)
-	return next, len(docs) < opsPage, nil
+	if len(docs) < opsPage {
+		return r.purgeStaffAndAudit(ctx, uid, next)
+	}
+	return next, false, nil
 }

@@ -157,7 +157,8 @@ void main() {
           2,
           16,
         ),
-        // The nine Dz* artboards set Jakarta on their headings.
+        // The nine Dz* artboards set Plus Jakarta Sans on their headings; the
+        // brand system sets them in Inter Display and the font is not bundled.
         'headlinePlans (DzPlans)': (
           AppTextStyles.dzHeadlinePlans,
           'PlusJakartaSans',
@@ -311,25 +312,4 @@ void main() {
       });
     });
   }
-
-  test('Jakarta Sans is bundled and measures differently from Inter', () {
-    double width(String family) {
-      final p = TextPainter(
-        text: TextSpan(
-          text: 'Hamburgefonstiv',
-          style: TextStyle(
-            fontFamily: family,
-            fontSize: 24,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    expect(width('PlusJakartaSans'), isNot(width('Inter')));
-  });
 }

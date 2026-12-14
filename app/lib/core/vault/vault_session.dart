@@ -739,7 +739,7 @@ class VaultSession {
   /// The explicit sign-out / account-deletion wipe of [uid].
   Future<void> _wipeExplicit(String uid) async {
     final alias = vaultKeyAlias(uid);
-    final bool facts;
+    bool facts;
     try {
       facts = await _hasVaultFacts(alias);
     } catch (_, stack) {

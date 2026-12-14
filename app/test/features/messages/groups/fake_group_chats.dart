@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -90,6 +92,12 @@ class FakeGroupChats implements GroupChats {
   /// User id => a name this session saw ([knownName]).
   final Map<String, String> names = {};
 
+  @override
+  void clearSession() {
+    calls.add('clearSession');
+    names.clear();
+  }
+
   Future<T> _do<T>(String call, T Function() answer) async {
     calls.add(call);
     final fail = failNext;
@@ -177,6 +185,13 @@ class FakeGroupChats implements GroupChats {
 
   @override
   Future<void> markRead(String groupId) => _do('read $groupId', () {});
+
+  /// What [reportPayload] answers (null: none on this device).
+  Uint8List? payload;
+
+  @override
+  Future<Uint8List?> reportPayload(pb.Group group, String messageId) =>
+      _do('payload $messageId', () => payload);
 
   @override
   Future<pb.Group> create({

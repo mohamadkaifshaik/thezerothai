@@ -120,6 +120,11 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlSuggestions := ratelimit.NewLimiter(cfg.RateLimit.SuggestionsPerUserPerMinute, idleBucketTTL)
 	rlLikesList := ratelimit.NewLimiter(cfg.RateLimit.LikesListPerUserPerMinute, idleBucketTTL)
 	rlProfileRelationship := ratelimit.NewLimiter(cfg.RateLimit.ProfileRelationshipPerUserPerMinute, idleBucketTTL)
+	// GetProfile has its own bucket (RATE_LIMIT_PROFILE_VIEW_PER_MIN, 60/min) and a daily cap (limit_name
+	// "profile_view_daily", PROFILE_VIEWS_PER_DAY): without them it sat on the shared default with no daily bound,
+	// about 86,000 profiles a day per account (profile audit P1-3).
+	rlProfileView := ratelimit.NewLimiter(cfg.RateLimit.ProfileViewPerUserPerMinute, idleBucketTTL)
+	profileViewDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ProfileViewsPerDay)
 	// SearchPeople (30/min) and SearchPosts (20/min) have their own per-user buckets; GetTrends uses the 60/min
 	// default. SearchPeople alone also has a daily cap (limit_name "search_people_daily", SEARCH_PEOPLE_CALLS_PER_DAY).
 	rlSearchPeople := ratelimit.NewLimiter(cfg.RateLimit.SearchPeoplePerUserPerMinute, idleBucketTTL)
@@ -148,6 +153,10 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// (rlBookmarks, RATE_LIMIT_BOOKMARKS_PER_MIN, 30/min) and has its own per-uid daily call cap, limit_name
 	// "explore_hidden_daily" (EXPLORE_HIDDEN_PER_DAY, default 300), counting every call, a repeat hide included.
 	exploreHiddenDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ExploreHiddenPerDay)
+	// UpdateNotificationPrefs (a full rewrite of users/{uid}/settings/notifications) keeps the default per-minute bucket and
+	// has its own per-uid daily call cap, limit_name "notification_prefs_update_daily" (NOTIFICATION_PREFS_UPDATES_PER_DAY,
+	// default 100), counting every call. GetNotificationPrefs is a read and has no daily cap.
+	notificationPrefsUpdateDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.NotificationPrefsUpdatesPerDay)
 
 	// SendMessage has its own per-user bucket (RATE_LIMIT_MESSAGES_SEND_PER_MIN, 20/min per instance) and a per-uid
 	// daily call cap (MESSAGES_SENDS_PER_DAY, limit_name "messages_daily"); ListConversations and ListMessages share one read
@@ -304,6 +313,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			identityv1connect.IdentityServiceCheckHandleAvailabilityProcedure:       rlCheckHandle,
 			identityv1connect.IdentityServiceSuggestHandlesProcedure:                rlCheckHandle,
 			identityv1connect.IdentityServiceGetMeProcedure:                         rlGetMe,
+			identityv1connect.IdentityServiceGetProfileProcedure:                    rlProfileView,
 			identityv1connect.IdentityServiceGetCreatorInsightsProcedure:            rlCreatorInsights,
 			graphv1connect.GraphServiceFollowProcedure:                              rlGraphFollow,
 			graphv1connect.GraphServiceUnfollowProcedure:                            rlGraphFollow,
@@ -444,6 +454,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceCheckPostShareProcedure:        {Name: messagesShareChecksDailyName, Cap: messagesShareChecksDailyCap},
 
 			identityv1connect.IdentityServiceUpdateProfileProcedure: {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
+			identityv1connect.IdentityServiceGetProfileProcedure:    {Name: "profile_view_daily", Cap: profileViewDailyCap},
 
 			rankingsv1connect.RankingServiceRecordContentSignalProcedure: {Name: "rankings_signals_daily", Cap: rankingsSignalsDailyCap},
 			rankingsv1connect.RankingServiceSetRankingRegionProcedure:    {Name: "rankings_region_daily", Cap: rankingsRegionDailyCap},
@@ -455,6 +466,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 			searchv1connect.SearchServiceSearchPeopleProcedure:      {Name: "search_people_daily", Cap: searchPeopleDailyCap},
 			searchv1connect.SearchServiceMarkNotInterestedProcedure: {Name: "explore_hidden_daily", Cap: exploreHiddenDailyCap},
+
+			notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure: {Name: "notification_prefs_update_daily", Cap: notificationPrefsUpdateDailyCap},
 
 			graphv1connect.GraphServiceListFollowersProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
 			graphv1connect.GraphServiceListFollowingProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
@@ -509,11 +522,12 @@ func withCommitCapCutKey(rl ratelimit.Config, peek cutPeek) ratelimit.Config {
 }
 
 // RestrictedAllowedProcedures is the exact set of procedures a SUSPENDED or DELETING caller may still reach:
-// DeleteAccount only. A suspended user keeps the right to erase their own account, and a client
-// that retries DeleteAccount after a lost response must get a replay, not ACCOUNT_RESTRICTED. Build wires it into
-// authn.AccountStatusInterceptor and guard_test.go asserts it is exactly one procedure.
+// DeleteAccount, and their own enforcements and an appeal of them (enforcementReachable, the set a temporary
+// suspension leaves open too). A suspended user keeps the right to erase their own account, and a client that retries
+// DeleteAccount after a lost response must get a replay, not ACCOUNT_RESTRICTED. Build wires it into
+// authn.AccountStatusInterceptor and guard_test.go asserts the exact set.
 func RestrictedAllowedProcedures() []string {
-	return []string{identityv1connect.IdentityServiceDeleteAccountProcedure}
+	return enforcementReachable()
 }
 
 // profileExemptProcedures is the set of procedures allowed before a profile exists. Build and the

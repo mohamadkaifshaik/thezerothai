@@ -46,6 +46,13 @@ const kListFollowsLimit = 'list_follows';
 /// authoritative.
 const kMaxListFollows = 100;
 
+/// `metadata["quota"]` of FollowList's QUOTA_EXCEEDED (new follows per day).
+const kListFollowsDailyQuota = 'listFollows';
+
+/// The most Lists one person can newly follow per day (server quota); the
+/// server stays authoritative.
+const kMaxListFollowsPerDay = 30;
+
 /// Page size of ListFollowedLists and DiscoverLists.
 const kListFollowsPageSize = 20;
 

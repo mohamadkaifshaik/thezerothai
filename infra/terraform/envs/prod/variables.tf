@@ -2139,9 +2139,9 @@ variable "creator_insights_stats_since" {
 }
 
 variable "media_screen_mode" {
-  description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API (default) | remote = the private media-screen Cloud Run service. Switch to remote only after a media-screen revision is deployed."
+  description = "MEDIA_SCREEN_MODE: where GIF and video contact sheets are built. local = in the API | remote = the private media-screen Cloud Run service (the default since the media audit of 2026-12-13, so ffmpeg never takes the API's CPU or memory). The deploy pipeline (scripts/promotion/deploy-media-screen.sh) keeps the service on the API's image; if it is not serving, FinalizeUpload answers MEDIA_NOT_READY and the app retries, so nothing is rejected. Set local to fall back."
   type        = string
-  default     = "local"
+  default     = "remote"
 
   validation {
     condition     = contains(["local", "remote"], var.media_screen_mode)

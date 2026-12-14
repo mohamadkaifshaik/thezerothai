@@ -21,6 +21,10 @@ const kGroupWaitingForWelcome =
 const kGroupUntrusted =
     'This group\'s encryption includes a device that belongs to no member. Sending is paused until it is removed.';
 const kGroupMessageUnsent = 'This message was unsent';
+
+/// A message moderators took down after a report (the server also marks it
+/// unsent, so an older app shows [kGroupMessageUnsent]).
+const kGroupMessageRemoved = 'Removed by moderators';
 const kGroupMessageUnreadable = 'This message can\'t be read on this device';
 const kGroupMessageWaiting = 'Decrypting…';
 const kGroupMessageUnverified = 'Couldn\'t verify who sent this message';

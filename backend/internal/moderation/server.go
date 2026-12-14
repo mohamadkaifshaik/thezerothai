@@ -31,10 +31,15 @@ type Server struct {
 	moderationv1connect.UnimplementedModerationServiceHandler
 	svc   Service
 	flags FlagChecker
+	// enf serves GetMyEnforcements and SubmitAppeal (WithEnforcements).
+	enf EnforcementStore
+	now func() time.Time
 }
 
 // NewServer builds the Connect handler. Use with moderationv1connect.NewModerationServiceHandler.
-func NewServer(svc Service, fc FlagChecker) *Server { return &Server{svc: svc, flags: fc} }
+func NewServer(svc Service, fc FlagChecker) *Server {
+	return &Server{svc: svc, flags: fc, now: time.Now}
+}
 
 var _ moderationv1connect.ModerationServiceHandler = (*Server)(nil)
 
@@ -56,7 +61,7 @@ func (s *Server) ReportContent(ctx context.Context, req *connect.Request[moderat
 	m := req.Msg
 	targetType := targetTypeFromProto(m.GetTargetType())
 	switch targetType {
-	case TargetMessage, TargetList, TargetCommunity, TargetBeacon:
+	case TargetMessage, TargetGroupMessage, TargetList, TargetCommunity, TargetBeacon:
 		// Before any work, so the exhausted-quota fast path never runs for a switched-off feature.
 		if err := s.guardNotGloballyOff(ctx, uid, secondFlag(targetType)); err != nil {
 			return nil, err
@@ -87,6 +92,8 @@ func secondFlag(t TargetType) string {
 		return CommunitiesFlagName
 	case TargetBeacon:
 		return BeaconsFlagName
+	case TargetGroupMessage:
+		return GroupsFlagName
 	}
 	return MessagingFlagName
 }
@@ -124,6 +131,8 @@ func targetTypeFromProto(t moderationv1.ReportTargetType) TargetType {
 		return TargetCommunity
 	case moderationv1.ReportTargetType_REPORT_TARGET_TYPE_BEACON:
 		return TargetBeacon
+	case moderationv1.ReportTargetType_REPORT_TARGET_TYPE_GROUP_MESSAGE:
+		return TargetGroupMessage
 	}
 	return ""
 }
@@ -146,6 +155,14 @@ func reasonFromProto(r moderationv1.ReportReason) Reason {
 		return ReasonIllegal
 	case moderationv1.ReportReason_REPORT_REASON_IMPERSONATION:
 		return ReasonImpersonation
+	case moderationv1.ReportReason_REPORT_REASON_CHILD_SAFETY:
+		return ReasonChildSafety
+	case moderationv1.ReportReason_REPORT_REASON_SCAM:
+		return ReasonScam
+	case moderationv1.ReportReason_REPORT_REASON_CREDIBLE_THREAT:
+		return ReasonCredibleThreat
+	case moderationv1.ReportReason_REPORT_REASON_PRIVACY:
+		return ReasonPrivacy
 	case moderationv1.ReportReason_REPORT_REASON_OTHER:
 		return ReasonOther
 	}

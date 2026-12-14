@@ -60,8 +60,8 @@
 //     "list_members" (LIST_MAX_MEMBERS, 150 members per list); nothing is written.
 //   - FAILED_PRECONDITION + PROTECTED_ACCOUNT (AddListMember only, above).
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED: the per-minute buckets RATE_LIMIT_LISTS_WRITE_PER_MIN (30) and
-//     RATE_LIMIT_LISTS_READ_PER_MIN (30) per uid per instance (x 6 instances); honour retry_after. There is no daily
-//     cap and no persisted daily quota on lists: the 20-list and 150-member caps bound them.
+//     RATE_LIMIT_LISTS_READ_PER_MIN (30) per uid per instance (x 6 instances); honour retry_after. The one daily
+//     quota is FollowList's (30 new follows per IST day, QUOTA_EXCEEDED "listFollows"); the list and member caps bound the rest.
 //   - DEGRADED_MODE=readonly refuses every mutation through the existing interceptor; the reads still answer.
 package listsv1connect
 
@@ -143,7 +143,7 @@ type ListServiceClient interface {
 	CreateList(context.Context, *connect.Request[v1.CreateListRequest]) (*connect.Response[v1.CreateListResponse], error)
 	// Change a list's name, description or visibility. Owner only: any other caller, a missing list or a deleted one
 	// => NOT_FOUND. Only the fields that are set change; the field rules are CreateList's. Making a list private stops
-	// it serving non-owners at once on this instance and within 60 s on the others (the list instance cache).
+	// it serving non-owners at once on this instance and within 15 s on the others (the list instance cache). It also removes the list's followers for good (markers and follower_count).
 	// One transaction: idempotency doc, the list (fresh). A request that changes nothing writes only the idempotency doc.
 	// A rename of a list the caller has pinned also refreshes that tab's title (users/{uid}.homeTabs, through identity).
 	// A request that changes nothing writes only the idempotency doc; a replay writes nothing.
@@ -156,7 +156,7 @@ type ListServiceClient interface {
 	DeleteList(context.Context, *connect.Request[v1.DeleteListRequest]) (*connect.Response[v1.DeleteListResponse], error)
 	// One list's header. NOT_FOUND for every cause in the header comment. pinned_by_viewer comes from the caller's own
 	// users/{uid}.homeTabs, already read by the account-status interceptor.
-	// Cached: the list doc 60 s per instance (CACHE_LISTS_ENTRIES), the owner's profile through identity.Directory, the
+	// Cached: the list doc 15 s per instance (CACHE_LISTS_ENTRIES), the owner's profile through identity.Directory, the
 	// owner's graph snapshot 60 s (read for a non-owner caller only: blockedBy overflow, F4).
 	GetList(context.Context, *connect.Request[v1.GetListRequest]) (*connect.Response[v1.GetListResponse], error)
 	// An owner's lists, in creation order (oldest first). owner_id "" means the caller.
@@ -200,7 +200,7 @@ type ListServiceClient interface {
 	// list, an owner who is not ACTIVE or blocks either way, a missing or deleted list). Following a list the caller owns
 	// is success with no effect. Following again is success with no effect.
 	// Cap: LIST_FOLLOWS_MAX_PER_USER (100) follows per account => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] =
-	// "list_follows"; nothing is written.
+	// "list_follows"; nothing is written. Daily quota: 30 new follows per IST day => RESOURCE_EXHAUSTED + QUOTA_EXCEEDED, metadata["quota"] = "listFollows".
 	// One transaction: idempotency doc, the list (fresh: visibility is checked again inside it), the follow marker
 	// (create), and follower_count + 1 on the list. Rate limit: the lists write bucket.
 	FollowList(context.Context, *connect.Request[v1.FollowListRequest]) (*connect.Response[v1.FollowListResponse], error)
@@ -422,7 +422,7 @@ type ListServiceHandler interface {
 	CreateList(context.Context, *connect.Request[v1.CreateListRequest]) (*connect.Response[v1.CreateListResponse], error)
 	// Change a list's name, description or visibility. Owner only: any other caller, a missing list or a deleted one
 	// => NOT_FOUND. Only the fields that are set change; the field rules are CreateList's. Making a list private stops
-	// it serving non-owners at once on this instance and within 60 s on the others (the list instance cache).
+	// it serving non-owners at once on this instance and within 15 s on the others (the list instance cache). It also removes the list's followers for good (markers and follower_count).
 	// One transaction: idempotency doc, the list (fresh). A request that changes nothing writes only the idempotency doc.
 	// A rename of a list the caller has pinned also refreshes that tab's title (users/{uid}.homeTabs, through identity).
 	// A request that changes nothing writes only the idempotency doc; a replay writes nothing.
@@ -435,7 +435,7 @@ type ListServiceHandler interface {
 	DeleteList(context.Context, *connect.Request[v1.DeleteListRequest]) (*connect.Response[v1.DeleteListResponse], error)
 	// One list's header. NOT_FOUND for every cause in the header comment. pinned_by_viewer comes from the caller's own
 	// users/{uid}.homeTabs, already read by the account-status interceptor.
-	// Cached: the list doc 60 s per instance (CACHE_LISTS_ENTRIES), the owner's profile through identity.Directory, the
+	// Cached: the list doc 15 s per instance (CACHE_LISTS_ENTRIES), the owner's profile through identity.Directory, the
 	// owner's graph snapshot 60 s (read for a non-owner caller only: blockedBy overflow, F4).
 	GetList(context.Context, *connect.Request[v1.GetListRequest]) (*connect.Response[v1.GetListResponse], error)
 	// An owner's lists, in creation order (oldest first). owner_id "" means the caller.
@@ -479,7 +479,7 @@ type ListServiceHandler interface {
 	// list, an owner who is not ACTIVE or blocks either way, a missing or deleted list). Following a list the caller owns
 	// is success with no effect. Following again is success with no effect.
 	// Cap: LIST_FOLLOWS_MAX_PER_USER (100) follows per account => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] =
-	// "list_follows"; nothing is written.
+	// "list_follows"; nothing is written. Daily quota: 30 new follows per IST day => RESOURCE_EXHAUSTED + QUOTA_EXCEEDED, metadata["quota"] = "listFollows".
 	// One transaction: idempotency doc, the list (fresh: visibility is checked again inside it), the follow marker
 	// (create), and follower_count + 1 on the list. Rate limit: the lists write bucket.
 	FollowList(context.Context, *connect.Request[v1.FollowListRequest]) (*connect.Response[v1.FollowListResponse], error)

@@ -11,6 +11,7 @@ syntax = "proto3";
 package dzeroth.moderation.v1;
 
 import "dzeroth/common/v1/options.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1";
 
@@ -35,6 +36,18 @@ service ModerationService {
   // idempotency_key. idempotency_key (required, <= 64 chars) is still validated for contract uniformity.
   // A new report creates the report doc and charges the quota; a replay does neither. No async work.
   rpc ReportContent(ReportContentRequest) returns (ReportContentResponse);
+  // The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+  // decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+  // FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+  rpc GetMyEnforcements(GetMyEnforcementsRequest) returns (GetMyEnforcementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+  // characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+  // was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+  // idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+  // suspended account.
+  rpc SubmitAppeal(SubmitAppealRequest) returns (SubmitAppealResponse);
 }
 
 enum ReportTargetType {
@@ -73,6 +86,14 @@ enum ReportTargetType {
   // (else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "beacons", before any lookup); the existing
   // reports quota applies. Takedown is `opsctl beacon hide` (resolves the report TAKEDOWN).
   REPORT_TARGET_TYPE_BEACON = 6;
+  // A group chat message. target_id = "<groupId>:<msgId>": the group id and the message id, 32 lower-case hex each,
+  // joined by ":" (else VALIDATION "target_id"). Only a current member who could see the message (sent after they
+  // joined) may report it, and only someone else's text message that is not unsent; every other case is the one
+  // NOT_FOUND "message not found"; the caller's own message is VALIDATION "target_id". Needs FEATURE_GROUPS not globally
+  // off (FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "groups"). Evidence: that one message's text, the
+  // sender's handle and its time, nothing else of the group. An encrypted group's message needs message_payload exactly
+  // as a direct message does (the same commitment check against the group message's report_commitment).
+  REPORT_TARGET_TYPE_GROUP_MESSAGE = 7;
 }
 
 // Reasons shown in the client sheet. Values are never renumbered or reused (buf breaking).
@@ -87,6 +108,15 @@ enum ReportReason {
   REPORT_REASON_ILLEGAL = 7;
   REPORT_REASON_IMPERSONATION = 8;
   REPORT_REASON_OTHER = 9;
+  // Sexual exploitation or endangerment of a minor. Always URGENT and places the case under a preservation hold: the
+  // case, its reports and their evidence are kept (no retention expiry) until an ADMIN releases the hold.
+  REPORT_REASON_CHILD_SAFETY = 10;
+  // Fraud, phishing, a fake giveaway. With risky links in the snapshot the case is at least HIGH.
+  REPORT_REASON_SCAM = 11;
+  // A specific threat against a person or place. URGENT from an established reporter, like VIOLENCE.
+  REPORT_REASON_CREDIBLE_THREAT = 12;
+  // Someone's private information (address, documents, intimate images) shared without consent.
+  REPORT_REASON_PRIVACY = 13;
 }
 
 message ReportContentRequest {
@@ -120,4 +150,362 @@ message ReportContentResponse {
   string report_id = 1;
   // True when this reporter had already reported this target; nothing was written.
   bool already_reported = 2;
+}
+
+// ModerationAdminService is the platform moderators' queue (the moderation console). Every RPC first reads the caller's
+// staff role server-side (staffRoles/{uid}, never anything in the request) and refuses a caller whose role lacks the
+// permission with PERMISSION_DENIED + ERROR_REASON_FORBIDDEN, before any other lookup. Regular users and community
+// moderators are never staff: community moderators keep acting through dzeroth.communities.v1 only. No flag gates this
+// service: until an ADMIN grants a role (`opsctl staff`), no caller passes the role check.
+//
+// A case (moderationCases/{caseId}) groups every report about one target. Its state machine:
+//   PENDING -> IN_REVIEW (ClaimCase) -> ACTIONED | DISMISSED (ResolveCase); IN_REVIEW -> PENDING (ReleaseCase or lease expiry);
+//   DISMISSED -> PENDING when a new distinct reporter reports it again. APPEALED and APPEAL_RESOLVED are set by appeals.
+// Concurrency: every write carries the case's expected_version; a stale version is ABORTED + ERROR_REASON_MODERATION_CONFLICT and
+// writes nothing, so two moderators can never both act on one case. A claim is a 15-minute lease: another moderator's
+// live claim is FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT. Every state change writes its moderationAudit entry in the
+// same transaction. Reports never trigger an automated takedown: counts and weights only order the queue.
+// Privacy: reporter ids are returned to ADMIN only; a moderator sees each reporter's account age bucket.
+service ModerationAdminService {
+  // The caller's staff role (STAFF_ROLE_NONE for everyone else, never an error), so the client can show the console.
+  // A display hint only: every other RPC checks the role again.
+  rpc GetStaffRole(GetStaffRoleRequest) returns (GetStaffRoleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // The queue, highest priority first, then oldest first. state is required (UNSPECIFIED => VALIDATION "state");
+  // target_type and severity optionally narrow it. page_size 0 => 25, max 50. page_token is opaque; a malformed one is
+  // VALIDATION "page_token".
+  rpc ListCases(ListCasesRequest) returns (ListCasesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // One case with its reports (newest first, at most 50), the newest report's evidence and the case's audit trail
+  // (newest first, at most 50). Missing => NOT_FOUND.
+  rpc GetCase(GetCaseRequest) returns (GetCaseResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PENDING -> IN_REVIEW for the caller with a 15-minute lease. The caller's own live claim is renewed. A resolved case
+  // => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT.
+  rpc ClaimCase(ClaimCaseRequest) returns (ClaimCaseResponse);
+  // IN_REVIEW -> PENDING. Only the claimant, or an ADMIN, may release a live claim.
+  rpc ReleaseCase(ReleaseCaseRequest) returns (ReleaseCaseResponse);
+  // Close the case with action and a mandatory rule code (1-64 of [A-Z0-9_], else VALIDATION "rule_code"). The case must
+  // be IN_REVIEW and claimed by the caller (else FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT). Every OPEN report of the
+  // case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
+  // post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
+  rpc ResolveCase(ResolveCaseRequest) returns (ResolveCaseResponse);
+  // Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+  // content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+  // `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+  // LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+  // the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+  // enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+  // idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+  rpc EnforceAccount(EnforceAccountRequest) returns (EnforceAccountResponse);
+  // Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+  rpc ListAppeals(ListAppealsRequest) returns (ListAppealsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+  // moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+  // already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+  // ERROR_REASON_MODERATION_CONFLICT.
+  rpc ResolveAppeal(ResolveAppealRequest) returns (ResolveAppealResponse);
+}
+
+enum StaffRole {
+  STAFF_ROLE_UNSPECIFIED = 0;
+  STAFF_ROLE_NONE = 1;
+  STAFF_ROLE_PLATFORM_MODERATOR = 2;
+  STAFF_ROLE_ADMIN = 3;
+}
+
+enum CaseState {
+  CASE_STATE_UNSPECIFIED = 0;
+  CASE_STATE_PENDING = 1;
+  CASE_STATE_IN_REVIEW = 2;
+  CASE_STATE_ACTIONED = 3;
+  CASE_STATE_DISMISSED = 4;
+  CASE_STATE_APPEALED = 5;
+  CASE_STATE_APPEAL_RESOLVED = 6;
+}
+
+// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence, credible threat) from at
+// least one established reporter (account at least a week old), so a fresh account cannot page the on-call, or a
+// CHILD_SAFETY report from anyone; HIGH is an urgent reason from newer accounts only, 5 or more weighted reporters, or a
+// spam or scam report whose links score as high risk; NORMAL is the rest.
+enum CaseSeverity {
+  CASE_SEVERITY_UNSPECIFIED = 0;
+  CASE_SEVERITY_NORMAL = 1;
+  CASE_SEVERITY_HIGH = 2;
+  CASE_SEVERITY_URGENT = 3;
+}
+
+enum CaseAction {
+  CASE_ACTION_UNSPECIFIED = 0;
+  // No violation: every open report is resolved DISMISSED.
+  CASE_ACTION_DISMISS = 1;
+  // Take the content down (POST only for now): reports resolved TAKEDOWN.
+  CASE_ACTION_TAKEDOWN_CONTENT = 2;
+}
+
+// The reporter's account age when reporting, so a moderator can weigh a burst of new accounts without seeing who they are.
+enum ReporterAge {
+  REPORTER_AGE_UNSPECIFIED = 0;
+  REPORTER_AGE_UNDER_1_DAY = 1;
+  REPORTER_AGE_UNDER_1_WEEK = 2;
+  REPORTER_AGE_OLDER = 3;
+}
+
+message ReasonCount {
+  ReportReason reason = 1;
+  int32 count = 2;
+}
+
+message ModerationCase {
+  string case_id = 1;
+  ReportTargetType target_type = 2;
+  string target_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_CONDITIONAL];
+  string target_owner_id = 4 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  CaseState state = 5;
+  CaseSeverity severity = 6;
+  // Higher first. Derived from severity and the weighted reporter count; never set by a client.
+  int64 priority = 7;
+  // Distinct reporters, and their sum of trust weights (1 established, 0.5 under a week, 0.2 under a day).
+  int32 reporter_count = 8;
+  double weighted_reporters = 9;
+  repeated ReasonCount reasons = 10;
+  google.protobuf.Timestamp first_reported_at = 11;
+  google.protobuf.Timestamp last_reported_at = 12;
+  // Set while IN_REVIEW with a live lease.
+  string claimed_by = 13 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  google.protobuf.Timestamp claim_expires_at = 14;
+  // Optimistic-lock version; send it back as expected_version.
+  int64 version = 15;
+  CaseAction resolution = 16;
+  string rule_code = 17;
+  google.protobuf.Timestamp resolved_at = 18;
+  // Preservation hold (a CHILD_SAFETY report, or placed by an ADMIN): nothing of the case expires and account deletion
+  // of the target keeps it. Released only by an ADMIN (opsctl reports release-hold).
+  bool preservation_hold = 19;
+  // Server-computed phishing/spam signals of the links in the reported snapshots (SHORTENER, IP_HOST, PUNYCODE,
+  // USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
+  repeated string link_flags = 20;
+}
+
+message CaseReport {
+  string report_id = 1;
+  ReportReason reason = 2;
+  string note = 3;
+  google.protobuf.Timestamp created_at = 4;
+  ReporterAge reporter_age = 5;
+  // ADMIN only; "" for a moderator and for a reporter who deleted the account.
+  string reporter_id = 6 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  bool open = 7;
+}
+
+// The newest report's snapshot of the target, as the reporter saw it.
+message CaseEvidence {
+  // Ordered label/value pairs ("text", "author_handle", "display_name", "title", ...); only non-empty ones.
+  repeated EvidenceField fields = 1;
+  repeated string media_ids = 2;
+  // MESSAGE reports of an end-to-end encrypted message: the text was disclosed by the reporter; verified says it matches
+  // the sender's commitment. An encrypted, unverified message must be shown as NOT verified.
+  bool message_encrypted = 3;
+  bool message_verified = 4;
+  // The copied message text was deleted by its retention TTL.
+  bool text_expired = 5;
+}
+
+message EvidenceField {
+  string label = 1;
+  string value = 2;
+}
+
+message AuditTrailEntry {
+  string action = 1;
+  StaffRole actor_role = 2;
+  // "" for the system and for a reporter (never named).
+  string actor_id = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  string prior_state = 4;
+  string new_state = 5;
+  string reason_code = 6;
+  string note = 7;
+  google.protobuf.Timestamp at = 8;
+}
+
+message GetStaffRoleRequest {}
+
+message GetStaffRoleResponse {
+  StaffRole role = 1;
+}
+
+message ListCasesRequest {
+  CaseState state = 1;
+  ReportTargetType target_type = 2;
+  CaseSeverity severity = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListCasesResponse {
+  repeated ModerationCase cases = 1;
+  string next_page_token = 2;
+}
+
+message GetCaseRequest {
+  string case_id = 1;
+}
+
+message GetCaseResponse {
+  ModerationCase case = 1;
+  repeated CaseReport reports = 2;
+  CaseEvidence evidence = 3;
+  repeated AuditTrailEntry audit = 4;
+}
+
+message ClaimCaseRequest {
+  string case_id = 1;
+  int64 expected_version = 2;
+}
+
+message ClaimCaseResponse {
+  ModerationCase case = 1;
+}
+
+message ReleaseCaseRequest {
+  string case_id = 1;
+  int64 expected_version = 2;
+}
+
+message ReleaseCaseResponse {
+  ModerationCase case = 1;
+}
+
+message ResolveCaseRequest {
+  string case_id = 1;
+  int64 expected_version = 2;
+  CaseAction action = 3;
+  string rule_code = 4;
+  // Optional, <= 500 code points; kept in the audit log.
+  string note = 5;
+  string idempotency_key = 6;
+}
+
+message ResolveCaseResponse {
+  ModerationCase case = 1;
+  // Reports of the case closed by this call (0 on a replay).
+  int32 reports_resolved = 2;
+}
+
+// What an enforcement does. Restrictions are checked server-side on every call (60 s cache per instance).
+enum EnforcementKind {
+  ENFORCEMENT_KIND_UNSPECIFIED = 0;
+  // A recorded warning: no restriction.
+  ENFORCEMENT_KIND_WARN = 1;
+  // No new posts, replies, reposts, articles, plans, lists, communities, story nodes or profile edits until expires_at.
+  ENFORCEMENT_KIND_RESTRICT_POSTING = 2;
+  // No new direct or group messages (MLS control messages still pass) until expires_at.
+  ENFORCEMENT_KIND_RESTRICT_MESSAGING = 3;
+  // Left out of every leaderboard rollup until expires_at.
+  ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY = 4;
+  // Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  ENFORCEMENT_KIND_SUSPEND_TEMPORARY = 5;
+  // The account is suspended with `opsctl suspend-user` (its posts hidden) until an operator lifts it. No expires_at.
+  ENFORCEMENT_KIND_BAN = 6;
+}
+
+enum AppealState {
+  APPEAL_STATE_UNSPECIFIED = 0;
+  APPEAL_STATE_NONE = 1;
+  APPEAL_STATE_PENDING = 2;
+  APPEAL_STATE_UPHELD = 3;
+  APPEAL_STATE_OVERTURNED = 4;
+}
+
+enum AppealDecision {
+  APPEAL_DECISION_UNSPECIFIED = 0;
+  APPEAL_DECISION_UPHOLD = 1;
+  APPEAL_DECISION_OVERTURN = 2;
+}
+
+// One enforcement as its subject sees it.
+message Enforcement {
+  string enforcement_id = 1;
+  EnforcementKind kind = 2;
+  // The rule the decision cites (the moderator's rule code, e.g. SPAM_LINKS).
+  string rule_code = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Unset for WARN and BAN.
+  google.protobuf.Timestamp expires_at = 5;
+  // Whether it restricts the account now (not expired, not lifted). Always false for WARN.
+  bool active = 6;
+  AppealState appeal_state = 7;
+  // The content the decision was about, when it was content (POST, MESSAGE, LIST, COMMUNITY, BEACON): its type and
+  // id. Both unset for an ACCOUNT case, so content_id is never a user id.
+  ReportTargetType target_type = 8;
+  string content_id = 9;
+  google.protobuf.Timestamp appeal_decided_at = 10;
+}
+
+// An enforcement as staff see it.
+message StaffEnforcement {
+  Enforcement enforcement = 1;
+  string user_id = 2 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  string issued_by = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  string case_id = 4;
+  // The moderator's internal note (never shown to the subject).
+  string note = 5;
+  string appeal_text = 6;
+  google.protobuf.Timestamp appealed_at = 7;
+}
+
+message GetMyEnforcementsRequest {}
+
+message GetMyEnforcementsResponse {
+  repeated Enforcement enforcements = 1;
+}
+
+message SubmitAppealRequest {
+  string enforcement_id = 1;
+  string text = 2;
+  string idempotency_key = 3;
+}
+
+message SubmitAppealResponse {
+  Enforcement enforcement = 1;
+}
+
+message EnforceAccountRequest {
+  string case_id = 1;
+  EnforcementKind kind = 2;
+  int32 duration_days = 3;
+  string rule_code = 4;
+  // Optional, <= 500 code points; internal (audit log and staff view only).
+  string note = 5;
+  string idempotency_key = 6;
+}
+
+message EnforceAccountResponse {
+  StaffEnforcement enforcement = 1;
+}
+
+message ListAppealsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListAppealsResponse {
+  repeated StaffEnforcement appeals = 1;
+  string next_page_token = 2;
+}
+
+message ResolveAppealRequest {
+  string enforcement_id = 1;
+  AppealDecision decision = 2;
+  // Optional, <= 500 code points; internal.
+  string note = 3;
+}
+
+message ResolveAppealResponse {
+  StaffEnforcement enforcement = 1;
 }

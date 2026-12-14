@@ -5,12 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../auth/presentation/request_sign_out.dart';
+import '../../../moderation/presentation/account_status_screen.dart';
 
 /// Full-screen state for the signed-in account being suspended (or pending
-/// deletion): every RPC but DeleteAccount answers ACCOUNT_RESTRICTED, so the
-/// app has nothing to show. Offers sign-out only; it never says why or by
-/// whom (no oracle), and other people's suspended or hidden content
-/// keeps the ordinary "not available" wording elsewhere.
+/// deletion): every RPC but DeleteAccount and the caller's own moderation
+/// decisions (GetMyEnforcements, SubmitAppeal) answers ACCOUNT_RESTRICTED, so
+/// the app has nothing else to show. Offers Account status (the account's own
+/// decisions and their appeal, opened over this view: its route would show
+/// this view again) and sign-out. It never names a reporter or a moderator,
+/// and other people's suspended or hidden content keeps the ordinary "not
+/// available" wording elsewhere.
 class AccountRestrictedView extends StatelessWidget {
   const AccountRestrictedView({super.key});
 
@@ -55,6 +59,19 @@ class AccountRestrictedView extends StatelessWidget {
                     AppPillButton(
                       label: 'Sign out',
                       onPressed: () => unawaited(requestSignOut(context)),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppPillButton(
+                      key: const ValueKey('restricted-account-status'),
+                      label: kAccountStatusTitle,
+                      variant: AppButtonVariant.outline,
+                      onPressed: () => unawaited(
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AccountStatusScreen(),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),

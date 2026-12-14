@@ -604,7 +604,7 @@ func TestCreate_Integration_LineSeparatorStoredAsNewline(t *testing.T) {
 }
 
 // TestCreate_Integration_ReclaimedHandleResolvesToNewOwner (audit #21, D21 G5): bob is mentioned (this instance caches
-// bob -> uid-bob), bob renames to bob2 and carol claims "bob" on another instance. Once this instance sees bob2's
+// bob -> uid-bob), bob renames to bob2 and carol claims "bob" on another instance once bob's 14-day hold on it ends. Once this instance sees bob2's
 // profile (a rename seen through a fresher profile) the stale positive entry is a miss and the stored mention is
 // carol's. The 11 s expiry row needs a clock seam: identity.Cache.now is unexported, so a posts-package test cannot
 // advance it without a sleep (see the skipped subtest).
@@ -622,6 +622,11 @@ func TestCreate_Integration_ReclaimedHandleResolvesToNewOwner(t *testing.T) {
 		}
 		if _, err := other.identity.ChangeHandle(context.Background(), "uid-bob", key(2), "bob2"); err != nil {
 			t.Fatalf("rename: %v", err)
+		}
+		// The old handle is held for bob for identity.HandleReleaseHold; end the hold so carol can claim it.
+		if _, err := client.Collection("handles").Doc("bob").Update(context.Background(),
+			[]firestore.Update{{Path: "expireAt", Value: time.Now().Add(-time.Minute)}}); err != nil {
+			t.Fatalf("end hold: %v", err)
 		}
 		other.signUp(t, "uid-carol", "bob")
 		in.svc.directory.Forget("uid-bob")

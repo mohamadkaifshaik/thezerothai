@@ -39,7 +39,7 @@ func TestCommunity_Integration_CLI(t *testing.T) {
 	crepo := communities.NewFirestoreRepo(client, nil)
 	runCLI := func(args ...string) (code int, stdout, stderr string) {
 		open := func(context.Context, string) (*backends, error) {
-			return &backends{communities: crepo, removals: crepo, close: func() {}}, nil
+			return &backends{communities: crepo, removals: crepo, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 		}
 		var out, errOut bytes.Buffer
 		code = run(ctx, args, strings.NewReader(""), &out, &errOut, open, func() time.Time { return now })
@@ -134,7 +134,7 @@ func TestTakedownAndSuspend_Integration_CommunityRemovals(t *testing.T) {
 	crepo := communities.NewFirestoreRepo(client, nil)
 	runCLI := func(args ...string) (int, string, string) {
 		open := func(context.Context, string) (*backends, error) {
-			return &backends{moderator: prepo, removals: crepo, communities: crepo, accounts: &fakeAccounts{}, close: func() {},
+			return &backends{moderator: prepo, removals: crepo, communities: crepo, accounts: &fakeAccounts{}, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {},
 				sleep: func(context.Context, time.Duration) error { return nil }}, nil
 		}
 		var out, errOut bytes.Buffer

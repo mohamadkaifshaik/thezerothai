@@ -38,7 +38,9 @@ type chainDeps struct {
 	media                degraded.ProcedureSet
 	accountStatus        authn.AccountStatusProvider
 	restricted           []string
-	publicIDs            connect.Interceptor
+	// restrictions is the moderation restriction check (restrictions_interceptor.go), right after account status.
+	restrictions connect.Interceptor
+	publicIDs    connect.Interceptor
 }
 
 // sessionCutEnforced is the enforcement switch of the session cut: on unless device_sign_out is GLOBALLY off. Never "on
@@ -76,6 +78,7 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 		ratelimit.Interceptor(d.rateLimit),
 		degraded.Interceptor(d.degradedMode, d.media),
 		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...)),
+		d.restrictions,
 		mw.ErrorMapping(d.log),
 		d.publicIDs,
 	}

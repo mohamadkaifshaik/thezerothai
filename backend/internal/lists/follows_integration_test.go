@@ -187,16 +187,87 @@ func TestFollowsIntegration_PrivateListHidesFromFollowersAndDiscover(t *testing.
 	if _, err := e.svc.GetList(ctx, feViewer, id); !isNotFound(err) {
 		t.Fatalf("GetList of a private list by a follower: %v, want NOT_FOUND", err)
 	}
-	// The marker and the count are kept; the list is simply not shown. Public again: the follower sees it again.
-	if got := e.stored(t, id); got != 1 {
-		t.Fatalf("private list count %d, want 1", got)
+	// Going private revoked the follow for good: the marker and the count are gone, so it no longer uses the follower's cap.
+	if got := e.stored(t, id); got != 0 {
+		t.Fatalf("private list count %d, want 0", got)
 	}
+	if got := e.markersFor(t, id); got != 0 {
+		t.Fatalf("markers after private: %d, want 0", got)
+	}
+	// A late Unfollow by the old follower is a no-op: the count never goes below zero.
+	if err := e.svc.UnfollowList(ctx, feViewer, fk(), id); err != nil {
+		t.Fatalf("unfollow after revoke: %v", err)
+	}
+	if got := e.stored(t, id); got != 0 {
+		t.Fatalf("count after a late unfollow %d, want 0", got)
+	}
+	// Public again: the old follower does not silently come back.
 	if _, err := e.svc.UpdateList(ctx, feOwner, UpdateInput{Key: fk(), ListID: id, IsPrivate: ptr(false)}); err != nil {
 		t.Fatalf("make public: %v", err)
 	}
 	followed, err = e.svc.ListFollowedLists(ctx, feViewer, 20, "")
-	if err != nil || len(followed.Views) != 1 || !followed.Views[0].FollowedByViewer {
+	if err != nil || len(followed.Views) != 0 {
 		t.Fatalf("followed lists after public again: %+v, err %v", followed, err)
+	}
+	if v, err := e.svc.GetList(ctx, feViewer, id); err != nil || v.FollowedByViewer || v.Header.FollowerCount != 0 {
+		t.Fatalf("GetList after public again: %+v, err %v; want visible, not followed, count 0", v, err)
+	}
+}
+
+// Going private with the request replayed (a retry after a lost response, or after a failed sweep) sweeps again and
+// still answers; a list re-published before the replay keeps the followers it gained since.
+func TestFollowsIntegration_PrivateReplaySweepsAndPublicStops(t *testing.T) {
+	e := newFollowEnv(t)
+	ctx := context.Background()
+	id := e.publicList(t)
+	e.follow(t, feViewer, id)
+	key := fk()
+	if _, err := e.svc.UpdateList(ctx, feOwner, UpdateInput{Key: key, ListID: id, IsPrivate: ptr(true)}); err != nil {
+		t.Fatalf("make private: %v", err)
+	}
+	if _, err := e.svc.UpdateList(ctx, feOwner, UpdateInput{Key: key, ListID: id, IsPrivate: ptr(true)}); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	if _, err := e.svc.UpdateList(ctx, feOwner, UpdateInput{Key: fk(), ListID: id, IsPrivate: ptr(false)}); err != nil {
+		t.Fatalf("make public: %v", err)
+	}
+	e.follow(t, feViewer2, id)
+	if n, err := e.repo.RevokeFollowers(ctx, id); err != nil || n != 0 {
+		t.Fatalf("revoke on a public list: n=%d err=%v, want 0 and nil", n, err)
+	}
+	if got, m := e.stored(t, id), e.markersFor(t, id); got != 1 || m != 1 {
+		t.Fatalf("count %d markers %d, want 1 and 1", got, m)
+	}
+	if n, err := e.repo.RevokeFollowers(ctx, "0000000000000000999"); err != nil || n != 0 {
+		t.Fatalf("revoke on a missing list: n=%d err=%v", n, err)
+	}
+}
+
+// The daily follow quota (quotas/{uid}.listFollows) refuses the follow past the cap with QUOTA_EXCEEDED and writes nothing;
+// a repeat follow of a list already followed is not charged.
+func TestFollowsIntegration_DailyQuotaRefuses(t *testing.T) {
+	e := newFollowEnv(t)
+	ctx := context.Background()
+	ids := []string{e.publicList(t), e.publicList(t), e.publicList(t)}
+	uidKey := func() string { return idempotency.Key(feViewer, rpcFollowList, fk()) }
+	for _, id := range ids[:2] {
+		if _, err := e.repo.Follow(ctx, FollowParams{UID: feViewer, ListID: id, IdemKey: uidKey(), RequestHash: followHash(id), MaxFollows: 100, MaxPerDay: 2}); err != nil {
+			t.Fatalf("follow under the quota: %v", err)
+		}
+	}
+	if res, err := e.repo.Follow(ctx, FollowParams{UID: feViewer, ListID: ids[0], IdemKey: uidKey(), RequestHash: followHash(ids[0]), MaxFollows: 100, MaxPerDay: 2}); err != nil || res.Outcome != Unchanged {
+		t.Fatalf("repeat follow at the quota: %+v %v, want Unchanged and no error", res, err)
+	}
+	_, err := e.repo.Follow(ctx, FollowParams{UID: feViewer, ListID: ids[2], IdemKey: uidKey(), RequestHash: followHash(ids[2]), MaxFollows: 100, MaxPerDay: 2})
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodeResourceExhausted || ae.Metadata["quota"] != string(quota.ListFollows) {
+		t.Fatalf("follow past the quota: %v, want RESOURCE_EXHAUSTED quota=listFollows", err)
+	}
+	if got := e.markersOf(t, feViewer); got != 2 {
+		t.Fatalf("markers after the refused follow: %d, want 2", got)
+	}
+	if got := e.stored(t, ids[2]); got != 0 {
+		t.Fatalf("refused follow moved the count to %d", got)
 	}
 }
 

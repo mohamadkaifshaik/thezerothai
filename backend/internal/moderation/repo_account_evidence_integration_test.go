@@ -69,7 +69,7 @@ func TestRepo_AccountEvidenceRoundTripAndPostReportsKeepTheirShape(t *testing.T)
 	}
 
 	// PROFILE_CLEARED is storable, retention starts at the resolve like any other resolution.
-	res, err := repo.Resolve(context.Background(), acct.ID, ResolutionProfileCleared, "website removed", t0.Add(time.Hour))
+	res, err := repo.Resolve(context.Background(), seedModerator(t, repo), acct.ID, ResolutionProfileCleared, "website removed", t0.Add(time.Hour))
 	if err != nil || res.Status != StatusResolved || res.Resolution != ResolutionProfileCleared || res.ResolutionNote != "website removed" {
 		t.Fatalf("resolve = %+v err=%v", res, err)
 	}

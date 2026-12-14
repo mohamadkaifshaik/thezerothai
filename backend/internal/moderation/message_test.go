@@ -41,6 +41,13 @@ func (f *fakeLookup) ReportableMessage(_ context.Context, callerUID, convID, msg
 	return f.msg, f.err
 }
 
+// ReportableGroupMessage records "group|" + the same, so a test can tell which lookup ran.
+func (f *fakeLookup) ReportableGroupMessage(_ context.Context, callerUID, gid, msgID string, payload []byte) (ReportedMessage, error) {
+	f.calls = append(f.calls, "group|"+callerUID+"|"+gid+"|"+msgID)
+	f.payloads = append(f.payloads, payload)
+	return f.msg, f.err
+}
+
 func (f *fixture) msgSvc(l MessageLookup) Service {
 	return New(Deps{
 		Repo: f.repo, Posts: f.posts, Accounts: f.accounts, Directory: f.dir, Messages: l,
@@ -385,5 +392,40 @@ func TestReport_MessageEvidenceTextReachesTheRepo(t *testing.T) {
 	}
 	if got := f.repo.calls[0].Report; got.Evidence == nil || got.Evidence.Text != "x" || !got.ExpireAt.IsZero() {
 		t.Errorf("report = %+v, want text kept for the repo and no parent expireAt", got)
+	}
+}
+
+// A GROUP_MESSAGE report goes to the group lookup with the same shape rules, evidence and link signals.
+func TestReport_GroupMessageUsesTheGroupLookup(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	sent := f.now.Add(-time.Hour)
+	l := &fakeLookup{msg: ReportedMessage{SenderUID: sender, SenderHandle: "mallory", Text: "claim your prize https://bit.ly/x", CreatedAt: sent}}
+	in := msgInput()
+	in.TargetType, in.Reason = TargetGroupMessage, ReasonScam
+	res, err := f.msgSvc(l).Report(gctx(), reporter, in)
+	if err != nil || res.ReportID != ReportID(reporter, TargetGroupMessage, okTarget) {
+		t.Fatalf("res = %+v %v", res, err)
+	}
+	if want := []string{"group|" + reporter + "|" + okConv + "|" + okMsg}; !reflect.DeepEqual(l.calls, want) {
+		t.Fatalf("lookup calls = %v, want %v", l.calls, want)
+	}
+	r := f.repo.calls[0].Report
+	if r.TargetType != TargetGroupMessage || r.TargetOwnerID != sender || r.Evidence.Text != "claim your prize https://bit.ly/x" ||
+		!reflect.DeepEqual(r.LinkFlags, []LinkFlag{LinkCredentialBait, LinkShortener}) {
+		t.Fatalf("report = %+v flags=%v", r, r.LinkFlags)
+	}
+	// A malformed group target is VALIDATION target_id before any read.
+	in.TargetID = "nope"
+	_, err = f.msgSvc(l).Report(gctx(), reporter, in)
+	wantAPIErr(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+	if len(l.calls) != 1 {
+		t.Fatalf("a malformed target was looked up: %v", l.calls)
+	}
+	if !TargetGroupMessage.hasEvidenceChild() || !TargetMessage.hasEvidenceChild() || TargetPost.hasEvidenceChild() {
+		t.Fatal("hasEvidenceChild")
+	}
+	if secondFlag(TargetGroupMessage) != GroupsFlagName || targetTypeToProto(TargetGroupMessage) != moderationv1.ReportTargetType_REPORT_TARGET_TYPE_GROUP_MESSAGE {
+		t.Fatal("group message wiring")
 	}
 }

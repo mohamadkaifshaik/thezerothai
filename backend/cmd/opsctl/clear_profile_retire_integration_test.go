@@ -16,9 +16,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
-	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
-	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
 )
 
 // Through `opsctl clear-profile-fields` on the emulators: the same retire step the Pub/Sub
@@ -74,11 +72,12 @@ func TestClearProfileFields_Integration_RetiresClearedImages(t *testing.T) {
 		t.Helper()
 		open := func(context.Context, string) (*backends, error) {
 			b := &backends{
-				reports:    moderation.NewFirestoreRepo(client, quota.New(client)),
+				reports:    seededModRepo(t, client),
 				profiles:   identityRepo,
 				retireMode: mode,
 				retireErr:  modeErr,
-				close:      func() {},
+				staff:      seededModRepo(t, client), audit: seededModRepo(t, client),
+				close: func() {},
 			}
 			if modeErr == nil {
 				b.retire = media.NewJobs(media.NewFirestoreRepo(client, media.WriteDeps{}), nil, nil, nil).
