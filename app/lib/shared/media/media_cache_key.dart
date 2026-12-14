@@ -14,7 +14,7 @@ import 'package:cached_network_image_platform_interface/cached_network_image_pla
 /// while replaced avatars (which mint a new object ID) naturally miss and fetch
 /// the new bytes.
 final RegExp _immutableServingPath = RegExp(
-  r'/m/[0-9]{19}(?:-[0-9a-f]{32})?(?:_t)?\.(?:jpg|jpeg|png|webp|gif|mp4)$',
+  r'/m/[0-9]{19}(?:-[0-9a-f]{32})?(?:_t)?\.(?:jpg|webp|gif|mp4)$',
 );
 
 /// Returns a query-free cache key for immutable Dzeroth media URLs, or `null`

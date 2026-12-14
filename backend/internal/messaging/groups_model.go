@@ -105,6 +105,9 @@ type GroupMsgDoc struct {
 	UpdatedAt time.Time `firestore:"updatedAt"`
 	EditedAt  time.Time `firestore:"editedAt,omitempty"`
 	Unsent    bool      `firestore:"unsent,omitempty"`
+	// Removed: a moderator took the message down (TakedownGroupMessage). It is also Unsent, so every client, an old one
+	// included, shows no content; a client that knows Removed says why.
+	Removed bool `firestore:"removed,omitempty"`
 	// Encrypted groups: the MLS application message, the sender's report commitment, the pair it was built in and
 	// whether it is a control payload (no preview, unread or push). Ciphertext and Commitment are deleted by an unsend.
 	Ciphertext []byte `firestore:"ciphertext,omitempty"`

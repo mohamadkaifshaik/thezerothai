@@ -122,7 +122,7 @@ void main() {
     );
   }
 
-  testWidgets('shows the signed-in email', (tester) async {
+  testWidgets('shows the signed-in email, masked', (tester) async {
     const user = AppUser(
       uid: 'uid-1',
       email: 'a@example.com',
@@ -140,7 +140,7 @@ void main() {
 
     await tester.pumpWidget(wrap());
 
-    expect(find.text('a@example.com'), findsOneWidget);
+    expect(find.text('a•••••@example.com'), findsOneWidget);
   });
 
   testWidgets('tapping "Sign out" dispatches AuthSignOutRequested', (
@@ -153,6 +153,8 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.pump();
     await tester.tap(find.text('Sign out'));
     await tester.pump();
 
@@ -289,9 +291,9 @@ void main() {
   });
 
   group('under the shell bar (bottom inset)', () {
-    Finder signOut() => find.widgetWithText(OutlinedButton, 'Log out');
+    Finder signOut() => find.widgetWithText(OutlinedButton, 'Sign out');
 
-    /// The height at which Log out ends 40 dp above the
+    /// The height at which Sign out ends 40 dp above the
     /// bottom edge: inside the 78 dp of the floating bar, on a list that
     /// fits the screen without the bar.
     Future<double> shortHeight(WidgetTester tester) async {
@@ -309,7 +311,7 @@ void main() {
       );
     });
 
-    testWidgets('Log out ends above the pill and takes the '
+    testWidgets('Sign out ends above the pill and takes the '
         'tap', (tester) async {
       final height = await shortHeight(tester);
       _setView(tester, height);
@@ -325,6 +327,5 @@ void main() {
       await tester.pump();
       verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
     });
-
   });
 }

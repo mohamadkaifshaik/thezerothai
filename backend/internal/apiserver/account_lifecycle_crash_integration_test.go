@@ -618,6 +618,9 @@ func relaxLimits(c *config.Config) {
 	c.RateLimit.PerIPPerMinute = 1_000_000
 	c.RateLimit.PerUserPerMinute = 1_000_000
 	c.RateLimit.GetMePerUserPerMinute = 1_000_000
+	// GetProfile left the default bucket for its own (profile audit P1-3); relaxed with it.
+	c.RateLimit.ProfileViewPerUserPerMinute = 1_000_000
+	c.RateLimit.ProfileViewsPerDay = 1_000_000
 	c.RateLimit.CreatorInsightsPerUserPerMinute = 1_000_000
 	c.RateLimit.PostCreatePerMinute = 1_000_000
 	c.RateLimit.GraphFollowPerMinute = 1_000_000

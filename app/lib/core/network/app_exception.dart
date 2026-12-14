@@ -137,9 +137,73 @@ final class IdempotencyKeyReusedException extends AppException {
   const IdempotencyKeyReusedException(super.message);
 }
 
-/// The account is suspended or pending deletion.
+/// What a moderation restriction blocks (`restriction` in the error's
+/// metadata). Null on an [AccountRestrictedException] for an account that is
+/// suspended by an operator or pending deletion (no metadata).
+enum AccountRestriction {
+  /// The whole account (a temporary suspension): only Account status, the
+  /// appeal and Delete account still work.
+  account,
+
+  /// New posts, replies, lists, communities and profile edits.
+  posting,
+
+  /// New direct and group messages.
+  messaging;
+
+  static AccountRestriction? fromWire(String? value) => switch (value) {
+    'account' => account,
+    'posting' => posting,
+    'messaging' => messaging,
+    _ => null,
+  };
+}
+
+/// The account is suspended or pending deletion, or a moderation decision
+/// restricts what this call does ([restriction] until [until]).
 final class AccountRestrictedException extends AppException {
-  const AccountRestrictedException(super.message);
+  const AccountRestrictedException(
+    super.message, {
+    this.restriction,
+    this.until,
+  });
+
+  /// Set only for a moderation restriction (the server's `restriction`).
+  final AccountRestriction? restriction;
+
+  /// When [restriction] ends (the server's `until`, RFC 3339), in UTC.
+  final DateTime? until;
+}
+
+/// What a [ModerationConflictException] is about.
+enum ModerationConflict {
+  /// The case changed since it was read: reload it, then retry.
+  changed,
+
+  /// Another moderator is reviewing it.
+  claimed,
+
+  /// It is not in a state that allows this (closed, or not claimed by you).
+  state,
+
+  /// A value this build does not know.
+  unknown;
+
+  static ModerationConflict fromWire(String? v) => switch (v) {
+    'changed' => changed,
+    'claimed' => claimed,
+    'state' => state,
+    _ => unknown,
+  };
+}
+
+/// A moderator console action lost a race with another moderator or a new
+/// report (`MODERATION_CONFLICT`, `metadata["conflict"]`). Never retried as
+/// is: the console reloads the case first.
+final class ModerationConflictException extends AppException {
+  const ModerationConflictException(super.message, this.conflict);
+
+  final ModerationConflict conflict;
 }
 
 /// The caller blocks the target (e.g. `Follow`). Unblock first; never

@@ -95,6 +95,8 @@ func TestCheckAndReserve(t *testing.T) {
 		{"new conversations at the cap", DMNew, Record{Day: "d", DMNew: 20}, 20, true, Record{}, "dmNew"},
 		{"first sign-in method removal", SignInMethodRemovals, Record{Day: "d", Reports: 1}, 10, false, Record{Day: "d", Reports: 1, SignInMethodRemovals: 1}, ""},
 		{"sign-in method removals at the cap", SignInMethodRemovals, Record{Day: "d", SignInMethodRemovals: 10}, 10, true, Record{}, "signInMethodRemovals"},
+		{"first list follow of the day", ListFollows, Record{Day: "d", Posts: 3}, 30, false, Record{Day: "d", Posts: 3, ListFollows: 1}, ""},
+		{"list follows at the cap", ListFollows, Record{Day: "d", ListFollows: 30}, 30, true, Record{}, "listFollows"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

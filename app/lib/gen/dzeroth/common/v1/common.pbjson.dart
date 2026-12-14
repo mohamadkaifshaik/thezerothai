@@ -63,6 +63,7 @@ const ErrorReason$json = {
     {'1': 'ERROR_REASON_SESSION_ENDED', '2': 26},
     {'1': 'ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED', '2': 27},
     {'1': 'ERROR_REASON_SUBSCRIPTION_REQUIRED', '2': 28},
+    {'1': 'ERROR_REASON_MODERATION_CONFLICT', '2': 29},
   ],
 };
 
@@ -86,7 +87,7 @@ final $typed_data.Uint8List errorReasonDescriptor = $convert.base64Decode(
     'NSWVBUSU9OX1JFUVVJUkVEEBgSHwobRVJST1JfUkVBU09OX0RFVklDRV9SRU1PVkVEEBkSHgoa'
     'RVJST1JfUkVBU09OX1NFU1NJT05fRU5ERUQQGhIrCidFUlJPUl9SRUFTT05fU0lHTl9JTl9NRV'
     'RIT0RfVU5DT05GSVJNRUQQGxImCiJFUlJPUl9SRUFTT05fU1VCU0NSSVBUSU9OX1JFUVVJUkVE'
-    'EBw=');
+    'EBwSJAogRVJST1JfUkVBU09OX01PREVSQVRJT05fQ09ORkxJQ1QQHQ==');
 
 @$core.Deprecated('Use authorSnapshotDescriptor instead')
 const AuthorSnapshot$json = {

@@ -65,6 +65,16 @@ type backends struct {
 	// moderation: report list/show/resolve, post takedown, and the account status change.
 	reports   moderation.Ops
 	moderator posts.Moderator
+	// staff is the server-side staff role store every moderator command authorizes against (staff.go); audit is the
+	// append-only moderation log. actor is set by run once --actor is authorized, before the command runs.
+	staff moderation.StaffStore
+	audit moderation.AuditLog
+	// cases serves reports backfill-cases, hold and release-hold.
+	cases caseStore
+	// bans records the BAN enforcement of suspend-user (and lifts it in unsuspend-user), so the account sees the
+	// decision and can appeal it. nil skips the record (tests).
+	bans  banRecorder
+	actor moderation.Actor
 	// messages takes one direct message down (`opsctl messages takedown`).
 	messages messaging.Moderator
 	// placeholder serves `messages migrate-placeholder` (L-2): the dev-only rewrite of the legacy erased-user placeholder.
@@ -125,6 +135,8 @@ type backends struct {
 	// built per run from the explicit --profile-retire and --dry-run).
 	mediaBackfill   mediaOrphanBackfiller
 	newMediaSweeper mediaSweeperFactory
+	// mediaUnscreened serves count-unscreened-media (read-only): media's count of READY_UNSCREENED documents.
+	mediaUnscreened mediaUnscreenedCounter
 	// shareMarkers and shareCounts serve recount-shares: engagement's marker count and posts' stored shareCount.
 	shareMarkers shareMarkerCounter
 	shareCounts  posts.ShareCounter
@@ -227,6 +239,10 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		postsExporter:            postsRepo,
 		profile:                  identityRepo.GetProfile,
 		reports:                  moderationRepo,
+		staff:                    moderationRepo,
+		audit:                    moderationRepo,
+		cases:                    moderationRepo,
+		bans:                     moderationRepo,
 		messages:                 msgRepo,
 		placeholder:              msgRepo,
 		plaintext:                msgRepo,
@@ -257,6 +273,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		listAuthUsers:            lister,
 		usersExist:               newUsersExist(client),
 		mediaBackfill:            mediaRepo,
+		mediaUnscreened:          mediaRepo,
 		newMediaSweeper:          newMediaSweeper,
 		shareMarkers:             engagementRepo,
 		shareCounts:              postsRepo,
@@ -293,7 +310,9 @@ const usage = `usage:
   opsctl media-orphan-sweep --project P --profile-retire off|all [--dry-run]   (drains the daily orphan sweep's
                           backlog in delete mode whatever MEDIA_ORPHAN_SWEEP says; --profile-retire has no default and the
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage
+  opsctl count-unscreened-media --project P   (read-only; one count query: media still READY_UNSCREENED, which nothing
+                          produces any more; the read paths that accept it can go once this is 0 in every project)
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + staffUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -312,6 +331,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		// `opsctl waitlist counts|export|mark-notified|remove ...`: its own flags, validated before anything is opened.
 		return waitlistCommand(ctx, rest, in, out, errOut, open, now)
 	}
+	if cmd == "staff" || cmd == "audit" {
+		// `opsctl staff <bootstrap|grant|revoke|list>` and `opsctl audit list`: their own flags (staff.go).
+		return staffCommand(ctx, cmd, rest, in, out, errOut, open, now)
+	}
 	if cmd == "story" {
 		// `opsctl story <queue|counts|review|scam|clear-scam|misleading|title|unlink|mute-voter> ...`: its own flags,
 		// validated before anything is opened.
@@ -327,6 +350,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	after := fs.String("after", "", "backfill-has-media, backfill-media-orphans, recount-children, recount-list-follows --all-missing, search backfill-name-keys: resume after this post, media, list or community id (the checkpoint a capped run printed)")
 	confirmDate := fs.String("confirm", "", "messages purge-plaintext (required): today's date in IST (Asia/Kolkata) as YYYY-MM-DD")
 	profileRetire := fs.String("profile-retire", "", "media-orphan-sweep (required, no default): off|all, which unshown profile images the sweep may delete (the legacy banner is read as off)")
+	actorFlag := fs.String("actor", "", "every moderator command: the staff member running it (default $"+actorEnv+"); see staff.go")
 	write := fs.Bool("write", false, "recount-shares, recount-list-follows, recount-replies, recount-quotes, recount-children, search backfill-name-keys: write (without it the command only prints the counts)")
 	var bulk bulkRecountFlags
 	fs.StringVar(&bulk.before, "before", "", "recount-children (required): scan only posts created before this RFC 3339 time")
@@ -354,7 +378,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	switch cmd {
 	case "purge-graph", "export-graph", "purge-posts", "export-posts", "check-t26",
 		"reports", "takedown-post", "restore-post", "suspend-user", "unsuspend-user", "backfill-has-media", "backfill-thread-fields", "backfill-article-excerpts", "clear-profile-fields",
-		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "recount-shares", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
+		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "count-unscreened-media", "recount-shares", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
 		"backfill-public-ids", "public-id":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
@@ -387,7 +411,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		}
 		return 0
 	}
-	if cmd == "messages" && (sub == "takedown" || sub == "loghash") && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+	if cmd == "messages" && (sub == "takedown" || sub == "takedown-group" || sub == "loghash") && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		msgTarget, rest = rest[0], rest[1:]
 	}
 	var trendTag string
@@ -406,8 +430,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	if cmd == "community" && (sub == "suspend" || sub == "restore" || sub == "archive" || isHiddenSub(sub)) && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		communityID, rest = rest[0], rest[1:]
 	}
-	if cmd == "messages" && sub != "takedown" && sub != "loghash" && sub != "migrate-placeholder" && sub != "plaintext-count" && sub != "purge-plaintext" && sub != "request-pending-check" { // before the flags: a stray positional would otherwise be reported instead
-		fmt.Fprintf(errOut, "messages needs a sub-command: takedown, loghash, migrate-placeholder, plaintext-count, purge-plaintext or request-pending-check\n%s", usage)
+	if cmd == "messages" && sub != "takedown" && sub != "takedown-group" && sub != "loghash" && sub != "migrate-placeholder" && sub != "plaintext-count" && sub != "purge-plaintext" && sub != "request-pending-check" { // before the flags: a stray positional would otherwise be reported instead
+		fmt.Fprintf(errOut, "messages needs a sub-command: takedown, takedown-group, loghash, migrate-placeholder, plaintext-count, purge-plaintext or request-pending-check\n%s", usage)
 		return 2
 	}
 	if err := fs.Parse(rest); err != nil {
@@ -511,7 +535,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 2
 	}
 	if cmd == "reports" && sub == "" {
-		fmt.Fprintf(errOut, "reports needs a sub-command: list, show or resolve\n%s", usage)
+		fmt.Fprintf(errOut, "reports needs a sub-command: list, show, resolve, backfill-cases, hold or release-hold\n%s", usage)
 		return 2
 	}
 	if cmd == "trends" {
@@ -594,7 +618,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	}
 	// check-t26 scans every Auth user, backfill-has-media every post; the report and post moderation commands address a
 	// report or post id.
-	needUID := cmd != "check-t26" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-article-excerpts" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
+	needUID := cmd != "check-t26" && cmd != "count-unscreened-media" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-article-excerpts" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
 	if needUID && *uid == "" {
 		fmt.Fprintf(errOut, "--uid is required\n%s", usage)
 		return 2
@@ -646,12 +670,34 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 1
 	}
 
+	mc, isMod := moderatorCommand(cmd, sub)
+	actorUID := resolveActorFlag(*actorFlag)
+	if isMod && actorUID == "" {
+		fmt.Fprintf(errOut, "--actor is required for %s (or set %s)\n%s", mc.name, actorEnv, usage)
+		return 2
+	}
+	if !isMod && *actorFlag != "" {
+		fmt.Fprintf(errOut, "--actor is not supported by %s\n%s", cmd, usage)
+		return 2
+	}
+
 	b, err := open(ctx, *project)
 	if err != nil {
 		fmt.Fprintf(errOut, "open backends: %v\n", err)
 		return 1
 	}
 	defer b.close()
+	if isMod {
+		// Server-side role check before anything is read or written; the actor is what every audit entry records.
+		if b.actor, err = authorizeActor(ctx, b, actorUID, mc.perm); err != nil {
+			fmt.Fprintf(errOut, "%s: %v\n", cmd, err)
+			var ue *usageError
+			if errors.As(err, &ue) {
+				return 2
+			}
+			return 1
+		}
+	}
 
 	switch cmd {
 	case "check-t26":
@@ -666,6 +712,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = backfillMediaOrphans(ctx, b, *after, *dryRun, out, now)
 	case "media-orphan-sweep":
 		err = mediaOrphanSweep(ctx, b, sweepRetire, *dryRun, out, now)
+	case "count-unscreened-media":
+		err = countUnscreenedMedia(ctx, b, out)
 	case "backfill-public-ids":
 		err = backfillPublicIDs(ctx, b, pubArgs, out, now)
 	case "public-id":
@@ -686,6 +734,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			err = requestPendingCheck(ctx, b, *project, out, now)
 		case "purge-plaintext":
 			err = purgePlaintext(ctx, b, purgeArgs, out, now)
+		case "takedown-group":
+			err = takedownGroupMessage(ctx, b, *project, msgConvID, msgID, ma, out, now)
 		default:
 			err = takedownMessage(ctx, b, *project, msgConvID, msgID, ma, out, now)
 		}
@@ -734,6 +784,16 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = clearProfileFields(ctx, b, *project, *uid, clearFields, ma, out, now)
 	default:
 		err = export(ctx, b, *uid, *outFile, out)
+	}
+	if isMod && mc.write && !*dryRun {
+		// Success or failure, the attempt is recorded; a usage error wrote nothing and is not.
+		var ue *usageError
+		if !errors.As(err, &ue) {
+			t, id := auditTarget(cmd, sub, ma, *uid, msgTarget, listID, beaconID, communityID, trendTag)
+			if aerr := appendEnforcementAudit(ctx, b, b.actor, mc, t, id, ma, err, now()); aerr != nil && err == nil {
+				err = aerr
+			}
+		}
 	}
 	if errors.Is(err, errFound) {
 		return exitFound // the check printed its counts and verdict on out

@@ -128,6 +128,9 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final editing = _cubit.existing != null;
+    // A public List being made private: its followers are removed for good
+    // (the server revokes them), so say so before Save.
+    final goingPrivate = editing && !_cubit.existing!.isPrivate && _private;
     return BlocConsumer<ListEditorCubit, ListEditorState>(
       listenWhen: (a, b) => a.outcome != b.outcome && b.outcome != null,
       listener: (context, state) => Navigator.of(context).pop(state.outcome),
@@ -195,7 +198,12 @@ class _ListEditorSheetState extends State<ListEditorSheet> {
                                     style: theme.textTheme.titleMedium,
                                   ),
                                   Text(
-                                    _private
+                                    goingPrivate
+                                        ? 'Only you will see this List. Its '
+                                              'followers are removed and '
+                                              "won't come back if you make "
+                                              'it public again.'
+                                        : _private
                                         ? 'Only you can see this List.'
                                         : 'Anyone can see this List and who '
                                               'is in it.',

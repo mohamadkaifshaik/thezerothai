@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"sort"
 	"sync"
@@ -226,6 +227,9 @@ type fakeObjects struct {
 	// hook modelling a concurrent finalize); it is cleared before it runs.
 	publishHook func()
 	publishOn   string
+	// composes counts ComposeUpload calls; composeErr fails the next ones.
+	composes   int
+	composeErr error
 }
 
 type fakeObject struct {
@@ -236,6 +240,8 @@ type fakeObject struct {
 	size     int64 // 0 means len(data)
 	// gen is the object generation; 0 means 1. A re-PUT of the signed URL is modelled by storing a copy with a higher gen.
 	gen int64
+	// composed marks an object ComposeUpload wrote: like GCS, it has a CRC32C and no MD5.
+	composed bool
 }
 
 func newFakeObjects() *fakeObjects {
@@ -265,11 +271,39 @@ func (o *fakeObjects) UploadAttrs(_ context.Context, object string) (objstore.At
 	if f.attrsMD5 != nil {
 		m = f.attrsMD5
 	}
+	if f.composed {
+		m = nil
+	}
 	size := int64(len(f.data))
 	if f.size != 0 {
 		size = f.size
 	}
-	return objstore.Attrs{Size: size, ContentType: f.contentType, MD5: m, Generation: f.genOf()}, nil
+	return objstore.Attrs{Size: size, ContentType: f.contentType, MD5: m, CRC32C: crc32.Checksum(f.data, crc32.MakeTable(crc32.Castagnoli)), Generation: f.genOf()}, nil
+}
+
+func (o *fakeObjects) ComposeUpload(_ context.Context, object, contentType string, parts []objstore.Part) (objstore.Attrs, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.composes++
+	if o.composeErr != nil {
+		return objstore.Attrs{}, o.composeErr
+	}
+	if _, ok := o.upload[object]; ok {
+		return objstore.Attrs{}, objstore.ErrGenerationChanged // create-only destination
+	}
+	var data []byte
+	for _, p := range parts {
+		f, ok := o.upload[p.Object]
+		if !ok {
+			return objstore.Attrs{}, objstore.ErrObjectNotFound
+		}
+		if f.genOf() != p.Generation {
+			return objstore.Attrs{}, objstore.ErrGenerationChanged
+		}
+		data = append(data, f.data...)
+	}
+	o.upload[object] = fakeObject{data: data, contentType: contentType, composed: true}
+	return objstore.Attrs{Size: int64(len(data)), ContentType: contentType, CRC32C: crc32.Checksum(data, crc32.MakeTable(crc32.Castagnoli)), Generation: 1}, nil
 }
 
 func (o *fakeObjects) UploadHead(_ context.Context, object string, n, generation int64) ([]byte, error) {

@@ -92,6 +92,10 @@ vet:
 ## pkg/platform has no such gap (fakes/emulator-free by design),
 ## so it can hold the line in every plain `go test` run, local or CI.
 COVERAGE_THRESHOLD := 70
+## MEDIA_COVERAGE_THRESHOLD: backend/internal/media alone (combined unit + integration), gated by test-int and
+## test-int-cover on top of internal/'s total. The media pipeline is the app's main untrusted-input path; the gate started
+## at its unit-only coverage on 2026-12-13 (78%, media audit 4C.2). Ratchet it up, never down.
+MEDIA_COVERAGE_THRESHOLD := 77
 test:
 	cd $(BACKEND_DIR) && go test $(RACE_FLAG) -shuffle=on -coverprofile=cover.out -coverpkg=./pkg/platform/... ./...
 	@echo "==> pkg/platform coverage gate ($(COVERAGE_THRESHOLD)%)"
@@ -178,6 +182,8 @@ test-int:
 		'cd $(BACKEND_DIR) && go test -tags=integration $(RACE_FLAG) -coverprofile=cover-internal.out -coverpkg=./internal/... ./...'
 	@echo "==> internal/ coverage gate (combined unit + integration, $(COVERAGE_THRESHOLD)%)"
 	@bash scripts/ci/cover.sh gate $(BACKEND_DIR)/cover-internal.out $(COVERAGE_THRESHOLD) internal/
+	@echo "==> internal/media/ coverage gate ($(MEDIA_COVERAGE_THRESHOLD)%)"
+	@bash scripts/ci/cover.sh gate-pkg $(BACKEND_DIR)/cover-internal.out $(MEDIA_COVERAGE_THRESHOLD) internal/media/
 
 ## test-int-shard: one CI shard of test-int, SHARD=<index>/<total> (0-based): the tests scripts/ci/shard.sh puts in that
 ## shard, against this shard's own emulators, writing backend/cover-internal-shard-<index>-of-<total>.out. No gate here:
@@ -193,6 +199,8 @@ test-int-cover:
 	bash scripts/ci/cover.sh merge $(BACKEND_DIR)/cover-internal.out $(BACKEND_DIR)/cover-internal-shard-*-of-*.out
 	@echo "==> internal/ coverage gate (combined unit + integration, all shards, $(COVERAGE_THRESHOLD)%)"
 	@bash scripts/ci/cover.sh gate $(BACKEND_DIR)/cover-internal.out $(COVERAGE_THRESHOLD) internal/
+	@echo "==> internal/media/ coverage gate (all shards, $(MEDIA_COVERAGE_THRESHOLD)%)"
+	@bash scripts/ci/cover.sh gate-pkg $(BACKEND_DIR)/cover-internal.out $(MEDIA_COVERAGE_THRESHOLD) internal/media/
 
 ## e2ee-smoke: the encrypted-messaging pipeline (two users, three devices) against the real API on the emulators.
 e2ee-smoke:

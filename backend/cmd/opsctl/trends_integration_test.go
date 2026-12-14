@@ -19,7 +19,7 @@ func TestTrends_Integration_CLI(t *testing.T) {
 	ctx := context.Background()
 	runCLI := func(args ...string) (code int, stdout, stderr string) {
 		open := func(context.Context, string) (*backends, error) {
-			return &backends{trends: search.NewTrendsRepo(client), close: func() {}}, nil
+			return &backends{trends: search.NewTrendsRepo(client), staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 		}
 		var out, errOut bytes.Buffer
 		code = run(ctx, args, strings.NewReader(""), &out, &errOut, open, func() time.Time { return time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC) })

@@ -399,7 +399,11 @@ func TestMessageReport_TakedownAndReporterErasure(t *testing.T) {
 	// Resolving it keeps the retention of every other target: expireAt = resolved + 90 days, and the evidence is
 	// what the TTL deletes then.
 	resolvedAt := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
-	rr, err := mrepo.Resolve(context.Background(), res.GetReportId(), moderation.ResolutionTakedown, "removed", resolvedAt)
+	// A staff moderator resolves it (staffRoles written directly: the test's stand-in for an admin grant).
+	if _, err := e.fs.Collection("staffRoles").Doc("staff-mod-1").Set(context.Background(), map[string]any{"role": string(moderation.RolePlatformModerator)}); err != nil {
+		t.Fatal(err)
+	}
+	rr, err := mrepo.Resolve(context.Background(), moderation.StaffActor("staff-mod-1", moderation.RolePlatformModerator), res.GetReportId(), moderation.ResolutionTakedown, "removed", resolvedAt)
 	if err != nil {
 		t.Fatal(err)
 	}

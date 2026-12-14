@@ -37,6 +37,11 @@ type fakeRepo struct {
 	updatedBy []UpdateParams
 	deletedBy []DeleteParams
 
+	// RevokeFollowers: the list ids it was called with, the count it answers and its error.
+	revoked   []string
+	revokeN   int
+	revokeErr error
+
 	member    MemberResult
 	addedBy   []AddMemberParams
 	removedBy []RemoveMemberParams
@@ -61,6 +66,13 @@ func (f *fakeRepo) Update(_ context.Context, p UpdateParams) (UpdateResult, erro
 	defer f.mu.Unlock()
 	f.updatedBy = append(f.updatedBy, p)
 	return f.update, f.err
+}
+
+func (f *fakeRepo) RevokeFollowers(_ context.Context, listID string) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.revoked = append(f.revoked, listID)
+	return f.revokeN, f.revokeErr
 }
 
 func (f *fakeRepo) Delete(_ context.Context, p DeleteParams) (DeleteResult, error) {
@@ -387,7 +399,7 @@ func TestUpdateList(t *testing.T) {
 
 	t.Run("an empty description is allowed and sent as set", func(t *testing.T) {
 		t.Parallel()
-		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: &public}}
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: ptr(public)}}
 		s, _ := newTestService(repo, nil, oldAccount())
 		if _, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, Description: ptr("")}); err != nil {
 			t.Fatal(err)
@@ -409,7 +421,7 @@ func TestUpdateList(t *testing.T) {
 
 	t.Run("a write that keeps the list public refreshes the cache", func(t *testing.T) {
 		t.Parallel()
-		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: &public}}
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: ptr(public)}}
 		s, _ := newTestService(repo, nil, oldAccount())
 		s.cache.put(List{ID: testListID, Name: "Old"})
 		if _, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, Name: ptr("New")}); err != nil {
@@ -422,7 +434,7 @@ func TestUpdateList(t *testing.T) {
 
 	t.Run("making a list private evicts it", func(t *testing.T) {
 		t.Parallel()
-		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: private.header(), List: &private}}
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: private.header(), List: ptr(private)}}
 		s, _ := newTestService(repo, nil, oldAccount())
 		s.cache.put(public)
 		if _, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(true)}); err != nil {
@@ -430,6 +442,75 @@ func TestUpdateList(t *testing.T) {
 		}
 		if _, ok := s.cache.get(testListID); ok {
 			t.Error("a list made private is still cached")
+		}
+	})
+
+	t.Run("making a list private revokes its followers and answers the new count", func(t *testing.T) {
+		t.Parallel()
+		followed := private
+		followed.FollowerCount = 7
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: followed.header(), List: &followed}, revokeN: 7}
+		s, _ := newTestService(repo, nil, oldAccount())
+		v, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(true)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.revoked) != 1 || repo.revoked[0] != testListID {
+			t.Errorf("revoked = %v, want [%s]", repo.revoked, testListID)
+		}
+		if v.Header.FollowerCount != 0 {
+			t.Errorf("follower_count = %d, want 0 after the revoke", v.Header.FollowerCount)
+		}
+	})
+
+	t.Run("a replay of going private sweeps again", func(t *testing.T) {
+		t.Parallel()
+		repo := &fakeRepo{update: UpdateResult{Outcome: Replayed, Header: private.header()}}
+		s, _ := newTestService(repo, nil, oldAccount())
+		if _, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(true)}); err != nil {
+			t.Fatal(err)
+		}
+		if len(repo.revoked) != 1 {
+			t.Errorf("revoked = %v, want one sweep on the replay", repo.revoked)
+		}
+	})
+
+	t.Run("no revoke unless the request makes the list private", func(t *testing.T) {
+		t.Parallel()
+		tests := []struct {
+			name   string
+			in     UpdateInput
+			result UpdateResult
+		}{
+			{"rename of a private list", UpdateInput{Key: testKey, ListID: testListID, Name: ptr("New")}, UpdateResult{Outcome: Written, Header: private.header(), List: ptr(private)}},
+			{"making it public", UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(false)}, UpdateResult{Outcome: Written, Header: public.header(), List: ptr(public)}},
+			{"replay of going private, public again since", UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(true)}, UpdateResult{Outcome: Replayed, Header: public.header()}},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+				repo := &fakeRepo{update: tt.result}
+				s, _ := newTestService(repo, nil, oldAccount())
+				if _, err := s.UpdateList(context.Background(), testUID, tt.in); err != nil {
+					t.Fatal(err)
+				}
+				if len(repo.revoked) != 0 {
+					t.Errorf("revoked = %v, want none", repo.revoked)
+				}
+			})
+		}
+	})
+
+	t.Run("a failed revoke fails the call so the retry sweeps again", func(t *testing.T) {
+		t.Parallel()
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: private.header(), List: ptr(private)}, revokeErr: errors.New("boom")}
+		s, _ := newTestService(repo, nil, oldAccount())
+		_, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(true)})
+		if err == nil {
+			t.Fatal("want an error")
+		}
+		if strings.Contains(err.Error(), testListID) {
+			t.Errorf("error %q leaks the list id", err)
 		}
 	})
 
@@ -449,7 +530,7 @@ func TestUpdateList(t *testing.T) {
 
 	t.Run("a rename of a pinned list retitles the tab and reports it pinned", func(t *testing.T) {
 		t.Parallel()
-		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: &public, NameChanged: true}}
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: ptr(public), NameChanged: true}}
 		pins := &fakePins{pinned: true}
 		s, _ := newTestService(repo, pins, oldAccount())
 		v, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, Name: ptr("New")})
@@ -463,7 +544,7 @@ func TestUpdateList(t *testing.T) {
 
 	t.Run("no name change, no Pins call", func(t *testing.T) {
 		t.Parallel()
-		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: &public}}
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: ptr(public)}}
 		pins := &fakePins{}
 		s, _ := newTestService(repo, pins, oldAccount())
 		if _, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, IsPrivate: ptr(false)}); err != nil {
@@ -476,7 +557,7 @@ func TestUpdateList(t *testing.T) {
 
 	t.Run("a Pins failure never fails the RPC", func(t *testing.T) {
 		t.Parallel()
-		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: &public, NameChanged: true}}
+		repo := &fakeRepo{update: UpdateResult{Outcome: Written, Header: public.header(), List: ptr(public), NameChanged: true}}
 		s, _ := newTestService(repo, &fakePins{err: errors.New("users doc busy")}, oldAccount())
 		if _, err := s.UpdateList(context.Background(), testUID, UpdateInput{Key: testKey, ListID: testListID, Name: ptr("New")}); err != nil {
 			t.Fatalf("err = %v, want success", err)

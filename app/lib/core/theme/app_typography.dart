@@ -258,7 +258,7 @@ abstract final class AppTextStyles {
   static TextStyle dzHeadline(ThemeData t) =>
       _dz(t, _b, 32, FontWeight.w800, line: 37, spacing: -0.8);
 
-  /// The Plans headline ("What's your plan?", DzPlans): Jakarta 32/800, -1
+  /// The Plans headline ("What's your plan?", DzPlans): Inter Display 32/800, -1
   /// (the artboard sets no line-height; 37 like [dzHeadline]).
   static TextStyle dzHeadlinePlans(ThemeData t) =>
       _dz(t, _h, 32, FontWeight.w800, line: 37, spacing: -1);
@@ -272,7 +272,7 @@ abstract final class AppTextStyles {
   static TextStyle dzHeadlineM(ThemeData t) =>
       _dz(t, _b, 28, FontWeight.w800, line: 34, spacing: -0.7);
 
-  /// Hero name on the Profile band (DzProfile): Jakarta 26/800, -0.5, 31.
+  /// Hero name on the Profile band (DzProfile): Inter Display 26/800, -0.5, 31.
   static TextStyle dzHeroName(ThemeData t) =>
       _dz(t, _h, 26, FontWeight.w800, line: 31, spacing: -0.5);
 
@@ -281,7 +281,7 @@ abstract final class AppTextStyles {
       _dz(t, _b, 26, FontWeight.w800, line: 31, spacing: -0.6);
 
   /// Screen title in a Dz header (DzPlans, DzMessages) and the Settings back
-  /// header (DzSettings): Jakarta 24/800.
+  /// header (DzSettings): Inter Display 24/800.
   static TextStyle dzScreenTitle(ThemeData t) =>
       _dz(t, _h, 24, FontWeight.w800, line: 30);
 
@@ -296,24 +296,24 @@ abstract final class AppTextStyles {
   static TextStyle dzTitle(ThemeData t) =>
       _dz(t, _b, 22, FontWeight.w800, line: 28, spacing: -0.4);
 
-  /// The Settings back-header title (DzSettings): Jakarta 24/800, no
+  /// The Settings back-header title (DzSettings): Inter Display 24/800, no
   /// spacing.
   static TextStyle dzBackTitleSettings(ThemeData t) =>
       _dz(t, _h, 24, FontWeight.w800, line: 30);
 
-  /// The opened post's back-header title ("Post", DzPost): Jakarta 20/800
+  /// The opened post's back-header title ("Post", DzPost): Inter Display 20/800
   /// (no line-height in the artboard: the 25 default).
   static TextStyle dzBackTitle(ThemeData t) => _dz(t, _h, 20, FontWeight.w800);
 
-  /// The thread back-header title (DzThread): Jakarta 20/800 on a 24 line.
+  /// The thread back-header title (DzThread): Inter Display 20/800 on a 24 line.
   static TextStyle dzBackTitleThread(ThemeData t) =>
       _dz(t, _h, 20, FontWeight.w800, line: 24);
 
-  /// The composer's header title (DzCompose): Jakarta 18/800.
+  /// The composer's header title (DzCompose): Inter Display 18/800.
   static TextStyle dzComposeTitle(ThemeData t) =>
       _dz(t, _h, 18, FontWeight.w800, line: 24);
 
-  /// Empty-state title (DzPlans "No plans yet"): Jakarta 22/800.
+  /// Empty-state title (DzPlans "No plans yet"): Inter Display 22/800.
   static TextStyle dzEmptyTitle(ThemeData t) =>
       _dz(t, _h, 22, FontWeight.w800, line: 28);
 
@@ -334,12 +334,12 @@ abstract final class AppTextStyles {
   static TextStyle dzDateNumber(ThemeData t) =>
       _dz(t, _b, 19, FontWeight.w800, line: 24);
 
-  /// The wordmark in the Home bar (DzHome, DzMedia): Jakarta 17/800, 5 px
+  /// The wordmark in the Home bar (DzHome, DzMedia): Inter Display 17/800, 5 px
   /// spacing.
   static TextStyle dzWordmark(ThemeData t) =>
       _dz(t, _h, 17, FontWeight.w800, line: 22, spacing: 5);
 
-  /// The smaller wordmark on the Profile band (DzProfile): Jakarta 15/800,
+  /// The smaller wordmark on the Profile band (DzProfile): Inter Display 15/800,
   /// 5 px spacing.
   static TextStyle dzWordmarkSmall(ThemeData t) =>
       _dz(t, _h, 15, FontWeight.w800, line: 20, spacing: 5);
@@ -349,8 +349,8 @@ abstract final class AppTextStyles {
       _dz(t, _b, 14, FontWeight.w800, line: 18, spacing: 5);
 
   /// The italic "D0" monogram inside an avatar: 14/800 italic (12 for a 36 dp
-  /// avatar, 22-26 for hero avatars via [size]). [family] is Jakarta on the
-  /// Dz screens and [AppFonts.body] (Inter) on the Z screens.
+  /// avatar, 22-26 for hero avatars via [size]). [family] is [AppFonts.heading] (Inter Display) on
+  /// the Dz screens and [AppFonts.body] (Inter) on the Z screens.
   static TextStyle dzMonogram(
     ThemeData t, {
     double size = 14,

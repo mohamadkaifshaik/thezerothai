@@ -135,9 +135,14 @@ class AppSkeletonRow extends StatelessWidget {
       vertical: AppSpacing.sm,
     ),
     this.gap = AppSpacing.md,
+    this.leadingRadius,
   });
 
   final double avatarSize;
+
+  /// The leading block's corner radius; null draws a circle (an avatar). A
+  /// List's tile is a rounded square.
+  final double? leadingRadius;
   final List<double> barWidths;
   final bool mediaSlot;
   final EdgeInsetsGeometry padding;
@@ -152,7 +157,12 @@ class AppSkeletonRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppSkeletonBlock(width: avatarSize, height: avatarSize, circle: true),
+          AppSkeletonBlock(
+            width: avatarSize,
+            height: avatarSize,
+            circle: leadingRadius == null,
+            radius: leadingRadius ?? AppRadius.sm,
+          ),
           SizedBox(width: gap),
           Expanded(
             child: Column(

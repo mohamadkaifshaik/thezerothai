@@ -28,7 +28,7 @@ const (
 // UrgentReasons are the report reasons a moderator should see first: a person may be at risk, or the content may be
 // illegal to keep up. Ops.List puts open reports with these reasons ahead of the rest, and ReportContent logs them
 // with priority=urgent (moderation_report_opened) so an alert can fire on each one.
-var UrgentReasons = []Reason{ReasonSelfHarm, ReasonIllegal, ReasonViolence}
+var UrgentReasons = []Reason{ReasonSelfHarm, ReasonIllegal, ReasonViolence, ReasonChildSafety, ReasonCredibleThreat}
 
 // IsUrgent reports whether r is one of UrgentReasons.
 func (r Reason) IsUrgent() bool {
@@ -53,7 +53,20 @@ const (
 	ReasonIllegal       Reason = "ILLEGAL"
 	ReasonImpersonation Reason = "IMPERSONATION"
 	ReasonOther         Reason = "OTHER"
+	// ReasonChildSafety: sexual exploitation or endangerment of a minor. Always URGENT, from any reporter, and it
+	// places the case under a preservation hold (case.go).
+	ReasonChildSafety Reason = "CHILD_SAFETY"
+	// ReasonScam: fraud, phishing or a fake giveaway; with risky links (linkrisk.go) the case is at least HIGH.
+	ReasonScam Reason = "SCAM"
+	// ReasonCredibleThreat: a specific threat against a person or place.
+	ReasonCredibleThreat Reason = "CREDIBLE_THREAT"
+	// ReasonPrivacy: someone's private information (address, documents, intimate images) shared without consent.
+	ReasonPrivacy Reason = "PRIVACY"
 )
+
+// AllReasons lists every reason in wire order (UNSPECIFIED excluded).
+var AllReasons = []Reason{ReasonSpam, ReasonHarassment, ReasonHate, ReasonViolence, ReasonSexual, ReasonSelfHarm,
+	ReasonIllegal, ReasonImpersonation, ReasonOther, ReasonChildSafety, ReasonScam, ReasonCredibleThreat, ReasonPrivacy}
 
 // Status of a report.
 type Status string
@@ -186,6 +199,11 @@ type Report struct {
 	Resolution     Resolution
 	ResolutionNote string
 	ExpireAt       time.Time
+	// CaseID is the target's moderationCases id (set by Repo.Create); ReporterAge the reporter's account age bucket.
+	CaseID      string
+	ReporterAge ReporterAge
+	// LinkFlags are the link signals found in Evidence at report time (linkrisk.go); server-computed, never from a client.
+	LinkFlags []LinkFlag
 }
 
 // ReportInput is the ReportContent request at the domain layer (server.go converts from the proto).
@@ -231,6 +249,10 @@ type AccountViewer interface {
 // ErrNotFound is returned by Ops.Get and Ops.Resolve for a missing report.
 var ErrNotFound = errors.New("moderation: report not found")
 
+// ErrResolutionConflict is returned by Ops.Resolve when the report was already resolved with another resolution
+// (typically a second moderator acting on the same report): nothing was written.
+var ErrResolutionConflict = errors.New("moderation: report already resolved with a different resolution")
+
 // Ops is the moderator-side seam opsctl uses.
 type Ops interface {
 	// List returns reports with the given status, at most limit (clamped to 1..MaxListLimit). OPEN reports come urgent
@@ -239,9 +261,12 @@ type Ops interface {
 	// Get returns one report (ErrNotFound when missing). A MESSAGE report reads its evidence child too, and
 	// Evidence.TextExpired says the child is gone.
 	Get(ctx context.Context, id string) (Report, error)
-	// Resolve closes a report. Resolving an already RESOLVED report is a no-op that returns it unchanged
-	// (nothing is written). A re-report after RESOLVED reopens the same document (Repo.Create).
-	Resolve(ctx context.Context, id string, res Resolution, note string, now time.Time) (Report, error)
+	// Resolve closes a report as actor, a staff member whose role (re-read server-side, never taken from actor.Role)
+	// holds PermResolveReports, else ErrNotStaff. The resolution and its REPORT_RESOLVED audit entry commit together.
+	// Resolving an already RESOLVED report writes nothing: with the same resolution it returns the report unchanged,
+	// with a different one it returns the report as stored and ErrResolutionConflict. A re-report after RESOLVED
+	// reopens the same document (Repo.Create) and audits REPORT_REOPENED; the earlier decision stays in the log.
+	Resolve(ctx context.Context, actor Actor, id string, res Resolution, note string, now time.Time) (Report, error)
 }
 
 // Checkpoint resumes Eraser.PurgeReporter. Progress only: the purge is self-resuming because a cleared report no

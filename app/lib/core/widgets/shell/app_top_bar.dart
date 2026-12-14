@@ -22,7 +22,7 @@ import '../states/app_tap_area.dart';
 ///   Plans, Rankings, Messages, Notifications) at every width, sized only by
 ///   [AppHeaderTokens]: a 64 dp row, the 40 dp account avatar at the start
 ///   on phones (it opens the drawer; a Back arrow instead when
-///   [AppTopBar.onBack] is set), a Jakarta 24/800 title
+///   [AppTopBar.onBack] is set), an Inter Display 24/800 title
 ///   ([AppTextStyles.dzScreenTitle]) and 44 dp [AppRoundAction]s 8 dp apart
 ///   at the end, 16 dp from both edges. Three variants share that frame:
 ///   **Title** ([AppTopBar.title]), **Brand** ([AppTopBar.wordmark]: the

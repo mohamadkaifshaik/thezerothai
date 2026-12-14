@@ -5,6 +5,14 @@ import '../../location/domain/location_feature_flag.dart';
 import '../../location/domain/location_models.dart';
 import '../../location/presentation/bloc/location_settings_cubit.dart';
 import '../../location/presentation/widgets/location_settings_scope.dart';
+import '../../moderation/presentation/account_status_screen.dart'
+    show kAccountStatusSubtitle, kAccountStatusTitle;
+import '../../moderation/presentation/console/console_copy.dart'
+    show kModerationConsoleTitle;
+import '../../moderation/presentation/console/console_cubits.dart';
+import '../../moderation/presentation/console/staff_role_scope.dart';
+import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart'
+    show StaffRole;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -190,16 +198,12 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-/// The grouped Settings rows. On phones and tablets a row pushes its page; in
-/// the master-detail layout ([AppBreakpoints.desktop] and up, where the shell
-/// shows this list beside the page) it replaces the detail pane instead, and
-/// the row of the open page ([selectedPath]) is highlighted. (The tablet
-/// layout sorts the same rows into categories instead; see
-/// [SettingsScreen].)
+/// The grouped Settings rows. On phones and tablets a row pushes its page; at
+/// [AppBreakpoints.desktop] and up it replaces the current page instead. (The
+/// tablet layout sorts the same rows into categories, and the desktop shell
+/// shows [SettingsCategoriesPane]; see [SettingsScreen].)
 class SettingsList extends StatelessWidget {
-  const SettingsList({super.key, this.selectedPath});
-
-  final String? selectedPath;
+  const SettingsList({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +219,6 @@ class SettingsList extends StatelessWidget {
         MediaQuery.sizeOf(context).width >= AppBreakpoints.desktop;
     void open(String path) =>
         masterDetail ? context.go(path) : context.push(path);
-    bool selected(String path) => masterDetail && selectedPath == path;
 
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final rows = _rowsFor(
@@ -223,7 +226,6 @@ class SettingsList extends StatelessWidget {
       showProtect: showProtect,
       messaging: messaging,
       open: open,
-      selected: selected,
       phone: phone,
     );
     return ListView(
@@ -287,7 +289,7 @@ class _SettingsPhoneFooterState extends State<_SettingsPhoneFooter> {
               ),
               textStyle: SettingsPhoneStyle.title(context),
             ),
-            child: const Text('Log out'),
+            child: const Text('Sign out'),
           ),
           const SizedBox(height: 12),
           FutureBuilder<PackageInfo>(

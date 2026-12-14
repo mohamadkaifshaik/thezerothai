@@ -46,7 +46,8 @@ void main() {
         .allMatches(fonts)
         .map((m) => m.group(1))
         .toSet();
-    expect(declared, containsAll(['Inter', 'PlusJakartaSans']));
+    expect(declared, contains('Inter'));
+    expect(declared, isNot(contains('PlusJakartaSans')), reason: 'not bundled');
     for (final family in deferredFontFaces.keys) {
       expect(declared, isNot(contains(family)), reason: family);
     }
@@ -55,7 +56,7 @@ void main() {
   test('italic faces are declared as italic in the font manifest', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final fonts = pubspec.substring(pubspec.indexOf('\n  fonts:'));
-    for (final face in ['Inter-Italic.ttf', 'PlusJakartaSans-Italic.ttf']) {
+    for (final face in ['Inter-Italic.ttf']) {
       expect(
         fonts,
         matches(

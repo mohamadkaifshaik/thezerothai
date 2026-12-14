@@ -56,7 +56,7 @@ func TestRepo_EncryptedMessageEvidenceChild(t *testing.T) {
 		t.Fatalf("get = %+v err=%v", r.Evidence, err)
 	}
 
-	if _, err := repo.Resolve(ctx, first.ID, ResolutionNoAction, "", t0.Add(time.Hour)); err != nil {
+	if _, err := repo.Resolve(ctx, seedModerator(t, repo), first.ID, ResolutionNoAction, "", t0.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	again := file(t0.Add(48*time.Hour), "other words", false)

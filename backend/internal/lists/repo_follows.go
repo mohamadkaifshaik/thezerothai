@@ -5,7 +5,8 @@ package lists
 // Invariant: a marker is created or deleted in the same transaction that moves followerCount by one, so the count equals
 // the number of markers of the list (opsctl recount-list-follows repairs drift). Erasure: a follower's markers are removed
 // with their counts by the lists eraser (PurgeFollowerPage); the markers of a list are removed when the list is deleted
-// (deleteFollowMarkers, from DeleteList and from the owner's purge). The export writes the user's markers (FollowedBy).
+// (deleteFollowMarkers, from DeleteList and from the owner's purge), and with their counts when the list is made private
+// (RevokeFollowers, from UpdateList). The export writes the user's markers (FollowedBy).
 
 import (
 	"context"
@@ -18,6 +19,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
@@ -28,6 +30,9 @@ const (
 	followPurgePage = 100
 	// followSweepPage is the markers one sweep batch deletes (a batch holds 500 writes).
 	followSweepPage = 400
+	// followRevokePage is the markers one RevokeFollowers transaction deletes: the markers plus the list's count update stay
+	// under the 500-write limit.
+	followRevokePage = 400
 )
 
 // followDoc is listFollows/{listId}_{uid}.
@@ -69,8 +74,9 @@ func (r *FirestoreRepo) countFollows(ctx context.Context, tx *firestore.Transact
 
 // Follow implements Repo: one transaction. Reads, fresh and in this order: the idempotency document (a replay answers from the
 // list as it is now), the list (visibility checked again: private, hidden or deleted => ErrNotFound), the caller's marker (an
-// existing one is Unchanged), then the caller's marker count (at the cap => ErrFollowLimit). Writes: the marker (create),
-// followerCount + 1 (FieldValue.Increment, the list's field only) and the idempotency document. Following a list the caller
+// existing one is Unchanged), then the caller's marker count (at the cap => ErrFollowLimit), then quotas/{uid} (at the daily
+// quota => QUOTA_EXCEEDED). Writes: the marker (create), followerCount + 1 (FieldValue.Increment, the list's field only),
+// quotas/{uid} with listFollows + 1 and the idempotency document. Following a list the caller
 // owns writes nothing (the service answers that before the transaction).
 func (r *FirestoreRepo) Follow(ctx context.Context, p FollowParams) (FollowResult, error) {
 	if err := r.ready(); err != nil {
@@ -134,6 +140,15 @@ func (r *FirestoreRepo) Follow(ctx context.Context, p FollowParams) (FollowResul
 		}
 		if n >= int64(p.MaxFollows) {
 			return ErrFollowLimit
+		}
+		if p.MaxPerDay > 0 {
+			qrec, err := r.quotas.Get(ctx, tx, p.UID)
+			if err != nil {
+				return fmt.Errorf("lists: follow quota read: %w", err)
+			}
+			if err := quota.CheckAndReserve(b, r.quotas.Ref(p.UID), qrec, quota.ListFollows, int64(p.MaxPerDay)); err != nil {
+				return err // RESOURCE_EXHAUSTED + QUOTA_EXCEEDED; nothing is written
+			}
 		}
 		b.Create(r.followRef(p.ListID, p.UID), followDoc{ListID: p.ListID, UID: p.UID, CreatedAt: r.now().UTC()})
 		b.Update(r.ref(p.ListID), []firestore.Update{{Path: "followerCount", Value: firestore.Increment(1)}})
@@ -356,6 +371,65 @@ func (r *FirestoreRepo) deleteFollowMarkers(ctx context.Context, listID string) 
 		}
 		total += len(docs)
 		if len(docs) < followSweepPage {
+			return total, nil
+		}
+	}
+}
+
+// RevokeFollowers implements Repo: the followers of a list made private lose their follow (the owner's privacy switch revokes
+// access for good, not only until the list is public again). One transaction per page of followRevokePage markers. Reads,
+// fresh: the list (gone => stop: DeleteList sweeps its markers; public again => stop: the owner changed their mind and the
+// remaining followers keep their follow), then the page of markers. Writes: each marker deleted and followerCount moved down
+// by the page size, so the count stays equal to the markers (the repo_follows.go invariant). A follower's Unfollow racing
+// a page conflicts on its marker and retries, finding it gone (no double decrement). FollowList cannot add a marker to a
+// private list (its transaction re-checks visibility), so the loop ends.
+func (r *FirestoreRepo) RevokeFollowers(ctx context.Context, listID string) (int, error) {
+	if err := r.readable(); err != nil {
+		return 0, err
+	}
+	total := 0
+	for {
+		n := 0
+		attempts, err := r.run(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+			n = 0
+			snap, err := tx.Get(r.ref(listID))
+			if err != nil {
+				if status.Code(err) == codes.NotFound {
+					return nil
+				}
+				return fmt.Errorf("lists: revoke follows: read list: %w", err)
+			}
+			var d listDoc
+			if err := snap.DataTo(&d); err != nil {
+				return fmt.Errorf("lists: revoke follows: decode list: %w", err)
+			}
+			if !d.IsPrivate {
+				return nil
+			}
+			docs, err := tx.Documents(r.followsCol().Where("listId", "==", listID).Limit(followRevokePage)).GetAll()
+			if err != nil {
+				return fmt.Errorf("lists: revoke follows: query: %w", err)
+			}
+			if len(docs) == 0 {
+				return nil
+			}
+			b := store.NewFirestoreTxBatch(tx)
+			for _, m := range docs {
+				b.Delete(m.Ref)
+			}
+			b.Update(r.ref(listID), []firestore.Update{{Path: "followerCount", Value: firestore.Increment(-len(docs))}})
+			if err := b.Err(); err != nil {
+				return err
+			}
+			n = len(docs)
+			return nil
+		})
+		store.NoteTxnAttempts(ctx, "lists_txn_contention", attempts)
+		if err != nil {
+			return total, logger.RedactErr(err, listID)
+		}
+		total += n
+		if n < followRevokePage {
 			return total, nil
 		}
 	}

@@ -106,6 +106,44 @@ void main() {
     },
   );
 
+  test(
+    'a group this build does not know is sent back unchanged on save',
+    () async {
+      // Field 6 stands for a group a newer server added (varint 1 = push on).
+      final known = pb.NotificationPrefs(
+        plansPush: true,
+        mentionsRepliesPush: true,
+        likesRepostsPush: true,
+        followersPush: true,
+        messagesPush: true,
+      ).writeToBuffer();
+      answer = pb.GetNotificationPrefsResponse(
+        prefs: pb.NotificationPrefs.fromBuffer([...known, 0x30, 0x01]),
+      );
+      final loaded = await repo.getPushPrefs();
+      expect(loaded.serverExtras, isNotNull);
+
+      answer = null;
+      await repo.updatePushPrefs(
+        idempotencyKey: 'key-0123456789abcdef',
+        prefs: loaded.withGroup(NotificationPrefsGroup.likesReposts, false),
+      );
+      final sent = requests.last as pb.UpdateNotificationPrefsRequest;
+      final onWire = pb.NotificationPrefs.fromBuffer(
+        sent.prefs.writeToBuffer(),
+      );
+      expect(onWire.unknownFields.hasField(6), isTrue);
+      expect(onWire.unknownFields.getField(6)!.varints.single.toInt(), 1);
+      expect(onWire.likesRepostsPush, isFalse);
+      expect(onWire.plansPush, isTrue);
+    },
+  );
+
+  test('a server answer with only known groups carries no extras', () async {
+    final prefs = await repo.getPushPrefs();
+    expect(prefs.serverExtras, isNull);
+  });
+
   test('with the notifications gate closed no RPC is sent', () async {
     flagOn = false;
     await expectLater(

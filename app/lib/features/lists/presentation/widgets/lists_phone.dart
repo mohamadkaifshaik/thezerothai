@@ -48,14 +48,9 @@ class ListsPhoneHeader extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: const Text(
+                  child: Text(
                     'Lists',
-                    style: TextStyle(
-                      fontFamily: AppFonts.body,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
+                    style: AppTextStyles.dzTitle(Theme.of(context)),
                   ),
                 ),
               ),

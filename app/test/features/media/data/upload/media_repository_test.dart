@@ -4,6 +4,7 @@ import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/media/data/upload/media_repository.dart';
+import 'package:dzeroth/features/media/data/upload/video_parts.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/media/v1/media.pb.dart' as pb;
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,50 @@ void main() {
       expect(item.thumbSizeBytes.toInt(), fakeProcessed('a').thumbBytes.length);
       expect(item.fullMd5, 'full-a');
       expect(item.width, 800);
+    });
+
+    test('a video in parts sends the part MD5s and CRC32C, no whole-file '
+        'MD5', () async {
+      answer = (_, _) => pb.CreateUploadResponse(
+        targets: [
+          uploadTarget('m1')
+            ..fullParts.addAll([pb.SignedUpload(), pb.SignedUpload()]),
+        ],
+      );
+      const parts = VideoParts(md5s: ['p0', 'p1'], crc32c: 'crc');
+
+      final targets = await repo.createUpload(
+        idempotencyKey: 'k',
+        purpose: pb.MediaPurpose.MEDIA_PURPOSE_POST,
+        images: [fakeProcessed('a')],
+        parts: [parts],
+      );
+
+      expect(targets.single.fullParts, hasLength(2));
+      final item = (requests.single as pb.CreateUploadRequest).items.single;
+      expect(item.fullMd5, isEmpty);
+      expect(item.fullPartMd5s, ['p0', 'p1']);
+      expect(item.fullCrc32c, 'crc');
+    });
+
+    test('a response whose part URLs do not match the parts is refused '
+        'and reported', () async {
+      answer = (_, _) => pb.CreateUploadResponse(
+        targets: [uploadTarget('m1')..fullParts.add(pb.SignedUpload())],
+      );
+
+      await expectLater(
+        repo.createUpload(
+          idempotencyKey: 'k',
+          purpose: pb.MediaPurpose.MEDIA_PURPOSE_POST,
+          images: [fakeProcessed('a')],
+          parts: [
+            const VideoParts(md5s: ['p0', 'p1'], crc32c: 'crc'),
+          ],
+        ),
+        throwsA(isA<UnknownApiException>()),
+      );
+      expect(reported, hasLength(1));
     });
 
     test('flag off: no RPC is sent', () async {

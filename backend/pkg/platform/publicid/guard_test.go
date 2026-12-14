@@ -45,12 +45,13 @@ var pendingRules = map[protoreflect.FullName]string{}
 // the guard builds the real plans with standInRules, which mirror them by enum number. A new CONDITIONAL field fails
 // the guard until it is added here, given a stand-in, and given a real rule in apiserver.
 var wantConditional = []protoreflect.FullName{
+	"dzeroth.moderation.v1.ModerationCase.target_id",
 	"dzeroth.moderation.v1.ReportContentRequest.target_id",
 	"dzeroth.notifications.v1.Notification.id",
 }
 
-// standInRules mirrors the production rules for wantConditional: target_id is a user id exactly when target_type is
-// REPORT_TARGET_TYPE_ACCOUNT (2); Notification.id's last "_" segment is the actor's id for the actor-keyed types
+// standInRules mirrors the production rules for wantConditional: ModerationCase.target_id and
+// ReportContentRequest.target_id are a user id exactly when target_type is REPORT_TARGET_TYPE_ACCOUNT (2); Notification.id's last "_" segment is the actor's id for the actor-keyed types
 // FOLLOW (1), REPOST (5), FOLLOW_REQUEST (7), FOLLOW_ACCEPTED (8) and BEACON_REQUEST (10), the whole id when it has no
 // "_". Panics on a registration error (a bug in this table).
 func standInRules() *Rules {
@@ -64,10 +65,12 @@ func standInRules() *Rules {
 			panic(err)
 		}
 	}
-	must(r.Register(wantConditional[0], func(parent protoreflect.Message, v string) (Span, bool) {
-		return WholeValue(v), enumIs(parent, "target_type", 2)
-	}))
-	must(r.Register(wantConditional[1], func(parent protoreflect.Message, v string) (Span, bool) {
+	for _, f := range wantConditional[:2] {
+		must(r.Register(f, func(parent protoreflect.Message, v string) (Span, bool) {
+			return WholeValue(v), enumIs(parent, "target_type", 2)
+		}))
+	}
+	must(r.Register(wantConditional[2], func(parent protoreflect.Message, v string) (Span, bool) {
 		if !enumIs(parent, "type", 1, 5, 7, 8, 10) {
 			return Span{}, false
 		}

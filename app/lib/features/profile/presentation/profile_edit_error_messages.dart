@@ -6,6 +6,7 @@ import '../../onboarding/domain/handle_rules.dart';
 import '../domain/profile_edit_feature_flag.dart';
 import '../domain/profile_extras_rules.dart';
 import 'bloc/edit_profile_cubit.dart';
+import '../../../shared/format/restriction_message.dart';
 
 /// Friendly, typed text for a failed UpdateProfile (never the raw server
 /// message). The daily limit on profile updates surfaces as a rate limit
@@ -40,6 +41,8 @@ String updateProfileErrorMessage(AppException error) {
           'try again.',
     EmailNotVerifiedException() =>
       'Please verify your email address to edit your profile.',
+    AccountRestrictedException(:final restriction?, :final until) =>
+      restrictionMessage(restriction, until),
     AccountRestrictedException() => "This account can't be changed right now.",
     UnauthenticatedException() => 'Your session expired. Please sign in again.',
     _ => "Couldn't save your changes. Please try again.",
@@ -71,6 +74,8 @@ String changeHandleErrorMessage(AppException error) {
           'try again.',
     EmailNotVerifiedException() =>
       'Please verify your email address to change your handle.',
+    AccountRestrictedException(:final restriction?, :final until) =>
+      restrictionMessage(restriction, until),
     AccountRestrictedException() => "This account can't be changed right now.",
     UnauthenticatedException() => 'Your session expired. Please sign in again.',
     _ => "Couldn't change your handle. Please try again.",

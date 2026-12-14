@@ -129,6 +129,8 @@ const UploadItem$json = {
       '10': 'thumbContentType'
     },
     {'1': 'video_labels', '3': 9, '4': 1, '5': 13, '10': 'videoLabels'},
+    {'1': 'full_part_md5s', '3': 10, '4': 3, '5': 9, '10': 'fullPartMd5s'},
+    {'1': 'full_crc32c', '3': 11, '4': 1, '5': 9, '10': 'fullCrc32c'},
   ],
 };
 
@@ -139,7 +141,8 @@ final $typed_data.Uint8List uploadItemDescriptor = $convert.base64Decode(
     'KANSDnRodW1iU2l6ZUJ5dGVzEhQKBXdpZHRoGAQgASgFUgV3aWR0aBIWCgZoZWlnaHQYBSABKA'
     'VSBmhlaWdodBIZCghmdWxsX21kNRgGIAEoCVIHZnVsbE1kNRIbCgl0aHVtYl9tZDUYByABKAlS'
     'CHRodW1iTWQ1EiwKEnRodW1iX2NvbnRlbnRfdHlwZRgIIAEoCVIQdGh1bWJDb250ZW50VHlwZR'
-    'IhCgx2aWRlb19sYWJlbHMYCSABKA1SC3ZpZGVvTGFiZWxz');
+    'IhCgx2aWRlb19sYWJlbHMYCSABKA1SC3ZpZGVvTGFiZWxzEiQKDmZ1bGxfcGFydF9tZDVzGAog'
+    'AygJUgxmdWxsUGFydE1kNXMSHwoLZnVsbF9jcmMzMmMYCyABKAlSCmZ1bGxDcmMzMmM=');
 
 @$core.Deprecated('Use signedUploadDescriptor instead')
 const SignedUpload$json = {
@@ -206,6 +209,14 @@ const UploadTarget$json = {
       '6': '.dzeroth.media.v1.SignedUpload',
       '10': 'thumb'
     },
+    {
+      '1': 'full_parts',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.media.v1.SignedUpload',
+      '10': 'fullParts'
+    },
   ],
 };
 
@@ -213,7 +224,8 @@ const UploadTarget$json = {
 final $typed_data.Uint8List uploadTargetDescriptor = $convert.base64Decode(
     'CgxVcGxvYWRUYXJnZXQSGQoIbWVkaWFfaWQYASABKAlSB21lZGlhSWQSMgoEZnVsbBgCIAEoCz'
     'IeLmR6ZXJvdGgubWVkaWEudjEuU2lnbmVkVXBsb2FkUgRmdWxsEjQKBXRodW1iGAMgASgLMh4u'
-    'ZHplcm90aC5tZWRpYS52MS5TaWduZWRVcGxvYWRSBXRodW1i');
+    'ZHplcm90aC5tZWRpYS52MS5TaWduZWRVcGxvYWRSBXRodW1iEj0KCmZ1bGxfcGFydHMYBCADKA'
+    'syHi5kemVyb3RoLm1lZGlhLnYxLlNpZ25lZFVwbG9hZFIJZnVsbFBhcnRz');
 
 @$core.Deprecated('Use createUploadRequestDescriptor instead')
 const CreateUploadRequest$json = {

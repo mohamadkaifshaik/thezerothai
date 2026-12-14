@@ -83,7 +83,8 @@ type UpdateInput struct {
 type Service interface {
 	// CreateList creates a list owned by uid. A replay and a list at the cap write nothing.
 	CreateList(ctx context.Context, uid string, in CreateInput) (View, error)
-	// UpdateList changes the set fields of one of uid's lists; any other caller, a missing or a deleted list is the one
+	// UpdateList changes the set fields of one of uid's lists; making it private also removes its followers (RevokeFollowers).
+	// Any other caller, a missing or a deleted list is the one
 	// NOT_FOUND. A pinned list that is renamed is retitled (Pins). A request that changes nothing writes only the idempotency
 	// document; a replay writes nothing.
 	UpdateList(ctx context.Context, uid string, in UpdateInput) (View, error)
@@ -222,6 +223,10 @@ type Repo interface {
 	// Follow, Unfollow: one transaction each, see repo_follows.go.
 	Follow(ctx context.Context, p FollowParams) (FollowResult, error)
 	Unfollow(ctx context.Context, p UnfollowParams) (UnfollowResult, error)
+	// RevokeFollowers removes every follow marker of a list that is private now, with followerCount moved down by the same
+	// number in the same transaction, page by page. It stops at once, writing nothing, when the list is gone or public again.
+	// Returns how many markers it removed. Idempotent: a repeat finds nothing.
+	RevokeFollowers(ctx context.Context, listID string) (int, error)
 	// FollowedPage reads uid's follow markers newest first, strictly older than before when it is set, at most limit.
 	FollowedPage(ctx context.Context, viewer string, before *FollowAnchor, limit int) ([]FollowRow, error)
 	// DiscoverPage reads public lists by follower count, most followed first, strictly after the anchor when set.
@@ -289,7 +294,7 @@ type ListMembers struct {
 // visibility rules for viewer and answers ErrNotFound (one sentinel, every cause) when viewer may not see the list.
 // *service implements it; apiserver passes `listsSvc.(lists.Reader)`.
 type Reader interface {
-	// Get returns the list as viewer may see it. The list doc is cache-first (60 s); a non-owner
+	// Get returns the list as viewer may see it. The list doc is cache-first (cacheTTL, 15 s); a non-owner
 	// viewer also reads the caller's graph, the owner's profile and the owner's graph (each cache-first).
 	Get(ctx context.Context, viewer, listID string) (ListView, error)
 	// Members returns the member uids viewer may build a feed from, after the owner-level drop. Same lookups as Get plus the

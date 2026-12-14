@@ -23,6 +23,18 @@ import (
 // TargetMessage is a report about one direct message. The doc stores "MESSAGE"; targetId is "<convId>:<msgId>".
 const TargetMessage TargetType = "MESSAGE"
 
+// TargetGroupMessage is a report about one group chat message. The doc stores "GROUP_MESSAGE"; targetId is
+// "<groupId>:<msgId>" (ParseMessageTarget parses both shapes). Its evidence is a child document like a MESSAGE report's.
+const TargetGroupMessage TargetType = "GROUP_MESSAGE"
+
+// GroupsFlagName is the wire name of FEATURE_GROUPS (messaging's group flag). A report of a group message needs it not
+// globally off, like MESSAGE and `messaging`.
+const GroupsFlagName = "groups"
+
+// hasEvidenceChild: the target's copied text lives in reports/{id}/evidence/message with its own TTL (a direct or a
+// group message), never in the report document.
+func (t TargetType) hasEvidenceChild() bool { return t == TargetMessage || t == TargetGroupMessage }
+
 // MessagingFlagName is the wire name of FEATURE_MESSAGING (messaging.FlagName; moderation does not import messaging).
 // A report of a message needs it not globally off: a user dropped from the allowlist can still report.
 const MessagingFlagName = "messaging"
@@ -85,8 +97,11 @@ var (
 // cache), the message and the sender's profile (directory cache). payload is the reporter's disclosed MessageContent
 // bytes (possibly empty): for an encrypted message the lookup answers Verified by comparing their commitment with the
 // sender's; it never stores, logs or parses them. The payload rules (required, empty, parses) are moderation's.
+//
+// ReportableGroupMessage is the same for a group chat message: callerUID must be a current member who could see it.
 type MessageLookup interface {
 	ReportableMessage(ctx context.Context, callerUID, convID, msgID string, payload []byte) (ReportedMessage, error)
+	ReportableGroupMessage(ctx context.Context, callerUID, gid, msgID string, payload []byte) (ReportedMessage, error)
 }
 
 // fieldVerified is the request-log boolean of an encrypted MESSAGE report (never the payload or its text).

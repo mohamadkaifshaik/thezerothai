@@ -64,6 +64,17 @@ class ReportTargetType extends $pb.ProtobufEnum {
   static const ReportTargetType REPORT_TARGET_TYPE_BEACON =
       ReportTargetType._(6, _omitEnumNames ? '' : 'REPORT_TARGET_TYPE_BEACON');
 
+  /// A group chat message. target_id = "<groupId>:<msgId>": the group id and the message id, 32 lower-case hex each,
+  /// joined by ":" (else VALIDATION "target_id"). Only a current member who could see the message (sent after they
+  /// joined) may report it, and only someone else's text message that is not unsent; every other case is the one
+  /// NOT_FOUND "message not found"; the caller's own message is VALIDATION "target_id". Needs FEATURE_GROUPS not globally
+  /// off (FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "groups"). Evidence: that one message's text, the
+  /// sender's handle and its time, nothing else of the group. An encrypted group's message needs message_payload exactly
+  /// as a direct message does (the same commitment check against the group message's report_commitment).
+  static const ReportTargetType REPORT_TARGET_TYPE_GROUP_MESSAGE =
+      ReportTargetType._(
+          7, _omitEnumNames ? '' : 'REPORT_TARGET_TYPE_GROUP_MESSAGE');
+
   static const $core.List<ReportTargetType> values = <ReportTargetType>[
     REPORT_TARGET_TYPE_UNSPECIFIED,
     REPORT_TARGET_TYPE_POST,
@@ -72,10 +83,11 @@ class ReportTargetType extends $pb.ProtobufEnum {
     REPORT_TARGET_TYPE_LIST,
     REPORT_TARGET_TYPE_COMMUNITY,
     REPORT_TARGET_TYPE_BEACON,
+    REPORT_TARGET_TYPE_GROUP_MESSAGE,
   ];
 
   static final $core.List<ReportTargetType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static ReportTargetType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -105,6 +117,23 @@ class ReportReason extends $pb.ProtobufEnum {
   static const ReportReason REPORT_REASON_OTHER =
       ReportReason._(9, _omitEnumNames ? '' : 'REPORT_REASON_OTHER');
 
+  /// Sexual exploitation or endangerment of a minor. Always URGENT and places the case under a preservation hold: the
+  /// case, its reports and their evidence are kept (no retention expiry) until an ADMIN releases the hold.
+  static const ReportReason REPORT_REASON_CHILD_SAFETY =
+      ReportReason._(10, _omitEnumNames ? '' : 'REPORT_REASON_CHILD_SAFETY');
+
+  /// Fraud, phishing, a fake giveaway. With risky links in the snapshot the case is at least HIGH.
+  static const ReportReason REPORT_REASON_SCAM =
+      ReportReason._(11, _omitEnumNames ? '' : 'REPORT_REASON_SCAM');
+
+  /// A specific threat against a person or place. URGENT from an established reporter, like VIOLENCE.
+  static const ReportReason REPORT_REASON_CREDIBLE_THREAT =
+      ReportReason._(12, _omitEnumNames ? '' : 'REPORT_REASON_CREDIBLE_THREAT');
+
+  /// Someone's private information (address, documents, intimate images) shared without consent.
+  static const ReportReason REPORT_REASON_PRIVACY =
+      ReportReason._(13, _omitEnumNames ? '' : 'REPORT_REASON_PRIVACY');
+
   static const $core.List<ReportReason> values = <ReportReason>[
     REPORT_REASON_UNSPECIFIED,
     REPORT_REASON_SPAM,
@@ -116,14 +145,259 @@ class ReportReason extends $pb.ProtobufEnum {
     REPORT_REASON_ILLEGAL,
     REPORT_REASON_IMPERSONATION,
     REPORT_REASON_OTHER,
+    REPORT_REASON_CHILD_SAFETY,
+    REPORT_REASON_SCAM,
+    REPORT_REASON_CREDIBLE_THREAT,
+    REPORT_REASON_PRIVACY,
   ];
 
   static final $core.List<ReportReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 13);
   static ReportReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ReportReason._(super.value, super.name);
+}
+
+class StaffRole extends $pb.ProtobufEnum {
+  static const StaffRole STAFF_ROLE_UNSPECIFIED =
+      StaffRole._(0, _omitEnumNames ? '' : 'STAFF_ROLE_UNSPECIFIED');
+  static const StaffRole STAFF_ROLE_NONE =
+      StaffRole._(1, _omitEnumNames ? '' : 'STAFF_ROLE_NONE');
+  static const StaffRole STAFF_ROLE_PLATFORM_MODERATOR =
+      StaffRole._(2, _omitEnumNames ? '' : 'STAFF_ROLE_PLATFORM_MODERATOR');
+  static const StaffRole STAFF_ROLE_ADMIN =
+      StaffRole._(3, _omitEnumNames ? '' : 'STAFF_ROLE_ADMIN');
+
+  static const $core.List<StaffRole> values = <StaffRole>[
+    STAFF_ROLE_UNSPECIFIED,
+    STAFF_ROLE_NONE,
+    STAFF_ROLE_PLATFORM_MODERATOR,
+    STAFF_ROLE_ADMIN,
+  ];
+
+  static final $core.List<StaffRole?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static StaffRole? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const StaffRole._(super.value, super.name);
+}
+
+class CaseState extends $pb.ProtobufEnum {
+  static const CaseState CASE_STATE_UNSPECIFIED =
+      CaseState._(0, _omitEnumNames ? '' : 'CASE_STATE_UNSPECIFIED');
+  static const CaseState CASE_STATE_PENDING =
+      CaseState._(1, _omitEnumNames ? '' : 'CASE_STATE_PENDING');
+  static const CaseState CASE_STATE_IN_REVIEW =
+      CaseState._(2, _omitEnumNames ? '' : 'CASE_STATE_IN_REVIEW');
+  static const CaseState CASE_STATE_ACTIONED =
+      CaseState._(3, _omitEnumNames ? '' : 'CASE_STATE_ACTIONED');
+  static const CaseState CASE_STATE_DISMISSED =
+      CaseState._(4, _omitEnumNames ? '' : 'CASE_STATE_DISMISSED');
+  static const CaseState CASE_STATE_APPEALED =
+      CaseState._(5, _omitEnumNames ? '' : 'CASE_STATE_APPEALED');
+  static const CaseState CASE_STATE_APPEAL_RESOLVED =
+      CaseState._(6, _omitEnumNames ? '' : 'CASE_STATE_APPEAL_RESOLVED');
+
+  static const $core.List<CaseState> values = <CaseState>[
+    CASE_STATE_UNSPECIFIED,
+    CASE_STATE_PENDING,
+    CASE_STATE_IN_REVIEW,
+    CASE_STATE_ACTIONED,
+    CASE_STATE_DISMISSED,
+    CASE_STATE_APPEALED,
+    CASE_STATE_APPEAL_RESOLVED,
+  ];
+
+  static final $core.List<CaseState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static CaseState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CaseState._(super.value, super.name);
+}
+
+/// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence, credible threat) from at
+/// least one established reporter (account at least a week old), so a fresh account cannot page the on-call, or a
+/// CHILD_SAFETY report from anyone; HIGH is an urgent reason from newer accounts only, 5 or more weighted reporters, or a
+/// spam or scam report whose links score as high risk; NORMAL is the rest.
+class CaseSeverity extends $pb.ProtobufEnum {
+  static const CaseSeverity CASE_SEVERITY_UNSPECIFIED =
+      CaseSeverity._(0, _omitEnumNames ? '' : 'CASE_SEVERITY_UNSPECIFIED');
+  static const CaseSeverity CASE_SEVERITY_NORMAL =
+      CaseSeverity._(1, _omitEnumNames ? '' : 'CASE_SEVERITY_NORMAL');
+  static const CaseSeverity CASE_SEVERITY_HIGH =
+      CaseSeverity._(2, _omitEnumNames ? '' : 'CASE_SEVERITY_HIGH');
+  static const CaseSeverity CASE_SEVERITY_URGENT =
+      CaseSeverity._(3, _omitEnumNames ? '' : 'CASE_SEVERITY_URGENT');
+
+  static const $core.List<CaseSeverity> values = <CaseSeverity>[
+    CASE_SEVERITY_UNSPECIFIED,
+    CASE_SEVERITY_NORMAL,
+    CASE_SEVERITY_HIGH,
+    CASE_SEVERITY_URGENT,
+  ];
+
+  static final $core.List<CaseSeverity?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static CaseSeverity? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CaseSeverity._(super.value, super.name);
+}
+
+class CaseAction extends $pb.ProtobufEnum {
+  static const CaseAction CASE_ACTION_UNSPECIFIED =
+      CaseAction._(0, _omitEnumNames ? '' : 'CASE_ACTION_UNSPECIFIED');
+
+  /// No violation: every open report is resolved DISMISSED.
+  static const CaseAction CASE_ACTION_DISMISS =
+      CaseAction._(1, _omitEnumNames ? '' : 'CASE_ACTION_DISMISS');
+
+  /// Take the content down (POST only for now): reports resolved TAKEDOWN.
+  static const CaseAction CASE_ACTION_TAKEDOWN_CONTENT =
+      CaseAction._(2, _omitEnumNames ? '' : 'CASE_ACTION_TAKEDOWN_CONTENT');
+
+  static const $core.List<CaseAction> values = <CaseAction>[
+    CASE_ACTION_UNSPECIFIED,
+    CASE_ACTION_DISMISS,
+    CASE_ACTION_TAKEDOWN_CONTENT,
+  ];
+
+  static final $core.List<CaseAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static CaseAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CaseAction._(super.value, super.name);
+}
+
+/// The reporter's account age when reporting, so a moderator can weigh a burst of new accounts without seeing who they are.
+class ReporterAge extends $pb.ProtobufEnum {
+  static const ReporterAge REPORTER_AGE_UNSPECIFIED =
+      ReporterAge._(0, _omitEnumNames ? '' : 'REPORTER_AGE_UNSPECIFIED');
+  static const ReporterAge REPORTER_AGE_UNDER_1_DAY =
+      ReporterAge._(1, _omitEnumNames ? '' : 'REPORTER_AGE_UNDER_1_DAY');
+  static const ReporterAge REPORTER_AGE_UNDER_1_WEEK =
+      ReporterAge._(2, _omitEnumNames ? '' : 'REPORTER_AGE_UNDER_1_WEEK');
+  static const ReporterAge REPORTER_AGE_OLDER =
+      ReporterAge._(3, _omitEnumNames ? '' : 'REPORTER_AGE_OLDER');
+
+  static const $core.List<ReporterAge> values = <ReporterAge>[
+    REPORTER_AGE_UNSPECIFIED,
+    REPORTER_AGE_UNDER_1_DAY,
+    REPORTER_AGE_UNDER_1_WEEK,
+    REPORTER_AGE_OLDER,
+  ];
+
+  static final $core.List<ReporterAge?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static ReporterAge? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ReporterAge._(super.value, super.name);
+}
+
+/// What an enforcement does. Restrictions are checked server-side on every call (60 s cache per instance).
+class EnforcementKind extends $pb.ProtobufEnum {
+  static const EnforcementKind ENFORCEMENT_KIND_UNSPECIFIED = EnforcementKind._(
+      0, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_UNSPECIFIED');
+
+  /// A recorded warning: no restriction.
+  static const EnforcementKind ENFORCEMENT_KIND_WARN =
+      EnforcementKind._(1, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_WARN');
+
+  /// No new posts, replies, reposts, articles, plans, lists, communities, story nodes or profile edits until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_RESTRICT_POSTING =
+      EnforcementKind._(
+          2, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_RESTRICT_POSTING');
+
+  /// No new direct or group messages (MLS control messages still pass) until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_RESTRICT_MESSAGING =
+      EnforcementKind._(
+          3, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_RESTRICT_MESSAGING');
+
+  /// Left out of every leaderboard rollup until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY =
+      EnforcementKind._(
+          4, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY');
+
+  /// Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_SUSPEND_TEMPORARY =
+      EnforcementKind._(
+          5, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_SUSPEND_TEMPORARY');
+
+  /// The account is suspended with `opsctl suspend-user` (its posts hidden) until an operator lifts it. No expires_at.
+  static const EnforcementKind ENFORCEMENT_KIND_BAN =
+      EnforcementKind._(6, _omitEnumNames ? '' : 'ENFORCEMENT_KIND_BAN');
+
+  static const $core.List<EnforcementKind> values = <EnforcementKind>[
+    ENFORCEMENT_KIND_UNSPECIFIED,
+    ENFORCEMENT_KIND_WARN,
+    ENFORCEMENT_KIND_RESTRICT_POSTING,
+    ENFORCEMENT_KIND_RESTRICT_MESSAGING,
+    ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY,
+    ENFORCEMENT_KIND_SUSPEND_TEMPORARY,
+    ENFORCEMENT_KIND_BAN,
+  ];
+
+  static final $core.List<EnforcementKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static EnforcementKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const EnforcementKind._(super.value, super.name);
+}
+
+class AppealState extends $pb.ProtobufEnum {
+  static const AppealState APPEAL_STATE_UNSPECIFIED =
+      AppealState._(0, _omitEnumNames ? '' : 'APPEAL_STATE_UNSPECIFIED');
+  static const AppealState APPEAL_STATE_NONE =
+      AppealState._(1, _omitEnumNames ? '' : 'APPEAL_STATE_NONE');
+  static const AppealState APPEAL_STATE_PENDING =
+      AppealState._(2, _omitEnumNames ? '' : 'APPEAL_STATE_PENDING');
+  static const AppealState APPEAL_STATE_UPHELD =
+      AppealState._(3, _omitEnumNames ? '' : 'APPEAL_STATE_UPHELD');
+  static const AppealState APPEAL_STATE_OVERTURNED =
+      AppealState._(4, _omitEnumNames ? '' : 'APPEAL_STATE_OVERTURNED');
+
+  static const $core.List<AppealState> values = <AppealState>[
+    APPEAL_STATE_UNSPECIFIED,
+    APPEAL_STATE_NONE,
+    APPEAL_STATE_PENDING,
+    APPEAL_STATE_UPHELD,
+    APPEAL_STATE_OVERTURNED,
+  ];
+
+  static final $core.List<AppealState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static AppealState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AppealState._(super.value, super.name);
+}
+
+class AppealDecision extends $pb.ProtobufEnum {
+  static const AppealDecision APPEAL_DECISION_UNSPECIFIED =
+      AppealDecision._(0, _omitEnumNames ? '' : 'APPEAL_DECISION_UNSPECIFIED');
+  static const AppealDecision APPEAL_DECISION_UPHOLD =
+      AppealDecision._(1, _omitEnumNames ? '' : 'APPEAL_DECISION_UPHOLD');
+  static const AppealDecision APPEAL_DECISION_OVERTURN =
+      AppealDecision._(2, _omitEnumNames ? '' : 'APPEAL_DECISION_OVERTURN');
+
+  static const $core.List<AppealDecision> values = <AppealDecision>[
+    APPEAL_DECISION_UNSPECIFIED,
+    APPEAL_DECISION_UPHOLD,
+    APPEAL_DECISION_OVERTURN,
+  ];
+
+  static final $core.List<AppealDecision?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static AppealDecision? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AppealDecision._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

@@ -73,7 +73,7 @@ func (f *fakeBeacons) Get(_ context.Context, id string) (beacons.Beacon, error) 
 func runBeacon(f *fakeBeacons, ops *fakeOps, stdin string, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{beacons: f, beaconAreas: f, reports: ops, close: func() {}}, nil
+		return &backends{beacons: f, beaconAreas: f, reports: ops, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)
@@ -292,7 +292,7 @@ func (f *fakeBeaconStats) ParticipantCounts(context.Context) (beacons.Participan
 func runBeaconCounts(s *fakeBeaconStats, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{beacons: &fakeBeacons{exists: true}, beaconStats: s, reports: &fakeOps{}, close: func() {}}, nil
+		return &backends{beacons: &fakeBeacons{exists: true}, beaconStats: s, reports: &fakeOps{}, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(""), &out, &errOut, open, now)

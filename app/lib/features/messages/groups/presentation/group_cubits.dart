@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -391,6 +392,14 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
 
   Future<bool> unsend(String messageId) =>
       _run((g) => _chats.unsend(g, messageId));
+
+  /// The bytes a report of [messageId] discloses (encrypted groups), or
+  /// null; see [GroupChats.reportPayload]. Never kept in the state.
+  Future<Uint8List?> reportPayload(String messageId) async {
+    final group = state.thread?.group;
+    if (group == null) return null;
+    return _chats.reportPayload(group, messageId);
+  }
 
   Future<bool> rename(String name) => _run((g) async => _chats.rename(g, name));
 

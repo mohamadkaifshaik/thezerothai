@@ -283,6 +283,24 @@ class AuthRepository implements AuthTokenProvider {
     _resetSentAt[key] = _clock();
   }
 
+  /// Changes the signed-in user's password to [newPassword]. Call right
+  /// after [reauthenticateWithProvider] with `password`: Firebase refuses an
+  /// old sign-in ([AuthFailure.requiresRecentLogin]). Firebase then ends the
+  /// account's other sessions (their refresh tokens stop working), and this
+  /// device stays signed in. A too-short or rejected password is
+  /// [AuthFailure.weakPassword]; nothing is stored here.
+  Future<void> updatePassword(String newPassword) async {
+    final user = _firebaseAuth.currentUser;
+    if (user == null) {
+      throw const AuthFailure.unknown('You are signed out.');
+    }
+    try {
+      await user.updatePassword(newPassword);
+    } on fb.FirebaseAuthException catch (e) {
+      throw _mapFirebaseAuthException(e);
+    }
+  }
+
   /// Re-fetches the user from Firebase so `emailVerified` reflects a recent
   /// confirmation. Call after the user taps "I've verified my email".
   Future<void> reloadUser() async {

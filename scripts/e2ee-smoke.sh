@@ -109,6 +109,11 @@ if [ "$ready" != 1 ]; then
 	exit 1
 fi
 
+# Step 10a's `opsctl messages takedown` is a moderator command: it needs a staff actor. A fixed uid is bootstrapped as
+# the first ADMIN; on an emulator an earlier run already bootstrapped it, so a closed bootstrap is fine.
+export OPSCTL_ACTOR=e2ee-smoke-operator
+"$opsctl_bin" staff bootstrap --project "$project" --uid "$OPSCTL_ACTOR" >/dev/null 2>&1 || true
+
 status=0
 (cd "$root/app" && flutter test test/e2e_emulator/e2ee_smoke_test.dart \
 	--dart-define=E2EE_SMOKE_API="http://127.0.0.1:$PORT" \
