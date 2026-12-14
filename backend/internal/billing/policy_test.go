@@ -39,7 +39,11 @@ func TestEffectiveTier(t *testing.T) {
 		{name: "unknown entitlement", edit: func(s *Snapshot) { s.Grants = []Grant{{"premium", now.Add(time.Hour)}} }, want: TierFree},
 		{name: "missing expiry", edit: func(s *Snapshot) { s.Grants = []Grant{{PremiumEntitlement, time.Time{}}} }, want: TierFree},
 		{name: "missing verification", edit: func(s *Snapshot) { s.VerifiedAt = time.Time{} }, want: TierFree, err: ErrUnavailable},
-		{name: "future verification", edit: func(s *Snapshot) { s.VerifiedAt = now.Add(time.Nanosecond) }, want: TierFree, err: ErrUnavailable},
+		{name: "within future clock skew", edit: func(s *Snapshot) {
+			s.VerifiedAt = now.Add(MaxFutureClockSkew)
+			s.Grants = []Grant{{PlusEntitlement, now.Add(time.Hour)}}
+		}, want: TierPlus},
+		{name: "future verification beyond skew", edit: func(s *Snapshot) { s.VerifiedAt = now.Add(MaxFutureClockSkew + time.Nanosecond) }, want: TierFree, err: ErrUnavailable},
 		{name: "stale boundary", edit: func(s *Snapshot) { s.VerifiedAt = now.Add(-MaxVerificationAge) }, want: TierFree, err: ErrUnavailable},
 		{name: "just fresh", edit: func(s *Snapshot) {
 			s.VerifiedAt = now.Add(-MaxVerificationAge + time.Nanosecond)

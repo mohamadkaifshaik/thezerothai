@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:fixnum/fixnum.dart' show Int64;
 
 import '../../../../core/crypto/crypto_engine.dart';
@@ -185,6 +186,12 @@ class GroupCrypto {
 
   /// How long one `ListMyKeyDevices` answer serves [addOwnDevices].
   static const Duration ownDevicesTtl = Duration(minutes: 10);
+
+  /// Clears in-memory session caches on account switch or sign-out.
+  void clearSession() {
+    _ownDevicesCache = null;
+    _ownDevicesAt = null;
+  }
 
   static const String _createLock = '\u0000create';
   static const String _welcomeLock = '\u0000welcomes';
@@ -758,7 +765,10 @@ class GroupCrypto {
       }
       if (group.mlsEpoch.toInt() != local.epoch) continue;
 
-      // The ratchet moved: stored before the ciphertext leaves the device.
+      // The ratchet moved: persist both the advanced MLS state and a durable
+      // pending-send record in the same vault transaction so a dropped network
+      // response followed by an `ownLeaf` echo recovers the plaintext cleanly.
+      final key = await _newKey();
       Uint8List? ownDeviceId;
       final ciphertext = await _store.write(() async {
         final device = await _device();
@@ -766,9 +776,19 @@ class GroupCrypto {
         final fresh = await _local(groupId);
         final enc = await _engine().encrypt(device.state, fresh.state, content);
         await _store.putGroup(fresh.copyWith(state: enc.groupState));
+        await _store.putPendingSend(
+          groupId,
+          GroupPendingSend(
+            idempotencyKey: key,
+            ciphertextDigest: _ciphertextDigest(enc.ciphertext),
+            content: content,
+            epoch: fresh.epoch,
+            senderDeviceId: device.id,
+            control: control,
+          ),
+        );
         return enc.ciphertext;
       });
-      final key = await _newKey();
       final pb.GroupMessage sent;
       try {
         sent = await _unknownOutcomeRetry(
@@ -785,11 +805,12 @@ class GroupCrypto {
           ),
         );
       } on StaleEpochException {
+        await _store.write(() => _store.deletePendingSend(groupId, key));
         continue;
       }
       if (!control) {
-        await _store.write(
-          () => _store.putMessage(
+        await _store.write(() async {
+          await _store.putMessage(
             GroupStoredMessage(
               groupId: groupId,
               messageId: sent.id,
@@ -804,9 +825,12 @@ class GroupCrypto {
                 _micros(sent.createdAt.toDateTime()),
               ),
             ),
-          ),
-        );
+          );
+          await _store.deletePendingSend(groupId, key);
+        });
         _noteExpiring(content);
+      } else {
+        await _store.write(() => _store.deletePendingSend(groupId, key));
       }
       return (sent, group);
     }
@@ -1032,9 +1056,68 @@ class GroupCrypto {
         return res.event as MlsMessageEvent;
       });
     } on MlsException catch (e) {
-      // A replay, or this device's own message echoed back: nothing new.
-      if (e.code == MlsErrorCode.duplicate || e.code == MlsErrorCode.ownLeaf) {
+      // A replay: already processed.
+      if (e.code == MlsErrorCode.duplicate) {
         return false;
+      }
+      if (e.code == MlsErrorCode.ownLeaf) {
+        // Own ciphertext echoed back after a dropped send response: promote
+        // the durable pending-send record if present, otherwise mark
+        // undecryptable so the row never stays stuck in `waiting`.
+        final digest = _ciphertextDigest(Uint8List.fromList(m.ciphertext));
+        final pending = await _store.pendingSends(groupId);
+        GroupPendingSend? match;
+        for (final p in pending) {
+          if (p.ciphertextDigest == digest) {
+            match = p;
+            break;
+          }
+        }
+        if (match != null) {
+          final recovered = match;
+          if (!recovered.control) {
+            await _store.write(() async {
+              await _store.putMessage(
+                GroupStoredMessage(
+                  groupId: groupId,
+                  messageId: m.id,
+                  createdAtMicros: createdAt,
+                  mine: true,
+                  epoch: epoch,
+                  content: recovered.content,
+                  senderDeviceId: recovered.senderDeviceId,
+                  expiresAtMicros: groupExpiresAtMicros(
+                    recovered.content,
+                    createdAt,
+                  ),
+                ),
+              );
+              await _store.deletePendingSend(groupId, recovered.idempotencyKey);
+            });
+            _noteExpiring(recovered.content);
+            return true;
+          }
+          await _store.write(
+            () => _store.deletePendingSend(groupId, recovered.idempotencyKey),
+          );
+          return false;
+        }
+        if (m.controlMessage || await _store.hasMessage(groupId, m.id)) {
+          return false;
+        }
+        await _store.write(
+          () => _store.putMessage(
+            GroupStoredMessage(
+              groupId: groupId,
+              messageId: m.id,
+              createdAtMicros: createdAt,
+              mine: m.fromSelf,
+              epoch: epoch,
+              state: GroupMessageLocalState.undecryptable,
+            ),
+          ),
+        );
+        return true;
       }
       event = null;
     }
@@ -1457,12 +1540,16 @@ class GroupCrypto {
     final joined = <String>[];
     final done = <String>[];
     for (final w in resp.welcomes) {
-      if (await _store.group(w.groupId) != null) {
-        done.add(w.id);
-        continue;
-      }
+      var shouldAck = false;
+      var didJoin = false;
       try {
         await _store.write(() async {
+          // Check inside the write transaction to avoid TOCTOU with concurrent
+          // sync/leave operations.
+          if (await _store.group(w.groupId) != null) {
+            shouldAck = true;
+            return;
+          }
           final fresh = await _device();
           final res = await _engine().joinFromWelcome(
             fresh.state,
@@ -1477,14 +1564,19 @@ class GroupCrypto {
               afterEpoch: w.mlsEpoch.toInt(),
             ),
           );
+          didJoin = true;
+          shouldAck = true;
         });
-        joined.add(w.groupId);
-      } on MlsException {
-        // An unusable welcome (its key package is gone, or it is not for this
-        // device): acknowledged so it is not tried forever; the group shows
-        // this device as waiting until a member adds it again.
+        if (didJoin) joined.add(w.groupId);
+      } on MlsException catch (e) {
+        // Only acknowledge permanently unusable welcomes; keep welcomes on
+        // transient engine failures (deadline, unavailable, internal) so the
+        // next pass can retry.
+        if (_isPermanentWelcomeError(e.code)) {
+          shouldAck = true;
+        }
       }
-      done.add(w.id);
+      if (shouldAck) done.add(w.id);
     }
     for (var i = 0; i < done.length; i += 50) {
       final ids = done.sublist(i, i + 50 > done.length ? done.length : i + 50);
@@ -1610,6 +1702,23 @@ class GroupCrypto {
       }
     }
   }
+
+  static bool _isPermanentWelcomeError(MlsErrorCode code) => switch (code) {
+    MlsErrorCode.badInput ||
+    MlsErrorCode.corruptState ||
+    MlsErrorCode.wrongEpoch ||
+    MlsErrorCode.evicted ||
+    MlsErrorCode.duplicate => true,
+    MlsErrorCode.pendingCommit ||
+    MlsErrorCode.noPendingCommit ||
+    MlsErrorCode.ownLeaf ||
+    MlsErrorCode.internal ||
+    MlsErrorCode.deadline ||
+    MlsErrorCode.unavailable => false,
+  };
+
+  static String _ciphertextDigest(Uint8List ciphertext) =>
+      base64Encode(sha256.convert(ciphertext).bytes);
 
   static int _micros(DateTime t) => t.microsecondsSinceEpoch;
 

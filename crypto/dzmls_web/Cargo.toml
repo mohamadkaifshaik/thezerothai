@@ -13,6 +13,7 @@ crate-type = ["cdylib", "rlib"]
 dzmls = { path = "../dzmls" }
 wasm-bindgen = "=0.2.130"
 js-sys = "=0.3.107"
+zeroize = { version = "=1.9.2", default-features = false, features = ["alloc"] }
 
 # getrandom needs an explicit browser backend on wasm32-unknown-unknown: 0.4 through the `wasm_js` feature plus the
 # cfg in ../.cargo/config.toml, 0.2 (the RustCrypto stack) through its `js` feature.

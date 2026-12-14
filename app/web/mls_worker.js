@@ -90,7 +90,7 @@ function failure(id, e) {
     e !== null && typeof e === 'object' && typeof e.code === 'string' && coreCodes.has(e.code) &&
     typeof e.message === 'string';
   if (!coded) {
-    return { id, ok: false, code: 'internal', message: 'the MLS worker failed' };
+    return { id, ok: false, code: 'internal', message: 'the MLS worker failed', fatal: true };
   }
   return { id, ok: false, code: e.code, message: e.message };
 }
@@ -112,6 +112,11 @@ self.onmessage = async (event) => {
     const result = fn(args || {});
     self.postMessage({ id, ok: true, result }, Array.from(collectBuffers(result, new Set())));
   } catch (e) {
-    self.postMessage(failure(id, e));
+    const reply = failure(id, e);
+    self.postMessage(reply);
+    if (reply.fatal === true) {
+      // A WASM trap/panic permanently poisons linear memory on wasm32; close so the host recycles the worker.
+      self.close();
+    }
   }
 };

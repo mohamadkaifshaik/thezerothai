@@ -289,6 +289,14 @@ func (s *OrphanSweeper) Sweep(ctx context.Context, now time.Time, limit int) (Or
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
+			defer func() {
+				if rec := recover(); rec != nil {
+					if s.d.Log != nil {
+						s.d.Log.ErrorContext(ctx, "media_orphan_sweep_panic", "panic", fmt.Sprint(rec))
+					}
+					record(OrphanSweepResult{}, fmt.Errorf("media: orphan sweep panic: %v", rec))
+				}
+			}()
 			o, err := s.sweepOwner(ctx, now, uid, group)
 			record(o, err)
 		}()

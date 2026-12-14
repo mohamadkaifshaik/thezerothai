@@ -35,7 +35,7 @@ class PublicIdTransition {
   );
 
   Future<void> _tail = Future<void>.value();
-  bool _invalidated = false;
+  int? _invalidatedEpoch;
 
   /// Fires after each wipe, so holders of in-memory state (the hoisted cubits)
   /// forget too.
@@ -63,7 +63,7 @@ class PublicIdTransition {
       // the flag was off ('0').
       final last = stored == '-' ? null : (stored ?? '0') == '1';
       if (last == enabled) {
-        _invalidated = false;
+        if (_invalidatedEpoch == epoch) _invalidatedEpoch = null;
         if (stored == null) await _remember(now, epoch);
         return null;
       }
@@ -72,17 +72,19 @@ class PublicIdTransition {
         return null;
       }
       // Id-bearing cache writes of requests that started before the flip carry
-      // old-kind ids. Once per transition: a wipe that keeps failing is retried
-      // without invalidating again; the account session is not touched.
-      if (!_invalidated) {
+      // old-kind ids. Once per transition per epoch: a wipe that keeps failing
+      // is retried without invalidating again; the account session is not touched.
+      if (_invalidatedEpoch != epoch) {
         _database.sessionEpoch.invalidateWrites();
-        _invalidated = true;
+        _invalidatedEpoch = epoch;
       }
       await _wipe();
-      _invalidated = false;
+      if (!_database.sessionEpoch.allows(epoch)) return null;
+      _invalidatedEpoch = null;
       final fresh = _database.sessionEpoch.cacheValue;
       await _remember(now, epoch);
-      _wiped.add(null);
+      if (!_database.sessionEpoch.allows(epoch)) return null;
+      if (!_wiped.isClosed) _wiped.add(null);
       return fresh;
     } on Object catch (error, stack) {
       _onError?.call(error, stack);

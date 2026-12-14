@@ -92,6 +92,12 @@ class FakeGroupChats implements GroupChats {
   /// User id => a name this session saw ([knownName]).
   final Map<String, String> names = {};
 
+  @override
+  void clearSession() {
+    calls.add('clearSession');
+    names.clear();
+  }
+
   Future<T> _do<T>(String call, T Function() answer) async {
     calls.add(call);
     final fail = failNext;

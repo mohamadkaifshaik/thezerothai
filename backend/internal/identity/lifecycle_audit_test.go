@@ -331,20 +331,39 @@ func TestExportJob_NoObjectLeftBehind(t *testing.T) {
 			t.Errorf("status %s, object present = %v", h.repo.exports[doc.ID].Status, ok)
 		}
 	})
-	t.Run("object delete failure while failing the export retries and stays PENDING", func(t *testing.T) {
+	t.Run("object delete failure after failing the export logs and acks without reverting FAILED", func(t *testing.T) {
 		h := newHarness(t)
 		h.seedDeleting("u1", "Alice", time.Minute)
 		doc := newPendingExport(h, "u1")
 		h.objs.delErr = errors.New("gcs down")
-		if code := deliver(h, doc); code != http.StatusInternalServerError {
-			t.Fatalf("status = %d, want 500", code)
+		if code := deliver(h, doc); code != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204", code)
 		}
-		if h.repo.exports[doc.ID].Status != ExportPending {
-			t.Errorf("status = %s, want PENDING (so the redelivery or backstop retries)", h.repo.exports[doc.ID].Status)
+		if h.repo.exports[doc.ID].Status != ExportFailed {
+			t.Errorf("status = %s, want FAILED", h.repo.exports[doc.ID].Status)
 		}
-		h.objs.delErr = nil
-		if code := deliver(h, doc); code != http.StatusNoContent || h.repo.exports[doc.ID].Status != ExportFailed {
-			t.Errorf("retry: status %d, export %s", code, h.repo.exports[doc.ID].Status)
+	})
+	t.Run("failExport conflict does not delete a concurrent READY object", func(t *testing.T) {
+		h := newHarness(t)
+		h.seedActive("u1", "Alice")
+		doc := newPendingExport(h, "u1")
+		live := []byte(`{"live":true}`)
+		h.objs.objects[doc.ObjectPath] = live
+		// Simulate a concurrent delivery flipping the export to READY after doc was read.
+		cur := h.repo.exports[doc.ID]
+		cur.Status = ExportReady
+		cur.UpdateTime = cur.UpdateTime.Add(time.Second)
+		h.repo.exports[doc.ID] = cur
+
+		res := h.l.failExport(context.Background(), jobResult{}, doc, "expired")
+		if res.status != http.StatusNoContent {
+			t.Fatalf("status = %d, want 204", res.status)
+		}
+		if got, ok := h.objs.get(doc.ObjectPath); !ok || string(got) != string(live) {
+			t.Fatalf("live READY object was deleted or modified: present=%v", ok)
+		}
+		if h.repo.exports[doc.ID].Status != ExportReady {
+			t.Fatalf("status = %s, want READY", h.repo.exports[doc.ID].Status)
 		}
 	})
 }

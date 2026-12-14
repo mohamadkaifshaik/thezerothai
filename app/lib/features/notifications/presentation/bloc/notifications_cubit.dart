@@ -187,7 +187,13 @@ class NotificationsCubit extends Cubit<NotificationsState> {
 
   /// Opens the screen: cache first, then (throttled) one refresh.
   Future<void> load() async {
-    final cached = await _repository.cached();
+    NotificationsSnapshot cached;
+    try {
+      cached = await _repository.cached();
+    } on Object catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+      cached = const NotificationsSnapshot();
+    }
     if (isClosed) return;
     _serverSeenAt = cached.seenAt;
     DateTime? nextHighlight = state.highlightSince;
@@ -277,6 +283,13 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       if (isClosed) return;
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       _failed(error, clearRefreshing: true);
+    } on Object catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+      if (isClosed) return;
+      _failed(
+        const UnknownApiException('Something went wrong.'),
+        clearRefreshing: true,
+      );
     }
   }
 
@@ -337,6 +350,10 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       if (isClosed) return;
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
+    } on Object catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+      if (isClosed) return;
+      emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
     }
   }
 
@@ -352,6 +369,15 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       if (isClosed) return;
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       emit(state.copyWith(loadingGapKey: null, notice: error));
+    } on Object catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+      if (isClosed) return;
+      emit(
+        state.copyWith(
+          loadingGapKey: null,
+          notice: const UnknownApiException('Something went wrong.'),
+        ),
+      );
     }
   }
 

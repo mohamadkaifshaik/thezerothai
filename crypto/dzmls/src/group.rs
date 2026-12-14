@@ -21,6 +21,7 @@ use openmls::prelude::{
     SenderRatchetConfiguration, StagedWelcome, WelcomeError,
 };
 use openmls_rust_crypto::OpenMlsRustCrypto;
+use zeroize::Zeroizing;
 
 use crate::device::{self, MAX_KEY_PACKAGES, credential, load_signer};
 use crate::error::{ErrorCode, MlsError};
@@ -71,8 +72,13 @@ pub fn create_group(device_state: &[u8], group_id: &[u8]) -> Result<Vec<u8>, Mls
             .map_err(|_| MlsError::internal("group creation failed"))?;
             Ok(())
         })?;
+    let device_out = Zeroizing::new(device_out);
+    let mut group_out = group_out.map(Zeroizing::new);
     device_unchanged(device_state, &device_out)?;
-    group_out.ok_or_else(|| MlsError::internal("group creation produced no group state"))
+    group_out
+        .take()
+        .map(|mut g| std::mem::take(&mut *g))
+        .ok_or_else(|| MlsError::internal("group creation produced no group state"))
 }
 
 pub struct Commit {
@@ -198,6 +204,8 @@ fn stage(
             Ok((bundle, epoch))
         },
     )?;
+    let device_out = Zeroizing::new(device_out);
+    let mut group_out = group_out.map(Zeroizing::new);
     device_unchanged(device_state, &device_out)?;
     let commit = bundle
         .commit()
@@ -210,8 +218,12 @@ fn stage(
                 .map_err(|_| MlsError::internal("welcome serialization failed"))
         })
         .transpose()?;
+    let group_state = group_out
+        .take()
+        .map(|mut g| std::mem::take(&mut *g))
+        .ok_or_else(|| MlsError::internal("group state missing"))?;
     Ok(Commit {
-        group_state: group_out.ok_or_else(|| MlsError::internal("group state missing"))?,
+        group_state,
         commit,
         welcome,
         epoch,
@@ -261,8 +273,13 @@ fn resolve_pending(
             Ok(())
         },
     )?;
+    let device_out = Zeroizing::new(device_out);
+    let mut group_out = group_out.map(Zeroizing::new);
     device_unchanged(device_state, &device_out)?;
-    group_out.ok_or_else(|| MlsError::internal("group state missing"))
+    group_out
+        .take()
+        .map(|mut g| std::mem::take(&mut *g))
+        .ok_or_else(|| MlsError::internal("group state missing"))
 }
 
 pub struct Joined {
@@ -301,11 +318,21 @@ pub fn join_from_welcome(device_state: &[u8], welcome: &[u8]) -> Result<Joined, 
             let group_id = staged.group_context().group_id().as_slice().to_vec();
             header.set_group_id(&group_id)?;
             let group = staged.into_group(provider).map_err(map_welcome_error)?;
-            Ok((group_id, group.epoch().as_u64()))
+            let epoch = group.epoch().as_u64();
+            if epoch > crate::MAX_SAFE_EPOCH {
+                return Err(MlsError::bad_input("epoch out of range"));
+            }
+            Ok((group_id, epoch))
         })?;
+    let mut device_out = Zeroizing::new(device_out);
+    let mut group_out = group_out.map(Zeroizing::new);
+    let group_state = group_out
+        .take()
+        .map(|mut g| std::mem::take(&mut *g))
+        .ok_or_else(|| MlsError::internal("group state missing"))?;
     Ok(Joined {
-        device_state: device_out,
-        group_state: group_out.ok_or_else(|| MlsError::internal("group state missing"))?,
+        device_state: std::mem::take(&mut *device_out),
+        group_state,
         group_id,
         epoch,
     })

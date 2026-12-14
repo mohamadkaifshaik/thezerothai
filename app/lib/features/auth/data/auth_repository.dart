@@ -109,8 +109,8 @@ class AuthRepository implements AuthTokenProvider {
   /// the round trip; a longer server window is never assumed.
   static const kRecentSignInWindow = Duration(minutes: 3);
 
-  /// When this device last completed [reauthenticate].
-  DateTime? _lastReauthAt;
+  /// When this device last completed [reauthenticate], scoped to the signed-in uid.
+  ({String uid, DateTime at})? _lastReauth;
 
   /// True when DeleteAccount may skip the provider re-auth because the
   /// current sign-in is recent enough for the server. Google accounts only
@@ -126,7 +126,8 @@ class AuthRepository implements AuthTokenProvider {
         !providers.contains('google.com')) {
       return false;
     }
-    final last = [_lastReauthAt, user.metadata.lastSignInTime]
+    final reauthAt = _lastReauth?.uid == user.uid ? _lastReauth!.at : null;
+    final last = [reauthAt, user.metadata.lastSignInTime]
         .whereType<DateTime>()
         .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
     if (last == null) return false;
@@ -265,9 +266,10 @@ class AuthRepository implements AuthTokenProvider {
     final address = email.trim();
     final key = address.toLowerCase();
     final now = _clock();
-    _resetSentAt.removeWhere(
-      (_, at) => now.difference(at) >= kPasswordResetCooldown,
-    );
+    _resetSentAt.removeWhere((_, at) {
+      final delta = now.difference(at);
+      return delta.isNegative || delta >= kPasswordResetCooldown;
+    });
     if (_resetSentAt.containsKey(key)) return;
     try {
       await _firebaseAuth.sendPasswordResetEmail(email: address);
@@ -551,7 +553,10 @@ class AuthRepository implements AuthTokenProvider {
       // Anything else propagates to the caller's catch-all (reported there).
       throw const AuthFailure.unknown('Sign-in failed. Please try again.');
     }
-    _lastReauthAt = _clock();
+    final uid = _firebaseAuth.currentUser?.uid;
+    if (uid != null) {
+      _lastReauth = (uid: uid, at: _clock());
+    }
     return ReauthResult(appleAuthorizationCode: appleCode);
   }
 
@@ -630,6 +635,7 @@ class AuthRepository implements AuthTokenProvider {
   }
 
   Future<void> signOut() async {
+    _lastReauth = null;
     await Future.wait([
       _firebaseAuth.signOut(),
       if (_googleInitialized) _googleSignIn.signOut(),

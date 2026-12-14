@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/crypto/crypto_engine.dart';
 import '../core/network/api_client.dart';
+import '../core/network/app_exception.dart';
 import '../core/session/user_ids.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
@@ -83,16 +84,34 @@ GroupChats buildGroupChats({
     encryptionRequired: encryptionRequired ?? e2eeRequiredOf(onboardingBloc),
     newKey: newKey,
   );
+  var lastUserId = onboardingBloc.state.myUserId;
+  onboardingBloc.stream.listen((state) {
+    if (state.myUserId != lastUserId) {
+      lastUserId = state.myUserId;
+      chats.clearSession();
+    }
+  });
   if (crypto != null) {
     vaultSession.addVaultReadyHook((_) async {
       if (!groupsOn()) return;
-      // Never holds the ready hooks up: the work runs on its own.
+      // Never holds the ready hooks up: each step runs isolated so a failure
+      // in pending-create recovery never blocks joining pending welcomes.
       unawaited(
         Future(() async {
-          await crypto.resumePendingCreate();
-          await crypto.joinFromWelcomes();
-        }).catchError((Object e, StackTrace s) {
-          // Offline or refused: the next vault open or push tries again.
+          try {
+            await crypto.resumePendingCreate();
+          } on NetworkException {
+            // Offline: the next vault open retries.
+          } on Object catch (e, s) {
+            onUnexpectedError?.call(e, s);
+          }
+          try {
+            await crypto.joinFromWelcomes();
+          } on NetworkException {
+            // Offline: the next vault open or push retries.
+          } on Object catch (e, s) {
+            onUnexpectedError?.call(e, s);
+          }
         }),
       );
     });

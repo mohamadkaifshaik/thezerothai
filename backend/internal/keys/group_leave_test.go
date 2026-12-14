@@ -63,3 +63,35 @@ func TestRemove_GroupLeaveFailureKeepsTheDevice(t *testing.T) {
 		t.Fatalf("after retry: devices %d, group calls %d", len(repo.devices[uidA]), len(groups.calls))
 	}
 }
+
+func TestRegister_StuckRemovalLeavesEncryptedGroupsFirst(t *testing.T) {
+	ctx := context.Background()
+	repo, clk := newFakeRepo(), &fakeClock{t: t0}
+	groups := &fakeGroups{}
+	s := New(Deps{Repo: repo, Now: clk.now, ReauthMaxAge: testReauthMaxAge, Groups: groups})
+
+	fillToCap(t, s, repo, 0)
+	stuckID := capID(0)
+
+	// If leaveGroups fails during Register's stuck-removal cleanup, the stuck device must NOT be deleted.
+	groups.err = errors.New("firestore down")
+	newID := "device-new-slot-zzzz"
+	if _, err := s.Register(ctx, uidA, newID, sigKey(99)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("err = %v, want UNAVAILABLE", err)
+	}
+	if repo.find(uidA, stuckID) < 0 {
+		t.Fatal("stuck device was deleted even though leaveGroups failed")
+	}
+
+	// Once leaveGroups succeeds, Register queues the MLS group removal and finishes cleaning up the stuck device.
+	groups.err = nil
+	if _, err := s.Register(ctx, uidA, newID, sigKey(99)); err != nil {
+		t.Fatalf("Register retry failed: %v", err)
+	}
+	if repo.find(uidA, stuckID) >= 0 {
+		t.Fatal("stuck device was not removed after leaveGroups succeeded")
+	}
+	if len(groups.calls) != 2 || groups.calls[1] != [2]string{uidA, stuckID} {
+		t.Fatalf("group calls = %v, want (%s, %s)", groups.calls, uidA, stuckID)
+	}
+}

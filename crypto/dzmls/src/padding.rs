@@ -20,8 +20,17 @@ pub(crate) fn pad(plaintext: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn unpad(padded: &[u8]) -> Result<Vec<u8>, MlsError> {
+    if padded.is_empty() || !padded.len().is_multiple_of(BLOCK) {
+        return Err(MlsError::bad_input("message padding is malformed"));
+    }
     match padded.iter().rposition(|&b| b != 0) {
-        Some(i) if padded[i] == MARKER => Ok(padded[..i].to_vec()),
+        Some(i)
+            if padded[i] == MARKER
+                && padded.len() - i <= BLOCK
+                && i <= crate::message::MAX_PLAINTEXT_LEN =>
+        {
+            Ok(padded[..i].to_vec())
+        }
         _ => Err(MlsError::bad_input("message padding is malformed")),
     }
 }
@@ -53,5 +62,26 @@ mod tests {
         for padded in [&b""[..], &[0; 256], b"abc", b"\x80\x01"] {
             assert_eq!(unpad(padded).unwrap_err().code, ErrorCode::BadInput);
         }
+    }
+
+    #[test]
+    fn unaligned_or_overpadded_or_oversized_is_bad_input() {
+        // Not a multiple of BLOCK (256)
+        let mut unaligned = vec![0u8; 257];
+        unaligned[0] = MARKER;
+        assert_eq!(unpad(&unaligned).unwrap_err().code, ErrorCode::BadInput);
+
+        // Over-padded: more than one full block of trailing padding (padded.len() - i > BLOCK)
+        let mut overpadded = vec![0u8; BLOCK * 2];
+        overpadded[0] = MARKER;
+        assert_eq!(unpad(&overpadded).unwrap_err().code, ErrorCode::BadInput);
+
+        // Plaintext exceeds MAX_PLAINTEXT_LEN (4096)
+        let oversized_plain = vec![0x41u8; crate::message::MAX_PLAINTEXT_LEN + 1];
+        let oversized_padded = pad(&oversized_plain);
+        assert_eq!(
+            unpad(&oversized_padded).unwrap_err().code,
+            ErrorCode::BadInput
+        );
     }
 }

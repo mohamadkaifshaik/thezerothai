@@ -276,13 +276,25 @@ class GroupChats {
   Future<pb.Group> getGroup(String groupId) async =>
       _remember(await _repo.getGroup(groupId));
 
+  static const int _maxCachedNames = 500;
+
   /// Display names of group members seen this session (from [getGroup] and
   /// [open], which already carry the member list): 0 extra reads. The inbox
   /// uses them for the "Alex: ..." prefix of a group row.
   final Map<String, String> _names = {};
 
+  /// Clears in-memory session caches on account switch or sign-out.
+  void clearSession() {
+    _names.clear();
+    _crypto?.clearSession();
+  }
+
   /// A member's display name seen this session, or null.
-  String? knownName(String userId) => _names[userId];
+  String? knownName(String userId) {
+    final name = _names.remove(userId);
+    if (name != null) _names[userId] = name;
+    return name;
+  }
 
   pb.Group _remember(pb.Group group) {
     for (final m in group.members) {
@@ -291,7 +303,13 @@ class GroupChats {
       final name = u.displayName.isNotEmpty
           ? u.displayName
           : (u.handle.isNotEmpty ? '@${u.handle}' : '');
-      if (name.isNotEmpty) _names[u.userId] = name;
+      if (name.isNotEmpty) {
+        _names.remove(u.userId);
+        _names[u.userId] = name;
+        while (_names.length > _maxCachedNames) {
+          _names.remove(_names.keys.first);
+        }
+      }
     }
     return group;
   }

@@ -2,6 +2,8 @@ package media
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -150,6 +152,41 @@ func TestRemoteSheets_VideoRoundTrip(t *testing.T) {
 				t.Fatalf("results = %+v, sheets %d", results, len(e.mod.byteCalls))
 			}
 		})
+	}
+}
+
+type panickingSheetObjects struct {
+	panicNext bool
+}
+
+func (p *panickingSheetObjects) UploadHead(_ context.Context, _ string, _, _ int64) ([]byte, error) {
+	if p.panicNext {
+		panic("simulated decoder panic")
+	}
+	return nil, errors.New("boom")
+}
+
+func (p *panickingSheetObjects) WriteUploadTo(_ context.Context, _ string, _, _ int64, _ io.Writer) (int64, error) {
+	return 0, errors.New("boom")
+}
+
+func TestSheetHandler_RecoversPanicAndDecrementsActive(t *testing.T) {
+	objs := &panickingSheetObjects{panicNext: true}
+	h := NewSheetHandler(objs, nil)
+	body := `{"kind":"gif","object":"uploads/u1/m1.gif","generation":1,"bytes":128,"md5":"AAAAAAAAAAAAAAAAAAAAAA==","width":64,"height":64,"gif_max_frames":10,"gif_max_edge":512,"gif_max_area_sum":100000,"gif_decode_timeout_ms":1000}`
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, SheetPath, strings.NewReader(body)))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("panic request status = %d, want 500", rec.Code)
+	}
+
+	// Subsequent request must not see leaked active counter or crash.
+	objs.panicNext = false
+	rec2 := httptest.NewRecorder()
+	h.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, SheetPath, strings.NewReader(body)))
+	if rec2.Code != http.StatusInternalServerError {
+		t.Fatalf("follow-up request status = %d, want 500", rec2.Code)
 	}
 }
 

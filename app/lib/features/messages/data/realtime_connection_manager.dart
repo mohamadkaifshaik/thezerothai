@@ -94,6 +94,7 @@ class RealtimeConnectionManager {
   Timer? _reconnectTimer;
   Timer? _pingTimer;
   int _attempt = 0;
+  int _connectEpoch = 0;
   bool _running = false;
   bool _disposed = false;
 
@@ -121,37 +122,42 @@ class RealtimeConnectionManager {
   }) {
     final sock = _socket;
     if (sock == null || !_connected.value) return;
-    sock.send(
-      jsonEncode({
-        'type': 'typing',
-        'conversation_id': conversationId,
-        'peer_uid': peerUid,
-        'typing': typing,
-      }),
-    );
+    try {
+      sock.send(
+        jsonEncode({
+          'type': 'typing',
+          'conversation_id': conversationId,
+          'peer_uid': peerUid,
+          'typing': typing,
+        }),
+      );
+    } on Object {
+      _handleDisconnect(_connectEpoch);
+    }
   }
 
   Future<void> _connect() async {
     if (!_running || _disposed) return;
+    final epoch = ++_connectEpoch;
     try {
       final ticket = await _fetchTicket();
-      if (!_running || _disposed) return;
+      if (epoch != _connectEpoch || !_running || _disposed) return;
       final sock = await _connectSocket(_wsUri(ticket));
-      if (!_running || _disposed) {
+      if (epoch != _connectEpoch || !_running || _disposed) {
         await sock.close();
         return;
       }
       _socket = sock;
       _attempt = 0;
       _connected.value = true;
-      _startPing();
+      _startPing(epoch);
       _sub = sock.messages.listen(
         _handleMessage,
-        onError: (_) => _handleDisconnect(),
-        onDone: _handleDisconnect,
+        onError: (_) => _handleDisconnect(epoch),
+        onDone: () => _handleDisconnect(epoch),
       );
-    } catch (_) {
-      _handleDisconnect();
+    } on Object {
+      _handleDisconnect(epoch);
     }
   }
 
@@ -178,16 +184,23 @@ class RealtimeConnectionManager {
     }
   }
 
-  void _startPing() {
+  void _startPing(int epoch) {
     _pingTimer?.cancel();
     _pingTimer = Timer.periodic(_pingInterval, (_) {
-      if (_connected.value && _socket != null) {
-        _socket!.send(jsonEncode({'type': 'ping'}));
+      if (epoch != _connectEpoch) return;
+      final sock = _socket;
+      if (_connected.value && sock != null) {
+        try {
+          sock.send(jsonEncode({'type': 'ping'}));
+        } on Object {
+          _handleDisconnect(epoch);
+        }
       }
     });
   }
 
-  void _handleDisconnect() {
+  void _handleDisconnect(int epoch) {
+    if (epoch != _connectEpoch) return;
     _pingTimer?.cancel();
     _pingTimer = null;
     unawaited(_sub?.cancel());
@@ -217,6 +230,7 @@ class RealtimeConnectionManager {
   }
 
   Future<void> stop() async {
+    _connectEpoch++;
     _running = false;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;

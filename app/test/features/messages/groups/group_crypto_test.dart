@@ -800,6 +800,26 @@ class _Store implements GroupStateStore {
   @override
   Future<void> putPendingCreate(GroupPendingCreate? pending) async =>
       _pending = pending;
+
+  final Map<String, List<GroupPendingSend>> _pendingSends = {};
+
+  @override
+  Future<List<GroupPendingSend>> pendingSends(String groupId) async =>
+      List<GroupPendingSend>.from(_pendingSends[groupId] ?? const []);
+
+  @override
+  Future<void> putPendingSend(String groupId, GroupPendingSend send) async {
+    final list = _pendingSends.putIfAbsent(groupId, () => []);
+    list.removeWhere((s) => s.idempotencyKey == send.idempotencyKey);
+    list.add(send);
+  }
+
+  @override
+  Future<void> deletePendingSend(String groupId, String idempotencyKey) async {
+    _pendingSends[groupId]?.removeWhere(
+      (s) => s.idempotencyKey == idempotencyKey,
+    );
+  }
 }
 
 // ------------------------------------------------------------------ server

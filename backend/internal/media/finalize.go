@@ -409,6 +409,16 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 		}
 		return r, spent, rerr
 	case err != nil:
+		dctx, dcancel := context.WithTimeout(context.WithoutCancel(ctx), claimReleaseTimeout)
+		defer dcancel()
+		for _, p := range []string{pub, pubThumb} {
+			if p == "" {
+				continue
+			}
+			if derr := s.Objects.DeletePublic(dctx, p); derr != nil {
+				s.Log.WarnContext(ctx, "media_public_delete_failed", append([]any{"error", logger.CauseChain(logger.ScrubErr(derr, d.OwnerID))}, logger.TraceAttrs(ctx)...)...)
+			}
+		}
 		return Result{}, spent, logger.RedactErr(fmt.Errorf("media: resolve: %w", err), uid)
 	}
 	s.deleteUploads(ctx, d)

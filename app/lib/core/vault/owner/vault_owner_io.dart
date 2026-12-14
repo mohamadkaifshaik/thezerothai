@@ -5,8 +5,11 @@
 // immediately. Reached through the conditional import in vault_owner.dart.
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:ui' show IsolateNameServer;
 
-import 'package:dzeroth/core/vault/cipher/vault_cipher.dart' show requireVaultKeyAlias;
+import 'package:dzeroth/core/vault/cipher/vault_cipher.dart'
+    show requireVaultKeyAlias, vaultKeyAlias;
 import 'package:dzeroth/core/vault/owner/vault_owner.dart';
 
 VaultOwner createPlatformVaultOwner({Directory? lockDirectory}) =>
@@ -14,37 +17,56 @@ VaultOwner createPlatformVaultOwner({Directory? lockDirectory}) =>
 
 /// Coordinates exclusive access to a vault file across Flutter isolates
 /// (e.g., foreground UI isolate vs FCM background isolate) and native extensions
-/// (e.g., iOS Notification Service Extension) via an OS advisory file lock.
+/// (e.g., iOS Notification Service Extension) via [IsolateNameServer] (within
+/// the same OS process) and an OS advisory file lock (across processes).
 class VaultFileLock {
   VaultFileLock(this.lockFile);
 
   // POSIX fcntl locks are per-process, not per-file-descriptor: a second
   // RandomAccessFile.lock() in the same OS process succeeds instead of
   // blocking, and closing it drops the first descriptor's lock. Track held
-  // canonical paths in-process so concurrent owners in the same process
-  // serialize cleanly on Linux/macOS/Android/iOS as well as Windows.
+  // paths in-isolate AND across isolates via IsolateNameServer so concurrent
+  // owners in the same process serialize cleanly on Linux/macOS/Android/iOS
+  // as well as Windows.
   static final Set<String> _inProcessHeld = <String>{};
 
   final File lockFile;
   RandomAccessFile? _handle;
   String? _heldKey;
+  ReceivePort? _isolatePort;
+  String? _isolatePortName;
 
   bool get isHeld => _handle != null;
 
-  /// Attempts to acquire an exclusive non-blocking OS lock on [lockFile],
-  /// retrying every [retryInterval] up to [timeout]. Returns true if acquired,
-  /// false if another isolate/process holds the lock past [timeout].
+  /// Attempts to acquire an exclusive non-blocking cross-isolate + OS lock on
+  /// [lockFile], retrying every [retryInterval] up to [timeout]. Returns true
+  /// if acquired, false if another isolate/process holds the lock past
+  /// [timeout].
   Future<bool> tryAcquire({
     Duration timeout = const Duration(seconds: 4),
     Duration retryInterval = const Duration(milliseconds: 50),
   }) async {
     if (_handle != null) return true;
-    final deadline = DateTime.now().add(timeout);
+    final stopwatch = Stopwatch()..start();
     await lockFile.parent.create(recursive: true);
     final key = lockFile.absolute.path;
+    final portName = 'dzeroth_vault_lock:$key';
     while (true) {
       if (_inProcessHeld.contains(key)) {
-        if (!DateTime.now().isBefore(deadline)) {
+        if (stopwatch.elapsed >= timeout) {
+          return false;
+        }
+        await Future<void>.delayed(retryInterval);
+        continue;
+      }
+      final port = ReceivePort();
+      final registered = IsolateNameServer.registerPortWithName(
+        port.sendPort,
+        portName,
+      );
+      if (!registered) {
+        port.close();
+        if (stopwatch.elapsed >= timeout) {
           return false;
         }
         await Future<void>.delayed(retryInterval);
@@ -57,24 +79,38 @@ class VaultFileLock {
         await raf.lock(FileLock.exclusive);
         _handle = raf;
         _heldKey = key;
+        _isolatePort = port;
+        _isolatePortName = portName;
         return true;
       } on FileSystemException {
         _inProcessHeld.remove(key);
+        IsolateNameServer.removePortNameMapping(portName);
+        port.close();
         await raf?.close();
-        if (!DateTime.now().isBefore(deadline)) {
+        if (stopwatch.elapsed >= timeout) {
           return false;
         }
         await Future<void>.delayed(retryInterval);
+      } on Object {
+        _inProcessHeld.remove(key);
+        IsolateNameServer.removePortNameMapping(portName);
+        port.close();
+        await raf?.close();
+        rethrow;
       }
     }
   }
 
-  /// Releases the OS advisory lock and closes the file descriptor.
+  /// Releases the OS advisory lock, cross-isolate registration, and file handle.
   Future<void> release() async {
     final raf = _handle;
     final key = _heldKey;
+    final port = _isolatePort;
+    final portName = _isolatePortName;
     _handle = null;
     _heldKey = null;
+    _isolatePort = null;
+    _isolatePortName = null;
     if (raf != null) {
       try {
         await raf.unlock();
@@ -85,6 +121,10 @@ class VaultFileLock {
         await raf.close();
       } catch (_) {}
     }
+    if (portName != null) {
+      IsolateNameServer.removePortNameMapping(portName);
+    }
+    port?.close();
     if (key != null) {
       _inProcessHeld.remove(key);
     }
@@ -103,29 +143,44 @@ class IoVaultOwner implements VaultOwner {
   final Directory? _lockDirectory;
   final Duration _acquireTimeout;
   VaultFileLock? _lock;
+  String? _heldAlias;
 
   @override
   bool get supported => true;
 
   @override
-  Future<bool> acquire(String uid) async => true;
+  Future<bool> acquire(String uid) => acquireForAlias(vaultKeyAlias(uid));
 
   @override
-  Future<bool> acquireForAlias(String alias) async {
+  Future<bool> acquireForAlias(String alias) {
     requireVaultKeyAlias(alias);
+    if (_heldAlias == alias) return Future<bool>.value(true);
+    if (_heldAlias != null) {
+      throw StateError(
+        'VaultOwner already holds $_heldAlias; call release() before acquiring $alias.',
+      );
+    }
     final dir = _lockDirectory;
-    if (dir == null) return true;
-    await release();
+    if (dir == null) {
+      _heldAlias = alias;
+      return Future<bool>.value(true);
+    }
+    return _acquireLocked(alias, dir);
+  }
+
+  Future<bool> _acquireLocked(String alias, Directory dir) async {
     final safeName = alias.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final lock = VaultFileLock(File('${dir.path}/$safeName.lock'));
     final acquired = await lock.tryAcquire(timeout: _acquireTimeout);
     if (!acquired) return false;
     _lock = lock;
+    _heldAlias = alias;
     return true;
   }
 
   @override
   Future<void> release() async {
+    _heldAlias = null;
     final lock = _lock;
     _lock = null;
     if (lock != null) {

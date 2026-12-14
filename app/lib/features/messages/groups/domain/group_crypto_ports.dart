@@ -169,6 +169,29 @@ class GroupPendingCreate {
   final Uint8List state;
 }
 
+/// An encrypted message whose MLS ratchet already advanced locally before the
+/// server answered (kept so an offline drop followed by an `ownLeaf` echo
+/// recovers the plaintext instead of leaving the row stuck in `waiting`).
+class GroupPendingSend {
+  const GroupPendingSend({
+    required this.idempotencyKey,
+    required this.ciphertextDigest,
+    required this.content,
+    required this.epoch,
+    required this.senderDeviceId,
+    required this.control,
+  });
+
+  final String idempotencyKey;
+
+  /// Base64 SHA-256 of the MLS ciphertext sent to the server.
+  final String ciphertextDigest;
+  final Uint8List content;
+  final int epoch;
+  final Uint8List senderDeviceId;
+  final bool control;
+}
+
 /// The device-local storage [GroupCrypto] uses. [write] runs its body
 /// serialized with every other write to the device's encrypted storage (the
 /// one-to-one pipeline included), so a body that reads the device state,
@@ -199,4 +222,7 @@ abstract interface class GroupStateStore {
   Future<void> putLastSelfUpdate(String groupId, int micros);
   Future<GroupPendingCreate?> pendingCreate();
   Future<void> putPendingCreate(GroupPendingCreate? pending);
+  Future<List<GroupPendingSend>> pendingSends(String groupId);
+  Future<void> putPendingSend(String groupId, GroupPendingSend send);
+  Future<void> deletePendingSend(String groupId, String idempotencyKey);
 }

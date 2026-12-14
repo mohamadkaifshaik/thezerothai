@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:dzeroth/core/crypto/crypto_engine.dart';
 import 'package:dzeroth/core/crypto/crypto_types.dart';
+import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/crypto/frb_generated/api.dart' as rust;
 import 'package:dzeroth/core/crypto/frb_generated/frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
@@ -62,8 +63,14 @@ class NativeCryptoEngine implements CryptoEngine {
   }
 
   static int _int(BigInt value) {
-    if (!value.isValidInt) throw _malformed;
-    return value.toInt();
+    if (value.isNegative || !value.isValidInt) {
+      throw const MlsException(MlsErrorCode.badInput, 'epoch out of range');
+    }
+    final n = value.toInt();
+    if (n > kMaxPairComponent) {
+      throw const MlsException(MlsErrorCode.badInput, 'epoch out of range');
+    }
+    return n;
   }
 
   static CommitResult _commit(rust.Commit c) => CommitResult(

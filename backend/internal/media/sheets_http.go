@@ -122,10 +122,19 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 			return
 		}
 		active.Add(1)
+		defer active.Add(-1)
 		starts.Add(1)
 		began := time.Now()
-		res, err := maker.MakeSheet(r.Context(), req)
-		active.Add(-1)
+		var res SheetResult
+		func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					err = fmt.Errorf("media: sheet panic: %v", rec)
+					log.ErrorContext(r.Context(), "media_screen_sheet_panic", "kind", req.Kind, "bytes", req.Bytes, "panic", fmt.Sprint(rec))
+				}
+			}()
+			res, err = maker.MakeSheet(r.Context(), req)
+		}()
 		var ref *gifRefusal
 		switch {
 		case err == nil:
