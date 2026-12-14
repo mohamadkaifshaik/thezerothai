@@ -228,8 +228,8 @@ void main() {
     });
 
     for (final limit in [
-      kCommunityModActionsDailyLimit,
-      kCommunityPostsPerCommunityDailyLimit,
+      'community_mod_actions_daily',
+      'community_posts_per_community_daily',
     ]) {
       test('RATE_LIMITED $limit is a daily limit', () {
         final e = mapConnectError(

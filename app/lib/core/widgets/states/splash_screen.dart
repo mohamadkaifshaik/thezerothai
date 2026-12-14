@@ -28,6 +28,10 @@ class _SplashScreenState extends State<SplashScreen>
     vsync: this,
     duration: AppAuthLayout.splashReveal,
   );
+  late final CurvedAnimation _fade = CurvedAnimation(
+    parent: _reveal,
+    curve: Curves.easeOutCubic,
+  );
   Timer? _loaderTimer;
   bool _showLoader = false;
 
@@ -52,6 +56,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void dispose() {
     _loaderTimer?.cancel();
+    _fade.dispose();
     _reveal.dispose();
     super.dispose();
   }
@@ -61,7 +66,7 @@ class _SplashScreenState extends State<SplashScreen>
     final size = MediaQuery.sizeOf(context);
     final phone = size.width < AppBreakpoints.mobile;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final fade = CurvedAnimation(parent: _reveal, curve: Curves.easeOutCubic);
+    final fade = _fade;
     const mark = AppAuthLayout.splashMark;
     final rings = phone
         ? AppAuthLayout.splashPhoneRings
@@ -73,7 +78,7 @@ class _SplashScreenState extends State<SplashScreen>
     // Always the dark theme: the splash is navy in both appearances, like
     // the launch screens before it.
     return Theme(
-      data: buildAppTheme(brightness: Brightness.dark),
+      data: appDarkTheme,
       child: Builder(
         builder: (context) {
           final theme = Theme.of(context);
@@ -111,7 +116,12 @@ class _SplashScreenState extends State<SplashScreen>
                 Positioned(
                   left: AppSpacing.lg,
                   right: AppSpacing.lg,
-                  top: size.height / 2 + mark / 2 + AppAuthLayout.splashGap,
+                  top:
+                      size.height / 2 +
+                      mark / 2 +
+                      (size.height <= 360
+                          ? AppSpacing.sm
+                          : AppAuthLayout.splashGap),
                   child: FadeTransition(
                     opacity: fade,
                     child: SlideTransition(
@@ -134,14 +144,16 @@ class _SplashScreenState extends State<SplashScreen>
                               ),
                             ),
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          Text(
-                            'Zero distance.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                          if (size.height > 360) ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              'Zero distance.',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

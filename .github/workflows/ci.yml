@@ -135,9 +135,18 @@ jobs:
       - name: make fmt vet buf-check
         run: make fmt vet buf-check
 
+      - name: Cache govulncheck binary
+        id: govulncheck-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/go/bin/govulncheck
+          key: govulncheck-v1.8.0-${{ runner.os }}-${{ runner.arch }}
+
       - name: govulncheck
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          if ! command -v govulncheck >/dev/null 2>&1; then
+            go install golang.org/x/vuln/cmd/govulncheck@v1.8.0
+          fi
           cd backend && govulncheck ./...
 
       # Exact release binary, sha256-verified (osv-scanner has no Dependabot ecosystem; bump per
@@ -332,9 +341,10 @@ jobs:
           cd crypto
           CHROMEDRIVER="$driver" cargo test -p dzmls_web --target wasm32-unknown-unknown
 
-  # Browser-only persistence, device keys and video are required on affected changes.
-  crypto-web-integration:
-    name: crypto web integration (flutter drive over the MLS worker)
+  # Single shared MLS WASM build for crypto-web-integration and crypto-web-vault, avoiding
+  # redundant Rust/WASM compilation across multiple jobs.
+  build-crypto-web:
+    name: build crypto web wasm (shared artifact)
     needs: [changes]
     if: needs.changes.outputs.crypto_web != 'false'
     runs-on: ubuntu-latest
@@ -362,14 +372,41 @@ jobs:
           restore-keys: |
             crypto-web-${{ runner.os }}-${{ env.RUST_VERSION }}-
 
+      - name: make crypto-web
+        run: make crypto-web
+
+      - name: Upload MLS wasm artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-mls-web
+          path: |
+            app/web/mls/dzmls_web.js
+            app/web/mls/dzmls_web_bg.wasm
+          if-no-files-found: error
+          retention-days: 1
+
+  # Browser-only persistence, device keys and video are required on affected changes.
+  crypto-web-integration:
+    name: crypto web integration (flutter drive over the MLS worker)
+    needs: [changes, build-crypto-web]
+    if: needs.changes.outputs.crypto_web != 'false'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
           version: ${{ env.FLUTTER_VERSION }}
           sha: ab2912035e160d9cad6306df307576da6128ebdb
 
-      - name: make crypto-web
-        run: make crypto-web
+      - name: Download MLS wasm artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-mls-web
+          path: app/web/mls
 
       - name: flutter drive (WebCryptoEngine in Chrome)
         run: |
@@ -407,7 +444,7 @@ jobs:
   # run at once. Every run is attempted and any failure fails the job. Counted by `make ci`, like crypto-web-integration.
   crypto-web-vault:
     name: crypto web vault (vault and device keys in Chrome, JS and wasm)
-    needs: [changes]
+    needs: [changes, build-crypto-web]
     if: needs.changes.outputs.crypto_web != 'false'
     runs-on: ubuntu-latest
     steps:
@@ -415,34 +452,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Rust
-        uses: ./.github/actions/setup-rust
-        with:
-          version: ${{ env.RUST_VERSION }}
-          targets: wasm32-unknown-unknown
-          wasm-bindgen: "true"
-
-      # The same key as crypto-web-integration: the wasm build output is the same, so a cache saved by either job warms both.
-      - name: Cache cargo registry and build output
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            crypto/target
-          key: crypto-web-${{ runner.os }}-${{ env.RUST_VERSION }}-${{ hashFiles('crypto/Cargo.lock') }}
-          restore-keys: |
-            crypto-web-${{ runner.os }}-${{ env.RUST_VERSION }}-
-
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
           version: ${{ env.FLUTTER_VERSION }}
           sha: ab2912035e160d9cad6306df307576da6128ebdb
 
-      - name: make crypto-web
-        run: make crypto-web
+      - name: Download MLS wasm artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-mls-web
+          path: app/web/mls
 
       - name: flutter drive (vault and device keys in Chrome, JS and wasm)
         run: |
@@ -502,6 +522,16 @@ jobs:
           key: android-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
           restore-keys: |
             android-${{ runner.os }}-${{ env.RUST_VERSION }}-cargo-ndk-4.1.2-
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Install cargo-ndk
         run: |
@@ -570,7 +600,7 @@ jobs:
   # read as passed). go-unit runs always() itself, so it is always expected to succeed. Re-running failed jobs re-runs this one too.
   make-ci:
     name: make ci (lint, vet, unit tests, buf breaking, flutter analyze/test)
-    needs: [changes, go-checks, go-unit-shard, go-unit, flutter-analyze, flutter-test, crypto, crypto-web-integration, crypto-web-vault, android-build]
+    needs: [changes, go-checks, go-unit-shard, go-unit, flutter-analyze, flutter-test, crypto, build-crypto-web, crypto-web-integration, crypto-web-vault, android-build]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -580,7 +610,7 @@ jobs:
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
           jq -e '. as $n | $n.changes.result == "success" and $n["go-unit"].result == "success" and
-            ($n.changes.outputs as $o | [["go-checks", "go_checks"], ["go-unit-shard", "go_unit"], ["flutter-analyze", "flutter"], ["flutter-test", "flutter"], ["crypto", "crypto"], ["crypto-web-integration", "crypto_web"], ["crypto-web-vault", "crypto_web"], ["android-build", "android"]] |
+            ($n.changes.outputs as $o | [["go-checks", "go_checks"], ["go-unit-shard", "go_unit"], ["flutter-analyze", "flutter"], ["flutter-test", "flutter"], ["crypto", "crypto"], ["build-crypto-web", "crypto_web"], ["crypto-web-integration", "crypto_web"], ["crypto-web-vault", "crypto_web"], ["android-build", "android"]] |
               all(.[]; . as [$job, $flag] | $n[$job].result == (if $o[$flag] == "false" then "skipped" else "success" end)))' <<<"$NEEDS" >/dev/null || {
             echo "::error::make ci failed: a job above did not succeed (see the results listed in this step)"
             exit 1

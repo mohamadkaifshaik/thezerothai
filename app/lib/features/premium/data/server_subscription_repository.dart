@@ -25,12 +25,14 @@ class ServerSubscriptionRepository
   final DateTime Function() _now;
   Future<void> _tail = Future<void>.value();
   int _generation = 0;
+  SubscriptionAccess? _lastAccess;
   List<SubscriptionOffering> _offerings = const [];
   bool _awaitingVerification = false;
 
   @override
   void clearSession() {
     _generation++;
+    _lastAccess = null;
     _offerings = const [];
     _awaitingVerification = false;
     // Do not reset the queue: a purchase already in the store must finish
@@ -64,6 +66,7 @@ class ServerSubscriptionRepository
     final access = await _source.getAccess();
     check();
     if (access.uid != uid) throw StateError('Subscription owner mismatch');
+    _lastAccess = access;
     final tier = access.effectiveTier(_now());
     if (tier == SubscriptionTier.plus || tier == SubscriptionTier.premium) {
       _awaitingVerification = false;
@@ -97,7 +100,11 @@ class ServerSubscriptionRepository
       _run(uid, (check) async {
         _offerings = const [];
         if (_gateway == null) return _offerings;
-        if (!_canBuy(await _access(uid, check))) return _offerings;
+        final cached = _lastAccess;
+        final access = cached != null && cached.uid == uid
+            ? cached
+            : await _access(uid, check);
+        if (!_canBuy(access)) return _offerings;
         await _identify(check);
         final offerings = await _gateway.getOfferings();
         check();

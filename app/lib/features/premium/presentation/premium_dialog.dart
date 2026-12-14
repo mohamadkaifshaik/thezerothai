@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -117,11 +119,13 @@ class _SubscriptionActions extends StatelessWidget {
   final SubscriptionCubit cubit;
 
   @override
-  Widget build(
-    BuildContext context,
-  ) => BlocBuilder<SubscriptionCubit, SubscriptionState>(
-    bloc: cubit,
-    builder: (context, state) {
+  Widget build(BuildContext context) {
+    if (!cubit.offeringsRequested) {
+      unawaited(cubit.ensureOfferingsLoaded());
+    }
+    return BlocBuilder<SubscriptionCubit, SubscriptionState>(
+      bloc: cubit,
+      builder: (context, state) {
       final view = SubscriptionView.of(cubit, state);
       final busy = view.busy;
       final tier = view.tier;
@@ -174,7 +178,7 @@ class _SubscriptionActions extends StatelessWidget {
                 spacing: AppSpacing.sm,
                 children: [
                   TextButton(
-                    onPressed: busy ? null : cubit.refresh,
+                    onPressed: busy ? null : () => cubit.refresh(loadOfferings: true),
                     child: const Text('Refresh status'),
                   ),
                   TextButton(
@@ -199,6 +203,7 @@ class _SubscriptionActions extends StatelessWidget {
       );
     },
   );
+  }
 }
 
 /// The page of the Premium route: a barrier-dismissible dialog on the root

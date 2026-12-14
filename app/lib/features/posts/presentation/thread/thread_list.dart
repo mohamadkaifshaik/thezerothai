@@ -464,7 +464,7 @@ List<pb.PostView> _orderedReplies(
   }
   final sortByTop = state.sort == pb.ReplySort.REPLY_SORT_TOP;
   final engagement = sortByTop && isFeatureEnabled(context, kFeatureEngagement)
-      ? context.watch<EngagementCubit?>()?.state
+      ? context.read<EngagementCubit?>()?.state
       : null;
   int likes(pb.PostView view) {
     final entry = engagement?.entries[view.post.postId];

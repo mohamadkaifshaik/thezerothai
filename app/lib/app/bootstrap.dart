@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../features/premium/data/connect_subscription_status_source.dart';
-import '../features/premium/data/revenuecat_purchase_gateway.dart';
+import '../features/premium/data/purchase_gateway_factory.dart' if (dart.library.io) '../features/premium/data/purchase_gateway_factory_io.dart';
 import '../features/premium/data/server_subscription_repository.dart';
 
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -174,6 +174,19 @@ Future<void> bootstrap() async {
               prod_firebase.DefaultFirebaseOptions.currentPlatform,
           },
   );
+  // Start App Check activation immediately after Firebase.initializeApp so it
+  // overlaps session restore, DB open, and telemetry, and await it lazily on
+  // the first RPC via FirebaseAppCheckTokenProvider rather than blocking runApp.
+  final appCheck = resolveAppCheckAttestation(
+    useEmulators: config.useEmulators,
+    isWeb: kIsWeb,
+    debugMode: kDebugMode,
+    firebaseEnv: config.firebaseEnv,
+    debugToken: config.appCheckDebugToken,
+    storeInstall: config.appCheckStoreInstall,
+    recaptchaSiteKey: config.recaptchaSiteKey,
+  );
+  final appCheckReady = _activateAppCheck(appCheck, config);
   final firebaseAuth = fb_auth.FirebaseAuth.instanceFor(app: firebaseApp);
   try {
     await configureAuthEmulator(
@@ -213,13 +226,48 @@ Future<void> bootstrap() async {
   // hooks are installed; start-up goes on without what they would have read.
   final startupErrors = <(Object, StackTrace)>[];
 
+  // While the API is paused, Google's front end answers HTTP 403;
+  // the interceptor flips this cubit and the root shows the paused screen.
+  final servicePaused = ServicePausedCubit(
+    probe: () async {
+      final client = http.Client();
+      try {
+        return await probeServicePaused(client, config.apiBaseUrl);
+      } finally {
+        client.close();
+      }
+    },
+  );
+  // The session every API call is bound to: the auth bloc's user, i.e. the
+  // account the app has processed (the auth SDK switches before the app
+  // does). Set right after the bloc is built below; until then (and while
+  // signed out) calls are not bound, as before.
+  AuthBloc? sessionAuth;
+  final apiClient = ApiClient(
+    baseUrl: config.apiBaseUrl,
+    authTokens: authRepository,
+    appCheckTokens: appCheck == AppCheckAttestation.off
+        ? const _NoAppCheckTokenProvider()
+        : FirebaseAppCheckTokenProvider(ready: appCheckReady),
+    onServicePaused: servicePaused.markPaused,
+    sessionUid: () => sessionAuth?.state.user?.uid,
+  );
+  final identityRepository = IdentityRepository(
+    apiClient: apiClient,
+    database: database,
+  );
+  final graphRepository = GraphRepository(
+    apiClient: apiClient,
+    database: database,
+  );
+
   // Telemetry starts with the decision stored for the restored uid
   // (collection is off by construction until a flag and the person's consent
   // say otherwise). Firebase is already initialized above.
-  // The person's answers per account; the controller reads it and the
-  // consent card and Settings switches write it.
+  // Run telemetry startup and relationship cache priming in parallel to trim
+  // cold-start time before runApp().
   final telemetryConsent = TelemetryConsentStore(database);
-  final telemetry = await startTelemetry(
+  final telemetryFuture = startTelemetry(
     supported: config.useEmulators ? false : null,
     initializeFirebase: () async {},
     restoredUid: () async {
@@ -241,6 +289,19 @@ Future<void> bootstrap() async {
     // controller keeps unsent reports and the analytics ID.
     transientStorage: cache.inMemory,
   );
+  // Warm the in-memory relationship cache from the caller's cached
+  // `following` set before the first frame, so FollowButton can render
+  // "Following" instantly on a warm start (the cost-first directive). A
+  // failed read only means a cold start for that cache.
+  final primeFuture = () async {
+    try {
+      await graphRepository.primeFromDatabase();
+    } catch (error, stack) {
+      startupErrors.add((error, stack));
+    }
+  }();
+  final telemetry = await telemetryFuture;
+  await primeFuture;
   // The in-memory cache has no stored consent, so collection starts off. The
   // report is held for the session and sent once, the first time crash
   // collecting turns on (Android, opted in again, flag from GetMe); dropped
@@ -281,51 +342,6 @@ Future<void> bootstrap() async {
     ),
   );
 
-  final appCheck = resolveAppCheckAttestation(
-    useEmulators: config.useEmulators,
-    isWeb: kIsWeb,
-    debugMode: kDebugMode,
-    firebaseEnv: config.firebaseEnv,
-    debugToken: config.appCheckDebugToken,
-    storeInstall: config.appCheckStoreInstall,
-    recaptchaSiteKey: config.recaptchaSiteKey,
-  );
-  final appCheckReady = _activateAppCheck(appCheck, config);
-
-  // While the API is paused, Google's front end answers HTTP 403;
-  // the interceptor flips this cubit and the root shows the paused screen.
-  final servicePaused = ServicePausedCubit(
-    probe: () async {
-      final client = http.Client();
-      try {
-        return await probeServicePaused(client, config.apiBaseUrl);
-      } finally {
-        client.close();
-      }
-    },
-  );
-  // The session every API call is bound to: the auth bloc's user, i.e. the
-  // account the app has processed (the auth SDK switches before the app
-  // does). Set right after the bloc is built below; until then (and while
-  // signed out) calls are not bound, as before.
-  AuthBloc? sessionAuth;
-  final apiClient = ApiClient(
-    baseUrl: config.apiBaseUrl,
-    authTokens: authRepository,
-    appCheckTokens: appCheck == AppCheckAttestation.off
-        ? const _NoAppCheckTokenProvider()
-        : const FirebaseAppCheckTokenProvider(),
-    onServicePaused: servicePaused.markPaused,
-    sessionUid: () => sessionAuth?.state.user?.uid,
-  );
-  final identityRepository = IdentityRepository(
-    apiClient: apiClient,
-    database: database,
-  );
-  final graphRepository = GraphRepository(
-    apiClient: apiClient,
-    database: database,
-  );
   // "Who to follow": one ListSuggestedUsers per
   // 48 h and account (6 h when empty, 24 h after a limit), shared by the Home
   // card and the desktop right column.
@@ -335,18 +351,6 @@ Future<void> bootstrap() async {
     database: database,
     onUnexpectedError: reportUnexpectedError,
   );
-  // Warm the in-memory relationship cache from the caller's cached
-  // `following` set before the first frame, so FollowButton can render
-  // "Following" instantly on a warm start (the cost-first directive). A
-  // failed read only means a cold start for that cache.
-  try {
-    await graphRepository.primeFromDatabase();
-  } catch (error, stack) {
-    reportUnexpectedError(error, stack);
-  }
-
-  // Local cache priming can overlap attestation. RPC consumers still start after both.
-  await appCheckReady;
 
   // The push cubit is built before the auth bloc so sign-out can unregister
   // the device while the ID token is still valid; AppWidget gives
@@ -903,14 +907,7 @@ Future<void> bootstrap() async {
                 api: apiClient,
                 currentUid: () => authRepository.currentUser?.uid,
               ),
-              gateway:
-                  !kIsWeb &&
-                      (defaultTargetPlatform == TargetPlatform.android ||
-                          defaultTargetPlatform == TargetPlatform.iOS) &&
-                      const String.fromEnvironment('REVENUECAT_PUBLIC_API_KEY')
-                          .isNotEmpty
-                  ? RevenueCatPurchaseGateway.fromEnvironment()
-                  : null,
+              gateway: createPlatformPurchaseGateway(),
               sessionEpoch: database.sessionEpoch,
               currentUid: () => authRepository.currentUser?.uid,
             ),

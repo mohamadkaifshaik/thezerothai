@@ -165,11 +165,12 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   }
 
   Future<void> _create() async {
-    if (_creating) return;
-    if (_record != null && !await _readyToLeave()) return;
-    if (!mounted) return;
-    setState(() => _creating = true);
+    if (_creating || _createInFlight) return;
+    _createInFlight = true;
     try {
+      if (_record != null && !await _readyToLeave()) return;
+      if (!mounted) return;
+      setState(() => _creating = true);
       final record = await _repository.create();
       if (!mounted) return;
       final location = AppRouter.articleEditPath(record.draft.id);
@@ -183,7 +184,8 @@ extension _ArticlesPersistence on _ArticlesScreenState {
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
-      if (mounted) setState(() => _creating = false);
+      _createInFlight = false;
+      if (mounted && _creating) setState(() => _creating = false);
     }
   }
 
@@ -235,53 +237,66 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   }
 
   Future<void> _publish() async {
-    if (_publishing) return;
-    final missing = _publishChecklist();
-    if (missing.isNotEmpty) {
-      await _showPublishChecklist(missing);
-      return;
+    if (_publishing || _publishInFlight) return;
+    _publishInFlight = true;
+    try {
+      final missing = _publishChecklist();
+      if (missing.isNotEmpty) {
+        await _showPublishChecklist(missing);
+        return;
+      }
+      if (!await _save() || !mounted) return;
+      // Free with Plus on sale: offer Plus instead of a dialog the server
+      // would refuse. Decided on a fresh status (Plus may have been bought on
+      // another device); unknown status falls through and the server decides.
+      await refreshSubscriptionNow(context);
+      if (!mounted) return;
+      if (subscriptionCanUpsell(context)) {
+        await showPlusUpsellDialog(context);
+        return;
+      }
+      final record = _record!;
+      final options = await showAppMaterialDialog<_PublishOptions>(
+        context: context,
+        // On the tablet layout a form dialog (D 560): the confirm width (400)
+        // cannot hold the reply choices (T2 ruling 4). Elsewhere unchanged.
+        maxWidth: AppSize.dialogMax,
+        builder: (_) => _PublishDialog(
+          draft: _draft,
+          cover: _coverBytes != null
+              ? Image.memory(_coverBytes!, fit: BoxFit.cover)
+              : record.coverUrl.isNotEmpty && _coverMediaId != null
+              ? CachedNetworkImage(
+                  imageUrl: record.coverUrl,
+                  cacheKey: stableMediaCacheKey(record.coverUrl),
+                  imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
+                )
+              : null,
+          initialCaption: _retryOptions?.caption ?? record.publicationCaption,
+          initialPolicy: _publishPolicy(record),
+          locked: record.publicationPending || _retryOptions != null,
+          canChooseReplyAudience: _repository.canChooseReplyAudience,
+          // Focus mode has no library beside it.
+          libraryBeside: !widget.focus && !widget.reader,
+        ),
+      );
+      if (options == null || !mounted) return;
+      _policyChoice = options.policy;
+      setState(() => _publishing = true);
+      _retryOptions = options;
+      await _submitPublish(record, options);
+    } finally {
+      _publishInFlight = false;
+      if (mounted && _publishing) setState(() => _publishing = false);
     }
-    if (!await _save() || !mounted) return;
-    // Free with Plus on sale: offer Plus instead of a dialog the server
-    // would refuse. Decided on a fresh status (Plus may have been bought on
-    // another device); unknown status falls through and the server decides.
-    await refreshSubscriptionNow(context);
-    if (!mounted) return;
-    if (subscriptionCanUpsell(context)) {
-      await showPlusUpsellDialog(context);
-      return;
-    }
-    final record = _record!;
-    final options = await showAppMaterialDialog<_PublishOptions>(
-      context: context,
-      // On the tablet layout a form dialog (D 560): the confirm width (400)
-      // cannot hold the reply choices (T2 ruling 4). Elsewhere unchanged.
-      maxWidth: AppSize.dialogMax,
-      builder: (_) => _PublishDialog(
-        draft: _draft,
-        cover: _coverBytes != null
-            ? Image.memory(_coverBytes!, fit: BoxFit.cover)
-            : record.coverUrl.isNotEmpty && _coverMediaId != null
-            ? CachedNetworkImage(
-                imageUrl: record.coverUrl,
-                cacheKey: stableMediaCacheKey(record.coverUrl),
-                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-                fit: BoxFit.cover,
-                errorWidget: (_, _, _) => const SizedBox.shrink(),
-              )
-            : null,
-        initialCaption: _retryOptions?.caption ?? record.publicationCaption,
-        initialPolicy: _publishPolicy(record),
-        locked: record.publicationPending || _retryOptions != null,
-        canChooseReplyAudience: _repository.canChooseReplyAudience,
-        // Focus mode has no library beside it.
-        libraryBeside: !widget.focus && !widget.reader,
-      ),
-    );
-    if (options == null || !mounted) return;
-    _policyChoice = options.policy;
-    setState(() => _publishing = true);
-    _retryOptions = options;
+  }
+
+  Future<void> _submitPublish(
+    ArticleRecord record,
+    _PublishOptions options,
+  ) async {
     final publishKey = sha256
         .convert(
           utf8.encode(

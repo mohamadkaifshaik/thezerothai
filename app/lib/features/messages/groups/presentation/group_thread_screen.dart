@@ -470,6 +470,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     return BlocConsumer<GroupThreadCubit, GroupThreadState>(
       listenWhen: (a, b) =>
           (b.notice != null && a.notice != b.notice) || a.thread != b.thread,
+      buildWhen: (a, b) =>
+          a.thread != b.thread ||
+          a.loading != b.loading ||
+          a.error != b.error ||
+          a.loadingOlder != b.loadingOlder ||
+          a.sending != b.sending,
       listener: (context, state) {
         final thread = state.thread;
         if (thread != null) _onThread(thread);
@@ -518,10 +524,6 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
               final blocked =
                   thread.encrypted &&
                   (!thread.joined || !(thread.trust?.trusted ?? true));
-              final draft = analyzeMessageDraft(
-                _controller.text,
-                encrypted: thread.encrypted,
-              );
               final rows = buildGroupFeed(
                 thread.items,
                 unreadFromId: _unreadFrom,
@@ -591,58 +593,67 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                   ),
                   SafeArea(
                     top: false,
-                    child: MessageInputBar(
-                      controller: _controller,
-                      focusNode: _composerFocus,
-                      draft: draft,
-                      enabled: !blocked,
-                      busy: state.sending,
-                      onChanged: (_) => setState(() {}),
-                      onSubmit: blocked || state.sending || !draft.canPost
-                          ? null
-                          : () => _submit(cubit),
-                      hintText: thread.encrypted
-                          ? 'Encrypted message'
-                          : 'Message',
-                      sendTooltip: _editing != null ? 'Save edit' : null,
-                      sendIcon: _editing != null ? Icons.check : null,
-                      onAttach:
-                          thread.encrypted &&
-                              !blocked &&
-                              !state.sending &&
-                              _editing == null &&
-                              watchChatImages(context) != null
-                          ? () => unawaited(_sendPhoto(cubit))
-                          : null,
-                      attachBusy: _photoBusy,
-                      header: [
-                        if (_photoError != null)
-                          MessageInputErrorLine(text: _photoError!),
-                        if (_editing != null)
-                          _ComposerBanner(
-                            title: 'Editing message',
-                            text: _editing!.text,
-                            color: context.appColors.accentText,
-                            onClose: () => setState(() {
-                              _controller.clear();
-                              _editing = null;
-                            }),
-                          )
-                        else if (_replyTo != null)
-                          _ComposerBanner(
-                            title: _replyTo!.mine
-                                ? 'Replying to yourself'
-                                : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
-                            text: groupItemSnippet(_replyTo!),
-                            color: _replyTo!.mine
-                                ? context.appColors.accentText
-                                : groupSenderColor(
-                                    context,
-                                    _replyTo!.message.senderId,
-                                  ),
-                            onClose: () => setState(() => _replyTo = null),
-                          ),
-                      ],
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _controller,
+                      builder: (context, value, _) {
+                        final draft = analyzeMessageDraft(
+                          value.text,
+                          encrypted: thread.encrypted,
+                        );
+                        return MessageInputBar(
+                          controller: _controller,
+                          focusNode: _composerFocus,
+                          draft: draft,
+                          enabled: !blocked,
+                          busy: state.sending,
+                          onChanged: (_) {},
+                          onSubmit: blocked || state.sending || !draft.canPost
+                              ? null
+                              : () => _submit(cubit),
+                          hintText: thread.encrypted
+                              ? 'Encrypted message'
+                              : 'Message',
+                          sendTooltip: _editing != null ? 'Save edit' : null,
+                          sendIcon: _editing != null ? Icons.check : null,
+                          onAttach:
+                              thread.encrypted &&
+                                  !blocked &&
+                                  !state.sending &&
+                                  _editing == null &&
+                                  watchChatImages(context) != null
+                              ? () => unawaited(_sendPhoto(cubit))
+                              : null,
+                          attachBusy: _photoBusy,
+                          header: [
+                            if (_photoError != null)
+                              MessageInputErrorLine(text: _photoError!),
+                            if (_editing != null)
+                              _ComposerBanner(
+                                title: 'Editing message',
+                                text: _editing!.text,
+                                color: context.appColors.accentText,
+                                onClose: () => setState(() {
+                                  _controller.clear();
+                                  _editing = null;
+                                }),
+                              )
+                            else if (_replyTo != null)
+                              _ComposerBanner(
+                                title: _replyTo!.mine
+                                    ? 'Replying to yourself'
+                                    : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
+                                text: groupItemSnippet(_replyTo!),
+                                color: _replyTo!.mine
+                                    ? context.appColors.accentText
+                                    : groupSenderColor(
+                                        context,
+                                        _replyTo!.message.senderId,
+                                      ),
+                                onClose: () => setState(() => _replyTo = null),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],

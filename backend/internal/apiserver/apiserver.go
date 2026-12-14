@@ -99,6 +99,12 @@ func Build(ctx context.Context, cfg config.Config, log *slog.Logger) (http.Handl
 	return build(ctx, cfg, log, nil)
 }
 
+// BuildWithAppCheck is Build using a caller-constructed AppCheckVerifier so cmd/api can validate
+// static App Check configuration before ListenAndServe and warm the single verifier asynchronously.
+func BuildWithAppCheck(ctx context.Context, cfg config.Config, log *slog.Logger, appCheck authn.AppCheckVerifier) (http.Handler, *firestore.Client, error) {
+	return build(ctx, cfg, log, nil, func(o *buildOpts) { o.appCheckVerifier = appCheck })
+}
+
 // build is Build with an optional ID-token verifier override. Only integration tests pass one (the Auth emulator's
 // verifier checks revoked/disabled users on every call, which production does not); Build always passes nil.
 func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierOverride authn.IDTokenVerifier, opts ...buildOption) (http.Handler, *firestore.Client, error) {
@@ -128,16 +134,27 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		}
 	}()
 
+	// The Firebase Auth admin client is built once, here, and shared with authn for token verification
+	// (VerifyIDToken only) and with identity (IAM control C2: account lifecycle and M2 sign-up check).
+	fbApp, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: cfg.ProjectID})
+	if err != nil {
+		return nil, nil, fmt.Errorf("firebase app: %w", err)
+	}
+	authAdminClient, err := fbApp.Auth(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("firebase auth admin client: %w", err)
+	}
+
 	idVerifier := idVerifierOverride
 	if idVerifier == nil {
-		idVerifier, err = authn.NewIDTokenVerifier(ctx, cfg.ProjectID)
-		if err != nil {
-			return nil, nil, fmt.Errorf("id token verifier: %w", err)
-		}
+		idVerifier = authn.NewIDTokenVerifierFromClient(authAdminClient)
 	}
-	appCheckVerifier, err := authn.NewAppCheckVerifier(ctx, cfg.ProjectID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("app check verifier: %w", err)
+	appCheckVerifier := bo.appCheckVerifier
+	if appCheckVerifier == nil {
+		appCheckVerifier, err = authn.NewAppCheckVerifier(ctx, cfg.ProjectID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("app check verifier: %w", err)
+		}
 	}
 
 	// --- feature flags ---
@@ -208,16 +225,6 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			CacheTTL: cfg.Suggestions.CacheTTL, CuratedUIDs: cfg.Suggestions.UserIDs,
 		},
 	})
-	// The Firebase Auth admin client is built once, here, and handed only to identity (IAM control C2): the account
-	// lifecycle and the M2 sign-up check (CreateProfile refuses a token whose Auth user was deleted or disabled).
-	fbApp, err := firebase.NewApp(ctx, &firebase.Config{ProjectID: cfg.ProjectID})
-	if err != nil {
-		return nil, nil, fmt.Errorf("firebase app: %w", err)
-	}
-	authAdminClient, err := fbApp.Auth(ctx)
-	if err != nil {
-		return nil, nil, fmt.Errorf("firebase auth admin client: %w", err)
-	}
 	// The shared jobs publisher is also the profile-snapshot-refresh trigger (lazy: no I/O until first use).
 	// --- media: built before identity and posts, which consume its library (avatar resolution, post
 	// attachment) and job publisher. The jobs publisher is lazy (no I/O before ListenAndServe) and is also the

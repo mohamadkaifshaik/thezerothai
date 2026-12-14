@@ -1011,7 +1011,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
       reportsEnabled: reportsEnabled,
     );
     // Absent today (nothing provides it): the thread is then today's.
-    final statusCubit = context.watch<EncryptionStatusCubit?>();
+    final statusCubit = context.read<EncryptionStatusCubit?>();
     return MessagingAccessBuilder(
       builder: (context, access) => EncryptionAccessBuilder(
         builder: (context, encryption) => _scaffold(

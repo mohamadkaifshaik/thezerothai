@@ -37,6 +37,7 @@ permissions: {}
 env:
   # Not KO_GO_PATH: ko reads that variable as the path to the `go` binary.
   API_MAIN_PKG: ./cmd/api
+  MEDIA_SCREEN_MAIN_PKG: ./cmd/media-screen
 
 jobs:
   build-and-stage:
@@ -104,13 +105,14 @@ jobs:
           # Latest 1.26 patch (stdlib security fixes); go.mod only states the minimum language version.
           go-version: "1.26.12"
           check-latest: true
+          cache-dependency-path: backend/go.sum
 
       - uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
           # Exact ko pin (issue #46 / L6); the input takes the tag with its leading "v".
           version: v0.19.1
 
-      - name: Build + push image with ko
+      - name: Build + push images with ko
         id: build
         working-directory: backend
         env:
@@ -119,6 +121,8 @@ jobs:
         run: |
           digest=$(ko build "${API_MAIN_PKG}" --bare -t "${RELEASE_TAG}" -t "${RELEASE_TAG}-${GITHUB_SHA}")
           echo "image=${digest}" >> "$GITHUB_OUTPUT"
+          media_digest=$(KO_DOCKER_REPO="${{ vars.PROD_ARTIFACT_REGISTRY_URL }}/media-screen" ko build "${MEDIA_SCREEN_MAIN_PKG}" --bare -t "${RELEASE_TAG}" -t "${RELEASE_TAG}-${GITHUB_SHA}")
+          echo "media_screen_image=${media_digest}" >> "$GITHUB_OUTPUT"
 
       # Deliberately no `working-directory:` here — firebase-tools reads
       # firebase.json from the step's cwd with no upward directory search, so
@@ -265,8 +269,37 @@ jobs:
           version: "1.100.0"
           targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
+      - name: Cache cargo registry, cargo-ndk and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-ndk
+            app/rust/target
+          key: android-${{ runner.os }}-1.100.0-cargo-ndk-4.1.2-${{ hashFiles('app/rust/Cargo.lock', 'crypto/Cargo.lock', 'app/rust/rust-toolchain.toml', 'crypto/rust-toolchain.toml') }}
+          restore-keys: |
+            android-${{ runner.os }}-1.100.0-cargo-ndk-4.1.2-
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('app/android/**/*.gradle*', 'app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Install cargo-ndk
-        run: cargo install --locked --version 4.1.2 cargo-ndk
+        run: |
+          if cargo ndk --version 2>/dev/null | grep -qF "4.1.2"; then
+            echo "cargo-ndk 4.1.2 restored from the cache"
+          else
+            cargo install --locked --version 4.1.2 cargo-ndk
+          fi
+          cargo ndk --version
 
       # Flutter 3.50.0's flutter.ndkVersion; bump together with the Flutter version above (the action fails if they differ).
       - name: Setup Android NDK
@@ -409,6 +442,16 @@ jobs:
           version: "3.50.0"
           sha: ab2912035e160d9cad6306df307576da6128ebdb
 
+      - name: Cache CocoaPods
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-${{ hashFiles('app/ios/Podfile.lock') }}
+          restore-keys: |
+            pods-${{ runner.os }}-
+
       - name: flutter build ios (no codesign — TestFlight signing is a separate, manual step)
         working-directory: app
         env:
@@ -423,6 +466,7 @@ jobs:
         run: |
           bash ../scripts/promotion/billing/mobile-billing-defines.sh ios > "$RUNNER_TEMP/billing.json"
           flutter build ios --build-name="${RELEASE_TAG#v}" --build-number="$GITHUB_RUN_NUMBER" --dart-define-from-file="$RUNNER_TEMP/billing.json" --release --no-codesign \
+            --obfuscate --split-debug-info=build/ios/symbols \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=prod \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
@@ -444,3 +488,11 @@ jobs:
           path: ${{ runner.temp }}/Runner.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload iOS debug symbols (for Crashlytics / stack symbolication)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ios-debug-symbols-${{ needs.build-and-stage.outputs.tag }}-attempt-${{ github.run_attempt }}
+          path: app/build/ios/symbols
+          if-no-files-found: error
+          retention-days: 90

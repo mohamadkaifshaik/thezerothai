@@ -159,6 +159,9 @@ class _Thumb extends StatelessWidget {
                           imageUrl: url,
                           cacheKey: stableMediaCacheKey(url),
                           imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                          memCacheWidth:
+                              (_kThumb * MediaQuery.devicePixelRatioOf(context))
+                                  .round(),
                           fit: BoxFit.cover,
                           placeholder: (_, _) => square,
                           errorWidget: (_, _, _) => square,

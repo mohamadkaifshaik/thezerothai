@@ -21,7 +21,8 @@ class SubscriptionView {
   ) {
     final busy =
         state.phase == SubscriptionPhase.purchasing ||
-        state.phase == SubscriptionPhase.loading;
+        state.phase == SubscriptionPhase.loading ||
+        cubit.isLoadingOfferings;
     final tier = state.access?.effectiveTier(DateTime.now());
     final native =
         !kIsWeb &&

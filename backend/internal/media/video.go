@@ -17,78 +17,67 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"codeberg.org/gruf/go-ffmpreg/embed"
-	"codeberg.org/gruf/go-ffmpreg/wasm"
-	"github.com/tetratelabs/wazero"
 )
 
-// Compile once, only when video is used. Each invocation gets fresh bounded
-// linear memory, a cancellation deadline, and one read-only input directory.
-type videoDecoder struct {
-	runtime wazero.Runtime
-	module  wazero.CompiledModule
+// ErrVideoDecoderUnavailable is returned when local video decoding is requested in a binary built
+// without an embedded FFmpeg decoder (use MEDIA_SCREEN_MODE=remote or build with -tags=localffmpeg).
+var ErrVideoDecoderUnavailable = errors.New("media: local video decoder not registered")
+
+// VideoDecoder runs FFmpeg/FFprobe commands in a sandboxed runtime. Implemented by
+// internal/media/ffmpegdecoder so cmd/api does not link go-ffmpreg/embed or wazero in remote mode.
+type VideoDecoder interface {
+	Warm() (time.Duration, error)
+	Run(ctx context.Context, dir, name string, args ...string) ([]byte, error)
+	Free()
 }
 
-var loadVideoDecoder = sync.OnceValues(func() (*videoDecoder, error) {
-	ctx := context.Background()
-	rt, err := wasm.NewRuntime(ctx, wazero.NewRuntimeConfig().WithMemoryLimitPages(2048).WithCloseOnContextDone(true))
-	if err != nil {
-		return nil, err
-	}
-	module, err := rt.CompileModule(ctx, embed.B())
-	if err != nil {
-		_ = rt.Close(ctx)
-		return nil, err
-	}
-	embed.Free()
-	return &videoDecoder{rt, module}, nil
-})
+var (
+	videoDecoderMu sync.RWMutex
+	activeDecoder  VideoDecoder
+)
+
+// RegisterVideoDecoder installs the process-wide local video decoder.
+func RegisterVideoDecoder(d VideoDecoder) {
+	videoDecoderMu.Lock()
+	activeDecoder = d
+	videoDecoderMu.Unlock()
+}
+
+func currentVideoDecoder() VideoDecoder {
+	videoDecoderMu.RLock()
+	d := activeDecoder
+	videoDecoderMu.RUnlock()
+	return d
+}
 
 // WarmVideoDecoder compiles the ffmpeg module now. Compiling it takes 8 s or more on one vCPU, so leaving it to the
 // first video FinalizeUpload on an instance spends most of that request's 20 s deadline and the check fails with
 // moderation_unavailable until the client retries. Safe to call more than once and while screening runs: every caller
 // shares the one compile.
 func WarmVideoDecoder() (time.Duration, error) {
-	start := time.Now()
-	_, err := loadVideoDecoder()
-	return time.Since(start), err
-}
-
-// maxVideoStdoutBytes caps the host memory one FFmpeg/FFprobe WASM invocation can allocate via stdout.
-const maxVideoStdoutBytes = 8 << 20
-
-var errVideoStdoutLimit = errors.New("media: video decoder stdout exceeded limit")
-
-type limitedBuffer struct {
-	buf      bytes.Buffer
-	limit    int
-	exceeded bool
-}
-
-func (l *limitedBuffer) Write(p []byte) (int, error) {
-	if l.buf.Len()+len(p) > l.limit {
-		l.exceeded = true
-		return 0, errVideoStdoutLimit
+	d := currentVideoDecoder()
+	if d == nil {
+		return 0, ErrVideoDecoderUnavailable
 	}
-	return l.buf.Write(p)
+	return d.Warm()
 }
 
-func (v *videoDecoder) run(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
-	out := &limitedBuffer{limit: maxVideoStdoutBytes}
-	rc, err := wasm.Run(ctx, v.runtime, v.module, wasm.Args{Name: name, Args: args, Stdout: out, Config: func(cfg wazero.ModuleConfig) wazero.ModuleConfig {
-		return cfg.WithFSConfig(wazero.NewFSConfig().WithReadOnlyDirMount(dir, "/"))
-	}})
-	if out.exceeded {
+// FreeVideoDecoderEmbed releases any embedded FFmpeg WASM payload when running in remote screening mode.
+func FreeVideoDecoderEmbed() {
+	if d := currentVideoDecoder(); d != nil {
+		d.Free()
+	}
+}
+
+func runVideoDecoder(ctx context.Context, d VideoDecoder, dir, name string, args ...string) ([]byte, error) {
+	out, err := d.Run(ctx, dir, name, args...)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, refuseInvalid("video_decode")
 	}
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	if err != nil || rc != 0 {
-		return nil, refuseInvalid("video_decode")
-	}
-	return out.buf.Bytes(), nil
+	return out, nil
 }
 
 // videoSampleCount returns zero for durations outside the post limits.
@@ -140,13 +129,16 @@ func videoSeekPositions(duration float64, samples int, keyframes []string) []str
 }
 
 func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
-	decoder, err := loadVideoDecoder()
-	if err != nil {
+	decoder := currentVideoDecoder()
+	if decoder == nil {
+		return nil, ErrVideoDecoderUnavailable
+	}
+	if _, err := decoder.Warm(); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	raw, err := decoder.run(ctx, dir, "ffprobe", "-v", "error", "-f", "mov", "-show_entries", "stream=codec_name,codec_type,width,height:stream_tags:stream_side_data=rotation:format=duration:format_tags", "-of", "json", "/clip.mp4")
+	raw, err := runVideoDecoder(ctx, decoder, dir, "ffprobe", "-v", "error", "-f", "mov", "-show_entries", "stream=codec_name,codec_type,width,height:stream_tags:stream_side_data=rotation:format=duration:format_tags", "-of", "json", "/clip.mp4")
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +201,7 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 		return nil, refuseInvalid("video_tracks")
 	}
 	// Keyframe times, so each sample decodes one frame rather than a whole group of pictures (videoSeekPositions).
-	keys, err := decoder.run(ctx, dir, "ffprobe", "-v", "error", "-f", "mov", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", "/clip.mp4")
+	keys, err := runVideoDecoder(ctx, decoder, dir, "ffprobe", "-v", "error", "-f", "mov", "-select_streams", "v:0", "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", "/clip.mp4")
 	if err != nil {
 		return nil, err
 	}
@@ -227,7 +219,7 @@ func videoSheet(ctx context.Context, dir string, d *Doc) ([]byte, error) {
 	for i := 0; i < samples; i++ {
 		// flags=area averages each output pixel over its source block, the right filter for an ~8x downscale; in the
 		// WebAssembly build it is also about 0.3 s a frame cheaper than the default bicubic.
-		frame, err := decoder.run(ctx, dir, "ffmpeg", "-v", "error", "-ss", positions[i], "-f", "mov", "-i", "/clip.mp4", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=320:240:force_original_aspect_ratio=decrease:flags=area", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1")
+		frame, err := runVideoDecoder(ctx, decoder, dir, "ffmpeg", "-v", "error", "-ss", positions[i], "-f", "mov", "-i", "/clip.mp4", "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=320:240:force_original_aspect_ratio=decrease:flags=area", "-f", "image2pipe", "-c:v", "mjpeg", "pipe:1")
 		if err != nil {
 			return nil, err
 		}

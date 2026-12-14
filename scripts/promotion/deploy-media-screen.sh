@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploy the API's image to the private media-screen service (it runs the same binary with the `media-screen` argument),
-# so the sheet builder always matches the API that calls it. Terraform owns the service's shape; this changes only the image.
+# Deploy the dedicated media-screen image (./cmd/media-screen) to the private media-screen Cloud Run service.
+# Terraform owns the service's shape; this changes only the image.
 # Env: PROJECT, REGION, IMAGE (by digest), MEDIA_SCREEN_SERVICE (default media-screen).
 # Skips with a notice when the service does not exist yet (Terraform not applied in this project). A failed deploy leaves
 # the previous revision serving; the API then answers MEDIA_NOT_READY and the app retries, so nothing is rejected.

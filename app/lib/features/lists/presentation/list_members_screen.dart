@@ -62,7 +62,26 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
   late final ListsRepository _lists = context.read<ListsRepository>();
   late final UserListCubit _cubit = UserListCubit(fetchPage: _fetch)
     ..loadFirstPage();
+  late Stream<pb.ListInfo> _headerStream;
   final Map<String, String> _keys = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _headerStream = _lists.headerChanges.where(
+      (h) => h.listId == widget.listId,
+    );
+  }
+
+  @override
+  void didUpdateWidget(ListMembersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.listId != widget.listId) {
+      _headerStream = _lists.headerChanges.where(
+        (h) => h.listId == widget.listId,
+      );
+    }
+  }
 
   Future<GraphPage> _fetch({
     required int pageSize,
@@ -165,9 +184,7 @@ class _ListMembersScreenState extends State<ListMembersScreen> {
               ),
               StreamBuilder<pb.ListInfo>(
                 initialData: _lists.header(widget.listId),
-                stream: _lists.headerChanges.where(
-                  (h) => h.listId == widget.listId,
-                ),
+                stream: _headerStream,
                 builder: (context, header) {
                   final list = header.data;
                   if (list == null) return const SizedBox.shrink();

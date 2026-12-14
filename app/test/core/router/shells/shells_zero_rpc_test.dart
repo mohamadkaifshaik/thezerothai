@@ -31,8 +31,6 @@ void main() {
 
   final pages = {
     'Creator Studio': AppRouter.creatorStudioPath,
-    'Advertise': AppRouter.advertisePath,
-    'Calls': AppRouter.callsPath,
   };
 
   for (final width in kMatrixWidths) {
@@ -77,9 +75,9 @@ void main() {
     final app = await pumpShellsApp(tester, size: const Size(1200, 900));
     await tester.tap(find.bySemanticsLabel(RegExp(r'^More, menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Calls'));
+    await tester.tap(find.text('Creator Studio'));
     await tester.pumpAndSettle();
-    expect(app.path, AppRouter.callsPath);
+    expect(app.path, AppRouter.creatorStudioPath);
     verifyNever(() => app.onboarding.add(any()));
     verifyNever(() => app.auth.add(any()));
   });
@@ -105,7 +103,7 @@ void main() {
 
     test('there are files to check', () {
       expect(files, isNotEmpty);
-      for (final feature in ['advertise', 'calls', 'creator_studio']) {
+      for (final feature in ['creator_studio']) {
         expect(
           files.any(
             (file) =>

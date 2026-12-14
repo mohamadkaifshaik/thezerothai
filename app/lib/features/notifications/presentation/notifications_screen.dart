@@ -29,6 +29,7 @@ import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../posts/data/posts_repository.dart';
 import '../data/notifications_repository.dart';
+import '../data/notifications_store.dart' show NotificationEntry;
 import '../domain/notification_location.dart';
 import '../domain/notifications_feature_flag.dart';
 import 'bloc/follow_back_cubit.dart';
@@ -150,86 +151,111 @@ class _NotificationsViewState extends State<_NotificationsView>
   late DateTime _now = DateTime.now();
   bool _tickerEnabled = true;
 
-  // Keep in-flight subject reads tied to the open inbox, backed by
-  // NotificationsRepository's session cache so remounts and resumes never
-  // collapse rows or re-fetch already resolved excerpts.
-  final _subjects = <(bool, String), Future<String?>>{};
+  /// Notifies rows when a batch of subject excerpts finishes resolving.
+  final ValueNotifier<int> _subjectVersion = ValueNotifier<int>(0);
 
-  ({String? cached, Future<String?>? future}) _subjectOf(
-    pb.Notification notification,
-    bool plans,
-  ) {
-    final uiCache = _uiCacheFor(context.read<NotificationsRepository>());
+  // In-flight subject keys so concurrent page landings never duplicate RPCs.
+  final Set<(bool, String)> _subjectsInFlight = {};
+
+  static const int _kSubjectBatchConcurrency = 4;
+
+  (bool, String)? _subjectKeyOf(pb.Notification notification, bool plans) {
     final type = notification.type;
     if (type == NotificationType.NOTIFICATION_TYPE_BEACON_REQUEST ||
         type == NotificationType.NOTIFICATION_TYPE_BEACON_ACCEPTED) {
       final id = notification.beaconId;
-      final repository = context.read<BeaconsRepository?>();
-      if (!plans || repository == null || !isBeaconId(id)) {
-        return (cached: null, future: null);
-      }
-      if (uiCache.subjects.containsKey((true, id))) {
-        return (cached: uiCache.subjects[(true, id)], future: null);
-      }
-      return (
-        cached: null,
-        future: _subjects.putIfAbsent(
-          (true, id),
-          () => _readSubject(
-            uiCache,
-            true,
-            id,
-            () async => (await repository.getBeacon(id)).beacon.title,
-          ),
-        ),
-      );
+      if (!plans || !isBeaconId(id)) return null;
+      return (true, id);
     }
-
-    if (type != NotificationType.NOTIFICATION_TYPE_REPLY &&
-        type != NotificationType.NOTIFICATION_TYPE_MENTION &&
-        type != NotificationType.NOTIFICATION_TYPE_LIKE) {
-      return (cached: null, future: null);
+    if (type == NotificationType.NOTIFICATION_TYPE_REPLY ||
+        type == NotificationType.NOTIFICATION_TYPE_MENTION ||
+        type == NotificationType.NOTIFICATION_TYPE_LIKE) {
+      final id = notification.postId;
+      if (id.isEmpty) return null;
+      return (false, id);
     }
-    final id = notification.postId;
-    final repository = context.read<PostsRepository?>();
-    if (id.isEmpty || repository == null) {
-      return (cached: null, future: null);
-    }
-    if (uiCache.subjects.containsKey((false, id))) {
-      return (cached: uiCache.subjects[(false, id)], future: null);
-    }
-    return (
-      cached: null,
-      future: _subjects.putIfAbsent(
-        (false, id),
-        () => _readSubject(
-          uiCache,
-          false,
-          id,
-          () async => (await repository.getPost(id)).post.text,
-        ),
-      ),
-    );
+    return null;
   }
 
-  Future<String?> _readSubject(
+  /// Resolves missing subject excerpts for [entries] in bounded concurrent
+  /// batches when a page lands (matching [_followBack.resolve]), instead of
+  /// firing N+1 RPCs from `SliverList.builder`'s `itemBuilder`.
+  Future<void> _resolveSubjects(
+    List<NotificationEntry> entries, {
+    required bool plans,
+  }) async {
+    if (!mounted) return;
+    final uiCache = _uiCacheFor(context.read<NotificationsRepository>());
+    final postsRepo = context.read<PostsRepository?>();
+    final beaconsRepo = context.read<BeaconsRepository?>();
+    final reportError = context.read<UnexpectedErrorReporter>();
+    final pending = <(bool, String)>[];
+    final seen = <(bool, String)>{};
+    for (final entry in entries) {
+      final n = entry.value;
+      if (n == null) continue;
+      final key = _subjectKeyOf(n, plans);
+      if (key == null || !seen.add(key)) continue;
+      if (uiCache.subjects.containsKey(key) ||
+          _subjectsInFlight.contains(key)) {
+        continue;
+      }
+      if (key.$1 && beaconsRepo == null) continue;
+      if (!key.$1 && postsRepo == null) continue;
+      pending.add(key);
+    }
+    if (pending.isEmpty) return;
+    _subjectsInFlight.addAll(pending);
+    for (var i = 0; i < pending.length; i += _kSubjectBatchConcurrency) {
+      if (!mounted) break;
+      final chunk = pending.sublist(
+        i,
+        (i + _kSubjectBatchConcurrency).clamp(0, pending.length),
+      );
+      var updated = false;
+      await Future.wait([
+        for (final key in chunk)
+          _readSubject(
+            uiCache,
+            key.$1,
+            key.$2,
+            reportError,
+            key.$1
+                ? () async => (await beaconsRepo!.getBeacon(key.$2)).beacon.title
+                : () async => (await postsRepo!.getPost(key.$2)).post.text,
+          ).then((changed) {
+            if (changed) updated = true;
+          }),
+      ]);
+      if (mounted && updated) {
+        _subjectVersion.value++;
+      }
+    }
+  }
+
+  Future<bool> _readSubject(
     _NotificationsUiCache uiCache,
     bool isPlan,
     String id,
+    UnexpectedErrorReporter reportError,
     Future<String> Function() read,
   ) async {
-    final reportError = context.read<UnexpectedErrorReporter>();
+    final key = (isPlan, id);
     try {
       final text = (await read()).trim().replaceAll(RegExp(r'\s+'), ' ');
       final resolved = text.isEmpty ? null : text;
       uiCache.rememberSubject(isPlan, id, resolved);
-      return resolved;
+      return true;
     } on AppException {
-      // The post or plan may have disappeared or become inaccessible.
-      return null;
+      // Cache null so a deleted/inaccessible post or plan is not hammered on
+      // subsequent page landings within the session.
+      uiCache.rememberSubject(isPlan, id, null);
+      return false;
     } catch (error, stack) {
       reportError(error, stack);
-      return null;
+      return false;
+    } finally {
+      _subjectsInFlight.remove(key);
     }
   }
 
@@ -269,6 +295,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     _controller
       ..removeListener(_onScroll)
       ..dispose();
+    _subjectVersion.dispose();
     _followBackCubit?.close();
     super.dispose();
   }
@@ -396,6 +423,12 @@ class _NotificationsViewState extends State<_NotificationsView>
         unawaited(_followBack.resolve(loaded.entries, retryFailed: false));
       }
     }
+    if (phone) {
+      final loaded = cubit.state;
+      if (!loaded.refreshing && loaded.entries.isNotEmpty) {
+        unawaited(_resolveSubjects(loaded.entries, plans: plans));
+      }
+    }
     Widget tabBodyFor(NotificationsTab pageTab) => LayoutBuilder(
       builder: (context, constraints) {
         final inset = ShellGeometry.readableInset(
@@ -479,6 +512,13 @@ class _NotificationsViewState extends State<_NotificationsView>
           listenWhen: (a, b) => followBack && _pageLanded(a, b),
           listener: (context, state) =>
               unawaited(_followBack.resolve(state.entries)),
+        ),
+        BlocListener<NotificationsCubit, NotificationsState>(
+          // Phone layout shows subject excerpts: batch-resolve once per landed
+          // page instead of firing N+1 RPCs from itemBuilder.
+          listenWhen: (a, b) => phone && _pageLanded(a, b),
+          listener: (context, state) =>
+              unawaited(_resolveSubjects(state.entries, plans: plans)),
         ),
       ],
       child: Scaffold(
@@ -639,9 +679,10 @@ class _NotificationsViewState extends State<_NotificationsView>
               communityId: n.communityId,
             );
             final followBackActor = followBack ? followBackActorOf(n) : null;
-            final subject = phone
-                ? _subjectOf(n, plans)
-                : (cached: null, future: null);
+            final subjectKey = phone ? _subjectKeyOf(n, plans) : null;
+            final uiCache = subjectKey == null
+                ? null
+                : _uiCacheFor(context.read<NotificationsRepository>());
             Widget row([String? subjectText]) => NotificationRow(
               notification: n,
               unread: unread,
@@ -687,14 +728,15 @@ class _NotificationsViewState extends State<_NotificationsView>
                       ),
                     ),
                   ),
-                if (subject.future == null)
-                  row(subject.cached)
+                if (subjectKey == null)
+                  row()
+                else if (uiCache!.subjects.containsKey(subjectKey))
+                  row(uiCache.subjects[subjectKey])
                 else
-                  FutureBuilder<String?>(
-                    future: subject.future,
-                    initialData: subject.cached,
-                    builder: (context, snapshot) =>
-                        row(snapshot.data ?? subject.cached),
+                  ValueListenableBuilder<int>(
+                    valueListenable: _subjectVersion,
+                    builder: (context, _, _) =>
+                        row(uiCache.subjects[subjectKey]),
                   ),
                 if (!phone) const Divider(height: 1),
               ],

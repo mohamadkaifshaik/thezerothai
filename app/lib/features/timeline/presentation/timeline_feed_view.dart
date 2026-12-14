@@ -420,6 +420,16 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
           constraints.maxWidth,
         );
         return BlocBuilder<TimelineCubit, TimelineState>(
+          buildWhen: (a, b) =>
+              a.status != b.status ||
+              !identical(a.entries, b.entries) ||
+              a.loadingGapKey != b.loadingGapKey ||
+              a.unavailable != b.unavailable ||
+              a.error != b.error ||
+              ((a.entries.isEmpty || b.entries.isEmpty) &&
+                  (a.refreshing != b.refreshing ||
+                      a.hasMore != b.hasMore ||
+                      a.loadMoreFailed != b.loadMoreFailed)),
           builder: (context, state) {
             final scrollView = CustomScrollView(
               key: widget.scrollViewKey,
@@ -441,14 +451,17 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                 _inset(
                   inset,
                   SliverToBoxAdapter(
-                    child: state.notice == null
-                        ? const SizedBox.shrink()
-                        : AppNoticeBanner(
-                            message: timelineNoticeMessage(state.notice!),
-                            onRetry: noticeCanRetry(state.notice!)
-                                ? cubit.refresh
-                                : null,
-                          ),
+                    child: BlocSelector<TimelineCubit, TimelineState, AppException?>(
+                      selector: (s) => s.notice,
+                      builder: (context, notice) => notice == null
+                          ? const SizedBox.shrink()
+                          : AppNoticeBanner(
+                              message: timelineNoticeMessage(notice),
+                              onRetry: noticeCanRetry(notice)
+                                  ? cubit.refresh
+                                  : null,
+                            ),
+                    ),
                   ),
                 ),
                 if (widget.showPending)
@@ -489,19 +502,29 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                   )
                 else
                   RefreshIndicator(onRefresh: cubit.refresh, child: scrollView),
-                if (state.newPosts > 0)
-                  Positioned(
-                    top: widget.newPostsPillTop,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: NewPostsPill(
-                        count: state.newPosts,
-                        authors: state.newPostAuthors,
-                        onTap: () => _showNewPosts(cubit),
+                BlocSelector<
+                  TimelineCubit,
+                  TimelineState,
+                  ({int count, List<NewPostAuthor> authors})
+                >(
+                  selector: (s) =>
+                      (count: s.newPosts, authors: s.newPostAuthors),
+                  builder: (context, pill) {
+                    if (pill.count <= 0) return const SizedBox.shrink();
+                    return Positioned(
+                      top: widget.newPostsPillTop,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: NewPostsPill(
+                          count: pill.count,
+                          authors: pill.authors,
+                          onTap: () => _showNewPosts(cubit),
+                        ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
+                ),
               ],
             );
             // The header slivers' controls reach the pane's edges (T8f).
@@ -563,7 +586,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
       } else if (state.hasMore) {
         // No post yet but a next page exists: not empty, keep looking.
         child = state.loadMoreFailed
-            ? _footer(cubit, state)
+            ? _footer(cubit)
             : const PostListSkeleton();
       } else if (widget.hideEmptyState) {
         child = const SizedBox.shrink();
@@ -589,7 +612,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     if (custom != null) {
       return [
         _inset(inset, custom),
-        _inset(inset, SliverToBoxAdapter(child: _footer(cubit, state))),
+        _inset(inset, SliverToBoxAdapter(child: _footer(cubit))),
       ];
     }
     return [
@@ -606,8 +629,8 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
             return index[key.value];
           },
           itemBuilder: (context, index) {
-            final allowFullImages =
-                context.read<DataUsageCubit?>()?.state.feedMayLoadFull ?? true;
+            final thumbMaxWidth =
+                (paneWidth * MediaQuery.devicePixelRatioOf(context)).round();
             final end = (index + 6).clamp(0, entries.length);
             for (var j = index + 1; j < end; j++) {
               final nextView = entries[j].postView;
@@ -615,7 +638,8 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                 prefetchPostMedia(
                   context,
                   nextView,
-                  includeFull: allowFullImages,
+                  includeFull: false,
+                  thumbMaxWidth: thumbMaxWidth > 0 ? thumbMaxWidth : null,
                 );
               }
             }
@@ -653,31 +677,41 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
           },
         ),
       ),
-      _inset(inset, SliverToBoxAdapter(child: _footer(cubit, state))),
+      _inset(inset, SliverToBoxAdapter(child: _footer(cubit))),
     ];
   }
 
-  Widget _footer(TimelineCubit cubit, TimelineState state) {
-    if (state.loadingMore) {
-      return const Padding(
-        padding: EdgeInsets.all(AppSpacing.md),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
-    }
-    if (state.loadMoreFailed) {
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Center(
-          child: TextButton(
-            style: TextButton.styleFrom(
-              minimumSize: const Size(0, AppSpacing.minTapTarget),
+  Widget _footer(TimelineCubit cubit) {
+    return BlocSelector<
+      TimelineCubit,
+      TimelineState,
+      ({bool loadingMore, bool loadMoreFailed})
+    >(
+      selector: (s) =>
+          (loadingMore: s.loadingMore, loadMoreFailed: s.loadMoreFailed),
+      builder: (context, footer) {
+        if (footer.loadingMore) {
+          return const Padding(
+            padding: EdgeInsets.all(AppSpacing.md),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+        if (footer.loadMoreFailed) {
+          return Padding(
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            child: Center(
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, AppSpacing.minTapTarget),
+                ),
+                onPressed: cubit.retryLoadMore,
+                child: const Text("Couldn't load more posts. Retry"),
+              ),
             ),
-            onPressed: cubit.retryLoadMore,
-            child: const Text("Couldn't load more posts. Retry"),
-          ),
-        ),
-      );
-    }
-    return const SizedBox(height: AppSpacing.lg);
+          );
+        }
+        return const SizedBox(height: AppSpacing.lg);
+      },
+    );
   }
 }

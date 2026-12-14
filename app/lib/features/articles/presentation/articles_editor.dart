@@ -8,15 +8,43 @@ extension _ArticlesEditor on _ArticlesScreenState {
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     final theme = Theme.of(context);
     final cover = _coverBytes != null
-        ? Image.memory(_coverBytes!, fit: BoxFit.cover)
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              final px = constraints.maxWidth.isFinite &&
+                      constraints.maxWidth > 0
+                  ? (constraints.maxWidth *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round()
+                  : null;
+              return Image.memory(
+                _coverBytes!,
+                cacheWidth: px != null && px > 0 ? px : null,
+                fit: BoxFit.cover,
+              );
+            },
+          )
         : _record!.coverUrl.isNotEmpty && _coverMediaId != null
-        ? CachedNetworkImage(
-            imageUrl: _record!.coverUrl,
-            cacheKey: stableMediaCacheKey(_record!.coverUrl),
-            imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-            fit: BoxFit.cover,
-            errorWidget: (_, _, _) =>
-                const Center(child: Icon(Icons.broken_image_outlined)),
+        ? LayoutBuilder(
+            builder: (context, constraints) {
+              final px = constraints.maxWidth.isFinite &&
+                      constraints.maxWidth > 0
+                  ? (constraints.maxWidth *
+                            MediaQuery.devicePixelRatioOf(context))
+                        .round()
+                  : null;
+              return CachedNetworkImage(
+                imageUrl: _record!.coverUrl,
+                cacheKey: stableMediaCacheKey(_record!.coverUrl),
+                imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+                memCacheWidth: px != null && px > 0 ? px : null,
+                fit: BoxFit.cover,
+                placeholder: (_, _) => ColoredBox(
+                  color: theme.colorScheme.surfaceContainerHigh,
+                ),
+                errorWidget: (_, _, _) =>
+                    const Center(child: Icon(Icons.broken_image_outlined)),
+              );
+            },
           )
         : null;
     return Column(

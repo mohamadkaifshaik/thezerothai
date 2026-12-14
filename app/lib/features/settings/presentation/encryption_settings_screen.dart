@@ -118,7 +118,7 @@ class _EncryptionPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cubit = context.watch<EncryptionStatusCubit?>();
+    final cubit = context.read<EncryptionStatusCubit?>();
     final port = context.read<EncryptedMessaging?>();
     return ListView(
       padding:

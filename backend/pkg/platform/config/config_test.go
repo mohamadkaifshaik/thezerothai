@@ -656,17 +656,6 @@ func TestLoad_GraphRateLimitDefaults(t *testing.T) {
 	}
 }
 
-func TestMustLoad_PanicsOnError(t *testing.T) {
-	clearEnv(t)
-	t.Setenv("ENV", "prod")
-	defer func() {
-		if r := recover(); r == nil {
-			t.Fatal("expected MustLoad to panic")
-		}
-	}()
-	MustLoad()
-}
-
 // m3: a zero or negative daily cap would lock every uid out after one call, so Load rejects it instead of
 // treating it as "disabled".
 func TestLoad_RejectsNonPositiveDailyCaps(t *testing.T) {

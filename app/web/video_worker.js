@@ -1,11 +1,11 @@
 // @ffmpeg/core 0.12.10, single-threaded UMD distribution. Loaded only on a video pick.
-importScripts('ffmpeg/ffmpeg-core.js');
+importScripts('ffmpeg/0.12.10/ffmpeg-core.js');
 
 let wasmBinaryPromise = null;
 
 function loadWasmBinary() {
   if (!wasmBinaryPromise) {
-    wasmBinaryPromise = fetch('ffmpeg/ffmpeg-core.wasm')
+    wasmBinaryPromise = fetch('ffmpeg/0.12.10/ffmpeg-core.wasm')
       .then((res) => {
         if (!res.ok) throw new Error('wasm_fetch');
         return res.arrayBuffer();

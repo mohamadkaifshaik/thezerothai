@@ -5,21 +5,16 @@ import '../feature_flags/feature_flags.dart';
 import 'app_router.dart';
 import '../feature_flags/shells_feature_flag.dart';
 
-/// The read-only "shell" destinations of wave W8: placeholders for features
-/// that need a future approved ADR (payments, ads, calls).
-enum ShellKind { creatorStudio, premium, advertise, calls }
+/// The read-only "shell" destinations of wave W8.
+enum ShellKind { creatorStudio, premium }
 
 /// Which shells exist at all (plan decision F1): a shell outside this set has
-/// no entry point and no route. A code decision, not a ramp decision; changing
-/// it is a one-line PR. Not `final` only so tests can change it (reset it in
-/// a `tearDown`); production code never assigns it.
-///
-/// Calls and Advertise are left out until those features exist (owner
-/// decision Q2, PRODUCTION_ROADMAP.md): their pages only say "not yet".
-Set<ShellKind> kVisibleShells = Set.unmodifiable({
+/// no entry point and no route. Const so Dart's tree-shaker can eliminate
+/// unreachable shell code in release/web builds.
+const Set<ShellKind> kVisibleShells = {
   ShellKind.creatorStudio,
   ShellKind.premium,
-});
+};
 
 /// The type of [kShellPushExtra]. Deliberately not JSON-encodable: go_router
 /// stores an `extra` it cannot encode as `null` in the browser history entry,
@@ -81,18 +76,6 @@ const List<ShellEntry> kShellEntries = [
     label: 'Subscriptions',
     path: AppRouter.premiumPath,
     opensAsDialog: true,
-  ),
-  ShellEntry(
-    kind: ShellKind.advertise,
-    icon: Icons.campaign_outlined,
-    label: 'Advertise',
-    path: AppRouter.advertisePath,
-  ),
-  ShellEntry(
-    kind: ShellKind.calls,
-    icon: Icons.call_outlined,
-    label: 'Calls',
-    path: AppRouter.callsPath,
   ),
 ];
 

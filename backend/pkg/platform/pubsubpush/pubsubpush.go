@@ -67,13 +67,3 @@ func (v *Verifier) Middleware(next http.Handler) http.Handler {
 		next.ServeHTTP(w, r)
 	})
 }
-
-// PlaceholderHandler answers 202 Accepted with no body. Wired at /internal/ until real Pub/Sub push
-// topics (post-delete, account-delete, profile-snapshot-refresh, ...) are implemented by their owning
-// modules; keeps the route present (and OIDC-checked) from day one.
-func PlaceholderHandler() http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		// No body: echoing r.URL.Path back would reflect attacker-controlled input (gosec G705).
-		w.WriteHeader(http.StatusAccepted)
-	})
-}

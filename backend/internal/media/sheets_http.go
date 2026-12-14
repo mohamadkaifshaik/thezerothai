@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -169,25 +170,57 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 
 // remoteSheets is the SheetMaker that asks media-screen. client carries the Google ID token for the service (NewRemoteSheets).
 type remoteSheets struct {
-	url    string
+	baseURL string
+	url     string
+
+	mu     sync.Mutex
 	client *http.Client
 }
 
+// idTokenClientTimeout bounds the GCE metadata / credential probe when lazily building the ID token HTTP client.
+const idTokenClientTimeout = 10 * time.Second
+
 // NewRemoteSheets is the SheetMaker for MEDIA_SCREEN_MODE=remote: it calls media-screen at baseURL with a Google ID token
 // for that audience, minted from the API's service account. It does no I/O until the first sheet.
-func NewRemoteSheets(ctx context.Context, baseURL string) (SheetMaker, error) {
-	client, err := idtoken.NewClient(ctx, baseURL)
-	if err != nil {
-		return nil, fmt.Errorf("media: media-screen client: %w", err)
+func NewRemoteSheets(_ context.Context, baseURL string) (SheetMaker, error) {
+	if strings.TrimSpace(baseURL) == "" {
+		return nil, errors.New("media: media-screen baseURL is required")
 	}
-	return newRemoteSheets(baseURL, client), nil
+	return &remoteSheets{
+		baseURL: baseURL,
+		url:     strings.TrimRight(baseURL, "/") + SheetPath,
+	}, nil
 }
 
 func newRemoteSheets(baseURL string, client *http.Client) *remoteSheets {
-	return &remoteSheets{url: strings.TrimRight(baseURL, "/") + SheetPath, client: client}
+	return &remoteSheets{
+		baseURL: baseURL,
+		url:     strings.TrimRight(baseURL, "/") + SheetPath,
+		client:  client,
+	}
+}
+
+func (m *remoteSheets) httpClient(ctx context.Context) (*http.Client, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.client != nil {
+		return m.client, nil
+	}
+	initCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), idTokenClientTimeout)
+	defer cancel()
+	c, err := idtoken.NewClient(initCtx, m.baseURL)
+	if err != nil {
+		return nil, fmt.Errorf("media: media-screen client: %w", err)
+	}
+	m.client = c
+	return c, nil
 }
 
 func (m *remoteSheets) MakeSheet(ctx context.Context, req SheetRequest) (SheetResult, error) {
+	client, err := m.httpClient(ctx)
+	if err != nil {
+		return SheetResult{}, err
+	}
 	body, err := json.Marshal(toWire(req))
 	if err != nil {
 		return SheetResult{}, err
@@ -197,7 +230,7 @@ func (m *remoteSheets) MakeSheet(ctx context.Context, req SheetRequest) (SheetRe
 		return SheetResult{}, err
 	}
 	hreq.Header.Set("Content-Type", "application/json")
-	resp, err := m.client.Do(hreq)
+	resp, err := client.Do(hreq)
 	if err != nil {
 		return SheetResult{}, fmt.Errorf("media: media-screen: %w", err)
 	}

@@ -1703,12 +1703,3 @@ func Load() (Config, error) {
 		AuthIdentityAudit:            authIdentityAudit,
 	}, nil
 }
-
-// MustLoad calls Load and panics on error. Only safe at process startup (never on a request path).
-func MustLoad() Config {
-	cfg, err := Load()
-	if err != nil {
-		panic(err)
-	}
-	return cfg
-}

@@ -102,7 +102,7 @@ class AppErrorView extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -395,6 +395,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 leading: AppAvatar(
                   url: m.user.avatarUrl,
                   name: groupMemberName(m),
+                  radius: 20,
                   fallbackTint: groupSenderColor(context, m.user.userId),
                 ),
                 title: Text(

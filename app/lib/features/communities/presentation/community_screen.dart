@@ -271,11 +271,14 @@ class _CommunityScreenState extends State<CommunityScreen> {
   }
 
   /// The "Post" entry: the header's own rule plus the caller's flags.
-  bool _canCompose(BuildContext context, CommunityDetailState state) {
-    final profile = context.read<OnboardingBloc>().state.profile;
+  bool _canCompose(
+    CommunityDetailState state, {
+    required bool postsEnabled,
+    required bool isPrivate,
+  }) {
     return CommunityHeader.communityComposeAllowed(state) &&
-        isFeatureEnabled(context, kFeaturePosts) &&
-        !(profile?.isPrivate ?? false);
+        postsEnabled &&
+        !isPrivate;
   }
 
   void _composeHere() =>
@@ -482,12 +485,29 @@ class _CommunityScreenState extends State<CommunityScreen> {
           ),
         ],
         // The phone's floating button posts into this community.
-        child: BlocBuilder<CommunityDetailCubit, CommunityDetailState>(
-          builder: (context, state) => ShellFab(
-            action: _canCompose(context, state)
+        child: Builder(
+          builder: (context) {
+            final postsEnabled = isFeatureEnabled(context, kFeaturePosts);
+            final isPrivate = context.select(
+              (OnboardingBloc b) => b.state.profile?.isPrivate ?? false,
+            );
+            return BlocSelector<
+              CommunityDetailCubit,
+              CommunityDetailState,
+              ({bool canCompose, String name})
+            >(
+              selector: (state) => (
+                canCompose: _canCompose(
+                  state,
+                  postsEnabled: postsEnabled,
+                  isPrivate: isPrivate,
+                ),
+                name: state.community?.name ?? 'this Community',
+              ),
+              builder: (context, fab) => ShellFab(
+            action: fab.canCompose
                 ? ShellFabAction(
-                    tooltip:
-                        'Post in ${state.community?.name ?? 'this Community'}',
+                    tooltip: 'Post in ${fab.name}',
                     icon: Icons.edit_outlined,
                     onPressed: _composeHere,
                   )
@@ -576,7 +596,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                     final composeInMenu =
                         !wide &&
                         !shellFabCovers(context) &&
-                        _canCompose(context, state);
+                        _canCompose(
+                          state,
+                          postsEnabled: postsEnabled,
+                          isPrivate: isPrivate,
+                        );
                     final banned =
                         CommunityHeader.joinStateOf(state) ==
                         CommunityJoinState.banned;
@@ -706,7 +730,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                           wide: wide,
                           onBack: wide ? null : _back,
                           menu: wide ? null : menu,
-                          onCompose: _canCompose(context, state)
+                          onCompose: _canCompose(
+                            state,
+                            postsEnabled: postsEnabled,
+                            isPrivate: isPrivate,
+                          )
                               ? _composeHere
                               : null,
                           onEdit: canEdit ? _edit : null,
@@ -815,7 +843,11 @@ class _CommunityScreenState extends State<CommunityScreen> {
                       final empty = CommunityEmptyFeed.of(
                         community,
                         banned: banned,
-                        canCompose: _canCompose(context, state),
+                        canCompose: _canCompose(
+                          state,
+                          postsEnabled: postsEnabled,
+                          isPrivate: isPrivate,
+                        ),
                       );
                       page = TimelineFeedView(
                         viewerUserId: viewerUserId,
@@ -874,6 +906,8 @@ class _CommunityScreenState extends State<CommunityScreen> {
               ),
             ),
           ),
+            );
+          },
         ),
       ),
     );

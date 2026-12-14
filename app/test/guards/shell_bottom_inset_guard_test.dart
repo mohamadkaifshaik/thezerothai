@@ -248,12 +248,15 @@ String _routerSource() {
   return [...files, ...routes].map((f) => f.readAsStringSync()).join('\n');
 }
 
-/// The source of the `ShellRoute(...)` of the router.
+/// The constructor token that opens the shell route in `shell_routes.dart`.
+const _shellRouteCtor = 'StatefulShellRoute.indexedStack(';
+
+/// The source of the `StatefulShellRoute.indexedStack(...)` of the router.
 String _shellRouteSource() {
   final router = _routerSource();
-  final start = router.indexOf('ShellRoute(');
+  final start = router.indexOf(_shellRouteCtor);
   expect(start, greaterThan(0));
-  return router.substring(start, _closing(router, start + 10));
+  return router.substring(start, _closing(router, start + _shellRouteCtor.length - 1));
 }
 
 /// `'<file relative to lib/> <ListView|GridView|SingleChildScrollView>'` ->
@@ -289,11 +292,11 @@ void main() {
 
   test('every exemption is still a CustomScrollView outside the shell', () {
     final router = _routerSource();
-    final shellStart = router.indexOf('ShellRoute(');
+    final shellStart = router.indexOf(_shellRouteCtor);
     expect(shellStart, greaterThan(0));
     final shell = router.substring(
       shellStart,
-      _closing(router, shellStart + 10),
+      _closing(router, shellStart + _shellRouteCtor.length - 1),
     );
     for (final path in _exempt.keys) {
       final file = File('lib/$path');
@@ -364,8 +367,8 @@ void main() {
     // each such route must build it under MediaQuery.removePadding(
     // removeBottom: true).
     final router = _routerSource();
-    final shellStart = router.indexOf('ShellRoute(');
-    final shellEnd = _closing(router, shellStart + 10);
+    final shellStart = router.indexOf(_shellRouteCtor);
+    final shellEnd = _closing(router, shellStart + _shellRouteCtor.length - 1);
     final screen = RegExp(r'\b(\w+Screen)\(');
     final inShell = {
       for (final m in screen.allMatches(router.substring(shellStart, shellEnd)))

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../../../shared/widgets/primitives/display/dz_mark.dart';
 import '../../theme/app_theme.dart';
 import 'app_nav_destination.dart';
 
@@ -809,19 +810,18 @@ class _BrandMark extends StatelessWidget {
   static const double slot = _size + AppSpacing.sm;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: Image.asset(
-          'assets/branding/icon.png',
-          width: _size,
-          height: _size,
-          errorBuilder: (context, error, stack) =>
-              const SizedBox.square(dimension: _size),
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          child: const ColoredBox(
+            color: AppPalette.navy,
+            child: DzMark(size: _size),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

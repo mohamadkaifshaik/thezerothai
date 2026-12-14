@@ -7,10 +7,8 @@ import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
 import 'package:dzeroth/core/widgets/shell/shell_geometry.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
-import 'package:dzeroth/shared/widgets/primitives/layout/app_main_column.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/app_menu_item_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +18,7 @@ import '../../../support/helpers/geometry.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
 
-const _labels = ['Creator Studio', 'Subscriptions', 'Advertise', 'Calls'];
+const _labels = ['Creator Studio', 'Subscriptions'];
 
 /// The shell entry points. Under 600 dp four drawer rows; from 600 dp a
 /// rail-only "More" item that opens a menu (the account chip menu is left
@@ -56,14 +54,10 @@ void main() {
       expect(kShellEntries.map((e) => e.icon), [
         Icons.insights_outlined,
         Icons.workspace_premium_outlined,
-        Icons.campaign_outlined,
-        Icons.call_outlined,
       ]);
       expect(kShellEntries.map((e) => e.path), [
         AppRouter.creatorStudioPath,
         AppRouter.premiumPath,
-        AppRouter.advertisePath,
-        AppRouter.callsPath,
       ]);
       expect(kShellEntries.where((e) => e.opensAsDialog).map((e) => e.kind), [
         ShellKind.premium,
@@ -100,8 +94,6 @@ void main() {
             top('Profile'),
             top('Creator Studio'),
             top('Subscriptions'),
-            top('Advertise'),
-            top('Calls'),
             top('Settings and Privacy'),
           ];
           expect(order, orderedEquals([...order]..sort()));
@@ -230,55 +222,16 @@ void main() {
       }
     }
 
-    for (final kind in ShellKind.values) {
-      final label = kShellEntries.firstWhere((e) => e.kind == kind).label;
-      shellsTest('only ${kind.name} visible: one drawer row', (tester) async {
-        useVisibleShells({kind});
-        await pumpShellsApp(tester);
-        await openDrawer(tester);
-
-        for (final other in _labels) {
-          expect(
-            find.text(other),
-            other == label ? findsOneWidget : findsNothing,
-            reason: other,
-          );
-        }
-      });
-
-      shellsTest('only ${kind.name} visible: one More menu item', (
-        tester,
-      ) async {
-        useVisibleShells({kind});
-        await pumpShellsApp(tester, size: const Size(1200, 800));
-        await openMore(tester);
-
-        expect(menuLabels(), findsOneWidget);
-        expect(
-          find.descendant(of: menuLabels(), matching: find.text(label)),
-          findsOneWidget,
-        );
-      });
-    }
-
-    shellsTest('an empty kVisibleShells leaves no entry and no More item', (
-      tester,
-    ) async {
-      useVisibleShells({});
-      await pumpShellsApp(tester, size: const Size(1200, 800));
-      expect(moreItem(), findsNothing);
-    });
-
     shellsTest('with shells on and ui_shell off the routes still work', (
       tester,
     ) async {
       final app = await pumpShellsApp(
         tester,
         flags: {kFeatureShells},
-        location: AppRouter.callsPath,
+        location: AppRouter.creatorStudioPath,
       );
-      expect(app.path, AppRouter.callsPath);
-      expect(find.byType(CallsScreen), findsOneWidget);
+      expect(app.path, AppRouter.creatorStudioPath);
+      expect(find.byType(CreatorStudioScreen), findsOneWidget);
       expect(moreItem(), findsNothing);
     });
   });
@@ -312,7 +265,7 @@ void main() {
 
             await openMore(tester);
 
-            expect(menuLabels(), findsNWidgets(4));
+            expect(menuLabels(), findsNWidgets(2));
             expect([
               for (final e in tester.widgetList<AppMenuItemRow>(menuLabels()))
                 e.label,
@@ -367,21 +320,13 @@ void main() {
       expect(rail.selectedIndex, rail.destinations.length - 1);
 
       // More stays interactive while selected (selectedIcon keeps an anchor)
-      // and switches cleanly to Advertise and Calls.
+      // and opens the menu cleanly.
       await openMore(tester);
-      expect(menuLabels(), findsNWidgets(4));
-      await tester.tap(
-        find.descendant(of: menuLabels(), matching: find.text('Calls')),
-      );
-      await tester.pumpAndSettle();
-      expect(app.path, AppRouter.callsPath);
-      expect(find.byType(CallsScreen), findsOneWidget);
+      expect(menuLabels(), findsNWidgets(2));
     });
 
     for (final entry in {
       AppRouter.creatorStudioPath: 'Creator Studio',
-      AppRouter.advertisePath: 'Advertise',
-      AppRouter.callsPath: 'Calls',
     }.entries) {
       for (final width in [600.0, 1200.0]) {
         shellsTest('${entry.key} at ${width.toInt()}dp selects only More', (
@@ -431,7 +376,7 @@ void main() {
     ) async {
       final app = await pumpShellsApp(tester, size: const Size(1200, 800));
       await openMore(tester);
-      expect(menuLabels(), findsNWidgets(4));
+      expect(menuLabels(), findsNWidgets(2));
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -598,50 +543,5 @@ void main() {
       expect(find.byType(PremiumDialog), findsNothing);
       expect(opener.hasFocus, isTrue);
     });
-  });
-
-  group('shell pages', () {
-    final pages = {
-      // Creator Studio has its own screen test (creator_studio_screen_test).
-      'Advertise': AppRouter.advertisePath,
-      'Calls': AppRouter.callsPath,
-    };
-    for (final entry in pages.entries) {
-      for (final brightness in Brightness.values) {
-        for (final width in kMatrixWidths) {
-          for (final scale in kMatrixTextScalesLarge) {
-            shellsTest(
-              '${entry.key}: header, Back and "Coming soon", no overflow '
-              '[${brightness.name} ${width.toInt()}dp x$scale]',
-              (tester) async {
-                await pumpShellsApp(
-                  tester,
-                  location: entry.value,
-                  size: Size(width, 800),
-                  brightness: brightness,
-                  textScale: scale,
-                );
-
-                expect(
-                  find.descendant(
-                    of: find.byType(AppMainColumn),
-                    matching: find.text(entry.key),
-                  ),
-                  findsOneWidget,
-                );
-                expect(
-                  find.textContaining(
-                    RegExp('coming soon', caseSensitive: false),
-                  ),
-                  findsWidgets,
-                );
-                expect(find.byTooltip('Back'), findsOneWidget);
-                expectNoOverflow(tester);
-              },
-            );
-          }
-        }
-      }
-    }
   });
 }

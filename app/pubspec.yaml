@@ -65,7 +65,6 @@ dependencies:
   image_picker: ^1.2.4
   blurhash_dart: ^1.2.1
   http: ^1.6.0
-  html: ^0.15.7
   firebase_crashlytics: ^5.4.1
   firebase_analytics: ^12.6.1
   purchases_flutter: ^12.1.0
@@ -97,7 +96,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/branding/icon.png
     # Loaded after the first frame (lib/core/theme/deferred_fonts.dart): the
     # photo editor's Typewriter (Courier Prime) and Poster (Abril Fatface) text.
     # Not under fonts:, so the web app does not download them before it can draw.

@@ -380,11 +380,7 @@ class _CategoriesListState extends State<_CategoriesList> {
 /// order (Creator Studio, Calls, Advertise); Premium is a dialog, so it is
 /// not one of them. Only the entries the caller has ([entries]).
 List<ShellEntry> settingsSidePagesOf(List<ShellEntry> entries) => [
-  for (final kind in const [
-    ShellKind.creatorStudio,
-    ShellKind.calls,
-    ShellKind.advertise,
-  ])
+  for (final kind in const [ShellKind.creatorStudio])
     ...entries.where((e) => e.kind == kind),
 ];
 

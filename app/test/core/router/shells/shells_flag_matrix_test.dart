@@ -1,8 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
-import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,11 +23,6 @@ void main() {
       find.byType(CreatorStudioScreen),
     ),
     ShellKind.premium: (AppRouter.premiumPath, find.byType(PremiumDialog)),
-    ShellKind.advertise: (
-      AppRouter.advertisePath,
-      find.byType(AdvertiseScreen),
-    ),
-    ShellKind.calls: (AppRouter.callsPath, find.byType(CallsScreen)),
   };
   Finder moreItem() => find.bySemanticsLabel(RegExp(r'^More, menu'));
 
@@ -83,53 +76,6 @@ void main() {
             expect(app.path, AppRouter.homePath);
             expect(page, findsNothing);
           });
-        }
-      }
-    });
-
-    group('one visible kind, $dp', () {
-      for (final kind in ShellKind.values) {
-        final entry = kShellEntries.firstWhere((e) => e.kind == kind);
-
-        shellsTest('${kind.name}: exactly that entry', (tester) async {
-          useVisibleShells({kind});
-          await pumpShellsApp(tester, size: size);
-          if (width < 600) {
-            await openDrawer(tester);
-            expect(moreItem(), findsNothing);
-          } else {
-            await tester.tap(moreItem());
-            await tester.pumpAndSettle();
-            expect(find.byType(PopupMenuItem<ShellEntry>), findsOneWidget);
-          }
-          for (final label in labels) {
-            expect(
-              find.text(label),
-              label == entry.label ? findsOneWidget : findsNothing,
-              reason: '$label with only ${kind.name} at $dp',
-            );
-          }
-        });
-
-        for (final target in ShellKind.values) {
-          final (path, page) = routes[target]!;
-          final exists = target == kind;
-          shellsTest(
-            '${kind.name}: $path ${exists ? 'opens' : 'is not a route'}',
-            (tester) async {
-              useVisibleShells({kind});
-              final app = await pumpShellsApp(tester, size: size);
-              app.router.router.push(path, extra: kShellPushExtra);
-              await tester.pumpAndSettle();
-
-              expect(page, exists ? findsOneWidget : findsNothing);
-              for (final other in routes.entries.where(
-                (e) => e.key != target,
-              )) {
-                expect(other.value.$2, findsNothing);
-              }
-            },
-          );
         }
       }
     });

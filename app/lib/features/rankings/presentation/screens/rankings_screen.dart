@@ -218,7 +218,7 @@ class _RankingsScreenState extends State<RankingsScreen> {
       builder: (sheetCtx) {
         final theme = Theme.of(sheetCtx);
         final cs = theme.colorScheme;
-        return Padding(
+        return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.md,
             AppSpacing.sm,

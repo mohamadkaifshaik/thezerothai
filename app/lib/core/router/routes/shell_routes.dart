@@ -48,8 +48,6 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../features/posts/presentation/thread/post_detail_screen.dart';
 import '../shell_entries.dart';
-import '../../../features/advertise/presentation/advertise_screen.dart';
-import '../../../features/calls/presentation/calls_screen.dart';
 import '../../../features/creator_studio/presentation/creator_studio_screen.dart';
 import '../../../features/profile/presentation/change_handle_screen.dart';
 import '../../../features/profile/presentation/edit_profile_screen.dart';
@@ -66,253 +64,301 @@ import '../main_shell.dart';
 import '../app_router.dart';
 import '../../session/user_ids.dart';
 
-/// The ShellRoute with every route that renders inside the navigation chrome.
-RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
-  builder: (context, state, child) => MainShell(
-    location: state.matchedLocation,
-    // The query too: Settings' list pane reads its `?c=`.
-    uri: state.uri,
-    child: child,
-  ),
-  routes: [
-    GoRoute(
-      path: AppRouter.homePath,
-      builder: (context, state) => const AuthGate(child: HomeScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.followRequestsPath,
-      builder: (context, state) =>
-          const AuthGate(child: FollowRequestsScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.explorePath,
-      // `?tag=go`: the search results for `#go`. A tag that is not one
-      // hashtag is ignored and Explore opens.
-      redirect: (context, state) {
-        final tag = exploreTagOfLink(state.uri.queryParameters['tag']);
-        return tag == null ? null : searchResultsLocation('#$tag');
-      },
-      builder: (context, state) => AuthGate(
-        child: ExploreScreen(
-          // `?tab=for-you` or `?tab=explore` picks the tab.
-          initialTab: exploreTabOfLink(state.uri.queryParameters['tab']),
-          // `?tab=nearby` (the side column's "Happening nearby" card).
-          openNearby: state.uri.queryParameters['tab'] == 'nearby',
-        ),
+/// The StatefulShellRoute with every route that renders inside the navigation
+/// chrome. Primary tabs live in their own [StatefulShellBranch]es so switching
+/// tabs preserves each tab's widget tree, scroll position, and local Cubits.
+RouteBase shellRoute({required OnboardingBloc onboardingBloc}) =>
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) => MainShell(
+        location: state.matchedLocation,
+        // The query too: Settings' list pane reads its `?c=`.
+        uri: state.uri,
+        navigationShell: navigationShell,
+        child: navigationShell,
       ),
-    ),
-    GoRoute(
-      path: AppRouter.exploreSettingsPath,
-      builder: (context, state) =>
-          const AuthGate(child: ExploreSettingsScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.exploreTrendingPath,
-      builder: (context, state) =>
-          const AuthGate(child: ExploreTrendingScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.notificationsPath,
-      builder: (context, state) => const AuthGate(child: NotificationsScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.messagesPath,
-      builder: (context, state) => AuthGate(
-        child: ConversationsScreen(
-          onOpenConversation: (id) => context.push(AppRouter.messagePath(id)),
-          onNewMessage: () => context.push(AppRouter.messageNewPath),
-        ),
-      ),
-    ),
-    GoRoute(
-      path: AppRouter.messageRequestsPath,
-      builder: (context, state) => AuthGate(
-        child: ConversationsScreen(
-          folder: Folder.FOLDER_REQUESTS,
-          // The thread's split page (840-1199dp) keeps the Requests
-          // list beside it; the extra changes nothing elsewhere.
-          onOpenConversation: (id) => context.push(
-            AppRouter.messagePath(id),
-            extra: Folder.FOLDER_REQUESTS,
-          ),
-          // The band B placeholder's action.
-          onNewMessage: () => context.push(AppRouter.messageNewPath),
-        ),
-      ),
-    ),
-    GoRoute(
-      path: AppRouter.searchRoute,
-      builder: (context, state) {
-        final query = state.uri.queryParameters['q'] ?? '';
-        return AuthGate(
-          child: SearchResultsScreen(
-            query: query,
-            initialTab: SearchResultsTab.fromQuery(
-              state.uri.queryParameters['tab'],
-              query: query,
+      branches: [
+        // Branch 0: Home
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRouter.homePath,
+              builder: (context, state) => const AuthGate(child: HomeScreen()),
             ),
-          ),
-        );
-      },
-    ),
-    GoRoute(
-      path: AppRouter.bookmarksPath,
-      builder: (context, state) => AuthGate(
-        // `?tab=likes` opens the Likes tab; the screen ignores
-        // it while the `likes_list` flag is off.
-        child: BookmarksScreen(
-          initialTab: HistoryTab.fromQuery(state.uri.queryParameters['tab']),
+            GoRoute(
+              path: AppRouter.followRequestsPath,
+              builder: (context, state) =>
+                  const AuthGate(child: FollowRequestsScreen()),
+            ),
+          ],
         ),
-      ),
-    ),
-    GoRoute(
-      path: AppRouter.rankingsPath,
-      builder: (context, state) => const AuthGate(child: RankingsScreen()),
-    ),
-    GoRoute(
-      path: '${AppRouter.rankingsPath}/creator/:handle',
-      builder: (context, state) => const AuthGate(child: RankingsScreen()),
-    ),
-    GoRoute(
-      path: '${AppRouter.rankingsPath}/creator/:handle/:window',
-      builder: (context, state) => const AuthGate(child: RankingsScreen()),
-    ),
-    GoRoute(
-      path: '${AppRouter.rankingsPath}/:scope/:geo/:window/:category',
-      builder: (context, state) => const AuthGate(child: RankingsScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.listsPath,
-      builder: (context, state) => const AuthGate(child: ListsScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.discoverListsPath,
-      builder: (context, state) => const AuthGate(child: DiscoverListsScreen()),
-    ),
-    GoRoute(
-      path: '/lists/:id',
-      builder: (context, state) => AuthGate(
-        child: ListDetailScreen(listId: state.pathParameters['id']!),
-      ),
-    ),
-    GoRoute(
-      path: AppRouter.communitiesPath,
-      builder: (context, state) => const AuthGate(child: CommunitiesScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.communityNewPath,
-      builder: (context, state) =>
-          const AuthGate(child: CreateCommunityScreen()),
-    ),
-    GoRoute(
-      path: '/communities/:id',
-      builder: (context, state) => AuthGate(
-        child: CommunityScreen(communityId: state.pathParameters['id']!),
-      ),
-    ),
-    GoRoute(
-      path: '/communities/:id/edit',
-      builder: (context, state) => AuthGate(
-        child: EditCommunityScreen(
-          communityId: state.pathParameters['id']!,
-          args: state.extra is EditCommunityArgs
-              ? state.extra! as EditCommunityArgs
-              : null,
+        // Branch 1: Explore
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRouter.explorePath,
+              // `?tag=go`: the search results for `#go`. A tag that is not one
+              // hashtag is ignored and Explore opens.
+              redirect: (context, state) {
+                final tag = exploreTagOfLink(state.uri.queryParameters['tag']);
+                return tag == null ? null : searchResultsLocation('#$tag');
+              },
+              builder: (context, state) => AuthGate(
+                child: ExploreScreen(
+                  // `?tab=for-you` or `?tab=explore` picks the tab.
+                  initialTab: exploreTabOfLink(
+                    state.uri.queryParameters['tab'],
+                  ),
+                  // `?tab=nearby` (the side column's "Happening nearby" card).
+                  openNearby: state.uri.queryParameters['tab'] == 'nearby',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: AppRouter.exploreSettingsPath,
+              builder: (context, state) =>
+                  const AuthGate(child: ExploreSettingsScreen()),
+            ),
+            GoRoute(
+              path: AppRouter.exploreTrendingPath,
+              builder: (context, state) =>
+                  const AuthGate(child: ExploreTrendingScreen()),
+            ),
+            GoRoute(
+              path: AppRouter.searchRoute,
+              builder: (context, state) {
+                final query = state.uri.queryParameters['q'] ?? '';
+                return AuthGate(
+                  child: SearchResultsScreen(
+                    query: query,
+                    initialTab: SearchResultsTab.fromQuery(
+                      state.uri.queryParameters['tab'],
+                      query: query,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
-      ),
-    ),
-    GoRoute(
-      path: '/communities/:id/members',
-      builder: (context, state) => AuthGate(
-        child: CommunityMembersScreen(
-          communityId: state.pathParameters['id']!,
-          startOnLog: state.uri.queryParameters['tab'] == 'moderation-log',
+        // Branch 2: Plans (beacons)
+        StatefulShellBranch(
+          routes: [
+            // Plans (beacons): `/plans/new` before `/plans/:id`.
+            GoRoute(
+              path: AppRouter.plansPath,
+              builder: (context, state) =>
+                  const AuthGate(child: BeaconsScreen()),
+            ),
+            GoRoute(
+              path: AppRouter.planNewPath,
+              builder: (context, state) =>
+                  const AuthGate(child: CreateBeaconScreen()),
+            ),
+            GoRoute(
+              path: AppRouter.plansMinePath,
+              builder: (context, state) =>
+                  const AuthGate(child: MyBeaconsScreen()),
+            ),
+            GoRoute(
+              path: '/plans/:id',
+              builder: (context, state) => AuthGate(
+                child: BeaconScreen(beaconId: state.pathParameters['id']!),
+              ),
+            ),
+            GoRoute(
+              path: '/plans/:id/people',
+              builder: (context, state) => AuthGate(
+                child: BeaconPeopleScreen(
+                  beaconId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/plans/:id/edit',
+              builder: (context, state) => AuthGate(
+                child: EditBeaconScreen(beaconId: state.pathParameters['id']!),
+              ),
+            ),
+          ],
         ),
-      ),
-    ),
-    GoRoute(
-      path: '/communities/:id/moderation-log',
-      builder: (context, state) => AuthGate(
-        child: CommunityModerationLogScreen(
-          communityId: state.pathParameters['id']!,
+        // Branch 3: Rankings
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRouter.rankingsPath,
+              builder: (context, state) =>
+                  const AuthGate(child: RankingsScreen()),
+            ),
+            GoRoute(
+              path: '${AppRouter.rankingsPath}/creator/:handle',
+              builder: (context, state) =>
+                  const AuthGate(child: RankingsScreen()),
+            ),
+            GoRoute(
+              path: '${AppRouter.rankingsPath}/creator/:handle/:window',
+              builder: (context, state) =>
+                  const AuthGate(child: RankingsScreen()),
+            ),
+            GoRoute(
+              path: '${AppRouter.rankingsPath}/:scope/:geo/:window/:category',
+              builder: (context, state) =>
+                  const AuthGate(child: RankingsScreen()),
+            ),
+          ],
         ),
-      ),
-    ),
-    GoRoute(
-      path: '/communities/:id/hidden-posts',
-      builder: (context, state) => AuthGate(
-        child: CommunityHiddenPostsScreen(
-          communityId: state.pathParameters['id']!,
+        // Branch 4: Messages
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRouter.messagesPath,
+              builder: (context, state) => AuthGate(
+                child: ConversationsScreen(
+                  onOpenConversation: (id) =>
+                      context.push(AppRouter.messagePath(id)),
+                  onNewMessage: () => context.push(AppRouter.messageNewPath),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: AppRouter.messageRequestsPath,
+              builder: (context, state) => AuthGate(
+                child: ConversationsScreen(
+                  folder: Folder.FOLDER_REQUESTS,
+                  // The thread's split page (840-1199dp) keeps the Requests
+                  // list beside it; the extra changes nothing elsewhere.
+                  onOpenConversation: (id) => context.push(
+                    AppRouter.messagePath(id),
+                    extra: Folder.FOLDER_REQUESTS,
+                  ),
+                  // The band B placeholder's action.
+                  onNewMessage: () => context.push(AppRouter.messageNewPath),
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-    ),
-    GoRoute(
-      path: '/communities/:id/requests',
-      builder: (context, state) => AuthGate(
-        child: CommunityRequestsScreen(
-          communityId: state.pathParameters['id']!,
+        // Branch 5: Notifications
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRouter.notificationsPath,
+              builder: (context, state) =>
+                  const AuthGate(child: NotificationsScreen()),
+            ),
+          ],
         ),
-      ),
-    ),
-    GoRoute(
-      path: '/communities/:id/pending',
-      builder: (context, state) => AuthGate(
-        child: CommunityPendingPostsScreen(
-          communityId: state.pathParameters['id']!,
-        ),
-      ),
-    ),
-    // Plans (beacons): `/plans/new` before `/plans/:id`.
-    GoRoute(
-      path: AppRouter.plansPath,
-      builder: (context, state) => const AuthGate(child: BeaconsScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.planNewPath,
-      builder: (context, state) => const AuthGate(child: CreateBeaconScreen()),
-    ),
-    GoRoute(
-      path: AppRouter.plansMinePath,
-      builder: (context, state) => const AuthGate(child: MyBeaconsScreen()),
-    ),
-    GoRoute(
-      path: '/plans/:id',
-      builder: (context, state) =>
-          AuthGate(child: BeaconScreen(beaconId: state.pathParameters['id']!)),
-    ),
-    GoRoute(
-      path: '/plans/:id/people',
-      builder: (context, state) => AuthGate(
-        child: BeaconPeopleScreen(beaconId: state.pathParameters['id']!),
-      ),
-    ),
-    GoRoute(
-      path: '/plans/:id/edit',
-      builder: (context, state) => AuthGate(
-        child: EditBeaconScreen(beaconId: state.pathParameters['id']!),
-      ),
-    ),
-    GoRoute(
-      path: '/lists/:id/members',
-      builder: (context, state) => AuthGate(
-        child: ListMembersScreen(listId: state.pathParameters['id']!),
-      ),
-    ),
+        // Branch 6: Secondary & shared shell routes
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: AppRouter.bookmarksPath,
+              builder: (context, state) => AuthGate(
+                // `?tab=likes` opens the Likes tab; the screen ignores
+                // it while the `likes_list` flag is off.
+                child: BookmarksScreen(
+                  initialTab: HistoryTab.fromQuery(
+                    state.uri.queryParameters['tab'],
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: AppRouter.listsPath,
+              builder: (context, state) => const AuthGate(child: ListsScreen()),
+            ),
+            GoRoute(
+              path: AppRouter.discoverListsPath,
+              builder: (context, state) =>
+                  const AuthGate(child: DiscoverListsScreen()),
+            ),
+            GoRoute(
+              path: '/lists/:id',
+              builder: (context, state) => AuthGate(
+                child: ListDetailScreen(listId: state.pathParameters['id']!),
+              ),
+            ),
+            GoRoute(
+              path: AppRouter.communitiesPath,
+              builder: (context, state) =>
+                  const AuthGate(child: CommunitiesScreen()),
+            ),
+            GoRoute(
+              path: AppRouter.communityNewPath,
+              builder: (context, state) =>
+                  const AuthGate(child: CreateCommunityScreen()),
+            ),
+            GoRoute(
+              path: '/communities/:id',
+              builder: (context, state) => AuthGate(
+                child: CommunityScreen(
+                  communityId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/communities/:id/edit',
+              builder: (context, state) => AuthGate(
+                child: EditCommunityScreen(
+                  communityId: state.pathParameters['id']!,
+                  args: state.extra is EditCommunityArgs
+                      ? state.extra! as EditCommunityArgs
+                      : null,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/communities/:id/members',
+              builder: (context, state) => AuthGate(
+                child: CommunityMembersScreen(
+                  communityId: state.pathParameters['id']!,
+                  startOnLog:
+                      state.uri.queryParameters['tab'] == 'moderation-log',
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/communities/:id/moderation-log',
+              builder: (context, state) => AuthGate(
+                child: CommunityModerationLogScreen(
+                  communityId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/communities/:id/hidden-posts',
+              builder: (context, state) => AuthGate(
+                child: CommunityHiddenPostsScreen(
+                  communityId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/communities/:id/requests',
+              builder: (context, state) => AuthGate(
+                child: CommunityRequestsScreen(
+                  communityId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/communities/:id/pending',
+              builder: (context, state) => AuthGate(
+                child: CommunityPendingPostsScreen(
+                  communityId: state.pathParameters['id']!,
+                ),
+              ),
+            ),
+            GoRoute(
+              path: '/lists/:id/members',
+              builder: (context, state) => AuthGate(
+                child: ListMembersScreen(listId: state.pathParameters['id']!),
+              ),
+            ),
     if (kVisibleShells.contains(ShellKind.creatorStudio))
       GoRoute(
         path: AppRouter.creatorStudioPath,
         builder: (context, state) =>
             const AuthGate(child: CreatorStudioScreen()),
-      ),
-    if (kVisibleShells.contains(ShellKind.advertise))
-      GoRoute(
-        path: AppRouter.advertisePath,
-        builder: (context, state) => const AuthGate(child: AdvertiseScreen()),
-      ),
-    if (kVisibleShells.contains(ShellKind.calls))
-      GoRoute(
-        path: AppRouter.callsPath,
-        builder: (context, state) => const AuthGate(child: CallsScreen()),
       ),
     GoRoute(
       path: '/u/:userId',
@@ -462,5 +508,7 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) => ShellRoute(
       builder: (context, state) =>
           const AuthGate(child: LocationRationaleScreen()),
     ),
-  ],
-);
+          ],
+        ),
+      ],
+    );

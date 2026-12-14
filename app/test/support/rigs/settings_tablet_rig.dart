@@ -9,8 +9,6 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
-import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/graph/presentation/managed_accounts_screen.dart';
@@ -291,14 +289,6 @@ class SettingsTabletRig {
             GoRoute(
               path: AppRouter.creatorStudioPath,
               builder: (context, state) => const CreatorStudioScreen(),
-            ),
-            GoRoute(
-              path: AppRouter.callsPath,
-              builder: (context, state) => const CallsScreen(),
-            ),
-            GoRoute(
-              path: AppRouter.advertisePath,
-              builder: (context, state) => const AdvertiseScreen(),
             ),
             GoRoute(
               path: AppRouter.blockedAccountsPath,

@@ -6,7 +6,3 @@
 /// then come back with `liked_by_viewer` false and the cards show no action
 /// row). Never hardcode `'likes_list'` anywhere else.
 const kFeatureLikesList = 'likes_list';
-
-/// How many likes the server keeps in `userLikes.recent`: the
-/// Likes list can never show more, and the empty / end copy says so.
-const kLikesListLimit = 1000;

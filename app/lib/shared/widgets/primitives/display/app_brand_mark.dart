@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import 'dz_mark.dart';
 
 /// The DZEROTH icon with its teal halo and brand shadow (the splash and
 /// welcome mocks). Decorative: the wordmark beside it names the app.
@@ -25,10 +26,9 @@ class AppBrandMark extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: Image.asset(
-          'assets/branding/icon.png',
-          width: size,
-          height: size,
+        child: ColoredBox(
+          color: AppPalette.navy,
+          child: DzMark(size: size),
         ),
       ),
     ),

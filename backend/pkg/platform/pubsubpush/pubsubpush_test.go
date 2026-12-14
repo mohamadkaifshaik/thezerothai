@@ -9,20 +9,15 @@ import (
 	"google.golang.org/api/idtoken"
 )
 
-func TestPlaceholderHandler_Accepted(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/internal/some-topic", nil)
-	rec := httptest.NewRecorder()
-
-	PlaceholderHandler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusAccepted {
-		t.Errorf("status = %d, want 202", rec.Code)
-	}
+func okHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusAccepted)
+	})
 }
 
 func TestMiddleware_RejectsMissingAuthorization(t *testing.T) {
 	v := NewVerifier("https://api.example.com", "push@x.iam.gserviceaccount.com")
-	handler := v.Middleware(PlaceholderHandler())
+	handler := v.Middleware(okHandler())
 
 	req := httptest.NewRequest(http.MethodPost, "/internal/some-topic", nil)
 	rec := httptest.NewRecorder()
@@ -35,7 +30,7 @@ func TestMiddleware_RejectsMissingAuthorization(t *testing.T) {
 
 func TestMiddleware_RejectsInvalidBearerToken(t *testing.T) {
 	v := NewVerifier("https://api.example.com", "push@x.iam.gserviceaccount.com")
-	handler := v.Middleware(PlaceholderHandler())
+	handler := v.Middleware(okHandler())
 
 	req := httptest.NewRequest(http.MethodPost, "/internal/some-topic", nil)
 	req.Header.Set("Authorization", "Bearer not-a-real-oidc-token")
@@ -70,7 +65,7 @@ func TestMiddleware_FailsClosedOnEmptyConfigAndUnverifiedEmail(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
 		req.Header.Set("Authorization", "Bearer tok")
 		rec := httptest.NewRecorder()
-		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		v.Middleware(okHandler()).ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want 401", rec.Code)
 		}
@@ -82,7 +77,7 @@ func TestMiddleware_FailsClosedOnEmptyConfigAndUnverifiedEmail(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
 		req.Header.Set("Authorization", "Bearer tok")
 		rec := httptest.NewRecorder()
-		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		v.Middleware(okHandler()).ServeHTTP(rec, req)
 		if rec.Code != http.StatusUnauthorized {
 			t.Fatalf("status = %d, want 401", rec.Code)
 		}
@@ -94,7 +89,7 @@ func TestMiddleware_FailsClosedOnEmptyConfigAndUnverifiedEmail(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
 		req.Header.Set("Authorization", "Bearer tok")
 		rec := httptest.NewRecorder()
-		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		v.Middleware(okHandler()).ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", rec.Code)
 		}
@@ -106,7 +101,7 @@ func TestMiddleware_FailsClosedOnEmptyConfigAndUnverifiedEmail(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
 		req.Header.Set("Authorization", "Bearer tok")
 		rec := httptest.NewRecorder()
-		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		v.Middleware(okHandler()).ServeHTTP(rec, req)
 		if rec.Code != http.StatusForbidden {
 			t.Fatalf("status = %d, want 403", rec.Code)
 		}
@@ -118,7 +113,7 @@ func TestMiddleware_FailsClosedOnEmptyConfigAndUnverifiedEmail(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/internal/t", nil)
 		req.Header.Set("Authorization", "Bearer tok")
 		rec := httptest.NewRecorder()
-		v.Middleware(PlaceholderHandler()).ServeHTTP(rec, req)
+		v.Middleware(okHandler()).ServeHTTP(rec, req)
 		if rec.Code != http.StatusAccepted {
 			t.Fatalf("status = %d, want 202", rec.Code)
 		}

@@ -327,13 +327,28 @@ class TabletSnackBarTheme extends StatelessWidget {
 
   static ThemeData themeFor(BuildContext context, Rect content) {
     final theme = Theme.of(context);
+    final sb = theme.snackBarTheme;
     return theme.copyWith(
-      snackBarTheme: theme.snackBarTheme.copyWith(
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: sb.backgroundColor,
+        actionTextColor: sb.actionTextColor,
+        disabledActionTextColor: sb.disabledActionTextColor,
+        contentTextStyle: sb.contentTextStyle,
+        elevation: sb.elevation,
+        shape: sb.shape,
+        behavior: sb.behavior,
+        width: null,
         insetPadding: tabletSnackBarInsets(
           window: MediaQuery.sizeOf(context),
           padding: MediaQuery.paddingOf(context),
           content: content,
         ),
+        showCloseIcon: sb.showCloseIcon,
+        closeIconColor: sb.closeIconColor,
+        actionOverflowThreshold: sb.actionOverflowThreshold,
+        actionBackgroundColor: sb.actionBackgroundColor,
+        disabledActionBackgroundColor: sb.disabledActionBackgroundColor,
+        dismissDirection: sb.dismissDirection,
       ),
     );
   }
@@ -346,25 +361,31 @@ class TabletSnackBarTheme extends StatelessWidget {
 /// The snack bars of full-screen routes (the composer, a DM thread: no rail)
 /// on the tablet and desktop layouts (>= 600 dp): at most
 /// [AppSize.dialogMax] wide, centred on the window. Sits above the router,
-/// so it builds the same tree at every width and flag state (only the
-/// theme's data changes); on phones the theme is
-/// passed on unchanged.
+/// so it builds the same tree at every width and flag state; on phones the
+/// theme is passed on unchanged, and on tablet/desktop a single cached
+/// [ThemeData] with `snackBarTheme.width = AppSize.dialogMax` is reused so
+/// resizing the window never invalidates [Theme.of] dependents below.
 class TabletRouteSnackBars extends StatelessWidget {
   const TabletRouteSnackBars({super.key, required this.child});
 
   final Widget child;
 
+  static final Expando<ThemeData> _wideThemeCache = Expando<ThemeData>(
+    'tabletRouteSnackBarTheme',
+  );
+
+  static ThemeData _wideThemeFor(ThemeData base) =>
+      _wideThemeCache[base] ??= base.copyWith(
+        snackBarTheme: base.snackBarTheme.copyWith(width: AppSize.dialogMax),
+      );
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final tablet = ShellBand.of(width) != ShellBand.phone;
+    final base = Theme.of(context);
     return Theme(
-      data: tablet
-          ? TabletSnackBarTheme.themeFor(
-              context,
-              Offset.zero & MediaQuery.sizeOf(context),
-            )
-          : Theme.of(context),
+      data: tablet ? _wideThemeFor(base) : base,
       child: child,
     );
   }

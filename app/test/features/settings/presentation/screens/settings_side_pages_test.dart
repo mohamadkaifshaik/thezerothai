@@ -1,18 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
 import 'package:dzeroth/core/router/app_router.dart';
-import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/settings_tablet_rig.dart';
-import '../../../../support/rigs/shells_harness.dart';
 
-// The desktop Settings mock lists Creator Studio, Calls and Advertise beside
-// the categories and opens them in the detail pane. Phone and tablet keep
-// them as pages of their own (More menu / drawer); the routes are the same.
+// The desktop Settings mock lists Creator Studio beside the categories and
+// opens it in the detail pane. Phone and tablet keep it as a page of its own
+// (More menu / drawer); the route is the same.
 
 final _flags = {...kSettingsTabletFlags, kFeatureShells};
 
@@ -22,16 +19,11 @@ const _desktopList = [
   'Display',
   'Scheduled posts',
   'Creator Studio',
-  'Calls',
-  'Advertise',
   'About',
   'Sign out',
 ];
 
 void main() {
-  // The build hides Calls and Advertise; these tests cover all four.
-  setUp(useAllShells);
-
   group('desktop (1440dp): the shells sit in the Settings master-detail', () {
     testWidgets('bare /settings lists them between Scheduled posts and About', (
       tester,
@@ -44,8 +36,6 @@ void main() {
 
     for (final (title, path, screen) in [
       ('Creator Studio', AppRouter.creatorStudioPath, CreatorStudioScreen),
-      ('Calls', AppRouter.callsPath, CallsScreen),
-      ('Advertise', AppRouter.advertisePath, AdvertiseScreen),
     ]) {
       testWidgets('$path deep link: the categories stay, $title is selected', (
         tester,
@@ -88,7 +78,7 @@ void main() {
         width: 1440,
         height: 1600,
         flags: _flags,
-        location: AppRouter.callsPath,
+        location: AppRouter.creatorStudioPath,
       );
       await tester.tap(inCategoriesPane(find.text('Display')));
       await tester.pumpAndSettle();
@@ -99,9 +89,14 @@ void main() {
     testWidgets('search finds a shell by its name', (tester) async {
       final rig = SettingsTabletRig();
       await rig.pump(tester, width: 1440, height: 1600, flags: _flags);
-      await tester.enterText(inCategoriesPane(find.byType(TextField)), 'calls');
+      await tester.enterText(
+        inCategoriesPane(find.byType(TextField)),
+        'creator',
+      );
       await tester.pumpAndSettle();
-      expect(settingsRowTitles(tester, findCategoriesPane()), ['Calls']);
+      expect(settingsRowTitles(tester, findCategoriesPane()), [
+        'Creator Studio',
+      ]);
     });
 
     testWidgets('without `shells` the list is today\'s', (tester) async {
@@ -119,17 +114,17 @@ void main() {
   });
 
   for (final width in <double>[390, 1024]) {
-    testWidgets('${width.toInt()}: /calls is a page of its own, no Settings '
-        'list beside it', (tester) async {
+    testWidgets('${width.toInt()}: /creator-studio is a page of its own, no '
+        'Settings list beside it', (tester) async {
       final rig = SettingsTabletRig();
       await rig.pump(
         tester,
         width: width,
         height: 900,
         flags: _flags,
-        location: AppRouter.callsPath,
+        location: AppRouter.creatorStudioPath,
       );
-      expect(find.byType(CallsScreen), findsOneWidget);
+      expect(find.byType(CreatorStudioScreen), findsOneWidget);
       expect(findCategoriesPane(), findsNothing);
     });
   }

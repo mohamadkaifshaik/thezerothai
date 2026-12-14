@@ -1,8 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/widgets/shell/app_drawer.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
-import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,11 +73,9 @@ void main() {
     });
   });
 
-  group('the four pages', () {
+  group('the active shell pages', () {
     final pages = {
       AppRouter.creatorStudioPath: find.byType(CreatorStudioScreen),
-      AppRouter.advertisePath: find.byType(AdvertiseScreen),
-      AppRouter.callsPath: find.byType(CallsScreen),
     };
 
     for (final width in [360.0, 600.0, 1200.0]) {
@@ -92,35 +88,11 @@ void main() {
           );
           final text = shellVisibleText(tester, entry.value);
           expect(text, isNotEmpty);
-          // Creator Studio shows only what exists; the two hidden pages say
-          // their feature is coming.
-          expect(
-            text.toLowerCase(),
-            entry.key == AppRouter.creatorStudioPath
-                ? isNot(contains('coming soon'))
-                : contains('coming soon'),
-          );
-          // Screen 40 includes this exact label in the Calls preview.
-          final guardedText = entry.key == AppRouter.callsPath
-              ? text
-                    .split('\n')
-                    .where((line) => line != 'Notify me when it’s ready')
-                    .join('\n')
-              : text;
-          expectCleanShellCopy(guardedText, where: entry.key);
+          expect(text.toLowerCase(), isNot(contains('coming soon')));
+          expectCleanShellCopy(text, where: entry.key);
         });
       }
     }
-
-    shellsTest('Advertise with the contact button on', (tester) async {
-      final before = kAdvertisingContactEmail;
-      kAdvertisingContactEmail = 'comingsoon@dzeroth.com';
-      addTearDown(() => kAdvertisingContactEmail = before);
-      await pumpShellsApp(tester, location: AppRouter.advertisePath);
-      final text = shellVisibleText(tester, find.byType(AdvertiseScreen));
-      expect(text, contains('Email us'));
-      expectCleanShellCopy(text, where: 'Advertise (address set)');
-    });
 
     for (final width in [360.0, 1200.0]) {
       shellsTest('Premium pop-up at ${width.toInt()}dp: plan amounts only', (
@@ -153,7 +125,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel(RegExp(r'^More, menu')));
       await tester.pumpAndSettle();
       final menu = find.byType(PopupMenuItem<ShellEntry>);
-      expect(menu, findsNWidgets(4));
+      expect(menu, findsNWidgets(2));
       final text = shellVisibleText(tester, menu);
       expect(text, contains('Subscriptions'));
       expectCleanShellCopy(text, where: 'More menu');
@@ -164,12 +136,7 @@ void main() {
       tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
       await tester.pumpAndSettle();
       final text = shellVisibleText(tester, find.byType(AppDrawer));
-      for (final label in [
-        'Creator Studio',
-        'Subscriptions',
-        'Advertise',
-        'Calls',
-      ]) {
+      for (final label in ['Creator Studio', 'Subscriptions']) {
         expect(text, contains(label));
       }
       expectCleanShellCopy(text, where: 'drawer');

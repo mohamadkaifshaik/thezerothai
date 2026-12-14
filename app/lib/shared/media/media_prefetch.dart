@@ -66,11 +66,14 @@ void prefetchImageUrl(
     return;
   }
 
-  final provider = CachedNetworkImageProvider(
-    url,
-    cacheKey: cacheKey,
-    imageRenderMethodForWeb: kMediaRenderMethodForWeb,
-    maxWidth: maxWidth,
+  final ImageProvider provider = ResizeImage.resizeIfNeeded(
+    maxWidth,
+    null,
+    CachedNetworkImageProvider(
+      url,
+      cacheKey: cacheKey,
+      imageRenderMethodForWeb: kMediaRenderMethodForWeb,
+    ),
   );
   unawaited(
     precacheImage(

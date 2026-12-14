@@ -28,11 +28,7 @@ class AppPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: AppMotion.pageCurve,
-      reverseCurve: AppMotion.pageCurve.flipped,
-    );
+    final curved = animation.drive(CurveTween(curve: AppMotion.pageCurve));
     return FadeTransition(
       opacity: curved,
       child: SlideTransition(

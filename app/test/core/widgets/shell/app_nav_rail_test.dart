@@ -1,5 +1,6 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/shell/app_nav_rail.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/dz_mark.dart';
 import '../../../support/helpers/ui_tooltip_finder.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -795,17 +796,17 @@ void main() {
   ) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, height: 1366);
-    expect(_inRail(find.byType(Image)), findsOneWidget);
+    expect(_inRail(find.byType(DzMark)), findsOneWidget);
     expect(
       find.ancestor(
-        of: _inRail(find.byType(Image)),
+        of: _inRail(find.byType(DzMark)),
         matching: find.byType(ExcludeSemantics),
       ),
       findsWidgets,
     );
 
     await _pump(tester, height: 899);
-    expect(_inRail(find.byType(Image)), findsNothing);
+    expect(_inRail(find.byType(DzMark)), findsNothing);
     handle.dispose();
   });
 
