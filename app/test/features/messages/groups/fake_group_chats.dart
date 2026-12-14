@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -177,6 +179,13 @@ class FakeGroupChats implements GroupChats {
 
   @override
   Future<void> markRead(String groupId) => _do('read $groupId', () {});
+
+  /// What [reportPayload] answers (null: none on this device).
+  Uint8List? payload;
+
+  @override
+  Future<Uint8List?> reportPayload(pb.Group group, String messageId) =>
+      _do('payload $messageId', () => payload);
 
   @override
   Future<pb.Group> create({

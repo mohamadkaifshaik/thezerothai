@@ -7,6 +7,8 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/profile/presentation/change_handle_screen.dart';
+import 'package:dzeroth/features/moderation/presentation/account_status_screen.dart'
+    show kAccountStatusTitle;
 import 'package:dzeroth/features/settings/domain/settings_categories.dart';
 import 'package:dzeroth/features/settings/presentation/protect_posts_messages.dart';
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
@@ -61,6 +63,7 @@ const _flatRows = [
   'Help & feedback',
   'Privacy Policy',
   'Community rules',
+  kAccountStatusTitle,
   'Delete account',
   'Sign out',
 ];
@@ -79,6 +82,7 @@ const _phoneRows = [
   'Delete account',
   'Help & feedback',
   'Community rules',
+  kAccountStatusTitle,
   'Privacy Policy',
 ];
 
@@ -125,6 +129,7 @@ const _categoryRows = <SettingsCategory, List<String>>{
   SettingsCategory.about: [
     'Help & feedback',
     'Community rules',
+    kAccountStatusTitle,
     'Privacy Policy',
   ],
 };
@@ -237,7 +242,7 @@ void main() {
         final desktopSplit = width >= 1200;
         testWidgets('$mode at ${width.toInt()}dp', (tester) async {
           final rig = SettingsTabletRig();
-          await rig.pump(tester, width: width, height: 1600, flags: flags);
+          await rig.pump(tester, width: width, height: 1800, flags: flags);
 
           expect(tester.takeException(), isNull);
           if (desktopSplit) {
@@ -270,13 +275,10 @@ void main() {
             final expectedLabels = width < AppBreakpoints.mobile
                 ? _phoneLabels
                 : _flatLabels;
-            expect(
-              [
-                for (final label in expectedLabels)
-                  if (find.text(label).evaluate().isNotEmpty) label,
-              ],
-              expectedLabels,
-            );
+            expect([
+              for (final label in expectedLabels)
+                if (find.text(label).evaluate().isNotEmpty) label,
+            ], expectedLabels);
             expect(find.text('Select a setting'), findsNothing);
             // The legacy column: at most 600 dp.
             expect(

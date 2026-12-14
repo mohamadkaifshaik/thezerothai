@@ -5,6 +5,8 @@ import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_r
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/features/moderation/presentation/account_status_screen.dart'
+    show kAccountStatusTitle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/settings_tablet_rig.dart';
@@ -291,6 +293,7 @@ void main() {
       expect(settingsRowTitles(tester, find.byType(SettingsDesktopDetail)), [
         'Help & feedback',
         'Community rules',
+        kAccountStatusTitle,
         'Privacy Policy',
       ]);
     });

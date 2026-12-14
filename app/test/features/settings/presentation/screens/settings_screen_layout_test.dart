@@ -11,6 +11,9 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
+import 'package:dzeroth/features/moderation/presentation/account_status_screen.dart'
+    show kAccountStatusSubtitle, kAccountStatusTitle;
+
 import 'package:dzeroth/features/settings/presentation/settings_screen.dart';
 import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_row.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -25,6 +28,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher_platform_interface/link.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+const _accountStatus = '$kAccountStatusTitle ($kAccountStatusSubtitle)';
 
 class MockAuthBloc extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
 
@@ -277,6 +282,7 @@ const _phoneOrder = <String>[
   'Download my data',
   'Delete account',
   'Community rules',
+  _accountStatus,
   'Privacy Policy',
   'Sign out',
 ];
@@ -290,6 +296,8 @@ List<String> _regrouped(List<String> origin) {
         _merged
       else if (row != 'Muted accounts')
         row,
+    // New since origin/main: every signed-in account has Account status.
+    _accountStatus,
   ];
   final out = [
     for (final row in _phoneOrder)
@@ -589,10 +597,7 @@ void main() {
     testWidgets(
       'the phone Back chevron goes to Home when Settings cannot pop',
       (tester) async {
-        await open(
-          tester,
-          profile: identity.Profile(handle: 'maya'),
-        );
+        await open(tester, profile: identity.Profile(handle: 'maya'));
 
         await tester.tap(find.byTooltip('Back'));
         await tester.pumpAndSettle();

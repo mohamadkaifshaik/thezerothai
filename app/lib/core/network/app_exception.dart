@@ -137,9 +137,42 @@ final class IdempotencyKeyReusedException extends AppException {
   const IdempotencyKeyReusedException(super.message);
 }
 
-/// The account is suspended or pending deletion.
+/// What a moderation restriction blocks (`restriction` in the error's
+/// metadata). Null on an [AccountRestrictedException] for an account that is
+/// suspended by an operator or pending deletion (no metadata).
+enum AccountRestriction {
+  /// The whole account (a temporary suspension): only Account status, the
+  /// appeal and Delete account still work.
+  account,
+
+  /// New posts, replies, lists, communities and profile edits.
+  posting,
+
+  /// New direct and group messages.
+  messaging;
+
+  static AccountRestriction? fromWire(String? value) => switch (value) {
+    'account' => account,
+    'posting' => posting,
+    'messaging' => messaging,
+    _ => null,
+  };
+}
+
+/// The account is suspended or pending deletion, or a moderation decision
+/// restricts what this call does ([restriction] until [until]).
 final class AccountRestrictedException extends AppException {
-  const AccountRestrictedException(super.message);
+  const AccountRestrictedException(
+    super.message, {
+    this.restriction,
+    this.until,
+  });
+
+  /// Set only for a moderation restriction (the server's `restriction`).
+  final AccountRestriction? restriction;
+
+  /// When [restriction] ends (the server's `until`, RFC 3339), in UTC.
+  final DateTime? until;
 }
 
 /// What a [ModerationConflictException] is about.

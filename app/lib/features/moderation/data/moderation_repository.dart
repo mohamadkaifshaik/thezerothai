@@ -15,8 +15,10 @@ class ReportReceipt {
   final bool alreadyReported;
 }
 
-/// `ModerationService` client. Every call goes through the
-/// `reports` [ServiceFeatureGate]: with the flag off no RPC is sent.
+/// `ModerationService` client. Reports go through the `reports`
+/// [ServiceFeatureGate]: with the flag off no report RPC is sent. The caller's
+/// own enforcements and their appeal are never behind it (the server answers
+/// them even for a suspended account: they explain the restriction).
 ///
 /// Reports are never cached and never retried automatically; the caller owns
 /// the idempotency key (one per intent, reused on retry).
@@ -68,5 +70,35 @@ class ModerationRepository {
       reportId: response.reportId,
       alreadyReported: response.alreadyReported,
     );
+  }
+
+  /// The caller's enforcements, newest first (at most 50). Never cached: the
+  /// Account status page reads it each time it opens.
+  Future<List<pb.Enforcement>> myEnforcements() async {
+    final response = await _gate.runUnrecorded(
+      () => _apiClient.moderation.getMyEnforcements(
+        pb.GetMyEnforcementsRequest(),
+      ),
+    );
+    return response.enforcements;
+  }
+
+  /// Appeals [enforcementId] once with [text]. The caller owns the
+  /// idempotency key (one per text, reused on retry); never retried here.
+  Future<pb.Enforcement> submitAppeal({
+    required String enforcementId,
+    required String text,
+    required String idempotencyKey,
+  }) async {
+    final response = await _gate.runUnrecorded(
+      () => _apiClient.moderation.submitAppeal(
+        pb.SubmitAppealRequest(
+          enforcementId: enforcementId,
+          text: text,
+          idempotencyKey: idempotencyKey,
+        ),
+      ),
+    );
+    return response.enforcement;
   }
 }

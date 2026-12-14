@@ -19,12 +19,14 @@ class _SettingsRowsScope extends StatelessWidget {
     // The message-privacy cubit (no RPC on creation) is above every row, so
     // the list, the categories and their summaries see the same values.
     return MessagePrivacyScope(
-      child: LocationSettingsScope(
-        // The encrypted-messages row follows the vault's status (the access
-        // rule reads it): no EncryptionDevice in the tree = no row, nothing
-        // else changes.
-        child: EncryptionAccessBuilder(
-          builder: (context, _) => Builder(builder: _withDrafts),
+      child: StaffRoleScope(
+        child: LocationSettingsScope(
+          // The encrypted-messages row follows the vault's status (the access
+          // rule reads it): no EncryptionDevice in the tree = no row, nothing
+          // else changes.
+          child: EncryptionAccessBuilder(
+            builder: (context, _) => Builder(builder: _withDrafts),
+          ),
         ),
       ),
     );
@@ -134,6 +136,8 @@ class _SettingsRows {
     required this.readReceipts,
     required this.notifications,
     required this.export,
+    required this.accountStatus,
+    required this.moderation,
     required this.unsent,
     required this.communityRules,
     required this.privacyPolicy,
@@ -150,6 +154,7 @@ class _SettingsRows {
   final Widget? signInMethods;
   final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
+
   /// The theme: System, Light or Dark (System follows the device).
   final Widget appearance;
   final Widget? textSize;
@@ -166,6 +171,13 @@ class _SettingsRows {
   final Widget? readReceipts;
   final Widget? notifications;
   final Widget? export;
+
+  /// Account status: the caller's moderation decisions and their appeal.
+  /// Every signed-in account has it (no flag).
+  final Widget accountStatus;
+
+  /// The moderator console: staff only (GetStaffRole, a display hint).
+  final Widget? moderation;
   final Widget? unsent;
   final Widget communityRules;
   final Widget privacyPolicy;
@@ -204,7 +216,13 @@ class _SettingsRows {
     // switches themselves (`NotificationSettingsBody`).
     SettingsCategory.notifications => [?notifications],
     SettingsCategory.display => [appearance, ?textSize, ?dataUsage, ?undoSend],
-    SettingsCategory.about => [help, communityRules, privacyPolicy],
+    SettingsCategory.about => [
+      help,
+      communityRules,
+      accountStatus,
+      ?moderation,
+      privacyPolicy,
+    ],
   };
 
   /// [category]'s page as labelled boxes (the tablet / desktop mocks' "Your
@@ -242,7 +260,10 @@ class _SettingsRows {
         ('Posting & content', [?scheduled, ?undoSend]),
         ('Preferences', [?notifications, appearance, ?textSize, ?dataUsage]),
         ('Data', [?export, ?unsent, ?deleteAccount]),
-        ('About & support', [help, communityRules, privacyPolicy]),
+        (
+          'About & support',
+          [help, communityRules, accountStatus, ?moderation, privacyPolicy],
+        ),
       ];
     }
     return [
@@ -279,6 +300,8 @@ class _SettingsRows {
           help,
           privacyPolicy,
           communityRules,
+          accountStatus,
+          ?moderation,
           ?deleteAccount,
         ],
       ),
@@ -343,6 +366,10 @@ _SettingsRows _rowsFor(
     (OnboardingBloc bloc) => bloc.state.profile?.handle ?? '',
   );
   final themeMode = context.select((ThemeModeCubit cubit) => cubit.state);
+  // Null without the cubit (no admin repository, nobody signed in).
+  final staffRole = context.select<StaffRoleCubit?, StaffRole?>(
+    (cubit) => cubit?.state,
+  );
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
@@ -605,6 +632,23 @@ _SettingsRows _rowsFor(
             title: 'Download my data',
             selected: isSelected(AppRouter.exportDataPath),
             onTap: () => open(AppRouter.exportDataPath),
+          )
+        : null,
+    accountStatus: SettingsRow(
+      icon: Icons.gpp_maybe_outlined,
+      title: kAccountStatusTitle,
+      subtitle: kAccountStatusSubtitle,
+      selected: isSelected(AppRouter.accountStatusPath),
+      onTap: () => open(AppRouter.accountStatusPath),
+    ),
+    // Opens full screen (never a detail page): the console has its own
+    // list and detail panes.
+    moderation: StaffRoleCubit.isStaff(staffRole)
+        ? SettingsRow(
+            icon: Icons.shield_outlined,
+            title: kModerationConsoleTitle,
+            subtitle: 'Reports queue and appeals',
+            onTap: () => context.push(AppRouter.moderationPath),
           )
         : null,
     // Whatever the `drafts` flag says, while rows are here.

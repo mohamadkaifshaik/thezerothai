@@ -23,6 +23,8 @@ import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
 import '../../presentation/widgets/message_reactions.dart';
 import '../../presentation/widgets/swipe_to_reply.dart';
+import '../../../moderation/data/moderation_repository.dart';
+import '../../presentation/report_conversation.dart' show reportGroupMessage;
 import '../domain/group_chats.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';
@@ -300,6 +302,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     final inWindow =
         widget.now().difference(item.message.createdAt.toDateTime()) <
         kGroupEditWindow;
+    // Another member's message while reports are on (the server checks the
+    // rest: membership, joined before it was sent, not unsent).
+    final canReport =
+        isText &&
+        !item.mine &&
+        (context.read<ModerationRepository?>()?.enabled ?? false);
     final choice = await showAppSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -339,6 +347,13 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
                 subtitle: const Text('Removes it for everyone'),
                 onTap: () => Navigator.pop(context, 'unsend'),
               ),
+            if (canReport)
+              ListTile(
+                key: const ValueKey('group-message-report'),
+                leading: const Icon(Icons.flag_outlined),
+                title: const Text('Report message'),
+                onTap: () => Navigator.pop(context, 'report'),
+              ),
           ],
         ),
       ),
@@ -349,6 +364,24 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
       return;
     }
     switch (choice) {
+      case 'report':
+        final group = thread?.group;
+        if (group == null) return;
+        final encrypted = thread!.encrypted;
+        final payload = encrypted ? await cubit.reportPayload(item.id) : null;
+        if (!mounted) return;
+        await reportGroupMessage(
+          this.context,
+          groupId: group.id,
+          messageId: item.id,
+          senderName: groupNameOf(
+            group,
+            item.message.senderId,
+            ownUserId: widget.ownUserId,
+          ),
+          encrypted: encrypted,
+          payload: payload,
+        );
       case 'reply':
         _startReply(item);
       case 'copy':
@@ -680,7 +713,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen> {
     final placeholder = item.kind != GroupItemKind.text;
     final text = switch (item.kind) {
       GroupItemKind.text => item.text,
-      GroupItemKind.unsent => kGroupMessageUnsent,
+      GroupItemKind.unsent =>
+        item.message.removed ? kGroupMessageRemoved : kGroupMessageUnsent,
       GroupItemKind.unreadable => kGroupMessageUnreadable,
       GroupItemKind.waiting => kGroupMessageWaiting,
       GroupItemKind.system => '',
