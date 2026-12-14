@@ -143,6 +143,50 @@ Future<void> reportEncryptedMessage(
   thankForReport(messenger, outcome);
 }
 
+/// The `target_id` of a group message report: `"<groupId>:<msgId>"`, 32
+/// lower-case hex each (a group id has the conversation id shape). Throws
+/// [ArgumentError] for an id of the wrong shape.
+String groupMessageReportTargetId(String groupId, String messageId) {
+  if (!isConversationId(groupId) || !isConversationId(messageId)) {
+    throw ArgumentError('This message cannot be reported');
+  }
+  return '$groupId:$messageId';
+}
+
+/// Opens the report sheet for another member's group message
+/// (`REPORT_TARGET_TYPE_GROUP_MESSAGE`). An encrypted group needs [payload],
+/// the message's exact bytes on this device: without it the
+/// [kReportUnavailableText] snackbar shows and nothing is sent. A plaintext
+/// group sends none (the server holds the text). Only this one message is
+/// shared, as the sheet says.
+Future<void> reportGroupMessage(
+  BuildContext context, {
+  required String groupId,
+  required String messageId,
+  required String senderName,
+  required bool encrypted,
+  Uint8List? payload,
+}) async {
+  final targetId = groupMessageReportTargetId(groupId, messageId);
+  final messenger = ScaffoldMessenger.of(context);
+  if (encrypted &&
+      (payload == null || payload.isEmpty || payload.length > 8192)) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(kReportUnavailableText)));
+    return;
+  }
+  final outcome = await showReportSheet(
+    context,
+    targetType: ReportTargetType.REPORT_TARGET_TYPE_GROUP_MESSAGE,
+    targetId: targetId,
+    subject: senderName.isEmpty ? 'this message' : "$senderName's message",
+    detail: encrypted ? kReportEncryptedDetail : kReportMessageDetail,
+    messagePayload: encrypted ? payload : null,
+  );
+  thankForReport(messenger, outcome);
+}
+
 /// `ThreadScreen.onReport` (the info menu's "Report @handle"): reports the
 /// peer's account through the same sheet, `REPORT_TARGET_TYPE_ACCOUNT`.
 Future<void> reportConversationPeer(

@@ -84,6 +84,10 @@ class ApiClient {
   late final timeline = TimelineServiceClient(_transport);
   late final notifications = NotificationServiceClient(_transport);
   late final moderation = ModerationServiceClient(_transport);
+
+  /// The moderator console. Only `ModerationAdminRepository` calls it; the
+  /// server checks the caller's staff role on every call.
+  late final moderationAdmin = ModerationAdminServiceClient(_transport);
   late final engagement = EngagementServiceClient(_transport);
 
   /// Direct messages. Only `MessagingRepository` calls it.

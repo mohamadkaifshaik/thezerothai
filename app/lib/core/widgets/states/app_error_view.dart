@@ -4,6 +4,7 @@ import '../../../shared/format/rate_limited_message.dart';
 import '../../network/app_exception.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../theme/app_theme.dart';
+import '../../../shared/format/restriction_message.dart';
 
 // Existing screens import the helper from here.
 export '../../../shared/format/rate_limited_message.dart';
@@ -61,6 +62,11 @@ class AppErrorView extends StatelessWidget {
       UnauthenticatedException() => (
         Icons.lock_outline,
         'Your session expired. Please sign in again.',
+        false,
+      ),
+      AccountRestrictedException(:final restriction?, :final until) => (
+        Icons.block_outlined,
+        restrictionMessage(restriction, until),
         false,
       ),
       AccountRestrictedException() => (

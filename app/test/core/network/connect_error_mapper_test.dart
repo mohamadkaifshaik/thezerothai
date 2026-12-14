@@ -55,6 +55,56 @@ void main() {
     }
   });
 
+  test('maps an ACCOUNT_RESTRICTED restriction and its end', () {
+    final mapped = mapConnectError(
+      _withDetail(
+        connect.Code.permissionDenied,
+        'posting is restricted',
+        common.ErrorDetail(
+          reason: common.ErrorReason.ERROR_REASON_ACCOUNT_RESTRICTED,
+          message: 'posting is restricted',
+          metadata: {
+            'restriction': 'posting',
+            'until': '2026-12-20T10:00:00Z',
+          }.entries,
+        ),
+      ),
+    );
+    expect(
+      mapped,
+      isA<AccountRestrictedException>()
+          .having(
+            (e) => e.restriction,
+            'restriction',
+            AccountRestriction.posting,
+          )
+          .having((e) => e.until, 'until', DateTime.utc(2026, 12, 20, 10)),
+    );
+  });
+
+  test('an ACCOUNT_RESTRICTED without a known restriction has neither', () {
+    final mapped = mapConnectError(
+      _withDetail(
+        connect.Code.permissionDenied,
+        'restricted',
+        common.ErrorDetail(
+          reason: common.ErrorReason.ERROR_REASON_ACCOUNT_RESTRICTED,
+          message: 'restricted',
+          metadata: {
+            'restriction': 'later',
+            'until': '2026-12-20T10:00:00Z',
+          }.entries,
+        ),
+      ),
+    );
+    expect(
+      mapped,
+      isA<AccountRestrictedException>()
+          .having((e) => e.restriction, 'restriction', isNull)
+          .having((e) => e.until, 'until', isNull),
+    );
+  });
+
   test('maps SUBSCRIPTION_REQUIRED with its feature', () {
     final mapped = mapConnectError(
       _withDetail(

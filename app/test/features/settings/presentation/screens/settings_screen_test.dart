@@ -153,6 +153,8 @@ void main() {
     );
 
     await tester.pumpWidget(wrap());
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.pump();
     await tester.tap(find.text('Sign out'));
     await tester.pump();
 
@@ -325,6 +327,5 @@ void main() {
       await tester.pump();
       verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
     });
-
   });
 }

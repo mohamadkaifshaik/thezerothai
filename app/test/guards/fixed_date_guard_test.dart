@@ -109,6 +109,14 @@ const Map<String, String> _allowlist = {
       'every PostCard (and, through it, every embedded card) gets '
       'now: _now',
   'core/vault/vault_records_test.dart': 'istDay is pure; never meets the clock',
+  'core/network/connect_error_mapper_test.dart':
+      'only parses the restriction end from metadata; never meets the clock',
+  'shared/format/restriction_message_test.dart':
+      'formats the restriction end alone (formatScheduledTime reads no '
+      'clock); never compared with now',
+  'features/moderation/account_status_test.dart':
+      'AccountStatusScreen gets an injected now; enforcement times are '
+      'compared only with it',
 };
 
 const String _rule =
