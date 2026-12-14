@@ -12,6 +12,7 @@ import '../groups_feature_flag.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';
 import 'group_member_picker.dart';
+import 'group_sender_colors.dart';
 
 /// The member list gets a search field past this many members.
 const kGroupMemberSearchFrom = 8;

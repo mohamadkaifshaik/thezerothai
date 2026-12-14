@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
@@ -45,6 +46,10 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	lifecycle, messagingRepo, engagementRepo, trendsRefresher := d.lifecycle, d.messagingRepo, d.engagementRepo, d.trendsRefresher
 	mediaMod, rankingsSvc, ob, postsRepo, featureFlags := d.mediaMod, d.rankingsSvc, d.ob, d.postsRepo, d.featureFlags
 	postsCache, postsSvc, billingMod, notifFanout, realtimeHub := d.postsCache, d.postsSvc, d.billingMod, d.notifFanout, d.realtimeHub
+
+	// Fail-closed /internal/ catch-all behind OIDC so unauthenticated callers
+	// receive 401 rather than 404 when probing internal paths (routes_integration_test.go).
+	routes.internal("/internal/", http.NotFoundHandler())
 
 	// The shared jobs topic's push endpoint and the daily-maintenance backstop. Never behind the
 	// account_lifecycle flag or DEGRADED_MODE (Q8, Q9): an accepted deletion must finish.
