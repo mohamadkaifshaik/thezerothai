@@ -165,9 +165,10 @@ func (c Case) ClaimLive(now time.Time) bool {
 	return c.State == CaseStateInReview && c.ClaimedBy != "" && now.Before(c.ClaimExpiresAt)
 }
 
-// addReport folds one new (or reopened) report into c and recomputes severity and priority. A closed case (DISMISSED or
-// ACTIONED) goes back to PENDING, so no OPEN report ever sits on a closed case and a moderator sees every new report;
-// the earlier decision stays in the audit log.
+// addReport folds one new (or reopened) report into c and recomputes severity and priority. A closed case (DISMISSED,
+// ACTIONED or APPEAL_RESOLVED) goes back to PENDING, so a moderator sees every new report; the earlier decision stays
+// in the audit log. An APPEALED case stays APPEALED until the appeal is decided (appealDecided then reopens it when
+// reports arrived meanwhile).
 func (c *Case) addReport(reason Reason, age ReporterAge, newReporter bool, at time.Time) {
 	w := age.Weight()
 	if newReporter {
@@ -190,7 +191,7 @@ func (c *Case) addReport(reason Reason, age ReporterAge, newReporter bool, at ti
 	if at.After(c.LastReportedAt) {
 		c.LastReportedAt = at
 	}
-	if !c.State.Open() {
+	if !c.State.Open() && c.State != CaseStateAppealed {
 		c.State = CaseStatePending
 		c.ClaimedBy, c.ClaimExpiresAt = "", time.Time{}
 		c.Resolution, c.RuleCode, c.ResolvedAt, c.ResolvedBy, c.LastIdempotencyKey = "", "", time.Time{}, "", ""
@@ -287,4 +288,28 @@ func (c Case) closeByReport(actor Actor, res Resolution, now time.Time) Case {
 	c.ClaimedBy, c.ClaimExpiresAt = "", time.Time{}
 	c.Version++
 	return c
+}
+
+// appealed moves a closed case to APPEALED when the subject appeals one of its enforcements. An open case (still
+// PENDING or IN_REVIEW) is left as it is: the appeal waits in the appeals queue.
+func (c Case) appealed() (Case, bool) {
+	if c.State != CaseStateActioned && c.State != CaseStateDismissed && c.State != CaseStateAppealResolved {
+		return c, false
+	}
+	c.State = CaseStateAppealed
+	c.Version++
+	return c, true
+}
+
+// appealDecided closes an APPEALED case: APPEAL_RESOLVED, or PENDING when reports arrived after the case was closed.
+func (c Case) appealDecided() (Case, bool) {
+	if c.State != CaseStateAppealed {
+		return c, false
+	}
+	c.State = CaseStateAppealResolved
+	if c.LastReportedAt.After(c.ResolvedAt) {
+		c.State = CaseStatePending
+	}
+	c.Version++
+	return c, true
 }

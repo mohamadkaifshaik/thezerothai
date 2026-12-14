@@ -77,7 +77,7 @@ func (r StaffRole) Can(p Permission) bool { return rolePermissions[r][p] }
 type Actor struct {
 	UID  string
 	Role StaffRole
-	// Kind is ActorStaff, ActorReporter or ActorSystem.
+	// Kind is ActorStaff, ActorReporter, ActorSystem or ActorSubject.
 	Kind ActorKind
 }
 
@@ -88,6 +88,8 @@ const (
 	ActorStaff    ActorKind = "STAFF"
 	ActorReporter ActorKind = "REPORTER"
 	ActorSystem   ActorKind = "SYSTEM"
+	// ActorSubject is the account an enforcement is about, appealing it (no uid: the entry's target names the account).
+	ActorSubject ActorKind = "SUBJECT"
 )
 
 // StaffActor is the Actor of staff member uid holding role.

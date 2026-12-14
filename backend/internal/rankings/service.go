@@ -32,6 +32,9 @@ type Deps struct {
 	Flags       FlagChecker
 	CacheTTL    time.Duration
 	Now         func() time.Time
+	// Disqualified lists the accounts a moderator disqualified from the leaderboards; the rollup leaves them out.
+	// nil disqualifies nobody.
+	Disqualified Disqualifier
 	// MinCreatorsPerBoard overrides the publish threshold (0 = MinCreatorsPerBoard). Dev only, to see boards with
 	// a handful of test accounts.
 	MinCreatorsPerBoard int
@@ -39,18 +42,24 @@ type Deps struct {
 
 // Service implements rankings reads, opt-in region management, and engagement scoring.
 type Service struct {
-	repo        Repo
-	geo         *GeoResolver
-	location    location.Reader
-	directory   identity.Directory
-	activePlans ActivePlanReader
-	postMeta    PostMetaReader
-	flags       FlagChecker
-	cacheMu     sync.RWMutex
-	cacheTTL    time.Duration
-	snapCache   *cache.LRU[string, BoardSnapshot]
-	now         func() time.Time
-	minCreators int
+	repo         Repo
+	geo          *GeoResolver
+	location     location.Reader
+	directory    identity.Directory
+	activePlans  ActivePlanReader
+	postMeta     PostMetaReader
+	flags        FlagChecker
+	cacheMu      sync.RWMutex
+	cacheTTL     time.Duration
+	snapCache    *cache.LRU[string, BoardSnapshot]
+	now          func() time.Time
+	minCreators  int
+	disqualified Disqualifier
+}
+
+// Disqualifier is moderation's leaderboard disqualification list (moderation.FirestoreRepo.LeaderboardDisqualified).
+type Disqualifier interface {
+	LeaderboardDisqualified(ctx context.Context, now time.Time) (map[string]struct{}, error)
 }
 
 // NewService constructs a rankings Service with an in-memory per-instance snapshot cache.
@@ -68,17 +77,18 @@ func NewService(d Deps) *Service {
 		minCreators = MinCreatorsPerBoard
 	}
 	return &Service{
-		repo:        d.Repo,
-		geo:         d.Geo,
-		location:    d.Location,
-		directory:   d.Directory,
-		activePlans: d.ActivePlans,
-		postMeta:    d.PostMeta,
-		flags:       d.Flags,
-		cacheTTL:    ttl,
-		snapCache:   cache.New[string, BoardSnapshot](512, ttl),
-		now:         nowFn,
-		minCreators: minCreators,
+		repo:         d.Repo,
+		geo:          d.Geo,
+		location:     d.Location,
+		directory:    d.Directory,
+		activePlans:  d.ActivePlans,
+		postMeta:     d.PostMeta,
+		flags:        d.Flags,
+		cacheTTL:     ttl,
+		snapCache:    cache.New[string, BoardSnapshot](512, ttl),
+		disqualified: d.Disqualified,
+		now:          nowFn,
+		minCreators:  minCreators,
 	}
 }
 

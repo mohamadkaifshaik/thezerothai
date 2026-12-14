@@ -31,10 +31,15 @@ type Server struct {
 	moderationv1connect.UnimplementedModerationServiceHandler
 	svc   Service
 	flags FlagChecker
+	// enf serves GetMyEnforcements and SubmitAppeal (WithEnforcements).
+	enf EnforcementStore
+	now func() time.Time
 }
 
 // NewServer builds the Connect handler. Use with moderationv1connect.NewModerationServiceHandler.
-func NewServer(svc Service, fc FlagChecker) *Server { return &Server{svc: svc, flags: fc} }
+func NewServer(svc Service, fc FlagChecker) *Server {
+	return &Server{svc: svc, flags: fc, now: time.Now}
+}
 
 var _ moderationv1connect.ModerationServiceHandler = (*Server)(nil)
 

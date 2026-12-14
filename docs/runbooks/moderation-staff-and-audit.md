@@ -106,3 +106,36 @@ OPSCTL_ACTOR=<your uid> opsctl reports backfill-cases --project P
 ```
 
 It is safe to re-run: a report that already has a case is skipped.
+
+## Enforcement
+
+Moderators enforce against the account behind a case with `EnforceAccount` (console), under their own live claim on
+the case. Every decision is one `enforcements/{id}` document the account can read (`GetMyEnforcements`) and appeal
+once (`SubmitAppeal`); the account's live restrictions are summarized in `accountRestrictions/{uid}`, rewritten in the
+same transaction as every decision that changes them.
+
+| Kind | Effect | Durations |
+| --- | --- | --- |
+| `WARN` | recorded only | none |
+| `RESTRICT_POSTING` | posts, replies, reposts, articles, plans, lists, communities, story nodes, profile edits and uploads refused | 1, 3, 7, 30 days |
+| `RESTRICT_MESSAGING` | new direct and group messages refused (MLS control messages pass) | 1, 3, 7, 30 days |
+| `LEADERBOARD_DISQUALIFY` | left out of every leaderboard rollup | 1, 3, 7, 30, 90 days |
+| `SUSPEND_TEMPORARY` | every RPC refused but `GetMyEnforcements`, `SubmitAppeal` and `DeleteAccount` | 1, 3, 7, 30 days |
+| `BAN` | `opsctl suspend-user` (account SUSPENDED, posts hidden); recorded so the account sees it and can appeal | until `opsctl unsuspend-user` |
+
+The API checks the summary on every call right after account status (`restrictions_interceptor.go`), cached per
+instance for 60 s, and refuses with `PERMISSION_DENIED` + `ACCOUNT_RESTRICTED` (metadata `restriction` and `until`).
+A failed read fails the call (fail closed).
+
+Design decision (security review): a SUSPENDED or temporarily suspended account may still call `GetMyEnforcements`
+and `SubmitAppeal` besides `DeleteAccount`, so it can see why and appeal. Both read or write only the caller's own
+enforcement records, are bounded and idempotent.
+
+Appeals: `ListAppeals` (oldest first) and `ResolveAppeal` (UPHOLD or OVERTURN). The moderator who issued an
+enforcement cannot decide its appeal unless they are an ADMIN. OVERTURN lifts the enforcement and its restriction at
+once. A BAN is overturned only with `opsctl unsuspend-user`, which lifts the record and closes a pending appeal. While
+an appeal is pending the case is `APPEALED`; the decision moves it to `APPEAL_RESOLVED` (or back to `PENDING` when new
+reports arrived meanwhile).
+
+Retention: an enforcement expires 365 days after it stopped restricting (TTL `enforcements_expire_at`); an active
+ban and an enforcement under appeal never expire. Account deletion deletes the account's enforcements and summary.

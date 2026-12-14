@@ -135,9 +135,20 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	if err != nil {
 		return RollupResult{}, err
 	}
+	// A moderator's leaderboard disqualification removes the creator from every board of this run. A failed read
+	// fails the run (the previous boards stay up) rather than publishing a disqualified creator.
+	var disqualified map[string]struct{}
+	if s.disqualified != nil {
+		if disqualified, err = s.disqualified.LeaderboardDisqualified(ctx, now); err != nil {
+			return RollupResult{}, err
+		}
+	}
 	profByUID := make(map[string]RankingProfile, len(profiles))
 	for _, p := range profiles {
 		p = s.canonicalProfile(p)
+		if _, out := disqualified[p.UID]; out {
+			continue
+		}
 		if p.OptedIn && p.DistrictCode != "" && p.StateCode != "" && p.CountryCode != "" {
 			profByUID[p.UID] = p
 		}

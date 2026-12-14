@@ -222,12 +222,17 @@ func TestAccountLifecycle_DegradedAndFlagOff(t *testing.T) {
 }
 
 // TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount walks every RPC of every service the chain mounts: a
-// SUSPENDED or DELETING caller is rejected with ACCOUNT_RESTRICTED everywhere except DeleteAccount (and the two
-// pre-profile procedures, which the account-status interceptor skips by design). It guards Build's wiring of
-// RestrictedAllowedProcedures against a second exemption sneaking in.
+// SUSPENDED or DELETING caller is rejected with ACCOUNT_RESTRICTED everywhere except DeleteAccount, their own
+// enforcements and an appeal of them (enforcementReachable), and the pre-profile procedures, which the account-status
+// interceptor skips by design. It guards Build's wiring of RestrictedAllowedProcedures against another exemption
+// sneaking in.
 func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) {
 	ctx := context.Background()
 	e := newLifecycleEnv(t)
+	reachable := map[string]struct{}{}
+	for _, p := range enforcementReachable() {
+		reachable[p] = struct{}{}
+	}
 
 	var procedures []string
 	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
@@ -273,6 +278,12 @@ func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) 
 					continue
 				}
 				code, body := fresh.rawRPC(t, u.token, p, map[string]any{})
+				if _, ok := reachable[p]; ok {
+					if code == http.StatusForbidden && strings.Contains(string(body), "account is restricted") {
+						t.Errorf("%s as %s: refused as restricted, want it reachable (enforcementReachable)", p, status)
+					}
+					continue
+				}
 				if code == http.StatusNotFound && strings.Contains(string(body), "unimplemented") {
 					continue // a generated service this build does not mount
 				}

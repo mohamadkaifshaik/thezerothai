@@ -1919,6 +1919,1044 @@ class ResolveCaseResponse extends $pb.GeneratedMessage {
   void clearReportsResolved() => $_clearField(2);
 }
 
+/// One enforcement as its subject sees it.
+class Enforcement extends $pb.GeneratedMessage {
+  factory Enforcement({
+    $core.String? enforcementId,
+    EnforcementKind? kind,
+    $core.String? ruleCode,
+    $0.Timestamp? createdAt,
+    $0.Timestamp? expiresAt,
+    $core.bool? active,
+    AppealState? appealState,
+    ReportTargetType? targetType,
+    $core.String? contentId,
+    $0.Timestamp? appealDecidedAt,
+  }) {
+    final result = Enforcement._();
+    if (enforcementId != null) result.enforcementId = enforcementId;
+    if (kind != null) result.kind = kind;
+    if (ruleCode != null) result.ruleCode = ruleCode;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (active != null) result.active = active;
+    if (appealState != null) result.appealState = appealState;
+    if (targetType != null) result.targetType = targetType;
+    if (contentId != null) result.contentId = contentId;
+    if (appealDecidedAt != null) result.appealDecidedAt = appealDecidedAt;
+    return result;
+  }
+
+  Enforcement._();
+
+  factory Enforcement.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Enforcement()..mergeFromBuffer(data, registry);
+  factory Enforcement.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Enforcement()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Enforcement',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: Enforcement.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'enforcementId')
+    ..aE<EnforcementKind>(2, _omitFieldNames ? '' : 'kind',
+        enumValues: EnforcementKind.values)
+    ..aOS(3, _omitFieldNames ? '' : 'ruleCode')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(6, _omitFieldNames ? '' : 'active')
+    ..aE<AppealState>(7, _omitFieldNames ? '' : 'appealState',
+        enumValues: AppealState.values)
+    ..aE<ReportTargetType>(8, _omitFieldNames ? '' : 'targetType',
+        enumValues: ReportTargetType.values)
+    ..aOS(9, _omitFieldNames ? '' : 'contentId')
+    ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'appealDecidedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Enforcement clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Enforcement copyWith(void Function(Enforcement) updates) =>
+      super.copyWith((message) => updates(message as Enforcement))
+          as Enforcement;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Enforcement() / Enforcement.new instead')
+  static Enforcement create() => Enforcement._();
+  static $pb.GeneratedMessage $_createMessage() => Enforcement._();
+  @$core.override
+  Enforcement createEmptyInstance() => Enforcement._();
+  @$core.pragma('dart2js:noInline')
+  static Enforcement getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<Enforcement>(
+          Enforcement.$_createMessage);
+  static Enforcement? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get enforcementId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set enforcementId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcementId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcementId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  EnforcementKind get kind => $_getN(1);
+  @$pb.TagNumber(2)
+  set kind(EnforcementKind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  /// The rule the decision cites (the moderator's rule code, e.g. SPAM_LINKS).
+  @$pb.TagNumber(3)
+  $core.String get ruleCode => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set ruleCode($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRuleCode() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRuleCode() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get createdAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set createdAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCreatedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCreatedAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureCreatedAt() => $_ensure(3);
+
+  /// Unset for WARN and BAN.
+  @$pb.TagNumber(5)
+  $0.Timestamp get expiresAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set expiresAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasExpiresAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearExpiresAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureExpiresAt() => $_ensure(4);
+
+  /// Whether it restricts the account now (not expired, not lifted). Always false for WARN.
+  @$pb.TagNumber(6)
+  $core.bool get active => $_getBF(5);
+  @$pb.TagNumber(6)
+  set active($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasActive() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearActive() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  AppealState get appealState => $_getN(6);
+  @$pb.TagNumber(7)
+  set appealState(AppealState value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAppealState() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAppealState() => $_clearField(7);
+
+  /// The content the decision was about, when it was content (POST, MESSAGE, LIST, COMMUNITY, BEACON): its type and
+  /// id. Both unset for an ACCOUNT case, so content_id is never a user id.
+  @$pb.TagNumber(8)
+  ReportTargetType get targetType => $_getN(7);
+  @$pb.TagNumber(8)
+  set targetType(ReportTargetType value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasTargetType() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearTargetType() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get contentId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set contentId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasContentId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearContentId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $0.Timestamp get appealDecidedAt => $_getN(9);
+  @$pb.TagNumber(10)
+  set appealDecidedAt($0.Timestamp value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAppealDecidedAt() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAppealDecidedAt() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $0.Timestamp ensureAppealDecidedAt() => $_ensure(9);
+}
+
+/// An enforcement as staff see it.
+class StaffEnforcement extends $pb.GeneratedMessage {
+  factory StaffEnforcement({
+    Enforcement? enforcement,
+    $core.String? userId,
+    $core.String? issuedBy,
+    $core.String? caseId,
+    $core.String? note,
+    $core.String? appealText,
+    $0.Timestamp? appealedAt,
+  }) {
+    final result = StaffEnforcement._();
+    if (enforcement != null) result.enforcement = enforcement;
+    if (userId != null) result.userId = userId;
+    if (issuedBy != null) result.issuedBy = issuedBy;
+    if (caseId != null) result.caseId = caseId;
+    if (note != null) result.note = note;
+    if (appealText != null) result.appealText = appealText;
+    if (appealedAt != null) result.appealedAt = appealedAt;
+    return result;
+  }
+
+  StaffEnforcement._();
+
+  factory StaffEnforcement.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StaffEnforcement()..mergeFromBuffer(data, registry);
+  factory StaffEnforcement.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StaffEnforcement()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StaffEnforcement',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: StaffEnforcement.$_createMessage)
+    ..aOM<Enforcement>(1, _omitFieldNames ? '' : 'enforcement',
+        subBuilder: Enforcement.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'userId')
+    ..aOS(3, _omitFieldNames ? '' : 'issuedBy')
+    ..aOS(4, _omitFieldNames ? '' : 'caseId')
+    ..aOS(5, _omitFieldNames ? '' : 'note')
+    ..aOS(6, _omitFieldNames ? '' : 'appealText')
+    ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'appealedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StaffEnforcement clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StaffEnforcement copyWith(void Function(StaffEnforcement) updates) =>
+      super.copyWith((message) => updates(message as StaffEnforcement))
+          as StaffEnforcement;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StaffEnforcement() / StaffEnforcement.new instead')
+  static StaffEnforcement create() => StaffEnforcement._();
+  static $pb.GeneratedMessage $_createMessage() => StaffEnforcement._();
+  @$core.override
+  StaffEnforcement createEmptyInstance() => StaffEnforcement._();
+  @$core.pragma('dart2js:noInline')
+  static StaffEnforcement getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StaffEnforcement>(
+          StaffEnforcement.$_createMessage);
+  static StaffEnforcement? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Enforcement get enforcement => $_getN(0);
+  @$pb.TagNumber(1)
+  set enforcement(Enforcement value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcement() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcement() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Enforcement ensureEnforcement() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get userId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set userId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUserId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUserId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get issuedBy => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set issuedBy($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIssuedBy() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIssuedBy() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get caseId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set caseId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCaseId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCaseId() => $_clearField(4);
+
+  /// The moderator's internal note (never shown to the subject).
+  @$pb.TagNumber(5)
+  $core.String get note => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set note($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasNote() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearNote() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get appealText => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set appealText($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAppealText() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAppealText() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $0.Timestamp get appealedAt => $_getN(6);
+  @$pb.TagNumber(7)
+  set appealedAt($0.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAppealedAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAppealedAt() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $0.Timestamp ensureAppealedAt() => $_ensure(6);
+}
+
+class GetMyEnforcementsRequest extends $pb.GeneratedMessage {
+  factory GetMyEnforcementsRequest() => GetMyEnforcementsRequest._();
+
+  GetMyEnforcementsRequest._();
+
+  factory GetMyEnforcementsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyEnforcementsRequest()..mergeFromBuffer(data, registry);
+  factory GetMyEnforcementsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyEnforcementsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMyEnforcementsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: GetMyEnforcementsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyEnforcementsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyEnforcementsRequest copyWith(
+          void Function(GetMyEnforcementsRequest) updates) =>
+      super.copyWith((message) => updates(message as GetMyEnforcementsRequest))
+          as GetMyEnforcementsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetMyEnforcementsRequest() / GetMyEnforcementsRequest.new instead')
+  static GetMyEnforcementsRequest create() => GetMyEnforcementsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetMyEnforcementsRequest._();
+  @$core.override
+  GetMyEnforcementsRequest createEmptyInstance() =>
+      GetMyEnforcementsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetMyEnforcementsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetMyEnforcementsRequest>(
+          GetMyEnforcementsRequest.$_createMessage);
+  static GetMyEnforcementsRequest? _defaultInstance;
+}
+
+class GetMyEnforcementsResponse extends $pb.GeneratedMessage {
+  factory GetMyEnforcementsResponse({
+    $core.Iterable<Enforcement>? enforcements,
+  }) {
+    final result = GetMyEnforcementsResponse._();
+    if (enforcements != null) result.enforcements.addAll(enforcements);
+    return result;
+  }
+
+  GetMyEnforcementsResponse._();
+
+  factory GetMyEnforcementsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyEnforcementsResponse()..mergeFromBuffer(data, registry);
+  factory GetMyEnforcementsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetMyEnforcementsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetMyEnforcementsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: GetMyEnforcementsResponse.$_createMessage)
+    ..pPM<Enforcement>(1, _omitFieldNames ? '' : 'enforcements',
+        subBuilder: Enforcement.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyEnforcementsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetMyEnforcementsResponse copyWith(
+          void Function(GetMyEnforcementsResponse) updates) =>
+      super.copyWith((message) => updates(message as GetMyEnforcementsResponse))
+          as GetMyEnforcementsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetMyEnforcementsResponse() / GetMyEnforcementsResponse.new instead')
+  static GetMyEnforcementsResponse create() => GetMyEnforcementsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetMyEnforcementsResponse._();
+  @$core.override
+  GetMyEnforcementsResponse createEmptyInstance() =>
+      GetMyEnforcementsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static GetMyEnforcementsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetMyEnforcementsResponse>(
+          GetMyEnforcementsResponse.$_createMessage);
+  static GetMyEnforcementsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Enforcement> get enforcements => $_getList(0);
+}
+
+class SubmitAppealRequest extends $pb.GeneratedMessage {
+  factory SubmitAppealRequest({
+    $core.String? enforcementId,
+    $core.String? text,
+    $core.String? idempotencyKey,
+  }) {
+    final result = SubmitAppealRequest._();
+    if (enforcementId != null) result.enforcementId = enforcementId;
+    if (text != null) result.text = text;
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    return result;
+  }
+
+  SubmitAppealRequest._();
+
+  factory SubmitAppealRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitAppealRequest()..mergeFromBuffer(data, registry);
+  factory SubmitAppealRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitAppealRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubmitAppealRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: SubmitAppealRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'enforcementId')
+    ..aOS(2, _omitFieldNames ? '' : 'text')
+    ..aOS(3, _omitFieldNames ? '' : 'idempotencyKey')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitAppealRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitAppealRequest copyWith(void Function(SubmitAppealRequest) updates) =>
+      super.copyWith((message) => updates(message as SubmitAppealRequest))
+          as SubmitAppealRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SubmitAppealRequest() / SubmitAppealRequest.new instead')
+  static SubmitAppealRequest create() => SubmitAppealRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SubmitAppealRequest._();
+  @$core.override
+  SubmitAppealRequest createEmptyInstance() => SubmitAppealRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SubmitAppealRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SubmitAppealRequest>(
+          SubmitAppealRequest.$_createMessage);
+  static SubmitAppealRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get enforcementId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set enforcementId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcementId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcementId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get text => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set text($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasText() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearText() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get idempotencyKey => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set idempotencyKey($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIdempotencyKey() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIdempotencyKey() => $_clearField(3);
+}
+
+class SubmitAppealResponse extends $pb.GeneratedMessage {
+  factory SubmitAppealResponse({
+    Enforcement? enforcement,
+  }) {
+    final result = SubmitAppealResponse._();
+    if (enforcement != null) result.enforcement = enforcement;
+    return result;
+  }
+
+  SubmitAppealResponse._();
+
+  factory SubmitAppealResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitAppealResponse()..mergeFromBuffer(data, registry);
+  factory SubmitAppealResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitAppealResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubmitAppealResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: SubmitAppealResponse.$_createMessage)
+    ..aOM<Enforcement>(1, _omitFieldNames ? '' : 'enforcement',
+        subBuilder: Enforcement.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitAppealResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitAppealResponse copyWith(void Function(SubmitAppealResponse) updates) =>
+      super.copyWith((message) => updates(message as SubmitAppealResponse))
+          as SubmitAppealResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SubmitAppealResponse() / SubmitAppealResponse.new instead')
+  static SubmitAppealResponse create() => SubmitAppealResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SubmitAppealResponse._();
+  @$core.override
+  SubmitAppealResponse createEmptyInstance() => SubmitAppealResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SubmitAppealResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SubmitAppealResponse>(
+          SubmitAppealResponse.$_createMessage);
+  static SubmitAppealResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  Enforcement get enforcement => $_getN(0);
+  @$pb.TagNumber(1)
+  set enforcement(Enforcement value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcement() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcement() => $_clearField(1);
+  @$pb.TagNumber(1)
+  Enforcement ensureEnforcement() => $_ensure(0);
+}
+
+class EnforceAccountRequest extends $pb.GeneratedMessage {
+  factory EnforceAccountRequest({
+    $core.String? caseId,
+    EnforcementKind? kind,
+    $core.int? durationDays,
+    $core.String? ruleCode,
+    $core.String? note,
+    $core.String? idempotencyKey,
+  }) {
+    final result = EnforceAccountRequest._();
+    if (caseId != null) result.caseId = caseId;
+    if (kind != null) result.kind = kind;
+    if (durationDays != null) result.durationDays = durationDays;
+    if (ruleCode != null) result.ruleCode = ruleCode;
+    if (note != null) result.note = note;
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    return result;
+  }
+
+  EnforceAccountRequest._();
+
+  factory EnforceAccountRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EnforceAccountRequest()..mergeFromBuffer(data, registry);
+  factory EnforceAccountRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EnforceAccountRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EnforceAccountRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: EnforceAccountRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'caseId')
+    ..aE<EnforcementKind>(2, _omitFieldNames ? '' : 'kind',
+        enumValues: EnforcementKind.values)
+    ..aI(3, _omitFieldNames ? '' : 'durationDays')
+    ..aOS(4, _omitFieldNames ? '' : 'ruleCode')
+    ..aOS(5, _omitFieldNames ? '' : 'note')
+    ..aOS(6, _omitFieldNames ? '' : 'idempotencyKey')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EnforceAccountRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EnforceAccountRequest copyWith(
+          void Function(EnforceAccountRequest) updates) =>
+      super.copyWith((message) => updates(message as EnforceAccountRequest))
+          as EnforceAccountRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EnforceAccountRequest() / EnforceAccountRequest.new instead')
+  static EnforceAccountRequest create() => EnforceAccountRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EnforceAccountRequest._();
+  @$core.override
+  EnforceAccountRequest createEmptyInstance() => EnforceAccountRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EnforceAccountRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EnforceAccountRequest>(
+          EnforceAccountRequest.$_createMessage);
+  static EnforceAccountRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get caseId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set caseId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCaseId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCaseId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  EnforcementKind get kind => $_getN(1);
+  @$pb.TagNumber(2)
+  set kind(EnforcementKind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get durationDays => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set durationDays($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDurationDays() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDurationDays() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get ruleCode => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set ruleCode($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRuleCode() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRuleCode() => $_clearField(4);
+
+  /// Optional, <= 500 code points; internal (audit log and staff view only).
+  @$pb.TagNumber(5)
+  $core.String get note => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set note($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasNote() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearNote() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get idempotencyKey => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set idempotencyKey($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasIdempotencyKey() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearIdempotencyKey() => $_clearField(6);
+}
+
+class EnforceAccountResponse extends $pb.GeneratedMessage {
+  factory EnforceAccountResponse({
+    StaffEnforcement? enforcement,
+  }) {
+    final result = EnforceAccountResponse._();
+    if (enforcement != null) result.enforcement = enforcement;
+    return result;
+  }
+
+  EnforceAccountResponse._();
+
+  factory EnforceAccountResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EnforceAccountResponse()..mergeFromBuffer(data, registry);
+  factory EnforceAccountResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EnforceAccountResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EnforceAccountResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: EnforceAccountResponse.$_createMessage)
+    ..aOM<StaffEnforcement>(1, _omitFieldNames ? '' : 'enforcement',
+        subBuilder: StaffEnforcement.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EnforceAccountResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EnforceAccountResponse copyWith(
+          void Function(EnforceAccountResponse) updates) =>
+      super.copyWith((message) => updates(message as EnforceAccountResponse))
+          as EnforceAccountResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EnforceAccountResponse() / EnforceAccountResponse.new instead')
+  static EnforceAccountResponse create() => EnforceAccountResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EnforceAccountResponse._();
+  @$core.override
+  EnforceAccountResponse createEmptyInstance() => EnforceAccountResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EnforceAccountResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EnforceAccountResponse>(
+          EnforceAccountResponse.$_createMessage);
+  static EnforceAccountResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  StaffEnforcement get enforcement => $_getN(0);
+  @$pb.TagNumber(1)
+  set enforcement(StaffEnforcement value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcement() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcement() => $_clearField(1);
+  @$pb.TagNumber(1)
+  StaffEnforcement ensureEnforcement() => $_ensure(0);
+}
+
+class ListAppealsRequest extends $pb.GeneratedMessage {
+  factory ListAppealsRequest({
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListAppealsRequest._();
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListAppealsRequest._();
+
+  factory ListAppealsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAppealsRequest()..mergeFromBuffer(data, registry);
+  factory ListAppealsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAppealsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAppealsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: ListAppealsRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAppealsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAppealsRequest copyWith(void Function(ListAppealsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListAppealsRequest))
+          as ListAppealsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListAppealsRequest() / ListAppealsRequest.new instead')
+  static ListAppealsRequest create() => ListAppealsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListAppealsRequest._();
+  @$core.override
+  ListAppealsRequest createEmptyInstance() => ListAppealsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListAppealsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAppealsRequest>(
+          ListAppealsRequest.$_createMessage);
+  static ListAppealsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get pageSize => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set pageSize($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPageSize() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPageSize() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get pageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set pageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageToken() => $_clearField(2);
+}
+
+class ListAppealsResponse extends $pb.GeneratedMessage {
+  factory ListAppealsResponse({
+    $core.Iterable<StaffEnforcement>? appeals,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListAppealsResponse._();
+    if (appeals != null) result.appeals.addAll(appeals);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListAppealsResponse._();
+
+  factory ListAppealsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAppealsResponse()..mergeFromBuffer(data, registry);
+  factory ListAppealsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListAppealsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListAppealsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: ListAppealsResponse.$_createMessage)
+    ..pPM<StaffEnforcement>(1, _omitFieldNames ? '' : 'appeals',
+        subBuilder: StaffEnforcement.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAppealsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListAppealsResponse copyWith(void Function(ListAppealsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListAppealsResponse))
+          as ListAppealsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListAppealsResponse() / ListAppealsResponse.new instead')
+  static ListAppealsResponse create() => ListAppealsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListAppealsResponse._();
+  @$core.override
+  ListAppealsResponse createEmptyInstance() => ListAppealsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListAppealsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListAppealsResponse>(
+          ListAppealsResponse.$_createMessage);
+  static ListAppealsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<StaffEnforcement> get appeals => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+class ResolveAppealRequest extends $pb.GeneratedMessage {
+  factory ResolveAppealRequest({
+    $core.String? enforcementId,
+    AppealDecision? decision,
+    $core.String? note,
+  }) {
+    final result = ResolveAppealRequest._();
+    if (enforcementId != null) result.enforcementId = enforcementId;
+    if (decision != null) result.decision = decision;
+    if (note != null) result.note = note;
+    return result;
+  }
+
+  ResolveAppealRequest._();
+
+  factory ResolveAppealRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveAppealRequest()..mergeFromBuffer(data, registry);
+  factory ResolveAppealRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveAppealRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResolveAppealRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: ResolveAppealRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'enforcementId')
+    ..aE<AppealDecision>(2, _omitFieldNames ? '' : 'decision',
+        enumValues: AppealDecision.values)
+    ..aOS(3, _omitFieldNames ? '' : 'note')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveAppealRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveAppealRequest copyWith(void Function(ResolveAppealRequest) updates) =>
+      super.copyWith((message) => updates(message as ResolveAppealRequest))
+          as ResolveAppealRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResolveAppealRequest() / ResolveAppealRequest.new instead')
+  static ResolveAppealRequest create() => ResolveAppealRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ResolveAppealRequest._();
+  @$core.override
+  ResolveAppealRequest createEmptyInstance() => ResolveAppealRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ResolveAppealRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResolveAppealRequest>(
+          ResolveAppealRequest.$_createMessage);
+  static ResolveAppealRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get enforcementId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set enforcementId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcementId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcementId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  AppealDecision get decision => $_getN(1);
+  @$pb.TagNumber(2)
+  set decision(AppealDecision value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDecision() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDecision() => $_clearField(2);
+
+  /// Optional, <= 500 code points; internal.
+  @$pb.TagNumber(3)
+  $core.String get note => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set note($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNote() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNote() => $_clearField(3);
+}
+
+class ResolveAppealResponse extends $pb.GeneratedMessage {
+  factory ResolveAppealResponse({
+    StaffEnforcement? enforcement,
+  }) {
+    final result = ResolveAppealResponse._();
+    if (enforcement != null) result.enforcement = enforcement;
+    return result;
+  }
+
+  ResolveAppealResponse._();
+
+  factory ResolveAppealResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveAppealResponse()..mergeFromBuffer(data, registry);
+  factory ResolveAppealResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveAppealResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResolveAppealResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: ResolveAppealResponse.$_createMessage)
+    ..aOM<StaffEnforcement>(1, _omitFieldNames ? '' : 'enforcement',
+        subBuilder: StaffEnforcement.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveAppealResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveAppealResponse copyWith(
+          void Function(ResolveAppealResponse) updates) =>
+      super.copyWith((message) => updates(message as ResolveAppealResponse))
+          as ResolveAppealResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResolveAppealResponse() / ResolveAppealResponse.new instead')
+  static ResolveAppealResponse create() => ResolveAppealResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ResolveAppealResponse._();
+  @$core.override
+  ResolveAppealResponse createEmptyInstance() => ResolveAppealResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ResolveAppealResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResolveAppealResponse>(
+          ResolveAppealResponse.$_createMessage);
+  static ResolveAppealResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  StaffEnforcement get enforcement => $_getN(0);
+  @$pb.TagNumber(1)
+  set enforcement(StaffEnforcement value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnforcement() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnforcement() => $_clearField(1);
+  @$pb.TagNumber(1)
+  StaffEnforcement ensureEnforcement() => $_ensure(0);
+}
+
 class ModerationServiceApi {
   final $pb.RpcClient _client;
 
@@ -1947,6 +2985,24 @@ class ModerationServiceApi {
           $pb.ClientContext? ctx, ReportContentRequest request) =>
       _client.invoke<ReportContentResponse>(ctx, 'ModerationService',
           'ReportContent', request, ReportContentResponse());
+
+  /// The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+  /// decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+  /// FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+  $async.Future<GetMyEnforcementsResponse> getMyEnforcements(
+          $pb.ClientContext? ctx, GetMyEnforcementsRequest request) =>
+      _client.invoke<GetMyEnforcementsResponse>(ctx, 'ModerationService',
+          'GetMyEnforcements', request, GetMyEnforcementsResponse());
+
+  /// Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+  /// characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+  /// was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+  /// idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+  /// suspended account.
+  $async.Future<SubmitAppealResponse> submitAppeal(
+          $pb.ClientContext? ctx, SubmitAppealRequest request) =>
+      _client.invoke<SubmitAppealResponse>(ctx, 'ModerationService',
+          'SubmitAppeal', request, SubmitAppealResponse());
 }
 
 /// ModerationAdminService is the platform moderators' queue (the moderation console). Every RPC first reads the caller's
@@ -2011,6 +3067,33 @@ class ModerationAdminServiceApi {
           $pb.ClientContext? ctx, ResolveCaseRequest request) =>
       _client.invoke<ResolveCaseResponse>(ctx, 'ModerationAdminService',
           'ResolveCase', request, ResolveCaseResponse());
+
+  /// Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+  /// content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+  /// `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+  /// LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+  /// the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+  /// enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+  /// idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+  $async.Future<EnforceAccountResponse> enforceAccount(
+          $pb.ClientContext? ctx, EnforceAccountRequest request) =>
+      _client.invoke<EnforceAccountResponse>(ctx, 'ModerationAdminService',
+          'EnforceAccount', request, EnforceAccountResponse());
+
+  /// Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+  $async.Future<ListAppealsResponse> listAppeals(
+          $pb.ClientContext? ctx, ListAppealsRequest request) =>
+      _client.invoke<ListAppealsResponse>(ctx, 'ModerationAdminService',
+          'ListAppeals', request, ListAppealsResponse());
+
+  /// Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+  /// moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+  /// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+  /// ERROR_REASON_MODERATION_CONFLICT.
+  $async.Future<ResolveAppealResponse> resolveAppeal(
+          $pb.ClientContext? ctx, ResolveAppealRequest request) =>
+      _client.invoke<ResolveAppealResponse>(ctx, 'ModerationAdminService',
+          'ResolveAppeal', request, ResolveAppealResponse());
 }
 
 const $core.bool _omitFieldNames =

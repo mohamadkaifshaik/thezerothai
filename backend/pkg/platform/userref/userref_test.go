@@ -90,6 +90,8 @@ var wantAnnotated = map[protoreflect.FullName]commonv1.UserRefKind{
 	"dzeroth.moderation.v1.ModerationCase.target_id":                   conditional,
 	"dzeroth.moderation.v1.ModerationCase.target_owner_id":             translate,
 	"dzeroth.moderation.v1.ModerationCase.claimed_by":                  translate,
+	"dzeroth.moderation.v1.StaffEnforcement.user_id":                   translate,
+	"dzeroth.moderation.v1.StaffEnforcement.issued_by":                 translate,
 	"dzeroth.moderation.v1.CaseReport.reporter_id":                     translate,
 	"dzeroth.moderation.v1.AuditTrailEntry.actor_id":                   translate,
 	"dzeroth.notifications.v1.Notification.id":                         conditional,

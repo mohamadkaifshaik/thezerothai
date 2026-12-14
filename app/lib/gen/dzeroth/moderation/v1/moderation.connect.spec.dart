@@ -35,6 +35,29 @@ abstract final class ModerationService {
     dzerothmoderationv1moderation.ReportContentRequest.new,
     dzerothmoderationv1moderation.ReportContentResponse.new,
   );
+
+  /// The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+  /// decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+  /// FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+  static const getMyEnforcements = connect.Spec(
+    '/$name/GetMyEnforcements',
+    connect.StreamType.unary,
+    dzerothmoderationv1moderation.GetMyEnforcementsRequest.new,
+    dzerothmoderationv1moderation.GetMyEnforcementsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+  /// characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+  /// was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+  /// idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+  /// suspended account.
+  static const submitAppeal = connect.Spec(
+    '/$name/SubmitAppeal',
+    connect.StreamType.unary,
+    dzerothmoderationv1moderation.SubmitAppealRequest.new,
+    dzerothmoderationv1moderation.SubmitAppealResponse.new,
+  );
 }
 /// ModerationAdminService is the platform moderators' queue (the moderation console). Every RPC first reads the caller's
 /// staff role server-side (staffRoles/{uid}, never anything in the request) and refuses a caller whose role lacks the
@@ -110,5 +133,39 @@ abstract final class ModerationAdminService {
     connect.StreamType.unary,
     dzerothmoderationv1moderation.ResolveCaseRequest.new,
     dzerothmoderationv1moderation.ResolveCaseResponse.new,
+  );
+
+  /// Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+  /// content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+  /// `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+  /// LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+  /// the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+  /// enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+  /// idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+  static const enforceAccount = connect.Spec(
+    '/$name/EnforceAccount',
+    connect.StreamType.unary,
+    dzerothmoderationv1moderation.EnforceAccountRequest.new,
+    dzerothmoderationv1moderation.EnforceAccountResponse.new,
+  );
+
+  /// Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+  static const listAppeals = connect.Spec(
+    '/$name/ListAppeals',
+    connect.StreamType.unary,
+    dzerothmoderationv1moderation.ListAppealsRequest.new,
+    dzerothmoderationv1moderation.ListAppealsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  /// Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+  /// moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+  /// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+  /// ERROR_REASON_MODERATION_CONFLICT.
+  static const resolveAppeal = connect.Spec(
+    '/$name/ResolveAppeal',
+    connect.StreamType.unary,
+    dzerothmoderationv1moderation.ResolveAppealRequest.new,
+    dzerothmoderationv1moderation.ResolveAppealResponse.new,
   );
 }

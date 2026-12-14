@@ -48,6 +48,12 @@ variable "ttl_fields" {
       collection = "reports"
       field      = "expireAt"
     }
+    # An ended enforcement (enforcements/{id}): expireAt = when it stopped restricting (expiry, lift, or issue for a
+    # warning) + 365 days; absent on an active ban and while an appeal is pending.
+    enforcements_expire_at = {
+      collection = "enforcements"
+      field      = "expireAt"
+    }
     # A closed moderation case (moderationCases/{caseId}); expireAt = resolvedAt + 90 days, absent while the case
     # is open (a new report reopens it and removes the field), so open cases never expire.
     moderation_cases_expire_at = {

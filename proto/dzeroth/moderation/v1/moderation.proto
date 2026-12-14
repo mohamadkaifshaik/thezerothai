@@ -36,6 +36,18 @@ service ModerationService {
   // idempotency_key. idempotency_key (required, <= 64 chars) is still validated for contract uniformity.
   // A new report creates the report doc and charges the quota; a replay does neither. No async work.
   rpc ReportContent(ReportContentRequest) returns (ReportContentResponse);
+  // The caller's own enforcements (enforcements/{id} where uid is the caller), newest first, at most 50: what was
+  // decided, the rule, until when, and the appeal's state. Never names the reporter or the moderator. Not behind
+  // FEATURE_REPORTS, and reachable by a suspended account (it is how the app explains the restriction).
+  rpc GetMyEnforcements(GetMyEnforcementsRequest) returns (GetMyEnforcementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Appeal one of the caller's enforcements, once: text is required, 1-1000 code points after NFC and trim (control
+  // characters other than LF => VALIDATION "text"). Someone else's or a missing enforcement => NOT_FOUND. One that
+  // was already appealed => FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT, except a retry with the same
+  // idempotency_key, which is a replay. A lifted enforcement cannot be appealed (same error). Reachable by a
+  // suspended account.
+  rpc SubmitAppeal(SubmitAppealRequest) returns (SubmitAppealResponse);
 }
 
 enum ReportTargetType {
@@ -164,6 +176,23 @@ service ModerationAdminService {
   // case is resolved with it. TAKEDOWN_CONTENT is supported for POST targets (else VALIDATION "action") and hides the
   // post exactly like `opsctl takedown-post`. idempotency_key (16-64 of [A-Za-z0-9_-]) makes a retry a replay.
   rpc ResolveCase(ResolveCaseRequest) returns (ResolveCaseResponse);
+  // Enforce against the account behind a case: the reported account (ACCOUNT case) or the owner of the reported
+  // content. kind is WARN, RESTRICT_POSTING, RESTRICT_MESSAGING, LEADERBOARD_DISQUALIFY or SUSPEND_TEMPORARY (BAN is
+  // `opsctl suspend-user`, else VALIDATION "kind"); duration_days is 0 for WARN and one of 1, 3, 7, 30 (90 for
+  // LEADERBOARD_DISQUALIFY too) otherwise, else VALIDATION "duration_days". Needs the enforce_account permission and
+  // the caller's own live claim on the case (FAILED_PRECONDITION + ERROR_REASON_MODERATION_CONFLICT otherwise). The
+  // enforcement, the account's restriction summary and the ENFORCEMENT audit entry commit together; an
+  // idempotency_key retry is a replay. A restriction takes effect within 60 s (the per-instance cache).
+  rpc EnforceAccount(EnforceAccountRequest) returns (EnforceAccountResponse);
+  // Appeals waiting for a decision, oldest first. page_size 0 => 25, max 50.
+  rpc ListAppeals(ListAppealsRequest) returns (ListAppealsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Decide a PENDING appeal: UPHOLD keeps the enforcement, OVERTURN lifts it (and its restriction) at once. The
+  // moderator who issued the enforcement cannot decide its appeal (FORBIDDEN), unless they are an ADMIN. Deciding an
+  // already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
+  // ERROR_REASON_MODERATION_CONFLICT.
+  rpc ResolveAppeal(ResolveAppealRequest) returns (ResolveAppealResponse);
 }
 
 enum StaffRole {
@@ -342,4 +371,117 @@ message ResolveCaseResponse {
   ModerationCase case = 1;
   // Reports of the case closed by this call (0 on a replay).
   int32 reports_resolved = 2;
+}
+
+// What an enforcement does. Restrictions are checked server-side on every call (60 s cache per instance).
+enum EnforcementKind {
+  ENFORCEMENT_KIND_UNSPECIFIED = 0;
+  // A recorded warning: no restriction.
+  ENFORCEMENT_KIND_WARN = 1;
+  // No new posts, replies, reposts, articles, plans, lists, communities, story nodes or profile edits until expires_at.
+  ENFORCEMENT_KIND_RESTRICT_POSTING = 2;
+  // No new direct or group messages (MLS control messages still pass) until expires_at.
+  ENFORCEMENT_KIND_RESTRICT_MESSAGING = 3;
+  // Left out of every leaderboard rollup until expires_at.
+  ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY = 4;
+  // Every RPC but GetMyEnforcements, SubmitAppeal and DeleteAccount is ACCOUNT_RESTRICTED until expires_at.
+  ENFORCEMENT_KIND_SUSPEND_TEMPORARY = 5;
+  // The account is suspended with `opsctl suspend-user` (its posts hidden) until an operator lifts it. No expires_at.
+  ENFORCEMENT_KIND_BAN = 6;
+}
+
+enum AppealState {
+  APPEAL_STATE_UNSPECIFIED = 0;
+  APPEAL_STATE_NONE = 1;
+  APPEAL_STATE_PENDING = 2;
+  APPEAL_STATE_UPHELD = 3;
+  APPEAL_STATE_OVERTURNED = 4;
+}
+
+enum AppealDecision {
+  APPEAL_DECISION_UNSPECIFIED = 0;
+  APPEAL_DECISION_UPHOLD = 1;
+  APPEAL_DECISION_OVERTURN = 2;
+}
+
+// One enforcement as its subject sees it.
+message Enforcement {
+  string enforcement_id = 1;
+  EnforcementKind kind = 2;
+  // The rule the decision cites (the moderator's rule code, e.g. SPAM_LINKS).
+  string rule_code = 3;
+  google.protobuf.Timestamp created_at = 4;
+  // Unset for WARN and BAN.
+  google.protobuf.Timestamp expires_at = 5;
+  // Whether it restricts the account now (not expired, not lifted). Always false for WARN.
+  bool active = 6;
+  AppealState appeal_state = 7;
+  // The content the decision was about, when it was content (POST, MESSAGE, LIST, COMMUNITY, BEACON): its type and
+  // id. Both unset for an ACCOUNT case, so content_id is never a user id.
+  ReportTargetType target_type = 8;
+  string content_id = 9;
+  google.protobuf.Timestamp appeal_decided_at = 10;
+}
+
+// An enforcement as staff see it.
+message StaffEnforcement {
+  Enforcement enforcement = 1;
+  string user_id = 2 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  string issued_by = 3 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_TRANSLATE];
+  string case_id = 4;
+  // The moderator's internal note (never shown to the subject).
+  string note = 5;
+  string appeal_text = 6;
+  google.protobuf.Timestamp appealed_at = 7;
+}
+
+message GetMyEnforcementsRequest {}
+
+message GetMyEnforcementsResponse {
+  repeated Enforcement enforcements = 1;
+}
+
+message SubmitAppealRequest {
+  string enforcement_id = 1;
+  string text = 2;
+  string idempotency_key = 3;
+}
+
+message SubmitAppealResponse {
+  Enforcement enforcement = 1;
+}
+
+message EnforceAccountRequest {
+  string case_id = 1;
+  EnforcementKind kind = 2;
+  int32 duration_days = 3;
+  string rule_code = 4;
+  // Optional, <= 500 code points; internal (audit log and staff view only).
+  string note = 5;
+  string idempotency_key = 6;
+}
+
+message EnforceAccountResponse {
+  StaffEnforcement enforcement = 1;
+}
+
+message ListAppealsRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message ListAppealsResponse {
+  repeated StaffEnforcement appeals = 1;
+  string next_page_token = 2;
+}
+
+message ResolveAppealRequest {
+  string enforcement_id = 1;
+  AppealDecision decision = 2;
+  // Optional, <= 500 code points; internal.
+  string note = 3;
+}
+
+message ResolveAppealResponse {
+  StaffEnforcement enforcement = 1;
 }

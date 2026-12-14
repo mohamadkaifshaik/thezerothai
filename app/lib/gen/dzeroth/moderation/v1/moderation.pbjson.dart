@@ -153,6 +153,61 @@ final $typed_data.Uint8List reporterAgeDescriptor = $convert.base64Decode(
     '9BR0VfVU5ERVJfMV9EQVkQARIdChlSRVBPUlRFUl9BR0VfVU5ERVJfMV9XRUVLEAISFgoSUkVQ'
     'T1JURVJfQUdFX09MREVSEAM=');
 
+@$core.Deprecated('Use enforcementKindDescriptor instead')
+const EnforcementKind$json = {
+  '1': 'EnforcementKind',
+  '2': [
+    {'1': 'ENFORCEMENT_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'ENFORCEMENT_KIND_WARN', '2': 1},
+    {'1': 'ENFORCEMENT_KIND_RESTRICT_POSTING', '2': 2},
+    {'1': 'ENFORCEMENT_KIND_RESTRICT_MESSAGING', '2': 3},
+    {'1': 'ENFORCEMENT_KIND_LEADERBOARD_DISQUALIFY', '2': 4},
+    {'1': 'ENFORCEMENT_KIND_SUSPEND_TEMPORARY', '2': 5},
+    {'1': 'ENFORCEMENT_KIND_BAN', '2': 6},
+  ],
+};
+
+/// Descriptor for `EnforcementKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List enforcementKindDescriptor = $convert.base64Decode(
+    'Cg9FbmZvcmNlbWVudEtpbmQSIAocRU5GT1JDRU1FTlRfS0lORF9VTlNQRUNJRklFRBAAEhkKFU'
+    'VORk9SQ0VNRU5UX0tJTkRfV0FSThABEiUKIUVORk9SQ0VNRU5UX0tJTkRfUkVTVFJJQ1RfUE9T'
+    'VElORxACEicKI0VORk9SQ0VNRU5UX0tJTkRfUkVTVFJJQ1RfTUVTU0FHSU5HEAMSKwonRU5GT1'
+    'JDRU1FTlRfS0lORF9MRUFERVJCT0FSRF9ESVNRVUFMSUZZEAQSJgoiRU5GT1JDRU1FTlRfS0lO'
+    'RF9TVVNQRU5EX1RFTVBPUkFSWRAFEhgKFEVORk9SQ0VNRU5UX0tJTkRfQkFOEAY=');
+
+@$core.Deprecated('Use appealStateDescriptor instead')
+const AppealState$json = {
+  '1': 'AppealState',
+  '2': [
+    {'1': 'APPEAL_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'APPEAL_STATE_NONE', '2': 1},
+    {'1': 'APPEAL_STATE_PENDING', '2': 2},
+    {'1': 'APPEAL_STATE_UPHELD', '2': 3},
+    {'1': 'APPEAL_STATE_OVERTURNED', '2': 4},
+  ],
+};
+
+/// Descriptor for `AppealState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List appealStateDescriptor = $convert.base64Decode(
+    'CgtBcHBlYWxTdGF0ZRIcChhBUFBFQUxfU1RBVEVfVU5TUEVDSUZJRUQQABIVChFBUFBFQUxfU1'
+    'RBVEVfTk9ORRABEhgKFEFQUEVBTF9TVEFURV9QRU5ESU5HEAISFwoTQVBQRUFMX1NUQVRFX1VQ'
+    'SEVMRBADEhsKF0FQUEVBTF9TVEFURV9PVkVSVFVSTkVEEAQ=');
+
+@$core.Deprecated('Use appealDecisionDescriptor instead')
+const AppealDecision$json = {
+  '1': 'AppealDecision',
+  '2': [
+    {'1': 'APPEAL_DECISION_UNSPECIFIED', '2': 0},
+    {'1': 'APPEAL_DECISION_UPHOLD', '2': 1},
+    {'1': 'APPEAL_DECISION_OVERTURN', '2': 2},
+  ],
+};
+
+/// Descriptor for `AppealDecision`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List appealDecisionDescriptor = $convert.base64Decode(
+    'Cg5BcHBlYWxEZWNpc2lvbhIfChtBUFBFQUxfREVDSVNJT05fVU5TUEVDSUZJRUQQABIaChZBUF'
+    'BFQUxfREVDSVNJT05fVVBIT0xEEAESHAoYQVBQRUFMX0RFQ0lTSU9OX09WRVJUVVJOEAI=');
+
 @$core.Deprecated('Use reportContentRequestDescriptor instead')
 const ReportContentRequest$json = {
   '1': 'ReportContentRequest',
@@ -743,6 +798,309 @@ final $typed_data.Uint8List resolveCaseResponseDescriptor = $convert.base64Decod
     '4udjEuTW9kZXJhdGlvbkNhc2VSBGNhc2USKQoQcmVwb3J0c19yZXNvbHZlZBgCIAEoBVIPcmVw'
     'b3J0c1Jlc29sdmVk');
 
+@$core.Deprecated('Use enforcementDescriptor instead')
+const Enforcement$json = {
+  '1': 'Enforcement',
+  '2': [
+    {'1': 'enforcement_id', '3': 1, '4': 1, '5': 9, '10': 'enforcementId'},
+    {
+      '1': 'kind',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.EnforcementKind',
+      '10': 'kind'
+    },
+    {'1': 'rule_code', '3': 3, '4': 1, '5': 9, '10': 'ruleCode'},
+    {
+      '1': 'created_at',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'expires_at',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+    {'1': 'active', '3': 6, '4': 1, '5': 8, '10': 'active'},
+    {
+      '1': 'appeal_state',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.AppealState',
+      '10': 'appealState'
+    },
+    {
+      '1': 'target_type',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.ReportTargetType',
+      '10': 'targetType'
+    },
+    {'1': 'content_id', '3': 9, '4': 1, '5': 9, '10': 'contentId'},
+    {
+      '1': 'appeal_decided_at',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'appealDecidedAt'
+    },
+  ],
+};
+
+/// Descriptor for `Enforcement`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enforcementDescriptor = $convert.base64Decode(
+    'CgtFbmZvcmNlbWVudBIlCg5lbmZvcmNlbWVudF9pZBgBIAEoCVINZW5mb3JjZW1lbnRJZBI6Cg'
+    'RraW5kGAIgASgOMiYuZHplcm90aC5tb2RlcmF0aW9uLnYxLkVuZm9yY2VtZW50S2luZFIEa2lu'
+    'ZBIbCglydWxlX2NvZGUYAyABKAlSCHJ1bGVDb2RlEjkKCmNyZWF0ZWRfYXQYBCABKAsyGi5nb2'
+    '9nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQSOQoKZXhwaXJlc19hdBgFIAEoCzIa'
+    'Lmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWV4cGlyZXNBdBIWCgZhY3RpdmUYBiABKAhSBm'
+    'FjdGl2ZRJFCgxhcHBlYWxfc3RhdGUYByABKA4yIi5kemVyb3RoLm1vZGVyYXRpb24udjEuQXBw'
+    'ZWFsU3RhdGVSC2FwcGVhbFN0YXRlEkgKC3RhcmdldF90eXBlGAggASgOMicuZHplcm90aC5tb2'
+    'RlcmF0aW9uLnYxLlJlcG9ydFRhcmdldFR5cGVSCnRhcmdldFR5cGUSHQoKY29udGVudF9pZBgJ'
+    'IAEoCVIJY29udGVudElkEkYKEWFwcGVhbF9kZWNpZGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3'
+    'RvYnVmLlRpbWVzdGFtcFIPYXBwZWFsRGVjaWRlZEF0');
+
+@$core.Deprecated('Use staffEnforcementDescriptor instead')
+const StaffEnforcement$json = {
+  '1': 'StaffEnforcement',
+  '2': [
+    {
+      '1': 'enforcement',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.Enforcement',
+      '10': 'enforcement'
+    },
+    {'1': 'user_id', '3': 2, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {'1': 'issued_by', '3': 3, '4': 1, '5': 9, '8': {}, '10': 'issuedBy'},
+    {'1': 'case_id', '3': 4, '4': 1, '5': 9, '10': 'caseId'},
+    {'1': 'note', '3': 5, '4': 1, '5': 9, '10': 'note'},
+    {'1': 'appeal_text', '3': 6, '4': 1, '5': 9, '10': 'appealText'},
+    {
+      '1': 'appealed_at',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'appealedAt'
+    },
+  ],
+};
+
+/// Descriptor for `StaffEnforcement`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List staffEnforcementDescriptor = $convert.base64Decode(
+    'ChBTdGFmZkVuZm9yY2VtZW50EkQKC2VuZm9yY2VtZW50GAEgASgLMiIuZHplcm90aC5tb2Rlcm'
+    'F0aW9uLnYxLkVuZm9yY2VtZW50UgtlbmZvcmNlbWVudBIdCgd1c2VyX2lkGAIgASgJQgTo4BgB'
+    'UgZ1c2VySWQSIQoJaXNzdWVkX2J5GAMgASgJQgTo4BgBUghpc3N1ZWRCeRIXCgdjYXNlX2lkGA'
+    'QgASgJUgZjYXNlSWQSEgoEbm90ZRgFIAEoCVIEbm90ZRIfCgthcHBlYWxfdGV4dBgGIAEoCVIK'
+    'YXBwZWFsVGV4dBI7CgthcHBlYWxlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3'
+    'RhbXBSCmFwcGVhbGVkQXQ=');
+
+@$core.Deprecated('Use getMyEnforcementsRequestDescriptor instead')
+const GetMyEnforcementsRequest$json = {
+  '1': 'GetMyEnforcementsRequest',
+};
+
+/// Descriptor for `GetMyEnforcementsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMyEnforcementsRequestDescriptor =
+    $convert.base64Decode('ChhHZXRNeUVuZm9yY2VtZW50c1JlcXVlc3Q=');
+
+@$core.Deprecated('Use getMyEnforcementsResponseDescriptor instead')
+const GetMyEnforcementsResponse$json = {
+  '1': 'GetMyEnforcementsResponse',
+  '2': [
+    {
+      '1': 'enforcements',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.Enforcement',
+      '10': 'enforcements'
+    },
+  ],
+};
+
+/// Descriptor for `GetMyEnforcementsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getMyEnforcementsResponseDescriptor =
+    $convert.base64Decode(
+        'ChlHZXRNeUVuZm9yY2VtZW50c1Jlc3BvbnNlEkYKDGVuZm9yY2VtZW50cxgBIAMoCzIiLmR6ZX'
+        'JvdGgubW9kZXJhdGlvbi52MS5FbmZvcmNlbWVudFIMZW5mb3JjZW1lbnRz');
+
+@$core.Deprecated('Use submitAppealRequestDescriptor instead')
+const SubmitAppealRequest$json = {
+  '1': 'SubmitAppealRequest',
+  '2': [
+    {'1': 'enforcement_id', '3': 1, '4': 1, '5': 9, '10': 'enforcementId'},
+    {'1': 'text', '3': 2, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'idempotency_key', '3': 3, '4': 1, '5': 9, '10': 'idempotencyKey'},
+  ],
+};
+
+/// Descriptor for `SubmitAppealRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List submitAppealRequestDescriptor = $convert.base64Decode(
+    'ChNTdWJtaXRBcHBlYWxSZXF1ZXN0EiUKDmVuZm9yY2VtZW50X2lkGAEgASgJUg1lbmZvcmNlbW'
+    'VudElkEhIKBHRleHQYAiABKAlSBHRleHQSJwoPaWRlbXBvdGVuY3lfa2V5GAMgASgJUg5pZGVt'
+    'cG90ZW5jeUtleQ==');
+
+@$core.Deprecated('Use submitAppealResponseDescriptor instead')
+const SubmitAppealResponse$json = {
+  '1': 'SubmitAppealResponse',
+  '2': [
+    {
+      '1': 'enforcement',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.Enforcement',
+      '10': 'enforcement'
+    },
+  ],
+};
+
+/// Descriptor for `SubmitAppealResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List submitAppealResponseDescriptor = $convert.base64Decode(
+    'ChRTdWJtaXRBcHBlYWxSZXNwb25zZRJECgtlbmZvcmNlbWVudBgBIAEoCzIiLmR6ZXJvdGgubW'
+    '9kZXJhdGlvbi52MS5FbmZvcmNlbWVudFILZW5mb3JjZW1lbnQ=');
+
+@$core.Deprecated('Use enforceAccountRequestDescriptor instead')
+const EnforceAccountRequest$json = {
+  '1': 'EnforceAccountRequest',
+  '2': [
+    {'1': 'case_id', '3': 1, '4': 1, '5': 9, '10': 'caseId'},
+    {
+      '1': 'kind',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.EnforcementKind',
+      '10': 'kind'
+    },
+    {'1': 'duration_days', '3': 3, '4': 1, '5': 5, '10': 'durationDays'},
+    {'1': 'rule_code', '3': 4, '4': 1, '5': 9, '10': 'ruleCode'},
+    {'1': 'note', '3': 5, '4': 1, '5': 9, '10': 'note'},
+    {'1': 'idempotency_key', '3': 6, '4': 1, '5': 9, '10': 'idempotencyKey'},
+  ],
+};
+
+/// Descriptor for `EnforceAccountRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enforceAccountRequestDescriptor = $convert.base64Decode(
+    'ChVFbmZvcmNlQWNjb3VudFJlcXVlc3QSFwoHY2FzZV9pZBgBIAEoCVIGY2FzZUlkEjoKBGtpbm'
+    'QYAiABKA4yJi5kemVyb3RoLm1vZGVyYXRpb24udjEuRW5mb3JjZW1lbnRLaW5kUgRraW5kEiMK'
+    'DWR1cmF0aW9uX2RheXMYAyABKAVSDGR1cmF0aW9uRGF5cxIbCglydWxlX2NvZGUYBCABKAlSCH'
+    'J1bGVDb2RlEhIKBG5vdGUYBSABKAlSBG5vdGUSJwoPaWRlbXBvdGVuY3lfa2V5GAYgASgJUg5p'
+    'ZGVtcG90ZW5jeUtleQ==');
+
+@$core.Deprecated('Use enforceAccountResponseDescriptor instead')
+const EnforceAccountResponse$json = {
+  '1': 'EnforceAccountResponse',
+  '2': [
+    {
+      '1': 'enforcement',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.StaffEnforcement',
+      '10': 'enforcement'
+    },
+  ],
+};
+
+/// Descriptor for `EnforceAccountResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List enforceAccountResponseDescriptor =
+    $convert.base64Decode(
+        'ChZFbmZvcmNlQWNjb3VudFJlc3BvbnNlEkkKC2VuZm9yY2VtZW50GAEgASgLMicuZHplcm90aC'
+        '5tb2RlcmF0aW9uLnYxLlN0YWZmRW5mb3JjZW1lbnRSC2VuZm9yY2VtZW50');
+
+@$core.Deprecated('Use listAppealsRequestDescriptor instead')
+const ListAppealsRequest$json = {
+  '1': 'ListAppealsRequest',
+  '2': [
+    {'1': 'page_size', '3': 1, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 2, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListAppealsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listAppealsRequestDescriptor = $convert.base64Decode(
+    'ChJMaXN0QXBwZWFsc1JlcXVlc3QSGwoJcGFnZV9zaXplGAEgASgFUghwYWdlU2l6ZRIdCgpwYW'
+    'dlX3Rva2VuGAIgASgJUglwYWdlVG9rZW4=');
+
+@$core.Deprecated('Use listAppealsResponseDescriptor instead')
+const ListAppealsResponse$json = {
+  '1': 'ListAppealsResponse',
+  '2': [
+    {
+      '1': 'appeals',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.StaffEnforcement',
+      '10': 'appeals'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListAppealsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listAppealsResponseDescriptor = $convert.base64Decode(
+    'ChNMaXN0QXBwZWFsc1Jlc3BvbnNlEkEKB2FwcGVhbHMYASADKAsyJy5kemVyb3RoLm1vZGVyYX'
+    'Rpb24udjEuU3RhZmZFbmZvcmNlbWVudFIHYXBwZWFscxImCg9uZXh0X3BhZ2VfdG9rZW4YAiAB'
+    'KAlSDW5leHRQYWdlVG9rZW4=');
+
+@$core.Deprecated('Use resolveAppealRequestDescriptor instead')
+const ResolveAppealRequest$json = {
+  '1': 'ResolveAppealRequest',
+  '2': [
+    {'1': 'enforcement_id', '3': 1, '4': 1, '5': 9, '10': 'enforcementId'},
+    {
+      '1': 'decision',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.moderation.v1.AppealDecision',
+      '10': 'decision'
+    },
+    {'1': 'note', '3': 3, '4': 1, '5': 9, '10': 'note'},
+  ],
+};
+
+/// Descriptor for `ResolveAppealRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resolveAppealRequestDescriptor = $convert.base64Decode(
+    'ChRSZXNvbHZlQXBwZWFsUmVxdWVzdBIlCg5lbmZvcmNlbWVudF9pZBgBIAEoCVINZW5mb3JjZW'
+    '1lbnRJZBJBCghkZWNpc2lvbhgCIAEoDjIlLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5BcHBlYWxE'
+    'ZWNpc2lvblIIZGVjaXNpb24SEgoEbm90ZRgDIAEoCVIEbm90ZQ==');
+
+@$core.Deprecated('Use resolveAppealResponseDescriptor instead')
+const ResolveAppealResponse$json = {
+  '1': 'ResolveAppealResponse',
+  '2': [
+    {
+      '1': 'enforcement',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.StaffEnforcement',
+      '10': 'enforcement'
+    },
+  ],
+};
+
+/// Descriptor for `ResolveAppealResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resolveAppealResponseDescriptor = $convert.base64Decode(
+    'ChVSZXNvbHZlQXBwZWFsUmVzcG9uc2USSQoLZW5mb3JjZW1lbnQYASABKAsyJy5kemVyb3RoLm'
+    '1vZGVyYXRpb24udjEuU3RhZmZFbmZvcmNlbWVudFILZW5mb3JjZW1lbnQ=');
+
 const $core.Map<$core.String, $core.dynamic> ModerationServiceBase$json = {
   '1': 'ModerationService',
   '2': [
@@ -750,6 +1108,17 @@ const $core.Map<$core.String, $core.dynamic> ModerationServiceBase$json = {
       '1': 'ReportContent',
       '2': '.dzeroth.moderation.v1.ReportContentRequest',
       '3': '.dzeroth.moderation.v1.ReportContentResponse'
+    },
+    {
+      '1': 'GetMyEnforcements',
+      '2': '.dzeroth.moderation.v1.GetMyEnforcementsRequest',
+      '3': '.dzeroth.moderation.v1.GetMyEnforcementsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'SubmitAppeal',
+      '2': '.dzeroth.moderation.v1.SubmitAppealRequest',
+      '3': '.dzeroth.moderation.v1.SubmitAppealResponse'
     },
   ],
 };
@@ -759,13 +1128,25 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     ModerationServiceBase$messageJson = {
   '.dzeroth.moderation.v1.ReportContentRequest': ReportContentRequest$json,
   '.dzeroth.moderation.v1.ReportContentResponse': ReportContentResponse$json,
+  '.dzeroth.moderation.v1.GetMyEnforcementsRequest':
+      GetMyEnforcementsRequest$json,
+  '.dzeroth.moderation.v1.GetMyEnforcementsResponse':
+      GetMyEnforcementsResponse$json,
+  '.dzeroth.moderation.v1.Enforcement': Enforcement$json,
+  '.google.protobuf.Timestamp': $0.Timestamp$json,
+  '.dzeroth.moderation.v1.SubmitAppealRequest': SubmitAppealRequest$json,
+  '.dzeroth.moderation.v1.SubmitAppealResponse': SubmitAppealResponse$json,
 };
 
 /// Descriptor for `ModerationService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
 final $typed_data.Uint8List moderationServiceDescriptor = $convert.base64Decode(
     'ChFNb2RlcmF0aW9uU2VydmljZRJqCg1SZXBvcnRDb250ZW50EisuZHplcm90aC5tb2RlcmF0aW'
     '9uLnYxLlJlcG9ydENvbnRlbnRSZXF1ZXN0GiwuZHplcm90aC5tb2RlcmF0aW9uLnYxLlJlcG9y'
-    'dENvbnRlbnRSZXNwb25zZQ==');
+    'dENvbnRlbnRSZXNwb25zZRJ7ChFHZXRNeUVuZm9yY2VtZW50cxIvLmR6ZXJvdGgubW9kZXJhdG'
+    'lvbi52MS5HZXRNeUVuZm9yY2VtZW50c1JlcXVlc3QaMC5kemVyb3RoLm1vZGVyYXRpb24udjEu'
+    'R2V0TXlFbmZvcmNlbWVudHNSZXNwb25zZSIDkAIBEmcKDFN1Ym1pdEFwcGVhbBIqLmR6ZXJvdG'
+    'gubW9kZXJhdGlvbi52MS5TdWJtaXRBcHBlYWxSZXF1ZXN0GisuZHplcm90aC5tb2RlcmF0aW9u'
+    'LnYxLlN1Ym1pdEFwcGVhbFJlc3BvbnNl');
 
 const $core.Map<$core.String, $core.dynamic> ModerationAdminServiceBase$json = {
   '1': 'ModerationAdminService',
@@ -803,6 +1184,22 @@ const $core.Map<$core.String, $core.dynamic> ModerationAdminServiceBase$json = {
       '2': '.dzeroth.moderation.v1.ResolveCaseRequest',
       '3': '.dzeroth.moderation.v1.ResolveCaseResponse'
     },
+    {
+      '1': 'EnforceAccount',
+      '2': '.dzeroth.moderation.v1.EnforceAccountRequest',
+      '3': '.dzeroth.moderation.v1.EnforceAccountResponse'
+    },
+    {
+      '1': 'ListAppeals',
+      '2': '.dzeroth.moderation.v1.ListAppealsRequest',
+      '3': '.dzeroth.moderation.v1.ListAppealsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ResolveAppeal',
+      '2': '.dzeroth.moderation.v1.ResolveAppealRequest',
+      '3': '.dzeroth.moderation.v1.ResolveAppealResponse'
+    },
   ],
 };
 
@@ -828,6 +1225,14 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.moderation.v1.ReleaseCaseResponse': ReleaseCaseResponse$json,
   '.dzeroth.moderation.v1.ResolveCaseRequest': ResolveCaseRequest$json,
   '.dzeroth.moderation.v1.ResolveCaseResponse': ResolveCaseResponse$json,
+  '.dzeroth.moderation.v1.EnforceAccountRequest': EnforceAccountRequest$json,
+  '.dzeroth.moderation.v1.EnforceAccountResponse': EnforceAccountResponse$json,
+  '.dzeroth.moderation.v1.StaffEnforcement': StaffEnforcement$json,
+  '.dzeroth.moderation.v1.Enforcement': Enforcement$json,
+  '.dzeroth.moderation.v1.ListAppealsRequest': ListAppealsRequest$json,
+  '.dzeroth.moderation.v1.ListAppealsResponse': ListAppealsResponse$json,
+  '.dzeroth.moderation.v1.ResolveAppealRequest': ResolveAppealRequest$json,
+  '.dzeroth.moderation.v1.ResolveAppealResponse': ResolveAppealResponse$json,
 };
 
 /// Descriptor for `ModerationAdminService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -843,4 +1248,10 @@ final $typed_data.Uint8List moderationAdminServiceDescriptor = $convert.base64De
     'ZHplcm90aC5tb2RlcmF0aW9uLnYxLlJlbGVhc2VDYXNlUmVxdWVzdBoqLmR6ZXJvdGgubW9kZX'
     'JhdGlvbi52MS5SZWxlYXNlQ2FzZVJlc3BvbnNlEmQKC1Jlc29sdmVDYXNlEikuZHplcm90aC5t'
     'b2RlcmF0aW9uLnYxLlJlc29sdmVDYXNlUmVxdWVzdBoqLmR6ZXJvdGgubW9kZXJhdGlvbi52MS'
-    '5SZXNvbHZlQ2FzZVJlc3BvbnNl');
+    '5SZXNvbHZlQ2FzZVJlc3BvbnNlEm0KDkVuZm9yY2VBY2NvdW50EiwuZHplcm90aC5tb2RlcmF0'
+    'aW9uLnYxLkVuZm9yY2VBY2NvdW50UmVxdWVzdBotLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5Fbm'
+    'ZvcmNlQWNjb3VudFJlc3BvbnNlEmkKC0xpc3RBcHBlYWxzEikuZHplcm90aC5tb2RlcmF0aW9u'
+    'LnYxLkxpc3RBcHBlYWxzUmVxdWVzdBoqLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5MaXN0QXBwZW'
+    'Fsc1Jlc3BvbnNlIgOQAgESagoNUmVzb2x2ZUFwcGVhbBIrLmR6ZXJvdGgubW9kZXJhdGlvbi52'
+    'MS5SZXNvbHZlQXBwZWFsUmVxdWVzdBosLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5SZXNvbHZlQX'
+    'BwZWFsUmVzcG9uc2U=');
