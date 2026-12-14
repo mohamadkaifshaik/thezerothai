@@ -17,6 +17,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   TF_VERSION: "1.16.2" # must be >= the version that last wrote remote state
   TFLINT_VERSION: "v0.53.0"

@@ -52,6 +52,11 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   SubscriptionPhase? _awaitingPurchase;
   DateTime? _fetchedAt;
   Future<void>? _inFlight;
+  Future<void>? _offeringsInFlight;
+  bool _offeringsRequested = false;
+
+  bool get isLoadingOfferings => _offeringsInFlight != null;
+  bool get offeringsRequested => _offeringsRequested;
 
   /// Call from auth-session wiring, including a direct A-to-B switch. Old
   /// requests may finish, but their result cannot enter the next account's UI.
@@ -60,6 +65,8 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     _generation++;
     _awaitingPurchase = null;
     _fetchedAt = null;
+    _offeringsInFlight = null;
+    _offeringsRequested = false;
     _repository.clearSession();
     if (uid == null || uid.isEmpty) {
       emit(const SubscriptionState());
@@ -75,7 +82,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       _generation == generation &&
       _sessionEpoch.value == epoch;
 
-  Future<void> refresh() async {
+  Future<void> refresh({bool loadOfferings = false}) async {
     final uid = state.uid;
     if (isClosed ||
         uid == null ||
@@ -97,7 +104,15 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       if (tier == SubscriptionTier.plus || tier == SubscriptionTier.premium) {
         _awaitingPurchase = null;
       }
-      final offerings = access.purchasesAvailable && _awaitingPurchase == null
+      // Defer store SDK initialization (RevenueCat configure + offerings fetch)
+      // until the user opens the Plus/upsell UI, unless offerings were already
+      // requested for this session.
+      final shouldLoadOfferings =
+          (loadOfferings || _offeringsRequested) &&
+          access.purchasesAvailable &&
+          _awaitingPurchase == null &&
+          tier == SubscriptionTier.free;
+      final offerings = shouldLoadOfferings
           ? await _repository.getOfferings(uid)
           : const <SubscriptionOffering>[];
       if (!_current(uid, generation, epoch)) return;
@@ -117,10 +132,51 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     }
   }
 
+  /// Lazily loads store offerings (initializing the native billing SDK on
+  /// first use) when the user opens the Plus/upsell UI.
+  Future<void> ensureOfferingsLoaded() {
+    if (_offeringsInFlight case final running?) return running;
+    final uid = state.uid;
+    final access = state.access;
+    _offeringsRequested = true;
+    if (isClosed ||
+        uid == null ||
+        state.phase != SubscriptionPhase.ready ||
+        access == null ||
+        !access.purchasesAvailable ||
+        _awaitingPurchase != null ||
+        access.effectiveTier(_now()) != SubscriptionTier.free ||
+        state.offerings.isNotEmpty) {
+      return Future.value();
+    }
+    final generation = _generation;
+    final epoch = _sessionEpoch.value;
+    final future = () async {
+      try {
+        final offerings = await _repository.getOfferings(uid);
+        if (!_current(uid, generation, epoch)) return;
+        emit(
+          SubscriptionState(
+            phase: state.phase,
+            uid: uid,
+            access: state.access,
+            offerings: List.unmodifiable(offerings),
+          ),
+        );
+      } on Object {
+        // Offerings stay empty; the Plus UI shows the unavailable fallback.
+      }
+    }();
+    _offeringsInFlight = future.whenComplete(() {
+      _offeringsInFlight = null;
+    });
+    return _offeringsInFlight!;
+  }
+
   /// Whether to offer the Plus upsell: the signed-in account's status is
-  /// loaded and verified Free, the server says Plus can be bought, there is
-  /// an offering to buy, and this build has a store to buy it in. False
-  /// whenever any of that is unknown.
+  /// loaded and verified Free, the server says Plus can be bought, and this
+  /// build has a store to buy it in. Store offerings are fetched lazily when
+  /// the Plus UI opens. False whenever any of that is unknown.
   bool canUpsell() {
     final access = state.access;
     return !isClosed &&
@@ -129,7 +185,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         access != null &&
         access.uid == state.uid &&
         access.purchasesAvailable &&
-        state.offerings.isNotEmpty &&
+        (!_offeringsRequested || state.offerings.isNotEmpty) &&
         access.effectiveTier(_now()) == SubscriptionTier.free &&
         hasStoreUi;
   }

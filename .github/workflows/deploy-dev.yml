@@ -40,6 +40,7 @@ concurrency:
 env:
   # Not KO_GO_PATH: ko reads that variable as the path to the `go` binary.
   API_MAIN_PKG: ./cmd/api
+  MEDIA_SCREEN_MAIN_PKG: ./cmd/media-screen
 
 jobs:
   # Third-party Rust build scripts (build.rs and proc-macros of ~200 crates.io crates) run in `make crypto-web`, so that runs here
@@ -64,6 +65,18 @@ jobs:
           version: "1.100.0"
           targets: wasm32-unknown-unknown
           wasm-bindgen: "true"
+
+      - name: Cache cargo registry and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            crypto/target
+          key: crypto-web-${{ runner.os }}-1.100.0-${{ hashFiles('crypto/Cargo.lock') }}
+          restore-keys: |
+            crypto-web-${{ runner.os }}-1.100.0-
 
       - name: make crypto-web
         run: make crypto-web
@@ -162,6 +175,7 @@ jobs:
           # Latest 1.26 patch (stdlib security fixes); go.mod only states the minimum language version.
           go-version: "1.26.12"
           check-latest: true
+          cache-dependency-path: backend/go.sum
 
       - uses: ko-build/setup-ko@61b4d1d396f5b2e7d6bb6fefdce3dc38d1a13445 # v0.10
         with:
@@ -209,7 +223,7 @@ jobs:
           APP_LINK_ANDROID_SHA256: ${{ vars.DEV_APP_LINK_ANDROID_SHA256 }}
           APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
-          flutter build web --release \
+          flutter build web --release --wasm \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=dev \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
@@ -220,7 +234,7 @@ jobs:
           # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): a warning while unset.
           bash ../scripts/ci/fill-app-link-ids.sh build/web
 
-      - name: Build + push image with ko
+      - name: Build + push images with ko
         id: build
         working-directory: backend
         env:
@@ -229,6 +243,8 @@ jobs:
         run: |
           digest=$(ko build "${API_MAIN_PKG}" --bare -t "${IMAGE_TAG}")
           echo "image=${digest}" >> "$GITHUB_OUTPUT"
+          media_digest=$(KO_DOCKER_REPO="${{ vars.DEV_ARTIFACT_REGISTRY_URL }}/media-screen" ko build "${MEDIA_SCREEN_MAIN_PKG}" --bare -t "${IMAGE_TAG}")
+          echo "media_screen_image=${media_digest}" >> "$GITHUB_OUTPUT"
 
       # A run that waited in the queue (or built slowly) must not promote an older commit after main has moved on. The exception is
       # a move that only touches paths-ignore files: that push starts no run, so this run is the last one coming (check-stale-commit.sh).
@@ -327,14 +343,14 @@ jobs:
         # firebase.json that defines hosting (public: app/build/web) and the /api/** rewrite.
         run: firebase deploy --only hosting --project "${PROJECT}" --non-interactive
 
-      # The private media-screen service runs the same image with the `media-screen` argument and builds GIF and video
-      # contact sheets for the API (used when MEDIA_SCREEN_MODE=remote). It follows the verified API so the two match.
+      # The private media-screen service runs its dedicated ./cmd/media-screen image (with embedded FFmpeg WASM)
+      # and builds GIF and video contact sheets for the API (used when MEDIA_SCREEN_MODE=remote).
       # Skipped with a notice until Terraform creates the service. Last, so a failure here never holds back rules or Hosting.
-      - name: Deploy media-screen (same image, after promotion)
+      - name: Deploy media-screen (dedicated image, after promotion)
         if: success() && steps.mode.outputs.dry_run == 'false'
         timeout-minutes: 10
         env:
           PROJECT: ${{ vars.DEV_PROJECT_ID }}
           REGION: ${{ vars.DEV_REGION }}
-          IMAGE: ${{ steps.build.outputs.image }}
+          IMAGE: ${{ steps.build.outputs.media_screen_image }}
         run: bash scripts/promotion/deploy-media-screen.sh

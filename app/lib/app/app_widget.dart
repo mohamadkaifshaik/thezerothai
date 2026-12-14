@@ -1161,7 +1161,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         viewerAuthorSnapshot(state.profile),
       );
     }
-    if (flagsChanged || apiUserId != _probedUid) {
+    if (!state.flagsPending && (flagsChanged || apiUserId != _probedUid)) {
       _probedUid = apiUserId;
       // Below the version floor Messages shows the update prompt and no
       // conversation list may be read: no probe (0 RPCs).

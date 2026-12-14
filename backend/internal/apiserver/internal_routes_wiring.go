@@ -16,7 +16,6 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
-	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpush"
 )
 
 // internal_routes_wiring.go registers the /internal/* routes: the Pub/Sub push endpoints (jobs, notifications fan-out,
@@ -47,7 +46,6 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	mediaMod, rankingsSvc, ob, postsRepo, featureFlags := d.mediaMod, d.rankingsSvc, d.ob, d.postsRepo, d.featureFlags
 	postsCache, postsSvc, billingMod, notifFanout, realtimeHub := d.postsCache, d.postsSvc, d.billingMod, d.notifFanout, d.realtimeHub
 
-	routes.internal("/internal/", pubsubpush.PlaceholderHandler())
 	// The shared jobs topic's push endpoint and the daily-maintenance backstop. Never behind the
 	// account_lifecycle flag or DEGRADED_MODE (Q8, Q9): an accepted deletion must finish.
 	routes.internal("/internal/pubsub/jobs", lifecycle.JobsHandler())

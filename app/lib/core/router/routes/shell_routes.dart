@@ -46,8 +46,6 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import '../../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../features/posts/presentation/thread/post_detail_screen.dart';
 import '../shell_entries.dart';
-import '../../../features/advertise/presentation/advertise_screen.dart';
-import '../../../features/calls/presentation/calls_screen.dart';
 import '../../../features/creator_studio/presentation/creator_studio_screen.dart';
 import '../../../features/profile/presentation/change_handle_screen.dart';
 import '../../../features/profile/presentation/edit_profile_screen.dart';
@@ -359,16 +357,6 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) =>
         path: AppRouter.creatorStudioPath,
         builder: (context, state) =>
             const AuthGate(child: CreatorStudioScreen()),
-      ),
-    if (kVisibleShells.contains(ShellKind.advertise))
-      GoRoute(
-        path: AppRouter.advertisePath,
-        builder: (context, state) => const AuthGate(child: AdvertiseScreen()),
-      ),
-    if (kVisibleShells.contains(ShellKind.calls))
-      GoRoute(
-        path: AppRouter.callsPath,
-        builder: (context, state) => const AuthGate(child: CallsScreen()),
       ),
     GoRoute(
       path: '/u/:userId',

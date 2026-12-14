@@ -1,3 +1,7 @@
+// Command media-screen is the private Cloud Run service that builds GIF and video contact sheets
+// for the API (MEDIA_SCREEN_MODE=remote). Splitting it from cmd/api keeps the 19.38 MB embedded
+// FFmpeg WASM module and wazero runtime out of cmd/api, and keeps the 25 monolith modules out of
+// media-screen.
 package main
 
 import (
@@ -6,25 +10,27 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/media"
+	"github.com/dzeroth/dzeroth/backend/internal/media/ffmpegdecoder"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 )
 
-// mediaScreenCommand is the first argument that runs this binary as the media-screen service instead of the API: the
-// same image, deployed as a second, private Cloud Run service with this argument (plan 2026-12-10). It builds GIF and
-// video contact sheets for the API (media.NewSheetHandler) and reads only the private upload bucket. No Firestore, no
-// Vision, no user ids.
-const mediaScreenCommand = "media-screen"
-
-// mediaScreenConfig is the service's whole environment.
 type mediaScreenConfig struct {
 	port, projectID, uploadBucket string
 }
 
 func loadMediaScreenConfig(getenv func(string) string) (mediaScreenConfig, error) {
-	c := mediaScreenConfig{port: getenv("PORT"), projectID: getenv("GOOGLE_CLOUD_PROJECT"), uploadBucket: getenv("MEDIA_UPLOAD_BUCKET")}
+	c := mediaScreenConfig{
+		port:         getenv("PORT"),
+		projectID:    getenv("GOOGLE_CLOUD_PROJECT"),
+		uploadBucket: getenv("MEDIA_UPLOAD_BUCKET"),
+	}
 	if c.port == "" {
 		c.port = "8080"
 	}
@@ -34,8 +40,27 @@ func loadMediaScreenConfig(getenv func(string) string) (mediaScreenConfig, error
 	return c, nil
 }
 
-// runMediaScreen compiles the ffmpeg module BEFORE it listens, so Cloud Run's default startup probe (the port accepting
-// connections) passes only on an instance that can build a video sheet at once: no request waits on the compile.
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	c, err := loadMediaScreenConfig(os.Getenv)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err.Error())
+		os.Exit(1)
+	}
+	log := logger.New(c.projectID)
+	slog.SetDefault(log)
+
+	media.RegisterVideoDecoder(ffmpegdecoder.New())
+	if err := runMediaScreen(ctx, c, log); err != nil {
+		log.Error("fatal", "error", err.Error())
+		os.Exit(1)
+	}
+}
+
+// runMediaScreen compiles the ffmpeg module BEFORE it listens, so Cloud Run's default startup probe
+// passes only on an instance that can build a video sheet at once: no request waits on the compile.
 func runMediaScreen(ctx context.Context, c mediaScreenConfig, log *slog.Logger) error {
 	took, err := media.WarmVideoDecoder()
 	if err != nil {
@@ -57,7 +82,7 @@ func runMediaScreen(ctx context.Context, c mediaScreenConfig, log *slog.Logger) 
 	}
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("listening", "port", c.port, "mode", mediaScreenCommand)
+		log.Info("listening", "port", c.port, "mode", "media-screen")
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 			return
@@ -74,9 +99,4 @@ func runMediaScreen(ctx context.Context, c mediaScreenConfig, log *slog.Logger) 
 	shCtx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	return srv.Shutdown(shCtx)
-}
-
-// isMediaScreen reports whether args ask for the media-screen service.
-func isMediaScreen(args []string) bool {
-	return len(args) > 1 && args[1] == mediaScreenCommand
 }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
@@ -26,17 +27,21 @@ type Deps struct {
 	CacheTTL    time.Duration
 }
 
+var defaultBrandCard = sync.OnceValue(func() []byte {
+	b, _ := RenderBrandCard()
+	return b
+})
+
 // Handler serves unauthenticated SSR preview pages and dynamic Open Graph PNG cards.
 type Handler struct {
-	origin    string
-	plans     PlanReader
-	posts     PostReader
-	comms     CommunityReader
-	rankings  RankingsReader
-	flags     FlagChecker
-	log       *slog.Logger
-	ogCache   *cache.LRU[string, []byte]
-	brandCard []byte
+	origin   string
+	plans    PlanReader
+	posts    PostReader
+	comms    CommunityReader
+	rankings RankingsReader
+	flags    FlagChecker
+	log      *slog.Logger
+	ogCache  *cache.LRU[string, []byte]
 }
 
 // NewHandler constructs a Handler with an in-memory LRU cache for rendered OG PNG images.
@@ -53,17 +58,15 @@ func NewHandler(d Deps) *Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	brand, _ := RenderBrandCard()
 	return &Handler{
-		origin:    origin,
-		plans:     d.Plans,
-		posts:     d.Posts,
-		comms:     d.Communities,
-		rankings:  d.Rankings,
-		flags:     d.Flags,
-		log:       log,
-		ogCache:   cache.New[string, []byte](256, ttl),
-		brandCard: brand,
+		origin:   origin,
+		plans:    d.Plans,
+		posts:    d.Posts,
+		comms:    d.Communities,
+		rankings: d.Rankings,
+		flags:    d.Flags,
+		log:      log,
+		ogCache:  cache.New[string, []byte](256, ttl),
 	}
 }
 
@@ -236,7 +239,7 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.enabled() {
-		h.writePNG(w, r, h.brandCard, false)
+		h.writePNG(w, r, defaultBrandCard(), false)
 		return
 	}
 
@@ -246,11 +249,11 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if tail == "default.png" {
-		h.writePNG(w, r, h.brandCard, true)
+		h.writePNG(w, r, defaultBrandCard(), true)
 		return
 	}
 	if !strings.HasSuffix(tail, ".png") {
-		h.writePNG(w, r, h.brandCard, false)
+		h.writePNG(w, r, defaultBrandCard(), false)
 		return
 	}
 	key := "og:" + tail
@@ -295,7 +298,7 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil || len(pngBytes) == 0 {
-		h.writePNG(w, r, h.brandCard, false)
+		h.writePNG(w, r, defaultBrandCard(), false)
 		return
 	}
 	h.ogCache.Set(key, pngBytes)

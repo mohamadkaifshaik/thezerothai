@@ -16,8 +16,6 @@ import (
 	"syscall"
 	"time"
 
-	_ "go.uber.org/automaxprocs" // right-sizes GOMAXPROCS for the container's cgroup CPU limit
-
 	"github.com/dzeroth/dzeroth/backend/internal/apiserver"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
@@ -29,21 +27,6 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-
-	if isMediaScreen(os.Args) {
-		c, err := loadMediaScreenConfig(os.Getenv)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, err.Error())
-			os.Exit(1)
-		}
-		log := logger.New(c.projectID)
-		slog.SetDefault(log)
-		if err := runMediaScreen(ctx, c, log); err != nil {
-			log.Error("fatal", "error", err.Error())
-			os.Exit(1)
-		}
-		return
-	}
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -61,12 +44,19 @@ func main() {
 }
 
 func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-	// The App Check verifier is built lazily (on the first token), so prove at startup that it can be built:
-	// a broken setup must stop the deploy here, not reject every request later.
-	if err := authn.CheckAppCheck(ctx, cfg.ProjectID); err != nil {
+	localDecoderRegistered := registerLocalVideoDecoder()
+	if cfg.MediaScreenMode == config.MediaScreenRemote {
+		// Safety net if built with -tags=localffmpeg: release any embedded FFmpeg WASM bytes immediately.
+		media.FreeVideoDecoderEmbed()
+	}
+
+	// Validate static App Check config before ListenAndServe; warm the single JWKS client
+	// asynchronously after the server is listening so cold start does not block on HTTPS.
+	appCheckVerifier, err := authn.NewAppCheckVerifier(ctx, cfg.ProjectID)
+	if err != nil {
 		return fmt.Errorf("app check: %w", err)
 	}
-	mux, fsClient, err := apiserver.Build(ctx, cfg, log)
+	mux, fsClient, err := apiserver.BuildWithAppCheck(ctx, cfg, log, appCheckVerifier)
 	if err != nil {
 		return err
 	}
@@ -103,8 +93,19 @@ func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		errCh <- nil
 	}()
 
+	go func() {
+		_ = mw.RecoverGo(ctx, log, "startup/warm_app_check", func() error {
+			warmCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			if err := authn.WarmAppCheck(warmCtx, appCheckVerifier); err != nil {
+				log.Warn("app_check_warm_failed", "error", err.Error())
+			}
+			return nil
+		})()
+	}()
+
 	// With MEDIA_SCREEN_MODE=remote the sheets are built on media-screen: this instance never needs the decoder.
-	if cfg.MediaScreenMode != config.MediaScreenRemote {
+	if cfg.MediaScreenMode != config.MediaScreenRemote && localDecoderRegistered {
 		go func() {
 			_ = mw.RecoverGo(ctx, log, "startup/warm_video_decoder", func() error {
 				warmVideoDecoder(ctx, log)

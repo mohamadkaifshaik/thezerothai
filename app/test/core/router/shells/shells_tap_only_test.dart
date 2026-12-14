@@ -257,10 +257,7 @@ void main() {
     shellsTest('opening and leaving Home and the shell pages', (tester) async {
       final app = await pumpShellsApp(tester);
       for (final path in [
-        AppRouter.callsPath,
-        AppRouter.homePath,
         AppRouter.creatorStudioPath,
-        AppRouter.advertisePath,
         AppRouter.homePath,
       ]) {
         app.router.router.go(path);

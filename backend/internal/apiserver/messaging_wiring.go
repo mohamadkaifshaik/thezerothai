@@ -230,7 +230,11 @@ func registerMessaging(routes *routeTable, cfg config.Config, log *slog.Logger, 
 	// The mls_init welcome-device check reads the key directory, bound below once keys is built.
 	keyDevices := &lateKeyDevices{}
 	// Real-time WebSocket hub + Cloud Pub/Sub fan-out for opaque MLS hints, typing, and presence.
-	realtimeHub := realtime.NewHub(nil, log, time.Now)
+	// Guarded on REALTIME_WS so it is neither allocated nor invoked on DM sends while disabled.
+	var realtimeHub *realtime.Hub
+	if cfg.RealtimeWS {
+		realtimeHub = realtime.NewHub(nil, log, time.Now)
+	}
 	messagingSvc := messaging.New(featureFlags, messaging.Deps{
 		Repo: messagingRepo, Groups: messagingRepo, Social: graphSvc, Profiles: identitySvc.(identity.Directory), Events: messageNotifier{slot: notifSlot, hub: realtimeHub},
 		TxSocial: graphRepo, TxProfiles: identityRepo, AllowAnonymous: cfg.AuthEmulator, // Recipient graph and users doc in the send transaction

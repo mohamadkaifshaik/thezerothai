@@ -1,8 +1,6 @@
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
-import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,49 +97,6 @@ void main() {
         ),
         findsNothing,
       );
-    });
-
-    shellsTest('Advertise, $dp: header, Back and the off button', (
-      tester,
-    ) async {
-      await pumpShellsApp(
-        tester,
-        location: AppRouter.advertisePath,
-        size: size,
-      );
-      final r = _read(tester, find.byType(AdvertiseScreen));
-
-      expect(r.headers, contains('Advertise'));
-      expect(r.buttons, ['Back', 'Not available yet']);
-      expect(r.tappable, ['Back']);
-    });
-
-    shellsTest('Advertise with the address set, $dp: Back and Email us', (
-      tester,
-    ) async {
-      final before = kAdvertisingContactEmail;
-      kAdvertisingContactEmail = 'comingsoon@dzeroth.com';
-      addTearDown(() => kAdvertisingContactEmail = before);
-      await pumpShellsApp(
-        tester,
-        location: AppRouter.advertisePath,
-        size: size,
-      );
-      final r = _read(tester, find.byType(AdvertiseScreen));
-
-      expect(r.buttons, unorderedEquals(['Back', 'Email us']));
-      expect(r.tappable, unorderedEquals(['Back', 'Email us']));
-    });
-
-    shellsTest('Calls, $dp: headers, Back and the notification toggle', (
-      tester,
-    ) async {
-      await pumpShellsApp(tester, location: AppRouter.callsPath, size: size);
-      final r = _read(tester, find.byType(CallsScreen));
-
-      expect(r.headers, containsAll(['Calls', 'Calls are on the way.']));
-      expect(r.buttons, ['Back', 'Notify me when it’s ready']);
-      expect(r.tappable, ['Back', 'Notify me when it’s ready']);
     });
 
     shellsTest('Premium pop-up, $dp: title header, cards once, only Close', (

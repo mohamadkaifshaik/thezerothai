@@ -10,6 +10,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 )
 
 // buildOption changes how build wires the handler. Only tests pass one; Build passes none.
@@ -30,6 +31,9 @@ type buildOpts struct {
 	// inlineNotifications receives the inline emitter (NOTIFICATIONS_DELIVERY=inline only), so a test can Wait for every
 	// delivery an RPC started instead of polling for the rows.
 	inlineNotifications func(*notifications.InlineEmitter)
+	// appCheckVerifier overrides the default verifier constructed by build (used by BuildWithAppCheck so cmd/api can
+	// warm the single verifier asynchronously after ListenAndServe).
+	appCheckVerifier authn.AppCheckVerifier
 }
 
 // protectedSeam is one place the protected-author set (or the Audience built on it) is wired into a module.

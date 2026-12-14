@@ -37,12 +37,6 @@ const kCommunityJoinRequestsLimit = 'community_join_requests';
 const kCommunityJoinDeclinedLimit = 'community_join_declined';
 const kMaxCommunityJoinRequests = 20;
 
-/// `metadata["limit"]` of the daily RATE_LIMITED caps (read as
-/// `RateLimitedException.limitName`).
-const kCommunityModActionsDailyLimit = 'community_mod_actions_daily';
-const kCommunityPostsPerCommunityDailyLimit =
-    'community_posts_per_community_daily';
-
 /// The server's caps, for disabling an action with the reason before a wasted
 /// call. The server stays authoritative (LIMIT_REACHED).
 const kMaxCommunitiesOwned = 2;

@@ -1,7 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show compute;
-import 'package:html/parser.dart' as html;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:http/http.dart' as http;
 
 import 'link_preview_client.dart'
@@ -99,27 +98,121 @@ Future<LinkPreviewMetadata?> _readPreview(http.Client client, Uri uri) async {
         markup = utf8.decode(bytes, allowMalformed: true);
       }
     }
-    return compute(_parseHtmlMetadata, markup);
+    return compute(parseHtmlMetadata, markup);
   }
   return null;
 }
 
-LinkPreviewMetadata? _parseHtmlMetadata(String markup) {
-  final head = html.parse(markup).head;
-  String read(String selector, int limit) {
-    final element = head?.querySelector(selector);
-    final value = (element?.attributes['content'] ?? element?.text ?? '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    return String.fromCharCodes(value.runes.take(limit));
+final _headBlockRe = RegExp(
+  r'<head\b[^>]*>([\s\S]*?)</head\s*>',
+  caseSensitive: false,
+);
+final _bodyStartRe = RegExp(r'<body\b', caseSensitive: false);
+final _commentRe = RegExp(r'<!--[\s\S]*?-->');
+final _titleRe = RegExp(
+  r'<title\b[^>]*>([\s\S]*?)</title\s*>',
+  caseSensitive: false,
+);
+final _metaTagRe = RegExp(
+  r'''<meta\b((?:"[^"]*"|'[^']*'|[^>"'])*)>''',
+  caseSensitive: false,
+);
+final _attrRe = RegExp(
+  r'''([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))''',
+);
+final _entityRe = RegExp(r'&(?:#x([0-9a-fA-F]+)|#([0-9]+)|([a-zA-Z]+));');
+
+String _decodeEntities(String input) => input.replaceAllMapped(_entityRe, (m) {
+  if (m.group(1) case final hex?) {
+    final cp = int.tryParse(hex, radix: 16);
+    if (cp != null && cp > 0 && cp <= 0x10FFFF) {
+      return String.fromCharCode(cp);
+    }
+  } else if (m.group(2) case final dec?) {
+    final cp = int.tryParse(dec);
+    if (cp != null && cp > 0 && cp <= 0x10FFFF) {
+      return String.fromCharCode(cp);
+    }
+  } else {
+    return switch (m.group(3)?.toLowerCase()) {
+      'amp' => '&',
+      'lt' => '<',
+      'gt' => '>',
+      'quot' => '"',
+      'apos' => "'",
+      'nbsp' => ' ',
+      'mdash' => '\u2014',
+      'ndash' => '\u2013',
+      'hellip' => '\u2026',
+      'lsquo' => '\u2018',
+      'rsquo' => '\u2019',
+      'ldquo' => '\u201C',
+      'rdquo' => '\u201D',
+      _ => m.group(0)!,
+    };
+  }
+  return m.group(0)!;
+});
+
+String _normalize(String raw, int limit) {
+  final value = _decodeEntities(raw).replaceAll(RegExp(r'\s+'), ' ').trim();
+  return String.fromCharCodes(value.runes.take(limit));
+}
+
+/// Lightweight `<head>` scanner extracting `og:title`, `<title>`,
+/// `og:description`, and `meta[name="description"]` without pulling in a full
+/// HTML5 DOM parser (`package:html`).
+@visibleForTesting
+LinkPreviewMetadata? parseHtmlMetadata(String markup) {
+  String scope;
+  final headMatch = _headBlockRe.firstMatch(markup);
+  if (headMatch != null) {
+    scope = headMatch.group(1)!;
+  } else {
+    final bodyMatch = _bodyStartRe.firstMatch(markup);
+    scope = bodyMatch != null ? markup.substring(0, bodyMatch.start) : markup;
+  }
+  scope = scope.replaceAll(_commentRe, '');
+
+  String? ogTitle;
+  String? ogDescription;
+  String? metaDescription;
+
+  for (final tag in _metaTagRe.allMatches(scope)) {
+    final attrsRaw = tag.group(1) ?? '';
+    String? property;
+    String? name;
+    String? content;
+    for (final a in _attrRe.allMatches(attrsRaw)) {
+      final k = a.group(1)!.toLowerCase();
+      final v = a.group(2) ?? a.group(3) ?? a.group(4) ?? '';
+      if (k == 'property') {
+        property = v.trim().toLowerCase();
+      } else if (k == 'name') {
+        name = v.trim().toLowerCase();
+      } else if (k == 'content') {
+        content = v;
+      }
+    }
+    if (content == null) continue;
+    if (property == 'og:title' && ogTitle == null) {
+      final n = _normalize(content, 200);
+      if (n.isNotEmpty) ogTitle = n;
+    } else if (property == 'og:description' && ogDescription == null) {
+      final n = _normalize(content, 280);
+      if (n.isNotEmpty) ogDescription = n;
+    } else if (name == 'description' && metaDescription == null) {
+      final n = _normalize(content, 280);
+      if (n.isNotEmpty) metaDescription = n;
+    }
   }
 
-  final socialTitle = read('meta[property="og:title"]', 200);
-  final title = socialTitle.isEmpty ? read('title', 200) : socialTitle;
-  final socialDescription = read('meta[property="og:description"]', 280);
-  final description = socialDescription.isEmpty
-      ? read('meta[name="description"]', 280)
-      : socialDescription;
+  String title = ogTitle ?? '';
+  if (title.isEmpty) {
+    final t = _titleRe.firstMatch(scope)?.group(1);
+    if (t != null) title = _normalize(t, 200);
+  }
+  final description = ogDescription ?? metaDescription ?? '';
   return title.isEmpty && description.isEmpty
       ? null
       : (title: title, description: description);

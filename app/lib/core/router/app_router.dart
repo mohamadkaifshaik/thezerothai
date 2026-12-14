@@ -287,8 +287,6 @@ class AppRouter {
   // navigator, reachable only by `push` (see `kShellPushExtra`).
   static const creatorStudioPath = '/creator-studio';
   static const premiumPath = '/premium';
-  static const advertisePath = '/advertise';
-  static const callsPath = '/calls';
   static String profilePath(String handle) => '/profile/$handle';
 
   /// The composer opened on the saved draft [draftId]:
@@ -650,10 +648,7 @@ class AppRouter {
   /// the app (no [kShellPushExtra]): a typed URL, a reload or a cold start
   /// never opens the dialog on its own.
   String? _shellsFlagRedirect(String loc, Object? extra) {
-    if (loc != creatorStudioPath &&
-        loc != premiumPath &&
-        loc != advertisePath &&
-        loc != callsPath) {
+    if (loc != creatorStudioPath && loc != premiumPath) {
       return null;
     }
     if (loc == premiumPath) {

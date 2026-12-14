@@ -143,6 +143,7 @@ locals {
       { name = "APP_CHECK_MODE", value = var.app_check_mode },
       { name = "INTERNAL_OIDC_AUDIENCE", value = var.internal_oidc_audience },
       { name = "INTERNAL_OIDC_ALLOWED_EMAILS", value = join(",", var.internal_oidc_allowed_emails) },
+      { name = "GOMEMLIMIT", value = "850MiB" },
     ],
     var.extra_env_vars,
   )

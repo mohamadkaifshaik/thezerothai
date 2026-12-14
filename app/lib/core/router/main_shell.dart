@@ -287,9 +287,7 @@ class MainShell extends StatelessWidget {
     if (location.startsWith(AppRouter.rankingsPath)) return _Tab.rankings;
     // The shell pages belong to the rail's More item. (Premium is a dialog on
     // the root navigator: the page under it keeps its own tab.)
-    if (location == AppRouter.creatorStudioPath ||
-        location == AppRouter.advertisePath ||
-        location == AppRouter.callsPath) {
+    if (location == AppRouter.creatorStudioPath) {
       return _Tab.more;
     }
     if (location.startsWith('/profile') || location.startsWith('/u/')) {

@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
 import 'package:dzeroth/core/feature_flags/shells_feature_flag.dart';
-import 'package:dzeroth/features/advertise/presentation/advertise_screen.dart';
-import 'package:dzeroth/features/calls/presentation/calls_screen.dart';
 import 'package:dzeroth/features/creator_studio/presentation/creator_studio_screen.dart';
 import 'package:dzeroth/features/premium/presentation/plus_upsell.dart';
 import 'package:dzeroth/features/premium/presentation/premium_dialog.dart';
@@ -23,15 +21,11 @@ void main() {
 
   final pagePaths = {
     AppRouter.creatorStudioPath: find.byType(CreatorStudioScreen),
-    AppRouter.advertisePath: find.byType(AdvertiseScreen),
-    AppRouter.callsPath: find.byType(CallsScreen),
   };
 
   test('the path constants', () {
     expect(AppRouter.creatorStudioPath, '/creator-studio');
     expect(AppRouter.premiumPath, '/premium');
-    expect(AppRouter.advertisePath, '/advertise');
-    expect(AppRouter.callsPath, '/calls');
     expect(kFeatureShells, 'shells');
   });
 
@@ -39,8 +33,6 @@ void main() {
     for (final path in [
       AppRouter.creatorStudioPath,
       AppRouter.premiumPath,
-      AppRouter.advertisePath,
-      AppRouter.callsPath,
     ]) {
       for (final flags in <Set<String>>[const {}]) {
         testWidgets('$path with $flags', (tester) async {
@@ -133,7 +125,7 @@ void main() {
       final app = await pumpShellsApp(
         tester,
         flags: kShellFlags,
-        location: AppRouter.callsPath,
+        location: AppRouter.creatorStudioPath,
       );
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -143,14 +135,14 @@ void main() {
 
     testWidgets('Back pops when the page was pushed', (tester) async {
       final app = await pumpShellsApp(tester);
-      app.router.router.push(AppRouter.callsPath);
+      app.router.router.push(AppRouter.creatorStudioPath);
       await tester.pumpAndSettle();
-      expect(find.byType(CallsScreen), findsOneWidget);
+      expect(find.byType(CreatorStudioScreen), findsOneWidget);
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(CallsScreen), findsNothing);
+      expect(find.byType(CreatorStudioScreen), findsNothing);
       expect(app.path, AppRouter.homePath);
     });
 
@@ -261,56 +253,23 @@ void main() {
     ) async {
       final app = await pumpShellsApp(
         tester,
-        location: AppRouter.advertisePath,
+        location: AppRouter.creatorStudioPath,
       );
       app.router.router.push(AppRouter.premiumPath, extra: kShellPushExtra);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close'));
       await tester.pumpAndSettle();
 
-      expect(app.path, AppRouter.advertisePath);
-      expect(find.byType(AdvertiseScreen), findsOneWidget);
+      expect(app.path, AppRouter.creatorStudioPath);
+      expect(find.byType(CreatorStudioScreen), findsOneWidget);
     });
   });
 
-  group('kVisibleShells narrows the routes', () {
-    final routes = {
-      ShellKind.creatorStudio: (
-        AppRouter.creatorStudioPath,
-        find.byType(CreatorStudioScreen),
-      ),
-      ShellKind.premium: (AppRouter.premiumPath, find.byType(PremiumDialog)),
-      ShellKind.advertise: (
-        AppRouter.advertisePath,
-        find.byType(AdvertiseScreen),
-      ),
-      ShellKind.calls: (AppRouter.callsPath, find.byType(CallsScreen)),
-    };
-    for (final visible in ShellKind.values) {
-      for (final target in ShellKind.values) {
-        final exists = visible == target;
-        testWidgets('only ${visible.name} visible: ${routes[target]!.$1} '
-            '${exists ? 'opens' : 'is an unknown route'}', (tester) async {
-          useVisibleShells({visible});
-          final app = await pumpShellsApp(tester);
-          app.router.router.push(routes[target]!.$1, extra: kShellPushExtra);
-          await tester.pumpAndSettle();
-
-          expect(routes[target]!.$2, exists ? findsOneWidget : findsNothing);
-          // Every other shell stays closed.
-          for (final other in ShellKind.values.where((k) => k != target)) {
-            expect(routes[other]!.$2, findsNothing);
-          }
-        });
-      }
-    }
-  });
-
-  testWidgets('a cold start on /calls signed out is not stashed: after '
-      'sign-in the app opens Home', (tester) async {
+  testWidgets('a cold start on /creator-studio signed out is not stashed: '
+      'after sign-in the app opens Home', (tester) async {
     final app = await pumpShellsApp(
       tester,
-      location: AppRouter.callsPath,
+      location: AppRouter.creatorStudioPath,
       signedIn: false,
     );
     expect(app.path, AppRouter.welcomePath);
@@ -321,15 +280,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(app.path, AppRouter.homePath);
-    expect(find.byType(CallsScreen), findsNothing);
+    expect(find.byType(CreatorStudioScreen), findsNothing);
   });
 
-  test('deepLinkTarget keeps none of the four shell paths', () {
+  test('deepLinkTarget keeps none of the shell paths', () {
     for (final path in [
       AppRouter.creatorStudioPath,
       AppRouter.premiumPath,
-      AppRouter.advertisePath,
-      AppRouter.callsPath,
     ]) {
       expect(AppRouter.deepLinkTarget(Uri.parse(path)), isNull, reason: path);
     }

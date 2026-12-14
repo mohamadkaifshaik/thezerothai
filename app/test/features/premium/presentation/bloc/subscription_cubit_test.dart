@@ -173,9 +173,22 @@ void main() {
     expect(cubit.state.phase, SubscriptionPhase.ready);
   });
 
+  test('setAccount defers store offerings until Plus UI requests them', () async {
+    repo.access = (uid) async => _free(uid, sales: true);
+    await cubit.setAccount('a');
+    expect(cubit.state.phase, SubscriptionPhase.ready);
+    expect(repo.accessLoads, 1);
+    expect(repo.offeringLoads, 0);
+    expect(cubit.state.offerings, isEmpty);
+    await cubit.ensureOfferingsLoaded();
+    expect(repo.offeringLoads, 1);
+    expect(cubit.state.offerings, [_offering]);
+  });
+
   test('closing management without a purchase permits checkout', () async {
     repo.access = (uid) async => _free(uid, sales: true);
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     await cubit.manageSubscription();
     expect(cubit.state.phase, SubscriptionPhase.ready);
     expect(cubit.state.offerings, [_offering]);
@@ -188,6 +201,7 @@ void main() {
     repo.transaction = () async =>
         const SubscriptionPurchaseResult(PurchaseDisposition.pending);
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     await cubit.purchase(_offering);
     await cubit.manageSubscription();
     expect(cubit.state.phase, SubscriptionPhase.pending);
@@ -232,6 +246,7 @@ void main() {
   test('store success with delayed server access remains verifying', () async {
     repo.access = (uid) async => _free(uid, sales: true);
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     await cubit.purchase(_offering);
     expect(cubit.state.phase, SubscriptionPhase.verifying);
     expect(cubit.state.access?.tier, SubscriptionTier.free);
@@ -259,6 +274,7 @@ void main() {
     repo.transaction = () async =>
         const SubscriptionPurchaseResult(PurchaseDisposition.canceled);
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     await cubit.purchase(_offering);
     expect(cubit.state.phase, SubscriptionPhase.ready);
     expect(cubit.state.offerings, [_offering]);
@@ -269,6 +285,7 @@ void main() {
     repo.transaction = () async =>
         const SubscriptionPurchaseResult(PurchaseDisposition.pending);
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     await cubit.purchase(_offering);
     await cubit.refresh();
     expect(cubit.state.phase, SubscriptionPhase.pending);
@@ -281,6 +298,7 @@ void main() {
     final delayed = Completer<SubscriptionPurchaseResult>();
     repo.transaction = () => delayed.future;
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     final purchase = cubit.purchase(_offering);
     await cubit.setAccount('b');
     delayed.complete(
@@ -354,6 +372,7 @@ void main() {
       'purchasing', () async {
     repo.access = (uid) async => _free(uid, sales: true);
     await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
     final finish = Completer<SubscriptionPurchaseResult>();
     repo.transaction = () => finish.future;
     final buying = cubit.purchase(_offering);
@@ -416,6 +435,7 @@ void main() {
         ..offerings = []
         ..access = (uid) async => _free(uid, sales: true);
       await cubit.setAccount('a');
+      await cubit.ensureOfferingsLoaded();
       expect(cubit.canUpsell(), isFalse);
     });
   });
@@ -477,6 +497,7 @@ void main() {
       repo.transaction = () async =>
           const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
       await timed.setAccount('a');
+      await timed.ensureOfferingsLoaded();
       await timed.purchase(_offering);
       expect(timed.state.phase, SubscriptionPhase.verifying);
       final loads = repo.accessLoads;

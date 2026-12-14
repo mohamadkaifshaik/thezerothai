@@ -19,6 +19,12 @@ type firebaseIDTokenVerifier struct {
 	client *fbauth.Client
 }
 
+// NewIDTokenVerifierFromClient wraps an existing *fbauth.Client so callers that already
+// constructed one (such as apiserver.Build) avoid creating a second Firebase App and Auth client.
+func NewIDTokenVerifierFromClient(client *fbauth.Client) IDTokenVerifier {
+	return &firebaseIDTokenVerifier{client: client}
+}
+
 // NewIDTokenVerifier builds a verifier for the given project. ctx is only used for the initial client
 // construction (cheap: no network call happens until the first VerifyIDToken).
 func NewIDTokenVerifier(ctx context.Context, projectID string, opts ...option.ClientOption) (IDTokenVerifier, error) {
@@ -30,7 +36,7 @@ func NewIDTokenVerifier(ctx context.Context, projectID string, opts ...option.Cl
 	if err != nil {
 		return nil, fmt.Errorf("authn: init firebase auth client: %w", err)
 	}
-	return &firebaseIDTokenVerifier{client: client}, nil
+	return NewIDTokenVerifierFromClient(client), nil
 }
 
 func (v *firebaseIDTokenVerifier) VerifyIDToken(ctx context.Context, idToken string) (Claims, error) {
@@ -122,12 +128,26 @@ type firebaseAppCheckVerifier struct {
 	client *appcheck.Client
 }
 
-// NewAppCheckVerifier returns an App Check verifier for the given project. It makes no network call; the client
-// is built on the first VerifyToken. Use CheckAppCheck at process start to fail fast on a broken setup.
+// NewAppCheckVerifier returns an App Check verifier for the given project. It validates static
+// configuration immediately without making a network call; the JWKS client is built lazily on the
+// first VerifyToken or when WarmAppCheck is called asynchronously after ListenAndServe.
 func NewAppCheckVerifier(_ context.Context, projectID string, opts ...option.ClientOption) (AppCheckVerifier, error) {
+	if projectID == "" {
+		return nil, fmt.Errorf("authn: app check projectID is required")
+	}
 	return &firebaseAppCheckVerifier{build: func(ctx context.Context) (*appcheck.Client, error) {
 		return newAppCheckClient(ctx, projectID, opts...)
 	}}, nil
+}
+
+// WarmAppCheck eagerly initializes the underlying App Check JWKS client on v (if supported) so
+// the first request does not pay the HTTPS JWKS fetch, without leaking a throwaway keyfunc goroutine.
+func WarmAppCheck(ctx context.Context, v AppCheckVerifier) error {
+	if fv, ok := v.(*firebaseAppCheckVerifier); ok {
+		_, err := fv.get(ctx)
+		return err
+	}
+	return nil
 }
 
 // CheckAppCheck builds the App Check client now and returns the error if it cannot, so cmd/api refuses to start

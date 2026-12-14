@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +37,9 @@ class PremiumPhonePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (cubit case final c? when !c.offeringsRequested) {
+      unawaited(c.ensureOfferingsLoaded());
+    }
     final Widget content = switch (cubit) {
       final cubit? => BlocBuilder<SubscriptionCubit, SubscriptionState>(
         bloc: cubit,
