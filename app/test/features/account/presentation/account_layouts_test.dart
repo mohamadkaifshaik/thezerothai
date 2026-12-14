@@ -97,6 +97,7 @@ void main() {
     );
     when(() => auth.reauthNeedsGesture).thenReturn(false);
     when(() => auth.canSkipDeleteReauth).thenReturn(false);
+    when(() => auth.reauthUsesPassword).thenReturn(false);
   });
 
   setUpAll(() async {
@@ -265,6 +266,7 @@ void main() {
             ),
           ),
         );
+        when(() => auth.reauthUsesPassword).thenReturn(true);
       });
 
       for (final size in [phone, tablet, desktop]) {

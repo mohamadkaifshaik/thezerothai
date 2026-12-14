@@ -169,7 +169,7 @@ variable "feature_posts_percent" {
 }
 
 variable "feature_account_lifecycle" {
-  description = "FEATURE_ACCOUNT_LIFECYCLE rollout mode for account deletion and export (ADR-0011): off | allowlist | percent | on."
+  description = "FEATURE_ACCOUNT_LIFECYCLE rollout mode for account export (ADR-0011): off | allowlist | percent | on. Account deletion is never behind it."
   type        = string
   default     = "off"
 

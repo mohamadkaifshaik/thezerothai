@@ -151,9 +151,9 @@ type Config struct {
 	// and on in dev and local, like FeatureGraph.
 	FeaturePosts flags.Spec
 
-	// FeatureAccountLifecycle is the server flag (wire name `account_lifecycle`) gating DeleteAccount,
-	// RequestAccountExport and GetAccountExport. FEATURE_ACCOUNT_LIFECYCLE[_ALLOWLIST|_PERCENT], default off in
-	// every environment.
+	// FeatureAccountLifecycle is the server flag (wire name `account_lifecycle`) gating RequestAccountExport and
+	// GetAccountExport. DeleteAccount is never behind it. FEATURE_ACCOUNT_LIFECYCLE[_ALLOWLIST|_PERCENT], default
+	// off in every environment.
 	FeatureAccountLifecycle flags.Spec
 
 	// FeatureReports is the server flag (wire name `reports`) gating ModerationService.ReportContent.

@@ -7,6 +7,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -21,9 +22,15 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
-// AccountLifecycleFlag is the wire name of FEATURE_ACCOUNT_LIFECYCLE, the flag guarding DeleteAccount,
-// RequestAccountExport and GetAccountExport.
+// AccountLifecycleFlag is the wire name of FEATURE_ACCOUNT_LIFECYCLE, the flag guarding RequestAccountExport and
+// GetAccountExport. DeleteAccount is not behind it: deleting one's own account must always be possible (store and
+// privacy-law requirement), so turning the flag off pauses exports only.
 const AccountLifecycleFlag = "account_lifecycle"
+
+// AccountDeleteCapability is the name GetMe adds to enabled_features whenever DeleteAccount is served. It is not a
+// flag (no FEATURE_ env, never off): clients show the Delete account entry when they see it, and older servers that
+// still gate deletion behind account_lifecycle simply never send it.
+const AccountDeleteCapability = "account_delete"
 
 // HandleSuggestionsFlag is the wire name of FEATURE_HANDLE_SUGGESTIONS, the flag guarding SuggestHandles and the
 // `feature` metadata of its FEATURE_DISABLED.
@@ -174,7 +181,7 @@ func (s *Server) GetMe(ctx context.Context, _ *connect.Request[identityv1.GetMeR
 		Status:                    toProtoStatus(result.Profile.Status),
 		EmailVerified:             claims.EmailVerified,
 		UnreadNotificationCount:   result.UnreadNotificationCount,
-		EnabledFeatures:           result.EnabledFeatures,
+		EnabledFeatures:           s.withServerCapabilities(result.EnabledFeatures),
 		PendingFollowRequestCount: result.PendingFollowRequestCount,
 		UnreadConversationCount:   result.UnreadConversationCount,
 		HomeTabs:                  toProtoHomeTabs(result.HomeTabs),
@@ -239,8 +246,20 @@ func (s *Server) ChangeHandle(ctx context.Context, req *connect.Request[identity
 	return connect.NewResponse(&identityv1.ChangeHandleResponse{Profile: toProtoProfile(profile)}), nil
 }
 
-// DeleteAccount, RequestAccountExport and GetAccountExport sit behind FEATURE_ACCOUNT_LIFECYCLE.
-// Flag off for the caller: FAILED_PRECONDITION + FEATURE_DISABLED before any Firestore access. The job handlers behind them are never gated (Q9).
+// withServerCapabilities appends the always-on capabilities this server serves to the flag-derived feature list.
+// The input is the service's slice and is never modified.
+func (s *Server) withServerCapabilities(features []string) []string {
+	if s.lifecycle == nil || slices.Contains(features, AccountDeleteCapability) {
+		return features
+	}
+	out := make([]string, 0, len(features)+1)
+	out = append(out, features...)
+	return append(out, AccountDeleteCapability)
+}
+
+// RequestAccountExport and GetAccountExport sit behind FEATURE_ACCOUNT_LIFECYCLE. Flag off for the caller:
+// FAILED_PRECONDITION + FEATURE_DISABLED before any Firestore access. DeleteAccount is never flag-gated (see
+// AccountLifecycleFlag). The job handlers behind all three are never gated (Q9).
 
 // guardAccountLifecycle returns the flag rejection (and the caller uid), or nil when the flag is on for the caller.
 func (s *Server) guardAccountLifecycle(ctx context.Context) (string, error) {
@@ -255,7 +274,7 @@ func (s *Server) guardAccountLifecycle(ctx context.Context) (string, error) {
 }
 
 func (s *Server) DeleteAccount(ctx context.Context, req *connect.Request[identityv1.DeleteAccountRequest]) (*connect.Response[identityv1.DeleteAccountResponse], error) {
-	uid, err := s.guardAccountLifecycle(ctx)
+	uid, err := callerUID(ctx)
 	if err != nil {
 		return nil, err
 	}

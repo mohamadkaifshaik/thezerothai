@@ -628,19 +628,18 @@ class AppRouter {
   static GoRoute composeRoute() => buildComposeRoute();
 
   static final _graphOnlyRoutes = RegExp(r'^/settings/(?:blocked|muted)$');
-  static final _accountOnlyRoutes = RegExp(
-    r'^/settings/(?:export|delete-account)$',
-  );
 
-  /// Account-lifecycle routes (data export, delete account) redirect to
-  /// Settings when the flag is off for this caller.
+  /// The data export route redirects to Settings when the account-lifecycle
+  /// flag is off for this caller. Delete account only when the server does
+  /// not offer it at all ([accountDeleteOffered]): an older server that still
+  /// gates deletion behind the flag.
   String? _accountFlagRedirect(String loc) {
-    if (_onboardingBloc.state.enabledFeatures.contains(
-      kFeatureAccountLifecycle,
-    )) {
-      return null;
+    final features = _onboardingBloc.state.enabledFeatures;
+    if (loc == deleteAccountPath) {
+      return accountDeleteOffered(features) ? null : settingsPath;
     }
-    return _accountOnlyRoutes.hasMatch(loc) ? settingsPath : null;
+    if (loc != exportDataPath) return null;
+    return features.contains(kFeatureAccountLifecycle) ? null : settingsPath;
   }
 
   /// `/settings/sign-in-methods` redirects to Settings unless

@@ -309,8 +309,17 @@ func callAccountRPCs(client identityv1connect.IdentityServiceClient) map[string]
 	return out
 }
 
+// callExportRPCs calls the two export RPCs, the only ones still behind account_lifecycle, and returns their errors
+// by name.
+func callExportRPCs(client identityv1connect.IdentityServiceClient) map[string]error {
+	out := callAccountRPCs(client)
+	delete(out, "DeleteAccount")
+	return out
+}
+
 // TestServer_AccountLifecycle_FlagOff: flag off (or no checker wired, or on for a different uid) gives
-// FAILED_PRECONDITION + FEATURE_DISABLED from all three RPCs, before the Service is reached (the guard is in the handler, so no Firestore access).
+// FAILED_PRECONDITION + FEATURE_DISABLED from both export RPCs, before the Service is reached (the guard is in the
+// handler, so no Firestore access). DeleteAccount is never flag-gated: TestServer_DeleteAccount_NotFlagGated.
 func TestServer_AccountLifecycle_FlagOff(t *testing.T) {
 	tests := []struct {
 		name string
@@ -325,7 +334,7 @@ func TestServer_AccountLifecycle_FlagOff(t *testing.T) {
 			svc := &fakeService{}
 			client, closeFn := newTestServerHTTPWithClaims(t, svc, authn.Claims{UID: "uid-1", EmailVerified: true, SignInProvider: "google.com"}, tc.opts...)
 			defer closeFn()
-			for rpc, err := range callAccountRPCs(client) {
+			for rpc, err := range callExportRPCs(client) {
 				var cerr *connect.Error
 				if !errors.As(err, &cerr) || cerr.Code() != connect.CodeFailedPrecondition {
 					t.Fatalf("%s: err = %v, want FAILED_PRECONDITION", rpc, err)
@@ -348,14 +357,10 @@ func TestServer_AccountLifecycle_FlagOff(t *testing.T) {
 	}
 }
 
-// TestServer_AccountLifecycle_FlagOffLogsTheRejection: each RPC records feature_disabled=true and
+// TestServer_AccountLifecycle_FlagOffLogsTheRejection: each export RPC records feature_disabled=true and
 // outcome=rejected:feature_disabled on the request line (called directly so the ctx carries RequestInfo).
 func TestServer_AccountLifecycle_FlagOffLogsTheRejection(t *testing.T) {
 	calls := map[string]func(*Server, context.Context) error{
-		"DeleteAccount": func(s *Server, ctx context.Context) error {
-			_, err := s.DeleteAccount(ctx, connect.NewRequest(&identityv1.DeleteAccountRequest{}))
-			return err
-		},
 		"RequestAccountExport": func(s *Server, ctx context.Context) error {
 			_, err := s.RequestAccountExport(ctx, connect.NewRequest(&identityv1.RequestAccountExportRequest{}))
 			return err
@@ -406,6 +411,42 @@ func TestGetMe_ReportsAccountLifecycleWhenFlagOn(t *testing.T) {
 		if got := slices.Contains(res.EnabledFeatures, "account_lifecycle"); got != want {
 			t.Errorf("%s: enabled_features = %v, want account_lifecycle=%v", uid, res.EnabledFeatures, want)
 		}
+	}
+}
+
+// TestServer_GetMe_ListsAccountDelete: GetMe adds account_delete to enabled_features whenever DeleteAccount is
+// served (a lifecycle is wired), whatever account_lifecycle says, without touching the service's slice, and never
+// twice. With no lifecycle wired (DeleteAccount answers Unimplemented) it is left out.
+func TestServer_GetMe_ListsAccountDelete(t *testing.T) {
+	tests := []struct {
+		name     string
+		features []string
+		opts     []ServerOption
+		want     []string
+	}{
+		{"flag off, lifecycle wired", []string{"graph"}, []ServerOption{WithFlagChecker(fakeFlagChecker{}), WithLifecycle(&fakeLifecycle{})}, []string{"graph", AccountDeleteCapability}},
+		{"no flags at all, lifecycle wired", nil, []ServerOption{WithLifecycle(&fakeLifecycle{})}, []string{AccountDeleteCapability}},
+		{"flag on, lifecycle wired", []string{AccountLifecycleFlag}, []ServerOption{WithLifecycle(&fakeLifecycle{})}, []string{AccountLifecycleFlag, AccountDeleteCapability}},
+		{"already listed", []string{AccountDeleteCapability}, []ServerOption{WithLifecycle(&fakeLifecycle{})}, []string{AccountDeleteCapability}},
+		{"no lifecycle wired", []string{"graph"}, nil, []string{"graph"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := slices.Clone(tc.features)
+			svc := &fakeService{meResult: MeResult{Profile: Profile{UserID: "uid-1"}, EnabledFeatures: in}}
+			client, closeFn := newTestServerHTTPWithClaims(t, svc, authn.Claims{UID: "uid-1", EmailVerified: true, SignInProvider: "google.com"}, tc.opts...)
+			defer closeFn()
+			res, err := client.GetMe(context.Background(), connect.NewRequest(&identityv1.GetMeRequest{}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := res.Msg.GetEnabledFeatures(); !slices.Equal(got, tc.want) {
+				t.Errorf("enabled_features = %v, want %v", got, tc.want)
+			}
+			if !slices.Equal(in, tc.features) {
+				t.Errorf("the service's slice was changed to %v", in)
+			}
+		})
 	}
 }
 

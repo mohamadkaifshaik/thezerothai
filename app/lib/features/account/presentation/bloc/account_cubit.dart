@@ -60,9 +60,10 @@ typedef PasswordPrompt = Future<String?> Function();
 ///
 /// - One idempotency key per intent: generated on the first attempt and
 ///   reused on every retry; cleared only on success.
-/// - [deleteAccount] re-authenticates UP FRONT (re-auth, then Apple token
-///   revoke on iOS/macOS, then DeleteAccount), starting synchronously so a
-///   web popup opens inside the tap's user gesture. Normal path: exactly one
+/// - [deleteAccount] re-authenticates UP FRONT (re-auth, then DeleteAccount,
+///   then the Apple token revoke on iOS/macOS once the deletion is accepted),
+///   starting synchronously so a web popup opens inside the tap's user
+///   gesture. A deletion that fails leaves the Apple sign-in untouched. Normal path: exactly one
 ///   DeleteAccount. A `REAUTH_REQUIRED` anyway (clock skew) gets one
 ///   re-auth + one retry with the same key, never a loop.
 /// - [requestExport] also re-authenticates UP FRONT, the same way (the server
@@ -100,6 +101,10 @@ class AccountCubit extends Cubit<AccountState> {
   bool _forceReauth = false;
   String? _exportKey;
 
+  /// The Apple authorization code from the delete flow's latest re-auth,
+  /// revoked only once the deletion is accepted ([_revokeAppleIfAny]).
+  String? _appleCode;
+
   /// Bumped by [reset]; results of an abandoned flow are dropped.
   int _generation = 0;
 
@@ -134,6 +139,7 @@ class AccountCubit extends Cubit<AccountState> {
     final deletingUid = _auth.currentUser?.uid;
     final generation = ++_generation;
     final key = _deleteKey ??= _uuid.v4();
+    _appleCode = null;
     emit(const AccountState(status: AccountStatus.working));
     try {
       if (!skipReauth || _forceReauth) {
@@ -154,12 +160,16 @@ class AccountCubit extends Cubit<AccountState> {
           generation,
           revokeApple: true,
         );
+        // Accepted: revoke now, also for an abandoned flow (the deletion
+        // goes ahead either way), before the screen signs out.
+        await _revokeAppleIfAny();
       } on ProfileRequiredException catch (e) {
         // L-5: no profile (or the identity gate refused an unverified
         // caller), so the server has nothing to delete. Only the explicit
         // server reason qualifies, never a code-only FAILED_PRECONDITION.
         if (!e.fromServerReason || _stale(generation)) rethrow;
-        // The Apple token was already revoked by the re-auth above.
+        // The client delete needs the signed-in user, so revoke first.
+        await _revokeAppleIfAny();
         await _deleteAuthUserFromClient();
       }
       // The account is gone: the session's end (the screen's sign-out, or a
@@ -263,17 +273,16 @@ class AccountCubit extends Cubit<AccountState> {
       // gesture and would be blocked: surface the error instead; the next
       // tap re-authenticates up front and reuses the same key.
       if (_stale(generation) || _auth.reauthNeedsGesture) rethrow;
-      // Revoking again here is harmless: the earlier attempt was best-effort
-      // and a fresh Apple code is issued by this second re-auth.
+      // A fresh Apple code from this second re-auth replaces the first.
       await _reauthenticate(promptPassword, revokeApple: revokeApple);
       if (_stale(generation)) rethrow;
       return call();
     }
   }
 
-  /// Re-authenticates; a cancel becomes [_Cancelled]. The Apple token is
-  /// revoked (delete flow only) best-effort: a revoke failure is reported
-  /// and never blocks the deletion.
+  /// Re-authenticates; a cancel becomes [_Cancelled]. In the delete flow the
+  /// Apple authorization code is kept for [_revokeAppleIfAny], which runs
+  /// only after the deletion is accepted.
   Future<void> _reauthenticate(
     PasswordPrompt promptPassword, {
     required bool revokeApple,
@@ -286,12 +295,20 @@ class AccountCubit extends Cubit<AccountState> {
     }
     _forceReauth = false;
     final code = result.appleAuthorizationCode;
-    if (revokeApple && code != null && code.isNotEmpty) {
-      try {
-        await _auth.revokeAppleToken(code);
-      } catch (error, stack) {
-        _onUnexpectedError?.call(error, stack);
-      }
+    if (revokeApple && code != null && code.isNotEmpty) _appleCode = code;
+  }
+
+  /// Revokes the Sign in with Apple token with the kept code (Apple's
+  /// account-deletion rule, plan Q7), once. Best-effort: a failure is
+  /// reported and never undoes or blocks the accepted deletion.
+  Future<void> _revokeAppleIfAny() async {
+    final code = _appleCode;
+    _appleCode = null;
+    if (code == null) return;
+    try {
+      await _auth.revokeAppleToken(code);
+    } catch (error, stack) {
+      _onUnexpectedError?.call(error, stack);
     }
   }
 

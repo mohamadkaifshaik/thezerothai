@@ -330,7 +330,9 @@ resource "google_monitoring_alert_policy" "firestore_reads_near_quota" {
 // removal that cut sessions; RevokeRefreshTokens on the caller's own uid) and outcome=capped (WARN, a revoke skipped by the
 // per-uid daily cap KEYS_SESSION_REVOKES_PER_DAY). A revoke that fails (outcome=error) has its own alert below
 // (keys_session_revoke_failed). not_found never matches. See auth_admin_alert_per_hour for why the threshold moved.
-// Response: set FEATURE_ACCOUNT_LIFECYCLE=off, remove the accountLifecycleAuth binding, investigate.
+// Response: remove the accountLifecycleAuth binding (stops every Auth delete and revoke; deletion jobs then fail and retry
+// until it is restored, while new deletion requests are still accepted), investigate. FEATURE_ACCOUNT_LIFECYCLE=off pauses
+// exports only: DeleteAccount is never flag-gated.
 // Cost: the only recurring charge of account lifecycle, ~$0.40/month TOTAL, prod only (var.enable_auth_admin_alert; dev has no
 // alert and relies on log inspection). The label-free log-based counter is inside the free metric ingestion
 // allotment, so it stays in both envs at $0. Founder-approved 2026-10-07, prod-only 2026-10-08.
@@ -373,7 +375,7 @@ resource "google_monitoring_alert_policy" "auth_admin_mutations" { # cost-approv
 
   documentation {
     mime_type = "text/markdown"
-    content   = "Unexpected volume of Firebase Auth disable/delete/revoke calls (ADR-0011 C4, H1). Logs Explorer: jsonPayload.auth_admin_op:* shows op, outcome and uid_hash; many revoke_sessions lines or any outcome=\"capped\" point at device-removal abuse or a client retry loop, many deletes at account lifecycle. Set FEATURE_ACCOUNT_LIFECYCLE=off, remove the accountLifecycleAuth IAM binding on the api runtime SA, then investigate. (account lifecycle)."
+    content   = "Unexpected volume of Firebase Auth disable/delete/revoke calls (ADR-0011 C4, H1). Logs Explorer: jsonPayload.auth_admin_op:* shows op, outcome and uid_hash; many revoke_sessions lines or any outcome=\"capped\" point at device-removal abuse or a client retry loop, many deletes at account lifecycle. Remove the accountLifecycleAuth IAM binding on the api runtime SA (stops every Auth delete and revoke; deletion jobs retry until it is restored, and new deletion requests are still accepted), then investigate. FEATURE_ACCOUNT_LIFECYCLE=off pauses exports only: account deletion is never flag-gated. (account lifecycle)."
   }
 
   alert_strategy {

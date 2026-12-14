@@ -26,8 +26,9 @@
      (accepted/incorporated), and re-check the links.
   9. Deploy this policy before any real user is allowlisted on any flag.
   10. Export and deletion paths. Every export and deletion sentence describes the in-app path
-      (FEATURE_ACCOUNT_LIFECYCLE: RequestAccountExport / DeleteAccount and every registered section and step). Prod
-      had the flag off at v0.4.0 (prod tfvars are not in the repo, so re-check). The
+      (FEATURE_ACCOUNT_LIFECYCLE: RequestAccountExport; DeleteAccount is never flag-gated since Accounts Phase A, so
+      in-app deletion is on everywhere; every registered section and step). Prod had the flag off at v0.4.0 (prod
+      tfvars are not in the repo, so re-check); since Phase A that only pauses the in-app export. The
       manual email path covers only the profile, the Auth record, the
       graph and posts (media by hand); it misses likes, reposts, bookmarks, poll votes, lists, follow requests,
       messages, reports, notifications' other-user rows, deviceTokens and exports. So before ANY flag that creates

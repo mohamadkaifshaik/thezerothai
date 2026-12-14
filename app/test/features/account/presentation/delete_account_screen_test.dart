@@ -147,6 +147,7 @@ void main() {
     );
     when(() => auth.reauthNeedsGesture).thenReturn(false);
     when(() => auth.canSkipDeleteReauth).thenReturn(false);
+    when(() => auth.reauthUsesPassword).thenReturn(false);
     when(
       () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
     ).thenAnswer((_) async => const ReauthResult());
@@ -644,19 +645,25 @@ void main() {
     verifyNever(() => authBloc.add(any()));
   });
 
-  void signInAs({required bool password}) => whenListen(
-    authBloc,
-    const Stream<AuthState>.empty(),
-    initialState: AuthState(
-      status: AuthStatus.authenticated,
-      user: AppUser(
-        uid: 'uid-1',
-        email: 'a@example.com',
-        emailVerified: true,
-        isPasswordProvider: password,
+  /// [reauthUses] is what the re-auth would ask for (defaults to
+  /// [password]): false for an account with Google or Apple linked next to
+  /// its password.
+  void signInAs({required bool password, bool? reauthUses}) {
+    when(() => auth.reauthUsesPassword).thenReturn(reauthUses ?? password);
+    whenListen(
+      authBloc,
+      const Stream<AuthState>.empty(),
+      initialState: AuthState(
+        status: AuthStatus.authenticated,
+        user: AppUser(
+          uid: 'uid-1',
+          email: 'a@example.com',
+          emailVerified: true,
+          isPasswordProvider: password,
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> typePassword(WidgetTester tester, String text) async {
     await tester.enterText(
@@ -685,6 +692,31 @@ void main() {
   void verifyDeletes(int n) => verify(
     () => accounts.deleteAccount(idempotencyKey: any(named: 'idempotencyKey')),
   ).called(n);
+
+  group('Google or Apple linked next to a password', () {
+    setUp(() => signInAs(password: true, reauthUses: false));
+
+    testWidgets('shows no password field and re-confirms through the '
+        'provider, like the re-auth does', (tester) async {
+      await pump(tester, size: const Size(800, 1400));
+      expect(find.text('Enter your password to confirm'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('delete-account-password')),
+        findsNothing,
+      );
+      await typeHandle(tester, 'kaif');
+      expect(enabled(tester), isTrue);
+
+      await tester.tap(button());
+      await tester.pumpAndSettle();
+
+      verify(
+        () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
+      ).called(1);
+      verifyDeletes(1);
+      expect(find.text('A fresh start.'), findsOneWidget);
+    });
+  });
 
   group('inline password (password accounts)', () {
     setUp(() => signInAs(password: true));
@@ -791,9 +823,8 @@ void main() {
       verifyDeletes(1);
     });
 
-    testWidgets('Apple: the fresh code is revoked before the delete', (
-      tester,
-    ) async {
+    testWidgets('Apple: the fresh code is revoked once the delete is '
+        'accepted', (tester) async {
       when(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
       ).thenAnswer(
@@ -805,10 +836,10 @@ void main() {
       await tester.tap(button());
       await tester.pumpAndSettle();
       verifyInOrder([
-        () => auth.revokeAppleToken('c'),
         () => accounts.deleteAccount(
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
+        () => auth.revokeAppleToken('c'),
       ]);
     });
 

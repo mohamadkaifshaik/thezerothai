@@ -373,6 +373,7 @@ _SettingsRows _rowsFor(
   final graphEnabled = isGraphEnabled(context);
   final profileEnabled = isFeatureEnabled(context, kFeatureProfileSnapshot);
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
+  final deleteEnabled = isAccountDeleteEnabled(context);
   final signInMethodsEnabled = isFeatureEnabled(context, kFeatureSignInMethods);
   final signInMethodsNeedReview = context.select(
     (OnboardingBloc bloc) => bloc.state.signInMethodsNeedReview,
@@ -663,7 +664,7 @@ _SettingsRows _rowsFor(
       'Privacy Policy',
       () => launchPrivacyPolicy(context),
     ),
-    deleteAccount: lifecycleEnabled
+    deleteAccount: deleteEnabled
         ? SettingsRow(
             icon: Icons.delete_forever_outlined,
             title: 'Delete account',

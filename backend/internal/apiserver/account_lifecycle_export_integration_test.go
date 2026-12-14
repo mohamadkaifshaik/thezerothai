@@ -9,7 +9,8 @@ package apiserver
 //   - TestAccountLifecycle_ExportQuotaRollover: the daily exports quota resets at the IST day boundary.
 //   - TestAccountLifecycle_ExportWhileDeleting: an export that is still PENDING when the deletion starts is FAILED
 //     with no object; a DELETING caller can neither request nor poll one.
-//   - TestAccountLifecycle_FlagOffRPCs: with account_lifecycle off, all three RPCs answer FEATURE_DISABLED.
+//   - TestAccountLifecycle_FlagOffRPCs: with account_lifecycle off, both export RPCs answer FEATURE_DISABLED
+//     (DeleteAccount is never flag-gated).
 // Run `go test -tags=integration ./internal/apiserver -run ExportContentsGolden -update-golden` to rewrite the golden.
 
 import (
@@ -503,8 +504,8 @@ func TestAccountLifecycle_ExportWhileDeleting(t *testing.T) {
 	e.requireNoResidue(t, a.uid)
 }
 
-// TestAccountLifecycle_FlagOffRPCs: with the account_lifecycle flag off, the three RPCs answer FEATURE_DISABLED before
-// any Firestore access, and nothing is written.
+// TestAccountLifecycle_FlagOffRPCs: with the account_lifecycle flag off, the two export RPCs answer FEATURE_DISABLED
+// before any Firestore access, and nothing is written. DeleteAccount is not behind the flag (identity.AccountLifecycleFlag).
 func TestAccountLifecycle_FlagOffRPCs(t *testing.T) {
 	ctx := context.Background()
 	on := newLifecycleEnv(t)
@@ -516,10 +517,6 @@ func TestAccountLifecycle_FlagOffRPCs(t *testing.T) {
 
 	const svc = "/dzeroth.identity.v1.IdentityService/"
 	calls := map[string]func() error{
-		"DeleteAccount": func() error {
-			_, err := off.identity.DeleteAccount(ctx, authed(u.token, &identityv1.DeleteAccountRequest{IdempotencyKey: "flag-off-delete-key-001"}))
-			return err
-		},
 		"RequestAccountExport": func() error {
 			_, err := off.identity.RequestAccountExport(ctx, authed(u.token, &identityv1.RequestAccountExportRequest{IdempotencyKey: "flag-off-export-key-001"}))
 			return err
@@ -541,6 +538,6 @@ func TestAccountLifecycle_FlagOffRPCs(t *testing.T) {
 	}
 	snap, _ := on.fs.Doc("users/" + u.uid).Get(ctx)
 	if st, _ := snap.DataAt("status"); st != "ACTIVE" {
-		t.Errorf("a flagged-off DeleteAccount changed status to %v", st)
+		t.Errorf("a flagged-off export call changed status to %v", st)
 	}
 }

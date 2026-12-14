@@ -103,8 +103,11 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     super.initState();
     final user = context.read<AuthBloc>().state.user;
     _uid = user?.uid;
-    _usesPassword = user?.isPasswordProvider ?? false;
     _auth = context.read<AuthRepository>();
+    // The same choice reauthenticate() makes (Google, then Apple, then the
+    // password): an account with Google or Apple linked next to a password
+    // re-confirms through that provider, so no password field here.
+    _usesPassword = _auth.reauthUsesPassword;
     _optInStore = context.read<PushOptInStore>();
     _telemetryForget = TelemetryForgetScope.of(context);
     _drafts = context.read<DraftsRepository>();

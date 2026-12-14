@@ -290,6 +290,25 @@ void main() {
     expect(find.text('Delete account'), findsOneWidget);
   });
 
+  testWidgets('shows "Delete account" with account_delete alone, while the '
+      'data export stays behind account_lifecycle', (tester) async {
+    whenListen(
+      authBloc,
+      Stream<AuthState>.empty(),
+      initialState: const AuthState(),
+    );
+    whenListen(
+      onboardingBloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: const OnboardingState(
+        enabledFeatures: {kFeatureAccountDelete},
+      ),
+    );
+    await tester.pumpWidget(wrap());
+    expect(find.text('Delete account'), findsOneWidget);
+    expect(find.text('Download my data'), findsNothing);
+  });
+
   group('under the shell bar (bottom inset)', () {
     Finder signOut() => find.widgetWithText(OutlinedButton, 'Sign out');
 
