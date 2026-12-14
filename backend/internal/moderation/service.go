@@ -311,16 +311,8 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	}
 	if !cr.Existing {
 		// One line per report a moderator now has to look at: the moderation_report_opened log metric counts them by
-		// priority, and the prod alert fires on every urgent one. Enums only, no ids. Anti-brigading: an urgent reason
-		// from an account under a week old is "high", so fresh accounts cannot page the on-call (the case still sorts
-		// ahead of normal ones).
-		priority := "normal"
-		if rep.Reason.IsUrgent() {
-			priority = "high"
-			if rep.ReporterAge == ReporterOlder {
-				priority = "urgent"
-			}
-		}
+		// priority, and the prod alert fires on every urgent one. Enums only, no ids.
+		priority := reportPriority(rep.Reason, rep.ReporterAge)
 		slog.InfoContext(ctx, "moderation_report_opened", "priority", priority, "reason", string(rep.Reason), "target", string(rep.TargetType))
 	}
 	// The verdict of what was stored: a duplicate stored nothing, so its own bytes' verdict would mislead.
@@ -475,4 +467,20 @@ func mapTargetLookup[T any](v T, err error, uid, id, what string, errOwn, errNot
 		return zero, notFound()
 	}
 	return zero, logger.RedactErr(fmt.Errorf("moderation: load %s: %w", what, err), id, uid)
+}
+
+// reportPriority is the moderation_report_opened priority of a new report, the same rule as the case's severity
+// (recompute). Anti-brigading: an urgent reason from an account under a week old is "high", so fresh accounts cannot page
+// the on-call (the case still sorts ahead of normal ones). CHILD_SAFETY is the exception: it pages from any reporter, as
+// its case is URGENT from any reporter, because a missed report costs more than a false page.
+func reportPriority(r Reason, age ReporterAge) string {
+	switch {
+	case r == ReasonChildSafety:
+		return "urgent"
+	case !r.IsUrgent():
+		return "normal"
+	case age == ReporterOlder:
+		return "urgent"
+	}
+	return "high"
 }
