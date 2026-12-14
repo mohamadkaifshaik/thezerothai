@@ -5,6 +5,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode"
@@ -130,6 +131,7 @@ func (s *Server) SubmitAppeal(ctx context.Context, req *connect.Request[moderati
 	case err != nil:
 		return nil, logger.RedactErr(err, uid)
 	}
+	slog.InfoContext(ctx, "moderation_appeal_submitted", "kind", string(e.Kind))
 	return connect.NewResponse(&moderationv1.SubmitAppealResponse{Enforcement: enforcementToProto(e, now)}), nil
 }
 
@@ -167,11 +169,13 @@ func (s *AdminServer) EnforceAccount(ctx context.Context, req *connect.Request[m
 	ctx, cancel := context.WithTimeout(ctx, adminDeadline)
 	defer cancel()
 	now := s.d.Now()
-	e, _, err := s.d.Enforcements.EnforceAccount(ctx, a, EnforceParams{CaseID: m.GetCaseId(), Kind: kind, Days: days, RuleCode: m.GetRuleCode(),
+	e, replay, err := s.d.Enforcements.EnforceAccount(ctx, a, EnforceParams{CaseID: m.GetCaseId(), Kind: kind, Days: days, RuleCode: m.GetRuleCode(),
 		Note: note, IdempotencyKey: m.GetIdempotencyKey(), Now: now})
 	if err != nil {
 		return nil, mapEnforcementErr(err, a.UID)
 	}
+	// The moderation_decisions log metric counts these by line and kind. Enums only, no ids.
+	slog.InfoContext(ctx, "moderation_enforcement_issued", "kind", string(kind), "days", days, "replay", replay)
 	return connect.NewResponse(&moderationv1.EnforceAccountResponse{Enforcement: staffEnforcementToProto(e, now)}), nil
 }
 
@@ -231,6 +235,9 @@ func (s *AdminServer) ResolveAppeal(ctx context.Context, req *connect.Request[mo
 	if err != nil {
 		return nil, mapEnforcementErr(err, a.UID)
 	}
+	// Overturn rate and appeal turnaround (moderation_decisions; latency_s from the appeal to the decision).
+	slog.InfoContext(ctx, "moderation_appeal_decided", "kind", string(e.Kind), "decision", string(d),
+		"latency_s", int64(now.Sub(e.AppealedAt).Seconds()))
 	return connect.NewResponse(&moderationv1.ResolveAppealResponse{Enforcement: staffEnforcementToProto(e, now)}), nil
 }
 

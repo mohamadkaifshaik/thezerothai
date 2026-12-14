@@ -916,8 +916,9 @@ resource "google_monitoring_alert_policy" "creator_insights_stats_staged_budget"
 }
 
 // 14. Reports that need a moderator now (Posts audit P1-4). ReportContent writes one INFO `moderation_report_opened`
-// line per report it creates or reopens, with priority=urgent for self-harm, illegal and violence reports
-// (moderation.UrgentReasons) and normal otherwise; enums only, no ids. Free log-based metric in every env; the alert is
+// line per report it creates or reopens: priority=urgent for an urgent reason (self-harm, illegal, violence, credible
+// threat; moderation.UrgentReasons) from an account at least a week old and for CHILD_SAFETY from anyone, high for an
+// urgent reason from a newer account, normal otherwise; enums only, no ids. Free log-based metric in every env; the alert is
 // part of the prod ops alerts (enable_ops_alerts).
 resource "google_logging_metric" "moderation_report_opened" {
   project     = var.project_id
@@ -933,7 +934,7 @@ resource "google_logging_metric" "moderation_report_opened" {
     labels {
       key         = "priority"
       value_type  = "STRING"
-      description = "urgent (self-harm, illegal, violence) or normal."
+      description = "urgent, high or normal (see moderation.reportPriority)."
     }
   }
 
@@ -970,7 +971,7 @@ resource "google_monitoring_alert_policy" "moderation_urgent_report" {
 
   documentation {
     mime_type = "text/markdown"
-    content   = "A self-harm, illegal-content or violence report was opened. Run `opsctl reports list --project <project>`: urgent reports are listed first. Take the post down (`opsctl takedown-post --report <id>`) or resolve the report. A self-harm report can mean a person is at risk, so look at it first."
+    content   = "An urgent report was opened (child safety, self-harm, a credible threat, illegal content or violence). Open the moderator console (Settings > Moderation, Urgent filter) or run `opsctl reports list --project <project>`: urgent cases are listed first. A child-safety case is under a preservation hold; follow docs/runbooks/moderation-staff-and-audit.md for evidence handling and any legal reporting duty. A self-harm report can mean a person is at risk, so look at it first."
   }
 
   alert_strategy {
@@ -1035,6 +1036,190 @@ resource "google_monitoring_alert_policy" "posts_counter_release_failed" {
   documentation {
     mime_type = "text/markdown"
     content   = "A deleted post's parent reply count, quoted post's quote count or a repost was not released, so a visible count is one too high. Logs Explorer: jsonPayload.message=\"posts_reply_count_release_failed\" (or the quote and repost lines) shows the redacted cause. Repair with `opsctl recount-replies --post <parent>` or `opsctl recount-quotes --post <quoted>` once the cause (usually Firestore contention or an outage) has passed."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// 16. Moderation decisions: throughput, time to action and appeal outcomes. The admin service writes one INFO line per
+// decision: moderation_case_resolved (action, severity, target, latency_s from the first report), moderation_enforcement_issued
+// (kind), moderation_appeal_submitted (kind) and moderation_appeal_decided (kind, decision, latency_s from the appeal).
+// Enums and durations only, never ids. Free log-based metrics in every env.
+resource "google_logging_metric" "moderation_decisions" {
+  project     = var.project_id
+  name        = "moderation_decisions"
+  description = "Moderation decisions by log line, severity, action, enforcement kind and appeal decision."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=(\"moderation_case_resolved\" OR \"moderation_enforcement_issued\" OR \"moderation_appeal_submitted\" OR \"moderation_appeal_decided\") AND NOT jsonPayload.replay=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "line"
+      value_type  = "STRING"
+      description = "The log line (which decision)."
+    }
+    labels {
+      key         = "severity"
+      value_type  = "STRING"
+      description = "Case severity (resolved cases)."
+    }
+    labels {
+      key         = "action"
+      value_type  = "STRING"
+      description = "DISMISS or TAKEDOWN (resolved cases)."
+    }
+    labels {
+      key         = "kind"
+      value_type  = "STRING"
+      description = "Enforcement kind (enforcements and appeals)."
+    }
+    labels {
+      key         = "decision"
+      value_type  = "STRING"
+      description = "UPHOLD or OVERTURN (decided appeals)."
+    }
+  }
+
+  label_extractors = {
+    "line"     = "EXTRACT(jsonPayload.message)"
+    "severity" = "EXTRACT(jsonPayload.severity)"
+    "action"   = "EXTRACT(jsonPayload.action)"
+    "kind"     = "EXTRACT(jsonPayload.kind)"
+    "decision" = "EXTRACT(jsonPayload.decision)"
+  }
+}
+
+// Time from a case's first report to its resolution, by severity: the queue's latency SLO (p50/p95 on a dashboard,
+// the alert below for urgent cases).
+resource "google_logging_metric" "moderation_time_to_action" {
+  project     = var.project_id
+  name        = "moderation_time_to_action"
+  description = "Seconds from a case's first report to its resolution, by severity."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"moderation_case_resolved\" AND NOT jsonPayload.replay=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "DISTRIBUTION"
+    unit        = "s"
+
+    labels {
+      key         = "severity"
+      value_type  = "STRING"
+      description = "URGENT, HIGH or NORMAL."
+    }
+  }
+
+  value_extractor = "EXTRACT(jsonPayload.latency_s)"
+  label_extractors = {
+    "severity" = "EXTRACT(jsonPayload.severity)"
+  }
+
+  // 60 s to ~12 days.
+  bucket_options {
+    exponential_buckets {
+      num_finite_buckets = 20
+      growth_factor      = 2
+      scale              = 60
+    }
+  }
+}
+
+// Urgent cases resolved more than an hour after the first report: the on-call is not keeping up. One incident per day
+// with a slow p95; ~$0.20/month, prod only.
+resource "google_monitoring_alert_policy" "moderation_urgent_slow" {
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Urgent moderation cases take over an hour (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "moderation_time_to_action severity=URGENT, p95 over 1 day"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.moderation_time_to_action.name}\" resource.type=\"cloud_run_revision\" metric.label.severity=\"URGENT\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 3600
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "86400s"
+        per_series_aligner   = "ALIGN_PERCENTILE_95"
+        cross_series_reducer = "REDUCE_MAX"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Over the last day the 95th percentile of urgent cases took more than an hour from the first report to a decision. Check that the urgent-report alert reaches someone, that enough staff hold a moderator role (`opsctl staff list`), and the console's Urgent queue."
+  }
+
+  alert_strategy {
+    auto_close = "86400s"
+  }
+}
+
+// 17. Moderation steps that failed after their main write committed: a preservation hold that did not reach every
+// report (moderation_hold_apply_failed, ERROR; evidence may still expire), a takedown whose copies were not all cleaned
+// (moderation_copy_cleanup_incomplete) and the urgent-first listing falling back without its index
+// (moderation_urgent_index_missing). Free log-based metric; the alert is part of the prod ops alerts.
+resource "google_logging_metric" "moderation_step_failed" {
+  project     = var.project_id
+  name        = "moderation_step_failed"
+  description = "Moderation follow-up steps that failed, by log line."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND severity>=WARNING AND jsonPayload.message=(\"moderation_hold_apply_failed\" OR \"moderation_copy_cleanup_incomplete\" OR \"moderation_urgent_index_missing\")"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "line"
+      value_type  = "STRING"
+      description = "The log line (which step failed)."
+    }
+  }
+
+  label_extractors = {
+    "line" = "EXTRACT(jsonPayload.message)"
+  }
+}
+
+resource "google_monitoring_alert_policy" "moderation_step_failed" {
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Moderation follow-up step failed (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "moderation_step_failed, 1 h sum"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.moderation_step_failed.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.line"]
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "A moderation step failed after its main write. moderation_hold_apply_failed: a preservation hold did not reach every report; run `opsctl reports hold --id <case> --note retry` (Logs Explorer shows the case id) before the evidence TTL removes anything. moderation_copy_cleanup_incomplete: a taken-down post's denormalised copies remain; re-run the takedown. moderation_urgent_index_missing: deploy the Firestore indexes (`firebase deploy --only firestore:indexes`)."
   }
 
   alert_strategy {
