@@ -362,13 +362,12 @@ func TestServer_Exports(t *testing.T) {
 	}
 }
 
-func TestServer_Lifecycle_FlagOffNeverReachesTheService(t *testing.T) {
+// TestServer_Lifecycle_FlagOffExportsNeverReachTheService: with account_lifecycle off, neither export RPC reaches the
+// lifecycle service. DeleteAccount is not behind the flag (TestServer_DeleteAccount_NotFlagGated).
+func TestServer_Lifecycle_FlagOffExportsNeverReachTheService(t *testing.T) {
 	lc := &fakeLifecycle{}
 	s := NewServer(&fakeService{}, WithFlagChecker(fakeFlagChecker{}), WithLifecycle(lc), WithReauthMaxAge(5*time.Minute))
 	ctx := authn.WithClaims(context.Background(), authn.Claims{UID: "uid-1", AuthTime: time.Now()})
-	if _, err := s.DeleteAccount(ctx, connect.NewRequest(&identityv1.DeleteAccountRequest{})); err == nil {
-		t.Error("DeleteAccount ran with the flag off")
-	}
 	if _, err := s.RequestAccountExport(ctx, connect.NewRequest(&identityv1.RequestAccountExportRequest{})); err == nil {
 		t.Error("RequestAccountExport ran with the flag off")
 	}
