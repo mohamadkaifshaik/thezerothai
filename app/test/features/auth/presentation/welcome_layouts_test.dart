@@ -17,6 +17,7 @@ import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
 import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/auth_page_layout.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
+import 'package:dzeroth/shared/widgets/primitives/display/app_brand_mark.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -215,7 +216,7 @@ void main() {
       await pump(tester, size: tablet);
       expect(heroHeadline(), findsNothing);
       expect(panelHeadline(), findsOneWidget);
-      final mark = tester.getRect(find.byType(Image));
+      final mark = tester.getRect(find.byType(AppBrandMark));
       expect(mark.size.width, AppWelcomeLayout.markWide);
       final create = tester.getRect(
         find.widgetWithText(AppPillButton, 'Create account'),
@@ -253,7 +254,7 @@ void main() {
       for (final (_, title, _) in AuthShowcase.items) {
         expect(find.text(title), findsOneWidget);
       }
-      final mark = tester.getRect(find.byType(Image));
+      final mark = tester.getRect(find.byType(AppBrandMark));
       final panel = tester.getRect(panelHeadline());
       expect(mark.right, lessThan(panel.left));
       final create = tester.getRect(
