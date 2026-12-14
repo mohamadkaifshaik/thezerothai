@@ -54,6 +54,10 @@ const ReportReason$json = {
     {'1': 'REPORT_REASON_ILLEGAL', '2': 7},
     {'1': 'REPORT_REASON_IMPERSONATION', '2': 8},
     {'1': 'REPORT_REASON_OTHER', '2': 9},
+    {'1': 'REPORT_REASON_CHILD_SAFETY', '2': 10},
+    {'1': 'REPORT_REASON_SCAM', '2': 11},
+    {'1': 'REPORT_REASON_CREDIBLE_THREAT', '2': 12},
+    {'1': 'REPORT_REASON_PRIVACY', '2': 13},
   ],
 };
 
@@ -64,7 +68,9 @@ final $typed_data.Uint8List reportReasonDescriptor = $convert.base64Decode(
     'RUFTT05fSEFURRADEhoKFlJFUE9SVF9SRUFTT05fVklPTEVOQ0UQBBIYChRSRVBPUlRfUkVBU0'
     '9OX1NFWFVBTBAFEhsKF1JFUE9SVF9SRUFTT05fU0VMRl9IQVJNEAYSGQoVUkVQT1JUX1JFQVNP'
     'Tl9JTExFR0FMEAcSHwobUkVQT1JUX1JFQVNPTl9JTVBFUlNPTkFUSU9OEAgSFwoTUkVQT1JUX1'
-    'JFQVNPTl9PVEhFUhAJ');
+    'JFQVNPTl9PVEhFUhAJEh4KGlJFUE9SVF9SRUFTT05fQ0hJTERfU0FGRVRZEAoSFgoSUkVQT1JU'
+    'X1JFQVNPTl9TQ0FNEAsSIQodUkVQT1JUX1JFQVNPTl9DUkVESUJMRV9USFJFQVQQDBIZChVSRV'
+    'BPUlRfUkVBU09OX1BSSVZBQ1kQDQ==');
 
 @$core.Deprecated('Use staffRoleDescriptor instead')
 const StaffRole$json = {
@@ -377,6 +383,14 @@ const ModerationCase$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'resolvedAt'
     },
+    {
+      '1': 'preservation_hold',
+      '3': 19,
+      '4': 1,
+      '5': 8,
+      '10': 'preservationHold'
+    },
+    {'1': 'link_flags', '3': 20, '4': 3, '5': 9, '10': 'linkFlags'},
   ],
 };
 
@@ -398,7 +412,9 @@ final $typed_data.Uint8List moderationCaseDescriptor = $convert.base64Decode(
     'N0YW1wUg5jbGFpbUV4cGlyZXNBdBIYCgd2ZXJzaW9uGA8gASgDUgd2ZXJzaW9uEkEKCnJlc29s'
     'dXRpb24YECABKA4yIS5kemVyb3RoLm1vZGVyYXRpb24udjEuQ2FzZUFjdGlvblIKcmVzb2x1dG'
     'lvbhIbCglydWxlX2NvZGUYESABKAlSCHJ1bGVDb2RlEjsKC3Jlc29sdmVkX2F0GBIgASgLMhou'
-    'Z29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKcmVzb2x2ZWRBdA==');
+    'Z29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKcmVzb2x2ZWRBdBIrChFwcmVzZXJ2YXRpb25faG'
+    '9sZBgTIAEoCFIQcHJlc2VydmF0aW9uSG9sZBIdCgpsaW5rX2ZsYWdzGBQgAygJUglsaW5rRmxh'
+    'Z3M=');
 
 @$core.Deprecated('Use caseReportDescriptor instead')
 const CaseReport$json = {

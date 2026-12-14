@@ -237,6 +237,8 @@ type modFixture struct {
 	// staff and audit are shared by every run of the fixture.
 	staff *fakeStaff
 	audit *memAudit
+	// cases is the case store (reports hold / release-hold); nil leaves backends.cases unset.
+	cases *fakeCases
 }
 
 func newModFixture() *modFixture {
@@ -257,7 +259,7 @@ func (m *modFixture) run(stdin string, args ...string) (code int, stdout, stderr
 	}
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{
+		b := &backends{
 			removals: m.removals, communities: m.plat, reports: m.ops, moderator: m.mod, accounts: m.acc, actorSweeper: m.sweep, copied: m.copied, cleanup: m.cleanup,
 			postsPlanner: fakePostsPlanner{posts.PurgePlan{Posts: cmp.Or(m.plannedPosts, 7)}},
 			profile: func(context.Context, string) (identity.Profile, error) {
@@ -273,7 +275,11 @@ func (m *modFixture) run(stdin string, args ...string) (code int, stdout, stderr
 			},
 			staff: m.staff, audit: m.audit,
 			close: func() {},
-		}, nil
+		}
+		if m.cases != nil {
+			b.cases = m.cases
+		}
+		return b, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)

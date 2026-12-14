@@ -56,8 +56,13 @@ type caseDoc struct {
 	ResolvedAt         *time.Time     `firestore:"resolvedAt"`
 	ResolvedBy         string         `firestore:"resolvedBy"`
 	LastIdempotencyKey string         `firestore:"lastIdempotencyKey"`
-	// ExpireAt (TTL) is set while the case is closed (resolvedAt + Retention) and absent while it is open, like reports.
+	// ExpireAt (TTL) is set while the case is closed (resolvedAt + Retention) and absent while it is open, like reports,
+	// and while it is under a preservation hold.
 	ExpireAt *time.Time `firestore:"expireAt,omitempty"`
+	// Hold is always written (never omitted) so purgeCases can query hold == false.
+	Hold       bool     `firestore:"hold"`
+	HoldReason string   `firestore:"holdReason,omitempty"`
+	LinkFlags  []string `firestore:"linkFlags,omitempty"`
 }
 
 func optTime(t time.Time) *time.Time {
@@ -87,8 +92,9 @@ func toCaseDoc(c Case) caseDoc {
 		FirstReportedAt: c.FirstReportedAt.UTC(), LastReportedAt: c.LastReportedAt.UTC(), ClaimedBy: c.ClaimedBy,
 		ClaimExpiresAt: optTime(c.ClaimExpiresAt), Version: c.Version, Resolution: string(c.Resolution), RuleCode: c.RuleCode,
 		ResolvedAt: optTime(c.ResolvedAt), ResolvedBy: c.ResolvedBy, LastIdempotencyKey: c.LastIdempotencyKey,
+		Hold: c.Hold, HoldReason: c.HoldReason, LinkFlags: flagStrings(c.LinkFlags),
 	}
-	if !c.State.Open() && !c.ResolvedAt.IsZero() {
+	if !c.State.Open() && !c.ResolvedAt.IsZero() && !c.Hold {
 		d.ExpireAt = optTime(c.ResolvedAt.Add(Retention))
 	}
 	return d
@@ -106,6 +112,7 @@ func (d caseDoc) toCase(id string) Case {
 		FirstReportedAt: d.FirstReportedAt.UTC(), LastReportedAt: d.LastReportedAt.UTC(), ClaimedBy: d.ClaimedBy,
 		ClaimExpiresAt: fromOpt(d.ClaimExpiresAt), Version: d.Version, Resolution: CaseAction(d.Resolution), RuleCode: d.RuleCode,
 		ResolvedAt: fromOpt(d.ResolvedAt), ResolvedBy: d.ResolvedBy, LastIdempotencyKey: d.LastIdempotencyKey,
+		Hold: d.Hold, HoldReason: d.HoldReason, LinkFlags: flagsOf(d.LinkFlags),
 	}
 }
 
@@ -136,7 +143,8 @@ func (r *FirestoreRepo) readCaseTx(tx *firestore.Transaction, id string) (caseSn
 
 // writeCaseForReport folds rep (new or reopened) into its case and sets rep's case id. It runs inside Create's
 // transaction, so the report and its case can never disagree.
-func (r *FirestoreRepo) writeCaseForReport(b store.Batch, cs caseSnapshot, rep Report, newReporter bool) {
+// writeCaseForReport folds rep into its case and returns whether the case is under a preservation hold afterwards.
+func (r *FirestoreRepo) writeCaseForReport(b store.Batch, cs caseSnapshot, rep Report, newReporter bool) (held bool) {
 	c := cs.c
 	if !cs.exists {
 		c.TargetType, c.TargetID, c.TargetOwnerID = rep.TargetType, rep.TargetID, rep.TargetOwnerID
@@ -145,10 +153,11 @@ func (r *FirestoreRepo) writeCaseForReport(b store.Batch, cs caseSnapshot, rep R
 	if age == "" {
 		age = ReporterOlder
 	}
-	c.addReport(rep.Reason, age, newReporter, rep.CreatedAt)
+	c.addReport(rep.Reason, age, newReporter, rep.CreatedAt, rep.LinkFlags)
 	c.Version++
 	b.Set(r.caseRef(c.ID), toCaseDoc(c))
 	// The report document carries the case id (toDoc / reopenUpdates write rep.CaseID); Create sets it before.
+	return c.Hold
 }
 
 // CaseFilter narrows ListCases.
@@ -386,8 +395,8 @@ func (r *FirestoreRepo) ResolveCase(ctx context.Context, actor Actor, p ResolveC
 			children, err = r.readEvidenceExpiry(tx, c.TargetType, open)
 			return err
 		},
-		func(b store.Batch, _, _ Case) error {
-			r.resolveOpenReports(b, open, children, p.Action, p.RuleCode, p.Now)
+		func(b store.Batch, _, after Case) error {
+			r.resolveOpenReports(b, open, children, p.Action, p.RuleCode, p.Now, after.Hold)
 			res.ReportsResolved = len(open)
 			return nil
 		})
@@ -440,7 +449,7 @@ func (r *FirestoreRepo) resolveLeftovers(ctx context.Context, p ResolveCaseParam
 				return err
 			}
 			b := store.NewFirestoreTxBatch(tx)
-			r.resolveOpenReports(b, open, children, cs.c.Resolution, cs.c.RuleCode, cs.c.ResolvedAt)
+			r.resolveOpenReports(b, open, children, cs.c.Resolution, cs.c.RuleCode, cs.c.ResolvedAt, cs.c.Hold)
 			n, full = len(open), len(open) == reportsPerTx(cs.c.TargetType)
 			return b.Err()
 		})
@@ -478,23 +487,28 @@ func (r *FirestoreRepo) readEvidenceExpiry(tx *firestore.Transaction, t TargetTy
 		if err := cs.DataTo(&c); err != nil {
 			return nil, fmt.Errorf("moderation: decode case evidence %s: %w", open[i].Ref.ID, err)
 		}
-		out[open[i].Ref.ID] = c.ExpireAt
+		out[open[i].Ref.ID] = fromOpt(c.ExpireAt) // zero: no expiry (a preservation hold)
 	}
 	return out, nil
 }
 
 // resolveOpenReports resolves open with the case action's resolution and the rule code as the note, and shortens a
-// copied message's expiry to resolvedAt + Retention, exactly as Resolve does for one report.
+// copied message's expiry to resolvedAt + Retention, exactly as Resolve does for one report. Under a preservation hold
+// (held) the reports get no expiry and the evidence keeps none.
 func (r *FirestoreRepo) resolveOpenReports(b store.Batch, open []*firestore.DocumentSnapshot, children map[string]time.Time,
-	action CaseAction, rule string, at time.Time) {
+	action CaseAction, rule string, at time.Time, held bool) {
 	exp := at.Add(Retention).UTC()
+	var expVal any = exp
+	if held {
+		expVal = firestore.Delete
+	}
 	for _, s := range open {
 		b.Update(s.Ref, []firestore.Update{
 			{Path: "status", Value: string(StatusResolved)}, {Path: "resolvedAt", Value: at.UTC()},
 			{Path: "resolution", Value: string(action.Resolution())}, {Path: "resolutionNote", Value: rule},
-			{Path: "expireAt", Value: exp},
+			{Path: "expireAt", Value: expVal},
 		})
-		if ce, ok := children[s.Ref.ID]; ok && ce.After(exp) {
+		if ce, ok := children[s.Ref.ID]; ok && !held && (ce.IsZero() || ce.After(exp)) {
 			b.Update(r.evidenceRef(s.Ref.ID), []firestore.Update{{Path: "expireAt", Value: exp}})
 		}
 	}
@@ -563,7 +577,13 @@ func (r *FirestoreRepo) purgeCases(ctx context.Context, uid string) (cleared int
 	col := r.client.Collection(casesCollection)
 	done = true
 	for _, field := range []string{"targetOwnerId", "targetId", "claimedBy", "resolvedBy"} {
-		docs, err := col.Where(field, "==", uid).Limit(opsPage).Documents(ctx).GetAll()
+		q := col.Where(field, "==", uid)
+		if field == "targetOwnerId" || field == "targetId" {
+			// A case under a preservation hold is kept, target uid included: it is the evidence the hold preserves
+			// (legal obligation), released only by an ADMIN; its reporters are still pseudonymised by PurgeReporter.
+			q = q.Where("hold", "==", false)
+		}
+		docs, err := q.Limit(opsPage).Documents(ctx).GetAll()
 		if err != nil {
 			return cleared, false, fmt.Errorf("moderation: purge cases by %s: %w", field, err)
 		}

@@ -105,6 +105,23 @@ class ReportReason extends $pb.ProtobufEnum {
   static const ReportReason REPORT_REASON_OTHER =
       ReportReason._(9, _omitEnumNames ? '' : 'REPORT_REASON_OTHER');
 
+  /// Sexual exploitation or endangerment of a minor. Always URGENT and places the case under a preservation hold: the
+  /// case, its reports and their evidence are kept (no retention expiry) until an ADMIN releases the hold.
+  static const ReportReason REPORT_REASON_CHILD_SAFETY =
+      ReportReason._(10, _omitEnumNames ? '' : 'REPORT_REASON_CHILD_SAFETY');
+
+  /// Fraud, phishing, a fake giveaway. With risky links in the snapshot the case is at least HIGH.
+  static const ReportReason REPORT_REASON_SCAM =
+      ReportReason._(11, _omitEnumNames ? '' : 'REPORT_REASON_SCAM');
+
+  /// A specific threat against a person or place. URGENT from an established reporter, like VIOLENCE.
+  static const ReportReason REPORT_REASON_CREDIBLE_THREAT =
+      ReportReason._(12, _omitEnumNames ? '' : 'REPORT_REASON_CREDIBLE_THREAT');
+
+  /// Someone's private information (address, documents, intimate images) shared without consent.
+  static const ReportReason REPORT_REASON_PRIVACY =
+      ReportReason._(13, _omitEnumNames ? '' : 'REPORT_REASON_PRIVACY');
+
   static const $core.List<ReportReason> values = <ReportReason>[
     REPORT_REASON_UNSPECIFIED,
     REPORT_REASON_SPAM,
@@ -116,10 +133,14 @@ class ReportReason extends $pb.ProtobufEnum {
     REPORT_REASON_ILLEGAL,
     REPORT_REASON_IMPERSONATION,
     REPORT_REASON_OTHER,
+    REPORT_REASON_CHILD_SAFETY,
+    REPORT_REASON_SCAM,
+    REPORT_REASON_CREDIBLE_THREAT,
+    REPORT_REASON_PRIVACY,
   ];
 
   static final $core.List<ReportReason?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 13);
   static ReportReason? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -185,9 +206,10 @@ class CaseState extends $pb.ProtobufEnum {
   const CaseState._(super.value, super.name);
 }
 
-/// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence) from at least one
-/// established reporter (account at least a week old), so a fresh account cannot page the on-call; HIGH is an urgent reason
-/// from newer accounts only, or 5 or more weighted reporters; NORMAL is the rest.
+/// How soon a case needs a moderator. URGENT needs an urgent reason (self-harm, illegal, violence, credible threat) from at
+/// least one established reporter (account at least a week old), so a fresh account cannot page the on-call, or a
+/// CHILD_SAFETY report from anyone; HIGH is an urgent reason from newer accounts only, 5 or more weighted reporters, or a
+/// spam or scam report whose links score as high risk; NORMAL is the rest.
 class CaseSeverity extends $pb.ProtobufEnum {
   static const CaseSeverity CASE_SEVERITY_UNSPECIFIED =
       CaseSeverity._(0, _omitEnumNames ? '' : 'CASE_SEVERITY_UNSPECIFIED');

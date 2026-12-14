@@ -328,6 +328,8 @@ class ModerationCase extends $pb.GeneratedMessage {
     CaseAction? resolution,
     $core.String? ruleCode,
     $0.Timestamp? resolvedAt,
+    $core.bool? preservationHold,
+    $core.Iterable<$core.String>? linkFlags,
   }) {
     final result = ModerationCase._();
     if (caseId != null) result.caseId = caseId;
@@ -348,6 +350,8 @@ class ModerationCase extends $pb.GeneratedMessage {
     if (resolution != null) result.resolution = resolution;
     if (ruleCode != null) result.ruleCode = ruleCode;
     if (resolvedAt != null) result.resolvedAt = resolvedAt;
+    if (preservationHold != null) result.preservationHold = preservationHold;
+    if (linkFlags != null) result.linkFlags.addAll(linkFlags);
     return result;
   }
 
@@ -392,6 +396,8 @@ class ModerationCase extends $pb.GeneratedMessage {
     ..aOS(17, _omitFieldNames ? '' : 'ruleCode')
     ..aOM<$0.Timestamp>(18, _omitFieldNames ? '' : 'resolvedAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(19, _omitFieldNames ? '' : 'preservationHold')
+    ..pPS(20, _omitFieldNames ? '' : 'linkFlags')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -583,6 +589,22 @@ class ModerationCase extends $pb.GeneratedMessage {
   void clearResolvedAt() => $_clearField(18);
   @$pb.TagNumber(18)
   $0.Timestamp ensureResolvedAt() => $_ensure(17);
+
+  /// Preservation hold (a CHILD_SAFETY report, or placed by an ADMIN): nothing of the case expires and account deletion
+  /// of the target keeps it. Released only by an ADMIN (opsctl reports release-hold).
+  @$pb.TagNumber(19)
+  $core.bool get preservationHold => $_getBF(18);
+  @$pb.TagNumber(19)
+  set preservationHold($core.bool value) => $_setBool(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasPreservationHold() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearPreservationHold() => $_clearField(19);
+
+  /// Server-computed phishing/spam signals of the links in the reported snapshots (SHORTENER, IP_HOST, PUNYCODE,
+  /// USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
+  @$pb.TagNumber(20)
+  $pb.PbList<$core.String> get linkFlags => $_getList(19);
 }
 
 class CaseReport extends $pb.GeneratedMessage {

@@ -69,8 +69,8 @@ type backends struct {
 	// append-only moderation log. actor is set by run once --actor is authorized, before the command runs.
 	staff moderation.StaffStore
 	audit moderation.AuditLog
-	// cases serves reports backfill-cases.
-	cases caseBackfiller
+	// cases serves reports backfill-cases, hold and release-hold.
+	cases caseStore
 	// bans records the BAN enforcement of suspend-user (and lifts it in unsuspend-user), so the account sees the
 	// decision and can appeal it. nil skips the record (tests).
 	bans  banRecorder
@@ -532,7 +532,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 2
 	}
 	if cmd == "reports" && sub == "" {
-		fmt.Fprintf(errOut, "reports needs a sub-command: list, show, resolve or backfill-cases\n%s", usage)
+		fmt.Fprintf(errOut, "reports needs a sub-command: list, show, resolve, backfill-cases, hold or release-hold\n%s", usage)
 		return 2
 	}
 	if cmd == "trends" {

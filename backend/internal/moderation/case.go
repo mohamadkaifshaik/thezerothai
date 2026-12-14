@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"math"
+	"sort"
 	"time"
 )
 
@@ -158,7 +159,20 @@ type Case struct {
 	ResolvedBy        string
 	// LastIdempotencyKey is the key of the ResolveCase that closed the case, so a retry is a replay.
 	LastIdempotencyKey string
+	// Hold is the preservation hold: nothing of the case expires (case_firestore.go writes no expireAt on it, its
+	// reports or their evidence) and the target's account deletion keeps it. HoldReason is HoldChildSafety (placed by a
+	// report) or HoldManual (an ADMIN, e.g. a law-enforcement preservation request). Only an ADMIN releases it.
+	Hold       bool
+	HoldReason string
+	// LinkFlags is the union of the link signals of every report folded in (sorted).
+	LinkFlags []LinkFlag
 }
+
+// Hold reasons.
+const (
+	HoldChildSafety = "CHILD_SAFETY"
+	HoldManual      = "MANUAL"
+)
 
 // ClaimLive reports whether the case is IN_REVIEW under a lease that has not run out at now.
 func (c Case) ClaimLive(now time.Time) bool {
@@ -169,7 +183,9 @@ func (c Case) ClaimLive(now time.Time) bool {
 // ACTIONED or APPEAL_RESOLVED) goes back to PENDING, so a moderator sees every new report; the earlier decision stays
 // in the audit log. An APPEALED case stays APPEALED until the appeal is decided (appealDecided then reopens it when
 // reports arrived meanwhile).
-func (c *Case) addReport(reason Reason, age ReporterAge, newReporter bool, at time.Time) {
+//
+// A CHILD_SAFETY report places the preservation hold; addReport returns true when this report placed it.
+func (c *Case) addReport(reason Reason, age ReporterAge, newReporter bool, at time.Time, flags []LinkFlag) (newHold bool) {
 	w := age.Weight()
 	if newReporter {
 		c.ReporterCount++
@@ -196,16 +212,45 @@ func (c *Case) addReport(reason Reason, age ReporterAge, newReporter bool, at ti
 		c.ClaimedBy, c.ClaimExpiresAt = "", time.Time{}
 		c.Resolution, c.RuleCode, c.ResolvedAt, c.ResolvedBy, c.LastIdempotencyKey = "", "", time.Time{}, "", ""
 	}
+	c.LinkFlags = unionFlags(c.LinkFlags, flags)
+	if reason == ReasonChildSafety && !c.Hold {
+		c.Hold, c.HoldReason, newHold = true, HoldChildSafety, true
+	}
 	c.recompute()
+	return newHold
+}
+
+// unionFlags merges b into a, sorted and without duplicates.
+func unionFlags(a, b []LinkFlag) []LinkFlag {
+	if len(b) == 0 {
+		return a
+	}
+	set := make(map[LinkFlag]bool, len(a)+len(b))
+	for _, f := range a {
+		set[f] = true
+	}
+	for _, f := range b {
+		set[f] = true
+	}
+	out := make([]LinkFlag, 0, len(set))
+	for f := range set {
+		out = append(out, f)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
 }
 
 // recompute derives Severity and Priority from the counts. Priority = severity rank * 1e6 + weighted reporters * 100
 // (capped below the next rank), so severity always dominates and volume orders within it.
+//
+// CHILD_SAFETY is URGENT from any reporter, however new: missing one costs more than a brigade's false page, and the
+// reports quota still bounds a brigade. A SPAM or SCAM case whose links score linkRiskHigh is at least HIGH.
 func (c *Case) recompute() {
+	scammy := c.ReasonCounts[ReasonSpam]+c.ReasonCounts[ReasonScam] > 0 && LinkRisk(c.LinkFlags) >= linkRiskHigh
 	switch {
-	case c.UrgentEstablished > 0:
+	case c.UrgentEstablished > 0 || c.ReasonCounts[ReasonChildSafety] > 0:
 		c.Severity = SeverityUrgent
-	case c.UrgentWeighted > 0 || c.Weighted >= highWeightedReporters:
+	case c.UrgentWeighted > 0 || c.Weighted >= highWeightedReporters || scammy:
 		c.Severity = SeverityHigh
 	default:
 		c.Severity = SeverityNormal

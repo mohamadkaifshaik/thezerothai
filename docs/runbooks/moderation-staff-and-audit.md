@@ -139,3 +139,39 @@ reports arrived meanwhile).
 
 Retention: an enforcement expires 365 days after it stopped restricting (TTL `enforcements_expire_at`); an active
 ban and an enforcement under appeal never expire. Account deletion deletes the account's enforcements and summary.
+
+## Report reasons, severity and the preservation hold
+
+| Reason | Severity |
+| --- | --- |
+| `CHILD_SAFETY` | URGENT from any reporter, however new. Places the preservation hold. |
+| `SELF_HARM`, `ILLEGAL`, `VIOLENCE`, `CREDIBLE_THREAT` | URGENT from an established reporter (a week or older); HIGH from newer accounts, so a brigade cannot page. |
+| `SPAM`, `SCAM` | HIGH when the reported snapshots' links score 3 or more (below); otherwise by volume. |
+| `HATE`, `HARASSMENT`, `SEXUAL`, `IMPERSONATION`, `PRIVACY`, `OTHER` | By weighted volume: HIGH at 5 weighted reporters. |
+
+**Link signals.** At report time the server scans the copied snapshot (never anything the client sends) for links and
+records flags on the report and the case: `SHORTENER` (1), `IP_HOST` (2), `PUNYCODE` (2), `USERINFO` (3), `LOOKALIKE`
+(a brand name on a domain that is not the brand's, 3), `RISKY_TLD` (1), `CREDENTIAL_BAIT` (wording that asks for a
+password, recovery phrase or payment, next to a link, 2) and `MANY_LINKS` (five or more, 1). The console shows them;
+they only order the queue, nothing is enforced on them. The lists live in `internal/moderation/linkrisk.go`.
+
+**Preservation hold.** A `CHILD_SAFETY` report holds its case (`CASE_HOLD_PLACED`, actor REPORTER). While held:
+
+- nothing of the case expires: the case, all its reports and their message evidence copies carry no `expireAt`;
+- resolving the case or a report writes no expiry;
+- the target's account deletion keeps the case (the reporters are still pseudonymised).
+
+Follow your legal reporting obligations for the content (for example NCMEC or the national hotline) before acting on
+the case; taking content down does not delete the preserved evidence.
+
+An ADMIN holds a case by hand, for example on a law-enforcement preservation request, and releases it:
+
+```
+opsctl --actor <admin-uid> reports hold         --project P --id <case-id> --note "request 42, received 2026-12-13"
+opsctl --actor <admin-uid> reports release-hold --project P --id <case-id> --note "request closed; counsel approved"
+```
+
+Both are audited (`CASE_HOLD_PLACED` / `CASE_HOLD_RELEASED` with the note). On release, a resolved report and its
+evidence expire 90 days from the release, and an open report's evidence 180 days from it. Re-running either command is
+safe and repairs an interrupted run. If a report placed a hold but clearing the older reports' expiries failed, the API
+logs `moderation_hold_apply_failed` with the case id: run `reports hold` on that case.

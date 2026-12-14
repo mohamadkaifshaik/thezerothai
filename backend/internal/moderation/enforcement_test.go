@@ -113,7 +113,7 @@ func TestCaseAppealStates(t *testing.T) {
 	}
 	// A report while APPEALED keeps it there.
 	b := a
-	b.addReport(ReasonSpam, ReporterOlder, true, enfT0.Add(time.Hour))
+	b.addReport(ReasonSpam, ReporterOlder, true, enfT0.Add(time.Hour), nil)
 	if b.State != CaseStateAppealed {
 		t.Fatalf("report during the appeal moved the case to %s", b.State)
 	}

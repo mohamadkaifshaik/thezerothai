@@ -65,6 +65,8 @@ func moderatorCommand(cmd, sub string) (modCommand, bool) {
 			return modCommand{moderation.PermResolveReports, true, name}, true
 		case "backfill-cases": // a data migration, not a decision: staff only, no ENFORCEMENT entry
 			return modCommand{moderation.PermResolveReports, false, name}, true
+		case "hold", "release-hold": // SetHold writes its own CASE_HOLD_* entry (and re-checks the role)
+			return modCommand{moderation.PermPreservationHold, false, name}, true
 		}
 		return modCommand{moderation.PermReadReports, false, name}, true
 	case "takedown-post", "restore-post":
