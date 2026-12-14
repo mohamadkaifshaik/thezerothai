@@ -284,12 +284,7 @@ fn fresh_devices_talk_through_the_exported_functions() {
         js_bytes(&get(&joined, "groupState")),
     );
     let sent = web::encrypt(alice_dev.clone(), group.clone(), b"hi bob".to_vec()).unwrap();
-    let got = web::process(
-        bob_dev,
-        bob_group,
-        &js_bytes(&get(&sent, "ciphertext")),
-    )
-    .unwrap();
+    let got = web::process(bob_dev, bob_group, &js_bytes(&get(&sent, "ciphertext"))).unwrap();
     let event = get(&got, "event");
     assert_eq!(get(&event, "kind").as_string().unwrap(), "message");
     assert_eq!(js_bytes(&get(&event, "plaintext")), b"hi bob");
