@@ -143,6 +143,8 @@ void main() {
       expect(owner.supported, isTrue);
       expect(await owner.acquire('u1'), isTrue);
       expect(await owner.acquire('u1'), isTrue);
+      await expectLater(() => owner.acquire('u2'), throwsStateError);
+      await owner.release();
       expect(await owner.acquire('u2'), isTrue);
       await owner.release();
       await owner.release();

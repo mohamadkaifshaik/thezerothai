@@ -549,8 +549,8 @@ class ThreadCubit extends Cubit<ThreadState> {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       emit(state.copyWith(refreshing: false));
       _failed(error);
-    } on Object catch (error, stack) {
-      onUnexpectedError?.call(error, stack);
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('thread.load'), stack);
       if (isClosed) return;
       emit(state.copyWith(refreshing: false));
       _failed(const UnknownApiException('Something went wrong.'));
@@ -586,8 +586,8 @@ class ThreadCubit extends Cubit<ThreadState> {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       if (!isClosed) emit(state.copyWith(notice: error));
       return const PollResult(newMessages: false);
-    } on Object catch (error, stack) {
-      onUnexpectedError?.call(error, stack);
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('thread.pull'), stack);
       if (!isClosed) {
         emit(
           state.copyWith(
