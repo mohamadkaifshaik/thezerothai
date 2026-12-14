@@ -147,6 +147,7 @@ void main() {
       firebaseAuth = _MockFirebaseAuth();
       user = _MockFirebaseUser();
       when(() => firebaseAuth.currentUser).thenReturn(user);
+      when(() => user.uid).thenReturn('uid-1');
       when(() => user.email).thenReturn('owner@example.com');
       when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh-token');
       when(

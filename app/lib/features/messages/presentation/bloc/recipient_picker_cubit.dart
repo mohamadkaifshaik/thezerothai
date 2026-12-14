@@ -149,8 +149,8 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
       _searchDown = true;
       emit(state.copyWith(searching: false, searchError: error));
-    } on Object catch (error, stack) {
-      onUnexpectedError?.call(error, stack);
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(StateError('recipientPicker.search'), stack);
       if (isClosed || state.normalized != asked) return;
       _searchDown = true;
       emit(
@@ -198,8 +198,11 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
         emit(state.copyWith(resolving: false, resolveError: error));
       }
       return null;
-    } on Object catch (error, stack) {
-      onUnexpectedError?.call(error, stack);
+    } on Object catch (_, stack) {
+      onUnexpectedError?.call(
+        StateError('recipientPicker.resolveHandle'),
+        stack,
+      );
       if (!isClosed) {
         emit(
           state.copyWith(
