@@ -166,7 +166,10 @@ fn commit_object(c: dzmls::Commit) -> Result<JsValue, JsValue> {
     let mut group_state = Zeroizing::new(c.group_state);
     let epoch = num(c.epoch)?;
     Ok(object(&[
-        ("groupState", secret_bytes(std::mem::take(&mut *group_state))),
+        (
+            "groupState",
+            secret_bytes(std::mem::take(&mut *group_state)),
+        ),
         ("commit", bytes(&c.commit)),
         ("welcome", c.welcome.as_deref().map_or(JsValue::NULL, bytes)),
         ("epoch", epoch),
@@ -200,7 +203,10 @@ pub fn join_from_welcome(device_state: Vec<u8>, welcome: &[u8]) -> Result<JsValu
     let mut out_group = Zeroizing::new(j.group_state);
     let epoch = num(j.epoch)?;
     Ok(object(&[
-        ("deviceState", secret_bytes(std::mem::take(&mut *out_device))),
+        (
+            "deviceState",
+            secret_bytes(std::mem::take(&mut *out_device)),
+        ),
         ("groupState", secret_bytes(std::mem::take(&mut *out_group))),
         ("groupId", bytes(&j.group_id)),
         ("epoch", epoch),
@@ -308,8 +314,9 @@ pub fn approve_device(
     approved_signature_key: &[u8],
 ) -> Result<JsValue, JsValue> {
     let device_state = Zeroizing::new(device_state);
-    let signature = dzmls::approve_device(&device_state, approved_device_id, approved_signature_key)
-        .map_err(fail)?;
+    let signature =
+        dzmls::approve_device(&device_state, approved_device_id, approved_signature_key)
+            .map_err(fail)?;
     Ok(object(&[("signature", bytes(&signature))]))
 }
 

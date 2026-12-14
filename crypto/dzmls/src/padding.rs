@@ -20,7 +20,7 @@ pub(crate) fn pad(plaintext: &[u8]) -> Vec<u8> {
 }
 
 pub(crate) fn unpad(padded: &[u8]) -> Result<Vec<u8>, MlsError> {
-    if padded.is_empty() || padded.len() % BLOCK != 0 {
+    if padded.is_empty() || !padded.len().is_multiple_of(BLOCK) {
         return Err(MlsError::bad_input("message padding is malformed"));
     }
     match padded.iter().rposition(|&b| b != 0) {
@@ -79,6 +79,9 @@ mod tests {
         // Plaintext exceeds MAX_PLAINTEXT_LEN (4096)
         let oversized_plain = vec![0x41u8; crate::message::MAX_PLAINTEXT_LEN + 1];
         let oversized_padded = pad(&oversized_plain);
-        assert_eq!(unpad(&oversized_padded).unwrap_err().code, ErrorCode::BadInput);
+        assert_eq!(
+            unpad(&oversized_padded).unwrap_err().code,
+            ErrorCode::BadInput
+        );
     }
 }
