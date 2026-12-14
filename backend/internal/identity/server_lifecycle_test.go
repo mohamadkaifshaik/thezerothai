@@ -12,6 +12,7 @@ import (
 	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // fakeLifecycle is an AccountLifecycle that records the uid and key it was called with.
@@ -100,6 +101,41 @@ func TestServer_DeleteAccount_RecentSignIn(t *testing.T) {
 			}
 			if lc.calls != 0 {
 				t.Error("the service was reached with a stale sign-in")
+			}
+		})
+	}
+}
+
+// TestServer_DeleteAccount_NotFlagGated: deleting one's own account works whatever account_lifecycle says (flag
+// off, no checker wired, on for another uid only): the service is reached, and nothing logs a feature rejection.
+// The recent sign-in is still required (TestServer_DeleteAccount_RecentSignIn).
+func TestServer_DeleteAccount_NotFlagGated(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []ServerOption
+	}{
+		{"no checker wired", nil},
+		{"flag off", []ServerOption{WithFlagChecker(fakeFlagChecker{})}},
+		{"on for another uid only", []ServerOption{WithFlagChecker(fakeFlagChecker{"other/" + AccountLifecycleFlag: true})}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			lc := &fakeLifecycle{at: serverNow}
+			opts := append([]ServerOption{WithLifecycle(lc), WithReauthMaxAge(5 * time.Minute), WithClock(func() time.Time { return serverNow })}, tc.opts...)
+			s := NewServer(&fakeService{}, opts...)
+			ctx, info := logger.WithRequestInfo(authn.WithClaims(context.Background(), authn.Claims{UID: "uid-1", AuthTime: serverNow}))
+			res, err := s.DeleteAccount(ctx, connect.NewRequest(&identityv1.DeleteAccountRequest{IdempotencyKey: "k-0123456789abcdef"}))
+			if err != nil {
+				t.Fatalf("DeleteAccount: %v", err)
+			}
+			if lc.calls != 1 || lc.lastUID != "uid-1" {
+				t.Errorf("service calls = %d for %q, want 1 for uid-1", lc.calls, lc.lastUID)
+			}
+			if !res.Msg.GetDeletionRequestedAt().AsTime().Equal(serverNow) {
+				t.Errorf("deletion_requested_at = %v", res.Msg.GetDeletionRequestedAt().AsTime())
+			}
+			if v, ok := info.Get("feature_disabled"); ok {
+				t.Errorf("feature_disabled = %v on a deletion", v)
 			}
 		})
 	}

@@ -8,13 +8,19 @@ import '../../../auth/presentation/request_sign_out.dart';
 import '../../../moderation/presentation/account_status_screen.dart';
 
 /// Full-screen state for the signed-in account being suspended (or pending
-/// deletion): every RPC but DeleteAccount and the caller's own moderation
+/// deletion, which the note under the title explains): every RPC but DeleteAccount and the caller's own moderation
 /// decisions (GetMyEnforcements, SubmitAppeal) answers ACCOUNT_RESTRICTED, so
 /// the app has nothing else to show. Offers Account status (the account's own
 /// decisions and their appeal, opened over this view: its route would show
 /// this view again) and sign-out. It never names a reporter or a moderator,
 /// and other people's suspended or hidden content keeps the ordinary "not
 /// available" wording elsewhere.
+/// Shown under the restriction: someone who just deleted their account and
+/// signed in again sees this view until the erasure finishes.
+const kAccountDeletionInProgressNote =
+    'If you asked to delete this account, its data is being erased now. '
+    "That can take a little while, and there's nothing more you need to do.";
+
 class AccountRestrictedView extends StatelessWidget {
   const AccountRestrictedView({super.key});
 
@@ -50,6 +56,17 @@ class AccountRestrictedView extends StatelessWidget {
                     Text(
                       "You can't use dZeroth with this account right now.",
                       style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    // A deletion in progress answers ACCOUNT_RESTRICTED too
+                    // (the server sends no status), so the copy covers it.
+                    Text(
+                      kAccountDeletionInProgressNote,
+                      key: const ValueKey('restricted-deletion-note'),
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                       textAlign: TextAlign.center,

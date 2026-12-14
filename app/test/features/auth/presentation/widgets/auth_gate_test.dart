@@ -65,6 +65,8 @@ void main() {
     await tester.pumpWidget(wrap());
 
     expect(find.byType(AccountRestrictedView), findsOneWidget);
+    // A deletion in progress lands here too, so the view says so.
+    expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
     // R4 (States-Account.dc.html): Sign out is the gradient pill.
     expect(
       tester
@@ -109,6 +111,8 @@ void main() {
     await tester.pump();
 
     expect(find.byType(AccountRestrictedView), findsOneWidget);
+    // A deletion in progress lands here too, so the view says so.
+    expect(find.text(kAccountDeletionInProgressNote), findsOneWidget);
     // R4 (States-Account.dc.html): Sign out is the gradient pill.
     expect(
       tester

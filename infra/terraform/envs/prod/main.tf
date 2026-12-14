@@ -165,7 +165,8 @@ locals {
 
 // Account lifecycle slice. Names and defaults mirror backend/pkg/platform/config/config.go; caps are
 // code, so a change here needs a cost note in the PR. FEATURE_ACCOUNT_LIFECYCLE is set explicitly in both envs
-// (dev on, prod off) and rolled out via var.feature_account_lifecycle*. EXPORT_RETENTION must equal the exports
+// (dev on, prod off) and rolled out via var.feature_account_lifecycle*. It gates exports only: account deletion is
+// always on (store and privacy-law requirement), whatever this flag says. EXPORT_RETENTION must equal the exports
 // bucket lifecycle age (7 days) in modules/media-buckets.
 locals {
   account_lifecycle_env_vars = [

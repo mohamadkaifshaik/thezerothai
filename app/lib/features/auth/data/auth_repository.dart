@@ -562,7 +562,8 @@ class AuthRepository implements AuthTokenProvider {
   }
 
   /// Revokes the Sign in with Apple token (Apple's account-deletion rule,
-  /// plan Q7). Call after an Apple [reauthenticate], before DeleteAccount.
+  /// plan Q7). Call after an Apple [reauthenticate], once DeleteAccount is
+  /// accepted (a failed deletion must leave the Apple sign-in working).
   Future<void> revokeAppleToken(String authorizationCode) async {
     try {
       await _firebaseAuth.revokeTokenWithAuthorizationCode(authorizationCode);

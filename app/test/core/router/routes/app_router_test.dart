@@ -35,6 +35,14 @@ class MockAccountRepository extends Mock implements AccountRepository {}
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
+/// An auth repository the delete screen can open with (it reads which
+/// re-auth applies when it starts).
+MockAuthRepository deleteScreenAuth() {
+  final auth = MockAuthRepository();
+  when(() => auth.reauthUsesPassword).thenReturn(false);
+  return auth;
+}
+
 class MockIdentityRepository extends Mock implements IdentityRepository {}
 
 class MockOnboardingBloc extends MockBloc<OnboardingEvent, OnboardingState>
@@ -170,7 +178,7 @@ void main() {
         RepositoryProvider<AccountRepository>.value(
           value: MockAccountRepository(),
         ),
-        RepositoryProvider<AuthRepository>.value(value: MockAuthRepository()),
+        RepositoryProvider<AuthRepository>.value(value: deleteScreenAuth()),
         RepositoryProvider<PushOptInStore>.value(value: FakePushOptInStore()),
         RepositoryProvider<DraftsRepository>.value(
           value: DraftsRepository(
@@ -183,6 +191,51 @@ void main() {
 
     expect(path, AppRouter.deleteAccountPath);
     expect(find.byType(DeleteAccountScreen), findsOneWidget);
+  });
+
+  testWidgets('/settings/delete-account stays with account_delete alone (the '
+      'lifecycle flag off)', (tester) async {
+    final path = await openUserRoute(
+      tester,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      onboarding: const OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: {kFeatureAccountDelete},
+      ),
+      path: AppRouter.deleteAccountPath,
+      repositories: [
+        RepositoryProvider<AccountRepository>.value(
+          value: MockAccountRepository(),
+        ),
+        RepositoryProvider<AuthRepository>.value(value: deleteScreenAuth()),
+        RepositoryProvider<PushOptInStore>.value(value: FakePushOptInStore()),
+        RepositoryProvider<DraftsRepository>.value(
+          value: DraftsRepository(
+            AppDatabase.forTesting(NativeDatabase.memory()),
+          ),
+        ),
+        RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
+      ],
+    );
+
+    expect(path, AppRouter.deleteAccountPath);
+    expect(find.byType(DeleteAccountScreen), findsOneWidget);
+  });
+
+  testWidgets('/settings/export still redirects with account_delete alone', (
+    tester,
+  ) async {
+    final path = await openUserRoute(
+      tester,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      onboarding: const OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: {kFeatureAccountDelete},
+      ),
+      path: AppRouter.exportDataPath,
+    );
+
+    expect(path, AppRouter.settingsPath);
   });
 
   testWidgets('signed-out users go from /settings/delete-account and /home to '

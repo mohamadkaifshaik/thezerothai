@@ -263,7 +263,8 @@ void main() {
       ).called(1);
     });
 
-    test('Apple re-auth revokes the token before DeleteAccount', () async {
+    test('Apple re-auth revokes the token only after DeleteAccount is '
+        'accepted', () async {
       stubReauth(
         (_) async => const ReauthResult(appleAuthorizationCode: 'code'),
       );
@@ -274,11 +275,46 @@ void main() {
       await cubit.deleteAccount(promptPassword: _pw);
 
       verifyInOrder([
-        () => auth.revokeAppleToken('code'),
         () => accounts.deleteAccount(
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
+        () => auth.revokeAppleToken('code'),
       ]);
+      verify(() => auth.revokeAppleToken(any())).called(1);
+    });
+
+    test('a failed DeleteAccount never revokes the Apple token', () async {
+      stubReauth(
+        (_) async => const ReauthResult(appleAuthorizationCode: 'code'),
+      );
+      stubDelete((_) async => throw const UnknownApiException('boom'));
+      final cubit = build();
+
+      await cubit.deleteAccount(promptPassword: _pw);
+
+      expect(cubit.state.status, AccountStatus.failed);
+      verifyNever(() => auth.revokeAppleToken(any()));
+    });
+
+    test('after a REAUTH_REQUIRED retry only the newest Apple code is '
+        'revoked, once', () async {
+      var reauths = 0;
+      stubReauth(
+        (_) async => ReauthResult(appleAuthorizationCode: 'code-${++reauths}'),
+      );
+      when(() => auth.revokeAppleToken(any())).thenAnswer((_) async {});
+      var calls = 0;
+      stubDelete((_) async {
+        if (++calls == 1) throw const ReauthRequiredException('old');
+        return null;
+      });
+      final cubit = build();
+
+      await cubit.deleteAccount(promptPassword: _pw);
+
+      expect(cubit.state.status, AccountStatus.deleted);
+      verify(() => auth.revokeAppleToken('code-2')).called(1);
+      verifyNever(() => auth.revokeAppleToken('code-1'));
     });
 
     test('a revoke failure is reported and the deletion proceeds', () async {
