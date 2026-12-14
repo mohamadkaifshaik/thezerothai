@@ -27,7 +27,7 @@ abstract final class ListService {
 
   /// Change a list's name, description or visibility. Owner only: any other caller, a missing list or a deleted one
   /// => NOT_FOUND. Only the fields that are set change; the field rules are CreateList's. Making a list private stops
-  /// it serving non-owners at once on this instance and within 60 s on the others (the list instance cache).
+  /// it serving non-owners at once on this instance and within 15 s on the others (the list instance cache). It also removes the list's followers for good (markers and follower_count).
   /// One transaction: idempotency doc, the list (fresh). A request that changes nothing writes only the idempotency doc.
   /// A rename of a list the caller has pinned also refreshes that tab's title (users/{uid}.homeTabs, through identity).
   /// A request that changes nothing writes only the idempotency doc; a replay writes nothing.
@@ -52,7 +52,7 @@ abstract final class ListService {
 
   /// One list's header. NOT_FOUND for every cause in the header comment. pinned_by_viewer comes from the caller's own
   /// users/{uid}.homeTabs, already read by the account-status interceptor.
-  /// Cached: the list doc 60 s per instance (CACHE_LISTS_ENTRIES), the owner's profile through identity.Directory, the
+  /// Cached: the list doc 15 s per instance (CACHE_LISTS_ENTRIES), the owner's profile through identity.Directory, the
   /// owner's graph snapshot 60 s (read for a non-owner caller only: blockedBy overflow, F4).
   static const getList = connect.Spec(
     '/$name/GetList',
@@ -129,7 +129,7 @@ abstract final class ListService {
   /// list, an owner who is not ACTIVE or blocks either way, a missing or deleted list). Following a list the caller owns
   /// is success with no effect. Following again is success with no effect.
   /// Cap: LIST_FOLLOWS_MAX_PER_USER (100) follows per account => FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] =
-  /// "list_follows"; nothing is written.
+  /// "list_follows"; nothing is written. Daily quota: 30 new follows per IST day => RESOURCE_EXHAUSTED + QUOTA_EXCEEDED, metadata["quota"] = "listFollows".
   /// One transaction: idempotency doc, the list (fresh: visibility is checked again inside it), the follow marker
   /// (create), and follower_count + 1 on the list. Rate limit: the lists write bucket.
   static const followList = connect.Spec(

@@ -2,6 +2,7 @@ import '../../../core/network/app_exception.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../domain/messaging_feature_gate.dart';
 import 'messaging_update_copy.dart';
+import '../../../shared/format/restriction_message.dart';
 
 /// Friendly, typed text for a failed messaging call, for a
 /// snackbar or an inline notice. Branches on the exception type and the
@@ -45,6 +46,8 @@ String messagingErrorMessage(AppException error) {
     StaleEpochException() => "Couldn't send that. Please try again.",
     // Plan 5a Task 13b (13b-i review M2): an account check is a lasting
     // answer, so a failed row says why instead of "Tap to retry".
+    AccountRestrictedException(:final restriction?, :final until) =>
+      restrictionMessage(restriction, until),
     AccountRestrictedException() =>
       "Your account can't send messages right now.",
     EmailNotVerifiedException() =>

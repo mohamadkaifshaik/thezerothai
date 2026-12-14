@@ -70,7 +70,9 @@ func (f *fakeHidden) RestoreHidden(_ context.Context, p communities.RestoreHidde
 
 func runRestoreHidden(t *testing.T, f *fakeHidden) (code int, out string) {
 	t.Helper()
-	open := func(context.Context, string) (*backends, error) { return &backends{hidden: f, close: func() {}}, nil }
+	open := func(context.Context, string) (*backends, error) {
+		return &backends{hidden: f, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
+	}
 	var o, e bytes.Buffer
 	code = run(context.Background(), []string{"community", "restore-hidden", "0000000000000007001", "--project", "demo-x"}, strings.NewReader(""), &o, &e, open, time.Now)
 	return code, o.String() + e.String()

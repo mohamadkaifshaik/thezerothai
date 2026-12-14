@@ -49,22 +49,19 @@ void main() {
   setUpAll(() async {
     registerFallbackValue(const AuthGoogleSignInRequested());
     if (!_enabled) return;
-    for (final (family, file) in [
-      ('Inter', 'Inter'),
-    ]) {
+    for (final (family, file) in [('Inter', 'Inter')]) {
       await (FontLoader(
         family,
       )..addFont(rootBundle.load('assets/fonts/$file.ttf'))).load();
     }
     var sdk = File(Platform.resolvedExecutable).parent;
-    const icons = 'bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+    const icons =
+        'bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
     while (!File('${sdk.path}/$icons').existsSync()) {
       sdk = sdk.parent;
     }
     await (FontLoader('MaterialIcons')..addFont(
-          File(
-            '${sdk.path}/$icons',
-          ).readAsBytes().then(ByteData.sublistView),
+          File('${sdk.path}/$icons').readAsBytes().then(ByteData.sublistView),
         ))
         .load();
     Directory(_dir).createSync(recursive: true);
@@ -122,9 +119,7 @@ void main() {
             builder: (context, child) => Directionality(
               textDirection: direction,
               child: MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(disableAnimations: true),
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
                 child: child!,
               ),
             ),

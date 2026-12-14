@@ -64,6 +64,7 @@ SettingsCategory? settingsCategoryOfLeaf(String path) => switch (path) {
   '/settings/location/consent' => SettingsCategory.privacy,
   '/settings/notifications' => SettingsCategory.notifications,
   '/settings/data-usage' => SettingsCategory.display,
+  '/settings/account-status' => SettingsCategory.about,
   _ => null,
 };
 

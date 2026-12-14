@@ -193,6 +193,9 @@ type RateLimitConfig struct {
 	SuggestionsPerUserPerMinute         int
 	LikesListPerUserPerMinute           int
 	ProfileRelationshipPerUserPerMinute int
+	// ProfileViewPerUserPerMinute is GetProfile's own bucket, env RATE_LIMIT_PROFILE_VIEW_PER_MIN, default 60 (360 per
+	// minute with 6 instances), so profile reads neither starve nor are starved by the shared default.
+	ProfileViewPerUserPerMinute int
 
 	// SearchPeoplePerUserPerMinute is SearchPeople, env RATE_LIMIT_SEARCH_PEOPLE_PER_MIN, default 30;
 	// SearchPostsPerUserPerMinute is SearchPosts, env RATE_LIMIT_SEARCH_POSTS_PER_MIN, default 20. Both per instance, so the
@@ -207,6 +210,11 @@ type RateLimitConfig struct {
 	// ratelimit.DailyCap), env EXPLORE_HIDDEN_PER_DAY, default 300, logged as limit_name "explore_hidden_daily"; it counts
 	// every call, a repeat hide included. The per-minute limit is the AddBookmark / RemoveBookmark bucket.
 	ExploreHiddenPerDay int64
+	// NotificationPrefsUpdatesPerDay is UpdateNotificationPrefs's in-memory daily call cap (one counter per uid per
+	// instance, ratelimit.DailyCap), env NOTIFICATION_PREFS_UPDATES_PER_DAY, default 100, logged as limit_name
+	// "notification_prefs_update_daily"; it counts every call, a no-op save included. Before it the RPC had only the
+	// 60/min default bucket, so one account could rewrite its settings document about 86,000 times a day per instance.
+	NotificationPrefsUpdatesPerDay int64
 
 	// PollVotePerUserPerMinute is the VotePoll bucket, env RATE_LIMIT_POLL_VOTE_PER_MIN, default 30, per
 	// instance (180 per minute with 6).
@@ -245,6 +253,10 @@ type RateLimitConfig struct {
 	// still sets them keeps the new defaults.
 	SearchPeopleCallsPerDay int64
 	FollowListCallsPerDay   int64
+	// ProfileViewsPerDay is the in-memory daily cap on GetProfile per uid (ratelimit.DailyCap), env PROFILE_VIEWS_PER_DAY,
+	// default 1500, logged as limit_name "profile_view_daily": the scraping bound on profile reads, alongside
+	// search_people_daily and follow_list_daily. Per instance, so the effective limit is x max-instances.
+	ProfileViewsPerDay int64
 
 	// BeaconsCreatedPerDay is the in-memory daily cap on CreateBeacon per uid (ratelimit.DailyCap), env
 	// BEACONS_CREATED_PER_DAY, default 10, logged as limit_name "beacons_created_daily". Per instance, so the effective

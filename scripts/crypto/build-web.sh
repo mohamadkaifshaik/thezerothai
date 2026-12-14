@@ -35,7 +35,7 @@ wasm-bindgen \
 
 wasm="${out}/dzmls_web_bg.wasm"
 if command -v wasm-opt >/dev/null 2>&1; then
-  wasm-opt -Oz --strip-debug --strip-producers -o "${wasm}.opt" "${wasm}"
+  wasm-opt -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --strip-debug --strip-producers -o "${wasm}.opt" "${wasm}"
   mv "${wasm}.opt" "${wasm}"
 elif [ "${WASM_OPT_REQUIRED:-}" = "1" ]; then
   echo "build-web: wasm-opt not found in CI; install Binaryen wasm-opt for -Oz size optimization" >&2

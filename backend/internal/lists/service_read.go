@@ -46,7 +46,7 @@ type access struct {
 	ownerSnap  graph.Snapshot
 }
 
-// loadList reads the list through the instance cache (60 s staleness bound); a miss is one point read, and a
+// loadList reads the list through the instance cache (cacheTTL, 15 s staleness bound); a miss is one point read, and a
 // missing document is remembered for 60 s too (negative cache, / L-1: a repeat probe is answered from the cache). The cache
 // holds private and hidden lists too (Create and the member writes put them), so a hit says nothing about who may see the
 // list: resolve decides. ErrNotFound for a malformed id and for a missing doc.

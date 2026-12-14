@@ -11,11 +11,15 @@ import '../../../graph/data/graph_repository.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import 'profile_state.dart';
 
-/// Loads `GetProfile(handle)` and, when the graph flag is on and the profile
-/// isn't the viewer's own, the viewer's relationship to it plus whether it
-/// follows the viewer (`GetProfileRelationship`, replacing
-/// `GetRelationships` here; cached, so a repeat view of the same profile
-/// within a few minutes costs 0 network calls).
+/// Loads `GetProfile(handle | user_id)` and, when the graph flag is on and the
+/// profile isn't the viewer's own, the viewer's relationship to it plus
+/// whether it follows the viewer (`GetProfileRelationship`; cached, so a
+/// repeat view of the same profile within a few minutes costs 0 network
+/// calls). Opened by id, both requests run at once.
+///
+/// Offline, a profile this account loaded before is shown from the local
+/// cache, marked [ProfileState.stale]. [refresh] reloads over the profile on
+/// screen and never replaces it with a skeleton or an error page.
 class ProfileCubit extends Cubit<ProfileState> {
   ProfileCubit({
     required IdentityRepository identityRepository,
@@ -37,9 +41,8 @@ class ProfileCubit extends Cubit<ProfileState> {
          'ProfileCubit takes exactly one of handle or userId',
        ),
        super(const ProfileState()) {
-    _relationshipSub = relationshipChangesOf(_graphRepository)?.listen(
-      _onRelationshipChange,
-    );
+    _relationshipSub = relationshipChangesOf(_graphRepository)
+        ?.listen(_onRelationshipChange);
   }
 
   final IdentityRepository _identityRepository;
@@ -63,27 +66,39 @@ class ProfileCubit extends Cubit<ProfileState> {
       return;
     }
     emit(state.copyWith(status: ProfileStatus.loading, error: null));
+    await _fetch(refresh: false);
+  }
+
+  /// Pull-to-refresh: reloads the profile (counts, bio, relationship) while
+  /// the one on screen stays; a failure keeps it and shows a banner. Before
+  /// anything has loaded it is [load].
+  Future<void> refresh() async {
+    if (state.status != ProfileStatus.ready) return load();
+    if (state.refreshing) return;
+    emit(state.copyWith(refreshing: true));
+    await _fetch(refresh: true);
+  }
+
+  Future<void> _fetch({required bool refresh}) async {
+    // Opened by id, the relationship is asked for alongside the profile (one
+    // round trip instead of two). Opened by handle the id is only known once
+    // the profile arrives.
+    final early = _userId != null && _wantsRelationship(_userId)
+        ? _relationshipOf(_userId)
+        : null;
     try {
       final profile = _userId != null
           ? await _identityRepository.getProfile(userId: _userId)
           : await _identityRepository.getProfile(handle: _handle);
+      if (isClosed) return;
       final isOwnProfile = profile.userId == _ownUserId;
 
-      graph.Relationship? relationship;
-      var followedBy = false;
+      _Relationship? known;
       if (_graphEnabled && !isOwnProfile) {
-        try {
-          final known = await _graphRepository.profileRelationshipFor(
-            profile.userId,
-          );
-          relationship = known.relationship;
-          followedBy = known.followedBy ?? false;
-        } on AppException {
-          // The relationship is a nice-to-have on the header; a failure
-          // there must never block showing the profile itself. Keep what the
-          // session already knew (no chip: "follows you" is unknown).
-          relationship = _graphRepository.cached(profile.userId);
-        }
+        known = early != null && profile.userId == _userId
+            ? await early
+            : await _relationshipOf(profile.userId);
+        if (isClosed) return;
       }
 
       _onProfileLoaded?.call(profile);
@@ -91,19 +106,91 @@ class ProfileCubit extends Cubit<ProfileState> {
         ProfileState(
           status: ProfileStatus.ready,
           profile: profile,
-          relationship: relationship,
+          relationship: known?.relationship,
           isOwnProfile: isOwnProfile,
-          followedBy: followedBy,
+          followedBy: known?.followedBy ?? false,
           graphEnabled: _graphEnabled,
+          notice: known?.error != null
+              ? ProfileNotice.relationshipUnavailable
+              : null,
+          error: known?.error,
         ),
       );
     } on NotFoundException {
-      emit(const ProfileState(status: ProfileStatus.notFound));
+      if (!isClosed) emit(const ProfileState(status: ProfileStatus.notFound));
     } on ValidationException {
       // A malformed id/handle in a typed or stale link: same as not found.
-      emit(const ProfileState(status: ProfileStatus.notFound));
+      if (!isClosed) emit(const ProfileState(status: ProfileStatus.notFound));
     } on AppException catch (e) {
-      emit(ProfileState(status: ProfileStatus.error, error: e));
+      if (isClosed) return;
+      if (refresh) {
+        // The profile on screen stays; the banner says the refresh failed.
+        emit(
+          state.copyWith(
+            refreshing: false,
+            notice: state.stale
+                ? ProfileNotice.showingSaved
+                : ProfileNotice.refreshFailed,
+            error: e,
+          ),
+        );
+        return;
+      }
+      final saved = e is NetworkException ? await _savedProfile() : null;
+      if (isClosed) return;
+      if (saved == null) {
+        emit(ProfileState(status: ProfileStatus.error, error: e));
+        return;
+      }
+      final isOwnProfile = saved.userId == _ownUserId;
+      emit(
+        ProfileState(
+          status: ProfileStatus.ready,
+          profile: saved,
+          relationship: isOwnProfile
+              ? null
+              : _graphRepository.cached(saved.userId),
+          isOwnProfile: isOwnProfile,
+          graphEnabled: _graphEnabled,
+          stale: true,
+          notice: ProfileNotice.showingSaved,
+          error: e,
+        ),
+      );
+    } finally {
+      // An unawaited early relationship must never surface as an error.
+      unawaited(early?.then((_) {}, onError: (Object _) {}));
+    }
+  }
+
+  bool _wantsRelationship(String userId) =>
+      _graphEnabled && userId != _ownUserId;
+
+  /// The viewer's relationship to [userId] and whether they follow the
+  /// viewer. A failure is a nice-to-have lost: the session's cached
+  /// relationship stands in, and with none the header offers no actions and
+  /// the banner offers Retry. Never throws.
+  Future<_Relationship> _relationshipOf(String userId) async {
+    try {
+      final known = await _graphRepository.profileRelationshipFor(userId);
+      return _Relationship(known.relationship, known.followedBy ?? false);
+    } on AppException catch (e) {
+      final cached = _graphRepository.cached(userId);
+      return cached != null
+          ? _Relationship(cached, false)
+          : _Relationship(null, false, error: e);
+    }
+  }
+
+  /// The saved copy of this profile from an earlier visit, or null. A cache
+  /// that cannot be read is the same as none.
+  Future<identity.Profile?> _savedProfile() async {
+    try {
+      return _userId != null
+          ? await _identityRepository.cachedProfile(userId: _userId)
+          : await _identityRepository.cachedProfile(handle: _handle);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -167,10 +254,12 @@ class ProfileCubit extends Cubit<ProfileState> {
     if (change.userId == profile.userId) {
       var updatedProfile = profile;
       if (change.followDelta != 0) {
-        final nextFollowers = profile.followersCount + Int64(change.followDelta);
+        final nextFollowers =
+            profile.followersCount + Int64(change.followDelta);
         updatedProfile = profile.copyWith(
-          (p) => p.followersCount =
-              nextFollowers < Int64.ZERO ? Int64.ZERO : nextFollowers,
+          (p) => p.followersCount = nextFollowers < Int64.ZERO
+              ? Int64.ZERO
+              : nextFollowers,
         );
       }
       emit(
@@ -187,8 +276,9 @@ class ProfileCubit extends Cubit<ProfileState> {
       emit(
         state.copyWith(
           profile: profile.copyWith(
-            (p) => p.followingCount =
-                nextFollowing < Int64.ZERO ? Int64.ZERO : nextFollowing,
+            (p) => p.followingCount = nextFollowing < Int64.ZERO
+                ? Int64.ZERO
+                : nextFollowing,
           ),
         ),
       );
@@ -200,4 +290,15 @@ class ProfileCubit extends Cubit<ProfileState> {
     await _relationshipSub?.cancel();
     return super.close();
   }
+}
+
+/// [ProfileCubit._relationshipOf]'s answer.
+class _Relationship {
+  const _Relationship(this.relationship, this.followedBy, {this.error});
+
+  final graph.Relationship? relationship;
+  final bool followedBy;
+
+  /// The fetch failed and nothing was known before.
+  final AppException? error;
 }

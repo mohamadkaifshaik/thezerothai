@@ -5,13 +5,22 @@ import (
 	"testing"
 
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1/moderationv1connect"
 )
 
-// TestRestrictedAllowedProcedures_IsExactlyDeleteAccount is the guard: the interceptor exemption
-// for SUSPENDED and DELETING callers is one procedure, DeleteAccount. Adding a second needs a recorded design decision (security-auditor).
-func TestRestrictedAllowedProcedures_IsExactlyDeleteAccount(t *testing.T) {
+// TestRestrictedAllowedProcedures_IsExactlyTheEnforcementSet is the guard: the interceptor exemption for SUSPENDED
+// and DELETING callers (and for a temporary suspension) is DeleteAccount plus the caller's own enforcements and an
+// appeal of them. Design decision (moderation PR 3, docs/runbooks/moderation-staff-and-audit.md "Enforcement"): a
+// restricted account must be able to see why and appeal; both RPCs read or write only the caller's own enforcement
+// records, are bounded and idempotent. Adding anything else needs a recorded design decision (security-auditor).
+func TestRestrictedAllowedProcedures_IsExactlyTheEnforcementSet(t *testing.T) {
 	got := RestrictedAllowedProcedures()
-	if want := []string{identityv1connect.IdentityServiceDeleteAccountProcedure}; !slices.Equal(got, want) {
+	want := []string{
+		identityv1connect.IdentityServiceDeleteAccountProcedure,
+		moderationv1connect.ModerationServiceGetMyEnforcementsProcedure,
+		moderationv1connect.ModerationServiceSubmitAppealProcedure,
+	}
+	if !slices.Equal(got, want) {
 		t.Fatalf("RestrictedAllowedProcedures() = %v, want exactly %v", got, want)
 	}
 }

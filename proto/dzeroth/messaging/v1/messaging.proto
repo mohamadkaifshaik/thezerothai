@@ -1631,6 +1631,9 @@ message GroupMessage {
   // True once the server deleted the ciphertext of an encrypted message 30 days after it was sent (the retention sweep):
   // a device that had not decrypted it by then never will.
   bool ciphertext_removed = 19;
+  // True when moderators took the message down (after a report). unsent is then true too, so a client that does not know
+  // this field shows no content either; one that does says "Removed by moderators".
+  bool removed = 20;
 }
 
 message CreateGroupRequest {

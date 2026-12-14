@@ -76,6 +76,7 @@ import '../features/graph/data/graph_repository.dart';
 import '../features/graph/data/suggestions_repository.dart';
 import '../features/media/data/upload/media_repository.dart';
 import '../features/media/domain/media_feature_flag.dart';
+import '../features/moderation/data/moderation_admin_repository.dart';
 import '../features/moderation/data/moderation_repository.dart';
 import '../features/moderation/domain/reports_feature_flag.dart';
 import '../features/messages/data/messaging_repository.dart';
@@ -699,6 +700,10 @@ Future<void> bootstrap() async {
     apiClient: apiClient,
     gate: reportsGate,
   );
+  final moderationAdminRepository = ModerationAdminRepository(
+    apiClient: apiClient,
+    onUnexpectedError: reportUnexpectedError,
+  );
   final unreadBadgeCubit = UnreadBadgeCubit();
   if (!kIsWeb && !config.useEmulators) {
     FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
@@ -914,6 +919,7 @@ Future<void> bootstrap() async {
       notificationsRepository: notificationsRepository,
       messagingRepository: messagingRepository,
       moderationRepository: moderationRepository,
+      moderationAdminRepository: moderationAdminRepository,
       engagementRepository: engagementRepository,
       impressionTracker: impressionTracker,
       pollRepository: pollRepository,

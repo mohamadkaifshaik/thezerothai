@@ -47,7 +47,7 @@ void main() {
         .map((m) => m.group(1))
         .toSet();
     expect(declared, contains('Inter'));
-    expect(declared, isNot(contains('PlusJakartaSans')));
+    expect(declared, isNot(contains('PlusJakartaSans')), reason: 'not bundled');
     for (final family in deferredFontFaces.keys) {
       expect(declared, isNot(contains(family)), reason: family);
     }

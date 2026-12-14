@@ -574,7 +574,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		NewAccountWindow:        cfg.Quota.NewAccountWindow,
 		AllowAnonymous:          cfg.AuthEmulator,
 	})
-	moderationServer := moderation.NewServer(moderationSvc, featureFlags)
+	moderationServer := moderation.NewServer(moderationSvc, featureFlags).WithEnforcements(moderationRepo, nil)
+	// The moderation console: every RPC checks the caller's staff role (staffRoles/{uid}) server-side.
+	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
+		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
+		Enforcements: moderationRepo,
+	})
 	// post_delete (media, engagement): one message, one composite handler.
 	postDeleteJob := postDeleteChain{
 		media: mediaMod.jobs,
@@ -812,6 +817,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		PostMeta:    rankingsPostMetaAdapter{viewer: postsSvc},
 		Flags:       featureFlags,
 		CacheTTL:    cfg.CacheTTL,
+		// Moderation's leaderboard disqualifications (enforcements, accountRestrictions/{uid}).
+		Disqualified: moderationRepo,
 	})
 	rankSlot.w = rankingsSvc
 	rankingsHandler := rankings.NewHandler(rankingsSvc)
@@ -840,6 +847,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return moderationv1connect.NewModerationServiceHandler(moderationServer, o...)
+	})
+	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
+		return moderationv1connect.NewModerationAdminServiceHandler(moderationAdmin, o...)
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return notificationsv1connect.NewNotificationServiceHandler(notifServer, o...)

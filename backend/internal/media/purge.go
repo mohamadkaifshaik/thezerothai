@@ -85,7 +85,7 @@ func deleteObjects(ctx context.Context, o Objects, d *Doc) error {
 			return err
 		}
 	}
-	for _, p := range []string{d.UploadPath, d.ThumbUploadPath} {
+	for _, p := range uploadObjects(d) {
 		if p == "" {
 			continue
 		}

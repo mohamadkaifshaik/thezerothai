@@ -222,12 +222,17 @@ func TestAccountLifecycle_DegradedAndFlagOff(t *testing.T) {
 }
 
 // TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount walks every RPC of every service the chain mounts: a
-// SUSPENDED or DELETING caller is rejected with ACCOUNT_RESTRICTED everywhere except DeleteAccount (and the two
-// pre-profile procedures, which the account-status interceptor skips by design). It guards Build's wiring of
-// RestrictedAllowedProcedures against a second exemption sneaking in.
+// SUSPENDED or DELETING caller is rejected with ACCOUNT_RESTRICTED everywhere except DeleteAccount, their own
+// enforcements and an appeal of them (enforcementReachable), and the pre-profile procedures, which the account-status
+// interceptor skips by design. It guards Build's wiring of RestrictedAllowedProcedures against another exemption
+// sneaking in.
 func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) {
 	ctx := context.Background()
 	e := newLifecycleEnv(t)
+	reachable := map[string]struct{}{}
+	for _, p := range enforcementReachable() {
+		reachable[p] = struct{}{}
+	}
 
 	var procedures []string
 	protoregistry.GlobalFiles.RangeFiles(func(fd protoreflect.FileDescriptor) bool {
@@ -261,13 +266,24 @@ func TestAccountLifecycle_RestrictedCallersOnlyReachDeleteAccount(t *testing.T) 
 			if _, err := e.fs.Doc("users/"+u.uid).Update(ctx, upd); err != nil {
 				t.Fatal(err)
 			}
-			fresh := &lifecycleEnv{chainEnv: newChainSharing(t, e), cfg: e.cfg} // no cached ACTIVE profile
+			// A fresh chain (no cached ACTIVE profile) whose limits admit the ~200-call walk from one user and IP.
+			fresh := &lifecycleEnv{chainEnv: newChain(t, func(c *config.Config) {
+				c.FeatureAccountLifecycle = flags.Spec{Name: "account_lifecycle", Mode: flags.On}
+				c.JobsTopic, c.ExportBucket = e.cfg.JobsTopic, e.cfg.ExportBucket
+				c.RateLimit.PreAuthIPPerMinute, c.RateLimit.PerIPPerMinute, c.RateLimit.PerUserPerMinute = 1_000_000, 1_000_000, 1_000_000
+			}), cfg: e.cfg}
 			mounted, restricted := 0, 0
 			for _, p := range procedures {
 				if _, ok := exempt[p]; ok || p == identityv1connect.IdentityServiceDeleteAccountProcedure {
 					continue
 				}
 				code, body := fresh.rawRPC(t, u.token, p, map[string]any{})
+				if _, ok := reachable[p]; ok {
+					if code == http.StatusForbidden && strings.Contains(string(body), "account is restricted") {
+						t.Errorf("%s as %s: refused as restricted, want it reachable (enforcementReachable)", p, status)
+					}
+					continue
+				}
 				if code == http.StatusNotFound && strings.Contains(string(body), "unimplemented") {
 					continue // a generated service this build does not mount
 				}

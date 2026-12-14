@@ -65,6 +65,7 @@ import (
 	rankingsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
+	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/config"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -405,6 +406,16 @@ func (r *uidScanRig) seed() {
 	w.Article, w.ArticleSpare = fmt.Sprintf("uidscan-article-%d", rand.Int63()), fmt.Sprintf("uidscan-article-%d", rand.Int63())
 	draft(w.Article, "F saves an article draft")
 	draft(w.ArticleSpare, "F saves a spare article draft")
+
+	// Moderation console: F is an ADMIN (so the admin RPCs answer, with reporter, owner and actor ids), and A reports
+	// C's account (an ACCOUNT case: its target_id is C's uid, the CONDITIONAL rule's translated case).
+	if _, err := e.fs.Collection("staffRoles").Doc(F.UID).Set(ctx, map[string]any{"role": "ADMIN", "grantedBy": "uidscan", "grantedAt": time.Now()}); err != nil {
+		r.failed = append(r.failed, "F becomes an ADMIN: "+err.Error())
+	}
+	rep, err := e.moderation.ReportContent(ctx, authed(r.tok[A], &moderationv1.ReportContentRequest{IdempotencyKey: uidScanKey("sreport"),
+		TargetType: moderationv1.ReportTargetType_REPORT_TARGET_TYPE_ACCOUNT, TargetId: r.as(A, C), Reason: moderationv1.ReportReason_REPORT_REASON_SPAM, Note: "scan"}))
+	uidScanOK(r, "A reports C's account", rep, err)
+	w.Case = moderation.CaseID(moderation.TargetAccount, C.UID)
 
 	// Last: F becomes private, so B's follow is a request (FOLLOW_REQUEST to F, a row in ListFollowRequests).
 	pf, err := e.identity.UpdateProfile(ctx, authed(r.tok[F], &identityv1.UpdateProfileRequest{IdempotencyKey: uidScanKey("spriv"), IsPrivate: uidScanPtr(true)}))

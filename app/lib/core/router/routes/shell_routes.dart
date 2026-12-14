@@ -6,6 +6,8 @@ import '../../../features/search/presentation/explore_settings_screen.dart';
 
 import '../../../features/account/presentation/data_export_screen.dart';
 import '../../../features/account/presentation/delete_account_screen.dart';
+import '../../../features/moderation/presentation/account_status_screen.dart';
+import '../../../features/moderation/presentation/console/moderation_console_screen.dart';
 import '../../../features/auth/presentation/widgets/auth_gate.dart';
 import '../../../features/engagement/presentation/bookmarks_screen.dart';
 import '../../../features/communities/presentation/communities_screen.dart';
@@ -425,6 +427,23 @@ RouteBase shellRoute({required OnboardingBloc onboardingBloc}) =>
     GoRoute(
       path: AppRouter.exportDataPath,
       builder: (context, state) => const AuthGate(child: DataExportScreen()),
+    ),
+    GoRoute(
+      path: AppRouter.accountStatusPath,
+      builder: (context, state) => const AuthGate(child: AccountStatusScreen()),
+    ),
+    // The console checks the staff role itself (and the server on every
+    // call); a non-staff caller sees "This page is for moderators".
+    GoRoute(
+      path: AppRouter.moderationPath,
+      builder: (context, state) =>
+          const AuthGate(child: ModerationConsoleScreen()),
+    ),
+    GoRoute(
+      path: AppRouter.moderationCaseTemplate,
+      builder: (context, state) => AuthGate(
+        child: ModerationCaseScreen(caseId: state.pathParameters['id'] ?? ''),
+      ),
     ),
     GoRoute(
       path: AppRouter.mutedAccountsPath,

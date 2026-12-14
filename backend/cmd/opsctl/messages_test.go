@@ -47,6 +47,14 @@ func (f *fakeMessageModerator) TakedownMessage(_ context.Context, convID, msgID 
 	return res, nil
 }
 
+func (f *fakeMessageModerator) TakedownGroupMessage(_ context.Context, gid, msgID string, _ time.Time, dryRun bool) (messaging.GroupTakedownResult, error) {
+	f.calls = append(f.calls, takedownCall{"group:" + gid, msgID, dryRun})
+	if f.err != nil {
+		return messaging.GroupTakedownResult{}, f.err
+	}
+	return messaging.GroupTakedownResult{Before: "VISIBLE", After: "REMOVED", Wrote: !dryRun}, nil
+}
+
 type msgFixture struct {
 	ops *fakeOps
 	mod *fakeMessageModerator
@@ -62,7 +70,7 @@ func newMsgFixture() *msgFixture {
 func (m *msgFixture) run(stdin string, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{reports: m.ops, messages: m.mod, close: func() {}}, nil
+		return &backends{reports: m.ops, messages: m.mod, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code = run(context.Background(), args, strings.NewReader(stdin), &out, &errOut, open, now)
@@ -511,7 +519,7 @@ func (f *fakeMigrator) MigratePlaceholder(_ context.Context, after string, dryRu
 func runMigrate(m *fakeMigrator, args ...string) (code int, stdout, stderr string) {
 	var out, errOut bytes.Buffer
 	open := func(context.Context, string) (*backends, error) {
-		return &backends{placeholder: m, close: func() {}}, nil
+		return &backends{placeholder: m, staff: &fakeStaff{}, audit: &memAudit{}, close: func() {}}, nil
 	}
 	code = run(context.Background(), append([]string{"messages", "migrate-placeholder"}, args...), strings.NewReader(""), &out, &errOut, open, time.Now)
 	return code, out.String(), errOut.String()
@@ -579,4 +587,57 @@ func TestPostLogHash(t *testing.T) {
 	if postLogHash("1234567890123456789", "", &out) == nil || postLogHash("not-a-post", "secret", &out) == nil {
 		t.Error("a missing key or a bad id must be refused")
 	}
+}
+
+func TestMessagesTakedownGroup(t *testing.T) {
+	t.Parallel()
+	groupReport := func() *moderation.Report {
+		return &moderation.Report{TargetType: moderation.TargetGroupMessage, TargetID: testMsgTarget, TargetOwnerID: "u2", Status: moderation.StatusOpen,
+			Evidence: &moderation.Evidence{Text: "scam link", AuthorHandle: "mallory", PostCreatedAt: time.Unix(7, 0).UTC()}}
+	}
+	t.Run("takes down and resolves the report", func(t *testing.T) {
+		t.Parallel()
+		f := newMsgFixture()
+		f.ops.report = groupReport()
+		code, out, stderr := f.run("", "messages", "takedown-group", testMsgTarget, "--project", "dzeroth-dev", "--report", testReportID, "--note", "scam")
+		if code != 0 || len(f.mod.calls) != 1 || f.mod.calls[0] != (takedownCall{"group:" + testConvID, testMsgID, false}) {
+			t.Fatalf("code=%d out=%q stderr=%q calls=%+v", code, out, stderr, f.mod.calls)
+		}
+		if f.ops.resolved[testReportID] != moderation.ResolutionTakedown {
+			t.Fatalf("resolved = %v", f.ops.resolved)
+		}
+		for _, want := range []string{"VISIBLE -> REMOVED", "audit: messages takedown-group project=dzeroth-dev", "wrote=true dry_run=false report=" + testReportID} {
+			if !strings.Contains(out, want) {
+				t.Errorf("output lacks %q:\n%s", want, out)
+			}
+		}
+		if strings.Contains(out, testConvID) || strings.Contains(out, testMsgID) || strings.Contains(out, "scam link") {
+			t.Errorf("output leaks an id or the text:\n%s", out)
+		}
+	})
+	t.Run("a direct-message report is not this group message", func(t *testing.T) {
+		t.Parallel()
+		f := newMsgFixture() // its report is a MESSAGE report
+		code, _, stderr := f.run("", "messages", "takedown-group", testMsgTarget, "--project", "dzeroth-dev", "--report", testReportID)
+		if code != 1 || !strings.Contains(stderr, "not GROUP_MESSAGE") || len(f.mod.calls) != 0 {
+			t.Fatalf("code=%d stderr=%q calls=%v", code, stderr, f.mod.calls)
+		}
+	})
+	t.Run("dry run writes nothing and resolves nothing", func(t *testing.T) {
+		t.Parallel()
+		f := newMsgFixture()
+		f.ops.report = groupReport()
+		code, out, _ := f.run("", "messages", "takedown-group", testMsgTarget, "--project", "dzeroth-dev", "--report", testReportID, "--dry-run")
+		if code != 0 || len(f.ops.resolved) != 0 || !f.mod.calls[0].dryRun || !strings.Contains(out, "dry-run: would set the message VISIBLE -> REMOVED") {
+			t.Fatalf("code=%d out=%q resolved=%v", code, out, f.ops.resolved)
+		}
+	})
+	t.Run("a malformed target is a usage error", func(t *testing.T) {
+		t.Parallel()
+		f := newMsgFixture()
+		code, _, stderr := f.run("", "messages", "takedown-group", "nope", "--project", "dzeroth-dev")
+		if code != 2 || !strings.Contains(stderr, "GROUP_ID:MESSAGE_ID") {
+			t.Fatalf("code=%d stderr=%q", code, stderr)
+		}
+	})
 }

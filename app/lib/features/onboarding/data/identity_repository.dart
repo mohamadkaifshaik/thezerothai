@@ -171,6 +171,23 @@ class IdentityRepository {
     });
   }
 
+  /// The copy of a profile this account last loaded (by [userId] or, case
+  /// insensitively, [handle]), or null. Read only when the network fails, so
+  /// a profile seen before can still be shown, marked as saved.
+  Future<identity.Profile?> cachedProfile({
+    String? userId,
+    String? handle,
+  }) async {
+    assert(
+      (userId == null) != (handle == null),
+      'cachedProfile takes exactly one of userId or handle',
+    );
+    final row = userId != null
+        ? await _database.profileByUserId(userId)
+        : await _database.profileByHandle(handle!);
+    return row == null ? null : profileFromCache(row);
+  }
+
   Future<identity.CheckHandleAvailabilityResponse> checkHandleAvailability(
     String handle,
   ) {

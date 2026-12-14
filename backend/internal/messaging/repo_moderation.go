@@ -43,6 +43,8 @@ type Moderator interface {
 	// participant's entry that still exists (at most 2); it writes the message, the conversation (revision) and each entry
 	// whose preview is that message (at most 2); a repeat writes nothing. Returns ErrNotFound for a message or conversation that does not exist.
 	TakedownMessage(ctx context.Context, convID, msgID string, dryRun bool) (TakedownResult, error)
+	// TakedownGroupMessage removes one group text message for everyone (see the method).
+	TakedownGroupMessage(ctx context.Context, gid, msgID string, now time.Time, dryRun bool) (GroupTakedownResult, error)
 }
 
 var _ Moderator = (*FirestoreRepo)(nil)
@@ -178,4 +180,58 @@ func (r *FirestoreRepo) TakedownMessage(ctx context.Context, convID, msgID strin
 		return TakedownResult{}, redactErr(fmt.Errorf("messaging: take down message: %w", err), convID, msgID)
 	}
 	return out, nil
+}
+
+// GroupTakedownResult is what TakedownGroupMessage did. Before and After are VISIBLE, UNSENT or REMOVED.
+type GroupTakedownResult struct {
+	Before, After string
+	// Wrote is false on a dry run and when the message was already unsent or removed.
+	Wrote bool
+}
+
+// Group message states as TakedownGroupMessage reports them.
+const (
+	groupMsgVisible = "VISIBLE"
+	groupMsgUnsent  = "UNSENT"
+	groupMsgRemoved = "REMOVED"
+)
+
+func groupMsgState(m GroupMsgDoc) string {
+	switch {
+	case m.Removed:
+		return groupMsgRemoved
+	case m.Unsent:
+		return groupMsgUnsent
+	}
+	return groupMsgVisible
+}
+
+// TakedownGroupMessage removes one group text message for everyone (moderator takedown, opsctl messages takedown-group):
+// one transaction that reads the group and the message and, for a visible text message, clears its text, ciphertext and
+// report commitment, marks it Unsent and Removed (so clients sync the change and show no content), and rewrites the
+// group's preview when it showed this message. A message already unsent or removed writes nothing. A system line is
+// ErrNotFound. dryRun reads the same and writes nothing.
+func (r *FirestoreRepo) TakedownGroupMessage(ctx context.Context, gid, msgID string, now time.Time, dryRun bool) (GroupTakedownResult, error) {
+	var out GroupTakedownResult
+	_, _, err := r.UpdateGroupMessage(ctx, gid, msgID, func(g *GroupDoc, gFound bool, m *GroupMsgDoc, mFound bool) (bool, bool, error) {
+		if !gFound || !mFound || m.Event != groupEvText {
+			return false, false, ErrNotFound
+		}
+		out = GroupTakedownResult{Before: groupMsgState(*m), After: groupMsgState(*m)}
+		if m.Unsent || m.Removed {
+			return false, false, nil
+		}
+		out.After = groupMsgRemoved
+		if dryRun {
+			return false, false, nil
+		}
+		m.Text, m.Unsent, m.Removed, m.UpdatedAt, m.Ciphertext, m.Commitment = "", true, true, now.UTC(), nil, nil
+		groupChanged := g.Last.MsgID == msgID
+		if groupChanged {
+			g.Last = lastOf(msgID, *m)
+		}
+		out.Wrote = true
+		return true, groupChanged, nil
+	})
+	return out, err
 }

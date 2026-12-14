@@ -6,6 +6,11 @@ name: Nightly
 #                          open, 7 and 28 days, pull to refresh, offline refresh, a top post and back, leave.
 # creator-insights-repeat  the creator insights tests 20 times in a row, to catch a flaky test before a pull request
 #                          does: the Flutter unit and widget tests, and the daily stats emulator tests (Go).
+# post-video-android       integration_test/post_video_test.dart on an Android emulator (media audit 4C.4): native WebM
+#                          to MP4 conversion, then inline playback, unmute and pause offscreen, once at full speed and
+#                          once with the clip served at 256 kbit/s (VIDEO_THROTTLE_KBPS) like a weak mobile link.
+# media-coverage           report-only line coverage of the app's media code from its own tests (media audit 4C.3),
+#                          in the run's summary. It fails only when the tests fail, never on a percentage.
 
 on:
   schedule:
@@ -21,6 +26,8 @@ concurrency:
 
 env:
   FLUTTER_VERSION: "3.50.0"
+  RUST_VERSION: "1.100.0"
+  ANDROID_NDK_VERSION: "28.2.13676358"
 
 jobs:
   creator-studio-journey:
@@ -102,3 +109,90 @@ jobs:
         run: |
           bash scripts/with-private-tmp.sh firebase emulators:exec --project demo-dzeroth-local --only firestore \
             'cd backend && go test -tags=integration -race -count=20 -run "DailyStats|CreatorInsights|ReadDailyStats" ./internal/identity/'
+
+  post-video-android:
+    name: Post video on Android (emulator, full speed and throttled)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      # The app links the Rust MLS binding, so an Android build needs the same toolchain as ci.yml's android-build.
+      - name: Setup Rust (Android targets)
+        uses: ./.github/actions/setup-rust
+        with:
+          version: ${{ env.RUST_VERSION }}
+          targets: aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Install cargo-ndk
+        run: |
+          cargo install --locked --version 4.1.2 cargo-ndk
+          cargo ndk --version
+
+      - name: Setup Android NDK
+        uses: ./.github/actions/setup-android-ndk
+        with:
+          version: ${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: flutter pub get
+        working-directory: app
+        run: flutter pub get
+
+      - name: Post video test on the emulator, full speed then 256 kbit/s
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          working-directory: app
+          script: |
+            flutter test integration_test/post_video_test.dart -d emulator-5554
+            flutter test integration_test/post_video_test.dart -d emulator-5554 --dart-define=VIDEO_THROTTLE_KBPS=256
+
+  media-coverage:
+    name: Media coverage report (Flutter, report-only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          version: ${{ env.FLUTTER_VERSION }}
+          sha: ab2912035e160d9cad6306df307576da6128ebdb
+
+      - name: flutter test --coverage (media tests)
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter test --coverage test/features/media test/shared/widgets/post/media test/shared/media \
+            test/features/posts/presentation/media_viewer
+
+      - name: Coverage summary
+        working-directory: app
+        run: |
+          {
+            echo "### Media coverage (from the media tests alone)"
+            echo
+            bash ../scripts/ci/lcov-summary.sh coverage/lcov.info lib/features/media/ lib/shared/widgets/post/media/ \
+              lib/shared/media/ lib/features/posts/presentation/media_viewer/
+          } >>"$GITHUB_STEP_SUMMARY"

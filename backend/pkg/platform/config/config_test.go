@@ -20,7 +20,7 @@ func clearEnv(t *testing.T) {
 		"QUOTA_NEW_ACCOUNT_POSTS_PER_DAY", "QUOTA_NEW_ACCOUNT_FOLLOWS_PER_DAY", "QUOTA_NEW_ACCOUNT_MEDIA_PER_DAY",
 		"POSTS_DAILY_CAP", "POSTS_DAILY_CAP_NEW_ACCOUNT",
 		"INTERNAL_OIDC_AUDIENCE", "INTERNAL_OIDC_ALLOWED_EMAILS", "CORS_ALLOWED_ORIGINS", "TRUSTED_PROXY_HOPS", "RATE_LIMIT_SHARED_DAILY_CAPS",
-		"FEATURE_GRAPH", "FEATURE_GRAPH_ALLOWLIST", "FEATURE_GRAPH_PERCENT",
+		"FEATURE_GRAPH", "FEATURE_GRAPH_ALLOWLIST", "FEATURE_GRAPH_PERCENT", "NOTIFICATION_PREFS_UPDATES_PER_DAY",
 		"FEATURE_POSTS", "FEATURE_POSTS_ALLOWLIST", "FEATURE_POSTS_PERCENT",
 		"FEATURE_ACCOUNT_LIFECYCLE", "FEATURE_ACCOUNT_LIFECYCLE_ALLOWLIST", "FEATURE_ACCOUNT_LIFECYCLE_PERCENT",
 		"ACCOUNT_DELETE_REAUTH_MAX_AGE", "EXPORT_BUCKET", "EXPORT_URL_TTL", "EXPORT_RETENTION", "JOBS_TOPIC",
@@ -790,6 +790,44 @@ func TestLoad_ExploreHiddenPerDay(t *testing.T) {
 			}
 			if cfg.RateLimit.ExploreHiddenPerDay != tc.want {
 				t.Errorf("ExploreHiddenPerDay = %d, want %d", cfg.RateLimit.ExploreHiddenPerDay, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_NotificationPrefsUpdatesPerDay: the UpdateNotificationPrefs daily call cap defaults to 100, takes an
+// override, and refuses a value that would lock every user out of their push settings.
+func TestLoad_NotificationPrefsUpdatesPerDay(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    int64
+		wantErr string
+	}{
+		{name: "default", want: 100},
+		{name: "override", env: map[string]string{"NOTIFICATION_PREFS_UPDATES_PER_DAY": "40"}, want: 40},
+		{name: "zero", env: map[string]string{"NOTIFICATION_PREFS_UPDATES_PER_DAY": "0"}, wantErr: "NOTIFICATION_PREFS_UPDATES_PER_DAY must be > 0"},
+		{name: "negative", env: map[string]string{"NOTIFICATION_PREFS_UPDATES_PER_DAY": "-1"}, wantErr: "NOTIFICATION_PREFS_UPDATES_PER_DAY must be > 0"},
+		{name: "unparsable", env: map[string]string{"NOTIFICATION_PREFS_UPDATES_PER_DAY": "many"}, wantErr: "NOTIFICATION_PREFS_UPDATES_PER_DAY"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.RateLimit.NotificationPrefsUpdatesPerDay != tc.want {
+				t.Errorf("NotificationPrefsUpdatesPerDay = %d, want %d", cfg.RateLimit.NotificationPrefsUpdatesPerDay, tc.want)
 			}
 		})
 	}

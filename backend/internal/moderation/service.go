@@ -108,9 +108,9 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		return ReportResult{}, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 characters of [A-Za-z0-9_-]")
 	}
 	switch in.TargetType {
-	case TargetPost, TargetAccount, TargetMessage, TargetList, TargetCommunity, TargetBeacon:
+	case TargetPost, TargetAccount, TargetMessage, TargetGroupMessage, TargetList, TargetCommunity, TargetBeacon:
 	default:
-		return ReportResult{}, apierr.Validation("target_type", "target_type must be POST, ACCOUNT, MESSAGE, LIST, COMMUNITY or BEACON")
+		return ReportResult{}, apierr.Validation("target_type", "target_type must be POST, ACCOUNT, MESSAGE, GROUP_MESSAGE, LIST, COMMUNITY or BEACON")
 	}
 	if in.Reason == "" {
 		return ReportResult{}, apierr.Validation("reason", "choose a reason")
@@ -131,6 +131,10 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		if _, _, ok := ParseMessageTarget(in.TargetID); !ok {
 			return ReportResult{}, apierr.Validation("target_id", "target_id must be a conversation id and a message id joined by a colon")
 		}
+	case TargetGroupMessage:
+		if _, _, ok := ParseMessageTarget(in.TargetID); !ok {
+			return ReportResult{}, apierr.Validation("target_id", "target_id must be a group id and a message id joined by a colon")
+		}
 	case TargetList:
 		if !postIDPattern.MatchString(in.TargetID) { // a list id is a Snowflake, the same 19 digits as a post id
 			return ReportResult{}, apierr.Validation("target_id", "target_id must be a 19-digit list id")
@@ -149,7 +153,7 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	if len(in.MessagePayload) > MaxMessagePayloadBytes {
 		return ReportResult{}, apierr.Validation("message_payload", "message_payload must be at most 8192 bytes")
 	}
-	if in.TargetType != TargetMessage && len(in.MessagePayload) > 0 {
+	if !in.TargetType.hasEvidenceChild() && len(in.MessagePayload) > 0 {
 		return ReportResult{}, apierr.Validation("message_payload", "message_payload must be empty for this target")
 	}
 	note, err := normalizeNote(in.Note)
@@ -197,6 +201,7 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	rep := Report{
 		ID: ReportID(uid, in.TargetType, in.TargetID), ReporterID: uid, TargetType: in.TargetType, TargetID: in.TargetID,
 		Reason: in.Reason, Note: note, Status: StatusOpen, CreatedAt: s.d.Now().UTC(),
+		CaseID: CaseID(in.TargetType, in.TargetID), ReporterAge: ReporterAgeOf(me.CreatedAt, s.d.Now()),
 	}
 	switch in.TargetType {
 	case TargetPost:
@@ -231,8 +236,8 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		// profile_extras is globally off it holds no website. No field here holds a uid (media URLs are m/{mediaId}).
 		rep.Evidence = &Evidence{AuthorHandle: prof.Handle, DisplayName: prof.DisplayName, Bio: prof.Bio,
 			Location: prof.Location, Website: prof.Website, AvatarURL: prof.AvatarURL}
-	case TargetMessage:
-		m, err := s.reportedMessage(ctx, uid, in.TargetID, in.MessagePayload)
+	case TargetMessage, TargetGroupMessage:
+		m, err := s.reportedMessage(ctx, uid, in.TargetType, in.TargetID, in.MessagePayload)
 		if err != nil {
 			return ReportResult{}, err
 		}
@@ -275,6 +280,8 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		rep.Evidence = &Evidence{AuthorHandle: b.OrganiserHandle, BeaconTitle: b.Title, BeaconDetails: b.Details, BeaconVenue: b.Venue, PostCreatedAt: b.CreatedAt}
 	}
 
+	// The link signals come from the snapshot just copied (never from the request), so a reporter cannot raise them.
+	rep.LinkFlags = LinkFlags(evidenceTexts(rep.Evidence)...)
 	limit := s.d.ReportsPerDay
 	var windowEnds time.Time
 	if !me.CreatedAt.IsZero() && s.d.Now().Sub(me.CreatedAt) < s.d.NewAccountWindow {
@@ -304,11 +311,8 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 	}
 	if !cr.Existing {
 		// One line per report a moderator now has to look at: the moderation_report_opened log metric counts them by
-		// priority, and the prod alert fires on every urgent one (UrgentReasons). Enums only, no ids.
-		priority := "normal"
-		if rep.Reason.IsUrgent() {
-			priority = "urgent"
-		}
+		// priority, and the prod alert fires on every urgent one. Enums only, no ids.
+		priority := reportPriority(rep.Reason, rep.ReporterAge)
 		slog.InfoContext(ctx, "moderation_report_opened", "priority", priority, "reason", string(rep.Reason), "target", string(rep.TargetType))
 	}
 	// The verdict of what was stored: a duplicate stored nothing, so its own bytes' verdict would mislead.
@@ -321,12 +325,16 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 // reportedMessage asks the MessageLookup for the message of a MESSAGE target (already shape-checked). Every
 // "unreportable" cause is the one NOT_FOUND built here, so the bytes never say which rule refused; the caller's own
 // message is the VALIDATION target_id. Anything else is an internal error whose ids are redacted.
-func (s *service) reportedMessage(ctx context.Context, uid, targetID string, payload []byte) (ReportedMessage, error) {
+func (s *service) reportedMessage(ctx context.Context, uid string, t TargetType, targetID string, payload []byte) (ReportedMessage, error) {
 	if s.d.Messages == nil {
 		return ReportedMessage{}, errors.New("moderation: message reports are not wired")
 	}
 	convID, msgID, _ := ParseMessageTarget(targetID)
-	m, err := s.d.Messages.ReportableMessage(ctx, uid, convID, msgID, payload)
+	lookup := s.d.Messages.ReportableMessage
+	if t == TargetGroupMessage {
+		lookup = s.d.Messages.ReportableGroupMessage
+	}
+	m, err := lookup(ctx, uid, convID, msgID, payload)
 	switch {
 	case errors.Is(err, ErrOwnMessage):
 		return ReportedMessage{}, apierr.Validation("target_id", "you cannot report your own message")
@@ -459,4 +467,20 @@ func mapTargetLookup[T any](v T, err error, uid, id, what string, errOwn, errNot
 		return zero, notFound()
 	}
 	return zero, logger.RedactErr(fmt.Errorf("moderation: load %s: %w", what, err), id, uid)
+}
+
+// reportPriority is the moderation_report_opened priority of a new report, the same rule as the case's severity
+// (recompute). Anti-brigading: an urgent reason from an account under a week old is "high", so fresh accounts cannot page
+// the on-call (the case still sorts ahead of normal ones). CHILD_SAFETY is the exception: it pages from any reporter, as
+// its case is URGENT from any reporter, because a missed report costs more than a false page.
+func reportPriority(r Reason, age ReporterAge) string {
+	switch {
+	case r == ReasonChildSafety:
+		return "urgent"
+	case !r.IsUrgent():
+		return "normal"
+	case age == ReporterOlder:
+		return "urgent"
+	}
+	return "high"
 }

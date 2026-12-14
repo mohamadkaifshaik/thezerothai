@@ -58,7 +58,7 @@ func TestRepo_ListEvidenceRoundTripAndRetention(t *testing.T) {
 	if !got.ExpireAt.IsZero() {
 		t.Errorf("an OPEN list report has expireAt %v", got.ExpireAt)
 	}
-	res, err := repo.Resolve(context.Background(), rep.ID, ResolutionNoAction, "list hidden", t0.Add(time.Hour))
+	res, err := repo.Resolve(context.Background(), seedModerator(t, repo), rep.ID, ResolutionNoAction, "list hidden", t0.Add(time.Hour))
 	if err != nil || !res.ExpireAt.Equal(t0.Add(time.Hour+Retention)) {
 		t.Fatalf("resolve = %+v err=%v, want expireAt resolvedAt + 90 days", res, err)
 	}

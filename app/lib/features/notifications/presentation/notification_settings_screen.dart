@@ -277,7 +277,16 @@ class NotificationSettingsBody extends StatelessWidget {
         return ListView(
           padding: padding,
           children: [
-            if (phoneArtboard) const _DevicePermissionBanner(),
+            // On every layout: a tablet or desktop with push blocked by the
+            // OS needs the hint as much as a phone.
+            Padding(
+              // The list has no side padding off phones: the groups inset
+              // themselves.
+              padding: phoneArtboard
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: const _DevicePermissionBanner(),
+            ),
             if (phoneArtboard)
               for (final (title, section) in sections)
                 if (section.isNotEmpty)

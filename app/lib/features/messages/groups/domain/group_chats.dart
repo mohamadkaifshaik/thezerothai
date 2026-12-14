@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
@@ -692,6 +693,28 @@ class GroupChats {
   );
 
   Future<void> markRead(String groupId) => _repo.markRead(groupId);
+
+  /// The exact decrypted bytes of [messageId] in an encrypted [group], for a
+  /// report the sender's commitment can verify. Null for a plaintext group
+  /// (the server holds the text itself), without the vault, or when this
+  /// device holds no readable copy. Read from the local store only.
+  Future<Uint8List?> reportPayload(pb.Group group, String messageId) async {
+    final crypto = _crypto;
+    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS ||
+        crypto == null) {
+      return null;
+    }
+    final stored = await crypto.stored(group.id, messageId);
+    final content = stored?.content;
+    if (stored == null ||
+        stored.state != GroupMessageLocalState.visible ||
+        content == null ||
+        content.isEmpty ||
+        content.length > 8192) {
+      return null;
+    }
+    return content;
+  }
 
   /// The group's disappearing-messages timer on this device (encrypted
   /// groups; 0 for a plaintext one).

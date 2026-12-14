@@ -95,6 +95,7 @@ func TestSheetHandler_RejectsBadRequests(t *testing.T) {
 		"too big":          `{"kind":"video","object":"u/a","generation":1,"bytes":200000000,"md5":"x","width":10,"height":10}`,
 		"path traversal":   `{"kind":"video","object":"../x","generation":1,"bytes":10,"md5":"x","width":10,"height":10}`,
 		"gif without caps": `{"kind":"gif",` + good + `}`,
+		"gif without md5":  `{"kind":"gif",` + strings.Replace(good, `"md5":"x",`, "", 1) + gif + `}`,
 		"gif long timeout": `{"kind":"gif",` + good + strings.Replace(gif, "2000", "60000", 1) + `}`,
 	} {
 		rec := httptest.NewRecorder()
@@ -186,5 +187,18 @@ func TestSheetHandler_RecoversPanicAndDecrementsActive(t *testing.T) {
 	h.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, SheetPath, strings.NewReader(body)))
 	if rec2.Code != http.StatusInternalServerError {
 		t.Fatalf("follow-up request status = %d, want 500", rec2.Code)
+	}
+}
+
+// A video uploaded in parts has no whole-file MD5 (GCS keeps none for a composed object): media-screen still builds its
+// sheet, since the request is pinned to the verified generation and size.
+func TestRemoteSheets_VideoUploadedInPartsRoundTrip(t *testing.T) {
+	e := remoteEnv(t, envOpts{})
+	clip, poster := paddedClip(t, UploadPartBytes+777), jpegSized("poster", 32, 24)
+	id := reserveParted(t, e, partedItem(clip, poster))
+	e.putParts(id, clip, poster)
+	results, err := e.svc.FinalizeUpload(context.Background(), uidA, []FinalizeItem{{MediaID: id}})
+	if err != nil || results[0].Status != StatusReady || len(e.mod.byteCalls) != 1 {
+		t.Fatalf("results = %+v, %v, sheets %d", results, err, len(e.mod.byteCalls))
 	}
 }

@@ -263,7 +263,8 @@ func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (b
 	}
 	_, err := s.repo.ResolveHandle(ctx, lower)
 	switch {
-	case err == nil:
+	case err == nil, errors.Is(err, ErrHandleHeld):
+		// A handle in its release hold is not available to anyone else (handle_hold.go).
 		return false, "", nil
 	case errors.Is(err, ErrNotFound):
 		s.cache.SetHandleFree(lower)
@@ -446,6 +447,10 @@ func (s *service) GetProfile(ctx context.Context, callerUID string, target Profi
 			if err != nil {
 				if errors.Is(err, ErrNotFound) {
 					s.cache.SetHandleFree(lower)
+					return Profile{}, notFoundErr()
+				}
+				if errors.Is(err, ErrHandleHeld) {
+					// A released handle names nobody during its hold: the same NOT_FOUND, never cached as free.
 					return Profile{}, notFoundErr()
 				}
 				return Profile{}, fmt.Errorf("identity: resolve handle %q: %w", target.Handle, err)
@@ -837,7 +842,7 @@ func (s *service) ChangeHandle(ctx context.Context, uid, idempotencyKey, newHand
 			return Profile{}, apierr.New(
 				connect.CodeFailedPrecondition,
 				commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED,
-				"you can only change your handle once every 7 days",
+				"you can only change your handle once every "+cooldownText(s.handleChangeCooldown),
 			).WithMeta("quota", "handle_change").WithRetryAfter(cooldown.RetryAfter)
 		case errors.Is(err, ErrHandleTaken):
 			s.cache.InvalidateHandleFree(newLower)
@@ -956,6 +961,9 @@ func (s *service) ResolveHandles(ctx context.Context, lowers []string) (map[stri
 	}
 	for _, h := range misses {
 		if uid, ok := found[h]; ok {
+			if uid == HeldHandleOwner {
+				continue // held after a rename: resolves to nobody, and is not free either
+			}
 			s.cache.SetHandleUID(h, uid)
 			out[h] = uid
 			continue

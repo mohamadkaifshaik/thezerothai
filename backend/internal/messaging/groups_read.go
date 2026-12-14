@@ -287,7 +287,7 @@ func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, w
 // groupMessageOf is the wire GroupMessage for the caller. An erased sender or target (DeletedUID) is left out.
 func groupMessageOf(gid, uid string, r GroupMsgRow) *messagingv1.GroupMessage {
 	m := &messagingv1.GroupMessage{
-		Id: r.ID, GroupId: gid, FromSelf: r.SenderID == uid, Text: r.Text, Unsent: r.Unsent, Event: groupEventOf(r.Event),
+		Id: r.ID, GroupId: gid, FromSelf: r.SenderID == uid, Text: r.Text, Unsent: r.Unsent, Removed: r.Removed, Event: groupEventOf(r.Event),
 		EventText: r.EventText, CreatedAt: timestamppb.New(r.CreatedAt), UpdatedAt: timestamppb.New(r.UpdatedAt),
 	}
 	if r.SenderID != DeletedUID {

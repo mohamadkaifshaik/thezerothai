@@ -87,7 +87,7 @@ func fromWire(w sheetWire) (SheetRequest, error) {
 		return r, errors.New("generation")
 	case r.Bytes <= 0 || r.Bytes > MaxVideoBytes:
 		return r, errors.New("bytes")
-	case r.MD5 == "":
+	case r.Kind == SheetKindGIF && r.MD5 == "": // the GIF sheet checks the bytes it read against it; a video composed from parts has none
 		return r, errors.New("md5")
 	case r.Width <= 0 || r.Height <= 0 || r.Width > MaxDimension || r.Height > MaxDimension:
 		return r, errors.New("size")

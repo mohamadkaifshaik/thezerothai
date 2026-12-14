@@ -156,6 +156,15 @@ class AppRouter {
   // Final page after DeleteAccount: reachable signed out.
   static const accountDeletedPath = '/account-deleted';
   static const exportDataPath = '/settings/export';
+  // Account status: moderation decisions and their appeal. No flag; a
+  // suspended account still reaches it.
+  static const accountStatusPath = '/settings/account-status';
+  // The moderator console: shown to staff only (the server checks the role
+  // on every call).
+  static const moderationPath = '/moderation';
+  static const moderationCaseTemplate = '/moderation/cases/:id';
+  static String moderationCasePath(String caseId) =>
+      '/moderation/cases/${Uri.encodeComponent(caseId)}';
   // Edit profile and Change handle, behind the `profile_snapshot` flag.
   static const editProfilePath = '/settings/profile';
   static const changeHandlePath = '/settings/handle';

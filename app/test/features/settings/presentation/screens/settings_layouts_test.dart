@@ -5,6 +5,8 @@ import 'package:dzeroth/features/settings/presentation/widgets/settings_choice_r
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/shared/widgets/primitives/layout/settings_group.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/features/moderation/presentation/account_status_screen.dart'
+    show kAccountStatusTitle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/rigs/settings_tablet_rig.dart';
@@ -130,7 +132,7 @@ void main() {
     testWidgets('the pills of the choice rows are laid out in a Wrap', (
       tester,
     ) async {
-      // Dark mode is a switch now; Text size is the App card's choice row.
+      // Appearance and Text size are the App card's choice rows.
       final textSize = TextSizeCubit(_MemoryTextSize());
       addTearDown(textSize.close);
       final rig = SettingsTabletRig();
@@ -289,12 +291,14 @@ void main() {
 
       expect(selectedInCategoriesPane(tester), 'About');
       expect(settingsRowTitles(tester, find.byType(SettingsDesktopDetail)), [
+        'Help & feedback',
         'Community rules',
+        kAccountStatusTitle,
         'Privacy Policy',
       ]);
     });
 
-    testWidgets('the Dark mode switch sits with its heading in the '
+    testWidgets('the Appearance choice sits with its heading in the '
         'detail', (tester) async {
       final rig = SettingsTabletRig();
       await rig.pump(
@@ -305,18 +309,19 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      expect(
-        find.descendant(
-          of: find.byType(SettingsDesktopDetail),
-          matching: find.widgetWithText(SettingsRow, 'Dark mode'),
-        ),
-        findsOneWidget,
-      );
       final row = find.descendant(
         of: find.byType(SettingsDesktopDetail),
-        matching: find.widgetWithText(SettingsRow, 'Dark mode'),
+        matching: find.byType(SettingsChoiceRow<ThemeMode>),
       );
-      expect(tester.widget<SettingsRow>(row).toggled, isNotNull);
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('Appearance')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byType(Wrap)),
+        findsAtLeastNWidgets(1),
+      );
     });
   });
 

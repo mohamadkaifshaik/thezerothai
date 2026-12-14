@@ -8,9 +8,11 @@ import (
 )
 
 // cacheTTL is the staleness bound of every cached list doc: a write updates the writing instance at once, the
-// other instances within 60 s. A list made private or hidden therefore stops serving non-owners within 60 s everywhere (at
-// once on the instance that took the write). Behind the cache.LRU seam, so Memorystore can replace it by a later design decision.
-const cacheTTL = 60 * time.Second
+// other instances within 15 s. A list made private or hidden therefore stops serving non-owners within 15 s everywhere (at
+// once on the instance that took the write). 15 s, not 60 s: a privacy switch is a safety action, and a miss is one point
+// read per list per instance, which the hot paths (GetListTimeline, GetList) easily absorb. Behind the cache.LRU seam, so
+// Memorystore can replace it by a later design decision.
+const cacheTTL = 15 * time.Second
 
 // negativeTTL is the staleness bound of a negative entry (a missing list id),.
 const negativeTTL = 60 * time.Second
