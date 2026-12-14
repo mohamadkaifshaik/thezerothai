@@ -823,9 +823,8 @@ void main() {
       verifyDeletes(1);
     });
 
-    testWidgets('Apple: the fresh code is revoked before the delete', (
-      tester,
-    ) async {
+    testWidgets('Apple: the fresh code is revoked once the delete is '
+        'accepted', (tester) async {
       when(
         () => auth.reauthenticate(promptPassword: any(named: 'promptPassword')),
       ).thenAnswer(
@@ -837,10 +836,10 @@ void main() {
       await tester.tap(button());
       await tester.pumpAndSettle();
       verifyInOrder([
-        () => auth.revokeAppleToken('c'),
         () => accounts.deleteAccount(
           idempotencyKey: any(named: 'idempotencyKey'),
         ),
+        () => auth.revokeAppleToken('c'),
       ]);
     });
 
