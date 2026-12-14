@@ -523,6 +523,12 @@ func TestAccountLifecycle_JobRoutesNeedOIDC(t *testing.T) {
 	}
 	msgs := open.pull(t)
 	open.pastGate(t, u.uid)
+	// DeleteAccount itself disables the Auth user (audit P2-4). Re-enable it, so the check below shows that no
+	// rejected job request disabled it again.
+	if present, disabled := open.authUser(t, u.uid); !present || !disabled {
+		t.Fatalf("after DeleteAccount the Auth user is present=%v disabled=%v, want present and disabled", present, disabled)
+	}
+	open.setAuthDisabled(t, u.uid, false)
 
 	walled := &lifecycleEnv{chainEnv: newChain(t, func(c *config.Config) {
 		c.FeatureAccountLifecycle = flags.Spec{Name: "account_lifecycle", Mode: flags.On}
