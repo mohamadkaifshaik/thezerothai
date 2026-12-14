@@ -7,8 +7,8 @@
 //! Every failure to open (wrong key, wrong associated data, altered or truncated bytes) is the same `bad_input`
 //! with the same message. Messages carry sizes only, never keys, associated data or plaintext.
 
-use aes_gcm::{Aes256Gcm, Nonce};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::{Aes256Gcm, Nonce};
 use openmls::prelude::{OpenMlsProvider as _, OpenMlsRand as _};
 use openmls_rust_crypto::OpenMlsRustCrypto;
 
