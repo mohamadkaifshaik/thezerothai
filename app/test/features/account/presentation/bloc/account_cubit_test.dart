@@ -280,7 +280,9 @@ void main() {
         ),
         () => auth.revokeAppleToken('code'),
       ]);
-      verify(() => auth.revokeAppleToken(any())).called(1);
+      // verifyInOrder marks those calls verified, so this checks there is no
+      // second revoke.
+      verifyNever(() => auth.revokeAppleToken(any()));
     });
 
     test('a failed DeleteAccount never revokes the Apple token', () async {
