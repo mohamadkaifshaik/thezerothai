@@ -42,6 +42,13 @@ const (
 	// seq (M2): a live job moves progressAt every ~25 s, so a replay inside the window would only start a duplicate
 	// slice. Longer than that, the job is stuck or its publish was lost, and the replay is the recovery.
 	deleteRepublishAfter = 2 * time.Minute
+	// deletionOverdueAfter is how long after the request a deletion still in progress is reported (audit P1-3).
+	deletionOverdueAfter = 24 * time.Hour
+	// deletionStallLimit is how many deliveries in a row may make no progress (every step call timed out or failed)
+	// before the chain stops publishing and reports account_delete_stalled; the backstop then retries hourly.
+	deletionStallLimit = 20
+	// overdueCountCap bounds the overdue aggregation query.
+	overdueCountCap = 1000
 	// maxStepErrors is opsctl purgeLoop's policy, moved here: after this many consecutive errors on one step the
 	// delivery fails (Pub/Sub then retries it with backoff).
 	maxStepErrors = 5
@@ -309,8 +316,8 @@ func (l *Lifecycle) publish(ctx context.Context, msg JobMessage) error {
 	return l.pub.Publish(ctx, data)
 }
 
-// DeleteAccount: one transaction sets DELETING + the deletion state (a replay writes nothing), then it publishes
-// the job message. A publish failure still returns success (ERROR account_delete_enqueue_failed). A replay re-publishes the current seq only
+// DeleteAccount: one transaction sets DELETING + the deletion state (a replay writes nothing), then it disables the
+// Auth user (best effort, disableAtRequest) and publishes the job message. A publish failure still returns success (ERROR account_delete_enqueue_failed). A replay re-publishes the current seq only
 // when the job has made no progress for deleteRepublishAfter (M2), so a replay storm cannot start duplicate slices;
 // the daily backstop covers the rest. The throttle reads deletionJob.progressAt from the profile the replay already
 // read, so it adds no Firestore operation. The caller's recent sign-in and the flag are checked by the handler; the
@@ -341,11 +348,30 @@ func (l *Lifecycle) DeleteAccount(ctx context.Context, uid, idempotencyKey strin
 	logger.SetRequestField(ctx, "outcome", outcome)
 	job := start.Profile.DeletionJob
 	if !start.Replay || l.now().Sub(job.ProgressAt) >= deleteRepublishAfter {
+		l.disableAtRequest(ctx, start.Profile)
 		if err := l.publish(ctx, JobMessage{Kind: JobKindAccountDelete, UID: uid, Seq: job.Seq}); err != nil {
 			mw.ReportError(ctx, l.log, "account_delete_enqueue_failed", logger.RedactErr(fmt.Errorf("account_delete_enqueue_failed: %w", err), uid))
 		}
 	}
 	return start.Profile.DeletionRequestedAt, nil
+}
+
+// disableAtRequest disables the Auth user and revokes its refresh tokens as soon as the deletion is committed, so a
+// lost first publish no longer leaves the account able to sign in until the backstop runs (audit P2-4). It is best
+// effort: a failure is a WARN and never fails the RPC, because the job's gated first delivery disables the user
+// again before any eraser runs. It goes through the same C1 target check and C3 audit line as the job.
+func (l *Lifecycle) disableAtRequest(ctx context.Context, p Profile) {
+	t, err := l.auth.deletionTarget(ctx, p, p.DeletionJob.Seq)
+	if err != nil {
+		return // refused: the refusal is already an ERROR line
+	}
+	cctx, cancel := context.WithTimeout(ctx, deleteRequestAuthTimeout)
+	defer cancel()
+	if err := l.auth.disableAndRevoke(cctx, t); err != nil {
+		l.log.WarnContext(ctx, "account_delete_auth_disable_deferred", append([]any{
+			"uid_hash", logger.HashUID(p.UserID), "error", logger.CauseChain(err),
+		}, logger.TraceAttrs(ctx)...)...)
+	}
 }
 
 func exportNotFound() error {

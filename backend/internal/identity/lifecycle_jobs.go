@@ -252,6 +252,13 @@ func (l *Lifecycle) runDelete(ctx context.Context, msg JobMessage, res jobResult
 	if res2, ok := l.saveState(ctx, msg, res, updateTime, next); !ok {
 		return res2
 	}
+	if next.Stalls >= deletionStallLimit {
+		// Parked: the state is saved with the old progressAt, so the backstop (hourly and daily) retries one slice
+		// at a time instead of a chain that loops forever; one success resets the count and the chain resumes.
+		mw.ReportError(ctx, l.log, "account_delete_stalled", logger.RedactErr(fmt.Errorf(
+			"account_delete_stalled: step %s made no progress in %d deliveries in a row; parked until the backstop", next.Step, next.Stalls), msg.UID))
+		return ack(res, "stalled")
+	}
 	if err := l.publish(ctx, JobMessage{Kind: JobKindAccountDelete, UID: msg.UID, Seq: next.Seq}); err != nil {
 		// The state is saved; the redelivery of this seq (state.seq-1) re-publishes it.
 		return retry(res, "error", logger.RedactErr(fmt.Errorf("identity: publish continuation: %w", err), msg.UID))
@@ -330,8 +337,10 @@ func (l *Lifecycle) deletionSteps(p Profile, t deletionTarget, seq int64, st *jo
 // maxStepErrors times in a row (with a jittered, doubling pause between those retries). At least one step call runs
 // per delivery. A step that fails because the work context ran out is not a failing step: the loop stops and the
 // last good checkpoint is returned to be saved, so the next delivery resumes there instead of burning retries.
-// (A step that always outlasts 25 s would chain forever; steps are page-bounded, so none should.) ErrJobConflict
-// from a step (the conditional final delete) is returned at once. It returns the state to save.
+// A delivery in which no step call succeeded keeps the old progressAt and counts a stall; deletionStallLimit stalls
+// in a row park the job for the backstop instead of chaining forever (audit P1-3). ErrJobConflict
+// from a step (the conditional final delete) is returned at once. A PermanentStepError quarantines that step: it is
+// reported and skipped (audit P2-10). It returns the state to save.
 func (l *Lifecycle) work(ctx context.Context, p Profile, t deletionTarget, job DeletionJob, st *jobStats) (DeletionJob, bool, error) {
 	steps := l.deletionSteps(p, t, job.Seq, st)
 	idx := 0
@@ -351,7 +360,7 @@ func (l *Lifecycle) work(ctx context.Context, p Profile, t deletionTarget, job D
 	wctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	cp := job.Checkpoint
-	failures := 0
+	failures, succeeded := 0, 0
 	for idx < len(steps) {
 		if st.calls > 0 && l.now().Sub(started) >= l.workBudget {
 			break
@@ -361,6 +370,16 @@ func (l *Lifecycle) work(ctx context.Context, p Profile, t deletionTarget, job D
 		if err != nil {
 			if errors.Is(err, ErrJobConflict) {
 				return DeletionJob{}, false, logger.ScrubErr(fmt.Errorf("identity: step %s: %w", steps[idx].name, err), p.UserID)
+			}
+			if perm := PermanentStepError(nil); errors.As(err, &perm) {
+				// Quarantined: a person has to resolve it; retrying would only dead-letter the whole deletion.
+				mw.ReportError(ctx, l.log, "account_delete_step_quarantined", logger.ScrubErr(fmt.Errorf(
+					"account_delete_step_quarantined: step %s: %w", steps[idx].name, err), p.UserID))
+				failures = 0
+				succeeded++
+				idx++
+				cp = nil
+				continue
 			}
 			if wctx.Err() != nil {
 				break
@@ -375,6 +394,7 @@ func (l *Lifecycle) work(ctx context.Context, p Profile, t deletionTarget, job D
 			continue
 		}
 		failures = 0
+		succeeded++
 		if done {
 			idx++
 			cp = nil
@@ -385,7 +405,12 @@ func (l *Lifecycle) work(ctx context.Context, p Profile, t deletionTarget, job D
 	if idx == len(steps) {
 		return DeletionJob{}, true, nil
 	}
-	return DeletionJob{Seq: job.Seq + 1, Step: steps[idx].name, Checkpoint: cp, ProgressAt: l.now().UTC()}, false, nil
+	next := DeletionJob{Seq: job.Seq + 1, Step: steps[idx].name, Checkpoint: cp, ProgressAt: l.now().UTC()}
+	if succeeded == 0 {
+		// No step call finished (each one timed out or failed until the budget ran out): not progress (audit P1-3).
+		next.ProgressAt, next.Stalls = job.ProgressAt, job.Stalls+1
+	}
+	return next, false, nil
 }
 
 // identityStep erases what identity itself owns: the user's exports (objects first, then
@@ -592,6 +617,7 @@ func (l *Lifecycle) CronHandler() http.Handler {
 		attrs := append([]any{
 			"account_job", "backstop", "deletions_republished", res.DeletionsRepublished,
 			"exports_republished", res.ExportsRepublished, "exports_failed", res.ExportsFailed,
+			"deletions_overdue", l.overdueDeletions(ctx, true),
 		}, logger.TraceAttrs(ctx)...)
 		if err != nil {
 			attrs = append(attrs, "outcome", "error")
@@ -602,4 +628,41 @@ func (l *Lifecycle) CronHandler() http.Handler {
 		l.log.InfoContext(ctx, "account_job", append(attrs, "outcome", "ok")...)
 		w.WriteHeader(http.StatusNoContent)
 	}))
+}
+
+// HourlyBackstop runs the same backstop as daily-maintenance from the hourly trends-refresh tick (audit P2-4), so a
+// deletion or export whose publish was lost resumes within about two hours instead of a day. Its line is
+// account_job=backstop_hourly, so it never feeds the daily heartbeat metric (which matches account_job=backstop). An
+// error is a WARN, not an Error Reporting entry: the daily run reports, and an outage would otherwise report hourly.
+// The overdue count is logged here but reported only by the daily run, for the same reason.
+func (l *Lifecycle) HourlyBackstop(ctx context.Context) error {
+	res, err := l.Backstop(ctx)
+	attrs := append([]any{
+		"account_job", "backstop_hourly", "deletions_republished", res.DeletionsRepublished,
+		"exports_republished", res.ExportsRepublished, "exports_failed", res.ExportsFailed,
+		"deletions_overdue", l.overdueDeletions(ctx, false),
+	}, logger.TraceAttrs(ctx)...)
+	if err != nil {
+		l.log.WarnContext(ctx, "account_job", append(attrs, "outcome", "error", "error", logger.CauseChain(err))...)
+		return err
+	}
+	l.log.InfoContext(ctx, "account_job", append(attrs, "outcome", "ok")...)
+	return nil
+}
+
+// overdueDeletions counts the deletions requested more than deletionOverdueAfter ago that are still in progress
+// (audit P1-3: a deletion that never finishes must reach a person, whatever its job state says). With report set, a
+// non-zero count is an Error Reporting entry (account_delete_overdue) with the count only, never a uid. A failed
+// count is a WARN and -1; it never fails the backstop.
+func (l *Lifecycle) overdueDeletions(ctx context.Context, report bool) int64 {
+	n, err := l.repo.CountOverdueDeletions(ctx, l.now().Add(-deletionOverdueAfter), overdueCountCap)
+	if err != nil {
+		l.log.WarnContext(ctx, "account_delete_overdue_count_failed", append([]any{"error", logger.CauseChain(err)}, logger.TraceAttrs(ctx)...)...)
+		return -1
+	}
+	if n > 0 && report {
+		mw.ReportError(ctx, l.log, "account_delete_overdue",
+			fmt.Errorf("account_delete_overdue: %d account deletions requested more than %s ago are still in progress", n, deletionOverdueAfter))
+	}
+	return n
 }

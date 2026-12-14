@@ -98,7 +98,7 @@ var lifecycleCollections = []collectionRow{
 	{Name: "storyVoteClaims", Disposition: erasedByStep, Step: "stories", ExportNote: "per-node keyed hashes of a device or network that already voted (no raw IP or device id); trust-and-safety state, not exported", Owner: "stories", Cite: "Full Story anti-brigading add-on 2026-12; ADR-0011 Q1 erasure"},
 	{Name: "users", Disposition: erasedByStep, Step: "users_doc", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 7 (users/{uid} last)"},
 	{Name: "private", Sub: true, Disposition: erasedByStep, Step: "identity", ExportNote: "reserved for PII, none at Stage 0 (ADR-0003 row users/{uid}/private)", Owner: "identity", Cite: "ADR-0011 Q1 step 5"},
-	{Name: "handles", Disposition: erasedByStep, Step: "identity", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 5 (only when owned by the uid)"},
+	{Name: "handles", Disposition: erasedByStep, Step: "identity", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 5 (only when owned by the uid); replaced by an ownerless 14-day hold, removed by TTL on expireAt"},
 	// PublicIds/{publicId} {uid, createdAt}: the lookup of the account's public id (identity/publicid.go). The identity
 	// step deletes it (only when it names the uid) before users/{uid} goes; no tombstone (128 random bits, create-only
 	// mint, never reissued). The id itself is exported in the profile section (profile.publicId).
@@ -308,6 +308,10 @@ var lifecycleGCSPrefixes = []gcsPrefixRow{
 	{Bucket: "exports (private)", Prefix: "<exportId>.json", Disposition: erasedByStep, Step: "identity", Cite: "ADR-0011 Q1 step 5 (objects deleted before the exports docs); 7-day lifecycle rule as backstop"},
 	{Bucket: "media (public-read)", Prefix: "m/<mediaId>[_t].<ext>", Disposition: erasedByStep, Step: "media", Cite: "ADR-0005, ADR-0011 Q1 (the media Eraser deletes by owner; the post_delete job deletes per post)"},
 	{Bucket: "media-upload (private, 2-day lifecycle)", Prefix: "u/<uid>/<mediaId>[_t].<ext>", Disposition: erasedByStep, Step: "media", Cite: "ADR-0005 (the media Eraser deletes any leftover; the bucket lifecycle rule is the backstop)"},
+	// Encrypted chat images (FEATURE_CHAT_MEDIA, messaging/chat_media.go): ciphertext the server cannot read, named by
+	// conversation or group and a keyed digest, never by uid, so no step can find one user's objects. The bucket's 30-day
+	// lifecycle rule (chat_media in infra/terraform/modules/media-buckets) removes every object.
+	{Bucket: "chat-media (private, 30-day lifecycle)", Prefix: "chat/{c/<conversationId>|g/<groupId>}/<digest>", Disposition: notPersonal, Cite: "ADR-0027 D8 (end-to-end ciphertext keyed by conversation, not uid; removed by the 30-day bucket lifecycle rule)"},
 }
 
 // residueAllowance is one thing a post-deletion sweep may still find that mentions the deleted uid. Everything else

@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -343,8 +344,8 @@ func (s *Store) SignedPutURL(ctx context.Context, object, contentType, md5b64 st
 	return u, headers, nil
 }
 
-// SignedGetURL returns a V4 signed GET URL valid for ttl that downloads object as an attachment named filename.
-// On Cloud Run the client signs through IAM signBlob as the runtime service account (it holds
+// SignedGetURL returns a V4 signed GET URL valid for ttl that downloads object as an attachment named filename,
+// served with the content type of the filename's extension (downloadContentType). On Cloud Run the client signs through IAM signBlob as the runtime service account (it holds
 // roles/iam.serviceAccountTokenCreator on itself). The URL is a bearer credential: never log or store it.
 func (s *Store) SignedGetURL(ctx context.Context, object, filename string, ttl time.Duration, now time.Time) (string, error) {
 	opts := &storage.SignedURLOptions{
@@ -353,10 +354,19 @@ func (s *Store) SignedGetURL(ctx context.Context, object, filename string, ttl t
 		Expires: now.Add(ttl),
 		QueryParameters: url.Values{
 			"response-content-disposition": {`attachment; filename="` + filename + `"`},
-			"response-content-type":        {"application/json"},
+			"response-content-type":        {downloadContentType(filename)},
 		},
 	}
 	return s.signedDownload(ctx, object, opts)
+}
+
+// downloadContentType is the response content type of an attachment named filename: application/zip for a .zip
+// (a ZIP export served as JSON would be opened as text by browsers and download managers), application/json otherwise.
+func downloadContentType(filename string) string {
+	if strings.HasSuffix(strings.ToLower(filename), ".zip") {
+		return "application/zip"
+	}
+	return "application/json"
 }
 
 // SignedMediaURL preserves the stored media type and supports browser range GETs.

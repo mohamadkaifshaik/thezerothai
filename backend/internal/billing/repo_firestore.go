@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"time"
 
@@ -144,6 +145,9 @@ func (r *FirestoreBindings) Run(ctx context.Context, uid string, _ []byte) ([]by
 		}
 		return tx.Delete(ref)
 	})
+	if errors.Is(err, ErrOwnership) {
+		return nil, false, permanentStepError{ErrOwnership}
+	}
 	if err != nil {
 		return nil, false, ErrUnavailable
 	}

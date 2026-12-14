@@ -154,6 +154,18 @@ func HashCommunity(id string) string {
 	return hashKeyed("community|" + id)
 }
 
+// HashHandleHold is the owner key of a handle held after a rename (identity handle_hold.go): the first 8 bytes of
+// HMAC-SHA256(key, "handlehold|" + uid), with the same key as HashConversation. A uid is effectively public, so the plain
+// SHA-256 the hold used to store let anyone holding a uid find the handle that account gave up. It is a separate
+// domain from HashUID, so a hold cannot be joined to that user's log lines. Callers persist it only when
+// ConversationKeySet reports a real key: a random per-process key would not match on another instance. "" in, "" out.
+func HashHandleHold(uid string) string {
+	if uid == "" {
+		return ""
+	}
+	return hashKeyed("handlehold|" + uid)
+}
+
 // HashTarget is the log pseudonym of the user a role action is applied to (target_hash on the SetMemberRole request line):
 // the first 8 bytes of HMAC-SHA256(key, "target|" + uid). It is a separate domain from HashUID, so the pseudonym of the user acted
 // on (a SetMemberRole target, a purge counterpart) cannot be joined to that user's own uid_hash lines: a log reader holding both

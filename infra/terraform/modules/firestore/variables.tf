@@ -19,7 +19,8 @@ variable "ttl_fields" {
     field      = string
   }))
   default = {
-    # A handle released by a rename (handles/{handle}); expireAt = the rename + 14 days (identity.HandleReleaseHold).
+    # A handle released by a rename or an account deletion (handles/{handle}); expireAt = the rename or deletion + 14 days
+    # (identity.HandleReleaseHold, identity.DeletedHandleHold).
     # Live handles never carry the field. The API treats a hold past expireAt as free, so the sweep is clean-up only.
     handles_expire_at = {
       collection = "handles"

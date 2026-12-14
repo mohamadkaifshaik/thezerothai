@@ -60,6 +60,16 @@ var (
 	ErrNotFound     = errors.New("billing: record not found")
 )
 
+// permanentStepError carries ErrOwnership out of the deletion step (FirestoreBindings.Run). A binding mismatch never
+// fixes itself on retry, so the identity deletion quarantines the step (reports it and moves on) instead of retrying
+// it until the job dead-letters (audit P2-10). The method is identity's marker, matched by shape so billing does not
+// import identity. errors.Is(err, ErrOwnership) still holds.
+type permanentStepError struct{ err error }
+
+func (e permanentStepError) Error() string     { return e.err.Error() }
+func (e permanentStepError) Unwrap() error     { return e.err }
+func (permanentStepError) PermanentStepError() {}
+
 // Binding contains private identifiers. Never include it in public profiles,
 // author snapshots, logs or analytics. Environment isolation belongs to storage.
 type Binding struct {
