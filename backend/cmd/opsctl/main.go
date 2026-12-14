@@ -408,7 +408,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		}
 		return 0
 	}
-	if cmd == "messages" && (sub == "takedown" || sub == "loghash") && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+	if cmd == "messages" && (sub == "takedown" || sub == "takedown-group" || sub == "loghash") && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		msgTarget, rest = rest[0], rest[1:]
 	}
 	var trendTag string
@@ -427,8 +427,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	if cmd == "community" && (sub == "suspend" || sub == "restore" || sub == "archive" || isHiddenSub(sub)) && len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
 		communityID, rest = rest[0], rest[1:]
 	}
-	if cmd == "messages" && sub != "takedown" && sub != "loghash" && sub != "migrate-placeholder" && sub != "plaintext-count" && sub != "purge-plaintext" && sub != "request-pending-check" { // before the flags: a stray positional would otherwise be reported instead
-		fmt.Fprintf(errOut, "messages needs a sub-command: takedown, loghash, migrate-placeholder, plaintext-count, purge-plaintext or request-pending-check\n%s", usage)
+	if cmd == "messages" && sub != "takedown" && sub != "takedown-group" && sub != "loghash" && sub != "migrate-placeholder" && sub != "plaintext-count" && sub != "purge-plaintext" && sub != "request-pending-check" { // before the flags: a stray positional would otherwise be reported instead
+		fmt.Fprintf(errOut, "messages needs a sub-command: takedown, takedown-group, loghash, migrate-placeholder, plaintext-count, purge-plaintext or request-pending-check\n%s", usage)
 		return 2
 	}
 	if err := fs.Parse(rest); err != nil {
@@ -729,6 +729,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			err = requestPendingCheck(ctx, b, *project, out, now)
 		case "purge-plaintext":
 			err = purgePlaintext(ctx, b, purgeArgs, out, now)
+		case "takedown-group":
+			err = takedownGroupMessage(ctx, b, *project, msgConvID, msgID, ma, out, now)
 		default:
 			err = takedownMessage(ctx, b, *project, msgConvID, msgID, ma, out, now)
 		}

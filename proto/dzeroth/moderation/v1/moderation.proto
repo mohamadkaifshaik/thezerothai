@@ -86,6 +86,14 @@ enum ReportTargetType {
   // (else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "beacons", before any lookup); the existing
   // reports quota applies. Takedown is `opsctl beacon hide` (resolves the report TAKEDOWN).
   REPORT_TARGET_TYPE_BEACON = 6;
+  // A group chat message. target_id = "<groupId>:<msgId>": the group id and the message id, 32 lower-case hex each,
+  // joined by ":" (else VALIDATION "target_id"). Only a current member who could see the message (sent after they
+  // joined) may report it, and only someone else's text message that is not unsent; every other case is the one
+  // NOT_FOUND "message not found"; the caller's own message is VALIDATION "target_id". Needs FEATURE_GROUPS not globally
+  // off (FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "groups"). Evidence: that one message's text, the
+  // sender's handle and its time, nothing else of the group. An encrypted group's message needs message_payload exactly
+  // as a direct message does (the same commitment check against the group message's report_commitment).
+  REPORT_TARGET_TYPE_GROUP_MESSAGE = 7;
 }
 
 // Reasons shown in the client sheet. Values are never renumbered or reused (buf breaking).

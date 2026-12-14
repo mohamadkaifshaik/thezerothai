@@ -150,7 +150,7 @@ func (r *FirestoreRepo) eachCaseReportPage(ctx context.Context, caseID string,
 				return fmt.Errorf("moderation: reports of held case: %w", err)
 			}
 			var children []*firestore.DocumentSnapshot
-			if cs.c.TargetType == TargetMessage && len(reports) > 0 {
+			if cs.c.TargetType.hasEvidenceChild() && len(reports) > 0 {
 				refs := make([]*firestore.DocumentRef, len(reports))
 				for i, s := range reports {
 					refs[i] = r.evidenceRef(s.Ref.ID)

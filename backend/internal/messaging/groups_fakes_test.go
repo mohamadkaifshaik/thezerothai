@@ -186,6 +186,14 @@ func (f *fakeGroups) UpdateGroupMessage(_ context.Context, gid, msgID string, fn
 	return g, m, nil
 }
 
+func (f *fakeGroups) GetGroupMessage(_ context.Context, gid, msgID string) (GroupMsgDoc, bool, error) {
+	if f.err != nil {
+		return GroupMsgDoc{}, false, f.err
+	}
+	m, ok := f.msgs[gid][msgID]
+	return m, ok, nil
+}
+
 func (f *fakeGroups) ListGroupMessages(_ context.Context, gid string, q GroupMsgQuery) ([]GroupMsgRow, error) {
 	if f.err != nil {
 		return nil, f.err

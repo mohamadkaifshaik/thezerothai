@@ -421,26 +421,17 @@ func evidenceToProto(e *Evidence) *moderationv1.CaseEvidence {
 }
 
 func targetTypeToProto(t TargetType) moderationv1.ReportTargetType {
-	switch t {
-	case TargetPost:
-		return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_POST
-	case TargetAccount:
-		return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_ACCOUNT
-	case TargetMessage:
-		return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_MESSAGE
-	case TargetList:
-		return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_LIST
-	case TargetCommunity:
-		return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_COMMUNITY
-	case TargetBeacon:
-		return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_BEACON
+	for v := range moderationv1.ReportTargetType_name {
+		if p := moderationv1.ReportTargetType(v); p != moderationv1.ReportTargetType_REPORT_TARGET_TYPE_UNSPECIFIED && targetTypeFromProto(p) == t {
+			return p
+		}
 	}
 	return moderationv1.ReportTargetType_REPORT_TARGET_TYPE_UNSPECIFIED
 }
 
 func reasonToProto(r Reason) moderationv1.ReportReason {
-	for p := moderationv1.ReportReason_REPORT_REASON_SPAM; p <= moderationv1.ReportReason_REPORT_REASON_PRIVACY; p++ {
-		if reasonFromProto(p) == r {
+	for v := range moderationv1.ReportReason_name {
+		if p := moderationv1.ReportReason(v); p != moderationv1.ReportReason_REPORT_REASON_UNSPECIFIED && reasonFromProto(p) == r {
 			return p
 		}
 	}

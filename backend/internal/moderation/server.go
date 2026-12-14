@@ -61,7 +61,7 @@ func (s *Server) ReportContent(ctx context.Context, req *connect.Request[moderat
 	m := req.Msg
 	targetType := targetTypeFromProto(m.GetTargetType())
 	switch targetType {
-	case TargetMessage, TargetList, TargetCommunity, TargetBeacon:
+	case TargetMessage, TargetGroupMessage, TargetList, TargetCommunity, TargetBeacon:
 		// Before any work, so the exhausted-quota fast path never runs for a switched-off feature.
 		if err := s.guardNotGloballyOff(ctx, uid, secondFlag(targetType)); err != nil {
 			return nil, err
@@ -92,6 +92,8 @@ func secondFlag(t TargetType) string {
 		return CommunitiesFlagName
 	case TargetBeacon:
 		return BeaconsFlagName
+	case TargetGroupMessage:
+		return GroupsFlagName
 	}
 	return MessagingFlagName
 }
@@ -129,6 +131,8 @@ func targetTypeFromProto(t moderationv1.ReportTargetType) TargetType {
 		return TargetCommunity
 	case moderationv1.ReportTargetType_REPORT_TARGET_TYPE_BEACON:
 		return TargetBeacon
+	case moderationv1.ReportTargetType_REPORT_TARGET_TYPE_GROUP_MESSAGE:
+		return TargetGroupMessage
 	}
 	return ""
 }

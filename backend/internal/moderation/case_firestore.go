@@ -467,7 +467,7 @@ func (r *FirestoreRepo) resolveLeftovers(ctx context.Context, p ResolveCaseParam
 // readEvidenceExpiry reads the copied-message evidence children of a MESSAGE case's open reports (report id -> the
 // child's expireAt; a report without a child is absent). Other target types have no child.
 func (r *FirestoreRepo) readEvidenceExpiry(tx *firestore.Transaction, t TargetType, open []*firestore.DocumentSnapshot) (map[string]time.Time, error) {
-	if t != TargetMessage || len(open) == 0 {
+	if !t.hasEvidenceChild() || len(open) == 0 {
 		return nil, nil
 	}
 	refs := make([]*firestore.DocumentRef, len(open))

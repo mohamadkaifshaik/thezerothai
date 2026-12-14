@@ -64,6 +64,17 @@ class ReportTargetType extends $pb.ProtobufEnum {
   static const ReportTargetType REPORT_TARGET_TYPE_BEACON =
       ReportTargetType._(6, _omitEnumNames ? '' : 'REPORT_TARGET_TYPE_BEACON');
 
+  /// A group chat message. target_id = "<groupId>:<msgId>": the group id and the message id, 32 lower-case hex each,
+  /// joined by ":" (else VALIDATION "target_id"). Only a current member who could see the message (sent after they
+  /// joined) may report it, and only someone else's text message that is not unsent; every other case is the one
+  /// NOT_FOUND "message not found"; the caller's own message is VALIDATION "target_id". Needs FEATURE_GROUPS not globally
+  /// off (FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "groups"). Evidence: that one message's text, the
+  /// sender's handle and its time, nothing else of the group. An encrypted group's message needs message_payload exactly
+  /// as a direct message does (the same commitment check against the group message's report_commitment).
+  static const ReportTargetType REPORT_TARGET_TYPE_GROUP_MESSAGE =
+      ReportTargetType._(
+          7, _omitEnumNames ? '' : 'REPORT_TARGET_TYPE_GROUP_MESSAGE');
+
   static const $core.List<ReportTargetType> values = <ReportTargetType>[
     REPORT_TARGET_TYPE_UNSPECIFIED,
     REPORT_TARGET_TYPE_POST,
@@ -72,10 +83,11 @@ class ReportTargetType extends $pb.ProtobufEnum {
     REPORT_TARGET_TYPE_LIST,
     REPORT_TARGET_TYPE_COMMUNITY,
     REPORT_TARGET_TYPE_BEACON,
+    REPORT_TARGET_TYPE_GROUP_MESSAGE,
   ];
 
   static final $core.List<ReportTargetType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static ReportTargetType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

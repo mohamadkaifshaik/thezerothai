@@ -175,3 +175,17 @@ Both are audited (`CASE_HOLD_PLACED` / `CASE_HOLD_RELEASED` with the note). On r
 evidence expire 90 days from the release, and an open report's evidence 180 days from it. Re-running either command is
 safe and repairs an interrupted run. If a report placed a hold but clearing the older reports' expiries failed, the API
 logs `moderation_hold_apply_failed` with the case id: run `reports hold` on that case.
+
+## Group chat reports
+
+Members report someone else's group text message (`REPORT_TARGET_TYPE_GROUP_MESSAGE`, target `<groupId>:<msgId>`).
+Only that one message is copied as evidence, under the same 180-day evidence TTL as a direct message, and only a member
+who could see it (sent after they joined) can report it. An encrypted group's message is reported with the reporter's
+decrypted bytes and checked against the sender's report commitment, exactly like a direct message: the server never
+reads group traffic otherwise. Group reports need FEATURE_GROUPS not globally off.
+
+Take a group message down (members' devices drop it at their next sync and show "Removed by moderators"):
+
+```
+opsctl --actor <uid> messages takedown-group <groupId>:<msgId> --project P [--report <reportId>] [--note TEXT] [--dry-run]
+```
