@@ -43,6 +43,31 @@ func TestSignedGetURL_BuildsAttachmentGetOptions(t *testing.T) {
 	}
 }
 
+func TestSignedGetURL_ContentTypeFollowsFilename(t *testing.T) {
+	for _, tt := range []struct{ filename, want string }{
+		{"dzeroth-export.json", "application/json"},
+		{"dzeroth-export.zip", "application/zip"},
+		{"DZEROTH-EXPORT.ZIP", "application/zip"},
+		{"no-extension", "application/json"},
+	} {
+		s, err := New("demo-exports")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got *storage.SignedURLOptions
+		s.sign = func(_ context.Context, _, _ string, opts *storage.SignedURLOptions) (string, error) {
+			got = opts
+			return "https://signed.example/x", nil
+		}
+		if _, err := s.SignedGetURL(context.Background(), "abc", tt.filename, time.Minute, time.Now()); err != nil {
+			t.Fatalf("%s: %v", tt.filename, err)
+		}
+		if ct := got.QueryParameters.Get("response-content-type"); ct != tt.want {
+			t.Errorf("%s: content type = %q, want %q", tt.filename, ct, tt.want)
+		}
+	}
+}
+
 func TestSignedGetURL_PropagatesSignerError(t *testing.T) {
 	s, _ := New("b")
 	s.sign = func(context.Context, string, string, *storage.SignedURLOptions) (string, error) {

@@ -505,6 +505,23 @@ func (f *fakeLCRepo) ListDeleting(_ context.Context, noProgressSince time.Time, 
 	return out, nil
 }
 
+// CountOverdueDeletions mimics the aggregation: accounts with deletionRequestedAt <= requestedBefore, capped.
+func (f *fakeLCRepo) CountOverdueDeletions(_ context.Context, requestedBefore time.Time, limit int) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.enter("CountOverdueDeletions"); err != nil {
+		return 0, err
+	}
+	var n int64
+	for _, u := range f.users {
+		if !u.p.DeletionRequestedAt.IsZero() && !u.p.DeletionRequestedAt.After(requestedBefore) && n < int64(limit) {
+			n++
+		}
+	}
+	f.reads++
+	return n, nil
+}
+
 // cursorBefore reports whether (at, id) sorts strictly after the cursor.
 func cursorBefore(c BackstopCursor, at time.Time, id string) bool {
 	if !at.Equal(c.At) {

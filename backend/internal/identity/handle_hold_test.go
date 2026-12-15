@@ -52,6 +52,35 @@ func TestHeldHandleDoc_StoresNoUID(t *testing.T) {
 	}
 }
 
+func TestDeletedHandleDoc_NobodyReclaims(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	d := deletedHandleDoc(now)
+	if d.UID != "" || !d.held() {
+		t.Fatalf("deleted hold = %+v, want a held document with no uid", d)
+	}
+	if d.ExpireAt == nil || !d.ExpireAt.Equal(now.Add(DeletedHandleHold)) || DeletedHandleHold != 14*24*time.Hour {
+		t.Fatalf("expireAt = %v, want now + 14 days", d.ExpireAt)
+	}
+	for _, uid := range []string{"uid-a", "uid-deleted", deletedAccountHeldFor} {
+		if got := d.claimBy(uid, now.Add(time.Hour)); got != claimTaken {
+			t.Errorf("claimBy(%q) during the hold = %v, want claimTaken", uid, got)
+		}
+		if got := d.claimBy(uid, *d.ExpireAt); got != claimFree {
+			t.Errorf("claimBy(%q) after the hold = %v, want claimFree", uid, got)
+		}
+	}
+}
+
+func TestHeldBy_LegacyHashStillReclaims(t *testing.T) {
+	legacy := handleDoc{HeldFor: legacyHeldForKey("uid-old")}
+	if !heldBy(legacy.HeldFor, "uid-old") {
+		t.Error("a hold written with the unkeyed hash no longer names its owner")
+	}
+	if heldBy(legacy.HeldFor, "uid-other") || heldBy("", "uid-old") || heldBy(deletedAccountHeldFor, "uid-old") {
+		t.Error("heldBy matched an account that does not own the hold")
+	}
+}
+
 func TestCheckHandleAvailability_HeldHandleIsTaken(t *testing.T) {
 	repo := newFakeRepo()
 	repo.handles["oldname"] = HeldHandleOwner

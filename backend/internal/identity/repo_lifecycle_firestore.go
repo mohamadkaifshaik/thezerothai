@@ -128,6 +128,7 @@ func (r *FirestoreRepo) SaveJobState(ctx context.Context, uid string, updateTime
 		{Path: "deletionJob.step", Value: job.Step},
 		{Path: "deletionJob.checkpoint", Value: job.Checkpoint},
 		{Path: "deletionJob.progressAt", Value: job.ProgressAt},
+		{Path: "deletionJob.stalls", Value: job.Stalls},
 	}, firestore.LastUpdateTime(updateTime))
 	if err != nil {
 		switch status.Code(err) {
@@ -302,12 +303,14 @@ func (r *FirestoreRepo) DeletePrivate(ctx context.Context, uid string, limit int
 	return len(snaps), nil
 }
 
-// DeleteHandleIfOwned reads the handle and deletes it only when it is uid's, in one transaction.
+// DeleteHandleIfOwned reads the handle and, only when it is uid's, replaces it with a hold nobody can reclaim
+// (deletedHandleDoc: DeletedHandleHold), in one transaction. A hold already there is HandleAbsent (a retried step).
 func (r *FirestoreRepo) DeleteHandleIfOwned(ctx context.Context, handleLower, uid string) (HandleOutcome, error) {
 	if handleLower == "" {
 		return HandleAbsent, nil
 	}
-	outcome, err := r.deleteIfOwned(ctx, r.handleRef(handleLower), uid)
+	hold := deletedHandleDoc(r.now().UTC())
+	outcome, err := r.deleteIfOwned(ctx, r.handleRef(handleLower), uid, &hold)
 	if err != nil {
 		return HandleAbsent, fmt.Errorf("identity: delete handle: %w", err)
 	}
@@ -321,7 +324,7 @@ func (r *FirestoreRepo) DeletePublicIDIfOwned(ctx context.Context, publicID, uid
 	if publicID == "" {
 		return HandleAbsent, nil
 	}
-	outcome, err := r.deleteIfOwned(ctx, r.publicIDRef(publicID), uid)
+	outcome, err := r.deleteIfOwned(ctx, r.publicIDRef(publicID), uid, nil)
 	if err != nil {
 		return HandleAbsent, logger.RedactErr(fmt.Errorf("identity: delete public id: %w", err), publicID)
 	}
@@ -330,7 +333,9 @@ func (r *FirestoreRepo) DeletePublicIDIfOwned(ctx context.Context, publicID, uid
 
 // deleteIfOwned is one transaction over a handleDoc-shaped lookup (handles/*, publicIds/*): absent is HandleAbsent,
 // another owner is HandleOwnerMismatch (left alone), uid's own is deleted.
-func (r *FirestoreRepo) deleteIfOwned(ctx context.Context, ref *firestore.DocumentRef, uid string) (HandleOutcome, error) {
+// deleteIfOwned deletes ref when it is uid's, or, with a non-nil replacement, overwrites it with that document. A
+// held document (no uid) is HandleAbsent: nobody owns it, and a retry after the replacement must not read as corrupt.
+func (r *FirestoreRepo) deleteIfOwned(ctx context.Context, ref *firestore.DocumentRef, uid string, replacement *handleDoc) (HandleOutcome, error) {
 	outcome := HandleAbsent
 	_, err := store.RunTransaction(ctx, r.client, func(ctx context.Context, tx *firestore.Transaction) error {
 		outcome = HandleAbsent
@@ -345,12 +350,19 @@ func (r *FirestoreRepo) deleteIfOwned(ctx context.Context, ref *firestore.Docume
 		if err := snap.DataTo(&hd); err != nil {
 			return fmt.Errorf("decode lookup for deletion: %w", err)
 		}
+		if hd.held() {
+			return nil
+		}
 		if hd.UID != uid {
 			outcome = HandleOwnerMismatch
 			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
-		b.Delete(ref)
+		if replacement != nil {
+			b.Set(ref, *replacement)
+		} else {
+			b.Delete(ref)
+		}
 		if b.Err() != nil {
 			return b.Err()
 		}
@@ -429,6 +441,22 @@ func (r *FirestoreRepo) ListDeleting(ctx context.Context, noProgressSince time.T
 		out = append(out, d.toProfile(s.Ref.ID))
 	}
 	return out, nil
+}
+
+// CountOverdueDeletions is one aggregation query on users.deletionRequestedAt (single-field index, no composite).
+func (r *FirestoreRepo) CountOverdueDeletions(ctx context.Context, requestedBefore time.Time, limit int) (int64, error) {
+	q := r.client.Collection(usersCollection).Where("deletionRequestedAt", "<=", requestedBefore).Limit(limit)
+	res, err := q.NewAggregationQuery().WithCount("count").Get(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("identity: count overdue deletions: %w", err)
+	}
+	var out struct {
+		Count int64 `firestore:"count"`
+	}
+	if err := res.DataTo(&out); err != nil {
+		return 0, fmt.Errorf("identity: decode overdue deletion count: %w", err)
+	}
+	return out.Count, nil
 }
 
 // ListPendingExports returns at most limit exports. Ordered by (createdAt, __name__) ascending

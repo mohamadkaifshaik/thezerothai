@@ -196,6 +196,47 @@ func (e *lifecycleEnv) logContains(s string) bool {
 	return strings.Contains(e.logs.buf.String(), s)
 }
 
+// setAuthDisabled sets one user's disabled flag through the Auth emulator's admin API (Bearer owner).
+func (e *lifecycleEnv) setAuthDisabled(t *testing.T, uid string, disabled bool) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"localId": uid, "disableUser": disabled})
+	url := fmt.Sprintf("http://%s/identitytoolkit.googleapis.com/v1/projects/%s/accounts:update", os.Getenv("FIREBASE_AUTH_EMULATOR_HOST"), e.cfg.ProjectID)
+	req, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer owner")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("auth update: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(resp.Body)
+		t.Fatalf("auth update: status %d: %s", resp.StatusCode, raw)
+	}
+}
+
+// restoreAuthSession undoes DeleteAccount's request-time disable and token revocation (audit P2-4) in the Auth
+// emulator, so a test can go on calling the API with the token it already holds. Production does not need this: there
+// VerifyIDToken does no revocation or disabled check, so an ID token minted before the request passes until it
+// expires (at most 1 h); the emulator checks both.
+func (e *lifecycleEnv) restoreAuthSession(t *testing.T, uid string) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"localId": uid, "disableUser": false, "validSince": "0"})
+	url := fmt.Sprintf("http://%s/identitytoolkit.googleapis.com/v1/projects/%s/accounts:update", os.Getenv("FIREBASE_AUTH_EMULATOR_HOST"), e.cfg.ProjectID)
+	req, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer owner")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("auth update: %v", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		raw, _ := io.ReadAll(resp.Body)
+		t.Fatalf("auth update: status %d: %s", resp.StatusCode, raw)
+	}
+}
+
 // authUser reads one user from the Auth emulator's admin API (Bearer owner): present, disabled.
 func (e *lifecycleEnv) authUser(t *testing.T, uid string) (present, disabled bool) {
 	t.Helper()
@@ -333,6 +374,11 @@ func TestAccountLifecycle_Chain(t *testing.T) {
 	if len(lines) != 1 {
 		t.Errorf("DeleteAccount request lines = %v, want exactly one", lines)
 	}
+	// The request itself disabled sign-in and revoked the refresh tokens (audit P2-4).
+	if present, disabled := e.authUser(t, a.uid); !present || !disabled {
+		t.Errorf("after DeleteAccount the Auth user is present=%v disabled=%v, want present and disabled", present, disabled)
+	}
+	e.restoreAuthSession(t, a.uid) // the emulator would now refuse a's token; production would not (see the helper)
 	// Replay (a lost response): same timestamp, no ACCOUNT_RESTRICTED even though the user is DELETING now.
 	again, err := e.identity.DeleteAccount(ctx, authed(a.token, &identityv1.DeleteAccountRequest{IdempotencyKey: "chain-delete-key-0002"}))
 	if err != nil || !again.Msg.GetDeletionRequestedAt().AsTime().Equal(requestedAt) {

@@ -34,12 +34,16 @@ type JobMessage struct {
 }
 
 // DeletionJob is the deletion state on users/{uid}.deletionJob: Seq dedupes deliveries, Step is the
-// step to resume at ("" = the first), Checkpoint is that step's opaque resume token, ProgressAt the last save.
+// step to resume at ("" = the first), Checkpoint is that step's opaque resume token, ProgressAt the last delivery in
+// which a step call succeeded (the request time until then), and Stalls the number of deliveries in a row in which none
+// did (audit P1-3). A delivery that only timed out moves neither ProgressAt nor the step, so the backstop and the
+// overdue check see a stuck job as stuck.
 type DeletionJob struct {
 	Seq        int64
 	Step       string
 	Checkpoint []byte
 	ProgressAt time.Time
+	Stalls     int
 }
 
 type deletionJobDoc struct {
@@ -47,20 +51,21 @@ type deletionJobDoc struct {
 	Step       string    `firestore:"step"`
 	Checkpoint []byte    `firestore:"checkpoint"`
 	ProgressAt time.Time `firestore:"progressAt"`
+	Stalls     int       `firestore:"stalls,omitempty"`
 }
 
 func (d *deletionJobDoc) toDomain() *DeletionJob {
 	if d == nil {
 		return nil
 	}
-	return &DeletionJob{Seq: d.Seq, Step: d.Step, Checkpoint: d.Checkpoint, ProgressAt: d.ProgressAt}
+	return &DeletionJob{Seq: d.Seq, Step: d.Step, Checkpoint: d.Checkpoint, ProgressAt: d.ProgressAt, Stalls: d.Stalls}
 }
 
 func deletionJobToDoc(j *DeletionJob) *deletionJobDoc {
 	if j == nil {
 		return nil
 	}
-	return &deletionJobDoc{Seq: j.Seq, Step: j.Step, Checkpoint: j.Checkpoint, ProgressAt: j.ProgressAt}
+	return &deletionJobDoc{Seq: j.Seq, Step: j.Step, Checkpoint: j.Checkpoint, ProgressAt: j.ProgressAt, Stalls: j.Stalls}
 }
 
 func ptrTime(t time.Time) *time.Time {
@@ -166,6 +171,15 @@ var (
 // deliveries may run it concurrently (their Erasers use Exists preconditions, so counters are never decremented
 // twice). Implemented by consumer-side adapters in internal/apiserver over graph.Eraser and posts.Eraser, which
 // is why identity does not import those packages.
+// PermanentStepError is the marker an eraser's error carries when no retry can fix it (a data mismatch, not an
+// outage). The deletion then quarantines the step: it reports account_delete_step_quarantined to Error Reporting and
+// moves on to the next step instead of retrying until the job dead-letters (audit P2-10). Matched with errors.As, so
+// a module implements the method on its own error type without importing identity.
+type PermanentStepError interface {
+	error
+	PermanentStepError()
+}
+
 type StepEraser interface {
 	Name() string
 	Run(ctx context.Context, uid string, checkpoint []byte) (next []byte, done bool, err error)
@@ -323,6 +337,10 @@ type LifecycleRepo interface {
 	// progress first, strictly after cursor (L-6). Accounts without job state are
 	// not returned. Needs the composite index users(status, deletionJob.progressAt).
 	ListDeleting(ctx context.Context, noProgressSince time.Time, after BackstopCursor, limit int) ([]Profile, error)
+	// CountOverdueDeletions counts the accounts whose deletionRequestedAt <= requestedBefore, at most limit (one
+	// aggregation query on the automatic single-field index). Only BeginDeletion writes the field and users/{uid} is
+	// the last thing a deletion removes, so every match is a deletion still in progress (audit P1-3).
+	CountOverdueDeletions(ctx context.Context, requestedBefore time.Time, limit int) (int64, error)
 	// ListPendingExports returns up to limit PENDING exports with createdAt <= createdBefore, oldest first, strictly
 	// after cursor (L-6). A leased (RUNNING in spirit) export is still PENDING, so
 	// a crashed run is included once it is old enough. Needs the composite index exports(status, createdAt).

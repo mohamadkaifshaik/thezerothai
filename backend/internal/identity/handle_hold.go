@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
 // HandleReleaseHold is how long a handle given up by ChangeHandle stays unavailable to every other account. During
@@ -15,6 +17,16 @@ import (
 // handle the moment it was released and receive every shared link and bookmark that named it.
 const HandleReleaseHold = 14 * 24 * time.Hour
 
+// DeletedHandleHold is how long the handle of a deleted account stays unavailable to every account (owner decision,
+// 2026-12-14: 14 days, the same as a rename). The deletion's identity step replaces handles/{h} with a held document
+// that nobody can reclaim (deletedAccountHeldFor), so old links and mentions resolve to nobody instead of to whoever
+// claims the handle first; the handles TTL policy on expireAt removes it when the hold ends.
+const DeletedHandleHold = 14 * 24 * time.Hour
+
+// deletedAccountHeldFor is the heldFor of a deleted account's hold. It is not a hash, so it never equals any uid's
+// owner key and no account can reclaim the handle early.
+const deletedAccountHeldFor = "deleted-account"
+
 // ErrHandleHeld is FirestoreRepo.ResolveHandle's answer for a handle in its release hold. It is not ErrNotFound: the
 // handle is not free, but it names no account either.
 var ErrHandleHeld = errors.New("identity: handle is held after a rename")
@@ -23,18 +35,47 @@ var ErrHandleHeld = errors.New("identity: handle is held after a rename")
 // naming no account. Callers must neither cache it as an owner nor treat the handle as free.
 const HeldHandleOwner = ""
 
-// heldForKey is the held document's owner key: the hex SHA-256 of the uid that released the handle, so the document
-// identifies the previous owner well enough to let them reclaim it without storing their uid (an account erased during
-// the hold leaves no uid behind; the TTL policy on expireAt removes the document itself).
+// heldForKey is the held document's owner key: logger.HashHandleHold of the uid that released the handle (keyed with
+// CURSOR_HMAC_KEY), so the document identifies the previous owner well enough to let them reclaim it without storing
+// their uid, and a reader who knows a uid cannot find the handle it gave up (an account erased during the hold leaves no
+// uid behind; the TTL policy on expireAt removes the document itself). A process without the real key (a test, a
+// tool) writes the legacy unkeyed hash, since a random key would match on no other instance.
 func heldForKey(uid string) string {
+	if logger.ConversationKeySet() {
+		return logger.HashHandleHold(uid)
+	}
+	return legacyHeldForKey(uid)
+}
+
+// legacyHeldForKey is the hex SHA-256 of the uid, the owner key holds were written with before the keyed hash. Holds
+// written that way stay reclaimable by their owner until they expire (at most HandleReleaseHold after this change).
+func legacyHeldForKey(uid string) string {
 	sum := sha256.Sum256([]byte(uid))
 	return hex.EncodeToString(sum[:])
+}
+
+// heldBy reports whether a hold's owner key names uid, under the keyed hash or the legacy one.
+func heldBy(heldFor, uid string) bool {
+	if heldFor == "" || heldFor == deletedAccountHeldFor {
+		return false
+	}
+	if heldFor == legacyHeldForKey(uid) {
+		return true
+	}
+	return logger.ConversationKeySet() && heldFor == logger.HashHandleHold(uid)
 }
 
 // heldHandleDoc is the handles/{old} document ChangeHandle writes in place of a delete.
 func heldHandleDoc(uid string, now time.Time) handleDoc {
 	until := now.Add(HandleReleaseHold)
 	return handleDoc{CreatedAt: now, HeldFor: heldForKey(uid), ExpireAt: &until}
+}
+
+// deletedHandleDoc is the handles/{h} document the deletion's identity step writes in place of a delete: held for
+// DeletedHandleHold, reclaimable by nobody.
+func deletedHandleDoc(now time.Time) handleDoc {
+	until := now.Add(DeletedHandleHold)
+	return handleDoc{CreatedAt: now, HeldFor: deletedAccountHeldFor, ExpireAt: &until}
 }
 
 // handleClaim is what a handles/{h} document means at now for a caller that wants to claim h as uid.
@@ -62,7 +103,7 @@ func (d handleDoc) claimBy(uid string, now time.Time) handleClaim {
 			return claimOwn
 		}
 		return claimTaken
-	case d.HeldFor == heldForKey(uid):
+	case heldBy(d.HeldFor, uid):
 		return claimOwn
 	case d.heldAt(now):
 		return claimTaken

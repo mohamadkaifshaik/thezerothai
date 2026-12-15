@@ -149,3 +149,23 @@ func TestHashCommunityAndTarget(t *testing.T) {
 		t.Error("hash does not depend on the key")
 	}
 }
+
+func TestHashHandleHold(t *testing.T) {
+	if err := SetConversationKey([]byte("k-one")); err != nil {
+		t.Fatal(err)
+	}
+	uid := "uid-hold-1"
+	h := HashHandleHold(uid)
+	if len(h) != 16 || h == plainHash(uid) || h == HashUID(uid) || h == HashTarget(uid) {
+		t.Errorf("hold %q: want 16 hex, distinct from the plain hash and the uid's other keyed hashes", h)
+	}
+	if HashHandleHold("") != "" {
+		t.Error("empty in, empty out")
+	}
+	if err := SetConversationKey([]byte("k-two")); err != nil {
+		t.Fatal(err)
+	}
+	if HashHandleHold(uid) == h {
+		t.Error("hash does not depend on the key")
+	}
+}

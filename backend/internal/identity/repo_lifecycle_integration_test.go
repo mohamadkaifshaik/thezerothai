@@ -364,6 +364,17 @@ func TestIdentityStepOps_Integration(t *testing.T) {
 	if out, err := repo.DeleteHandleIfOwned(ctx, "alice", "u1"); err != nil || out != identity.HandleDeleted {
 		t.Errorf("own handle: %v, %v", out, err)
 	}
+	// P1-2: the handle is held for DeletedHandleHold, naming nobody, instead of being free to claim at once.
+	held, err := client.Collection("handles").Doc("alice").Get(ctx)
+	if err != nil {
+		t.Fatalf("handles/alice after deletion: %v, want a held document", err)
+	}
+	if uid, _ := held.DataAt("uid"); uid != "" {
+		t.Errorf("held handles/alice keeps uid %v, want none", uid)
+	}
+	if exp, err := held.DataAt("expireAt"); err != nil || exp == nil {
+		t.Errorf("held handles/alice has no expireAt: %v", err)
+	}
 	if out, err := repo.DeleteHandleIfOwned(ctx, "alice", "u1"); err != nil || out != identity.HandleAbsent {
 		t.Errorf("repeat: %v, %v, want HandleAbsent", out, err)
 	}
@@ -466,6 +477,14 @@ func TestBackstopQueries_Integration(t *testing.T) {
 	}
 	if got, _ := repo.ListDeleting(ctx, now.Add(-10*time.Hour), identity.BackstopCursor{}, 50); len(got) != 0 {
 		t.Errorf("nothing is older than 10 h, got %d", len(got))
+	}
+
+	// The overdue count (audit P1-3): deletionRequestedAt on its automatic single-field index, capped by limit.
+	if n, err := repo.CountOverdueDeletions(ctx, now.Add(-90*time.Minute), 50); err != nil || n != 4 {
+		t.Errorf("CountOverdueDeletions = %d, %v; want 4 (stuck-a, -b, -c, -d)", n, err)
+	}
+	if n, err := repo.CountOverdueDeletions(ctx, now.Add(-90*time.Minute), 2); err != nil || n != 2 {
+		t.Errorf("capped CountOverdueDeletions = %d, %v; want 2", n, err)
 	}
 
 	// Exports: the same shape on exports(status, createdAt). A leased export is still PENDING and is listed.

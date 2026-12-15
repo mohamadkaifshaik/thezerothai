@@ -84,6 +84,12 @@ const (
 	// signInMethodsAuthTimeout bounds each Auth Admin call in ListSignInMethods, ConfirmSignInMethods, and
 	// RemoveSignInMethod (at most 3 calls x 2 s = 6 s, inside the 8 s RPC deadline).
 	signInMethodsAuthTimeout = 2 * time.Second
+	// deletionAuthCallTimeout bounds each Auth Admin call of the deletion chain (UpdateUser, RevokeRefreshTokens,
+	// DeleteUser), so one hung call cannot eat a whole job slice (audit P1-3).
+	deletionAuthCallTimeout = 5 * time.Second
+	// deleteRequestAuthTimeout bounds the best-effort disable inside DeleteAccount (both calls together), so the RPC
+	// stays inside its deadline when Auth is slow; the job's gated first delivery repeats the disable anyway.
+	deleteRequestAuthTimeout = 3 * time.Second
 	// baselineAuthTimeout bounds one Auth call in the baseline backfill (batch GetUsers) or operator rebaseline (GetUser).
 	baselineAuthTimeout = 10 * time.Second
 	// maxAuthGetUsersBatch is Firebase Admin SDK's GetUsers per-call limit.
@@ -268,12 +274,17 @@ func (a *authAdmin) outcomeOf(err error) string {
 }
 
 // disableAndRevoke disables the Firebase Auth user and revokes its refresh tokens (two SDK calls, one audit line).
-// A user that no longer exists counts as done. Idempotent; touches no Firestore.
+// A user that no longer exists counts as done. Idempotent; touches no Firestore. Each SDK call has its own
+// deletionAuthCallTimeout deadline.
 func (a *authAdmin) disableAndRevoke(ctx context.Context, t deletionTarget) error {
 	disabled := true
-	_, err := a.client.UpdateUser(ctx, t.uid, (&fbauth.UserToUpdate{}).Disabled(disabled))
+	cctx, cancel := context.WithTimeout(ctx, deletionAuthCallTimeout)
+	_, err := a.client.UpdateUser(cctx, t.uid, (&fbauth.UserToUpdate{}).Disabled(disabled))
+	cancel()
 	if err == nil {
-		err = a.client.RevokeRefreshTokens(ctx, t.uid)
+		cctx, cancel = context.WithTimeout(ctx, deletionAuthCallTimeout)
+		err = a.client.RevokeRefreshTokens(cctx, t.uid)
+		cancel()
 	}
 	outcome := a.outcomeOf(err)
 	a.audit(ctx, authOpDisableRevoke, outcome, "delete", t.uid, t.seq)
@@ -288,7 +299,9 @@ func (a *authAdmin) disableAndRevoke(ctx context.Context, t deletionTarget) erro
 
 // deleteUser deletes the Firebase Auth user; one that no longer exists counts as done.
 func (a *authAdmin) deleteUser(ctx context.Context, t deletionTarget) error {
-	err := a.client.DeleteUser(ctx, t.uid)
+	cctx, cancel := context.WithTimeout(ctx, deletionAuthCallTimeout)
+	err := a.client.DeleteUser(cctx, t.uid)
+	cancel()
 	outcome := a.outcomeOf(err)
 	a.audit(ctx, authOpDelete, outcome, "delete", t.uid, t.seq)
 	if outcome == authOutcomeNotFound {
