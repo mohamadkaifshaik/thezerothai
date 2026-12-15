@@ -15,10 +15,11 @@
 #                                                            app/lib/features/keys (Dart only: no Rust job for them)
 #   android    Android debug build on Linux (Rust via cargo-ndk)  crypto, app/rust, app/rust_builder, app/android,
 #                                                            app/pubspec.yaml, app/pubspec.lock (not other app code; .github is shared: everything runs)
-#   e2ee_smoke the encrypted-messaging smoke (make e2ee-smoke)  the paths that smoke test runs: the messaging, keys,
-#                                                            moderation, graph, identity and wiring modules, pkg, cmd, go.mod/go.sum,
+#   e2ee_smoke the encrypted-messaging and accounts smokes (make e2ee-smoke)  the paths those tests run: the messaging,
+#                                                            keys, moderation, graph, identity and wiring modules, pkg, cmd, go.mod/go.sum,
 #                                                            backend/gen, and on the app side messages, keys, vault, crypto, storage,
-#                                                            network, feature_flags, gen, pubspec and app/test/e2e_emulator (its own
+#                                                            network, feature_flags, gen, the onboarding and account data layers,
+#                                                            pubspec and app/test/e2e_emulator (its own
 #                                                            script, scripts/e2ee-smoke.sh, and the Makefile are shared paths: everything runs).
 #                                                            Checked on its own before the first-match kinds below, so it never changes them.
 # Every path is classified by its first match; anything that is not clearly one of the kinds below, anything shared
@@ -47,7 +48,7 @@ while IFS= read -r p || [ -n "$p" ]; do
 	# The e2ee smoke group is a second, independent classification: a path can be in it and in one of the kinds below.
 	case "$p" in
 	backend/internal/messaging/* | backend/internal/keys/* | backend/internal/moderation/* | backend/internal/graph/* | backend/internal/identity/* | backend/internal/apiserver/* | backend/pkg/* | backend/cmd/* | backend/gen/* | backend/go.mod | backend/go.sum) e2ee=1 ;;
-	app/lib/features/messages/* | app/lib/features/keys/* | app/lib/features/graph/data/* | app/lib/features/moderation/data/* | app/lib/core/vault/* | app/lib/core/crypto/* | app/lib/core/storage/* | app/lib/core/network/* | app/lib/core/feature_flags/* | app/lib/gen/* | app/test/e2e_emulator/* | app/test/support/fakes/fake_crypto_engine.dart | app/pubspec.yaml | app/pubspec.lock) e2ee=1 ;;
+	app/lib/features/messages/* | app/lib/features/keys/* | app/lib/features/graph/data/* | app/lib/features/moderation/data/* | app/lib/features/onboarding/data/* | app/lib/features/account/data/* | app/lib/core/vault/* | app/lib/core/crypto/* | app/lib/core/storage/* | app/lib/core/network/* | app/lib/core/feature_flags/* | app/lib/gen/* | app/test/e2e_emulator/* | app/test/support/fakes/fake_crypto_engine.dart | app/pubspec.yaml | app/pubspec.lock) e2ee=1 ;;
 	esac
 	case "$p" in
 	docs/* | .claude/* | scratchpad/* | README.md | releases/*.md) ;;
