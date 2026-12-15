@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
+import '../../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
+import '../../../profile/domain/profile_extras_rules.dart'
+    show kMaxDisplayNameLength;
 import '../../domain/handle_rules.dart';
 import '../bloc/onboarding_state.dart';
 import '../profile_photo_step_screen.dart' show ProfilePhotoCircle;
@@ -400,7 +403,10 @@ class _ProfileField extends StatelessWidget {
             textCapitalization: isHandle
                 ? TextCapitalization.none
                 : TextCapitalization.words,
-            inputFormatters: isHandle ? const [LowerCaseTextFormatter()] : null,
+            // The display name stops at the server's limit (audit P3-12).
+            inputFormatters: isHandle
+                ? const [LowerCaseTextFormatter()]
+                : const [MaxRunesTextFormatter(kMaxDisplayNameLength)],
             style: _profileText(16, 20, FontWeight.w400, colors.onSurface),
             decoration: InputDecoration(
               isDense: true,

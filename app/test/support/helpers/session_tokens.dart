@@ -83,6 +83,12 @@ class ScriptedAuthTokens implements AuthTokenProvider {
 
   @override
   void reportSessionEnded(String uid) => ended.add(uid);
+
+  /// Every account [reportSignInRefused] was told about, in order.
+  final List<String> refused = [];
+
+  @override
+  void reportSignInRefused(String uid) => refused.add(uid);
 }
 
 /// A Connect UNAUTHENTICATED answer carrying ErrorDetail SESSION_ENDED (26),

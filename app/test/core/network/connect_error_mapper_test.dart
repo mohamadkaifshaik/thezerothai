@@ -167,6 +167,15 @@ void main() {
       },
     );
 
+    test('a non-Connect error never shows its own text (audit P2-2)', () {
+      final mapped = mapConnectError(
+        StateError('Bad state: secret internal detail'),
+      );
+      expect(mapped, isA<NetworkException>());
+      expect(mapped.message, kNetworkFailureMessage);
+      expect(mapped.message, isNot(contains('secret')));
+    });
+
     test('HTTP 503 (unavailable) is not "paused"', () {
       expect(
         mapConnectError(

@@ -22,9 +22,20 @@ sealed class AuthFailure with _$AuthFailure {
   const factory AuthFailure.unknown(String message) = AuthUnknown;
 }
 
+/// Records an error nothing above it expected, with its stack. Bootstrap passes
+/// the app's crash-reporting sink; tests pass nothing or a recorder.
+typedef UnexpectedAuthErrorReporter =
+    void Function(Object error, StackTrace stack);
+
+/// The only text shown for a failure that has no message of its own. Raw SDK
+/// and exception text never reaches the user (audit P2-2): it goes to the
+/// crash reporter instead.
+const kAuthUnknownMessage = 'Something went wrong. Please try again.';
+
 extension AuthFailureMessage on AuthFailure {
-  /// A friendly, user-facing message. Never surfaces raw SDK text except for
-  /// [AuthFailure.unknown], which is best-effort.
+  /// A friendly, user-facing message. Never surfaces raw SDK text:
+  /// [AuthFailure.unknown] carries only fixed copy written here in the app, and
+  /// an empty one shows [kAuthUnknownMessage].
   String get message => switch (this) {
     AuthInvalidCredentials() => 'Incorrect email or password.',
     AuthEmailAlreadyInUse() => 'An account with this email already exists.',
@@ -36,6 +47,6 @@ extension AuthFailureMessage on AuthFailure {
     AuthNetworkFailure() => 'No connection. Check your network and try again.',
     AuthCancelled() => '',
     AuthUnknown(:final message) =>
-      message.isEmpty ? 'Something went wrong. Please try again.' : message,
+      message.isEmpty ? kAuthUnknownMessage : message,
   };
 }

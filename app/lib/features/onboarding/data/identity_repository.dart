@@ -89,6 +89,16 @@ class IdentityRepository {
   /// flag set is now (the server stays authoritative).
   bool get profileExtrasRefused => _profileExtrasRefused;
 
+  /// Forgets what the server refused for the previous account (audit P3-13).
+  /// Registered with `AccountSessionReset`, so a "Protect your posts" refusal
+  /// never keeps the switch hidden for the next account for up to
+  /// [kPrivateAccountsRefusalBackoff].
+  void clearSession() {
+    _privateAccountsRefusedAt = null;
+    _profileExtrasRefused = false;
+    _suggestGate.reset();
+  }
+
   /// The cached copy of the caller's own profile, if any. Renders instantly
   /// while [getMe] refreshes in the background (cache-first).
   ///

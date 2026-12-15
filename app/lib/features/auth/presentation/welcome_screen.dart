@@ -74,8 +74,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         // The page footer carries Privacy, Terms, About and Help.
         actions: actions,
         children: [
-          if (state.signedOutByDeviceRemoval || state.signedOutAfterOwnRemoval)
-            SessionEndedNotice(afterOwnRemoval: state.signedOutAfterOwnRemoval),
+          if (state.showsSessionEndNotice) SessionEndedNotice.of(state),
           Text(
             'Share what you want to do. Someone nearby wants that too.',
             style: theme.textTheme.bodyLarge?.copyWith(
@@ -245,12 +244,8 @@ class _PhoneWelcome extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (state.signedOutByDeviceRemoval ||
-                                  state.signedOutAfterOwnRemoval) ...[
-                                SessionEndedNotice(
-                                  afterOwnRemoval:
-                                      state.signedOutAfterOwnRemoval,
-                                ),
+                              if (state.showsSessionEndNotice) ...[
+                                SessionEndedNotice.of(state),
                                 const SizedBox(height: 8),
                               ],
                               Text(

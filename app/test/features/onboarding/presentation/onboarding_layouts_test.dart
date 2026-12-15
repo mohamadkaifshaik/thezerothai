@@ -165,6 +165,33 @@ void main() {
     verify(() => bloc.add(any(that: isA<OnboardingHandleChanged>()))).called(1);
   });
 
+  testWidgets('tablet and desktop offer the photo inline, like the phone '
+      '(audit P3-14)', (tester) async {
+    final imagePicker = _MockImagePicker();
+    when(imagePicker.pickAvatar).thenAnswer((_) async => null);
+    for (final size in [tablet, desktop]) {
+      await open(tester, size: size, imagePicker: imagePicker);
+      final photo = find.byKey(const ValueKey('photo-step-circle'));
+      expect(photo, findsOneWidget);
+      expect(find.text('Add a photo'), findsOneWidget);
+      // Above the display name, as on the phone.
+      expect(
+        tester.getRect(photo).bottom,
+        lessThan(tester.getRect(find.byType(TextField).first).top),
+      );
+      await tester.tap(photo);
+      await tester.pumpAndSettle();
+    }
+    verify(imagePicker.pickAvatar).called(2);
+  });
+
+  testWidgets('without a photo picker the wide layout shows no photo row', (
+    tester,
+  ) async {
+    await open(tester, size: desktop);
+    expect(find.byKey(const ValueKey('photo-step-circle')), findsNothing);
+  });
+
   testWidgets('tablet: one centred column, Sign out under Continue', (
     tester,
   ) async {
@@ -208,6 +235,18 @@ void main() {
       expect(find.text('delete stub'), findsOneWidget);
     }
     verify(() => bloc.add(const OnboardingProfileSubmitted())).called(3);
+  });
+
+  testWidgets('the display name stops at 50 characters at every width '
+      '(audit P3-12)', (tester) async {
+    for (final size in [phone, tablet, desktop]) {
+      await open(tester, size: size);
+      // The display name is the first field at every width.
+      final name = find.byType(TextField).first;
+      await tester.enterText(name, 'a' * 51);
+      await tester.pump();
+      expect(tester.widget<TextField>(name).controller!.text, 'a' * 50);
+    }
   });
 
   testWidgets('phone at text scale 2.0: no overflow', (tester) async {

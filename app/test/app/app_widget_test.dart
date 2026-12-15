@@ -194,6 +194,7 @@ void main() {
     BeaconsRepository? beaconsRepository,
     MessagingRepository? messagingRepository,
     OwnPrivacyStore? ownPrivacyStore,
+    IdentityRepository? identityRepository,
   }) async {
     whenListen(authBloc, authStates.stream, initialState: auth);
     whenListen(
@@ -206,7 +207,7 @@ void main() {
         networkTypeService: FakeNetworkTypeService(),
         authBloc: authBloc,
         onboardingBloc: onboardingBloc,
-        identityRepository: MockIdentityRepository(),
+        identityRepository: identityRepository ?? MockIdentityRepository(),
         graphRepository: MockGraphRepository(),
         suggestionsRepository: suggestions,
         accountRepository: MockAccountRepository(),
@@ -654,6 +655,27 @@ void main() {
 
     verify(posts.clearSession).called(1);
     expect(search.clears, 1);
+  });
+
+  testWidgets('sign-out forgets what the server refused (audit P3-13)', (
+    tester,
+  ) async {
+    final identity = MockIdentityRepository();
+    await pump(
+      tester,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      onboarding: ready(),
+      identityRepository: identity,
+    );
+    verifyNever(identity.clearSession);
+
+    authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+
+    verify(identity.clearSession).called(1);
   });
 
   testWidgets('sign-out forgets the Explore feed of the account', (

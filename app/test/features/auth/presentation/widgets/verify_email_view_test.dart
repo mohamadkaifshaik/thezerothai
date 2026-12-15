@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/domain/auth_failure.dart';
@@ -95,6 +97,95 @@ void main() {
 
     verify(() => authBloc.add(const AuthEmailVerificationResendRequested()))
         .called(1);
+  });
+
+  group('resend (audit P3-11)', () {
+    const idle = AuthState(
+      status: AuthStatus.needsEmailVerification,
+      user: user,
+    );
+    const resending = AuthState(
+      status: AuthStatus.needsEmailVerification,
+      user: user,
+      isSubmitting: true,
+      submittingAction: AuthSubmitAction.verification,
+    );
+
+    TextButton resendButton(WidgetTester tester, String label) {
+      return tester.widget<TextButton>(
+        find.ancestor(of: find.text(label), matching: find.byType(TextButton)),
+      );
+    }
+
+    testWidgets('a resend that went through is confirmed, then waits 60s', (
+      tester,
+    ) async {
+      final states = StreamController<AuthState>();
+      addTearDown(states.close);
+      whenListen(authBloc, states.stream, initialState: idle);
+
+      await tester.pumpWidget(wrap());
+      expect(find.text(kVerificationResentMessage), findsNothing);
+
+      await tester.tap(find.text('Resend email'));
+      states.add(resending);
+      await tester.pump();
+      states.add(idle);
+      await tester.pump();
+
+      expect(find.text(kVerificationResentMessage), findsOneWidget);
+      expect(find.text('Resend email in 60s'), findsOneWidget);
+      expect(resendButton(tester, 'Resend email in 60s').onPressed, isNull);
+
+      await tester.pump(const Duration(seconds: 59));
+      expect(find.text('Resend email in 1s'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(resendButton(tester, 'Resend email').onPressed, isNotNull);
+      verify(
+        () => authBloc.add(const AuthEmailVerificationResendRequested()),
+      ).called(1);
+    });
+
+    testWidgets('a resend that failed shows the error and does not wait', (
+      tester,
+    ) async {
+      final states = StreamController<AuthState>();
+      addTearDown(states.close);
+      whenListen(authBloc, states.stream, initialState: idle);
+
+      await tester.pumpWidget(wrap());
+      await tester.tap(find.text('Resend email'));
+      states.add(resending);
+      await tester.pump();
+      states.add(idle.copyWith(failure: const AuthFailure.tooManyRequests()));
+      await tester.pump();
+
+      expect(
+        find.text('Too many attempts. Please wait and try again.'),
+        findsOneWidget,
+      );
+      expect(find.text(kVerificationResentMessage), findsNothing);
+      expect(resendButton(tester, 'Resend email').onPressed, isNotNull);
+    });
+
+    testWidgets('finishing an "I\'ve verified" check shows no confirmation', (
+      tester,
+    ) async {
+      final states = StreamController<AuthState>();
+      addTearDown(states.close);
+      whenListen(authBloc, states.stream, initialState: idle);
+
+      await tester.pumpWidget(wrap());
+      await tester.tap(find.text("I've verified"));
+      states.add(resending);
+      await tester.pump();
+      states.add(idle);
+      await tester.pump();
+
+      expect(find.text(kVerificationResentMessage), findsNothing);
+      expect(find.text('Resend email'), findsOneWidget);
+    });
   });
 
   testWidgets('has no back button and no banner by default', (tester) async {

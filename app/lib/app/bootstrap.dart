@@ -209,6 +209,7 @@ Future<void> bootstrap() async {
     },
     appleServiceId: config.appleServiceId,
     appleRedirectUri: config.appleRedirectUri,
+    onUnexpectedError: reportUnexpectedError,
   );
   final restored = await readRestoredSession(authRepository);
   final restoredUid = restored.uid;
@@ -374,6 +375,7 @@ Future<void> bootstrap() async {
       unawaited(deviceKeys.onSignOutFailed(uid));
     },
     unknownTimeout: kAuthUnknownTimeout,
+    onUnexpectedError: reportUnexpectedError,
   )..add(const AuthSubscriptionRequested());
   sessionAuth = authBloc;
   // The auth SDK has not reported yet while the status is unknown: that is no

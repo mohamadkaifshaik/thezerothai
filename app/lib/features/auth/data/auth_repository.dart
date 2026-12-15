@@ -58,11 +58,22 @@ class AuthRepository implements AuthTokenProvider {
     @visibleForTesting bool isWeb = kIsWeb,
     @visibleForTesting TargetPlatform? platform,
     @visibleForTesting DateTime Function()? clock,
-  }) : _firebaseAuth = firebaseAuth ?? fb.FirebaseAuth.instance,
+    UnexpectedAuthErrorReporter? onUnexpectedError,
+  }) : _onUnexpectedError = onUnexpectedError,
+       _firebaseAuth = firebaseAuth ?? fb.FirebaseAuth.instance,
        _googleSignIn = googleSignIn ?? GoogleSignIn.instance,
        _isWeb = isWeb,
        _platform = platform ?? defaultTargetPlatform,
        _clock = clock ?? DateTime.now;
+
+  final UnexpectedAuthErrorReporter? _onUnexpectedError;
+
+  /// Sends [error] to the crash reporter and returns the failure the user
+  /// sees: fixed copy, never the raw text (audit P2-2).
+  AuthFailure _reportUnexpected(Object error, StackTrace stack) {
+    _onUnexpectedError?.call(error, stack);
+    return const AuthFailure.unknown('');
+  }
 
   /// Provider configuration of this build (from `AppConfig`): the one source
   /// for sign-in and re-authentication. [googleWebClientId] is the Web OAuth
@@ -371,11 +382,11 @@ class AuthRepository implements AuthTokenProvider {
       }
       final credential = fb.GoogleAuthProvider.credential(idToken: idToken);
       await _firebaseAuth.signInWithCredential(credential);
-    } on GoogleSignInException catch (e) {
+    } on GoogleSignInException catch (e, stack) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         throw const AuthFailure.cancelled();
       }
-      throw AuthFailure.unknown(e.description ?? e.code.toString());
+      throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     }
@@ -402,11 +413,11 @@ class AuthRepository implements AuthTokenProvider {
         accessToken: appleCredential.authorizationCode,
       );
       await _firebaseAuth.signInWithCredential(oauthCredential);
-    } on SignInWithAppleAuthorizationException catch (e) {
+    } on SignInWithAppleAuthorizationException catch (e, stack) {
       if (e.code == AuthorizationErrorCode.canceled) {
         throw const AuthFailure.cancelled();
       }
-      throw AuthFailure.unknown(e.message);
+      throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     }
@@ -532,21 +543,21 @@ class AuthRepository implements AuthTokenProvider {
         );
       }
       await user.getIdToken(true);
-    } on GoogleSignInException catch (e) {
+    } on GoogleSignInException catch (e, stack) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         throw const AuthFailure.cancelled();
       }
-      throw AuthFailure.unknown(e.description ?? e.code.toString());
+      throw _reportUnexpected(e, stack);
     } on AuthFailure {
       rethrow;
-    } on SignInWithAppleAuthorizationException catch (e) {
+    } on SignInWithAppleAuthorizationException catch (e, stack) {
       if (e.code == AuthorizationErrorCode.canceled) {
         throw const AuthFailure.cancelled();
       }
-      throw AuthFailure.unknown(e.message);
-    } on SignInWithAppleException catch (e) {
+      throw _reportUnexpected(e, stack);
+    } on SignInWithAppleException catch (e, stack) {
       // Includes SignInWithAppleNotSupportedException (e.g. no web options).
-      throw AuthFailure.unknown(e.toString());
+      throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     } on PlatformException {
@@ -751,6 +762,15 @@ class AuthRepository implements AuthTokenProvider {
   @override
   void reportSessionEnded(String uid) => onServerEndedSession?.call(uid);
 
+  /// Told when the server kept refusing [reportSignInRefused]'s ID token
+  /// after a forced refresh (audit P2-3). The auth bloc sets it in its
+  /// constructor and signs that uid out as [SessionEnd.sessionLost], with the
+  /// plain lost-session notice.
+  void Function(String uid)? onServerRefusedSignIn;
+
+  @override
+  void reportSignInRefused(String uid) => onServerRefusedSignIn?.call(uid);
+
   /// Told when THIS device removed another device of the account and the
   /// server answered `other_sessions_ended` (H1 then revoked every
   /// sign-in of the account, this one included). The auth bloc sets it in its
@@ -832,7 +852,9 @@ class AuthRepository implements AuthTokenProvider {
           'email and password instead.',
         );
       default:
-        return AuthFailure.unknown(e.message ?? e.code);
+        // A code this switch does not know: fixed copy for the user, the code
+        // and the SDK's text for the crash reporter (audit P2-2).
+        return _reportUnexpected(e, StackTrace.current);
     }
   }
 }
