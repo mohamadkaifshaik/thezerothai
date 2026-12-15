@@ -381,6 +381,7 @@ jobs:
           APP_LINK_ANDROID_SHA256: ${{ vars.PROD_APP_LINK_ANDROID_SHA256 }}
           APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
+          bash ../scripts/promotion/checks/check-recaptcha-site-key.sh
           flutter build web --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" --release \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=prod \

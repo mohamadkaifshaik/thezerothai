@@ -723,6 +723,9 @@ module "firebase" {
     "dev.dzeroth.com" = {}
   }
 
+  # Firebase Auth (auth audit P1-3): local web development signs in from localhost against dev.
+  auth_extra_authorized_domains = ["localhost"]
+
   depends_on = [module.project_services]
 }
 

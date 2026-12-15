@@ -56,6 +56,7 @@ type Server struct {
 	lifecycle      AccountLifecycle
 	insights       CreatorInsightsService
 	signInMethods  SignInMethodsService
+	sessionEnder   SessionEnder
 	reauthMaxAge   time.Duration
 	now            func() time.Time
 }
@@ -98,6 +99,9 @@ func NewServer(svc Service, opts ...ServerOption) *Server {
 	s := &Server{svc: svc, now: time.Now}
 	if sm, ok := svc.(SignInMethodsService); ok {
 		s.signInMethods = sm
+	}
+	if se, ok := svc.(SessionEnder); ok {
+		s.sessionEnder = se
 	}
 	for _, o := range opts {
 		o(s)

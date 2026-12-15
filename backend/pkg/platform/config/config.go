@@ -303,6 +303,8 @@ type Config struct {
 	// SignInQuarantineMode is SIGN_IN_QUARANTINE_MODE (default "monitor"): "monitor" logs WARN and passes, "enforce"
 	// logs WARN and refuses with FAILED_PRECONDITION + ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED. Invalid values fail startup.
 	SignInQuarantineMode SignInQuarantineMode
+	// AuthRevocationCheck is AUTH_REVOCATION_CHECK (default "sensitive", or "all"); see the type. Invalid values fail startup.
+	AuthRevocationCheck AuthRevocationCheck
 	// FeaturePostViews is the flag (wire name `post_views`) gating F1 post view counts: EngagementService.RecordImpressions
 	// on for the caller, and Post.view_count on every read while it is not globally off (globally off is the kill switch:
 	// no count on any surface, the author's own included). FEATURE_POST_VIEWS[_ALLOWLIST|_PERCENT], default off in every
@@ -1389,6 +1391,10 @@ func Load() (Config, error) {
 	if !signInQuarantineMode.valid() {
 		return Config{}, fmt.Errorf("config: invalid SIGN_IN_QUARANTINE_MODE %q (want monitor|enforce)", signInQuarantineMode)
 	}
+	authRevocationCheck := AuthRevocationCheck(getenv("AUTH_REVOCATION_CHECK", string(AuthRevocationCheckSensitive)))
+	if !authRevocationCheck.valid() {
+		return Config{}, fmt.Errorf("config: invalid AUTH_REVOCATION_CHECK %q (want sensitive|all)", authRevocationCheck)
+	}
 	featureE2EERequired, err := flags.LoadSpec("E2EE_REQUIRED", "e2ee_required", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1677,6 +1683,7 @@ func Load() (Config, error) {
 		FeatureSignInMethods:         featureSignInMethods,
 		FeatureSignInQuarantine:      featureSignInQuarantine,
 		SignInQuarantineMode:         signInQuarantineMode,
+		AuthRevocationCheck:          authRevocationCheck,
 		FeatureE2EERequired:          featureE2EERequired,
 		FeatureE2EEClaim:             featureE2EEClaim,
 		FeaturePostViews:             featurePostViews,

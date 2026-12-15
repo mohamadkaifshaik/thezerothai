@@ -100,6 +100,22 @@ final $typed_data.Uint8List signInMethodStateDescriptor = $convert.base64Decode(
     'AAEiIKHlNJR05fSU5fTUVUSE9EX1NUQVRFX0NPTkZJUk1FRBABEiQKIFNJR05fSU5fTUVUSE9E'
     'X1NUQVRFX1VOQ09ORklSTUVEEAI=');
 
+@$core.Deprecated('Use endSessionsReasonDescriptor instead')
+const EndSessionsReason$json = {
+  '1': 'EndSessionsReason',
+  '2': [
+    {'1': 'END_SESSIONS_REASON_UNSPECIFIED', '2': 0},
+    {'1': 'END_SESSIONS_REASON_PASSWORD_CHANGED', '2': 1},
+    {'1': 'END_SESSIONS_REASON_USER_REQUESTED', '2': 2},
+  ],
+};
+
+/// Descriptor for `EndSessionsReason`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List endSessionsReasonDescriptor = $convert.base64Decode(
+    'ChFFbmRTZXNzaW9uc1JlYXNvbhIjCh9FTkRfU0VTU0lPTlNfUkVBU09OX1VOU1BFQ0lGSUVEEA'
+    'ASKAokRU5EX1NFU1NJT05TX1JFQVNPTl9QQVNTV09SRF9DSEFOR0VEEAESJgoiRU5EX1NFU1NJ'
+    'T05TX1JFQVNPTl9VU0VSX1JFUVVFU1RFRBAC');
+
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
   '1': 'Profile',
@@ -997,6 +1013,48 @@ final $typed_data.Uint8List removeSignInMethodRequestDescriptor =
         'ChlSZW1vdmVTaWduSW5NZXRob2RSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaW'
         'RlbXBvdGVuY3lLZXkSHQoKbWV0aG9kX3JlZhgCIAEoCVIJbWV0aG9kUmVm');
 
+@$core.Deprecated('Use endOtherSessionsRequestDescriptor instead')
+const EndOtherSessionsRequest$json = {
+  '1': 'EndOtherSessionsRequest',
+  '2': [
+    {
+      '1': 'reason',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.EndSessionsReason',
+      '10': 'reason'
+    },
+  ],
+};
+
+/// Descriptor for `EndOtherSessionsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List endOtherSessionsRequestDescriptor =
+    $convert.base64Decode(
+        'ChdFbmRPdGhlclNlc3Npb25zUmVxdWVzdBI+CgZyZWFzb24YASABKA4yJi5kemVyb3RoLmlkZW'
+        '50aXR5LnYxLkVuZFNlc3Npb25zUmVhc29uUgZyZWFzb24=');
+
+@$core.Deprecated('Use endOtherSessionsResponseDescriptor instead')
+const EndOtherSessionsResponse$json = {
+  '1': 'EndOtherSessionsResponse',
+  '2': [
+    {
+      '1': 'sessions_valid_after',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'sessionsValidAfter'
+    },
+  ],
+};
+
+/// Descriptor for `EndOtherSessionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List endOtherSessionsResponseDescriptor =
+    $convert.base64Decode(
+        'ChhFbmRPdGhlclNlc3Npb25zUmVzcG9uc2USTAoUc2Vzc2lvbnNfdmFsaWRfYWZ0ZXIYASABKA'
+        'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUhJzZXNzaW9uc1ZhbGlkQWZ0ZXI=');
+
 @$core.Deprecated('Use removeSignInMethodResponseDescriptor instead')
 const RemoveSignInMethodResponse$json = {
   '1': 'RemoveSignInMethodResponse',
@@ -1106,6 +1164,11 @@ const $core.Map<$core.String, $core.dynamic> IdentityServiceBase$json = {
       '2': '.dzeroth.identity.v1.RemoveSignInMethodRequest',
       '3': '.dzeroth.identity.v1.RemoveSignInMethodResponse'
     },
+    {
+      '1': 'EndOtherSessions',
+      '2': '.dzeroth.identity.v1.EndOtherSessionsRequest',
+      '3': '.dzeroth.identity.v1.EndOtherSessionsResponse'
+    },
   ],
 };
 
@@ -1160,6 +1223,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       RemoveSignInMethodRequest$json,
   '.dzeroth.identity.v1.RemoveSignInMethodResponse':
       RemoveSignInMethodResponse$json,
+  '.dzeroth.identity.v1.EndOtherSessionsRequest': EndOtherSessionsRequest$json,
+  '.dzeroth.identity.v1.EndOtherSessionsResponse':
+      EndOtherSessionsResponse$json,
 };
 
 /// Descriptor for `IdentityService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1192,4 +1258,6 @@ final $typed_data.Uint8List identityServiceDescriptor = $convert.base64Decode(
     'RoLmlkZW50aXR5LnYxLkNvbmZpcm1TaWduSW5NZXRob2RzUmVxdWVzdBoxLmR6ZXJvdGguaWRl'
     'bnRpdHkudjEuQ29uZmlybVNpZ25Jbk1ldGhvZHNSZXNwb25zZRJ1ChJSZW1vdmVTaWduSW5NZX'
     'Rob2QSLi5kemVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlcXVlc3QaLy5k'
-    'emVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlc3BvbnNl');
+    'emVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlc3BvbnNlEm8KEEVuZE90aG'
+    'VyU2Vzc2lvbnMSLC5kemVyb3RoLmlkZW50aXR5LnYxLkVuZE90aGVyU2Vzc2lvbnNSZXF1ZXN0'
+    'Gi0uZHplcm90aC5pZGVudGl0eS52MS5FbmRPdGhlclNlc3Npb25zUmVzcG9uc2U=');
