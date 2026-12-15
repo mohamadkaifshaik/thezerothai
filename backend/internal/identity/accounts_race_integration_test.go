@@ -314,6 +314,35 @@ func TestChangeHandle_Integration_RaceWithBeginDeletion(t *testing.T) {
 // TestDeleteHandleIfOwned_Integration_RaceWithClaims: while a deleted account's handle is released, other accounts
 // try to take it, by sign-up and by rename. The release replaces the handle with a hold nobody can reclaim, so every
 // claim is refused whichever commits first, and the handle ends as that hold.
+// TestChangeHandle_Integration_RefusedAfterBeginDeletion: a rename that reaches the repo after the account's
+// deletion started (past a stale status gate) is refused inside its own transaction and writes nothing, so no
+// handle can end up owned by an erased uid.
+func TestChangeHandle_Integration_RefusedAfterBeginDeletion(t *testing.T) {
+	repo, client := lifecycleRepo(t)
+	seedProfile(t, repo, "late-rename", "Leavingnow")
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if _, err := repo.BeginDeletion(context.Background(), "late-rename", now); err != nil {
+		t.Fatalf("BeginDeletion: %v", err)
+	}
+
+	_, _, err := repo.ChangeHandle(context.Background(), "late-rename", "Toolate", "toolate", now, 0)
+	if !errors.Is(err, identity.ErrAccountDeleting) {
+		t.Fatalf("ChangeHandle after BeginDeletion: got %v, want ErrAccountDeleting", err)
+	}
+
+	p, _, err := repo.GetJobState(context.Background(), "late-rename")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Status != identity.AccountStatusDeleting || p.DeletionJob == nil || p.HandleLower != "leavingnow" {
+		t.Errorf("profile changed by a refused rename: status %v job %+v handle %q", p.Status, p.DeletionJob, p.HandleLower)
+	}
+	expectOwnedBy(t, client, "leavingnow", "late-rename")
+	if _, _, ok := handleDocFields(t, client, "toolate"); ok {
+		t.Error("a refused rename left handles/toolate behind")
+	}
+}
+
 func TestDeleteHandleIfOwned_Integration_RaceWithClaims(t *testing.T) {
 	repo, client := lifecycleRepo(t)
 	seedProfile(t, repo, "gone", "Vacated")

@@ -169,6 +169,9 @@ func (f *fakeRepo) ChangeHandle(_ context.Context, uid, newHandle, newHandleLowe
 	if !ok {
 		return Profile{}, "", ErrNotFound
 	}
+	if p.Status == AccountStatusDeleting {
+		return Profile{}, "", ErrAccountDeleting
+	}
 
 	if p.HandleLower == newHandleLower {
 		if p.Handle == newHandle {
@@ -966,6 +969,31 @@ func TestChangeHandle_HandleTaken(t *testing.T) {
 	var ae *apierr.Error
 	if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_HANDLE_TAKEN {
 		t.Fatalf("expected HANDLE_TAKEN, got %v", err)
+	}
+}
+
+// TestChangeHandle_AccountDeleting: a rename that reaches the repo after the account's deletion started is refused
+// with the status gate's own answer, and no handle changes hands.
+func TestChangeHandle_AccountDeleting(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newTestService(repo)
+	if _, err := svc.CreateProfile(context.Background(), "uid-1", validKey, "Alice", "Alice A."); err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	p := repo.profiles["uid-1"]
+	p.Status = AccountStatusDeleting
+	repo.profiles["uid-1"] = p
+
+	_, err := svc.ChangeHandle(context.Background(), "uid-1", validKey, "newhandle")
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodePermissionDenied || ae.Reason != commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED {
+		t.Fatalf("expected PERMISSION_DENIED ACCOUNT_RESTRICTED, got %v", err)
+	}
+	if got := repo.profiles["uid-1"].HandleLower; got != "alice" {
+		t.Errorf("stored handle = %q, want alice", got)
+	}
+	if _, taken := repo.handles["newhandle"]; taken {
+		t.Error("a refused rename claimed newhandle")
 	}
 }
 

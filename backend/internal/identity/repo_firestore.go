@@ -34,6 +34,11 @@ var (
 	// the lazy mint's create-only write lost), so nothing committed. It wraps ErrCreateConflict. It is the only conflict a
 	// mint retries, with a fresh id (at most maxPublicIDAttempts runs).
 	ErrPublicIDCollision = fmt.Errorf("%w: public id taken", ErrCreateConflict)
+	// ErrAccountDeleting is ChangeHandle's refusal of an account whose deletion has started (users/{uid} read
+	// DELETING inside the rename's own transaction). The API's status gate refuses such a caller first, but it reads
+	// a cache: a rename that slipped past it and committed after the deletion's identity step released the handle
+	// would leave handles/{new} owned by an erased uid with no expiry, a handle nobody could ever claim.
+	ErrAccountDeleting = errors.New("identity: account deletion in progress")
 )
 
 // ErrHandleChangeCooldown is returned by FirestoreRepo.ChangeHandle when uid's HandleChangedAt, read
@@ -641,6 +646,11 @@ func (r *FirestoreRepo) ChangeHandle(ctx context.Context, uid, newHandle, newHan
 		var d userDoc
 		if err := userSnap.DataTo(&d); err != nil {
 			return fmt.Errorf("identity: decode user: %w", err)
+		}
+		// Checked before anything else, on the document this transaction read: the deletion's BeginDeletion writes
+		// the same document, so the two transactions are ordered and a rename after it always sees DELETING.
+		if statusFromString(d.Status) == AccountStatusDeleting {
+			return ErrAccountDeleting
 		}
 
 		if d.HandleLower == newHandleLower {

@@ -328,6 +328,8 @@ type Repo interface {
 	// (same lower, different case), the handle-change cooldown, and handle uniqueness — is checked here,
 	// against the doc read fresh inside this same transaction (M4: never against a value the caller
 	// cached earlier, which could be stale relative to a change committed on another instance):
+	//   - the account is DELETING (its deletion has started): ErrAccountDeleting, nothing written, before any
+	//     other check.
 	//   - identical handle: writes nothing, returns the current profile unchanged.
 	//   - same handleLower, different case: updates users only; handles/{} is untouched since the
 	//     uniqueness key didn't change.

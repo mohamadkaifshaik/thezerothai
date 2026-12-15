@@ -849,6 +849,9 @@ func (s *service) ChangeHandle(ctx context.Context, uid, idempotencyKey, newHand
 			return Profile{}, apierr.New(connect.CodeAlreadyExists, commonv1.ErrorReason_ERROR_REASON_HANDLE_TAKEN, "handle is taken")
 		case errors.Is(err, ErrNotFound):
 			return Profile{}, notFoundErr()
+		case errors.Is(err, ErrAccountDeleting):
+			// The same answer the account status gate gives a DELETING caller.
+			return Profile{}, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED, "account is restricted")
 		default:
 			return Profile{}, logger.RedactErr(fmt.Errorf("identity: change handle: %w", err), uid)
 		}
