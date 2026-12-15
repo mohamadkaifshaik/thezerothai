@@ -23,12 +23,15 @@ const (
 
 // TokenFailure is a verifier error that carries why the token was refused. A verifier that returns any other error
 // is logged as invalid.
+//
+// Err is the verifier's own error (for the Firebase verifier, the SDK's), so one errors.Unwrap reaches it, as it did
+// before this type existed; Error adds the "authn: verify id token" prefix.
 type TokenFailure struct {
 	Reason string
 	Err    error
 }
 
-func (e *TokenFailure) Error() string { return e.Err.Error() }
+func (e *TokenFailure) Error() string { return "authn: verify id token: " + e.Err.Error() }
 func (e *TokenFailure) Unwrap() error { return e.Err }
 
 // tokenFailReason reads the reason off a verifier error, defaulting to invalid.
