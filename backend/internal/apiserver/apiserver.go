@@ -579,6 +579,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
 		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
 		Enforcements: moderationRepo,
+		ReauthMaxAge: cfg.StaffReauthMaxAge,
 	})
 	// post_delete (media, engagement): one message, one composite handler.
 	postDeleteJob := postDeleteChain{

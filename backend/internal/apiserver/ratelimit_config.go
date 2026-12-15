@@ -51,6 +51,8 @@ const messagesShareChecksDailyName = "messages_share_checks_daily"
 func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlDefault := ratelimit.NewLimiter(cfg.RateLimit.PerUserPerMinute, idleBucketTTL)
 	rlCheckHandle := ratelimit.NewLimiter(cfg.RateLimit.CheckHandlePerUserPerMinute, idleBucketTTL)
+	// Accounts audit P2-7: the two handle writes (CreateProfile also calls Firebase Auth) get their own small bucket.
+	rlHandleWrite := ratelimit.NewLimiter(cfg.RateLimit.HandleWritePerUserPerMinute, idleBucketTTL)
 	rlIP := ratelimit.NewLimiter(cfg.RateLimit.PerIPPerMinute, idleBucketTTL)
 
 	// Follow/Unfollow 30/min, Block/Unblock/Mute/Unmute 20/min, lists 20/min; GetRelationships
@@ -145,6 +147,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// daily call cap, limit_name "profile_update_daily" (PROFILE_UPDATES_PER_DAY, default 100; see
 	// config.RateLimitConfig.ProfileUpdatesPerDay for the math). It counts every call, including a no-op one.
 	profileUpdateDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ProfileUpdatesPerDay)
+	// Accounts audit P2-9: RequestAccountExport per day (each export reads the caller's whole data set).
+	accountExportsDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.AccountExportsPerDay)
 	// M-1: ONE shared daily call cap over AddBookmark + RemoveBookmark (same DailyCap type, one counter per uid): an
 	// already bookmarked Add and a Remove of a missing bookmark reserve no quota but still store an idempotency doc, so the per-minute
 	// bucket alone left them unbounded. See config.RateLimitConfig.BookmarkMutationsPerDay for the default's math. Logged as limit_name "bookmark_mutation_daily". ListBookmarks is a read and has no daily cap.
@@ -312,6 +316,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			mediav1connect.MediaServiceTranscribeVideoAudioProcedure:                rlVideoCaptions,
 			identityv1connect.IdentityServiceCheckHandleAvailabilityProcedure:       rlCheckHandle,
 			identityv1connect.IdentityServiceSuggestHandlesProcedure:                rlCheckHandle,
+			identityv1connect.IdentityServiceCreateProfileProcedure:                 rlHandleWrite,
+			identityv1connect.IdentityServiceChangeHandleProcedure:                  rlHandleWrite,
 			identityv1connect.IdentityServiceGetMeProcedure:                         rlGetMe,
 			identityv1connect.IdentityServiceGetProfileProcedure:                    rlProfileView,
 			identityv1connect.IdentityServiceGetCreatorInsightsProcedure:            rlCreatorInsights,
@@ -453,8 +459,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceCommitConversationProcedure:    {Name: messagesCommitsDailyName, Cap: messagesCommitsDailyCap},
 			messagingv1connect.MessagingServiceCheckPostShareProcedure:        {Name: messagesShareChecksDailyName, Cap: messagesShareChecksDailyCap},
 
-			identityv1connect.IdentityServiceUpdateProfileProcedure: {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
-			identityv1connect.IdentityServiceGetProfileProcedure:    {Name: "profile_view_daily", Cap: profileViewDailyCap},
+			identityv1connect.IdentityServiceUpdateProfileProcedure:        {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
+			identityv1connect.IdentityServiceGetProfileProcedure:           {Name: "profile_view_daily", Cap: profileViewDailyCap},
+			identityv1connect.IdentityServiceRequestAccountExportProcedure: {Name: accountExportsDailyName, Cap: accountExportsDailyCap},
 
 			rankingsv1connect.RankingServiceRecordContentSignalProcedure: {Name: "rankings_signals_daily", Cap: rankingsSignalsDailyCap},
 			rankingsv1connect.RankingServiceSetRankingRegionProcedure:    {Name: "rankings_region_daily", Cap: rankingsRegionDailyCap},
@@ -543,6 +550,9 @@ func profileExemptProcedures() map[string]struct{} {
 		identityv1connect.IdentityServiceSuggestHandlesProcedure,
 	)
 }
+
+// accountExportsDailyName is the limit_name of the RequestAccountExport daily cap (accounts audit P2-9).
+const accountExportsDailyName = "account_exports_daily"
 
 // messagesControlDailyName is the limit_name of the control-message cap.
 const messagesControlDailyName = "messages_control_daily"

@@ -22,13 +22,70 @@ var reservedHandles = map[string]struct{}{
 	"null": {}, "undefined": {}, "moderator": {}, "official": {},
 }
 
+// reservedHandlePrefixes are the staff and brand words no handle may start with, so "admin_team" or
+// "official_news" cannot pass as staff (audit P3-3). Matched on the look-alike skeleton.
+var reservedHandlePrefixes = []string{"admin", "moderator", "official", "dzeroth"}
+
+// reservedHandleInfixes may not appear anywhere in a handle ("real_dzeroth"). Kept to the brand alone: a common
+// word here would refuse ordinary handles ("badminton" contains "admin").
+var reservedHandleInfixes = []string{"dzeroth"}
+
+// lookalikeRunes folds characters that read like a letter onto that letter. The handle class is
+// [A-Za-z0-9_], so digits are the only look-alikes a single rune can make.
+var lookalikeRunes = strings.NewReplacer(
+	"_", "",
+	"0", "o", "1", "i", "l", "i", "2", "z", "3", "e", "4", "a", "5", "s", "7", "t", "8", "b",
+)
+
+// lookalikePairs folds letter pairs that read like one letter ("rn" for "m", "vv" for "w").
+var lookalikePairs = strings.NewReplacer("rn", "m", "vv", "w")
+
+// handleSkeleton is the form two handles share when they look alike: lowercased, underscores dropped and
+// look-alike characters folded. "Dzer0th", "dz_eroth" and "dzeroth" have the same skeleton.
+func handleSkeleton(h string) string {
+	return lookalikePairs.Replace(lookalikeRunes.Replace(strings.ToLower(h)))
+}
+
+// reservedSkeletons are the skeletons of reservedHandles, so a look-alike of a reserved word ("adm1n", "r00t")
+// is reserved too.
+var reservedSkeletons = func() map[string]struct{} {
+	out := make(map[string]struct{}, len(reservedHandles))
+	for h := range reservedHandles {
+		out[handleSkeleton(h)] = struct{}{}
+	}
+	return out
+}()
+
+// isReservedHandle reports whether h is a reserved word, looks like one, starts with a staff or brand word, or
+// contains the brand (audit P3-3). It applies to new handles only: nothing re-checks a handle already owned.
+func isReservedHandle(h string) bool {
+	if _, reserved := reservedHandles[strings.ToLower(h)]; reserved {
+		return true
+	}
+	sk := handleSkeleton(h)
+	if _, reserved := reservedSkeletons[sk]; reserved {
+		return true
+	}
+	for _, p := range reservedHandlePrefixes {
+		if strings.HasPrefix(sk, handleSkeleton(p)) {
+			return true
+		}
+	}
+	for _, w := range reservedHandleInfixes {
+		if strings.Contains(sk, handleSkeleton(w)) {
+			return true
+		}
+	}
+	return false
+}
+
 // handleFormatIssue returns "invalid_format", "reserved", or "" (ok). It never reads Firestore — pure
 // validation, safe to call before any quota/rate-limit check.
 func handleFormatIssue(h string) string {
 	if !handle.ValidRun(h) || reservedDocID(h) {
 		return "invalid_format"
 	}
-	if _, reserved := reservedHandles[strings.ToLower(h)]; reserved {
+	if isReservedHandle(h) {
 		return "reserved"
 	}
 	return ""

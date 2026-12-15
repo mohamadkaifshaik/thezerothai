@@ -1228,3 +1228,91 @@ resource "google_monitoring_alert_policy" "moderation_step_failed" {
     auto_close = "3600s"
   }
 }
+
+// Accounts audit P2-8: sign-in health. The api logs why it refused a token (request field auth_fail: missing, expired,
+// revoked, disabled, invalid, uid_format), when a sensitive action needed a fresh sign-in (reauth_required) and when a
+// session cut refused an older token (session_cut_refused). Three free log-based counters let a dashboard or Logs
+// Explorer chart them; auth_fail carries the reason as its one label (six values).
+resource "google_logging_metric" "auth_token_rejected" { # free log-based metric
+  project     = var.project_id
+  name        = "auth_token_rejected"
+  description = "Requests the api refused at the ID-token check, by reason (request field auth_fail)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.auth_fail:*"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key        = "reason"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    "reason" = "EXTRACT(jsonPayload.auth_fail)"
+  }
+}
+
+resource "google_logging_metric" "reauth_required" { # free log-based metric
+  project     = var.project_id
+  name        = "reauth_required"
+  description = "Sensitive actions refused with REAUTH_REQUIRED because the caller's sign-in was not recent (request field reauth_required)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.reauth_required=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+resource "google_logging_metric" "session_cut_refused" { # free log-based metric
+  project     = var.project_id
+  name        = "session_cut_refused"
+  description = "Requests refused with SESSION_ENDED because the token predates the user's session cut (request field session_cut_refused)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.session_cut_refused=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+// A spike of refused tokens: forged or replayed tokens, or a client bug that sends expired ones. Off by default
+// (var.enable_auth_failure_alert) because alert policies are billable; the counters above cost nothing.
+resource "google_monitoring_alert_policy" "auth_token_rejected_spike" {
+  count        = var.enable_auth_failure_alert ? 1 : 0
+  project      = var.project_id
+  display_name = "Refused sign-in tokens > ${var.auth_token_rejected_per_10min} in 10 min (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "auth_token_rejected, 10 min sum, all reasons"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.auth_token_rejected.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.auth_token_rejected_per_10min
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Many requests were refused at the ID-token check. Logs Explorer: jsonPayload.auth_fail:* shows the reason. Mostly expired: look for a client release that stopped refreshing tokens. Mostly invalid or uid_format: forged or replayed tokens, so check the source IPs and consider tightening RATE_LIMIT_PRE_AUTH_IP_PER_MIN. Many reauth_required or session_cut_refused lines alongside point at a stolen session being refused."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}

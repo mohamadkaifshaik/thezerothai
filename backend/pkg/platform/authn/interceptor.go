@@ -72,6 +72,7 @@ func IDTokenInterceptor(verifier IDTokenVerifier) connect.UnaryInterceptorFunc {
 			authz := req.Header().Get("Authorization")
 			const prefix = "Bearer "
 			if !strings.HasPrefix(authz, prefix) || len(authz) <= len(prefix) {
+				logger.SetRequestField(ctx, fieldAuthFail, authFailMissing)
 				return nil, apierr.ToConnect(apierr.New(
 					connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
 					"missing bearer token",
@@ -79,6 +80,7 @@ func IDTokenInterceptor(verifier IDTokenVerifier) connect.UnaryInterceptorFunc {
 			}
 			claims, err := verifier.VerifyIDToken(ctx, strings.TrimPrefix(authz, prefix))
 			if err != nil {
+				logger.SetRequestField(ctx, fieldAuthFail, tokenFailReason(err))
 				return nil, apierr.ToConnect(apierr.New(
 					connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
 					"invalid or expired sign-in, please sign in again",
@@ -88,6 +90,7 @@ func IDTokenInterceptor(verifier IDTokenVerifier) connect.UnaryInterceptorFunc {
 			// separator) never reaches a module. Rejected before any Firestore read.
 			if !ids.ValidUID(claims.UID) {
 				slog.Default().Warn("uid_format_rejected", "uid_hash", logger.HashUID(claims.UID))
+				logger.SetRequestField(ctx, fieldAuthFail, authFailUIDFormat)
 				return nil, apierr.ToConnect(apierr.New(
 					connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
 					"invalid or expired sign-in, please sign in again",

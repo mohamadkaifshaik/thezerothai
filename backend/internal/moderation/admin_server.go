@@ -57,6 +57,10 @@ type AdminDeps struct {
 	Cleanup PostCopyCleanup
 	// Enforcements serves EnforceAccount, ListAppeals and ResolveAppeal.
 	Enforcements StaffEnforcementStore
+	// ReauthMaxAge is how recent the staff member's sign-in (the ID token's auth_time) must be for a decision:
+	// ResolveCase, EnforceAccount and ResolveAppeal (config.StaffReauthMaxAge, accounts audit P2-6). Zero refuses every
+	// decision, so a wiring mistake fails closed. Reads, ClaimCase and ReleaseCase are not gated.
+	ReauthMaxAge time.Duration
 	Now          func() time.Time
 }
 
@@ -123,6 +127,21 @@ func (s *AdminServer) staff(ctx context.Context, perm Permission) (Actor, error)
 	if err := Authorize(a, perm); err != nil {
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:not_staff")
 		return Actor{}, forbidden()
+	}
+	return a, nil
+}
+
+// staffDecision is staff plus the recent sign-in check for the console's decisions: a stolen staff session (a refresh
+// token keeps the original auth_time) cannot resolve cases, enforce or decide appeals once ReauthMaxAge has passed. A
+// caller who is not staff still gets forbidden first, so the gate tells nobody else anything.
+func (s *AdminServer) staffDecision(ctx context.Context, perm Permission) (Actor, error) {
+	a, err := s.staff(ctx, perm)
+	if err != nil {
+		return Actor{}, err
+	}
+	if err := authn.RequireRecentSignIn(ctx, s.d.ReauthMaxAge, s.d.Now()); err != nil {
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:reauth_required")
+		return Actor{}, err
 	}
 	return a, nil
 }
@@ -289,7 +308,7 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 	if action == CaseActionTakedown {
 		perm = PermEnforceContent
 	}
-	a, err := s.staff(ctx, perm)
+	a, err := s.staffDecision(ctx, perm)
 	if err != nil {
 		return nil, err
 	}

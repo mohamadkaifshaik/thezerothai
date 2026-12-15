@@ -42,7 +42,7 @@ func NewIDTokenVerifier(ctx context.Context, projectID string, opts ...option.Cl
 func (v *firebaseIDTokenVerifier) VerifyIDToken(ctx context.Context, idToken string) (Claims, error) {
 	tok, err := v.client.VerifyIDToken(ctx, idToken)
 	if err != nil {
-		return Claims{}, fmt.Errorf("authn: verify id token: %w", err)
+		return Claims{}, &TokenFailure{Reason: classifyFirebaseTokenError(err), Err: err}
 	}
 	return claimsFromToken(tok), nil
 }

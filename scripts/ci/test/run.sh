@@ -246,10 +246,11 @@ for mode in flutter-files go-run go-names go-packages; do
 	shard "$full" 0/1 >"$tmp/all" || { echo "FAIL repo-$mode: shard.sh $full 0/1 failed"; failed=$((failed + 1)); continue; }
 	[ -s "$tmp/all" ] || { echo "FAIL repo-$mode: no items in this checkout"; failed=$((failed + 1)); continue; }
 	for n in 2 3 4 6 7; do
-		# go-test-costs.tsv packs by time per package, not by number of names: at 2 shards one shard holds most of the (cheap)
-		# names and its -run regex is over go-run's 100000-byte guard, which shard.sh reports ("raise this suite's shard count").
-		# CI runs 6; go-names (the names themselves, no regex) covers every shard count here.
-		if [ "$mode" = go-run ] && [ "$n" = 2 ] && [ "$timings" = real ]; then continue; fi
+		# At 2 shards half the suite's names make a -run regex over go-run's 100000-byte guard, which shard.sh reports ("raise
+		# this suite's shard count"): with go-test-costs.tsv one shard holds most of the (cheap) names, and untimed the suite
+		# itself has grown past twice the guard. CI never runs go-run on 2 shards; go-names (the names themselves, no regex)
+		# covers every shard count here, 2 included.
+		if [ "$mode" = go-run ] && [ "$n" = 2 ]; then continue; fi
 		: >"$tmp/union"
 		for ((i = 0; i < n; i++)); do items_of "$mode" "$i/$n" >>"$tmp/union"; done
 		if [ "$(LC_ALL=C sort "$tmp/union")" = "$(LC_ALL=C sort "$tmp/all")" ]; then
