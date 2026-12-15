@@ -93,13 +93,13 @@ variable "ios_key_uid" {
 }
 
 variable "app_check_mode" {
-  description = "APP_CHECK_MODE for prod Cloud Run API: off | monitor | enforce. Flip to enforce in prod.tfvars only after Play Integrity / App Attest release attestation is verified."
+  description = "APP_CHECK_MODE for prod Cloud Run API: monitor | enforce (the server refuses to start with anything else). Flip to enforce in prod.tfvars only after Play Integrity / App Attest release attestation is verified."
   type        = string
   default     = "monitor"
 
   validation {
-    condition     = contains(["off", "monitor", "enforce"], var.app_check_mode)
-    error_message = "app_check_mode must be one of: off, monitor, enforce."
+    condition     = contains(["monitor", "enforce"], var.app_check_mode)
+    error_message = "app_check_mode must be one of: monitor, enforce. The server accepts no other value (backend/pkg/platform/config/modes.go)."
   }
 }
 

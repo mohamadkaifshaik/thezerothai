@@ -102,6 +102,7 @@ func newAdminFixture() (*AdminServer, *fakeCases, *fakeTakedown, *memAuditLog) {
 	s := NewAdminServer(AdminDeps{
 		Staff: adminStaff{roles: map[string]StaffRole{"mod": RolePlatformModerator, "admin": RoleAdmin}},
 		Cases: cs, Audit: al, Posts: td, Now: func() time.Time { return adminNow },
+		ReauthMaxAge: 8 * time.Hour,
 	})
 	return s, cs, td, al
 }
@@ -118,8 +119,14 @@ func (m *memAuditLog) ListAudit(_ context.Context, _ TargetType, _ string, _ int
 	return m.entries, nil
 }
 
+// as is uid signed in a minute before adminNow, recent enough for every staff decision.
 func as(uid string) context.Context {
-	return authn.WithClaims(context.Background(), authn.Claims{UID: uid, SignInProvider: authn.SignInProviderGoogle})
+	return signedInAt(uid, adminNow.Add(-time.Minute))
+}
+
+// signedInAt is uid with the given sign-in time (the ID token's auth_time).
+func signedInAt(uid string, at time.Time) context.Context {
+	return authn.WithClaims(context.Background(), authn.Claims{UID: uid, SignInProvider: authn.SignInProviderGoogle, AuthTime: at})
 }
 
 // conflictOf is a MODERATION_CONFLICT error's metadata["conflict"] ("" for any other error).

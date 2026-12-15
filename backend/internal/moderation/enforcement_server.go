@@ -137,7 +137,7 @@ func (s *Server) SubmitAppeal(ctx context.Context, req *connect.Request[moderati
 
 // EnforceAccount implements the admin handler.
 func (s *AdminServer) EnforceAccount(ctx context.Context, req *connect.Request[moderationv1.EnforceAccountRequest]) (*connect.Response[moderationv1.EnforceAccountResponse], error) {
-	a, err := s.staff(ctx, PermEnforceAccount)
+	a, err := s.staffDecision(ctx, PermEnforceAccount)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +204,7 @@ func (s *AdminServer) ListAppeals(ctx context.Context, req *connect.Request[mode
 
 // ResolveAppeal implements the admin handler.
 func (s *AdminServer) ResolveAppeal(ctx context.Context, req *connect.Request[moderationv1.ResolveAppealRequest]) (*connect.Response[moderationv1.ResolveAppealResponse], error) {
-	a, err := s.staff(ctx, PermEnforceAccount)
+	a, err := s.staffDecision(ctx, PermEnforceAccount)
 	if err != nil {
 		return nil, err
 	}

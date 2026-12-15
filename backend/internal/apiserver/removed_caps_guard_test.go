@@ -55,6 +55,8 @@ var expectedDailyCaps = map[string][]string{
 	// CheckPostShare (MESSAGES_SHARE_CHECKS_PER_DAY): the side-effect-free share check, its own counter.
 	"messages_share_checks_daily": {messagingv1connect.MessagingServiceCheckPostShareProcedure},
 	"profile_update_daily":        {identityv1connect.IdentityServiceUpdateProfileProcedure},
+	// RequestAccountExport (ACCOUNT_EXPORTS_PER_DAY, accounts audit P2-9): each export reads the caller's whole data set.
+	"account_exports_daily": {identityv1connect.IdentityServiceRequestAccountExportProcedure},
 	"community_mod_actions_daily": {
 		communitiesv1connect.CommunityServiceHideCommunityPostProcedure, communitiesv1connect.CommunityServiceSetMemberRoleProcedure,
 		communitiesv1connect.CommunityServiceSetCommunityPinProcedure, communitiesv1connect.CommunityServiceDecideCommunityPostProcedure,
@@ -92,6 +94,9 @@ var requiredPerProcedureBuckets = []string{
 	graphv1connect.GraphServiceListMutedUsersProcedure,
 	graphv1connect.GraphServiceListFollowRequestsProcedure,
 	identityv1connect.IdentityServiceCheckHandleAvailabilityProcedure,
+	// CreateProfile and ChangeHandle (RATE_LIMIT_HANDLE_WRITE_PER_MIN, accounts audit P2-7): their own bucket, not the default.
+	identityv1connect.IdentityServiceCreateProfileProcedure,
+	identityv1connect.IdentityServiceChangeHandleProcedure,
 }
 
 // dailyCapInventoryViolations compares the config's DailyCaps with expectedDailyCaps exactly (procedure and name, non-nil cap,

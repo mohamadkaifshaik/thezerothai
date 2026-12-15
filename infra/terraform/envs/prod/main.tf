@@ -134,6 +134,8 @@ locals {
     { name = "RATE_LIMIT_GRAPH_BLOCK_PER_MIN", value = "20" },
     { name = "RATE_LIMIT_GRAPH_LIST_PER_MIN", value = "20" },
     { name = "RATE_LIMIT_CHECK_HANDLE_PER_MIN", value = "20" },
+    # Accounts audit P2-7: CreateProfile + ChangeHandle bucket. Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "RATE_LIMIT_HANDLE_WRITE_PER_MIN", value = "5" },
   ]
 }
 
@@ -379,6 +381,8 @@ locals {
     { name = "RATE_LIMIT_PROFILE_VIEW_PER_MIN", value = "60" },
     # L-4: UpdateProfile daily call cap (limit_name profile_update_daily). Must match the config.go default; config.Load rejects a value <= 0.
     { name = "PROFILE_UPDATES_PER_DAY", value = "100" },
+    # Accounts audit P2-9: RequestAccountExport daily cap (limit_name account_exports_daily). Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "ACCOUNT_EXPORTS_PER_DAY", value = "5" },
     # Delete replaced or removed profile images 24-48 h after the change. Per-project retention, default off: raise it to all only after the media bucket's customTime lifecycle rule is applied here and after the avatar placeholder app release (the legacy value banner means off). Must match config.Load's accepted values.
     { name = "PROFILE_MEDIA_RETIRE", value = var.profile_media_retire },
     # Kill switch of the media orphan sweep (last step of daily-maintenance): off = nothing (default) | mark = phase 1 and

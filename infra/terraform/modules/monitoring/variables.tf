@@ -96,3 +96,15 @@ variable "creator_insights_staged_per_day" {
   default     = 20
 }
 
+
+variable "enable_auth_failure_alert" {
+  description = "Create the refused-token spike alert (accounts audit P2-8). Billable like the other alert policies (~$0.35 per metric reference per month), so off until a cost approval. The auth_token_rejected, reauth_required and session_cut_refused counters exist regardless at $0."
+  type        = bool
+  default     = false
+}
+
+variable "auth_token_rejected_per_10min" {
+  description = "Refused ID tokens in 10 minutes, all instances and reasons, above which the refused-token alert fires."
+  type        = number
+  default     = 300
+}

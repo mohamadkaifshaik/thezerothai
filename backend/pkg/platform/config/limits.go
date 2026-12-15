@@ -310,6 +310,16 @@ type RateLimitConfig struct {
 	// can make at most 600 calls a day, each writing at most once (not at all when nothing changes).
 	ProfileUpdatesPerDay int64
 
+	// AccountExportsPerDay caps RequestAccountExport calls per uid per day (env ACCOUNT_EXPORTS_PER_DAY, default 5,
+	// limit_name "account_exports_daily", accounts audit P2-9): about three exports plus a client's retries, since a replay
+	// with the same idempotency key counts too. Shared across instances when RATE_LIMIT_SHARED_DAILY_CAPS is on.
+	AccountExportsPerDay int64
+
+	// HandleWritePerUserPerMinute is the CreateProfile + ChangeHandle bucket (env RATE_LIMIT_HANDLE_WRITE_PER_MIN, default
+	// 5, per instance; accounts audit P2-7). Both write a handle and CreateProfile makes a Firebase Auth call, so they no
+	// longer share the 60/min default bucket.
+	HandleWritePerUserPerMinute int
+
 	// SharedDailyCaps is RATE_LIMIT_SHARED_DAILY_CAPS (default false): the abuse-sensitive daily caps also count on a
 	// Firestore counter (ratelimit.FirestoreCounter, collection sharedDailyCaps) that every instance shares, so they hold
 	// per account per IST day instead of per instance lifetime. The in-memory counter is still charged first, and a

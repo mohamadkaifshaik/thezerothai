@@ -388,14 +388,7 @@ func (r *FirestoreRepo) CreateProfile(ctx context.Context, uid, handle, handleLo
 			}
 		}
 
-		var baseline *AuthBaseline
-		if authorize != nil {
-			var aerr error
-			if baseline, aerr = authorize(ctx); aerr != nil {
-				return aerr
-			}
-		}
-
+		// The handle is read before the Auth call (audit P2-7), so a taken handle costs no Auth lookup.
 		handleSnap, herr := tx.Get(r.handleRef(handleLower))
 		// handleOwnedByCaller is the "shouldn't happen" benign race noted below: handles/{h} already
 		// exists and already points at uid, even though users/{uid} itself doesn't exist yet. Previously
@@ -419,6 +412,14 @@ func (r *FirestoreRepo) CreateProfile(ctx context.Context, uid, handle, handleLo
 			}
 		} else if status.Code(herr) != codes.NotFound {
 			return fmt.Errorf("identity: get handle %s: %w", handleLower, herr)
+		}
+
+		var baseline *AuthBaseline
+		if authorize != nil {
+			var aerr error
+			if baseline, aerr = authorize(ctx); aerr != nil {
+				return aerr
+			}
 		}
 
 		doc := userDoc{

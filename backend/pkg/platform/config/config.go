@@ -463,6 +463,11 @@ type Config struct {
 	// ID token's auth_time must be for DeleteAccount and RequestAccountExport (authn.RequireRecentSignIn).
 	AccountDeleteReauthMaxAge time.Duration
 
+	// StaffReauthMaxAge is MODERATION_STAFF_REAUTH_MAX_AGE (default 8h, must be in (0, 24h]): how recent a staff member's
+	// sign-in must be for the moderation console's decisions (ResolveCase, EnforceAccount, ResolveAppeal). Accounts audit
+	// P2-6: before it a stolen staff session could suspend accounts for as long as its refresh token lived.
+	StaffReauthMaxAge time.Duration
+
 	// FeatureProfileSnapshot is the server flag (wire name `profile_snapshot`) gating the
 	// profile-snapshot-refresh job. FEATURE_PROFILE_SNAPSHOT[_ALLOWLIST|_PERCENT],
 	// default off in every environment (UpdateProfile/ChangeHandle themselves are not gated).
@@ -557,6 +562,13 @@ const (
 
 // MaxAccountDeleteReauthMaxAge is the upper bound of ACCOUNT_DELETE_REAUTH_MAX_AGE.
 const MaxAccountDeleteReauthMaxAge = 10 * time.Minute
+
+// DefaultStaffReauthMaxAge and MaxStaffReauthMaxAge bound MODERATION_STAFF_REAUTH_MAX_AGE: a staff member signs in again
+// about once a working day before the console accepts another decision.
+const (
+	DefaultStaffReauthMaxAge = 8 * time.Hour
+	MaxStaffReauthMaxAge     = 24 * time.Hour
+)
 
 // Load reads Config from the environment, applying Stage 0 defaults for anything unset.
 func Load() (Config, error) {
@@ -968,6 +980,23 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: PROFILE_UPDATES_PER_DAY must be > 0 (got %d)", profileUpdatesPerDay)
 	}
 	rl.ProfileUpdatesPerDay = int64(profileUpdatesPerDay)
+	// Accounts audit P2-9: RequestAccountExport daily cap (limit_name "account_exports_daily"). Each export reads the
+	// caller's whole data set, so a loop of them is a cheap way to burn Firestore reads. 0 would lock users out.
+	accountExportsPerDay, err := getInt("ACCOUNT_EXPORTS_PER_DAY", 5)
+	if err != nil {
+		return Config{}, err
+	}
+	if accountExportsPerDay <= 0 {
+		return Config{}, fmt.Errorf("config: ACCOUNT_EXPORTS_PER_DAY must be > 0 (got %d)", accountExportsPerDay)
+	}
+	rl.AccountExportsPerDay = int64(accountExportsPerDay)
+	// Accounts audit P2-7: CreateProfile and ChangeHandle get their own bucket instead of the 60/min default.
+	if rl.HandleWritePerUserPerMinute, err = getInt("RATE_LIMIT_HANDLE_WRITE_PER_MIN", 5); err != nil {
+		return Config{}, err
+	}
+	if rl.HandleWritePerUserPerMinute <= 0 {
+		return Config{}, fmt.Errorf("config: RATE_LIMIT_HANDLE_WRITE_PER_MIN must be > 0 (got %d)", rl.HandleWritePerUserPerMinute)
+	}
 	notifRecipients, err := getInt("NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY", 200)
 	if err != nil {
 		return Config{}, err
@@ -1523,6 +1552,13 @@ func Load() (Config, error) {
 	if reauthMaxAge <= 0 || reauthMaxAge > MaxAccountDeleteReauthMaxAge {
 		return Config{}, fmt.Errorf("config: ACCOUNT_DELETE_REAUTH_MAX_AGE must be > 0 and <= %s (got %s)", MaxAccountDeleteReauthMaxAge, reauthMaxAge)
 	}
+	staffReauthMaxAge, err := getDuration("MODERATION_STAFF_REAUTH_MAX_AGE", DefaultStaffReauthMaxAge)
+	if err != nil {
+		return Config{}, err
+	}
+	if staffReauthMaxAge <= 0 || staffReauthMaxAge > MaxStaffReauthMaxAge {
+		return Config{}, fmt.Errorf("config: MODERATION_STAFF_REAUTH_MAX_AGE must be > 0 and <= %s (got %s)", MaxStaffReauthMaxAge, staffReauthMaxAge)
+	}
 
 	exportURLTTL, err := getDuration("EXPORT_URL_TTL", 15*time.Minute)
 	if err != nil {
@@ -1680,6 +1716,7 @@ func Load() (Config, error) {
 		FeatureVerifiedTicks:         featureVerifiedTicks,
 		FeatureReplies:               featureReplies,
 		AccountDeleteReauthMaxAge:    reauthMaxAge,
+		StaffReauthMaxAge:            staffReauthMaxAge,
 		ExportBucket:                 getenv("EXPORT_BUCKET", projectID+"-exports"),
 		ExportURLTTL:                 exportURLTTL,
 		ExportRetention:              exportRetention,
