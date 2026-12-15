@@ -397,3 +397,79 @@ func TestExport_FrozenPeerReadsAndErrors(t *testing.T) {
 		t.Error("an entry error must fail the section")
 	}
 }
+
+// TestExportUserPage_SameBytesAsExportUser (audit P1-4): the section written batch by batch, the cursor round-tripped
+// through JSON as the account export saves it, is exactly what ExportUser writes: conversation batches cross both
+// bounds (conversations and messages), creation-time ties straddle a batch boundary, and the note at the end depends on
+// an encrypted message written in an earlier batch.
+func TestExportUserPage_SameBytesAsExportUser(t *testing.T) {
+	src := &fakeExportSource{msgs: map[string][]ExportMsg{}}
+	handles := &fakeHandles{byUID: map[string]string{}}
+	for i := range 130 {
+		id := fmt.Sprintf("c-%03d", i)
+		peer := fmt.Sprintf("uid-peer-%03d", i)
+		handles.byUID[peer] = fmt.Sprintf("peer%03d", i)
+		src.convs = append(src.convs, ExportConv{ID: id, PeerUID: peer, State: stateAccepted, CreatedAt: ts(int64(i / 4))})
+		n := 1 + i%3
+		if i%40 == 7 {
+			n = 1500 // these cross the message bound
+		}
+		for j := range n {
+			m := ExportMsg{ID: fmt.Sprintf("m-%d", j), FromSelf: j%2 == 0, Text: "hi", State: msgVisible, CreatedAt: ts(int64(1000 - j))}
+			if i == 120 && j == 0 { // newest first: c-120 is in the first batch
+				m.Encrypted = true
+			}
+			src.msgs[id] = append(src.msgs[id], m)
+		}
+	}
+	x := NewExporter(src, handles, &fakeSocial{}).(PagedExporter)
+	ctx := context.Background()
+	var whole, paged bytes.Buffer
+	if err := x.ExportUser(ctx, "uid-me", &whole); err != nil {
+		t.Fatal(err)
+	}
+	var cur ExportCursor
+	calls := 0
+	for {
+		calls++
+		next, done, err := x.ExportUserPage(ctx, "uid-me", cur, &paged)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			break
+		}
+		raw, _ := json.Marshal(next)
+		cur = ExportCursor{}
+		if err := json.Unmarshal(raw, &cur); err != nil {
+			t.Fatal(err)
+		}
+		if calls > 20 {
+			t.Fatal("the batches never finish")
+		}
+	}
+	// Newest first: the first batch stops on the message bound after c-087 (43 conversations, c-127 and c-087 hold
+	// 1,500 messages each), the second on the conversation bound (50), and the third writes the last 37 and the end.
+	if calls != 3 {
+		t.Errorf("calls = %d, want 3 (a message-bound batch, a conversation-bound batch, the rest)", calls)
+	}
+	if !bytes.Equal(paged.Bytes(), whole.Bytes()) {
+		t.Errorf("paged section differs from ExportUser:\n%s\nwant\n%s", paged.String(), whole.String())
+	}
+	if !strings.Contains(paged.String(), `"note":`) {
+		t.Error("the note is missing although a message is encrypted")
+	}
+}
+
+// An empty account in pages: one call, the same bytes as ExportUser.
+func TestExportUserPage_Empty(t *testing.T) {
+	x := NewExporter(&fakeExportSource{}, &fakeHandles{}, &fakeSocial{}).(PagedExporter)
+	var whole, paged bytes.Buffer
+	if err := x.ExportUser(context.Background(), "uid-me", &whole); err != nil {
+		t.Fatal(err)
+	}
+	next, done, err := x.ExportUserPage(context.Background(), "uid-me", ExportCursor{}, &paged)
+	if err != nil || !done || next != (ExportCursor{}) || !bytes.Equal(paged.Bytes(), whole.Bytes()) {
+		t.Errorf("ExportUserPage = %+v, %v, %v, %q; want done with %q", next, done, err, paged.String(), whole.String())
+	}
+}

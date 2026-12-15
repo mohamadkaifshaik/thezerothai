@@ -911,6 +911,14 @@ type Exporter interface {
 	ExportUser(ctx context.Context, uid string, w io.Writer) error
 }
 
+// PagedExporter is an Exporter that can stop between pages, so an account export too large for one delivery resumes
+// inside the posts section (audit P1-4). Calling ExportUserPage from the zero cursor until done writes exactly what
+// ExportUser writes. *FirestoreRepo implements it.
+type PagedExporter interface {
+	Exporter
+	ExportUserPage(ctx context.Context, uid string, cur ExportCursor, w io.Writer) (next ExportCursor, done bool, err error)
+}
+
 // ModerationCheckpoint resumes Moderator.HideAuthor across calls. The zero value starts from the newest post.
 type ModerationCheckpoint struct {
 	// Changed counts posts updated so far across calls.

@@ -42,10 +42,30 @@ type exportDocFS struct {
 	Format string `firestore:"format,omitempty"`
 	// LeaseUntil is absent until the first claim (L-4).
 	LeaseUntil *time.Time `firestore:"leaseUntil,omitempty"`
+	// Job is absent until an export chains (audit P1-4).
+	Job *exportJobDoc `firestore:"job,omitempty"`
+}
+
+// exportJobDoc is exports/{id}.job (ExportJob).
+type exportJobDoc struct {
+	GeneratedAt time.Time      `firestore:"generatedAt"`
+	Item        string         `firestore:"item"`
+	Checkpoint  []byte         `firestore:"checkpoint"`
+	Parts       map[string]int `firestore:"parts"`
+	Assemble    bool           `firestore:"assemble"`
+	Stalls      int            `firestore:"stalls"`
 }
 
 func (d exportDocFS) toDomain(id string, updateTime time.Time) ExportDoc {
-	return ExportDoc{ID: id, UID: d.UID, Status: ExportStatus(d.Status), ObjectPath: d.ObjectPath, CreatedAt: d.CreatedAt, ExpireAt: d.ExpireAt, Format: ExportFormat(d.Format), LeaseUntil: derefTime(d.LeaseUntil), UpdateTime: updateTime}
+	doc := ExportDoc{ID: id, UID: d.UID, Status: ExportStatus(d.Status), ObjectPath: d.ObjectPath, CreatedAt: d.CreatedAt, ExpireAt: d.ExpireAt, Format: ExportFormat(d.Format), LeaseUntil: derefTime(d.LeaseUntil), UpdateTime: updateTime}
+	if j := d.Job; j != nil {
+		parts := make(map[string]int, len(j.Parts))
+		for k, v := range j.Parts {
+			parts[k] = v
+		}
+		doc.Job = &ExportJob{GeneratedAt: j.GeneratedAt, Item: j.Item, Checkpoint: j.Checkpoint, Parts: parts, Assemble: j.Assemble, Stalls: j.Stalls}
+	}
+	return doc
 }
 
 func (r *FirestoreRepo) exportRef(id string) *firestore.DocumentRef {
@@ -249,6 +269,27 @@ func (r *FirestoreRepo) ClaimExport(ctx context.Context, id string, updateTime, 
 		return time.Time{}, fmt.Errorf("identity: claim export: %w", err)
 	}
 	return res.UpdateTime, nil
+}
+
+// SaveExportJob writes the chained export's progress and clears the lease, under the read's update time.
+func (r *FirestoreRepo) SaveExportJob(ctx context.Context, id string, updateTime time.Time, job ExportJob) error {
+	parts := job.Parts
+	if parts == nil {
+		parts = map[string]int{}
+	}
+	jd := exportJobDoc{GeneratedAt: job.GeneratedAt.UTC(), Item: job.Item, Checkpoint: job.Checkpoint, Parts: parts, Assemble: job.Assemble, Stalls: job.Stalls}
+	_, err := r.exportRef(id).Update(ctx, []firestore.Update{
+		{Path: "job", Value: jd},
+		{Path: "leaseUntil", Value: firestore.Delete},
+	}, firestore.LastUpdateTime(updateTime))
+	if err != nil {
+		switch status.Code(err) {
+		case codes.FailedPrecondition, codes.NotFound:
+			return ErrJobConflict
+		}
+		return fmt.Errorf("identity: save export job: %w", err)
+	}
+	return nil
 }
 
 // ListExports lists the uid's exports. The uid equality uses the automatic single-field index.

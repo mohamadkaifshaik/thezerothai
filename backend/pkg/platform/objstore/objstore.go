@@ -239,6 +239,31 @@ func (s *Store) WriteHeadTo(ctx context.Context, object string, n, generation in
 	return written, nil
 }
 
+// ReadTo streams the whole object into dst without buffering it in memory (1 Class B operation) and answers the bytes
+// written. A missing object is ErrObjectNotFound. The account export reads its part objects back with it when it
+// assembles a chained export.
+func (s *Store) ReadTo(ctx context.Context, object string, dst io.Writer) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, opTimeout)
+	defer cancel()
+	obj, err := s.handle(ctx, object)
+	if err != nil {
+		return 0, err
+	}
+	r, err := obj.NewReader(ctx)
+	if errors.Is(err, storage.ErrObjectNotExist) {
+		return 0, ErrObjectNotFound
+	}
+	if err != nil {
+		return 0, fmt.Errorf("objstore: open object: %w", err)
+	}
+	defer r.Close()
+	written, err := io.Copy(dst, r)
+	if err != nil {
+		return written, fmt.Errorf("objstore: read object: %w", err)
+	}
+	return written, nil
+}
+
 // CopyTo copies object to dstObject in dst's bucket with the given content type and Cache-Control (1 Class A
 // operation, no egress when both buckets share a location). It replaces an existing destination, so a repeated
 // call is harmless. A missing source is ErrObjectNotFound. With srcGeneration != 0 the copy carries an

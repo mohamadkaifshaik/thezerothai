@@ -20,8 +20,10 @@ func (s blockingSection) WriteSection(ctx context.Context, _ string, _ io.Writer
 	return ctx.Err()
 }
 
-// TestExportComposeTimeout is M1: an export that cannot finish inside the compose budget is FAILED (too_large) and
-// acked with an ERROR entry, never nacked for Pub/Sub to retry up to 10 times.
+// TestExportComposeTimeout is M1, with chaining (audit P1-4): an export that cannot finish inside the compose budget
+// chains instead of failing; once even a single delivery writes nothing twice in a row (here a section that never
+// finishes), it is FAILED (too_large) and acked with an ERROR entry, never nacked for Pub/Sub to retry up to 10 times,
+// and the parts it wrote are removed.
 func TestExportComposeTimeout(t *testing.T) {
 	h := newHarness(t, func(d *LifecycleDeps) { d.ExportBudget = 30 * time.Millisecond })
 	h.seedActive("u1", "Alice")
@@ -34,11 +36,16 @@ func TestExportComposeTimeout(t *testing.T) {
 	if code != http.StatusNoContent {
 		t.Fatalf("status = %d, want 204: a timed-out export must be acked, not retried", code)
 	}
+	if h.repo.exports[doc.ID].Status != ExportPending || h.repo.exports[doc.ID].Job == nil || h.pub.count() != 1 {
+		t.Fatalf("the first timed-out delivery did not chain: %+v", h.repo.exports[doc.ID])
+	}
+	// The chain: account and profile are written, then two deliveries in a row write nothing.
+	h.drain(10)
 	if got := h.repo.exports[doc.ID].Status; got != ExportFailed {
 		t.Errorf("status = %s, want FAILED", got)
 	}
-	if _, ok := h.objs.get(doc.ObjectPath); ok {
-		t.Error("a timed-out export left an object")
+	if len(h.objs.objects) != 0 {
+		t.Errorf("a timed-out export left objects: %v", h.objs.objects)
 	}
 	out := h.logs.String()
 	for _, want := range []string{"ReportedErrorEvent", "account_export_too_large", "failed:too_large"} {
@@ -49,8 +56,12 @@ func TestExportComposeTimeout(t *testing.T) {
 	if strings.Contains(out, doc.ID) || strings.Contains(out, `"u1"`) {
 		t.Errorf("log leaks an export id or uid:\n%s", out)
 	}
-	if n := h.repo.writes; n != 2 {
-		t.Errorf("writes = %d, want 2 (claim, FAILED)", n)
+	// Four deliveries, two writes each: the claim, then the progress (or, last, FAILED).
+	if n := h.repo.writes; n != 8 {
+		t.Errorf("writes = %d, want 8", n)
+	}
+	if n := h.log.count("repo.SaveExportJob"); n != 3 {
+		t.Errorf("progress saves = %d, want 3", n)
 	}
 }
 

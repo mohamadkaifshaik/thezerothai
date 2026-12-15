@@ -76,6 +76,13 @@ func TestPutDelete_Integration(t *testing.T) {
 	if got, _ := readObject(t, s, "a.json"); got != `{"v":2}` {
 		t.Errorf("overwrite = %q", got)
 	}
+	var buf bytes.Buffer
+	if n, err := s.ReadTo(ctx, "a.json", &buf); err != nil || n != 7 || buf.String() != `{"v":2}` {
+		t.Errorf("ReadTo = %d, %q, %v", n, buf.String(), err)
+	}
+	if _, err := s.ReadTo(ctx, "missing.json", &buf); !errors.Is(err, ErrObjectNotFound) {
+		t.Errorf("ReadTo of a missing object = %v, want ErrObjectNotFound", err)
+	}
 	if err := s.Delete(ctx, "a.json"); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}

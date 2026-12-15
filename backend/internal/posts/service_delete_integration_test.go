@@ -381,3 +381,69 @@ func TestExport_Integration(t *testing.T) {
 		t.Fatalf("empty export: %v %q", err, buf.String())
 	}
 }
+
+// TestExportUserPage_Integration (audit P1-4): the export resumed page by page, its cursor round-tripped through JSON as
+// the account export saves it, writes exactly what ExportUser writes, also with createdAt ties straddling the page
+// boundaries and a post count that is a multiple of the page (the last call reads an empty page and closes).
+func TestExportUserPage_Integration(t *testing.T) {
+	client := newTestClient(t)
+	repo := NewFirestoreRepo(client)
+	const n = 2 * opsPage
+	for lo := 0; lo < n; lo += 500 {
+		b := client.Batch() //nolint:staticcheck // SA1019: atomic batch, same as the production seam
+		for i := lo; i < lo+500; i++ {
+			id := pid(20_000 + i)
+			p := &Post{
+				ID: id, AuthorID: "uid-pg", Author: AuthorSnapshot{UserID: "uid-pg", Handle: "h"}, Kind: KindPost,
+				Text: "t" + id, ConversationID: id, Visibility: VisibilityPublic, Hashtags: []string{"go"},
+				CreatedAt: time.UnixMilli(1_700_000_000_000 + int64(i/3)).UTC(), // three posts to a time
+			}
+			b.Set(client.Collection(postsCollection).Doc(id), toDoc(p))
+		}
+		if _, err := b.Commit(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := context.Background()
+	var whole, paged bytes.Buffer
+	if err := repo.ExportUser(ctx, "uid-pg", &whole); err != nil {
+		t.Fatal(err)
+	}
+	var cur ExportCursor
+	calls := 0
+	for {
+		calls++
+		next, done, err := repo.ExportUserPage(ctx, "uid-pg", cur, &paged)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			break
+		}
+		raw, err := json.Marshal(next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cur = ExportCursor{}
+		if err := json.Unmarshal(raw, &cur); err != nil {
+			t.Fatal(err)
+		}
+		if calls > 10 {
+			t.Fatal("the pages never finish")
+		}
+	}
+	if calls != 3 {
+		t.Errorf("calls = %d, want 3 (two full pages, then the empty one that closes)", calls)
+	}
+	if !bytes.Equal(paged.Bytes(), whole.Bytes()) {
+		t.Errorf("paged export differs from ExportUser (%d vs %d bytes)", paged.Len(), whole.Len())
+	}
+	var out struct {
+		Posts []struct {
+			ID string `json:"id"`
+		} `json:"posts"`
+	}
+	if err := json.Unmarshal(paged.Bytes(), &out); err != nil || len(out.Posts) != n {
+		t.Fatalf("paged export: %d posts, %v", len(out.Posts), err)
+	}
+}
