@@ -118,7 +118,7 @@ func runRevocation(t *testing.T, p TokenValidityProvider, everyCall bool, proc s
 func wantSessionEnded(t *testing.T, err error) {
 	t.Helper()
 	var ae *apierr.Error
-	if connect.CodeOf(err) != connect.CodeUnauthenticated && !(errors.As(err, &ae) && ae.Code == connect.CodeUnauthenticated) {
+	if connect.CodeOf(err) != connect.CodeUnauthenticated && (!errors.As(err, &ae) || ae.Code != connect.CodeUnauthenticated) {
 		t.Fatalf("err = %v, want UNAUTHENTICATED", err)
 	}
 	if errors.As(err, &ae) && ae.Reason != commonv1.ErrorReason_ERROR_REASON_SESSION_ENDED {
