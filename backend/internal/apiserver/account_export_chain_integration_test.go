@@ -4,23 +4,25 @@ package apiserver
 
 // The chained account export (audit P1-4) on the emulators: an account with 50,000 posts is exported by the production
 // jobs handler over the real Firestore repo, the real posts exporter, the Auth emulator and the real exports bucket
-// (Storage emulator). The ExportPagesPerDelivery seam makes every delivery stop after a few pages, so the export runs as a
+// (Storage emulator). The posts and the export live in a private Firestore project: the emulator scans a collection for
+// every query, so 50,000 posts in the shared project would slow every later test of the package. The ExportPagesPerDelivery seam makes every delivery stop after a few pages, so the export runs as a
 // chain of deliveries, each saving its progress and publishing the next, and a last one assembling the parts. The
-// result must hold every post exactly once, newest first, with the same bytes the posts exporter writes in one go, and
-// no part object may be left in the bucket.
+// result must hold every post exactly once, newest first, and no part object may be left in the bucket. (That the
+// chained bytes equal a single delivery's is proved by the identity and posts tests on smaller data.)
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"math/rand"
 	"os"
 	"testing"
 	"time"
 
+	"cloud.google.com/go/firestore"
 	"cloud.google.com/go/storage"
 	"google.golang.org/api/iterator"
 
@@ -38,13 +40,27 @@ func TestAccountExport_Integration_ChainedFiftyThousandPosts(t *testing.T) {
 	ctx := context.Background()
 	u := e.newUser(t)
 
+	// The private project gets the account's profile; sign-in data stays in the Auth emulator's project.
+	fs, err := firestore.NewClient(ctx, fmt.Sprintf("demo-chainexport-%d", rand.Int63()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = fs.Close() })
+	userSnap, err := e.fs.Doc("users/" + u.uid).Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fs.Doc("users/"+u.uid).Set(ctx, userSnap.Data()); err != nil {
+		t.Fatal(err)
+	}
+
 	// 50,000 posts, three to a createdAt so ties straddle the 500-post page boundaries (the id tie-breaker resumes them).
 	base := time.Now().UTC().Truncate(time.Second)
 	for i := 0; i < chainExportPosts; i += 5000 {
-		bw := e.fs.BulkWriter(ctx)
+		bw := fs.BulkWriter(ctx)
 		for j := i; j < i+5000; j++ {
 			id := fmt.Sprintf("chain-%s-%06d", u.uid[:8], j)
-			if _, err := bw.Set(e.fs.Collection("posts").Doc(id), map[string]any{
+			if _, err := bw.Set(fs.Collection("posts").Doc(id), map[string]any{
 				"authorId": u.uid, "text": fmt.Sprintf("post %d", j), "createdAt": base.Add(-time.Duration(j/3) * time.Second),
 				"hashtags": []string{}, "mentions": []any{},
 			}); err != nil {
@@ -54,9 +70,9 @@ func TestAccountExport_Integration_ChainedFiftyThousandPosts(t *testing.T) {
 		bw.End()
 	}
 
-	graphRepo := graph.NewFirestoreRepo(e.fs)
-	idRepo := identity.NewFirestoreRepo(e.fs, graphRepo)
-	postsRepo := posts.NewFirestoreRepo(e.fs)
+	graphRepo := graph.NewFirestoreRepo(fs)
+	idRepo := identity.NewFirestoreRepo(fs, graphRepo)
+	postsRepo := posts.NewFirestoreRepo(fs)
 	objs, err := objstore.New(e.bucket.BucketName())
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +108,7 @@ func TestAccountExport_Integration_ChainedFiftyThousandPosts(t *testing.T) {
 		t.Errorf("the export took %d deliveries; the chain did not run", deliveries)
 	}
 
-	snap, err := e.fs.Doc("exports/" + view.ID).Get(ctx)
+	snap, err := fs.Doc("exports/" + view.ID).Get(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,15 +157,6 @@ func TestAccountExport_Integration_ChainedFiftyThousandPosts(t *testing.T) {
 			t.Fatalf("post %d is newer than the one before it", i)
 		}
 	}
-	// The same bytes as the posts exporter writes in one go.
-	var whole bytes.Buffer
-	if err := postsRepo.ExportUser(ctx, u.uid, &whole); err != nil {
-		t.Fatal(err)
-	}
-	if !bytes.Equal(bytes.TrimSpace(env.Posts), bytes.TrimSpace(whole.Bytes())) {
-		t.Error("the chained posts section differs from ExportUser's")
-	}
-
 	// No part object is left behind.
 	it := e.bucket.Objects(ctx, &storage.Query{Prefix: view.ID + ".json.parts/"})
 	for {

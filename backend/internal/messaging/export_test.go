@@ -448,8 +448,10 @@ func TestExportUserPage_SameBytesAsExportUser(t *testing.T) {
 			t.Fatal("the batches never finish")
 		}
 	}
-	if calls < 4 {
-		t.Errorf("calls = %d, want at least 4 (130 conversations in batches of at most 50)", calls)
+	// Newest first: the first batch stops on the message bound after c-087 (43 conversations, c-127 and c-087 hold
+	// 1,500 messages each), the second on the conversation bound (50), and the third writes the last 37 and the end.
+	if calls != 3 {
+		t.Errorf("calls = %d, want 3 (a message-bound batch, a conversation-bound batch, the rest)", calls)
 	}
 	if !bytes.Equal(paged.Bytes(), whole.Bytes()) {
 		t.Errorf("paged section differs from ExportUser:\n%s\nwant\n%s", paged.String(), whole.String())
