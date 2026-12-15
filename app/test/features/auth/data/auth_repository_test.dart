@@ -452,6 +452,23 @@ void main() {
       repo.reportSessionEnded('uid-1');
       expect(seen, ['uid-1']);
     });
+
+    test('reportSignInRefused tells onServerRefusedSignIn only (audit P2-3)',
+        () {
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+      );
+      repo.reportSignInRefused('uid-1');
+      final refused = <String>[];
+      final ended = <String>[];
+      repo
+        ..onServerRefusedSignIn = refused.add
+        ..onServerEndedSession = ended.add;
+      repo.reportSignInRefused('uid-1');
+      expect(refused, ['uid-1']);
+      expect(ended, isEmpty);
+    });
   });
 
   // Fix round ruling 4 (CR M2, SA L5): "straight to the password prompt"
@@ -764,6 +781,45 @@ void main() {
             'message',
             contains('pop-ups'),
           ),
+        ),
+      );
+    });
+
+    test('an unknown Firebase code shows fixed copy and is reported '
+        '(audit P2-2)', () async {
+      final reported = <Object>[];
+      when(() => firebaseAuth.signInWithPopup(any())).thenThrow(
+        fb.FirebaseAuthException(
+          code: 'internal-error',
+          message: 'raw SDK text with internal detail',
+        ),
+      );
+      final failure = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+        isWeb: true,
+        onUnexpectedError: (error, _) => reported.add(error),
+      ).signInWithGoogle();
+
+      await expectLater(
+        failure,
+        throwsA(
+          isA<AuthUnknown>()
+              .having((f) => f.message, 'message', isEmpty)
+              .having(
+                (f) => AuthFailureMessage(f).message,
+                'shown',
+                kAuthUnknownMessage,
+              ),
+        ),
+      );
+      expect(reported, hasLength(1));
+      expect(
+        reported.single,
+        isA<fb.FirebaseAuthException>().having(
+          (e) => e.code,
+          'code',
+          'internal-error',
         ),
       );
     });

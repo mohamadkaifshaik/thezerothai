@@ -95,12 +95,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           ? null
                           : () => _switchMode(context),
                     )
-                  : !signUp &&
-                        (state.signedOutByDeviceRemoval ||
-                            state.signedOutAfterOwnRemoval)
-                  ? SessionEndedNotice(
-                      afterOwnRemoval: state.signedOutAfterOwnRemoval,
-                    )
+                  : !signUp && state.showsSessionEndNotice
+                  ? SessionEndedNotice.of(state)
                   : null,
               onSubmit: (email, password) {
                 _clearErrors();

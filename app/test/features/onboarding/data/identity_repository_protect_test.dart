@@ -94,6 +94,18 @@ void main() {
     expect(repo.privateAccountsRefused, isFalse);
   });
 
+  test('the refusal is forgotten when the account changes (audit P3-13)',
+      () async {
+    answer = disabled;
+    await expectLater(
+      repo.setProtected(idempotencyKey: 'key-1234567890abcdef', protect: true),
+      throwsA(isA<FeatureDisabledException>()),
+    );
+    expect(repo.privateAccountsRefused, isTrue);
+    repo.clearSession();
+    expect(repo.privateAccountsRefused, isFalse);
+  });
+
   test('a refusal of turning it off is never remembered', () async {
     answer = disabled;
     await expectLater(

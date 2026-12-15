@@ -25,6 +25,12 @@ abstract interface class AuthTokenProvider {
   /// device. The implementation signs [uid] out as a lost session (the vault
   /// is kept). Called at most once per burst.
   void reportSessionEnded(String uid);
+
+  /// The server refused [uid]'s ID token (UNAUTHENTICATED with no reason),
+  /// and again after a forced refresh (audit P2-3). The implementation signs
+  /// [uid] out as a lost session (the vault is kept), without the device
+  /// removal notice. Called at most once per burst.
+  void reportSignInRefused(String uid);
 }
 
 /// What [AuthTokenProvider.refreshIdToken] throws when the auth SDK says the

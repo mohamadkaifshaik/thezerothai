@@ -25,7 +25,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     Future<void> Function(String uid)? beforeExplicitSignOut,
     void Function(String uid)? onSignOutFailed,
     Duration? unknownTimeout,
+    UnexpectedAuthErrorReporter? onUnexpectedError,
   }) : _authRepository = authRepository,
+       _onUnexpectedError = onUnexpectedError,
        _unknownTimeout = unknownTimeout,
        _beforeSignOut = beforeSignOut,
        _beforeExplicitSignOut = beforeExplicitSignOut,
@@ -41,6 +43,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthEmailVerificationCheckRequested>(_onVerificationCheckRequested);
     on<AuthSignOutRequested>(_onSignOutRequested);
     on<AuthSessionEndedByServer>(_onSessionEndedByServer);
+    on<AuthSignInRefusedByServer>(_onSignInRefusedByServer);
     on<AuthSignedOutAfterOwnRemoval>(_onSignedOutAfterOwnRemoval);
     on<AuthFailureDismissed>((event, emit) {
       emit(state.copyWith(failure: null));
@@ -49,6 +52,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // and again after one forced refresh) through the repository: the one
     // place both already share, so bootstrap needs no new wiring.
     authRepository.onServerEndedSession = _sessionEndedHook;
+    // A plain refusal of the sign-in, after one forced refresh (audit P2-3).
+    authRepository.onServerRefusedSignIn = _signInRefusedHook;
     // The same seam for this device's own removal that signed every session
     // out (the Settings removal and the removal queue report it).
     authRepository.onRemovalSignedOutAll = _ownRemovalHook;
@@ -60,6 +65,13 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   void _sessionEndedHook(String uid) {
     if (!isClosed) add(AuthSessionEndedByServer(uid));
   }
+
+  void _signInRefusedHook(String uid) {
+    if (!isClosed) add(AuthSignInRefusedByServer(uid));
+  }
+
+  /// The uid whose refused-sign-in sign-out is running: dedupes a burst.
+  String? _signingOutForRefusal;
 
   void _ownRemovalHook(String uid, SignInProbe? probed) {
     if (!isClosed) add(AuthSignedOutAfterOwnRemoval(uid, probed: probed));
@@ -277,6 +289,31 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     }
   }
 
+  Future<void> _onSignInRefusedByServer(
+    AuthSignInRefusedByServer event,
+    Emitter<AuthState> emit,
+  ) async {
+    final uid = state.user?.uid;
+    // A device-removal sign-out of the same account already explains it.
+    if (uid == null ||
+        uid != event.uid ||
+        _endingForCut == uid ||
+        _signingOutForOwnRemoval == uid ||
+        _signingOutForRefusal == uid) {
+      return;
+    }
+    _signingOutForRefusal = uid;
+    try {
+      // No intent is armed: the end is SessionEnd.sessionLost (the vault is
+      // kept) and the sign-in screens show the lost-session notice.
+      await _authRepository.signOut();
+    } catch (_) {
+      // Still signed in: the next refused call reports again.
+    } finally {
+      if (_signingOutForRefusal == uid) _signingOutForRefusal = null;
+    }
+  }
+
   final AuthRepository _authRepository;
 
   /// Best-effort work that needs the ID token (unregistering the push
@@ -293,6 +330,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// The sign-out failed and that user is still signed in: the armed intent
   /// was dropped (the vault forgets its pending end).
   final void Function(String uid)? _onSignOutFailed;
+
+  /// Where an error that escaped every typed catch goes (the crash reporter);
+  /// the user sees [kAuthUnknownMessage].
+  final UnexpectedAuthErrorReporter? _onUnexpectedError;
   StreamSubscription<AppUser?>? _userSubscription;
 
   /// When set, a first auth event that has not arrived by then settles the
@@ -624,12 +665,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           failure: failure,
         ),
       );
-    } catch (error) {
+    } catch (error, stack) {
+      // Never the raw text (audit P2-2): fixed copy for the user, the error
+      // for the crash reporter.
+      _onUnexpectedError?.call(error, stack);
       emit(
         state.copyWith(
           isSubmitting: false,
           submittingAction: null,
-          failure: AuthFailure.unknown(error.toString()),
+          failure: const AuthFailure.unknown(''),
         ),
       );
     }
@@ -642,6 +686,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // Tear-offs of the same method on the same bloc are equal (`==`).
     if (_authRepository.onServerEndedSession == _sessionEndedHook) {
       _authRepository.onServerEndedSession = null;
+    }
+    if (_authRepository.onServerRefusedSignIn == _signInRefusedHook) {
+      _authRepository.onServerRefusedSignIn = null;
     }
     if (_authRepository.onRemovalSignedOutAll == _ownRemovalHook) {
       _authRepository.onRemovalSignedOutAll = null;

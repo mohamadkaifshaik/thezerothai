@@ -170,6 +170,39 @@ void main() {
       ],
     );
 
+    final reported = <Object>[];
+    blocTest<AuthBloc, AuthState>(
+      'an unexpected error shows fixed copy and goes to the reporter '
+      '(audit P2-2)',
+      setUp: () {
+        reported.clear();
+        when(
+          () => authRepository.signInWithEmail(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          ),
+        ).thenThrow(StateError('raw internal detail'));
+      },
+      build: () => AuthBloc(
+        authRepository: authRepository,
+        onUnexpectedError: (error, _) => reported.add(error),
+      ),
+      act: (bloc) => bloc.add(
+        const AuthEmailSignInRequested(email: 'a@example.com', password: 'x'),
+      ),
+      expect: () => [
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.email,
+        ),
+        const AuthState(isSubmitting: false, failure: AuthFailure.unknown('')),
+      ],
+      verify: (bloc) {
+        expect(bloc.state.failure!.message, kAuthUnknownMessage);
+        expect(reported.single, isA<StateError>());
+      },
+    );
+
     blocTest<AuthBloc, AuthState>(
       'verification check force-refreshes the ID token so the server sees '
       'email_verified',
@@ -863,6 +896,75 @@ void main() {
       when(() => authRepository.onServerEndedSession).thenReturn(hook);
       await bloc.close();
       verify(() => authRepository.onServerEndedSession = null).called(1);
+    });
+  });
+
+  // Audit P2-3: the server kept refusing the ID token after one forced
+  // refresh (no SESSION_ENDED reason). The bloc signs that uid out as a lost
+  // session, once per burst, and the sign-in screens show the plain notice.
+  group('sign-in refused by the server', () {
+    late StreamController<AppUser?> users;
+
+    setUp(() {
+      final controller = StreamController<AppUser?>();
+      users = controller;
+      when(() => authRepository.authStateChanges())
+          .thenAnswer((_) => controller.stream);
+      when(() => authRepository.signOut()).thenAnswer((_) async {
+        await Future<void>.delayed(Duration.zero);
+        if (!controller.isClosed) controller.add(null);
+      });
+    });
+    tearDown(() => users.close());
+
+    void Function(String) hookOf() =>
+        verify(() => authRepository.onServerRefusedSignIn = captureAny())
+                .captured
+                .last
+            as void Function(String);
+
+    Future<AuthBloc> signedIn() async {
+      final bloc = AuthBloc(authRepository: authRepository)
+        ..add(const AuthSubscriptionRequested());
+      addTearDown(bloc.close);
+      users.add(verifiedUser);
+      await pumpEventQueue();
+      expect(bloc.state.user, verifiedUser);
+      return bloc;
+    }
+
+    test('a burst of reports signs that uid out once, as a lost session '
+        'with the plain notice', () async {
+      final bloc = await signedIn();
+      final hook = hookOf();
+      hook('uid-1');
+      hook('uid-1');
+      await pumpEventQueue();
+
+      expect(bloc.state.status, AuthStatus.unauthenticated);
+      expect(bloc.state.lastSessionEnd, SessionEnd.sessionLost);
+      expect(bloc.state.signedOutByDeviceRemoval, isFalse);
+      expect(bloc.state.signedOutUnexpectedly, isTrue);
+      verify(() => authRepository.signOut()).called(1);
+      await bloc.close();
+    });
+
+    test('a report for another account signs nobody out', () async {
+      final bloc = await signedIn();
+      hookOf()('uid-2');
+      await pumpEventQueue();
+
+      expect(bloc.state.user, verifiedUser);
+      verifyNever(() => authRepository.signOut());
+      await bloc.close();
+    });
+
+    test('closing the bloc unhooks it from the repository', () async {
+      final bloc = await signedIn();
+      final hook = hookOf();
+      when(() => authRepository.onServerRefusedSignIn).thenReturn(hook);
+      await bloc.close();
+      verify(() => authRepository.onServerRefusedSignIn = null).called(1);
     });
   });
 

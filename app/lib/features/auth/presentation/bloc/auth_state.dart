@@ -59,4 +59,20 @@ abstract class AuthState with _$AuthState {
   const AuthState._();
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
+
+  /// Nobody is signed in because the last session ended without the user
+  /// asking (a sign-in the server kept refusing, a revoked or expired one),
+  /// and no device-removal notice explains it (audit P3-14). The sign-in
+  /// screens say so instead of opening as if nothing happened.
+  bool get signedOutUnexpectedly =>
+      user == null &&
+      lastSessionEnd == SessionEnd.sessionLost &&
+      !signedOutByDeviceRemoval &&
+      !signedOutAfterOwnRemoval;
+
+  /// Whether the sign-in screens show a [SessionEnd] notice at all.
+  bool get showsSessionEndNotice =>
+      signedOutByDeviceRemoval ||
+      signedOutAfterOwnRemoval ||
+      signedOutUnexpectedly;
 }

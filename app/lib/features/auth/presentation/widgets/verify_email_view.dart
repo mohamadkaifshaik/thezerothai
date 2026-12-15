@@ -9,6 +9,7 @@ import '../../../account/presentation/widgets/delete_account_link.dart';
 import '../../domain/auth_failure.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
+import '../bloc/auth_state.dart';
 import '../request_sign_out.dart';
 import 'auth_page_layout.dart';
 
@@ -22,7 +23,12 @@ import 'auth_page_layout.dart';
 /// [onBack]), when `CreateProfile` finds the caller's ID token stale.
 ///
 /// Drawn in the sign-up pages' [AuthFrame], so it looks like the step it is.
-class VerifyEmailView extends StatelessWidget {
+///
+/// "Resend email" confirms a resend that went through and then waits
+/// [kVerificationResendCooldown] before it can be pressed again (audit
+/// P3-11). That state lives here, not in [AuthState], because it only
+/// matters to this one view.
+class VerifyEmailView extends StatefulWidget {
   const VerifyEmailView({super.key, this.banner, this.onBack});
 
   /// Optional context-specific note shown above the standard instructions,
@@ -35,7 +41,74 @@ class VerifyEmailView extends StatelessWidget {
   final VoidCallback? onBack;
 
   @override
+  State<VerifyEmailView> createState() => _VerifyEmailViewState();
+}
+
+/// How long "Resend email" stays disabled after a resend went through.
+const kVerificationResendCooldown = Duration(seconds: 60);
+
+/// Shown once a resend went through.
+const kVerificationResentMessage =
+    'Email sent. It can take a few minutes, so check your spam folder too.';
+
+class _VerifyEmailViewState extends State<VerifyEmailView> {
+  /// True from the tap on "Resend email" until the bloc finishes that request.
+  bool _resendPending = false;
+
+  /// True once a resend went through, until the next one starts.
+  bool _resent = false;
+
+  /// Seconds left before "Resend email" can be pressed again.
+  int _cooldownLeft = 0;
+  Timer? _cooldown;
+
+  @override
+  void dispose() {
+    _cooldown?.cancel();
+    super.dispose();
+  }
+
+  void _resend() {
+    setState(() {
+      _resendPending = true;
+      _resent = false;
+    });
+    context.read<AuthBloc>().add(const AuthEmailVerificationResendRequested());
+  }
+
+  void _onRequestFinished(BuildContext context, AuthState state) {
+    if (!_resendPending) return;
+    setState(() {
+      _resendPending = false;
+      if (state.failure == null) {
+        _resent = true;
+        _startCooldown();
+      }
+    });
+  }
+
+  void _startCooldown() {
+    _cooldown?.cancel();
+    _cooldownLeft = kVerificationResendCooldown.inSeconds;
+    _cooldown = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _cooldownLeft -= 1;
+        if (_cooldownLeft <= 0) {
+          _cooldownLeft = 0;
+          timer.cancel();
+        }
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final banner = widget.banner;
+    final onBack = widget.onBack;
     final state = context.watch<AuthBloc>().state;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
@@ -44,73 +117,89 @@ class VerifyEmailView extends StatelessWidget {
     final failure = state.failure?.message ?? '';
     // The same frame as the other sign-up pages (Create profile, Account
     // deleted): it used to be a bare AppBar page with a full-width button.
-    return AuthFrame(
-      eyebrow: 'One more step',
-      headline: 'Check your ',
-      accent: 'inbox',
-      heroEyebrow: 'Good things start with a plan',
-      heroHeadline: 'Your plans\ndeserve ',
-      heroAccent: 'company',
-      phoneAction: IconButton(
-        tooltip: 'Sign out',
-        icon: const Icon(Icons.logout),
-        onPressed: signOut,
-      ),
-      wideFooter: Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.sm),
-        child: Center(
-          child: TextButton(onPressed: signOut, child: const Text('Sign out')),
+    final coolingDown = _cooldownLeft > 0;
+    final resendLabel = coolingDown
+        ? 'Resend email in ${_cooldownLeft}s'
+        : 'Resend email';
+    return BlocListener<AuthBloc, AuthState>(
+      listenWhen: (previous, current) =>
+          previous.isSubmitting && !current.isSubmitting,
+      listener: _onRequestFinished,
+      child: AuthFrame(
+        eyebrow: 'One more step',
+        headline: 'Check your ',
+        accent: 'inbox',
+        heroEyebrow: 'Good things start with a plan',
+        heroHeadline: 'Your plans\ndeserve ',
+        heroAccent: 'company',
+        phoneAction: IconButton(
+          tooltip: 'Sign out',
+          icon: const Icon(Icons.logout),
+          onPressed: signOut,
         ),
-      ),
-      actions: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppPillButton(
-            label: "I've verified",
-            size: AppButtonSize.large,
-            busy: busy,
-            onPressed: busy
-                ? null
-                : () => context.read<AuthBloc>().add(
-                    const AuthEmailVerificationCheckRequested(),
-                  ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          TextButton(
-            onPressed: busy
-                ? null
-                : () => context.read<AuthBloc>().add(
-                    const AuthEmailVerificationResendRequested(),
-                  ),
-            child: const Text('Resend email'),
-          ),
-          if (onBack != null)
-            TextButton.icon(
-              onPressed: onBack,
-              icon: const BackButtonIcon(),
-              label: const Text('Go back'),
+        wideFooter: Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.sm),
+          child: Center(
+            child: TextButton(
+              onPressed: signOut,
+              child: const Text('Sign out'),
             ),
-          const DeleteAccountLink(),
+          ),
+        ),
+        actions: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppPillButton(
+              label: "I've verified",
+              size: AppButtonSize.large,
+              busy: busy,
+              onPressed: busy
+                  ? null
+                  : () => context.read<AuthBloc>().add(
+                      const AuthEmailVerificationCheckRequested(),
+                    ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(
+              onPressed: busy || coolingDown ? null : _resend,
+              child: Text(resendLabel),
+            ),
+            if (onBack != null)
+              TextButton.icon(
+                onPressed: onBack,
+                icon: const BackButtonIcon(),
+                label: const Text('Go back'),
+              ),
+            const DeleteAccountLink(),
+          ],
+        ),
+        children: [
+          if (banner != null && banner.isNotEmpty)
+            Text(banner, style: theme.textTheme.titleSmall),
+          Text(
+            'We sent a verification link to '
+            '${state.user?.email ?? 'your email'}. Open it, then come back and '
+            "choose \"I've verified\".",
+            style: theme.textTheme.bodyLarge?.copyWith(color: muted),
+          ),
+          if (failure.isNotEmpty)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                failure,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            )
+          else if (_resent)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                kVerificationResentMessage,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
         ],
       ),
-      children: [
-        if (banner != null && banner!.isNotEmpty)
-          Text(banner!, style: theme.textTheme.titleSmall),
-        Text(
-          'We sent a verification link to '
-          '${state.user?.email ?? 'your email'}. Open it, then come back and '
-          "choose \"I've verified\".",
-          style: theme.textTheme.bodyLarge?.copyWith(color: muted),
-        ),
-        if (failure.isNotEmpty)
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              failure,
-              style: TextStyle(color: theme.colorScheme.error),
-            ),
-          ),
-      ],
     );
   }
 }
