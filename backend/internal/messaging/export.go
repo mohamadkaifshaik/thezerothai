@@ -111,12 +111,17 @@ func (x *exporter) ExportUser(ctx context.Context, uid string, w io.Writer) erro
 				return fmt.Errorf("messaging: write messages export: %w", err)
 			}
 		}
-		encrypted, err := x.writeConversation(ctx, uid, enc, c, handles[c.PeerUID])
+		encrypted, _, err := x.writeConversation(ctx, uid, enc, c, handles[c.PeerUID])
 		if err != nil {
 			return err
 		}
 		anyEncrypted = anyEncrypted || encrypted
 	}
+	return x.writeEnd(ctx, uid, w, enc, anyEncrypted)
+}
+
+// writeEnd closes the conversations list and writes the groups and, when an exported message is encrypted, the note.
+func (x *exporter) writeEnd(ctx context.Context, uid string, w io.Writer, enc *json.Encoder, anyEncrypted bool) error {
 	if _, err := io.WriteString(w, "]"); err != nil {
 		return fmt.Errorf("messaging: write messages export: %w", err)
 	}
@@ -137,10 +142,83 @@ func (x *exporter) ExportUser(ctx context.Context, uid string, w io.Writer) erro
 	return nil
 }
 
+// ExportCursor resumes ExportUserPage: the creation time and id of the last conversation written and whether an encrypted
+// message was written so far (the note at the end depends on it). The zero value starts the section. It is saved between
+// export deliveries, so its JSON shape is a persisted contract.
+type ExportCursor struct {
+	AfterAt      time.Time `json:"afterAt"`
+	AfterID      string    `json:"afterId"`
+	AnyEncrypted bool      `json:"anyEncrypted,omitempty"`
+}
+
+// Bounds of one ExportUserPage call: it stops after the conversation that brings it to pageMaxMessages messages, or after
+// pageMaxConversations conversations. One conversation is never split, so a single very large one is still one call.
+const (
+	pageMaxMessages      = 2000
+	pageMaxConversations = 50
+)
+
+// ExportUserPage implements PagedExporter: one call writes the next conversations after cur (newest first, the same order
+// as ExportUser), looking up the handles of their peers only; the first call also writes the opening and the last one the
+// end (groups and note). Written one after another the pieces are exactly what ExportUser writes, so an account export too
+// large for one delivery can stop between calls (audit P1-4). Each call re-reads the conversation list: a conversation
+// created after the export started is left out, one deleted since is skipped.
+func (x *exporter) ExportUserPage(ctx context.Context, uid string, cur ExportCursor, w io.Writer) (ExportCursor, bool, error) {
+	convs, err := x.src.ExportConversations(ctx, uid)
+	if err != nil {
+		return ExportCursor{}, false, err
+	}
+	sort.SliceStable(convs, func(i, j int) bool {
+		if !convs[i].CreatedAt.Equal(convs[j].CreatedAt) {
+			return convs[i].CreatedAt.After(convs[j].CreatedAt)
+		}
+		return convs[i].ID > convs[j].ID
+	})
+	started := cur.AfterID != ""
+	from := 0
+	if started {
+		// The first conversation that sorts after the cursor.
+		from = sort.Search(len(convs), func(i int) bool {
+			c := convs[i]
+			return c.CreatedAt.Before(cur.AfterAt) || (c.CreatedAt.Equal(cur.AfterAt) && c.ID < cur.AfterID)
+		})
+	} else if _, err := io.WriteString(w, `{"conversations":[`); err != nil {
+		return ExportCursor{}, false, fmt.Errorf("messaging: write messages export: %w", err)
+	}
+	// The batch: conversations until the message or conversation bound. Message counts are known only once written,
+	// so the handles are looked up for pageMaxConversations ahead and the loop stops early on messages.
+	batch := convs[from:min(from+pageMaxConversations, len(convs))]
+	handles, err := x.peerHandles(ctx, uid, batch)
+	if err != nil {
+		return ExportCursor{}, false, err
+	}
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false) // a file the user reads: & < > stay as typed
+	next := cur
+	msgs := 0
+	for i, c := range batch {
+		if started || i > 0 {
+			if _, err := io.WriteString(w, ","); err != nil {
+				return ExportCursor{}, false, fmt.Errorf("messaging: write messages export: %w", err)
+			}
+		}
+		encrypted, n, err := x.writeConversation(ctx, uid, enc, c, handles[c.PeerUID])
+		if err != nil {
+			return ExportCursor{}, false, err
+		}
+		next = ExportCursor{AfterAt: c.CreatedAt, AfterID: c.ID, AnyEncrypted: next.AnyEncrypted || encrypted}
+		msgs += n
+		if from+i+1 < len(convs) && (i+1 == len(batch) || msgs >= pageMaxMessages) {
+			return next, false, nil
+		}
+	}
+	return ExportCursor{}, true, x.writeEnd(ctx, uid, w, enc, next.AnyEncrypted)
+}
+
 // writeConversation encodes one conversation and reports whether it holds an encrypted message. Its messages are collected
 // one page at a time and written as a single object, so a conversation's memory is its own messages (at most the user's
 // volume in one conversation).
-func (x *exporter) writeConversation(ctx context.Context, uid string, enc *json.Encoder, c ExportConv, handle string) (encrypted bool, err error) {
+func (x *exporter) writeConversation(ctx context.Context, uid string, enc *json.Encoder, c ExportConv, handle string) (encrypted bool, n int, err error) {
 	item := exportConversation{PeerHandle: handle, PeerDeleted: c.PeerGone, State: c.State, CreatedAt: c.CreatedAt, Messages: []exportItem{}}
 	if !c.ClearedAt.IsZero() {
 		cleared := c.ClearedAt
@@ -150,7 +228,7 @@ func (x *exporter) writeConversation(ctx context.Context, uid string, enc *json.
 	for {
 		page, err := x.src.ExportMessages(ctx, uid, c.ID, after)
 		if err != nil {
-			return false, err
+			return false, 0, err
 		}
 		for _, m := range page {
 			row := exportItem{Direction: "received", At: m.CreatedAt}
@@ -176,9 +254,9 @@ func (x *exporter) writeConversation(ctx context.Context, uid string, enc *json.
 		after = &last
 	}
 	if err := enc.Encode(item); err != nil {
-		return false, fmt.Errorf("messaging: write messages export: %w", err)
+		return false, 0, fmt.Errorf("messaging: write messages export: %w", err)
 	}
-	return encrypted, nil
+	return encrypted, len(item.Messages), nil
 }
 
 // peerHandles maps each peer uid to the handle the export shows. A peer who is blocked either way (the caller's Blocked, the

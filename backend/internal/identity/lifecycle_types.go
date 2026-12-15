@@ -140,7 +140,29 @@ type ExportDoc struct {
 	// others back off. Zero = never claimed. The status stays PENDING while leased, so every PENDING-based query,
 	// the status mapping and the backstop are unchanged, and a crashed run is simply a PENDING doc with an expired lease.
 	LeaseUntil time.Time
+	// Job is the saved progress of an export too large for one delivery (audit P1-4); nil until the first delivery
+	// runs out of time, which is every export that finishes in one delivery.
+	Job        *ExportJob
 	UpdateTime time.Time
+}
+
+// ExportJob is exports/{id}.job: where a chained export stands (audit P1-4). The export is written item by item (account,
+// profile, then each registered section) into part objects, <objectPath>.parts/<item>/<seq>, and once every item is
+// written one delivery streams the parts, in order, into the export object.
+type ExportJob struct {
+	// GeneratedAt is the export's generatedAt, fixed when the export first chained so every part and the final object
+	// agree on it.
+	GeneratedAt time.Time
+	// Item is the item being written ("" = the first); Checkpoint is that item's resume token from its last page.
+	Item       string
+	Checkpoint []byte
+	// Parts counts the part objects written for each item, in order (<item>/00000 first).
+	Parts map[string]int
+	// Assemble is set once every item is written: what is left is streaming the parts into the export object.
+	Assemble bool
+	// Stalls counts the deliveries in a row that saved nothing (a page or an item that did not finish in time).
+	// After one the next delivery writes a single page; exportStallLimit fails the export as too large.
+	Stalls int
 }
 
 // BackstopCursor is the position of a backstop page: the progress timestamp and document id of the last document
@@ -192,6 +214,16 @@ type ExportSection interface {
 	WriteSection(ctx context.Context, uid string, w io.Writer) error
 }
 
+// PagedExportSection is an ExportSection that can stop between pages, so an export too large for one delivery resumes
+// inside it (audit P1-4). WriteSectionPage writes the next piece of the section's JSON value for uid to w: from the start
+// when checkpoint is nil, otherwise from where the call that returned checkpoint stopped. done reports that the value is
+// complete. Written one after another, the pieces are exactly the bytes WriteSection writes. One call reads a bounded
+// page; the export stops only between calls. A checkpoint is opaque to identity and saved on exports/{id}.
+type PagedExportSection interface {
+	ExportSection
+	WriteSectionPage(ctx context.Context, uid string, checkpoint []byte, w io.Writer) (next []byte, done bool, err error)
+}
+
 // Position constrains where a registered step runs. Only BeforeIdentity is allowed: the identity step, the Auth
 // user deletion and the final users/{uid} delete always come last.
 type Position int
@@ -221,6 +253,8 @@ type JobPublisher interface {
 // ObjectStore is the private exports bucket. *objstore.Store implements it.
 type ObjectStore interface {
 	Put(ctx context.Context, object, contentType string, write func(io.Writer) error) error
+	// ReadTo streams the whole object to w (the parts of a chained export). A missing object is objstore.ErrObjectNotFound.
+	ReadTo(ctx context.Context, object string, w io.Writer) (int64, error)
 	Delete(ctx context.Context, object string) error
 	SignedGetURL(ctx context.Context, object, filename string, ttl time.Duration, now time.Time) (string, error)
 }
@@ -309,6 +343,9 @@ type LifecycleRepo interface {
 	// returns the document's new update time, which the claimant uses for its later SetExportStatus. ErrJobConflict
 	// when another delivery claimed or changed the doc since updateTime (a missing doc reports the same).
 	ClaimExport(ctx context.Context, id string, updateTime, leaseUntil time.Time) (time.Time, error)
+	// SaveExportJob writes exports/{id}.job and clears leaseUntil (so the continuation runs at once) with a
+	// LastUpdateTime precondition, status unchanged. ErrJobConflict when the doc changed since updateTime or is gone.
+	SaveExportJob(ctx context.Context, id string, updateTime time.Time, job ExportJob) error
 
 	// Identity-step operations, each idempotent.
 	// ListExports lists the uid's exports docs, Limit(limit).

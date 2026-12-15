@@ -34,6 +34,16 @@ func (s messagesSection) WriteSection(ctx context.Context, uid string, w io.Writ
 	return s.x.ExportUser(ctx, uid, w)
 }
 
+// WriteSectionPage implements identity.PagedExportSection (audit P1-4): a batch of conversations of
+// messaging.PagedExporter, its cursor as JSON. An Exporter that cannot page (a test fake) writes the whole section.
+func (s messagesSection) WriteSectionPage(ctx context.Context, uid string, checkpoint []byte, w io.Writer) ([]byte, bool, error) {
+	px, ok := s.x.(messaging.PagedExporter)
+	if !ok {
+		return wholeSectionPage(ctx, s, uid, checkpoint, w)
+	}
+	return sectionPage(ctx, "messages", uid, checkpoint, w, px.ExportUserPage)
+}
+
 // MessagingEraserStep is the messaging step (step "messaging"): BeforeIdentity, after follow_requests.
 func MessagingEraserStep(repo *messaging.FirestoreRepo, log *slog.Logger) identity.StepEraser {
 	return messagingStep{messaging.NewEraser(repo, log)}

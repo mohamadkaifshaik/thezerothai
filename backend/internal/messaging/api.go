@@ -153,6 +153,16 @@ type Exporter interface {
 	ExportUser(ctx context.Context, uid string, w io.Writer) error
 }
 
+// PagedExporter is an Exporter that can stop between conversations, so an account export too large for one delivery
+// resumes inside the messages section (audit P1-4). Calling ExportUserPage from the zero cursor until done writes exactly
+// what ExportUser writes. NewExporter's exporter implements it.
+type PagedExporter interface {
+	Exporter
+	ExportUserPage(ctx context.Context, uid string, cur ExportCursor, w io.Writer) (next ExportCursor, done bool, err error)
+}
+
+var _ PagedExporter = (*exporter)(nil)
+
 // Social is the seam to graph.Reader (*graph.service satisfies it): the 60 s cached social context, of the CALLER for
 // the caller-side block, mute and follow rules of a send and of a peer for a REQUESTS row when the
 // caller is past the blockedBy cap. The recipient of a send is TxSocial.

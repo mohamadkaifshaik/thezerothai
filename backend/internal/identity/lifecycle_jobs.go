@@ -430,6 +430,11 @@ func (l *Lifecycle) identityStep(ctx context.Context, p Profile, st *jobStats) (
 					return nil, false, logger.ScrubErr(fmt.Errorf("identity: delete export object: %w", err), p.UserID)
 				}
 				st.objects++
+				// A chained export's parts (audit P1-4), and the next sequence a delivery may be writing.
+				if err := l.deleteExportParts(ctx, e.ObjectPath, e.Job); err != nil {
+					return nil, false, logger.ScrubErr(err, p.UserID)
+				}
+				st.objects += len(l.exportPartPaths(e.ObjectPath, e.Job))
 			}
 			ids = append(ids, e.ID)
 		}
@@ -569,6 +574,7 @@ func (l *Lifecycle) Backstop(ctx context.Context) (BackstopResult, error) {
 								l.log.WarnContext(ctx, "backstop_export_object_delete_failed",
 									append([]any{"error", logger.ScrubErr(derr, e.UID).Error()}, logger.TraceAttrs(ctx)...)...)
 							}
+							l.warnPartsLeft(ctx, e, l.deleteExportParts(ctx, e.ObjectPath, e.Job))
 						}
 						failed.Add(1)
 					case errors.Is(err, ErrJobConflict), isNotFound(err):

@@ -241,60 +241,79 @@ type exportedPoll struct {
 }
 
 // ExportUser implements Exporter: it streams {"userId": ..., "posts": [...]} to w, newest first, in pages of
-// opsPage (memory stays bounded).
+// opsPage (memory stays bounded). It is ExportUserPage called until done, so the bytes are the same either way.
 func (r *FirestoreRepo) ExportUser(ctx context.Context, uid string, w io.Writer) error {
-	if _, err := fmt.Fprintf(w, `{"userId":%q,"posts":[`, uid); err != nil {
-		return fmt.Errorf("posts: write export: %w", err)
+	var cur ExportCursor
+	for {
+		next, done, err := r.ExportUserPage(ctx, uid, cur, w)
+		if err != nil || done {
+			return err
+		}
+		cur = next
+	}
+}
+
+// ExportCursor resumes ExportUserPage: the createdAt and id of the last post written. The zero value starts the
+// section (writes its opening). It is saved between export deliveries, so its JSON shape is a persisted contract.
+type ExportCursor struct {
+	AfterAt time.Time `json:"afterAt"`
+	AfterID string    `json:"afterId"`
+}
+
+// ExportUserPage implements PagedExporter: one call reads one page (<= opsPage posts, Q-E resumed after cur) and writes
+// it; the first call also writes the opening and the call whose page comes back short the closing ]}. Written one after
+// another the pieces are exactly what ExportUser writes, so an export too large for one delivery can stop between pages
+// and resume in the next one (audit P1-4).
+func (r *FirestoreRepo) ExportUserPage(ctx context.Context, uid string, cur ExportCursor, w io.Writer) (ExportCursor, bool, error) {
+	q := r.authorQuery(uid).Limit(opsPage)
+	if cur.AfterID == "" {
+		if _, err := fmt.Fprintf(w, `{"userId":%q,"posts":[`, uid); err != nil {
+			return ExportCursor{}, false, fmt.Errorf("posts: write export: %w", err)
+		}
+	} else {
+		q = q.StartAfter(cur.AfterAt, r.client.Collection(postsCollection).Doc(cur.AfterID))
+	}
+	docs, err := q.Documents(ctx).GetAll()
+	if err != nil {
+		return ExportCursor{}, false, fmt.Errorf("posts: export %s: query: %w", logger.HashUID(uid), err)
 	}
 	enc := json.NewEncoder(w)
-	first := true
-	var last *firestore.DocumentSnapshot
-	for {
-		q := r.authorQuery(uid).Limit(opsPage)
-		if last != nil {
-			q = q.StartAfter(last)
+	var next ExportCursor
+	for i, s := range docs {
+		var d postDoc
+		if err := s.DataTo(&d); err != nil {
+			return ExportCursor{}, false, fmt.Errorf("posts: export decode post %s: %w", s.Ref.ID, err)
 		}
-		docs, err := q.Documents(ctx).GetAll()
-		if err != nil {
-			return fmt.Errorf("posts: export %s: query: %w", logger.HashUID(uid), err)
+		ep := exportedPost{ID: s.Ref.ID, Text: d.Text, CreatedAt: d.CreatedAt.UTC(), Hashtags: d.Hashtags, Mentions: make([]string, 0, len(d.Mentions)), ReplyToPostID: d.ReplyToID,
+			PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ReplyPolicy: d.ReplyPolicy, BeaconID: d.BeaconID,
+			ViewCount: max(d.ViewCount, 0)}
+		if po := d.Poll.toPoll(); po != nil {
+			ep.Poll = &exportedPoll{Choices: po.Options, ClosesAt: po.ClosesAt, Counts: po.Counts, Total: po.Total}
 		}
-		for _, s := range docs {
-			var d postDoc
-			if err := s.DataTo(&d); err != nil {
-				return fmt.Errorf("posts: export decode post %s: %w", s.Ref.ID, err)
-			}
-			ep := exportedPost{ID: s.Ref.ID, Text: d.Text, CreatedAt: d.CreatedAt.UTC(), Hashtags: d.Hashtags, Mentions: make([]string, 0, len(d.Mentions)), ReplyToPostID: d.ReplyToID,
-				PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ReplyPolicy: d.ReplyPolicy, BeaconID: d.BeaconID,
-				ViewCount: max(d.ViewCount, 0)}
-			if po := d.Poll.toPoll(); po != nil {
-				ep.Poll = &exportedPoll{Choices: po.Options, ClosesAt: po.ClosesAt, Counts: po.Counts, Total: po.Total}
-			}
-			if k := Kind(d.Kind); k == KindRepost || k == KindQuote {
-				ep.Kind, ep.RepostOfID, ep.QuoteOfID = d.Kind, d.RepostOfID, d.QuoteOfID
-			}
-			if ep.Hashtags == nil {
-				ep.Hashtags = []string{}
-			}
-			for _, m := range d.Mentions {
-				ep.Mentions = append(ep.Mentions, m.Handle)
-			}
-			if !first {
-				if _, err := io.WriteString(w, ","); err != nil {
-					return fmt.Errorf("posts: write export: %w", err)
-				}
-			}
-			first = false
-			if err := enc.Encode(ep); err != nil {
-				return fmt.Errorf("posts: write export: %w", err)
+		if k := Kind(d.Kind); k == KindRepost || k == KindQuote {
+			ep.Kind, ep.RepostOfID, ep.QuoteOfID = d.Kind, d.RepostOfID, d.QuoteOfID
+		}
+		if ep.Hashtags == nil {
+			ep.Hashtags = []string{}
+		}
+		for _, m := range d.Mentions {
+			ep.Mentions = append(ep.Mentions, m.Handle)
+		}
+		if i > 0 || cur.AfterID != "" {
+			if _, err := io.WriteString(w, ","); err != nil {
+				return ExportCursor{}, false, fmt.Errorf("posts: write export: %w", err)
 			}
 		}
-		if len(docs) < opsPage {
-			break
+		if err := enc.Encode(ep); err != nil {
+			return ExportCursor{}, false, fmt.Errorf("posts: write export: %w", err)
 		}
-		last = docs[len(docs)-1]
+		next = ExportCursor{AfterAt: d.CreatedAt, AfterID: s.Ref.ID}
+	}
+	if len(docs) == opsPage {
+		return next, false, nil
 	}
 	if _, err := io.WriteString(w, "]}\n"); err != nil {
-		return fmt.Errorf("posts: write export: %w", err)
+		return ExportCursor{}, false, fmt.Errorf("posts: write export: %w", err)
 	}
-	return nil
+	return ExportCursor{}, true, nil
 }

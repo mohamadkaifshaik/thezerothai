@@ -113,6 +113,10 @@ type LifecycleDeps struct {
 	StartGate  time.Duration
 	// ExportBudget is a test seam for the export compose budget; zero means 22 s.
 	ExportBudget time.Duration
+	// ExportPagesPerDelivery is a test seam: when positive, an export delivery stops after that many section pages and
+	// continues in the next delivery (as it does when half its budget is gone), so a test can chain a large export
+	// without a slow clock. Zero means no page limit.
+	ExportPagesPerDelivery int
 	// RetryBackoff is the first jitter ceiling between retries of a failing step (doubled per retry); zero means 200 ms.
 	RetryBackoff time.Duration
 	// Snapshots and Flags enable the profile_snapshot_refresh job kind: Snapshots rewrites the author
@@ -138,6 +142,8 @@ type Lifecycle struct {
 	startGate  time.Duration
 	// exportBudget bounds the composing of one export (see defaultExportBudget).
 	exportBudget time.Duration
+	// exportPageCap is the ExportPagesPerDelivery test seam (0 = no limit).
+	exportPageCap int
 	// retryBackoff is the first jitter ceiling between retries of one failing step.
 	retryBackoff time.Duration
 	// snapshots and flags serve the profile_snapshot_refresh job; see LifecycleDeps.
@@ -165,7 +171,7 @@ func NewLifecycle(d LifecycleDeps) (*Lifecycle, error) {
 		repo: d.Repo, cache: d.Cache, pub: d.Publisher, objects: d.Objects, log: d.Log, projectID: d.ProjectID, now: d.Now,
 		retention: d.ExportRetention, urlTTL: d.ExportURLTTL,
 		workBudget: d.WorkBudget, startGate: d.StartGate, retryBackoff: d.RetryBackoff,
-		snapshots: d.Snapshots, flags: d.Flags,
+		snapshots: d.Snapshots, flags: d.Flags, exportPageCap: max(d.ExportPagesPerDelivery, 0),
 	}
 	if l.log == nil {
 		l.log = slog.Default()
