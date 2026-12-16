@@ -26,7 +26,8 @@
 //
 // API requirements (a local API against the emulators): ENV=local FEATURE_POSTS=on FEATURE_ENGAGEMENT=on, and these raised
 // because every virtual user shares 127.0.0.1: RATE_LIMIT_PER_IP_PER_MIN, RATE_LIMIT_PRE_AUTH_IP_PER_MIN,
-// RATE_LIMIT_POST_CREATE_PER_MIN (setup only). Leave ENGAGEMENT_MUTATIONS_PER_DAY unset (no daily like cap).
+// RATE_LIMIT_POST_CREATE_PER_MIN (setup only). The default ENGAGEMENT_MUTATIONS_PER_DAY
+// (1000) does not bind: each fan makes at most two engagement calls per run.
 //
 //   k6 run loadtest/scenarios/engagement_hot_post.js      # or: make loadtest SCENARIO=engagement_hot_post
 //   LIKE_RATE=25 REPOST_RATE=8 NUM_FANS=2000 k6 run loadtest/scenarios/engagement_hot_post.js   # a hotter post
