@@ -396,6 +396,7 @@ void main() {
       stubCached(snapshotOf([2, 1]));
       stubRefresh(snapshotOf([2, 1], since: 's1'));
       await cubit.load();
+      clearInteractions(timeline);
 
       final running = Completer<TimelineSnapshot>();
       when(() => timeline.refresh(feed)).thenAnswer((_) => running.future);
@@ -414,14 +415,15 @@ void main() {
       expect(ids(cubit.state), idsOf([3, 2, 1]));
       expect(cubit.state.newPosts, 0);
       expect(cubit.state.refreshing, isFalse);
-      // load, the automatic refresh, then the pull's own.
-      verify(() => timeline.refresh(feed)).called(3);
+      // The automatic refresh, then the pull's own.
+      verify(() => timeline.refresh(feed)).called(2);
     });
 
     test('an automatic refresh while one runs is still skipped', () async {
       stubCached(snapshotOf([2, 1]));
       stubRefresh(snapshotOf([2, 1], since: 's1'));
       await cubit.load();
+      clearInteractions(timeline);
 
       final running = Completer<TimelineSnapshot>();
       when(() => timeline.refresh(feed)).thenAnswer((_) => running.future);
@@ -430,8 +432,8 @@ void main() {
       running.complete(snapshotOf([2, 1], since: 's2'));
       await Future.wait([first, second]);
 
-      // load and the first automatic refresh only.
-      verify(() => timeline.refresh(feed)).called(2);
+      // The first automatic refresh only.
+      verify(() => timeline.refresh(feed)).called(1);
     });
   });
 
