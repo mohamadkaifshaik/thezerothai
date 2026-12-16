@@ -121,13 +121,13 @@ class _FollowingFeed extends StatelessWidget {
         GraphRepository? graphRepo;
         try {
           graphRepo = context.read<GraphRepository>();
-        } on Object {
+        } on ProviderNotFoundException {
           graphRepo = null;
         }
         EngagementCubit? engagementCubit;
         try {
           engagementCubit = context.read<EngagementCubit>();
-        } on Object {
+        } on ProviderNotFoundException {
           engagementCubit = null;
         }
         return TimelineCubit(
