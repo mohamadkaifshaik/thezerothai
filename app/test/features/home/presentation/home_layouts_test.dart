@@ -264,6 +264,49 @@ void main() {
     },
   );
 
+  for (final name in ['tablet', 'desktop']) {
+    testWidgets('$name: a pinned Community tab shows its membership card', (
+      tester,
+    ) async {
+      const community = HomeTabEntry(
+        kind: HomeTabKind.community,
+        id: 'C1',
+        title: 'Makers',
+      );
+      final feedKey = FeedKey.community(community.id);
+      when(() => tabs.tabs).thenReturn([community]);
+      when(
+        () => tabs.isPinned(HomeTabKind.community, community.id),
+      ).thenReturn(true);
+      when(() => timeline.sinceRefresh(feedKey)).thenReturn(null);
+      when(() => timeline.sinceRefreshAttempt(feedKey)).thenReturn(null);
+      final snapshot = TimelineSnapshot(
+        entries: [postEntry(1, text: 'Community post 1')],
+        sinceToken: 'community',
+        olderPageToken: '',
+      );
+      when(() => timeline.cached(feedKey)).thenAnswer((_) async => snapshot);
+      when(() => timeline.refresh(feedKey)).thenAnswer((_) async => snapshot);
+      final communities = _MockCommunities();
+      when(() => communities.getCommunity(community.id)).thenAnswer(
+        (_) async => pb.GetCommunityResponse(
+          community: pb.Community(
+            communityId: community.id,
+            name: 'Makers',
+            memberCount: Int64(12),
+            viewerRole: pb.CommunityRole.COMMUNITY_ROLE_MEMBER,
+          ),
+        ),
+      );
+      await open(tester, _sizes[name]!, communities: communities);
+      await tester.tap(find.text('Makers').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('12 members'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   group('the three looks', () {
     testWidgets('phone: the DZEROTH wordmark, no Post button', (tester) async {
       await open(tester, _sizes['phone']!);
