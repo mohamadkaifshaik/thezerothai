@@ -534,8 +534,18 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
               allowsScrollView: true,
               child: stack,
             );
-            // After every change of the rows, once laid out.
+            // After a change that can leave the view short, once laid out:
+            // the row count or a flag [_fillIfShort] reads (not every
+            // counter or engagement update).
             return BlocListener<TimelineCubit, TimelineState>(
+              listenWhen: (a, b) =>
+                  a.entries.length != b.entries.length ||
+                  a.hasMore != b.hasMore ||
+                  a.loadingMore != b.loadingMore ||
+                  a.refreshing != b.refreshing ||
+                  a.loadMoreFailed != b.loadMoreFailed ||
+                  a.status != b.status ||
+                  a.notice != b.notice,
               listener: (context, state) => WidgetsBinding.instance
                   .addPostFrameCallback((_) => _fillIfShort()),
               child: region,
