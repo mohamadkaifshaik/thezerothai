@@ -1563,4 +1563,57 @@ void main() {
       expect((await repo.cached(FeedKey.user('p1'))).authorProtected, isFalse);
     });
   });
+
+  group('a feed request that never answers', () {
+    late TimelineRepository quick;
+
+    setUp(() {
+      quick = TimelineRepository(
+        apiClient: ApiClient.withTransport(transport),
+        store: store,
+        gate: gate,
+        requestTimeout: const Duration(milliseconds: 50),
+      );
+    });
+
+    test('fails as NetworkException at the deadline and cancels the '
+        'request', () async {
+      hold = Completer<void>(); // never answered
+
+      await expectLater(quick.refresh(home), throwsA(isA<NetworkException>()));
+
+      final signal = transport.calledOptions.single!.signal!;
+      var aborted = false;
+      unawaited(signal.future.then((_) => aborted = true));
+      await Future<void>.delayed(Duration.zero);
+      expect(aborted, isTrue);
+    });
+
+    test('does not hold the feed: the next refresh is sent and '
+        'lands', () async {
+      hold = Completer<void>(); // never answered
+      await expectLater(quick.refresh(home), throwsA(isA<NetworkException>()));
+      giveHome([5, 4], since: 's1');
+
+      final snapshot = await quick.refresh(home);
+
+      expect(transport.calledOptions, hasLength(2));
+      expect(ids(snapshot), idsOf([5, 4]));
+    });
+
+    test('an answer inside the deadline is kept and its request is not '
+        'cancelled', () async {
+      giveHome([5, 4], since: 's1');
+
+      final snapshot = await quick.refresh(home);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      final signal = transport.calledOptions.single!.signal!;
+      var aborted = false;
+      unawaited(signal.future.then((_) => aborted = true));
+      await Future<void>.delayed(Duration.zero);
+      expect(aborted, isFalse);
+      expect(ids(snapshot), idsOf([5, 4]));
+    });
+  });
 }
