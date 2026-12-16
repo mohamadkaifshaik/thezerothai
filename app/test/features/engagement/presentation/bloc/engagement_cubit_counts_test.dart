@@ -47,7 +47,7 @@ void main() {
   late _MockRepo repo;
   late DateTime now;
   late EngagementCubit cubit;
-  final t0 = DateTime.utc(2026, 12, 16, 10);
+  final t0 = DateTime.now().toUtc();
 
   setUp(() {
     repo = _MockRepo();

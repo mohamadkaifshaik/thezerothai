@@ -20,7 +20,7 @@ pb.PostView _row({
 );
 
 void main() {
-  final acted = DateTime.utc(2026, 12, 16, 10);
+  final acted = DateTime.now().toUtc();
 
   group('agreesWith (audit E-06)', () {
     test('a REPOST row (no counts) agrees with the original row', () {
