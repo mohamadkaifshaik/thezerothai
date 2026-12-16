@@ -390,6 +390,49 @@ void main() {
         verify(() => timeline.refresh(feed)).called(1);
       },
     );
+
+    test('a pull while an automatic refresh runs waits for it, then asks '
+        'again and shows the new posts in place', () async {
+      stubCached(snapshotOf([2, 1]));
+      stubRefresh(snapshotOf([2, 1], since: 's1'));
+      await cubit.load();
+
+      final running = Completer<TimelineSnapshot>();
+      when(() => timeline.refresh(feed)).thenAnswer((_) => running.future);
+      final automatic = cubit.refreshIfStale();
+      expect(cubit.state.refreshing, isTrue);
+
+      var pulled = false;
+      final pull = cubit.refresh().then((_) => pulled = true);
+      await pumpEventQueue();
+      expect(pulled, isFalse, reason: 'the pull waits for the running one');
+
+      running.complete(snapshotOf([3, 2, 1], since: 's2'));
+      await automatic;
+      await pull;
+
+      expect(ids(cubit.state), idsOf([3, 2, 1]));
+      expect(cubit.state.newPosts, 0);
+      expect(cubit.state.refreshing, isFalse);
+      // load, the automatic refresh, then the pull's own.
+      verify(() => timeline.refresh(feed)).called(3);
+    });
+
+    test('an automatic refresh while one runs is still skipped', () async {
+      stubCached(snapshotOf([2, 1]));
+      stubRefresh(snapshotOf([2, 1], since: 's1'));
+      await cubit.load();
+
+      final running = Completer<TimelineSnapshot>();
+      when(() => timeline.refresh(feed)).thenAnswer((_) => running.future);
+      final first = cubit.refreshIfStale();
+      final second = cubit.refreshIfStale();
+      running.complete(snapshotOf([2, 1], since: 's2'));
+      await Future.wait([first, second]);
+
+      // load and the first automatic refresh only.
+      verify(() => timeline.refresh(feed)).called(2);
+    });
   });
 
   group('rate limiting', () {
