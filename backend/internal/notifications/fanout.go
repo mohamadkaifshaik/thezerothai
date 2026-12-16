@@ -248,6 +248,15 @@ func NewFanout(d FanoutDeps) *Fanout {
 	return &Fanout{d: d, folds: newFoldCoalescer(d.Repo, d.LikeFoldWindow)}
 }
 
+// foldLike folds a duplicate like's actor into its collapsed row: through the coalescer when it has a window, else at
+// once on the fan-out's current Repo (as before coalescing), so a Repo swapped in after NewFanout is the one written.
+func (f *Fanout) foldLike(ctx context.Context, recipient, id string, a Actor, at time.Time) error {
+	if f.folds == nil || f.folds.window <= 0 {
+		return f.d.Repo.AddActor(ctx, recipient, id, a, at)
+	}
+	return f.folds.add(ctx, recipient, id, a, at)
+}
+
 // Outcome counts what one delivery did, for the one log line per delivery.
 type Outcome struct {
 	Created, Duplicate, Suppressed, Dropped, Pushed, Pruned int
@@ -400,7 +409,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		if !created {
 			out.Duplicate++
 			if e.Type == TypeLike {
-				if err := f.folds.add(ctx, r, n.ID, actor, now); err != nil {
+				if err := f.foldLike(ctx, r, n.ID, actor, now); err != nil {
 					errs = append(errs, err)
 				} else {
 					// The fold moves the row's createdAt forward, so it counts as unread again: evict the cached
