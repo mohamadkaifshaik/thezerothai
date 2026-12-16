@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
@@ -36,6 +37,12 @@ var restrictNow = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
 // callRestricted serves proc behind the restriction interceptor as uid and returns the call's error.
 func callRestricted(t *testing.T, rc restrictionGetter, uid, proc string, msg *messagingv1.SendMessageRequest) error {
 	t.Helper()
+	return callRestrictedWith(t, rc, uid, proc, msg, false)
+}
+
+// callRestrictedWith is callRestricted with RESTRICTED_BLOCKS_ENGAGEMENT set to blockEngagement.
+func callRestrictedWith(t *testing.T, rc restrictionGetter, uid, proc string, msg *messagingv1.SendMessageRequest, blockEngagement bool) error {
+	t.Helper()
 	withUID := connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			if uid != "" {
@@ -46,7 +53,7 @@ func callRestricted(t *testing.T, rc restrictionGetter, uid, proc string, msg *m
 	})
 	h := connect.NewUnaryHandler(proc, func(context.Context, *connect.Request[messagingv1.SendMessageRequest]) (*connect.Response[messagingv1.SendMessageRequest], error) {
 		return connect.NewResponse(&messagingv1.SendMessageRequest{}), nil
-	}, connect.WithInterceptors(withUID, restrictionsInterceptor(rc, func() time.Time { return restrictNow })))
+	}, connect.WithInterceptors(withUID, restrictionsInterceptorWith(rc, func() time.Time { return restrictNow }, blockEngagement)))
 	mux := http.NewServeMux()
 	mux.Handle(proc, h)
 	srv := httptest.NewServer(mux)
@@ -123,13 +130,44 @@ func TestRestrictions_FailClosedAndAnonymous(t *testing.T) {
 }
 
 // Every procedure the restriction sets name is a registered one, so a rename cannot silently drop a restriction.
+// TestRestrictions_EngagementSwitch: by default a posting-restricted account can still like and vote (today's
+// behavior); with RESTRICTED_BLOCKS_ENGAGEMENT on both are refused while the restriction lasts, unliking and undoing a
+// repost stay open, and an account with no restriction is never affected (Engagement audit E-08).
+func TestRestrictions_EngagementSwitch(t *testing.T) {
+	posting := &fixedRestrictions{r: moderation.Restrictions{PostingUntil: restrictNow.Add(time.Hour)}}
+	expired := &fixedRestrictions{r: moderation.Restrictions{PostingUntil: restrictNow.Add(-time.Hour)}}
+	like := engagementv1connect.EngagementServiceLikePostProcedure
+	vote := engagementv1connect.EngagementServiceVotePollProcedure
+	for _, proc := range []string{like, vote} {
+		if err := callRestrictedWith(t, posting, "u", proc, nil, false); err != nil {
+			t.Errorf("%s under a posting restriction with the switch off = %v, want allowed", proc, err)
+		}
+		err := callRestrictedWith(t, posting, "u", proc, nil, true)
+		if code, msg := restrictedCode(err); code != connect.CodePermissionDenied || msg == "" {
+			t.Errorf("%s under a posting restriction with the switch on = %v %q, want permission denied", proc, code, msg)
+		}
+		if err := callRestrictedWith(t, expired, "u", proc, nil, true); err != nil {
+			t.Errorf("%s after the restriction ended = %v, want allowed", proc, err)
+		}
+	}
+	for _, proc := range []string{engagementv1connect.EngagementServiceUnlikePostProcedure, engagementv1connect.EngagementServiceUndoRepostProcedure} {
+		if err := callRestrictedWith(t, posting, "u", proc, nil, true); err != nil {
+			t.Errorf("%s under a posting restriction with the switch on = %v, want allowed", proc, err)
+		}
+	}
+	// RepostPost is refused either way: it was already a posting procedure.
+	if err := callRestrictedWith(t, posting, "u", engagementv1connect.EngagementServiceRepostPostProcedure, nil, false); err == nil {
+		t.Error("RepostPost passed a posting restriction with the switch off")
+	}
+}
+
 func TestRestrictions_SetsNameRegisteredProcedures(t *testing.T) {
 	known := map[string]bool{}
 	procs, _ := uidScanProcedures()
 	for _, p := range procs {
 		known[p] = true
 	}
-	for _, set := range [][]string{postingProcedures(), messagingProcedures(), enforcementReachable()} {
+	for _, set := range [][]string{postingProcedures(), messagingProcedures(), enforcementReachable(), engagementProcedures()} {
 		for _, p := range set {
 			if !known[p] {
 				t.Errorf("%s is not a registered procedure", p)

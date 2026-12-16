@@ -531,6 +531,10 @@ type Config struct {
 	VisionScreenThumb bool
 	// VideoCaptions enables Google Cloud Speech-to-Text for user-selected audio.
 	VideoCaptions bool
+	// RestrictedBlocksEngagement is RESTRICTED_BLOCKS_ENGAGEMENT (default false): while an account's posting
+	// restriction is active, LikePost and VotePoll are refused too. Off keeps today's behavior, where a
+	// posting-restricted account can still like and vote (Engagement audit E-08).
+	RestrictedBlocksEngagement bool
 	// RealtimeWS is REALTIME_WS (default false): registers the /ws/messaging WebSocket and its
 	// /internal/pubsub/realtime-fanout push route, and lets CreateRealtimeTicket mint tickets. Off until the realtime
 	// design is redone (no cross-instance delivery, 30 s Cloud Run request timeout, unchecked typing frames; production
@@ -881,6 +885,16 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: SHARES_RECORDED_PER_DAY must be > 0 (got %d)", sharesRecordedPerDay)
 	}
 	rl.SharesRecordedPerDay = int64(sharesRecordedPerDay)
+	// Like/repost daily call cap (limit_name "engagement_mutation_daily"); see RateLimitConfig.EngagementMutationsPerDay.
+	// 0 (the default) means no daily cap.
+	engagementMutationsPerDay, err := getInt("ENGAGEMENT_MUTATIONS_PER_DAY", 0)
+	if err != nil {
+		return Config{}, err
+	}
+	if engagementMutationsPerDay < 0 {
+		return Config{}, fmt.Errorf("config: ENGAGEMENT_MUTATIONS_PER_DAY must be >= 0 (got %d)", engagementMutationsPerDay)
+	}
+	rl.EngagementMutationsPerDay = int64(engagementMutationsPerDay)
 	// MarkNotInterested daily call cap (limit_name "explore_hidden_daily"); see RateLimitConfig.ExploreHiddenPerDay. A cap
 	// of 0 would lock every user out of the RPC.
 	exploreHiddenPerDay, err := getInt("EXPLORE_HIDDEN_PER_DAY", 300)
@@ -1236,6 +1250,10 @@ func Load() (Config, error) {
 	videoCaptions, err := strconv.ParseBool(getenv("VIDEO_CAPTIONS", "false"))
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid VIDEO_CAPTIONS (want true|false)")
+	}
+	restrictedBlocksEngagement, err := strconv.ParseBool(getenv("RESTRICTED_BLOCKS_ENGAGEMENT", "false"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid RESTRICTED_BLOCKS_ENGAGEMENT (want true|false)")
 	}
 	switch v := strings.ToLower(getenv("AUTH_IDENTITY_AUDIT", "false")); v {
 	case "true", "1":
@@ -1739,6 +1757,7 @@ func Load() (Config, error) {
 		MediaPublicBaseURL:           strings.TrimRight(getenv("MEDIA_PUBLIC_BASE_URL", "https://storage.googleapis.com/"+mediaBucket), "/"),
 		VisionScreenThumb:            visionScreenThumb,
 		VideoCaptions:                videoCaptions,
+		RestrictedBlocksEngagement:   restrictedBlocksEngagement,
 		RealtimeWS:                   realtimeWS,
 		ProfileMediaRetire:           profileMediaRetire,
 		MediaOrphanSweep:             mediaOrphanSweep,

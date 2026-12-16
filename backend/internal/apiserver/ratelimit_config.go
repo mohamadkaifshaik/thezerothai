@@ -86,8 +86,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlReport := ratelimit.NewLimiter(cfg.RateLimit.ReportPerMinute, idleBucketTTL)
 
 	// LikePost, UnlikePost, RepostPost and UndoRepost share one per-user bucket
-	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). Likes and reposts have no daily bound (those quotas were
-	// removed): only this per-minute bucket limits them.
+	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). By default likes and reposts have no daily bound (those quotas were
+	// removed): only this per-minute bucket limits them. ENGAGEMENT_MUTATIONS_PER_DAY > 0 adds one optional daily cap
+	// they share (see addEngagementDailyCap; Engagement audit E-07).
 	rlEngagement := ratelimit.NewLimiter(cfg.RateLimit.LikesPerUserPerMinute, idleBucketTTL)
 
 	// VotePoll has its own per-user bucket (RATE_LIMIT_POLL_VOTE_PER_MIN, 30/min per instance). The natural key admits one
@@ -281,7 +282,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlMediaFinalize := ratelimit.NewLimiter(cfg.RateLimit.MediaFinalizePerMinute, idleBucketTTL)
 	rlVideoCaptions := ratelimit.NewLimiter(8, idleBucketTTL)
 
-	return ratelimit.Config{
+	rlc := ratelimit.Config{
 		Default: rlDefault,
 		PerProcedure: map[string]*ratelimit.Limiter{
 			timelinev1connect.TimelineServiceGetHomeTimelineProcedure:  rlHomeTimeline,
@@ -486,6 +487,35 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 		},
 		IP:               rlIP,
 		TrustedProxyHops: cfg.TrustedProxyHops,
+	}
+	addEngagementDailyCap(rlc.DailyCaps, cfg.RateLimit.EngagementMutationsPerDay)
+	return rlc
+}
+
+// engagementMutationDailyName is the limit_name of the optional like/repost daily cap.
+const engagementMutationDailyName = "engagement_mutation_daily"
+
+// addEngagementDailyCap puts one daily cap, shared by LikePost, UnlikePost, RepostPost and UndoRepost, into caps when
+// perDay > 0. perDay 0 (the default) adds nothing, so likes and reposts keep only the per-minute bucket. The cap is
+// counted per instance (ratelimit.DailyCap), like the other in-memory daily caps; a value of 0 is skipped rather than
+// built because ratelimit.NewDailyCap turns a limit <= 0 into 1 (Engagement audit E-07).
+func addEngagementDailyCap(caps map[string]ratelimit.NamedDailyCap, perDay int64) {
+	if perDay <= 0 {
+		return
+	}
+	dailyCap := ratelimit.NewDailyCap(perDay)
+	for _, proc := range engagementMutationProcedures() {
+		caps[proc] = ratelimit.NamedDailyCap{Name: engagementMutationDailyName, Cap: dailyCap}
+	}
+}
+
+// engagementMutationProcedures are the four like/repost writes that share the per-minute engagement bucket.
+func engagementMutationProcedures() []string {
+	return []string{
+		engagementv1connect.EngagementServiceLikePostProcedure,
+		engagementv1connect.EngagementServiceUnlikePostProcedure,
+		engagementv1connect.EngagementServiceRepostPostProcedure,
+		engagementv1connect.EngagementServiceUndoRepostProcedure,
 	}
 }
 

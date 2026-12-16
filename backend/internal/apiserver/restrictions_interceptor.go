@@ -61,6 +61,17 @@ func postingProcedures() []string {
 	}
 }
 
+// engagementProcedures are the light public engagement calls a posting-restricted account may still make by default:
+// a like and a poll vote. With RESTRICTED_BLOCKS_ENGAGEMENT on they are refused while posting is restricted, like
+// postingProcedures (RepostPost already is). Unlike and UndoRepost stay open so the account can take its own
+// engagement back (Engagement audit E-08).
+func engagementProcedures() []string {
+	return []string{
+		engagementv1connect.EngagementServiceLikePostProcedure,
+		engagementv1connect.EngagementServiceVotePollProcedure,
+	}
+}
+
 // messagingProcedures send or change messages: refused while messaging is restricted, except an MLS control message
 // (it keeps the group's encryption state consistent for everyone and carries no user content).
 func messagingProcedures() []string {
@@ -94,9 +105,21 @@ func restricted(what string, until time.Time) error {
 }
 
 // restrictionsInterceptor refuses what the caller's live restrictions forbid. A call without a uid (profile-exempt,
-// already gated upstream) passes. A failed read is an internal error, like account status (fail closed).
+// already gated upstream) passes. A failed read is an internal error, like account status (fail closed). Likes and
+// poll votes stay open under a posting restriction; restrictionsInterceptorWith can close them.
 func restrictionsInterceptor(rc restrictionGetter, now func() time.Time) connect.UnaryInterceptorFunc {
+	return restrictionsInterceptorWith(rc, now, false)
+}
+
+// restrictionsInterceptorWith is restrictionsInterceptor with blockEngagement (RESTRICTED_BLOCKS_ENGAGEMENT): when
+// true, engagementProcedures are refused while posting is restricted too.
+func restrictionsInterceptorWith(rc restrictionGetter, now func() time.Time, blockEngagement bool) connect.UnaryInterceptorFunc {
 	reachable, posting, messaging := procedureSet(enforcementReachable()), procedureSet(postingProcedures()), procedureSet(messagingProcedures())
+	if blockEngagement {
+		for _, p := range engagementProcedures() {
+			posting[p] = struct{}{}
+		}
+	}
 	return func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 			proc := req.Spec().Procedure
