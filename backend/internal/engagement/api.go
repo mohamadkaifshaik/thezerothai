@@ -92,9 +92,10 @@ type Repo interface {
 	Unlike(ctx context.Context, uid, postID string, known int64, authorID string) (removed bool, err error)
 	// Repost runs the repost transaction.
 	Repost(ctx context.Context, p RepostParams) (RepostResult, error)
-	// UndoRepost deletes the repost of originalID, if any.
+	// UndoRepost deletes the repost of originalID, if any. known is the original's repostCount as the service read it
+	// (0 when not found): it routes the counter write, like Unlike's.
 	// authorID is the original's author ("" when not found), for the creator stats undo.
-	UndoRepost(ctx context.Context, uid, originalID, authorID string) (UndoResult, error)
+	UndoRepost(ctx context.Context, uid, originalID string, known int64, authorID string) (UndoResult, error)
 	// TrimLikes removes ids from userLikes.recent (best effort).
 	TrimLikes(ctx context.Context, uid string, recent, reposts []string) error
 }

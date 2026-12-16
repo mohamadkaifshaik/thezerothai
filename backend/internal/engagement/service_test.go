@@ -42,6 +42,7 @@ type fakeRepo struct {
 	trimCtxErrs   []error
 	trimDeadlines []bool // whether each TrimLikes ctx carried a deadline
 	trimRepost    [][]string
+	undoKnown     []int64 // the known repostCount of each UndoRepost call
 	undoIDs       []string
 	unlikeIDs     []string
 	unlikeKnown   []int64
@@ -76,9 +77,10 @@ func (f *fakeRepo) Repost(_ context.Context, p RepostParams) (RepostResult, erro
 	return f.repostRes, f.repostErr
 }
 
-func (f *fakeRepo) UndoRepost(_ context.Context, _, postID, _ string) (UndoResult, error) {
+func (f *fakeRepo) UndoRepost(_ context.Context, _, postID string, known int64, _ string) (UndoResult, error) {
 	f.mu.Lock()
 	f.undoIDs = append(f.undoIDs, postID)
+	f.undoKnown = append(f.undoKnown, known)
 	f.mu.Unlock()
 	return f.undoRes, nil
 }
@@ -492,6 +494,35 @@ func TestViewer_CachesOneReadAndDegrades(t *testing.T) {
 	}
 }
 
+// A like on an instance with no cached userLikes still trims: the list is read once (which caches it), so a user
+// whose likes land on instances that never cached them cannot grow the arrays past their cap.
+func TestLike_TrimsOnACacheMiss(t *testing.T) {
+	e := newEnv(t)
+	// The doc as read after the like committed: the list at the threshold plus the new like.
+	e.repo.loaded = UserLikes{Recent: append(overCapLikes(), pidA)}
+	if _, err := e.m.Like(e.ctx, "viewer", keyOK, pidA); err != nil {
+		t.Fatal(err)
+	}
+	e.repo.mu.Lock()
+	trims, loads := append([][]string(nil), e.repo.trims...), e.repo.loads
+	e.repo.mu.Unlock()
+	if loads != 1 {
+		t.Fatalf("userLikes loads = %d, want 1 (the miss reads once)", loads)
+	}
+	if len(trims) != 1 || len(trims[0]) != trimChunk {
+		t.Fatalf("trims = %v, want one chunk of %d", trims, trimChunk)
+	}
+	if _, err := e.m.Like(e.ctx, "viewer", "engagement-key-0002", pidB); err != nil {
+		t.Fatal(err)
+	}
+	e.repo.mu.Lock()
+	loads = e.repo.loads
+	e.repo.mu.Unlock()
+	if loads != 1 {
+		t.Fatalf("userLikes loads = %d after a second like, want 1 (the first read was cached)", loads)
+	}
+}
+
 func TestLike_TrimsOldestHundredOverCapPlusSlack(t *testing.T) {
 	e := newEnv(t)
 	recent := make([]string, MaxRecentLikes+trimSlack)
@@ -784,6 +815,10 @@ func TestUndoAndUnlike_OriginalGone(t *testing.T) {
 		if len(e.repo.undoIDs) != 1 || e.repo.undoIDs[0] != pidA {
 			t.Fatalf("repo undo ids = %v, want the original %s", e.repo.undoIDs, pidA)
 		}
+		// The original's repostCount as read routes the -1 (hot originals take it on their shards).
+		if len(e.repo.undoKnown) != 1 || e.repo.undoKnown[0] != 2 {
+			t.Fatalf("undo known = %v, want [2] (the original's repostCount)", e.repo.undoKnown)
+		}
 		if r.PostID != pidA || r.RepostCount != 1 || len(e.posts.counts) != 1 || e.posts.counts[0] != pidA+":0:-1" {
 			t.Fatalf("r=%+v counts=%v", r, e.posts.counts)
 		}
@@ -798,6 +833,9 @@ func TestUndoAndUnlike_OriginalGone(t *testing.T) {
 		}
 		if len(e.repo.undoIDs) != 1 || e.repo.undoIDs[0] != pidA {
 			t.Fatalf("repo undo ids = %v, want the original %s (not the REPOST id)", e.repo.undoIDs, pidA)
+		}
+		if len(e.repo.undoKnown) != 1 || e.repo.undoKnown[0] != 0 {
+			t.Fatalf("undo known = %v, want [0]: a gone original routes nothing hot", e.repo.undoKnown)
 		}
 	})
 	t.Run("unlike by a REPOST id whose original is gone", func(t *testing.T) {
