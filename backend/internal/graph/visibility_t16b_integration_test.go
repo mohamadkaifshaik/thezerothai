@@ -123,14 +123,16 @@ var matrixScenarios = []struct {
 		// visible to A, but B is hidden from A's own blocked list (D9 "own lists").
 		name: "A_blocked_B_and_B_blocked_A",
 		ops:  []matrixOp{{"block", uidA, uidB}, {"block", uidB, uidA}},
+		// A's Blocked list keeps B as an unavailable row (id only) so A can still unblock B (Graph audit H2).
 		want: matrixExpect{getProfile: "not_found", lists: "not_found", follow: "not_found",
-			rel: map[string][2]bool{uidB: {true, false}}},
+			rel: map[string][2]bool{uidB: {true, false}}, ownBlocked: []string{uidB}},
 	},
 	{
 		name: "A_muted_B_and_B_blocked_A",
 		ops:  []matrixOp{{"mute", uidA, uidB}, {"block", uidB, uidA}},
+		// A's Muted list keeps B as an unavailable row (id only) so A can still unmute B (Graph audit H2).
 		want: matrixExpect{getProfile: "not_found", lists: "not_found", follow: "not_found",
-			rel: map[string][2]bool{uidB: {false, true}}},
+			rel: map[string][2]bool{uidB: {false, true}}, ownMuted: []string{uidB}},
 	},
 }
 
@@ -223,7 +225,7 @@ func TestVisibilityMatrix_Integration(t *testing.T) {
 				}
 			}
 
-			// A's own lists: blocked/muted entries minus anyone who blocked A.
+			// A's own lists: every blocked/muted entry; anyone who blocked A is an unavailable row with no profile fields.
 			bl, err := a.graph.ListBlockedUsers(ctx, connect.NewRequest(&graphv1.ListBlockedUsersRequest{PageSize: 20}))
 			if err != nil {
 				t.Fatalf("ListBlockedUsers: %v", err)
@@ -234,6 +236,11 @@ func TestVisibilityMatrix_Integration(t *testing.T) {
 			ml, err := a.graph.ListMutedUsers(ctx, connect.NewRequest(&graphv1.ListMutedUsersRequest{PageSize: 20}))
 			if err != nil {
 				t.Fatalf("ListMutedUsers: %v", err)
+			}
+			for _, it := range append(append([]*graphv1.UserListItem{}, bl.Msg.GetUsers()...), ml.Msg.GetUsers()...) {
+				if it.GetUnavailable() && (it.GetUser().GetHandle() != "" || it.GetUser().GetDisplayName() != "" || it.GetBio() != "") {
+					t.Errorf("unavailable row %s leaks profile fields", it.GetUser().GetUserId())
+				}
 			}
 			if got := sortedUIDs(ml.Msg.GetUsers()); !reflect.DeepEqual(got, orEmpty(want.ownMuted)) {
 				t.Errorf("ListMutedUsers = %v, want %v", got, want.ownMuted)
