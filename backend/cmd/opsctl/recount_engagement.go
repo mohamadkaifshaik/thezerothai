@@ -9,7 +9,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 )
 
-// recountEngagementUsage documents `opsctl recount-likes` and `opsctl recount-reposts` (engagement audit E-04).
+// recountEngagementUsage documents `opsctl recount-likes` and `opsctl recount-reposts` (engagement audit E-05).
 const recountEngagementUsage = `  opsctl recount-likes   --project P --post POST_ID [--write]
   opsctl recount-reposts --project P --post POST_ID [--write]
                           (repairs posts/{id}.likeCount / repostCount from count() of the post's likes / reposts docs; dry

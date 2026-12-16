@@ -1,4 +1,4 @@
-// repo_recount.go is engagement's side of opsctl recount-likes and recount-reposts (E-04): the count() of a post's likes
+// repo_recount.go is engagement's side of opsctl recount-likes and recount-reposts (E-05): the count() of a post's likes
 // and reposts docs, the truth the post's likeCount and repostCount should match.
 package engagement
 

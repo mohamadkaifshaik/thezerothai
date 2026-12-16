@@ -11,7 +11,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 )
 
-// TestRepo_EngagementRecount (E-04): the doc counts opsctl recount-likes / recount-reposts compare against, and the
+// TestRepo_EngagementRecount (E-05): the doc counts opsctl recount-likes / recount-reposts compare against, and the
 // shard-aware repair of likeCount and repostCount.
 func TestRepo_EngagementRecount(t *testing.T) {
 	e := newRepoEnv(t)
