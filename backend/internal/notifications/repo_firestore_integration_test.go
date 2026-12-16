@@ -119,6 +119,33 @@ func TestIntegration_AddActorFoldsAndMovesCreatedAt(t *testing.T) {
 	mustNoErr(t, repo.AddActor(context.Background(), "bob", "gone", Actor{UserID: "carol"}, t0))
 }
 
+// TestIntegration_AddActorsFoldsSeveralInOneWrite: the fan-out's coalesced fold adds only the actors new to the row,
+// moves actorCount by that many, shows the last new one, and writes nothing when none is new.
+func TestIntegration_AddActorsFoldsSeveralInOneWrite(t *testing.T) {
+	client := newTestClient(t)
+	repo := NewFirestoreRepo(client)
+	ctx := context.Background()
+	_, err := repo.Create(ctx, "bob", row("like_many", TypeLike, "alice", t0))
+	mustNoErr(t, err)
+	at := t0.Add(time.Minute)
+	as := []Actor{{UserID: "carol", Handle: "h_carol"}, {UserID: "alice", Handle: "h_alice"}, {UserID: "dave", Handle: "h_dave"}, {UserID: "alice"}}
+	mustNoErr(t, repo.AddActors(ctx, "bob", "like_many", as, at))
+	rows, err := repo.List(ctx, "bob", ListQuery{Limit: 5})
+	mustNoErr(t, err)
+	if len(rows) != 1 || rows[0].ActorCount != 3 || len(rows[0].ActorIDs) != 3 || rows[0].Actor.UserID != "dave" || !rows[0].CreatedAt.Equal(at) {
+		t.Fatalf("rows = %+v", rows)
+	}
+	before, err := client.Doc("users/bob/notifications/like_many").Get(ctx)
+	mustNoErr(t, err)
+	mustNoErr(t, repo.AddActors(ctx, "bob", "like_many", as, at.Add(time.Minute)))
+	after, err := client.Doc("users/bob/notifications/like_many").Get(ctx)
+	mustNoErr(t, err)
+	if !after.UpdateTime.Equal(before.UpdateTime) {
+		t.Errorf("a fold of known actors wrote the row (update time %v -> %v)", before.UpdateTime, after.UpdateTime)
+	}
+	mustNoErr(t, repo.AddActors(ctx, "bob", "gone", as, at))
+}
+
 // TestIntegration_AddActorCapsTheHotDoc: a viral post's collapsed row keeps the last MaxActorIDs actors and a
 // running count, so the document does not grow without bound.
 func TestIntegration_AddActorCapsTheHotDoc(t *testing.T) {
