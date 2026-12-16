@@ -118,9 +118,16 @@ class _ExploreScreenState extends State<ExploreScreen>
     } on ProviderNotFoundException {
       areaChanges = null;
     }
+    GraphRepository? graph;
+    try {
+      graph = context.read<GraphRepository>();
+    } on ProviderNotFoundException {
+      graph = null;
+    }
     final cubit = NearbyPlansCubit(
       repository: context.read<BeaconsRepository>(),
       areaChanges: areaChanges,
+      relationshipChanges: graph == null ? null : relationshipChangesOf(graph),
     )..load();
     _nearbySub = cubit.stream.listen((s) {
       if (s.load == NearbyLoad.disabled && mounted && !_nearbyOff) {

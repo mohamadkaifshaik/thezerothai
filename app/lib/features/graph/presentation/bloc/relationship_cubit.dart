@@ -30,6 +30,11 @@ extension RelationshipUpdate on graph.Relationship {
 /// unblock/mute/unmute, with rollback on failure (project rule: "Optimistic
 /// updates with rollback"). One instance per (viewer, target) pair — created
 /// fresh for every profile header and every list row.
+///
+/// Taps never get lost: one made while a call is in flight shows at once and
+/// is sent when that call answers (last tap wins, so Follow, Unfollow,
+/// Follow sends at most two calls and a tap back to the in-flight state
+/// sends none). A failure rolls back to what the server last confirmed.
 class RelationshipCubit extends Cubit<RelationshipState> {
   RelationshipCubit({
     required GraphRepository graphRepository,
@@ -122,46 +127,109 @@ class RelationshipCubit extends Cubit<RelationshipState> {
     call: (key) => _graphRepository.unmute(userId: userId, idempotencyKey: key),
   );
 
+  /// A tap made while another mutation is in flight. Only the latest is
+  /// kept (last tap wins): it shows at once, runs once the in-flight call
+  /// answers, and is dropped when that answer already matches it.
+  _Op? _queued;
+
+  /// What the in-flight call will show if the server agrees.
+  graph.Relationship? _inFlightTarget;
+
   Future<void> _mutate({
     required String Function() keyOf,
     required void Function() onSuccess,
     required graph.Relationship Function(graph.Relationship current) optimistic,
     required Future<graph.Relationship> Function(String key) call,
-  }) async {
-    if (state.isUpdating) return;
-    final previous = state.relationship;
-    final key = keyOf();
-    emit(
-      state.copyWith(
-        relationship: optimistic(previous),
-        isUpdating: true,
-        error: null,
-      ),
-    );
-    try {
-      final updated = await call(key);
-      onSuccess();
-      if (isClosed) return;
-      emit(RelationshipState(relationship: updated));
-    } on AppException catch (e) {
-      // Roll back to the pre-optimistic relationship. Never auto-retry
-      // DegradedModeException; the caller decides whether to
-      // offer a manual retry, which reuses the same key via [keyOf].
-      if (isClosed) return;
-      emit(state.copyWith(relationship: previous, isUpdating: false, error: e));
-    } catch (_) {
-      // Not an AppException (e.g. the local drift write failed). Still roll
-      // back and clear isUpdating, or the cubit would stay "updating" forever
-      // (blocking retries and keeping anything waiting on it alive).
-      if (isClosed) return;
+  }) {
+    final op = _Op(keyOf, onSuccess, optimistic, call);
+    if (state.isUpdating) return _enqueue(op);
+    // Completes when this tap's own call answers; a queued tap after it
+    // runs on in the same loop.
+    unawaited(_run(op));
+    return op.done.future;
+  }
+
+  Future<void> _enqueue(_Op op) {
+    final shown = state.relationship;
+    final next = op.optimistic(shown);
+    // A repeat of what is already on screen: nothing new to send.
+    if (_same(next, shown)) return _queued?.done.future ?? Future.value();
+    _queued?.done.complete();
+    _queued = null;
+    if (_inFlightTarget != null && _same(next, _inFlightTarget!)) {
+      // Tapped back to what is already being sent: drop the queued flip.
+      emit(state.copyWith(relationship: next, error: null));
+      return Future.value();
+    }
+    _queued = op;
+    emit(state.copyWith(relationship: next, error: null));
+    return op.done.future;
+  }
+
+  Future<void> _run(_Op first) async {
+    var op = first;
+    var confirmed = state.relationship;
+    while (true) {
+      final target = op.optimistic(confirmed);
+      _inFlightTarget = target;
+      emit(state.copyWith(relationship: target, isUpdating: true, error: null));
+      try {
+        final updated = await op.call(op.keyOf());
+        op.onSuccess();
+        if (isClosed) {
+          _complete(op);
+          return _dropQueued();
+        }
+        confirmed = updated;
+        final next = _queued;
+        _queued = null;
+        if (next == null || _same(next.optimistic(updated), updated)) {
+          _inFlightTarget = null;
+          emit(RelationshipState(relationship: updated));
+          _complete(op);
+          next?.done.complete();
+          return;
+        }
+        _complete(op);
+        op = next;
+      } on AppException catch (e) {
+        // Roll back to the last relationship the server confirmed, and drop
+        // any queued tap: it was made on a state that never happened. Never
+        // auto-retry; a manual retry reuses the same key via [keyOf].
+        _fail(op, confirmed, e);
+        return;
+      } catch (_) {
+        // Not an AppException (e.g. the local drift write failed). Still roll
+        // back and clear isUpdating, or the cubit would stay "updating"
+        // forever (blocking retries and keeping anything waiting alive).
+        _fail(
+          op,
+          confirmed,
+          const UnknownApiException('Something went wrong.'),
+        );
+        return;
+      }
+    }
+  }
+
+  void _fail(_Op op, graph.Relationship confirmed, AppException e) {
+    _inFlightTarget = null;
+    if (!isClosed) {
       emit(
-        state.copyWith(
-          relationship: previous,
-          isUpdating: false,
-          error: const UnknownApiException('Something went wrong.'),
-        ),
+        state.copyWith(relationship: confirmed, isUpdating: false, error: e),
       );
     }
+    _complete(op);
+    _dropQueued();
+  }
+
+  void _complete(_Op op) {
+    if (!op.done.isCompleted) op.done.complete();
+  }
+
+  void _dropQueued() {
+    _queued?.done.complete();
+    _queued = null;
   }
 
   @override
@@ -169,6 +237,23 @@ class RelationshipCubit extends Cubit<RelationshipState> {
     await _changesSub?.cancel();
     return super.close();
   }
+}
+
+/// Same relationship on screen (protobuf `==` also compares which fields
+/// were set, so an explicit `false` and an unset one would differ).
+bool _same(graph.Relationship a, graph.Relationship b) =>
+    a.followState == b.followState &&
+    a.blocking == b.blocking &&
+    a.muting == b.muting;
+
+class _Op {
+  _Op(this.keyOf, this.onSuccess, this.optimistic, this.call);
+
+  final String Function() keyOf;
+  final void Function() onSuccess;
+  final graph.Relationship Function(graph.Relationship current) optimistic;
+  final Future<graph.Relationship> Function(String key) call;
+  final done = Completer<void>();
 }
 
 class _IntentKey {

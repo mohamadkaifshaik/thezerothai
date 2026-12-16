@@ -14,6 +14,7 @@ import '../../../../beacons/presentation/bloc/beacons_cubit.dart';
 import '../../../../beacons/presentation/bloc/beacons_state.dart';
 import '../../../../beacons/presentation/bloc/nearby_plans_cubit.dart';
 import '../../../../beacons/presentation/widgets/cards/beacon_row.dart';
+import '../../../../graph/data/graph_repository.dart';
 import '../../../../location/domain/location_feature_flag.dart';
 import '../explore/explore_nearby_section.dart';
 
@@ -30,6 +31,8 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
   Widget build(BuildContext context) {
     final location = isFeatureEnabled(context, kFeatureLocation);
     final repository = context.read<BeaconsRepository>();
+    final graph = context.read<GraphRepository?>();
+    final changes = graph == null ? null : relationshipChangesOf(graph);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -45,8 +48,10 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
         Expanded(
           child: nearby && location
               ? BlocProvider(
-                  create: (_) =>
-                      NearbyPlansCubit(repository: repository)..load(),
+                  create: (_) => NearbyPlansCubit(
+                    repository: repository,
+                    relationshipChanges: changes,
+                  )..load(),
                   child: BlocBuilder<NearbyPlansCubit, NearbyPlansState>(
                     builder: (context, state) {
                       final cubit = context.read<NearbyPlansCubit>();
@@ -79,7 +84,10 @@ class _PlanSearchResultsState extends State<PlanSearchResults> {
                   ),
                 )
               : BlocProvider(
-                  create: (_) => BeaconsCubit(repository: repository)..load(),
+                  create: (_) => BeaconsCubit(
+                    repository: repository,
+                    relationshipChanges: changes,
+                  )..load(),
                   child: BlocBuilder<BeaconsCubit, BeaconsState>(
                     builder: (context, state) {
                       final cubit = context.read<BeaconsCubit>();

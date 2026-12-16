@@ -28,6 +28,7 @@ import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../posts/data/posts_repository.dart';
+import '../data/hidden_actors.dart';
 import '../data/notifications_repository.dart';
 import '../data/notifications_store.dart' show NotificationEntry;
 import '../domain/notification_location.dart';
@@ -70,6 +71,7 @@ class NotificationsScreen extends StatelessWidget {
         repository: context.read<NotificationsRepository>(),
         badge: context.read<UnreadBadgeCubit>(),
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
+        hiddenActors: context.read<NotificationHiddenActors?>(),
       )..load(),
       child: const _NotificationsView(),
     );
@@ -221,7 +223,8 @@ class _NotificationsViewState extends State<_NotificationsView>
             key.$2,
             reportError,
             key.$1
-                ? () async => (await beaconsRepo!.getBeacon(key.$2)).beacon.title
+                ? () async =>
+                      (await beaconsRepo!.getBeacon(key.$2)).beacon.title
                 : () async => (await postsRepo!.getPost(key.$2)).post.text,
           ).then((changed) {
             if (changed) updated = true;

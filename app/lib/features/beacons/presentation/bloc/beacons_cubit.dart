@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../communities/data/communities_repository.dart';
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../../location/domain/location_models.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/page_merge.dart';
@@ -38,6 +39,7 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     this.debounce = const Duration(milliseconds: 250),
     Future<SavedAreaLookup> Function()? savedArea,
     Stream<Object?>? areaChanges,
+    Stream<RelationshipChange>? relationshipChanges,
   }) : _repository = repository,
        _communities = communitiesEnabled ? communities : null,
        _savedArea = savedArea,
@@ -45,6 +47,23 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     _areaSub = areaChanges?.listen((_) {
       if (!isClosed) unawaited(load());
     });
+    _relationshipSub = relationshipChanges?.listen((change) {
+      final r = change.relationship;
+      if (r.blocking || r.muting) hideOrganiser(change.userId);
+    });
+  }
+
+  StreamSubscription<RelationshipChange>? _relationshipSub;
+
+  /// The viewer blocked or muted [userId]: their plans leave the list at once
+  /// (the server leaves them out of every later page).
+  void hideOrganiser(String userId) {
+    if (isClosed) return;
+    final kept = [
+      for (final v in state.views)
+        if (v.beacon.organiser.userId != userId) v,
+    ];
+    if (kept.length != state.views.length) emit(state.copyWith(views: kept));
   }
 
   final Future<SavedAreaLookup> Function()? _savedArea;
@@ -58,6 +77,8 @@ class BeaconsCubit extends Cubit<BeaconsState> {
     // isClosed turns true at once (callers check it right after close()).
     unawaited(_areaSub?.cancel());
     _areaSub = null;
+    unawaited(_relationshipSub?.cancel());
+    _relationshipSub = null;
     return super.close();
   }
 

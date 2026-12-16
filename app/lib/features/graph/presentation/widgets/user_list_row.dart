@@ -134,8 +134,14 @@ class UserListRow extends StatelessWidget {
     // An account that is gone (the tombstone id): not openable and nothing to
     // do to it, so no follow, no managing action and no profile tap.
     final gone = isUnavailableUserId(user.userId);
-    final onProfileTap = gone ? null : this.onProfileTap;
-    final name = user.displayName.isNotEmpty
+    // A row the server may name but not show (it blocked the viewer): no
+    // profile, no handle, but the managing action ([trailing]) stays so the
+    // viewer can still unblock or unmute it.
+    final hidden = item.unavailable && !gone;
+    final onProfileTap = gone || hidden ? null : this.onProfileTap;
+    final name = hidden
+        ? kHiddenAccountName
+        : user.displayName.isNotEmpty
         ? user.displayName
         : (user.handle.isNotEmpty
               ? '@${user.handle}'
@@ -151,6 +157,8 @@ class UserListRow extends StatelessWidget {
         : handle;
     final Widget? control = gone
         ? null
+        : hidden
+        ? trailing
         : trailing ??
               BlocProvider(
                 create: (context) => RelationshipCubit(
@@ -270,7 +278,7 @@ class UserListRow extends StatelessWidget {
                         );
                       },
                     ),
-                    if (!gone || user.handle.isNotEmpty)
+                    if (!hidden && (!gone || user.handle.isNotEmpty))
                       Text(
                         handleLine,
                         maxLines: 1,

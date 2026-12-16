@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../../shared/widgets/user/user_list_skeleton.dart';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,10 +18,11 @@ import '../domain/graph_list_extra.dart';
 import 'bloc/user_list_cubit.dart';
 import 'widgets/paged_user_list.dart';
 
-enum GraphListTab { followers, following }
+enum GraphListTab { followers, following, mutuals }
 
 /// `/profile/:handle/followers` and `/profile/:handle/following`: one
-/// screen, two tabs. The target's uid is normally passed via route `extra`
+/// screen, two tabs, and a third, "Followers you know" (their followers the
+/// viewer follows), on someone else's lists. The target's uid is normally passed via route `extra`
 /// ([GraphListExtra], the caller already has it, e.g. from `ProfileHeader`);
 /// if not, this screen resolves it with one `GetProfile(handle)` call and
 /// titles itself with the `@handle`.
@@ -176,40 +179,61 @@ class _GraphListScreenState extends State<GraphListScreen> {
     final userId = _resolvedUserId!;
     final graphRepository = context.read<GraphRepository>();
     final ownList = widget.viewerUserId == userId;
-    return DefaultTabController(
-      length: 2,
-      initialIndex: widget.initialTab == GraphListTab.followers ? 0 : 1,
-      child: _frame(
-        tabs: const _GraphTabBar(),
-        body: TabBarView(
-          children: [
-            _GraphTab(
-              key: ValueKey('followers-$userId'),
-              emptyMessage: 'No followers yet.',
-              followsViewer: ownList,
-              protectedMessage:
-                  'Only approved followers can see who follows @${widget.handle}.',
-              fetchPage: ({required pageSize, required pageToken}) =>
-                  graphRepository.listFollowers(
-                    userId: userId,
-                    pageSize: pageSize,
-                    pageToken: pageToken,
-                  ),
+    // Someone else's lists, with a known viewer: their followers the viewer
+    // follows. Never on the viewer's own (it would be everyone they follow
+    // back).
+    final showMutuals = !ownList && widget.viewerUserId != null;
+    final tabs = [
+      _GraphTab(
+        key: ValueKey('followers-$userId'),
+        emptyMessage: 'No followers yet.',
+        followsViewer: ownList,
+        protectedMessage:
+            'Only approved followers can see who follows @${widget.handle}.',
+        fetchPage: ({required pageSize, required pageToken}) =>
+            graphRepository.listFollowers(
+              userId: userId,
+              pageSize: pageSize,
+              pageToken: pageToken,
             ),
-            _GraphTab(
-              key: ValueKey('following-$userId'),
-              emptyMessage: 'Not following anyone yet.',
-              protectedMessage:
-                  'Only approved followers can see who @${widget.handle} follows.',
-              fetchPage: ({required pageSize, required pageToken}) =>
-                  graphRepository.listFollowing(
-                    userId: userId,
-                    pageSize: pageSize,
-                    pageToken: pageToken,
-                  ),
+      ),
+      _GraphTab(
+        key: ValueKey('following-$userId'),
+        emptyMessage: 'Not following anyone yet.',
+        protectedMessage:
+            'Only approved followers can see who @${widget.handle} follows.',
+        fetchPage: ({required pageSize, required pageToken}) =>
+            graphRepository.listFollowing(
+              userId: userId,
+              pageSize: pageSize,
+              pageToken: pageToken,
             ),
-          ],
+      ),
+      if (showMutuals)
+        _GraphTab(
+          key: ValueKey('mutuals-$userId'),
+          emptyMessage: 'Nobody you follow follows @${widget.handle} yet.',
+          protectedMessage:
+              'Only approved followers can see who follows @${widget.handle}.',
+          fetchPage: ({required pageSize, required pageToken}) =>
+              graphRepository.listMutuals(
+                userId: userId,
+                pageSize: pageSize,
+                pageToken: pageToken,
+              ),
         ),
+    ];
+    final initialIndex = switch (widget.initialTab) {
+      GraphListTab.followers => 0,
+      GraphListTab.following => 1,
+      GraphListTab.mutuals => showMutuals ? 2 : 0,
+    };
+    return DefaultTabController(
+      length: tabs.length,
+      initialIndex: initialIndex,
+      child: _frame(
+        tabs: _GraphTabBar(showMutuals: showMutuals),
+        body: TabBarView(children: tabs),
       ),
     );
   }
@@ -218,7 +242,9 @@ class _GraphListScreenState extends State<GraphListScreen> {
 /// The Followers / Following switch, using the unified [AppTabBar] teal
 /// sliding indicator driven by the enclosing [DefaultTabController].
 class _GraphTabBar extends StatelessWidget {
-  const _GraphTabBar();
+  const _GraphTabBar({this.showMutuals = false});
+
+  final bool showMutuals;
 
   @override
   Widget build(BuildContext context) {
@@ -226,7 +252,9 @@ class _GraphTabBar extends StatelessWidget {
     return AppTabBar(
       style: AppTabBarStyle.zNotifications,
       controller: controller,
-      semanticLabel: 'Followers and following',
+      semanticLabel: showMutuals
+          ? 'Followers, following and followers you know'
+          : 'Followers and following',
       selectedIndex: controller.index,
       onChanged: (index) => controller.animateTo(
         index,
@@ -234,9 +262,10 @@ class _GraphTabBar extends StatelessWidget {
             ? Duration.zero
             : null,
       ),
-      tabs: const [
-        AppTab(label: 'Followers'),
-        AppTab(label: 'Following'),
+      tabs: [
+        const AppTab(label: 'Followers'),
+        const AppTab(label: 'Following'),
+        if (showMutuals) const AppTab(label: 'Followers you know'),
       ],
     );
   }
