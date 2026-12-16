@@ -12,6 +12,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
 import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/auth_page_layout.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/link_pending_notice.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -275,11 +276,11 @@ void main() {
           tester.getSize(find.widgetWithText(OutlinedButton, 'Google')).height,
           50,
         );
-        // "Forgot password?", the 8 dp gap and the reserved request-error
-        // line.
+        // "Forgot password?" (a 48 dp target, auth audit Phase 3), the 8 dp
+        // gap and the reserved request-error line.
         expect(
           button.top - lastField.bottom,
-          8 + 44 + 8 + AppAuthLayout.formErrorSlot,
+          8 + 48 + 8 + AppAuthLayout.formErrorSlot,
         );
         return;
       }
@@ -707,5 +708,136 @@ void main() {
     expect(find.textContaining('13 or older'), findsNothing);
     await open(tester, const SignUpScreen());
     expect(find.textContaining('13 or older'), findsOneWidget);
+  });
+
+  // Auth audit P2-2 / Phase 3: the pending-link note.
+  group('pending account link', () {
+    for (final signup in [false, true]) {
+      final mode = signup ? 'signup' : 'login';
+      final screen = signup ? const SignUpScreen() : const SignInScreen();
+      for (final brightness in Brightness.values) {
+        for (final size in const [
+          Size(320, 640),
+          Size(390, 844),
+          Size(768, 1024),
+          Size(1440, 900),
+          Size(2560, 1080),
+        ]) {
+          testWidgets(
+            '$mode ${brightness.name} ${size.width.toInt()} shows the note once',
+            (tester) async {
+              await open(
+                tester,
+                screen,
+                size: size,
+                brightness: brightness,
+                state: const AuthState(
+                  status: AuthStatus.unauthenticated,
+                  linkPending: true,
+                ),
+              );
+              expect(tester.takeException(), isNull);
+              expect(find.text(kLinkPendingTitle), findsOneWidget);
+              expect(find.text(kLinkPendingBody), findsOneWidget);
+              // Neutral: names no method and no provider.
+              for (final word in ['password', 'Google', 'Apple']) {
+                expect(
+                  find.textContaining(word, findRichText: true).evaluate().where(
+                    (e) => e.widget is Text &&
+                        ((e.widget as Text).data ?? '').startsWith('This email'),
+                  ),
+                  isEmpty,
+                );
+              }
+              expect(
+                find.widgetWithText(TextButton, 'Sign in instead'),
+                signup ? findsOneWidget : findsNothing,
+              );
+              expect(find.widgetWithText(TextButton, 'Not now'), findsOneWidget);
+              await _capture(
+                tester,
+                'link_${mode}_${brightness.name}_${size.width.toInt()}',
+              );
+            },
+          );
+        }
+      }
+
+      testWidgets('$mode "Not now" dismisses the pending link', (tester) async {
+        await open(
+          tester,
+          screen,
+          state: const AuthState(
+            status: AuthStatus.unauthenticated,
+            linkPending: true,
+          ),
+        );
+        final notNow = find.widgetWithText(TextButton, 'Not now');
+        await tester.ensureVisible(notNow);
+        tester.widget<TextButton>(notNow).onPressed!();
+        verify(() => bloc.add(const AuthPendingLinkDismissed())).called(1);
+      });
+    }
+
+    testWidgets('the conflict failure is not repeated in the error line', (
+      tester,
+    ) async {
+      const pending = AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+        failure: AuthFailure.accountExistsWithDifferentMethod(),
+      );
+      await open(
+        tester,
+        const SignInScreen(),
+        states: Stream.value(pending),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(const AuthFailure.accountExistsWithDifferentMethod().message),
+        findsNothing,
+      );
+      verify(() => bloc.add(const AuthFailureDismissed())).called(1);
+    });
+  });
+
+  // Phase 3: Android tap targets (48 dp) and labelled targets on the phone
+  // layout (the reference) in both themes, with and without the pending-link
+  // note. Text contrast is pinned on the tokens (auth_contrast_test.dart):
+  // the screen-level guideline reads the two-colour headline as text on
+  // text.
+  group('accessibility guidelines', () {
+    for (final signup in [false, true]) {
+      final mode = signup ? 'signup' : 'login';
+      final screen = signup ? const SignUpScreen() : const SignInScreen();
+      for (final brightness in Brightness.values) {
+        for (final linkPending in [false, true]) {
+          testWidgets(
+            '$mode ${brightness.name}${linkPending ? ' link note' : ''}',
+            (tester) async {
+              final handle = tester.ensureSemantics();
+              await open(
+                tester,
+                screen,
+                brightness: brightness,
+                state: AuthState(
+                  status: AuthStatus.unauthenticated,
+                  linkPending: linkPending,
+                ),
+              );
+              await expectLater(
+                tester,
+                meetsGuideline(androidTapTargetGuideline),
+              );
+              await expectLater(
+                tester,
+                meetsGuideline(labeledTapTargetGuideline),
+              );
+              handle.dispose();
+            },
+          );
+        }
+      }
+    }
   });
 }

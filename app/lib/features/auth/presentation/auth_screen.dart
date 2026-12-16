@@ -10,6 +10,7 @@ import 'bloc/auth_event.dart';
 import 'bloc/auth_state.dart';
 import 'widgets/auth_page_layout.dart';
 import 'widgets/email_password_form.dart';
+import 'widgets/link_pending_notice.dart';
 import 'widgets/session_ended_notice.dart';
 import 'widgets/social_sign_in_buttons.dart';
 
@@ -58,6 +59,11 @@ class _AuthScreenState extends State<AuthScreen> {
     listener: (context, state) {
       final failure = state.failure;
       if (failure == null || failure.message.isEmpty) return;
+      // The pending-link note explains this one (state.linkPending).
+      if (failure is AuthAccountExistsWithDifferentMethod) {
+        context.read<AuthBloc>().add(const AuthFailureDismissed());
+        return;
+      }
       if (signUp && failure is AuthEmailAlreadyInUse) {
         setState(() => _accountExists = true);
         context.read<AuthBloc>().add(const AuthFailureDismissed());
@@ -89,7 +95,16 @@ class _AuthScreenState extends State<AuthScreen> {
               dense: dense,
               builder: builder,
               formError: _formError,
-              notice: signUp && _accountExists
+              notice: state.linkPending
+                  ? LinkPendingNotice(
+                      onSignIn: signUp && !state.isSubmitting
+                          ? () => _switchMode(context)
+                          : null,
+                      onDismiss: state.isSubmitting
+                          ? null
+                          : () => bloc.add(const AuthPendingLinkDismissed()),
+                    )
+                  : signUp && _accountExists
                   ? _AccountExistsNotice(
                       onSignIn: state.isSubmitting
                           ? null

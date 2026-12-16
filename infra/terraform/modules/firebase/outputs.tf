@@ -46,3 +46,8 @@ output "custom_domain_status" {
     }
   }
 }
+
+output "auth_authorized_domains" {
+  description = "The Firebase Auth authorized domains this module manages (the web OAuth redirect allowlist)."
+  value       = local.auth_authorized_domains
+}

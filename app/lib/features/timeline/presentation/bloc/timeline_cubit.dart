@@ -311,8 +311,20 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   /// Returns whether the refresh brought a post this cubit had not seen, or
   /// null when it was skipped or failed.
-  Future<bool?> _refresh({required bool userInitiated}) {
-    if (isClosed || state.refreshing) return Future.value();
+  ///
+  /// While a refresh runs, an automatic one is skipped. One the viewer asked
+  /// for (a pull, a Home retap, a follow) waits for it and then asks again:
+  /// the running one may hold its new posts behind the pill, or predate the
+  /// follow.
+  Future<bool?> _refresh({required bool userInitiated}) async {
+    if (isClosed) return null;
+    if (state.refreshing) {
+      final running = _inFlight;
+      if (!userInitiated || running == null) return null;
+      await running;
+      if (isClosed) return null;
+      return _refresh(userInitiated: true);
+    }
     final run = _refreshNow(userInitiated: userInitiated);
     _inFlight = run;
     unawaited(

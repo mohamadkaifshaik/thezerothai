@@ -83,6 +83,9 @@ const (
 	// IdentityServiceRemoveSignInMethodProcedure is the fully-qualified name of the IdentityService's
 	// RemoveSignInMethod RPC.
 	IdentityServiceRemoveSignInMethodProcedure = "/dzeroth.identity.v1.IdentityService/RemoveSignInMethod"
+	// IdentityServiceEndOtherSessionsProcedure is the fully-qualified name of the IdentityService's
+	// EndOtherSessions RPC.
+	IdentityServiceEndOtherSessionsProcedure = "/dzeroth.identity.v1.IdentityService/EndOtherSessions"
 )
 
 // IdentityServiceClient is a client for the dzeroth.identity.v1.IdentityService service.
@@ -234,6 +237,16 @@ type IdentityServiceClient interface {
 	// in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
 	// already gone is skipped, and the cut and revoke run again.
 	RemoveSignInMethod(context.Context, *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error)
+	// EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+	// users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+	// SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+	// This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+	// which already revoked every other session's refresh token, and only the API's own cut was missing.
+	// Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+	// that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+	// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+	// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+	EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the dzeroth.identity.v1.IdentityService service.
@@ -338,6 +351,12 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("RemoveSignInMethod")),
 			connect.WithClientOptions(opts...),
 		),
+		endOtherSessions: connect.NewClient[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse](
+			httpClient,
+			baseURL+IdentityServiceEndOtherSessionsProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("EndOtherSessions")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -357,6 +376,7 @@ type identityServiceClient struct {
 	listSignInMethods       *connect.Client[v1.ListSignInMethodsRequest, v1.ListSignInMethodsResponse]
 	confirmSignInMethods    *connect.Client[v1.ConfirmSignInMethodsRequest, v1.ConfirmSignInMethodsResponse]
 	removeSignInMethod      *connect.Client[v1.RemoveSignInMethodRequest, v1.RemoveSignInMethodResponse]
+	endOtherSessions        *connect.Client[v1.EndOtherSessionsRequest, v1.EndOtherSessionsResponse]
 }
 
 // CreateProfile calls dzeroth.identity.v1.IdentityService.CreateProfile.
@@ -427,6 +447,11 @@ func (c *identityServiceClient) ConfirmSignInMethods(ctx context.Context, req *c
 // RemoveSignInMethod calls dzeroth.identity.v1.IdentityService.RemoveSignInMethod.
 func (c *identityServiceClient) RemoveSignInMethod(ctx context.Context, req *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error) {
 	return c.removeSignInMethod.CallUnary(ctx, req)
+}
+
+// EndOtherSessions calls dzeroth.identity.v1.IdentityService.EndOtherSessions.
+func (c *identityServiceClient) EndOtherSessions(ctx context.Context, req *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error) {
+	return c.endOtherSessions.CallUnary(ctx, req)
 }
 
 // IdentityServiceHandler is an implementation of the dzeroth.identity.v1.IdentityService service.
@@ -578,6 +603,16 @@ type IdentityServiceHandler interface {
 	// in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
 	// already gone is skipped, and the cut and revoke run again.
 	RemoveSignInMethod(context.Context, *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error)
+	// EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+	// users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+	// SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+	// This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+	// which already revoked every other session's refresh token, and only the API's own cut was missing.
+	// Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+	// that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+	// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+	// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+	EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -678,6 +713,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("RemoveSignInMethod")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceEndOtherSessionsHandler := connect.NewUnaryHandler(
+		IdentityServiceEndOtherSessionsProcedure,
+		svc.EndOtherSessions,
+		connect.WithSchema(identityServiceMethods.ByName("EndOtherSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceCreateProfileProcedure:
@@ -708,6 +749,8 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceConfirmSignInMethodsHandler.ServeHTTP(w, r)
 		case IdentityServiceRemoveSignInMethodProcedure:
 			identityServiceRemoveSignInMethodHandler.ServeHTTP(w, r)
+		case IdentityServiceEndOtherSessionsProcedure:
+			identityServiceEndOtherSessionsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -771,4 +814,8 @@ func (UnimplementedIdentityServiceHandler) ConfirmSignInMethods(context.Context,
 
 func (UnimplementedIdentityServiceHandler) RemoveSignInMethod(context.Context, *connect.Request[v1.RemoveSignInMethodRequest]) (*connect.Response[v1.RemoveSignInMethodResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.RemoveSignInMethod is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) EndOtherSessions(context.Context, *connect.Request[v1.EndOtherSessionsRequest]) (*connect.Response[v1.EndOtherSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.identity.v1.IdentityService.EndOtherSessions is not implemented"))
 }

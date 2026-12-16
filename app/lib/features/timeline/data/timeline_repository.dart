@@ -296,9 +296,13 @@ class TimelineRepository {
     if (state.sinceToken.isEmpty) return _coldOpen(feed, session);
 
     // A since-refresh never re-sends saved rows, and their signed media links
-    // last 30 minutes. When the rows on screen hold an expired link, rebuild
+    // last 30 minutes. When the newest rows hold an expired link, rebuild
     // the feed from a fresh first page; the old rows stay up if that fails.
-    if (_topLinksExpired(state)) {
+    // An automatic refresh deep in the feed ([trim] false) must not take the
+    // rows being read away: it refreshes as usual, then rewrites the saved
+    // rows that a fresh first page carries again (see [_relinkTop]).
+    final relink = _topLinksExpired(state);
+    if (relink && trim) {
       return _coldOpen(feed, session, replace: true);
     } // A List saved empty has nothing a marker could protect, and its members
     // may have changed before the app learned of it (a marker saved while it
@@ -326,7 +330,21 @@ class TimelineRepository {
       session: session,
       trim: trim,
     );
+    if (relink) await _relinkTop(feed, session);
     return _store.read(feed);
+  }
+
+  /// Reads page one again and rewrites the saved rows of [feed] it carries,
+  /// so their signed media links work again, without adding or deleting a
+  /// row. Best effort: the since-refresh before it already landed, so a
+  /// failure here leaves the old links for the next refresh to retry.
+  Future<void> _relinkTop(FeedKey feed, int session) async {
+    try {
+      final page = await _fetch(feed, session: session);
+      await _store.relinkRows(feed, posts: page.posts, session: session);
+    } on AppException {
+      // Keep the refresh's result; the links are retried next time.
+    }
   }
 
   /// Whether one of the first [kExpiredLinkWindow] saved posts carries a

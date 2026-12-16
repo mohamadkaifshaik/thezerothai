@@ -62,6 +62,9 @@ func claimsFromToken(tok *fbauth.Token) Claims {
 	if authTime, ok := tok.Claims["auth_time"].(float64); ok {
 		claims.AuthTime = time.Unix(int64(authTime), 0)
 	}
+	if tok.IssuedAt > 0 {
+		claims.IssuedAt = time.Unix(tok.IssuedAt, 0)
+	}
 	return claims
 }
 
