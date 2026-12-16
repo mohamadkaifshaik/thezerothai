@@ -6,13 +6,27 @@ import (
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 )
 
-// TestEngagementDailyCap_OffByDefault: with ENGAGEMENT_MUTATIONS_PER_DAY unset (0) likes and reposts carry no daily
-// cap, exactly as before (Engagement audit E-07).
-func TestEngagementDailyCap_OffByDefault(t *testing.T) {
+// TestEngagementDailyCap_OnByDefault: with the default ENGAGEMENT_MUTATIONS_PER_DAY (1000) likes and reposts carry
+// the shared engagement_mutation_daily cap, and an explicit 0 turns it off (Engagement audit E-07).
+func TestEngagementDailyCap_OnByDefault(t *testing.T) {
 	rl := RateLimitConfig(defaultRateLimitCfg())
 	for _, p := range engagementMutationProcedures() {
-		if n, ok := rl.DailyCaps[p]; ok {
-			t.Errorf("%s has daily cap %q by default, want none", p, n.Name)
+		n, ok := rl.DailyCaps[p]
+		if !ok {
+			t.Errorf("%s has no daily cap by default, want %q", p, engagementMutationDailyName)
+			continue
+		}
+		if n.Name != engagementMutationDailyName {
+			t.Errorf("%s cap name = %q, want %q", p, n.Name, engagementMutationDailyName)
+		}
+	}
+
+	cfg := defaultRateLimitCfg()
+	cfg.RateLimit.EngagementMutationsPerDay = 0
+	off := RateLimitConfig(cfg)
+	for _, p := range engagementMutationProcedures() {
+		if n, ok := off.DailyCaps[p]; ok {
+			t.Errorf("%s has daily cap %q with ENGAGEMENT_MUTATIONS_PER_DAY=0, want none", p, n.Name)
 		}
 	}
 }

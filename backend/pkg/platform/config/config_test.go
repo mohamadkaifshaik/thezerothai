@@ -796,8 +796,8 @@ func TestLoad_ExploreHiddenPerDay(t *testing.T) {
 	}
 }
 
-// TestLoad_EngagementMutationsPerDay: the shared like/repost daily cap is off (0) by default, takes an override, and
-// refuses a negative or unparsable value (Engagement audit E-07).
+// TestLoad_EngagementMutationsPerDay: the shared like/repost daily cap defaults to 1000, takes an override, 0 turns it
+// off, and a negative or unparsable value is refused (Engagement audit E-07).
 func TestLoad_EngagementMutationsPerDay(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -805,7 +805,7 @@ func TestLoad_EngagementMutationsPerDay(t *testing.T) {
 		want    int64
 		wantErr string
 	}{
-		{name: "default is off", want: 0},
+		{name: "default", want: 1000},
 		{name: "override", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "2000"}, want: 2000},
 		{name: "explicit zero", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "0"}, want: 0},
 		{name: "negative", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "-1"}, wantErr: "ENGAGEMENT_MUTATIONS_PER_DAY must be >= 0"},
@@ -834,8 +834,8 @@ func TestLoad_EngagementMutationsPerDay(t *testing.T) {
 	}
 }
 
-// TestLoad_RestrictedBlocksEngagement: off by default, so posting-restricted accounts keep liking and voting as
-// before; true turns it on; anything else is refused (Engagement audit E-08).
+// TestLoad_RestrictedBlocksEngagement: on by default, so posting-restricted accounts cannot like or vote; false turns
+// it off; anything else is refused (Engagement audit E-08).
 func TestLoad_RestrictedBlocksEngagement(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -843,7 +843,7 @@ func TestLoad_RestrictedBlocksEngagement(t *testing.T) {
 		want    bool
 		wantErr string
 	}{
-		{name: "default is off", want: false},
+		{name: "default is on", want: true},
 		{name: "on", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "true"}, want: true},
 		{name: "off", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "false"}, want: false},
 		{name: "unparsable", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "sometimes"}, wantErr: "RESTRICTED_BLOCKS_ENGAGEMENT"},

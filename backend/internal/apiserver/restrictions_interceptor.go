@@ -61,8 +61,8 @@ func postingProcedures() []string {
 	}
 }
 
-// engagementProcedures are the light public engagement calls a posting-restricted account may still make by default:
-// a like and a poll vote. With RESTRICTED_BLOCKS_ENGAGEMENT on they are refused while posting is restricted, like
+// engagementProcedures are the light public engagement calls a posting-restricted account could make before E-08:
+// a like and a poll vote. With RESTRICTED_BLOCKS_ENGAGEMENT on (the default) they are refused while posting is restricted, like
 // postingProcedures (RepostPost already is). Unlike and UndoRepost stay open so the account can take its own
 // engagement back (Engagement audit E-08).
 func engagementProcedures() []string {

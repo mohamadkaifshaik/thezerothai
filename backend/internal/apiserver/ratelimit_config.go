@@ -86,9 +86,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlReport := ratelimit.NewLimiter(cfg.RateLimit.ReportPerMinute, idleBucketTTL)
 
 	// LikePost, UnlikePost, RepostPost and UndoRepost share one per-user bucket
-	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). By default likes and reposts have no daily bound (those quotas were
-	// removed): only this per-minute bucket limits them. ENGAGEMENT_MUTATIONS_PER_DAY > 0 adds one optional daily cap
-	// they share (see addEngagementDailyCap; Engagement audit E-07).
+	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). They also share one daily cap, ENGAGEMENT_MUTATIONS_PER_DAY (default 1000;
+	// 0 turns it off, see addEngagementDailyCap; Engagement audit E-07).
 	rlEngagement := ratelimit.NewLimiter(cfg.RateLimit.LikesPerUserPerMinute, idleBucketTTL)
 
 	// VotePoll has its own per-user bucket (RATE_LIMIT_POLL_VOTE_PER_MIN, 30/min per instance). The natural key admits one
@@ -492,11 +491,11 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	return rlc
 }
 
-// engagementMutationDailyName is the limit_name of the optional like/repost daily cap.
+// engagementMutationDailyName is the limit_name of the like/repost daily cap.
 const engagementMutationDailyName = "engagement_mutation_daily"
 
 // addEngagementDailyCap puts one daily cap, shared by LikePost, UnlikePost, RepostPost and UndoRepost, into caps when
-// perDay > 0. perDay 0 (the default) adds nothing, so likes and reposts keep only the per-minute bucket. The cap is
+// perDay > 0 (default 1000). perDay 0 adds nothing, so likes and reposts keep only the per-minute bucket. The cap is
 // counted per instance (ratelimit.DailyCap), like the other in-memory daily caps; a value of 0 is skipped rather than
 // built because ratelimit.NewDailyCap turns a limit <= 0 into 1 (Engagement audit E-07).
 func addEngagementDailyCap(caps map[string]ratelimit.NamedDailyCap, perDay int64) {

@@ -531,9 +531,9 @@ type Config struct {
 	VisionScreenThumb bool
 	// VideoCaptions enables Google Cloud Speech-to-Text for user-selected audio.
 	VideoCaptions bool
-	// RestrictedBlocksEngagement is RESTRICTED_BLOCKS_ENGAGEMENT (default false): while an account's posting
-	// restriction is active, LikePost and VotePoll are refused too. Off keeps today's behavior, where a
-	// posting-restricted account can still like and vote (Engagement audit E-08).
+	// RestrictedBlocksEngagement is RESTRICTED_BLOCKS_ENGAGEMENT (default true, owner decision 2026-12-16): while an
+	// account's posting restriction is active, LikePost and VotePoll are refused too. false restores the earlier
+	// behavior, where a posting-restricted account can still like and vote (Engagement audit E-08).
 	RestrictedBlocksEngagement bool
 	// RealtimeWS is REALTIME_WS (default false): registers the /ws/messaging WebSocket and its
 	// /internal/pubsub/realtime-fanout push route, and lets CreateRealtimeTicket mint tickets. Off until the realtime
@@ -886,8 +886,8 @@ func Load() (Config, error) {
 	}
 	rl.SharesRecordedPerDay = int64(sharesRecordedPerDay)
 	// Like/repost daily call cap (limit_name "engagement_mutation_daily"); see RateLimitConfig.EngagementMutationsPerDay.
-	// 0 (the default) means no daily cap.
-	engagementMutationsPerDay, err := getInt("ENGAGEMENT_MUTATIONS_PER_DAY", 0)
+	// Default 1000; 0 means no daily cap.
+	engagementMutationsPerDay, err := getInt("ENGAGEMENT_MUTATIONS_PER_DAY", 1000)
 	if err != nil {
 		return Config{}, err
 	}
@@ -1251,7 +1251,7 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid VIDEO_CAPTIONS (want true|false)")
 	}
-	restrictedBlocksEngagement, err := strconv.ParseBool(getenv("RESTRICTED_BLOCKS_ENGAGEMENT", "false"))
+	restrictedBlocksEngagement, err := strconv.ParseBool(getenv("RESTRICTED_BLOCKS_ENGAGEMENT", "true"))
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid RESTRICTED_BLOCKS_ENGAGEMENT (want true|false)")
 	}

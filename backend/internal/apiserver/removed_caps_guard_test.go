@@ -34,6 +34,11 @@ var expectedDailyCaps = map[string][]string{
 	"bookmark_mutation_daily": {
 		engagementv1connect.EngagementServiceAddBookmarkProcedure, engagementv1connect.EngagementServiceRemoveBookmarkProcedure,
 	},
+	// ENGAGEMENT_MUTATIONS_PER_DAY (Engagement audit E-07): likes and reposts, with their undos, share one counter.
+	"engagement_mutation_daily": {
+		engagementv1connect.EngagementServiceLikePostProcedure, engagementv1connect.EngagementServiceUnlikePostProcedure,
+		engagementv1connect.EngagementServiceRepostPostProcedure, engagementv1connect.EngagementServiceUndoRepostProcedure,
+	},
 	"messages_daily":           {messagingv1connect.MessagingServiceSendMessageProcedure, messagingv1connect.MessagingServiceSendGroupMessageProcedure},
 	"messages_mark_read_daily": {messagingv1connect.MessagingServiceMarkConversationReadProcedure, messagingv1connect.MessagingServiceMarkGroupReadProcedure},
 	"messages_mutation_daily": {
