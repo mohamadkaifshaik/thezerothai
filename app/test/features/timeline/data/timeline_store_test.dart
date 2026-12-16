@@ -209,4 +209,61 @@ void main() {
       expect((await store.read(recent)).posts, hasLength(1));
     });
   });
+
+  group('decoded rows between reads', () {
+    pb.PostView viewOf(TimelineSnapshot s, int n) => s.entries
+        .firstWhere((e) => e.postView?.post.postId == postId(n))
+        .postView!;
+
+    test('an unchanged row reuses its decoded post', () async {
+      await insertPost(1);
+      await insertPost(2);
+
+      final first = await store.read(home);
+      final second = await store.read(home);
+
+      expect(identical(viewOf(first, 1), viewOf(second, 1)), isTrue);
+      expect(identical(viewOf(first, 2), viewOf(second, 2)), isTrue);
+    });
+
+    test('a row whose bytes changed is decoded again', () async {
+      await insertPost(1);
+      await insertPost(2);
+      final first = await store.read(home);
+
+      await store.patchEngagement(
+        postId: postId(1),
+        session: store.session,
+        likeCount: 42,
+      );
+      final second = await store.read(home);
+
+      expect(identical(viewOf(first, 1), viewOf(second, 1)), isFalse);
+      expect(viewOf(second, 1).post.likeCount.toInt(), 42);
+      expect(identical(viewOf(first, 2), viewOf(second, 2)), isTrue);
+    });
+
+    test('a new session decodes every row again', () async {
+      await insertPost(1);
+      final first = await store.read(home);
+
+      store.endSession();
+      final second = await store.read(home);
+
+      expect(identical(viewOf(first, 1), viewOf(second, 1)), isFalse);
+      expect(viewOf(second, 1), viewOf(first, 1));
+    });
+
+    test('only the most recent feeds keep their rows', () async {
+      await insertPost(1);
+      final first = await store.read(home);
+      for (var i = 0; i < kDecodedFeedCacheSize; i++) {
+        await store.read(FeedKey.user('u$i'));
+      }
+
+      final second = await store.read(home);
+
+      expect(identical(viewOf(first, 1), viewOf(second, 1)), isFalse);
+    });
+  });
 }
