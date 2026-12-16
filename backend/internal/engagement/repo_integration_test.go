@@ -144,7 +144,7 @@ func TestRepo_LikeRepostCycle(t *testing.T) {
 	if _, err := e.client.Doc("posts/" + pid).Delete(ctx); err != nil {
 		t.Fatal(err)
 	}
-	u, err := e.repo.UndoRepost(ctx, uid, pid, "")
+	u, err := e.repo.UndoRepost(ctx, uid, pid, 0, "")
 	if err != nil || !u.Removed || u.RepostPostID != res.Post.ID {
 		t.Fatalf("UndoRepost with the original gone: %+v %v", u, err)
 	}
