@@ -16,7 +16,11 @@ import (
 // engagementNotifier implements engagement.Events: a like notifies the post's author, a repost the original's
 // author. Self-actions are never announced. Replays never reach it (engagement
 // calls it only for effects that were written).
-type engagementNotifier struct{ slot *emitterSlot }
+type engagementNotifier struct {
+	slot *emitterSlot
+	// retry stages a notice whose publish failed in the outbox (E-03). Nil keeps the old best effort.
+	retry *engagementNoticeRetry
+}
 
 var _ engagement.Events = engagementNotifier{}
 
@@ -24,7 +28,7 @@ func (n engagementNotifier) Liked(ctx context.Context, actorUID string, post *po
 	if post == nil || post.AuthorID == actorUID {
 		return
 	}
-	n.slot.emit(ctx, notifications.Event{
+	n.notify(ctx, notifications.Event{
 		Type: notifications.TypeLike, ActorID: actorUID, RecipientIDs: []string{post.AuthorID}, PostID: post.ID, At: at,
 	})
 }
@@ -33,9 +37,16 @@ func (n engagementNotifier) Reposted(ctx context.Context, actorUID string, origi
 	if original == nil || original.AuthorID == actorUID {
 		return
 	}
-	n.slot.emit(ctx, notifications.Event{
+	n.notify(ctx, notifications.Event{
 		Type: notifications.TypeRepost, ActorID: actorUID, RecipientIDs: []string{original.AuthorID}, PostID: original.ID, At: at,
 	})
+}
+
+// notify emits e; a failed emit (already logged by the emitter) is staged for the outbox sweep, never returned.
+func (n engagementNotifier) notify(ctx context.Context, e notifications.Event) {
+	if err := n.slot.emitErr(ctx, e); err != nil {
+		n.retry.stage(ctx, e)
+	}
 }
 
 // jobHandler is the shape identity.JobHandler has (kept local: it is one method of someone else's package).

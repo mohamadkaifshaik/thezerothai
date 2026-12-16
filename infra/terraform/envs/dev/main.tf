@@ -299,6 +299,10 @@ locals {
     { name = "RATE_LIMIT_BOOKMARKS_LIST_PER_MIN", value = "10" },
     # M-1: shared AddBookmark + RemoveBookmark daily call cap (limit_name bookmark_mutation_daily). Must match the config.go default.
     { name = "BOOKMARK_MUTATIONS_PER_DAY", value = "1500" },
+    # Likes, reposts and their undos share one daily cap (Engagement audit E-07). Must match the config.go default.
+    { name = "ENGAGEMENT_MUTATIONS_PER_DAY", value = "1000" },
+    # Posting-restricted accounts cannot like or vote in polls (Engagement audit E-08). Must match the config.go default.
+    { name = "RESTRICTED_BLOCKS_ENGAGEMENT", value = "true" },
     { name = "FEATURE_MESSAGING", value = var.feature_messaging },
     { name = "FEATURE_MESSAGING_ALLOWLIST", value = var.feature_messaging_allowlist },
     { name = "FEATURE_MESSAGING_PERCENT", value = tostring(var.feature_messaging_percent) },

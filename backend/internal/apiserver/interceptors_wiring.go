@@ -90,6 +90,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 	var devPlusGranted func(uid string) bool
 	tickSource := identity.NewTickSource(identity.FirestoreTickGetter(fsClient), time.Now,
 		func(uid string) bool { return devPlusGranted != nil && devPlusGranted(uid) })
+	restrictionCache := moderation.NewRestrictionCache(moderation.NewFirestoreRepo(fsClient, nil), nil)
 	chain := chainWithTicks(chainDeps{
 		log: log, projectID: cfg.ProjectID,
 		appCheck: appCheckVerifier, appCheckMode: authn.Mode(cfg.AppCheck),
@@ -105,7 +106,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
 		revocation:   revocation,
-		restrictions: restrictionsInterceptor(moderation.NewRestrictionCache(moderation.NewFirestoreRepo(fsClient, nil), nil), time.Now),
+		restrictions: restrictionsInterceptorWith(restrictionCache, time.Now, cfg.RestrictedBlocksEngagement),
 		publicIDs:    publicIDs,
 	}, ticksInterceptor(featureFlags, tickSource, log))
 	if cfg.Env == "prod" || cfg.Env == "dev" {

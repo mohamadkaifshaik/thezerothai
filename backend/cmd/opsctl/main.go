@@ -140,6 +140,10 @@ type backends struct {
 	// shareMarkers and shareCounts serve recount-shares: engagement's marker count and posts' stored shareCount.
 	shareMarkers shareMarkerCounter
 	shareCounts  posts.ShareCounter
+	// engagementDocs and engagementCounts serve recount-likes and recount-reposts: engagement's doc counts and posts'
+	// stored likeCount / repostCount.
+	engagementDocs   engagementDocCounter
+	engagementCounts posts.EngagementCounter
 	// listFollows serves recount-list-follows: lists' marker count and stored followerCount.
 	listFollows listFollowRecounter
 	// childCounts serves recount-replies and recount-quotes: posts' stored replyCount / quoteCount and the count of
@@ -277,6 +281,8 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		newMediaSweeper:          newMediaSweeper,
 		shareMarkers:             engagementRepo,
 		shareCounts:              postsRepo,
+		engagementDocs:           engagementRepo,
+		engagementCounts:         postsRepo,
 		listFollows:              lists.NewFirestoreRepo(client, nil, nil),
 		childCounts:              postsRepo,
 		childBulk:                postsRepo,
@@ -312,7 +318,7 @@ const usage = `usage:
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
   opsctl count-unscreened-media --project P   (read-only; one count query: media still READY_UNSCREENED, which nothing
                           produces any more; the read paths that accept it can go once this is 0 in every project)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + staffUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + staffUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -351,7 +357,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	confirmDate := fs.String("confirm", "", "messages purge-plaintext (required): today's date in IST (Asia/Kolkata) as YYYY-MM-DD")
 	profileRetire := fs.String("profile-retire", "", "media-orphan-sweep (required, no default): off|all, which unshown profile images the sweep may delete (the legacy banner is read as off)")
 	actorFlag := fs.String("actor", "", "every moderator command: the staff member running it (default $"+actorEnv+"); see staff.go")
-	write := fs.Bool("write", false, "recount-shares, recount-list-follows, recount-replies, recount-quotes, recount-children, search backfill-name-keys: write (without it the command only prints the counts)")
+	write := fs.Bool("write", false, "recount-shares, recount-likes, recount-reposts, recount-list-follows, recount-replies, recount-quotes, recount-children, search backfill-name-keys: write (without it the command only prints the counts)")
 	var bulk bulkRecountFlags
 	fs.StringVar(&bulk.before, "before", "", "recount-children (required): scan only posts created before this RFC 3339 time")
 	fs.IntVar(&bulk.rate, "rate-limit", defaultBulkRate, "recount-children: posts per second")
@@ -361,7 +367,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	fs.BoolVar(&bulk.force, "force", false, "recount-children, backfill-public-ids, messages purge-plaintext: start over, replacing an existing checkpoint file")
 	var ma modArgs
 	fs.StringVar(&ma.id, "id", "", "reports show|resolve: report id; public-id: the public id to resolve")
-	fs.StringVar(&ma.post, "post", "", "takedown-post, restore-post, recount-shares, recount-replies, recount-quotes: post id")
+	fs.StringVar(&ma.post, "post", "", "takedown-post, restore-post, recount-shares, recount-likes, recount-reposts, recount-replies, recount-quotes: post id")
 	fs.StringVar(&ma.list, "list", "", "recount-list-follows: list id")
 	allMissing := fs.Bool("all-missing", false, "recount-list-follows: scan every list and repair those with no followerCount field (instead of --list)")
 	collection := fs.String("collection", "", "search backfill-name-keys: lists or communities")
@@ -378,7 +384,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	switch cmd {
 	case "purge-graph", "export-graph", "purge-posts", "export-posts", "check-t26",
 		"reports", "takedown-post", "restore-post", "suspend-user", "unsuspend-user", "backfill-has-media", "backfill-thread-fields", "backfill-article-excerpts", "clear-profile-fields",
-		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "count-unscreened-media", "recount-shares", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
+		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "count-unscreened-media", "recount-shares", "recount-likes", "recount-reposts", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
 		"backfill-public-ids", "public-id":
 	default:
 		fmt.Fprintf(errOut, "unknown command %q\n%s", cmd, usage)
@@ -466,7 +472,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 2
 	}
 	// recount-shares writes only with --write; on any other command it would be silently ignored.
-	if *write && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "search" {
+	if *write && cmd != "recount-shares" && cmd != "recount-likes" && cmd != "recount-reposts" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "search" {
 		fmt.Fprintf(errOut, "--write is not supported by %s\n%s", cmd, usage)
 		return 2
 	}
@@ -618,7 +624,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	}
 	// check-t26 scans every Auth user, backfill-has-media every post; the report and post moderation commands address a
 	// report or post id.
-	needUID := cmd != "check-t26" && cmd != "count-unscreened-media" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-article-excerpts" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
+	needUID := cmd != "check-t26" && cmd != "count-unscreened-media" && cmd != "backfill-has-media" && cmd != "backfill-thread-fields" && cmd != "backfill-article-excerpts" && cmd != "backfill-media-orphans" && cmd != "media-orphan-sweep" && cmd != "reports" && cmd != "takedown-post" && cmd != "restore-post" && cmd != "recount-shares" && cmd != "recount-likes" && cmd != "recount-reposts" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "messages" && cmd != "trends" && cmd != "lists" && cmd != "beacon" && cmd != "community" && cmd != "search" && cmd != "backfill-public-ids" && cmd != "public-id"
 	if needUID && *uid == "" {
 		fmt.Fprintf(errOut, "--uid is required\n%s", usage)
 		return 2
@@ -768,6 +774,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = restorePost(ctx, b, ma, out, now)
 	case "recount-shares":
 		err = recountShares(ctx, b, ma.post, *write, out)
+	case "recount-likes", "recount-reposts":
+		err = recountEngagement(ctx, b, cmd, ma.post, *write, out)
 	case "recount-list-follows":
 		err = recountListFollows(ctx, b, recountListFollowsArgs{list: ma.list, allMissing: *allMissing, after: *after, write: *write}, out)
 	case "recount-replies", "recount-quotes":

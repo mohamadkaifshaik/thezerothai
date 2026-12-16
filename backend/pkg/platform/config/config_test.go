@@ -94,6 +94,7 @@ func clearEnv(t *testing.T) {
 		"FEATURE_E2EE_REQUIRED", "FEATURE_E2EE_REQUIRED_ALLOWLIST", "FEATURE_E2EE_REQUIRED_PERCENT",
 		"FEATURE_E2EE_CLAIM", "FEATURE_E2EE_CLAIM_ALLOWLIST", "FEATURE_E2EE_CLAIM_PERCENT",
 		"RATE_LIMIT_SHARES_PER_MIN", "SHARES_RECORDED_PER_DAY", "EXPLORE_HIDDEN_PER_DAY",
+		"ENGAGEMENT_MUTATIONS_PER_DAY", "RESTRICTED_BLOCKS_ENGAGEMENT",
 		"RATE_LIMIT_RANKINGS_SIGNALS_PER_MIN", "RATE_LIMIT_RANKINGS_REGION_PER_MIN", "RANKINGS_SIGNALS_PER_DAY", "RANKINGS_REGION_CHANGES_PER_DAY",
 		"FEATURE_POST_VIEWS", "FEATURE_POST_VIEWS_ALLOWLIST", "FEATURE_POST_VIEWS_PERCENT", "POST_VIEWS_PUBLIC_THRESHOLD",
 		"FEATURE_CREATOR_INSIGHTS", "FEATURE_CREATOR_INSIGHTS_ALLOWLIST", "FEATURE_CREATOR_INSIGHTS_PERCENT", "RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN", "CREATOR_INSIGHTS_STATS_SINCE",
@@ -790,6 +791,81 @@ func TestLoad_ExploreHiddenPerDay(t *testing.T) {
 			}
 			if cfg.RateLimit.ExploreHiddenPerDay != tc.want {
 				t.Errorf("ExploreHiddenPerDay = %d, want %d", cfg.RateLimit.ExploreHiddenPerDay, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_EngagementMutationsPerDay: the shared like/repost daily cap defaults to 1000, takes an override, 0 turns it
+// off, and a negative or unparsable value is refused (Engagement audit E-07).
+func TestLoad_EngagementMutationsPerDay(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    int64
+		wantErr string
+	}{
+		{name: "default", want: 1000},
+		{name: "override", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "2000"}, want: 2000},
+		{name: "explicit zero", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "0"}, want: 0},
+		{name: "negative", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "-1"}, wantErr: "ENGAGEMENT_MUTATIONS_PER_DAY must be >= 0"},
+		{name: "unparsable", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "lots"}, wantErr: "ENGAGEMENT_MUTATIONS_PER_DAY"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.RateLimit.EngagementMutationsPerDay != tc.want {
+				t.Errorf("EngagementMutationsPerDay = %d, want %d", cfg.RateLimit.EngagementMutationsPerDay, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_RestrictedBlocksEngagement: on by default, so posting-restricted accounts cannot like or vote; false turns
+// it off; anything else is refused (Engagement audit E-08).
+func TestLoad_RestrictedBlocksEngagement(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    bool
+		wantErr string
+	}{
+		{name: "default is on", want: true},
+		{name: "on", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "true"}, want: true},
+		{name: "off", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "false"}, want: false},
+		{name: "unparsable", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "sometimes"}, wantErr: "RESTRICTED_BLOCKS_ENGAGEMENT"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.RestrictedBlocksEngagement != tc.want {
+				t.Errorf("RestrictedBlocksEngagement = %v, want %v", cfg.RestrictedBlocksEngagement, tc.want)
 			}
 		})
 	}

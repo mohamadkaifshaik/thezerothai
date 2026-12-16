@@ -480,6 +480,12 @@
     { "collectionGroup": "userLikes", "fieldPath": "bookmarks", "indexes": [] },
     { "collectionGroup": "userLikes", "fieldPath": "pollVotes", "indexes": [] },
     { "collectionGroup": "postShares", "fieldPath": "createdAt", "indexes": [] },
+    { "collectionGroup": "likes", "fieldPath": "createdAt", "indexes": [] },
+    { "collectionGroup": "reposts", "fieldPath": "createdAt", "indexes": [] },
+    { "collectionGroup": "reposts", "fieldPath": "repostPostId", "indexes": [] },
+    { "collectionGroup": "impressions", "fieldPath": "postId", "indexes": [] },
+    { "collectionGroup": "impressions", "fieldPath": "day", "indexes": [] },
+    { "collectionGroup": "impressions", "fieldPath": "createdAt", "indexes": [] },
 
     { "collectionGroup": "media", "fieldPath": "blurhash", "indexes": [] },
 

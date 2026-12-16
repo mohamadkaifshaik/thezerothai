@@ -195,6 +195,17 @@ func foldActor(ids []string, actorID string) ([]string, bool) {
 // actorIds is capped at the last MaxActorIDs (hot-doc bound) and actorCount keeps counting through
 // firestore.Increment. A missing row is not an error (expired or erased between the failed create and this call).
 func (r *FirestoreRepo) AddActor(ctx context.Context, recipientUID, id string, a Actor, at time.Time) error {
+	return r.AddActors(ctx, recipientUID, id, []Actor{a}, at)
+}
+
+// AddActors implements ActorsFolder: AddActor for several actors in one transaction (the fan-out's like fold
+// coalescer collects the likes of one row that arrive within a short window, so a viral post's row takes one
+// transaction per window instead of one per like). The actors fold in order; actorCount moves by the number that were
+// new to the row, the shown actor becomes the last new one, and a fold where none was new writes nothing.
+func (r *FirestoreRepo) AddActors(ctx context.Context, recipientUID, id string, as []Actor, at time.Time) error {
+	if len(as) == 0 {
+		return nil
+	}
 	ref := r.notifications(recipientUID).Doc(id)
 	_, err := store.RunTransaction(ctx, r.client, func(ctx context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
@@ -208,25 +219,36 @@ func (r *FirestoreRepo) AddActor(ctx context.Context, recipientUID, id string, a
 		if err := snap.DataTo(&cur); err != nil {
 			return fmt.Errorf("decode row: %w", err)
 		}
-		ids, changed := foldActor(cur.ActorIDs, a.UserID)
-		if !changed {
-			return nil // already folded in: redelivery is write-free
+		ids, added, last := foldActors(cur.ActorIDs, as)
+		if added == 0 {
+			return nil // all already folded in: redelivery is write-free
 		}
-		if err := tx.Update(ref, []firestore.Update{
+		return tx.Update(ref, []firestore.Update{
 			{Path: "actorIds", Value: ids},
-			{Path: "actorCount", Value: firestore.Increment(1)},
-			{Path: "actor", Value: toActorDoc(a)},
+			{Path: "actorCount", Value: firestore.Increment(added)},
+			{Path: "actor", Value: toActorDoc(last)},
 			{Path: "createdAt", Value: at},
 			{Path: "expireAt", Value: at.Add(TTL)},
-		}); err != nil {
-			return err
-		}
-		return nil
+		})
 	})
 	if err != nil {
-		return fmt.Errorf("notifications: fold actor into row %s for %s: %w", logger.HashUID(id), logger.HashUID(recipientUID), err)
+		return fmt.Errorf("notifications: fold actors into row %s for %s: %w", logger.HashUID(id), logger.HashUID(recipientUID), err)
 	}
 	return nil
+}
+
+// foldActors folds as into ids in order (foldActor), returning the new ids, how many actors were new and the last
+// new one.
+func foldActors(ids []string, as []Actor) (out []string, added int, last Actor) {
+	out = ids
+	for _, a := range as {
+		var changed bool
+		if out, changed = foldActor(out, a.UserID); changed {
+			added++
+			last = a
+		}
+	}
+	return out, added, last
 }
 
 // List implements Repo. Same ordering and bounds as the posts queries: (createdAt DESC, __name__ DESC).
