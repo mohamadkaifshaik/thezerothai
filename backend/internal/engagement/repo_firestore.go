@@ -40,6 +40,9 @@ const (
 	maxBatchAttempts   = 4
 	batchRetryBackoff  = 25 * time.Millisecond
 	maxIDCollisionRuns = 2
+	// maxUndoRuns bounds UndoRepost's read-then-commit rounds when the repost keeps changing under the batch (the same
+	// user reposting and undoing from several devices at once).
+	maxUndoRuns = 3
 )
 
 // IDGenerator draws REPOST post ids (*snowflake.Node).
@@ -346,51 +349,80 @@ func (r *FirestoreRepo) Repost(ctx context.Context, p RepostParams) (RepostResul
 	return RepostResult{}, fmt.Errorf("engagement: repost id collided %d times: %w", maxIDCollisionRuns+1, err)
 }
 
-// UndoRepost implements Repo: it reads reposts/{id}, then commits one batch. The reposts doc's
-// Exists precondition is the batch's only guard; the REPOST post is deleted blind. authorID is the original's author
-// ("" when it was not found): their engagements for today move by -1 with the repostCount, never in the retry without it.
-func (r *FirestoreRepo) UndoRepost(ctx context.Context, uid, originalID, authorID string) (UndoResult, error) {
+// UndoRepost implements Repo: it reads reposts/{id}, then commits one batch guarded by that read's update time, so the
+// batch deletes exactly the repost it read and the REPOST post that repost points to. known is the original's
+// repostCount as the service read it (0 when it was not found): it routes the -1 to the shards on a hot original,
+// like Unlike, so an undo never writes a hot post's own doc. authorID is the original's author ("" when it was not
+// found): their engagements for today move by -1 with the repostCount, never in the retry without it.
+//
+// A failed precondition is ambiguous: the repost was undone or recreated since the read, or (cold) the original is
+// gone. The original is read to tell them apart. While it exists the counter-less retry is never taken (it would race
+// a concurrent Repost, leaving repostCount one too high for good, the race Unlike closed): the repost doc is read
+// again instead, so a repost that is now absent is the no-op and one recreated in between is the one undone. Only an
+// original that is gone takes the delete without the counter.
+func (r *FirestoreRepo) UndoRepost(ctx context.Context, uid, originalID string, known int64, authorID string) (UndoResult, error) {
 	if err := r.ready(); err != nil {
 		return UndoResult{}, err
 	}
-	snap, err := r.repostRef(originalID, uid).Get(ctx)
-	if err != nil {
-		if status.Code(err) == codes.NotFound {
-			return UndoResult{}, nil
-		}
-		return UndoResult{}, fmt.Errorf("engagement: get repost: %w", err)
-	}
-	var d repostDoc
-	if err := snap.DataTo(&d); err != nil {
-		return UndoResult{}, fmt.Errorf("engagement: decode repost: %w", err)
-	}
-	run := func(withCount bool) (bool, error) {
-		res, err := store.CommitWithRetry(ctx, r.newBatch, r.retryConfig(), func(b store.Batch) {
-			b.Delete(r.repostRef(originalID, uid), firestore.Exists)
-			r.w.Writer.StageDelete(b, d.RepostPostID, false)
-			if withCount {
-				r.w.Writer.StageRepostCount(b, originalID, -1, 0) // cold: no count was read (repost removals stay plain)
-				r.stageEngagementStat(b, authorID, uid, -1, 0)
+	for run := 0; run < maxUndoRuns; run++ {
+		snap, err := r.repostRef(originalID, uid).Get(ctx)
+		if err != nil {
+			if status.Code(err) == codes.NotFound {
+				return UndoResult{}, nil
 			}
-			r.w.Counters.AddPostsCount(b, uid, -1)
-			b.Set(r.userLikesRef(uid), map[string]any{
-				"recentReposts": firestore.ArrayRemove(originalID), "updatedAt": r.now().UTC(),
-			}, firestore.MergeAll)
-		})
-		store.NoteTxnAttempts(ctx, "engagement_txn_contention", res.Attempts)
-		return res.Committed, err
-	}
-	ok, err := run(true)
-	if err != nil {
-		return UndoResult{}, fmt.Errorf("engagement: undo repost: %w", err)
-	}
-	if !ok {
-		// Ambiguous: a concurrent undo won, or the original is gone. Retry without its counter.
-		if ok, err = run(false); err != nil {
+			return UndoResult{}, fmt.Errorf("engagement: get repost: %w", err)
+		}
+		var d repostDoc
+		if err := snap.DataTo(&d); err != nil {
+			return UndoResult{}, fmt.Errorf("engagement: decode repost: %w", err)
+		}
+		ok, err := r.commitUndo(ctx, uid, originalID, snap.UpdateTime, d.RepostPostID, known, authorID, true)
+		if err != nil {
+			return UndoResult{}, fmt.Errorf("engagement: undo repost: %w", err)
+		}
+		if ok {
+			return UndoResult{Removed: true, RepostPostID: d.RepostPostID}, nil
+		}
+		if _, gerr := r.client.Collection(postsCollection).Doc(originalID).Get(ctx); gerr == nil {
+			continue // the repost changed under the batch: read it again
+		} else if status.Code(gerr) != codes.NotFound {
+			return UndoResult{}, fmt.Errorf("engagement: undo repost: read original: %w", gerr)
+		}
+		ok, err = r.commitUndo(ctx, uid, originalID, snap.UpdateTime, d.RepostPostID, 0, "", false)
+		if err != nil {
 			return UndoResult{}, fmt.Errorf("engagement: undo repost (original gone): %w", err)
 		}
+		if ok {
+			return UndoResult{Removed: true, RepostPostID: d.RepostPostID}, nil
+		}
 	}
-	return UndoResult{Removed: ok, RepostPostID: d.RepostPostID}, nil
+	return UndoResult{}, fmt.Errorf("engagement: undo repost: the repost changed %d times during the undo", maxUndoRuns)
+}
+
+// commitUndo is UndoRepost's batch: the reposts doc (only as read at readAt), its REPOST post, postsCount and
+// userLikes, plus with withCount the original's repostCount and the creator stat. It reports whether it committed.
+func (r *FirestoreRepo) commitUndo(ctx context.Context, uid, originalID string, readAt time.Time, repostPostID string, known int64, authorID string, withCount bool) (bool, error) {
+	committed := func() {}
+	res, err := store.CommitWithRetry(ctx, r.newBatch, r.retryConfig(), func(b store.Batch) {
+		b.Delete(r.repostRef(originalID, uid), firestore.LastUpdateTime(readAt))
+		r.w.Writer.StageDelete(b, repostPostID, false)
+		if withCount {
+			committed = r.w.Writer.StageRepostCount(b, originalID, -1, known)
+			r.stageEngagementStat(b, authorID, uid, -1, known)
+		}
+		r.w.Counters.AddPostsCount(b, uid, -1)
+		b.Set(r.userLikesRef(uid), map[string]any{
+			"recentReposts": firestore.ArrayRemove(originalID), "updatedAt": r.now().UTC(),
+		}, firestore.MergeAll)
+	})
+	store.NoteTxnAttempts(ctx, "engagement_txn_contention", res.Attempts)
+	if err != nil {
+		return false, err
+	}
+	if res.Committed {
+		committed()
+	}
+	return res.Committed, nil
 }
 
 // TrimLikes implements Repo: one write, no read (D8).
@@ -424,26 +456,42 @@ func (r *FirestoreRepo) StageRelease(b store.Batch, originalID, uid string) {
 }
 
 // release is the post-commit half of DeletePost(REPOST): repostCount -1 on the original and ArrayRemove on
-// userLikes.recentReposts in one batch. An original that is gone fails the batch with NotFound, so the
-// userLikes part is retried alone. Best effort: the caller logs a failure.
+// userLikes.recentReposts in one batch. The original is read first (one read; a release is rare): a gone original
+// skips the counter, and a hot one takes the -1 on its shards instead of its own doc, like UndoRepost. An original
+// deleted between the read and the batch fails a cold batch with NotFound, so the userLikes part is retried alone.
+// Best effort: the caller logs a failure.
 func (r *FirestoreRepo) release(ctx context.Context, originalID, uid string) error {
 	if err := r.ready(); err != nil {
 		return err
 	}
+	withCount, known := true, int64(0)
+	snap, err := r.client.Collection(postsCollection).Doc(originalID).Get(ctx)
+	switch {
+	case status.Code(err) == codes.NotFound:
+		withCount = false
+	case err != nil:
+		return fmt.Errorf("engagement: release repost: read original: %w", err)
+	default:
+		if v, derr := snap.DataAt("repostCount"); derr == nil {
+			known, _ = v.(int64)
+		}
+	}
 	upd := map[string]any{"recentReposts": firestore.ArrayRemove(originalID), "updatedAt": r.now().UTC()}
-	for _, withCount := range []bool{true, false} {
+	for {
 		b := store.NewFirestoreBatch(r.client)
+		committed := func() {}
 		if withCount {
-			r.w.Writer.StageRepostCount(b, originalID, -1, 0) // cold: a release reads no count
+			committed = r.w.Writer.StageRepostCount(b, originalID, -1, known)
 		}
 		b.Set(r.userLikesRef(uid), upd, firestore.MergeAll)
 		err := b.Commit(ctx)
 		if err == nil {
+			committed()
 			return nil
 		}
 		if !withCount || status.Code(err) != codes.NotFound {
 			return fmt.Errorf("engagement: release repost: %w", err)
 		}
+		withCount = false
 	}
-	return nil
 }

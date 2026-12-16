@@ -184,7 +184,11 @@ type FanoutDeps struct {
 	// disables the check. A lookup error fails open (the push goes out): a settings blip must not drop pushes, and a
 	// redelivery would not resend them anyway.
 	Prefs PrefsReader
-	Now   func() time.Time
+	// LikeFoldWindow coalesces the like folds of one collapsed row on this instance: the duplicate likes of a row that
+	// arrive within the window fold in one transaction (DefaultLikeFoldWindow in deployed builds). 0 folds each like
+	// in its own transaction.
+	LikeFoldWindow time.Duration
+	Now            func() time.Time
 }
 
 // pushLimiterIdleTTL keeps an idle recipient's bucket longer than its refill window so an eviction can never refill
@@ -229,7 +233,8 @@ func directLimitKey(uid string) string { return uid + "|direct" }
 
 // Fanout turns one event into rows and pushes. It is both the Pub/Sub push handler and, in local dev, called inline.
 type Fanout struct {
-	d FanoutDeps
+	d     FanoutDeps
+	folds *foldCoalescer
 }
 
 // NewFanout builds the fan-out. Sender may be nil (no push, rows only).
@@ -240,7 +245,16 @@ func NewFanout(d FanoutDeps) *Fanout {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Fanout{d: d}
+	return &Fanout{d: d, folds: newFoldCoalescer(d.Repo, d.LikeFoldWindow)}
+}
+
+// foldLike folds a duplicate like's actor into its collapsed row: through the coalescer when it has a window, else at
+// once on the fan-out's current Repo (as before coalescing), so a Repo swapped in after NewFanout is the one written.
+func (f *Fanout) foldLike(ctx context.Context, recipient, id string, a Actor, at time.Time) error {
+	if f.folds == nil || f.folds.window <= 0 {
+		return f.d.Repo.AddActor(ctx, recipient, id, a, at)
+	}
+	return f.folds.add(ctx, recipient, id, a, at)
 }
 
 // Outcome counts what one delivery did, for the one log line per delivery.
@@ -395,10 +409,10 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		if !created {
 			out.Duplicate++
 			if e.Type == TypeLike {
-				if err := f.d.Repo.AddActor(ctx, r, n.ID, actor, now); err != nil {
+				if err := f.foldLike(ctx, r, n.ID, actor, now); err != nil {
 					errs = append(errs, err)
 				} else {
-					// AddActor moves the row's createdAt forward, so it counts as unread again: evict the cached
+					// The fold moves the row's createdAt forward, so it counts as unread again: evict the cached
 					// unread count like a Create does.
 					createdFor = append(createdFor, r)
 				}
