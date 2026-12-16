@@ -56,6 +56,11 @@ type Repo interface {
 	// caller's pending follow request to targetUID and the `requested` entry. changed=false means nothing to withdraw (nothing is written).
 	WithdrawRequest(ctx context.Context, callerUID, targetUID string, now time.Time) (changed bool, err error)
 
+	// HealOutgoing repairs drift on the caller's side of one pair, in a transaction that reads the caller graph, the
+	// edge doc and the request doc: a `following` entry with no edge doc and a `requested` entry with no request doc are
+	// removed. No counter moves (counters count the edge docs). healed=false means nothing was out of step.
+	HealOutgoing(ctx context.Context, callerUID, targetUID string, now time.Time) (healed bool, err error)
+
 	// Block runs the whole Block transaction.
 	Block(ctx context.Context, callerUID, targetUID string, now time.Time) (BlockResult, error)
 	// changed=false means "wasn't blocking" (nothing is written).

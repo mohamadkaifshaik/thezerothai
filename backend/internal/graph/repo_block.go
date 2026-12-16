@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
@@ -18,11 +20,14 @@ type BlockResult struct {
 	TargetWasFollowing   bool // target -> caller edge existed and was removed
 	BlockedByOverflowHit bool
 	RequestsGone         int // pending follow requests deleted: caller -> target and target -> caller, 0 to 2
+	// DriftHealed: an edge doc and its `following` entry disagreed (invariant #1) and this Block repaired both.
+	DriftHealed bool
 }
 
 // Block runs the whole Block transaction. It always reads the caller graph and the target graph
-// (the target graph doubles as the "unknown user" existence check), plus the follows doc of each edge it removes (at most
-// 2 reads; an edge's age decides how the creator stats count the exit, followerExit). A real block writes the caller graph,
+// (the target graph doubles as the "unknown user" existence check), plus both follows docs whatever the arrays say (2
+// reads: the edge docs decide the deletes and the counter decrements, the arrays only the ArrayRemoves, so drift between
+// them is healed instead of failing the Block; an edge's age decides how the creator stats count the exit, followerExit). A real block writes the caller graph,
 // the target graph, plus up to 2 combined-per-doc counter updates, and deletes up to 2 follows docs (mutual
 // follow). The caller's own exit also counts toward the pair's follow-churn cap (one more write). A pending
 // follow request in either direction (target in the caller's `requested`, caller in the target's) is deleted too, with
@@ -57,40 +62,41 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 
 		b := store.NewFirestoreTxBatch(tx)
 
-		callerWasFollowing := callerDoc.hasFollowing(targetUID) // caller -> target edge
-		targetWasFollowing := targetDoc.hasFollowing(callerUID) // target -> caller edge
 		blockedByOverflow := len(targetDoc.BlockedBy) >= maxBlockedBy
 
 		callerRequested := callerDoc.hasRequested(targetUID) // caller -> target request
 		targetRequested := targetDoc.hasRequested(callerUID) // target -> caller request
 
-		// The removed edges' ages decide how each side's creator stats count the lost follower (followerExit). Read
-		// here, before the first write of the transaction. An absent edge (drift) reads as of unknown age: a loss.
-		var callerEdge, targetEdge followDoc
-		if callerWasFollowing {
-			ref, err := r.followRef(callerUID, targetUID)
-			if err != nil {
-				return err
-			}
-			if callerEdge, _, err = readEdgeTx(tx, ref); err != nil {
-				return err
-			}
+		// Both edge docs are read whatever the arrays say (H1): the edge docs are what the counters count, so they decide
+		// the delete and the counter decrement, and the arrays only decide which ArrayRemoves are staged. With the arrays
+		// and the edges in step (invariant #1) this is the same write set as before; with drift in either direction the
+		// Block still commits and heals it, instead of failing an Exists precondition forever (a user could not block
+		// an abuser) or leaving an orphaned edge behind. 2 reads, before the first write of the transaction.
+		callerRef, err := r.followRef(callerUID, targetUID)
+		if err != nil {
+			return err
 		}
-		if targetWasFollowing {
-			ref, err := r.followRef(targetUID, callerUID)
-			if err != nil {
-				return err
-			}
-			if targetEdge, _, err = readEdgeTx(tx, ref); err != nil {
-				return err
-			}
+		targetRef, err := r.followRef(targetUID, callerUID)
+		if err != nil {
+			return err
 		}
+		callerEdge, callerWasFollowing, err := readEdgeTx(tx, callerRef) // caller -> target edge
+		if err != nil {
+			return err
+		}
+		targetEdge, targetWasFollowing, err := readEdgeTx(tx, targetRef) // target -> caller edge
+		if err != nil {
+			return err
+		}
+		callerListed := callerDoc.hasFollowing(targetUID)
+		targetListed := targetDoc.hasFollowing(callerUID)
+		drift := (callerListed != callerWasFollowing) || (targetListed != targetWasFollowing)
 
 		callerUpdates := []firestore.Update{
 			{Path: "blocked", Value: firestore.ArrayUnion(targetUID)},
 			{Path: "updatedAt", Value: now},
 		}
-		if callerWasFollowing {
+		if callerWasFollowing || callerListed {
 			callerUpdates = append(callerUpdates, firestore.Update{Path: "following", Value: firestore.ArrayRemove(targetUID)})
 		}
 		if callerRequested {
@@ -104,7 +110,7 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 		} else {
 			targetUpdates = append(targetUpdates, firestore.Update{Path: "blockedBy", Value: firestore.ArrayUnion(callerUID)})
 		}
-		if targetWasFollowing {
+		if targetWasFollowing || targetListed {
 			targetUpdates = append(targetUpdates, firestore.Update{Path: "following", Value: firestore.ArrayRemove(callerUID)})
 		}
 		if targetRequested {
@@ -112,19 +118,12 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 		}
 		b.Update(r.graphRef(targetUID), targetUpdates)
 
+		// The edges just read inside this transaction: a concurrent delete conflicts with it and the retry re-reads.
 		if callerWasFollowing {
-			ref, err := r.followRef(callerUID, targetUID)
-			if err != nil {
-				return err
-			}
-			b.Delete(ref, firestore.Exists)
+			b.Delete(callerRef)
 		}
 		if targetWasFollowing {
-			ref, err := r.followRef(targetUID, callerUID)
-			if err != nil {
-				return err
-			}
-			b.Delete(ref, firestore.Exists)
+			b.Delete(targetRef)
 		}
 		requestsGone := 0
 		if callerRequested {
@@ -185,6 +184,7 @@ func (r *FirestoreRepo) Block(ctx context.Context, callerUID, targetUID string, 
 			TargetWasFollowing:   targetWasFollowing,
 			BlockedByOverflowHit: blockedByOverflow,
 			RequestsGone:         requestsGone,
+			DriftHealed:          drift,
 		}
 		return nil
 	})
@@ -314,4 +314,64 @@ func (r *FirestoreRepo) Unmute(ctx context.Context, callerUID, targetUID string,
 		return Relationship{}, false, err
 	}
 	return rel, changed, nil
+}
+
+// HealOutgoing implements Repo: one transaction reads graph/{caller}, follows/{caller}_{target} and
+// followRequests/{caller}_{target}; an array entry without its doc is removed in one write. Runs only on the rare path
+// where Unfollow found nothing to undo but the caller's cached graph still lists the target (M3). The transaction
+// serializes with a concurrent Follow (which reads the same graph doc), so a just-created edge is never undone.
+func (r *FirestoreRepo) HealOutgoing(ctx context.Context, callerUID, targetUID string, now time.Time) (bool, error) {
+	edgeRef, err := r.followRef(callerUID, targetUID)
+	if err != nil {
+		return false, err
+	}
+	reqRef, err := r.requestRef(callerUID, targetUID)
+	if err != nil {
+		return false, err
+	}
+	healed := false
+	err = r.runTx(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		healed = false
+		callerDoc, exists, err := r.getGraphTxExists(ctx, tx, callerUID)
+		if err != nil || !exists {
+			return err
+		}
+		_, edgeExists, err := readEdgeTx(tx, edgeRef)
+		if err != nil {
+			return err
+		}
+		_, reqExists, err := r.readRequestTx(tx, reqRef)
+		if err != nil {
+			return err
+		}
+		updates := []firestore.Update{}
+		if callerDoc.hasFollowing(targetUID) && !edgeExists {
+			updates = append(updates, firestore.Update{Path: "following", Value: firestore.ArrayRemove(targetUID)})
+		}
+		if callerDoc.hasRequested(targetUID) && !reqExists {
+			updates = append(updates, firestore.Update{Path: "requested", Value: firestore.ArrayRemove(targetUID)})
+		}
+		if len(updates) == 0 {
+			return nil
+		}
+		updates = append(updates, firestore.Update{Path: "updatedAt", Value: now})
+		healed = true
+		return tx.Update(r.graphRef(callerUID), updates)
+	})
+	if err != nil {
+		return false, err
+	}
+	return healed, nil
+}
+
+// readRequestTx reports whether followRequests/{id} exists, read through tx.
+func (r *FirestoreRepo) readRequestTx(tx *firestore.Transaction, ref *firestore.DocumentRef) (struct{}, bool, error) {
+	_, err := tx.Get(ref)
+	if status.Code(err) == codes.NotFound {
+		return struct{}{}, false, nil
+	}
+	if err != nil {
+		return struct{}{}, false, err
+	}
+	return struct{}{}, true, nil
 }
