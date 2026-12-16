@@ -26,12 +26,30 @@ func TestBlockFollowStorm_Integration(t *testing.T) {
 	seedFollow(t, w, "stormb", "storma", time.Now().Add(-48*time.Hour))
 
 	ops := []func(i int) error{
-		func(i int) error { _, err := w.graph.Block(ctx, "storma", fmt.Sprintf("blk-a-%013d", i), "stormb"); return err },
-		func(i int) error { _, err := w.graph.Block(ctx, "stormb", fmt.Sprintf("blk-b-%013d", i), "storma"); return err },
-		func(i int) error { _, err := w.graph.Follow(ctx, "storma", fmt.Sprintf("fol-a-%013d", i), "stormb"); return err },
-		func(i int) error { _, err := w.graph.Follow(ctx, "stormb", fmt.Sprintf("fol-b-%013d", i), "storma"); return err },
-		func(i int) error { _, err := w.graph.Unfollow(ctx, "storma", fmt.Sprintf("unf-a-%013d", i), "stormb"); return err },
-		func(i int) error { _, err := w.graph.Unblock(ctx, "stormb", fmt.Sprintf("unb-b-%013d", i), "storma"); return err },
+		func(i int) error {
+			_, err := w.graph.Block(ctx, "storma", fmt.Sprintf("blk-a-%013d", i), "stormb")
+			return err
+		},
+		func(i int) error {
+			_, err := w.graph.Block(ctx, "stormb", fmt.Sprintf("blk-b-%013d", i), "storma")
+			return err
+		},
+		func(i int) error {
+			_, err := w.graph.Follow(ctx, "storma", fmt.Sprintf("fol-a-%013d", i), "stormb")
+			return err
+		},
+		func(i int) error {
+			_, err := w.graph.Follow(ctx, "stormb", fmt.Sprintf("fol-b-%013d", i), "storma")
+			return err
+		},
+		func(i int) error {
+			_, err := w.graph.Unfollow(ctx, "storma", fmt.Sprintf("unf-a-%013d", i), "stormb")
+			return err
+		},
+		func(i int) error {
+			_, err := w.graph.Unblock(ctx, "stormb", fmt.Sprintf("unb-b-%013d", i), "storma")
+			return err
+		},
 	}
 	errs := runConcurrently(len(ops)*3, func(i int) error { return ops[i%len(ops)](i) })
 	for i, err := range errs {
