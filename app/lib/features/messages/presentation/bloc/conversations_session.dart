@@ -83,6 +83,18 @@ class ConversationsSession {
     );
   }
 
+  /// A block, mute or undo from anywhere in the app: every loaded folder
+  /// updates its rows (see [ConversationsCubit.peerRelationshipChanged]).
+  void peerRelationshipChanged(
+    String peerId, {
+    required bool blocking,
+    required bool muting,
+  }) {
+    for (final cubit in _cubits.values) {
+      cubit.peerRelationshipChanged(peerId, blocking: blocking, muting: muting);
+    }
+  }
+
   /// The scroll memory of the split page's list pane for [folder].
   PageStorageBucket bucketFor(Folder folder) =>
       _buckets[_key(folder)] ??= PageStorageBucket();

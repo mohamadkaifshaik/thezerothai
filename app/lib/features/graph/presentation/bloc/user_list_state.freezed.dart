@@ -15,7 +15,11 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UserListState {
 
- UserListStatus get status; List<graph.UserListItem> get items; String get nextPageToken; AppException? get error;
+ UserListStatus get status; List<graph.UserListItem> get items; String get nextPageToken; AppException? get error;/// A failed "load more" (a page after the first): the loaded rows stay on
+/// screen and the list shows an inline retry at its end instead of a
+/// full-screen error. Cleared by [UserListCubit.retryLoadMore] or a
+/// refresh. A rate-limited one is a [RateLimitedException].
+ AppException? get loadMoreError;
 /// Create a copy of UserListState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +31,20 @@ $UserListStateCopyWith<UserListState> get copyWith => _$UserListStateCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as UserListState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserListState&&(identical(other.status, _this.status) || other.status == _this.status)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.nextPageToken, _this.nextPageToken) || other.nextPageToken == _this.nextPageToken)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserListState&&(identical(other.status, _this.status) || other.status == _this.status)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.nextPageToken, _this.nextPageToken) || other.nextPageToken == _this.nextPageToken)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.loadMoreError, _this.loadMoreError) || other.loadMoreError == _this.loadMoreError));
 }
 
 
 @override
 int get hashCode {
   final _this = this as UserListState;
-  return Object.hash(runtimeType,_this.status,const DeepCollectionEquality().hash(_this.items),_this.nextPageToken,_this.error);
+  return Object.hash(runtimeType,_this.status,const DeepCollectionEquality().hash(_this.items),_this.nextPageToken,_this.error,_this.loadMoreError);
 }
 
 @override
 String toString() {
   final _this = this as UserListState;
-  return 'UserListState(status: ${_this.status}, items: ${_this.items}, nextPageToken: ${_this.nextPageToken}, error: ${_this.error})';
+  return 'UserListState(status: ${_this.status}, items: ${_this.items}, nextPageToken: ${_this.nextPageToken}, error: ${_this.error}, loadMoreError: ${_this.loadMoreError})';
 }
 
 
@@ -51,7 +55,7 @@ abstract mixin class $UserListStateCopyWith<$Res>  {
   factory $UserListStateCopyWith(UserListState value, $Res Function(UserListState) _then) = _$UserListStateCopyWithImpl;
 @useResult
 $Res call({
- UserListStatus status, List<graph.UserListItem> items, String nextPageToken, AppException? error
+ UserListStatus status, List<graph.UserListItem> items, String nextPageToken, AppException? error, AppException? loadMoreError
 });
 
 
@@ -68,12 +72,13 @@ class _$UserListStateCopyWithImpl<$Res>
 
 /// Create a copy of UserListState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? items = null,Object? nextPageToken = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? items = null,Object? nextPageToken = null,Object? error = freezed,Object? loadMoreError = freezed,}) {
   return _then(UserListState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as UserListStatus,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
 as List<graph.UserListItem>,nextPageToken: null == nextPageToken ? _self.nextPageToken : nextPageToken // ignore: cast_nullable_to_non_nullable
 as String,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as AppException?,loadMoreError: freezed == loadMoreError ? _self.loadMoreError : loadMoreError // ignore: cast_nullable_to_non_nullable
 as AppException?,
   ));
 }
@@ -159,10 +164,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UserListStatus status,  List<graph.UserListItem> items,  String nextPageToken,  AppException? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( UserListStatus status,  List<graph.UserListItem> items,  String nextPageToken,  AppException? error,  AppException? loadMoreError)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UserListState() when $default != null:
-return $default(_that.status,_that.items,_that.nextPageToken,_that.error);case _:
+return $default(_that.status,_that.items,_that.nextPageToken,_that.error,_that.loadMoreError);case _:
   return orElse();
 
 }
@@ -180,10 +185,10 @@ return $default(_that.status,_that.items,_that.nextPageToken,_that.error);case _
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UserListStatus status,  List<graph.UserListItem> items,  String nextPageToken,  AppException? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( UserListStatus status,  List<graph.UserListItem> items,  String nextPageToken,  AppException? error,  AppException? loadMoreError)  $default,) {final _that = this;
 switch (_that) {
 case _UserListState():
-return $default(_that.status,_that.items,_that.nextPageToken,_that.error);case _:
+return $default(_that.status,_that.items,_that.nextPageToken,_that.error,_that.loadMoreError);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +205,10 @@ return $default(_that.status,_that.items,_that.nextPageToken,_that.error);case _
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UserListStatus status,  List<graph.UserListItem> items,  String nextPageToken,  AppException? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( UserListStatus status,  List<graph.UserListItem> items,  String nextPageToken,  AppException? error,  AppException? loadMoreError)?  $default,) {final _that = this;
 switch (_that) {
 case _UserListState() when $default != null:
-return $default(_that.status,_that.items,_that.nextPageToken,_that.error);case _:
+return $default(_that.status,_that.items,_that.nextPageToken,_that.error,_that.loadMoreError);case _:
   return null;
 
 }
@@ -215,7 +220,7 @@ return $default(_that.status,_that.items,_that.nextPageToken,_that.error);case _
 
 
 class _UserListState extends UserListState {
-  const _UserListState({this.status = UserListStatus.loading,  List<graph.UserListItem> items = const <graph.UserListItem>[], this.nextPageToken = '', this.error}): _items = items,super._();
+  const _UserListState({this.status = UserListStatus.loading,  List<graph.UserListItem> items = const <graph.UserListItem>[], this.nextPageToken = '', this.error, this.loadMoreError}): _items = items,super._();
   
 
 @override@JsonKey() final  UserListStatus status;
@@ -228,6 +233,11 @@ class _UserListState extends UserListState {
 
 @override@JsonKey() final  String nextPageToken;
 @override final  AppException? error;
+/// A failed "load more" (a page after the first): the loaded rows stay on
+/// screen and the list shows an inline retry at its end instead of a
+/// full-screen error. Cleared by [UserListCubit.retryLoadMore] or a
+/// refresh. A rate-limited one is a [RateLimitedException].
+@override final  AppException? loadMoreError;
 
 /// Create a copy of UserListState
 /// with the given fields replaced by the non-null parameter values.
@@ -239,18 +249,18 @@ _$UserListStateCopyWith<_UserListState> get copyWith => __$UserListStateCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserListState&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.nextPageToken, nextPageToken) || other.nextPageToken == nextPageToken)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserListState&&(identical(other.status, status) || other.status == status)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.nextPageToken, nextPageToken) || other.nextPageToken == nextPageToken)&&(identical(other.error, error) || other.error == error)&&(identical(other.loadMoreError, loadMoreError) || other.loadMoreError == loadMoreError));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,const DeepCollectionEquality().hash(_items),nextPageToken,error);
+    return Object.hash(runtimeType,status,const DeepCollectionEquality().hash(_items),nextPageToken,error,loadMoreError);
 }
 
 @override
 String toString() {
-    return 'UserListState(status: $status, items: $items, nextPageToken: $nextPageToken, error: $error)';
+    return 'UserListState(status: $status, items: $items, nextPageToken: $nextPageToken, error: $error, loadMoreError: $loadMoreError)';
 }
 
 
@@ -261,7 +271,7 @@ abstract mixin class _$UserListStateCopyWith<$Res> implements $UserListStateCopy
   factory _$UserListStateCopyWith(_UserListState value, $Res Function(_UserListState) _then) = __$UserListStateCopyWithImpl;
 @override @useResult
 $Res call({
- UserListStatus status, List<graph.UserListItem> items, String nextPageToken, AppException? error
+ UserListStatus status, List<graph.UserListItem> items, String nextPageToken, AppException? error, AppException? loadMoreError
 });
 
 
@@ -278,12 +288,13 @@ class __$UserListStateCopyWithImpl<$Res>
 
 /// Create a copy of UserListState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? items = null,Object? nextPageToken = null,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? items = null,Object? nextPageToken = null,Object? error = freezed,Object? loadMoreError = freezed,}) {
   return _then(_UserListState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as UserListStatus,items: null == items ? _self._items : items // ignore: cast_nullable_to_non_nullable
 as List<graph.UserListItem>,nextPageToken: null == nextPageToken ? _self.nextPageToken : nextPageToken // ignore: cast_nullable_to_non_nullable
 as String,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as AppException?,loadMoreError: freezed == loadMoreError ? _self.loadMoreError : loadMoreError // ignore: cast_nullable_to_non_nullable
 as AppException?,
   ));
 }

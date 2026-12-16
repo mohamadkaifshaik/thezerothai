@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../../location/data/location_repository.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/beacons_feature_flag.dart';
@@ -35,9 +36,15 @@ class PlansSession {
     required BeaconsRepository repository,
     CommunitiesRepository? communities,
     LocationRepository? location,
+    Stream<RelationshipChange>? relationshipChanges,
   }) : _repository = repository,
        _communities = communities,
-       _location = location;
+       _location = location,
+       _relationshipChanges = relationshipChanges;
+
+  /// Blocks and mutes from anywhere in the app: the list drops that
+  /// organiser's plans at once.
+  final Stream<RelationshipChange>? _relationshipChanges;
 
   /// The "Your plans" page size (limit 2).
   static const yourPlansLimit = 2;
@@ -98,6 +105,7 @@ class PlansSession {
       communitiesEnabled: _listWithCommunities,
       savedArea: location == null ? null : () => _savedArea(location),
       areaChanges: location?.changes,
+      relationshipChanges: _relationshipChanges,
     );
   }
 

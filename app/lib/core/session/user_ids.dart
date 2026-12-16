@@ -11,6 +11,12 @@ const kUnavailableUserId = 'uzzzzzzzzzzzzzzzzzzzzzzzzzz';
 /// moderation log and a deleted peer in Messages say the same).
 const kUnavailableAccountName = 'Deleted account';
 
+/// A row the server can name but not show: an account in the viewer's own
+/// Blocked or Muted list that has since blocked the viewer
+/// (`UserListItem.unavailable`, only `user_id` set). It can still be
+/// unblocked or unmuted.
+const kHiddenAccountName = 'Unavailable account';
+
 /// Whether [userId] names an account that is gone (the tombstone id). Such an
 /// id is never navigable, never actionable and never "me".
 bool isUnavailableUserId(String? userId) => userId == kUnavailableUserId;

@@ -9,6 +9,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_error_view.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/feedback/app_load_more_footer.dart';
 import '../../../../shared/widgets/post/gates/protected_posts_view.dart';
 import '../../../../shared/widgets/user/user_list_skeleton.dart';
 import '../bloc/user_list_cubit.dart';
@@ -21,7 +22,10 @@ import 'user_list_row.dart';
 ///
 /// Prefetches the next page once the user has scrolled 70% of the way down
 /// (project rule: incremental refresh, no eager over-fetching), and never
-/// auto-retries a rate-limited response.
+/// auto-retries a failed or rate-limited page. When the loaded rows do not
+/// fill the screen it asks for the next page itself, since no scroll can.
+/// A failed later page keeps the rows and shows an inline Retry at the end;
+/// the empty state can be pulled to refresh too.
 class PagedUserList extends StatefulWidget {
   const PagedUserList({
     super.key,
@@ -80,6 +84,20 @@ class _PagedUserListState extends State<PagedUserList> {
     _scrollController.addListener(_onScroll);
   }
 
+  /// After a frame with rows but no room to scroll, nothing would ever call
+  /// [_onScroll]: ask for the next page here instead (the cubit ignores the
+  /// call when there is none, one is loading, or the last one failed).
+  void _fillViewport() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final state = widget.cubit.state;
+      if (state.status != UserListStatus.ready || !state.hasMore) return;
+      if (_scrollController.position.maxScrollExtent <= 0) {
+        widget.cubit.loadMore();
+      }
+    });
+  }
+
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
@@ -136,37 +154,79 @@ class _PagedUserListState extends State<PagedUserList> {
                     if (filter(item)) item,
                 ];
           if (items.isEmpty) {
-            return Center(
-              child: SingleChildScrollView(
-                child: AppEmptyView(
-                  icon: widget.emptyIcon,
-                  title: widget.emptyMessage,
+            // Rows the server may not show can leave a page empty while more
+            // exist; after the cubit's own few tries, the person can ask.
+            final canLoadMore =
+                filter == null &&
+                state.hasMore &&
+                state.status == UserListStatus.ready;
+            final loadingMore = state.status == UserListStatus.loadingMore;
+            final loadMoreError = state.loadMoreError;
+            return RefreshIndicator(
+              onRefresh: widget.cubit.refresh,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppEmptyView(
+                            icon: widget.emptyIcon,
+                            title: widget.emptyMessage,
+                          ),
+                          if (loadingMore)
+                            const AppLoadMoreFooter.loading()
+                          else if (loadMoreError != null)
+                            AppLoadMoreFooter.failed(
+                              error: loadMoreError,
+                              onRetry: widget.cubit.retryLoadMore,
+                            )
+                          else if (canLoadMore)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(
+                                  0,
+                                  AppSpacing.minTapTarget,
+                                ),
+                              ),
+                              onPressed: widget.cubit.loadMore,
+                              child: const Text('Load more'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             );
           }
+          final loadMoreError = state.loadMoreError;
           final showLoadingFooter = state.status == UserListStatus.loadingMore;
+          final showFooter = showLoadingFooter || loadMoreError != null;
+          if (state.hasMore && !showFooter) _fillViewport();
           final header = widget.header;
           final lead = header == null ? 0 : 1;
           return RefreshIndicator(
-            onRefresh: widget.cubit.loadFirstPage,
+            onRefresh: widget.cubit.refresh,
             child: ListView.builder(
               controller: _scrollController,
-              itemCount: lead + items.length + (showLoadingFooter ? 1 : 0),
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: lead + items.length + (showFooter ? 1 : 0),
               itemBuilder: (context, at) {
                 if (header != null && at == 0) return header;
                 final index = at - lead;
                 if (index >= items.length) {
-                  return const Padding(
-                    padding: EdgeInsets.all(AppSpacing.md),
-                    child: Center(
-                      child: SizedBox(
-                        width: AppIconSize.md,
-                        height: AppIconSize.md,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  );
+                  return loadMoreError != null
+                      ? AppLoadMoreFooter.failed(
+                          error: loadMoreError,
+                          onRetry: widget.cubit.retryLoadMore,
+                        )
+                      : const AppLoadMoreFooter.loading();
                 }
                 final item = items[index];
                 return widget.rowBuilder?.call(context, item) ??

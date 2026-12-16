@@ -16,6 +16,12 @@ abstract class UserListState with _$UserListState {
     @Default(<graph.UserListItem>[]) List<graph.UserListItem> items,
     @Default('') String nextPageToken,
     AppException? error,
+
+    /// A failed "load more" (a page after the first): the loaded rows stay on
+    /// screen and the list shows an inline retry at its end instead of a
+    /// full-screen error. Cleared by [UserListCubit.retryLoadMore] or a
+    /// refresh. A rate-limited one is a [RateLimitedException].
+    AppException? loadMoreError,
   }) = _UserListState;
 
   const UserListState._();

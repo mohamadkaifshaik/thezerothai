@@ -99,6 +99,7 @@ import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../features/moderation/data/moderation_admin_repository.dart';
 import '../features/moderation/data/moderation_repository.dart';
+import '../features/notifications/data/hidden_actors.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/push_messaging.dart' show PushMessage;
 import '../features/notifications/data/push_opt_in_store.dart';
@@ -484,6 +485,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           repository: widget.beaconsRepository!,
           communities: widget.communitiesRepository,
           location: widget.locationRepository,
+          relationshipChanges: relationshipChangesOf(widget.graphRepository),
         );
   // The desktop side column's "Happening nearby" count: one Nearby call per
   // 5 minutes, only once a card asks. Null without both repositories (tests).
@@ -623,6 +625,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   // from `GetMe`; its own cubit, a message push never moves the notifications
   // badge. Sign-out resets it.
   final MessagesBadgeCubit _messagesBadge = MessagesBadgeCubit();
+  // Blocked/muted people whose loaded notifications hide at once; cleared
+  // with the notifications session (sign-out, account switch).
+  final NotificationHiddenActors _hiddenActors = NotificationHiddenActors();
   late final ServicePausedCubit _servicePaused =
       widget.servicePausedCubit ?? ServicePausedCubit();
   late final StreamSubscription<AuthState> _authSub;
@@ -897,9 +902,27 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _publicIdsSub = widget.publicIdTransition?.wiped.listen(
       (_) => _onPublicIdsFlipped(),
     );
+    widget.notificationsRepository.addSessionResetListener(_hiddenActors.clear);
     _relationshipChangesSub = relationshipChangesOf(widget.graphRepository)
         ?.listen((change) {
           final relationship = change.relationship;
+          if (relationship.blocking) {
+            _rankings?.hideUser(change.userId);
+          } else {
+            _rankings?.showUser(change.userId);
+          }
+          _conversations.peerRelationshipChanged(
+            change.userId,
+            blocking: relationship.blocking,
+            muting: relationship.muting,
+          );
+          // The server hides a notification whose shown actor is blocked or
+          // muted; rows already loaded go at once.
+          if (relationship.blocking || relationship.muting) {
+            _hiddenActors.hide(change.userId);
+          } else {
+            _hiddenActors.show(change.userId);
+          }
           if (relationship.muting || relationship.blocking) {
             // The open Home hides them in memory; their stored rows must go
             // too, or a restart shows them again until the next refresh.
@@ -1241,6 +1264,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _happening?.dispose();
     widget.messagingRepository.gate.removeListener(_onMessagingAccess);
     _conversations.dispose();
+    _hiddenActors.dispose();
     _homeRetap.dispose();
     _exploreRetap.dispose();
     _themeMode.close();
@@ -1384,6 +1408,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         if (_happening case final happening?)
           RepositoryProvider<HappeningNearbySession>.value(value: happening),
         RepositoryProvider<ConversationsSession>.value(value: _conversations),
+        RepositoryProvider<NotificationHiddenActors>.value(
+          value: _hiddenActors,
+        ),
         // Plan 5b Task 14, above the router so the thread's modal search
         // sheet and the panels see them (they read them once in initState).
         // The port is provided as the NULLABLE type on purpose: every
