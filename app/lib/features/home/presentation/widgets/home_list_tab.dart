@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../../communities/presentation/widgets/community_unavailable_view.dart';
@@ -15,6 +14,7 @@ import '../../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../../graph/data/graph_repository.dart'
     show GraphRepository, relationshipChangesOf;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../../onboarding/presentation/bloc/onboarding_state.dart';
 import '../../../posts/data/posts_repository.dart';
 import '../../../timeline/data/timeline_repository.dart';
 import '../../../timeline/domain/feed_key.dart';
@@ -96,55 +96,60 @@ class _HomeListTabState extends State<HomeListTab> {
 
   @override
   Widget build(BuildContext context) {
-    final communities =
-        _isCommunity && MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+    // The membership card at every width: no side column carries a pinned
+    // community's card on tablets or desktop.
+    final communities = _isCommunity
         ? context.read<CommunitiesRepository?>()
         : null;
     final viewerUserId = context.select(
       (OnboardingBloc bloc) => bloc.state.myUserId,
     );
-    _timeline.viewerUserId = viewerUserId;
-    return BlocProvider<TimelineCubit>.value(
-      value: _timeline,
-      child: TimelineFeedView(
-        viewerUserId: viewerUserId,
-        active: widget.active,
-        nested: !widget.includeTopBar,
-        scrollViewKey: widget.includeTopBar
-            ? null
-            : PageStorageKey('home-tab-${widget.tab.key}'),
-        retapSignal: context.read<HomeRetapSignal?>(),
-        emptyTitle: 'No posts yet',
-        emptySubtitle: _isCommunity
-            ? 'Posts in this community will show up here.'
-            : 'Posts from people on this List will show up here.',
-        fillViewport: true,
-        showPending: false,
-        homeReferenceStyle: true,
-        newPostsPillTop: HomeTopBar.belowHeaders(context),
-        unavailableView: BlocSelector<HomeTabsCubit, HomeTabsState, bool>(
-          selector: (state) => state.saving,
-          builder: (context, saving) => _isCommunity
-              ? CommunityUnavailableView(onUnpin: _unpin, busy: saving)
-              : ListUnavailableView(onUnpin: _unpin, busy: saving),
-        ),
-        headerSlivers: [
-          if (widget.includeTopBar)
-            ...HomeTopBar.slivers(
-              context,
-              phoneTitle: 'Posts',
-              pinned: true,
-              tabBar: const HomeTabBar(),
-            ),
-          if (communities != null)
-            SliverToBoxAdapter(
-              child: PinnedCommunitySummary(
-                communityId: widget.tab.id,
-                communities: communities,
-                tabs: context.read<HomeTabsRepository>(),
+    return BlocListener<OnboardingBloc, OnboardingState>(
+      // The cubit learns a new viewer here, not as a side effect of build.
+      listenWhen: (a, b) => a.myUserId != b.myUserId,
+      listener: (context, state) => _timeline.viewerUserId = state.myUserId,
+      child: BlocProvider<TimelineCubit>.value(
+        value: _timeline,
+        child: TimelineFeedView(
+          viewerUserId: viewerUserId,
+          active: widget.active,
+          nested: !widget.includeTopBar,
+          scrollViewKey: widget.includeTopBar
+              ? null
+              : PageStorageKey('home-tab-${widget.tab.key}'),
+          retapSignal: context.read<HomeRetapSignal?>(),
+          emptyTitle: 'No posts yet',
+          emptySubtitle: _isCommunity
+              ? 'Posts in this community will show up here.'
+              : 'Posts from people on this List will show up here.',
+          fillViewport: true,
+          showPending: false,
+          homeReferenceStyle: true,
+          newPostsPillTop: HomeTopBar.belowHeaders(context),
+          unavailableView: BlocSelector<HomeTabsCubit, HomeTabsState, bool>(
+            selector: (state) => state.saving,
+            builder: (context, saving) => _isCommunity
+                ? CommunityUnavailableView(onUnpin: _unpin, busy: saving)
+                : ListUnavailableView(onUnpin: _unpin, busy: saving),
+          ),
+          headerSlivers: [
+            if (widget.includeTopBar)
+              ...HomeTopBar.slivers(
+                context,
+                phoneTitle: 'Posts',
+                pinned: true,
+                tabBar: const HomeTabBar(),
               ),
-            ),
-        ],
+            if (communities != null)
+              SliverToBoxAdapter(
+                child: PinnedCommunitySummary(
+                  communityId: widget.tab.id,
+                  communities: communities,
+                  tabs: context.read<HomeTabsRepository>(),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
