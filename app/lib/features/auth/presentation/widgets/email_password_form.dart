@@ -255,7 +255,7 @@ class _EmailPasswordFormState extends State<EmailPasswordForm> {
               style: TextButton.styleFrom(
                 foregroundColor: context.appColors.accentText,
                 padding: _phoneSignIn ? EdgeInsets.zero : null,
-                minimumSize: _phoneSignIn ? const Size(0, 44) : null,
+                minimumSize: _phoneSignIn ? const Size(0, 48) : null,
                 tapTargetSize: _phoneSignIn
                     ? MaterialTapTargetSize.shrinkWrap
                     : null,

@@ -1400,5 +1400,84 @@ void main() {
         await bloc.close();
       });
     });
+
+  });
+  // Auth audit P2-2 / Phase 3: the pending-link state machine.
+  group('pending account link', () {
+    const conflict = AuthFailure.accountExistsWithDifferentMethod();
+
+    blocTest<AuthBloc, AuthState>(
+      'a provider conflict sets linkPending with the failure',
+      setUp: () {
+        when(() => authRepository.signInWithApple()).thenThrow(conflict);
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      act: (bloc) => bloc.add(const AuthAppleSignInRequested()),
+      expect: () => [
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.apple,
+        ),
+        const AuthState(failure: conflict, linkPending: true),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a later failure (a mistyped password) keeps it pending',
+      setUp: () {
+        when(
+          () => authRepository.signInWithEmail(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          ),
+        ).thenThrow(const AuthFailure.invalidCredentials());
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      seed: () => const AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+      ),
+      act: (bloc) => bloc.add(
+        const AuthEmailSignInRequested(email: 'a@example.com', password: 'x'),
+      ),
+      skip: 1,
+      expect: () => [
+        const AuthState(
+          status: AuthStatus.unauthenticated,
+          failure: AuthFailure.invalidCredentials(),
+          linkPending: true,
+        ),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'signing in clears it',
+      setUp: () {
+        when(
+          () => authRepository.authStateChanges(),
+        ).thenAnswer((_) => Stream.value(verifiedUser));
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      seed: () => const AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+      ),
+      act: (bloc) => bloc.add(const AuthSubscriptionRequested()),
+      expect: () => [
+        const AuthState(status: AuthStatus.authenticated, user: verifiedUser),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'dismissing it drops the refused credential',
+      build: () => AuthBloc(authRepository: authRepository),
+      seed: () => const AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+      ),
+      act: (bloc) => bloc.add(const AuthPendingLinkDismissed()),
+      expect: () => [const AuthState(status: AuthStatus.unauthenticated)],
+      verify: (_) => verify(() => authRepository.cancelPendingLink()).called(1),
+    );
   });
 }

@@ -13,6 +13,7 @@ import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/data/keys_repository.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
+import 'package:dzeroth/features/keys/domain/pending_device_removals.dart';
 
 import '../fakes/fake_crypto_engine.dart';
 import '../fakes/fake_key_server.dart';
@@ -109,6 +110,20 @@ class DeviceKeysRig {
   /// Whether the vault held a device when each register reached the server.
   final List<bool> deviceAtRegister = [];
 
+  /// The device settings behind [pendingRemovals] (they outlive [launch]).
+  final Map<String, String> settings = {};
+
+  /// Auth audit P3-5: set before [launch] to keep unconfirmed sign-out
+  /// removals in [settings]; null (the default) keeps none.
+  PendingDeviceRemovals? pendingRemovals;
+
+  /// A [PendingDeviceRemovals] over [settings].
+  PendingDeviceRemovals settingsRemovals() => PendingDeviceRemovals(
+    readSetting: (k) async => settings[k],
+    writeSetting: (k, v) async => settings[k] = v,
+    deleteSetting: (k) async => settings.remove(k),
+  );
+
   late VaultSession session;
   late DeviceKeysService service;
   late ServiceFeatureGate gate;
@@ -169,6 +184,7 @@ class DeviceKeysRig {
       rpcTimeout: rpcTimeout,
       isForeground: () => foreground,
       onUnexpectedError: (error, _) => reported.add(error),
+      pendingRemovals: pendingRemovals,
     );
     session
       ..addVaultReadyHook(service.onVaultReady)
