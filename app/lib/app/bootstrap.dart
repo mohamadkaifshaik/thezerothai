@@ -171,8 +171,10 @@ Future<void> bootstrap() async {
     options: config.useEmulators
         ? null
         : switch (config.firebaseEnv) {
-            FirebaseEnv.dev =>
+            FirebaseEnv.dev => withWebAuthDomain(
               dev_firebase.DefaultFirebaseOptions.currentPlatform,
+              isWeb: kIsWeb,
+            ),
             FirebaseEnv.prod => withWebAuthDomain(
               prod_firebase.DefaultFirebaseOptions.currentPlatform,
               isWeb: kIsWeb,

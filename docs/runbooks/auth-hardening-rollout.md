@@ -95,7 +95,9 @@ variable first breaks web Google and Apple sign-in.
    `https://dzeroth.com/__/auth/handler` to its return URLs.
 3. Check that `dzeroth.com` is in Firebase Auth's authorized domains. The Terraform from section 1 adds every custom
    hosting domain.
-4. Set the repository variable `PROD_WEB_AUTH_DOMAIN=dzeroth.com`. The next promote-prod web build uses it.
+4. Set the repository variable `PROD_WEB_AUTH_DOMAIN=dzeroth.com`. The next promote-prod web build uses it. Try it in
+   dev first: do steps 1 to 3 for dev's clients and `dev.dzeroth.com`, set `DEV_WEB_AUTH_DOMAIN=dev.dzeroth.com`, and
+   run deploy-dev.
 5. Sign in on the web with Google and with Apple in Safari and Chrome.
 
 To roll back, clear the variable and promote again.

@@ -217,6 +217,9 @@ jobs:
           API_BASE_URL: /api
           RECAPTCHA_SITE_KEY: ${{ vars.DEV_RECAPTCHA_SITE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.DEV_GOOGLE_WEB_CLIENT_ID }}
+          # Auth audit P2-4: empty keeps <project>.firebaseapp.com. Set the var to dev's own domain only after its
+          # /__/auth/handler is an authorized redirect URI of dev's Google and Apple sign-in clients (runbook section 6).
+          WEB_AUTH_DOMAIN: ${{ vars.DEV_WEB_AUTH_DOMAIN }}
           # DEV_BILLING_STATUS_ENABLED shows subscription status without RevenueCat (needed for BILLING_DEV_PLUS_UIDS
           # testers to get the long-post limit in the app); DEV_BILLING_CONFIG_ENABLED also deploys real billing.
           BILLING_STATUS_ENABLED: ${{ vars.DEV_BILLING_CONFIG_ENABLED == 'true' || vars.DEV_BILLING_STATUS_ENABLED == 'true' }}
@@ -229,7 +232,8 @@ jobs:
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
             --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
-            --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}"
+            --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" \
+            --dart-define=WEB_AUTH_DOMAIN="${WEB_AUTH_DOMAIN}"
           bash ../scripts/prepare-web-landing.sh build/web
           # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): a warning while unset.
           bash ../scripts/ci/fill-app-link-ids.sh build/web
