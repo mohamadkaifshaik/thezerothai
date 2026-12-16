@@ -462,9 +462,14 @@ func TestAccountLifecycle_ConcurrentDeliveries(t *testing.T) {
 // DeleteAccount, with different and equal idempotency keys, is accepted once and publishes one job message (the rest
 // are replays inside the republish window, so the storm cannot start duplicate slices), and every caller sees the same
 // deletion_requested_at.
+//
+// It runs on prodLikeVerifier, as production verifies: the first accepted call disables the Auth user and revokes its
+// tokens at request time (audit P2-4), and the emulator's own verifier looks the user up on every call, so a racer
+// verified after that disable would be refused there before reaching the API. In production that racer reaches the
+// RevocationInterceptor, which lets DeleteAccount replay while the account is DELETING; this test covers that path.
 func TestAccountLifecycle_ConcurrentDeleteAccount(t *testing.T) {
 	ctx := context.Background()
-	e := newLifecycleEnv(t)
+	e := newM2Env(t)
 	u := e.newUser(t)
 	keys := []string{"storm-delete-key-0001", "storm-delete-key-0001", "storm-delete-key-0002", "storm-delete-key-0003", "storm-delete-key-0002", "storm-delete-key-0004"}
 	times := make([]time.Time, len(keys))
