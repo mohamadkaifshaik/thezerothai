@@ -22,6 +22,10 @@ type Claims struct {
 	EmailVerified  bool
 	SignInProvider string
 	AuthTime       time.Time
+	// IssuedAt is the token's `iat`: when this ID token was minted (a refresh mints a new one, auth_time stays). Firebase
+	// revokes by comparing it with the account's tokensValidAfter, so RevocationInterceptor does the same. Zero when
+	// absent, which the revocation check treats as revoked (fail closed).
+	IssuedAt time.Time
 	// Identities is firebase.identities: provider -> the subject ids the account holds (the password provider is
 	// listed as "email"); nil when absent. It comes from the verified JWT, so reading it costs nothing. It feeds
 	// only the warn-only identity audit, which compares the signing federated subject against the stored baseline.

@@ -3054,6 +3054,133 @@ class RemoveSignInMethodRequest extends $pb.GeneratedMessage {
   void clearMethodRef() => $_clearField(2);
 }
 
+class EndOtherSessionsRequest extends $pb.GeneratedMessage {
+  factory EndOtherSessionsRequest({
+    EndSessionsReason? reason,
+  }) {
+    final result = EndOtherSessionsRequest._();
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  EndOtherSessionsRequest._();
+
+  factory EndOtherSessionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsRequest()..mergeFromBuffer(data, registry);
+  factory EndOtherSessionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EndOtherSessionsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: EndOtherSessionsRequest.$_createMessage)
+    ..aE<EndSessionsReason>(1, _omitFieldNames ? '' : 'reason',
+        enumValues: EndSessionsReason.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsRequest copyWith(
+          void Function(EndOtherSessionsRequest) updates) =>
+      super.copyWith((message) => updates(message as EndOtherSessionsRequest))
+          as EndOtherSessionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EndOtherSessionsRequest() / EndOtherSessionsRequest.new instead')
+  static EndOtherSessionsRequest create() => EndOtherSessionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EndOtherSessionsRequest._();
+  @$core.override
+  EndOtherSessionsRequest createEmptyInstance() => EndOtherSessionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EndOtherSessionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EndOtherSessionsRequest>(
+          EndOtherSessionsRequest.$_createMessage);
+  static EndOtherSessionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  EndSessionsReason get reason => $_getN(0);
+  @$pb.TagNumber(1)
+  set reason(EndSessionsReason value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasReason() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearReason() => $_clearField(1);
+}
+
+class EndOtherSessionsResponse extends $pb.GeneratedMessage {
+  factory EndOtherSessionsResponse({
+    $0.Timestamp? sessionsValidAfter,
+  }) {
+    final result = EndOtherSessionsResponse._();
+    if (sessionsValidAfter != null)
+      result.sessionsValidAfter = sessionsValidAfter;
+    return result;
+  }
+
+  EndOtherSessionsResponse._();
+
+  factory EndOtherSessionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsResponse()..mergeFromBuffer(data, registry);
+  factory EndOtherSessionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EndOtherSessionsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: EndOtherSessionsResponse.$_createMessage)
+    ..aOM<$0.Timestamp>(1, _omitFieldNames ? '' : 'sessionsValidAfter',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsResponse copyWith(
+          void Function(EndOtherSessionsResponse) updates) =>
+      super.copyWith((message) => updates(message as EndOtherSessionsResponse))
+          as EndOtherSessionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EndOtherSessionsResponse() / EndOtherSessionsResponse.new instead')
+  static EndOtherSessionsResponse create() => EndOtherSessionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EndOtherSessionsResponse._();
+  @$core.override
+  EndOtherSessionsResponse createEmptyInstance() =>
+      EndOtherSessionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EndOtherSessionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EndOtherSessionsResponse>(
+          EndOtherSessionsResponse.$_createMessage);
+  static EndOtherSessionsResponse? _defaultInstance;
+
+  /// The account's session cut after the call: every session that signed in before it is refused.
+  @$pb.TagNumber(1)
+  $0.Timestamp get sessionsValidAfter => $_getN(0);
+  @$pb.TagNumber(1)
+  set sessionsValidAfter($0.Timestamp value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionsValidAfter() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionsValidAfter() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Timestamp ensureSessionsValidAfter() => $_ensure(0);
+}
+
 class RemoveSignInMethodResponse extends $pb.GeneratedMessage {
   factory RemoveSignInMethodResponse({
     $core.Iterable<SignInMethod>? methods,
@@ -3337,6 +3464,20 @@ class IdentityServiceApi {
           $pb.ClientContext? ctx, RemoveSignInMethodRequest request) =>
       _client.invoke<RemoveSignInMethodResponse>(ctx, 'IdentityService',
           'RemoveSignInMethod', request, RemoveSignInMethodResponse());
+
+  /// EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+  /// users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+  /// SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+  /// This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+  /// which already revoked every other session's refresh token, and only the API's own cut was missing.
+  /// Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+  /// that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+  /// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+  /// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+  $async.Future<EndOtherSessionsResponse> endOtherSessions(
+          $pb.ClientContext? ctx, EndOtherSessionsRequest request) =>
+      _client.invoke<EndOtherSessionsResponse>(ctx, 'IdentityService',
+          'EndOtherSessions', request, EndOtherSessionsResponse());
 }
 
 const $core.bool _omitFieldNames =

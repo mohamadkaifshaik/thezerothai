@@ -2,7 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 
 /// Talks to the account-lifecycle RPCs of `IdentityService`
-/// (DeleteAccount, RequestAccountExport, GetAccountExport).
+/// (DeleteAccount, RequestAccountExport, GetAccountExport, EndOtherSessions).
 ///
 /// Errors are converted to typed `AppException`s by [guardApiCall]
 /// (`ReauthRequiredException`, `QuotaExceededException`,
@@ -27,6 +27,21 @@ class AccountRepository {
     return response.hasDeletionRequestedAt()
         ? response.deletionRequestedAt.toDateTime()
         : null;
+  }
+
+  /// Ends every other session of the account (the server's session cut,
+  /// EndOtherSessions): after a password change. Needs a recent sign-in
+  /// (`ReauthRequiredException` otherwise); `FeatureDisabledException` while
+  /// `device_sign_out` is off for the caller.
+  Future<void> endOtherSessions({
+    identity.EndSessionsReason reason =
+        identity.EndSessionsReason.END_SESSIONS_REASON_PASSWORD_CHANGED,
+  }) async {
+    await guardApiCall(
+      () => _apiClient.identity.endOtherSessions(
+        identity.EndOtherSessionsRequest(reason: reason),
+      ),
+    );
   }
 
   /// Starts a data export, or returns the one already running: the same key

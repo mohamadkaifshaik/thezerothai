@@ -95,6 +95,9 @@ class _HomeTabsViewState extends State<HomeTabsView>
   Widget build(BuildContext context) {
     return BlocBuilder<HomeTabsCubit, HomeTabsState>(
       builder: (context, state) {
+        // Kept in build on purpose: the TabBar and TabBarView built below
+        // need a controller whose length matches these tabs in this same
+        // frame; a listener would run after a build with the old length.
         _syncController(state);
         final controller = _controller!;
         _visited
