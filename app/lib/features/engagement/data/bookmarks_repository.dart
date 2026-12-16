@@ -90,6 +90,10 @@ class _Rec {
 ///   intent, reused on a retry after a failure, new for the opposite intent.
 ///   Never auto-retried; the transport never resends these (not side-effect
 ///   free). 1 RPC per tap in the common case.
+/// - **Bounded.** At most [maxEntries] entries; past it the least recently
+///   used idle ones are forgotten (their rows fall back to the server flag),
+///   so a long session that pages through many lists does not keep every
+///   post in memory (audit E-13).
 /// - **Flag.** AddBookmark goes through [ServiceFeatureGate] (0 RPCs while
 ///   `bookmarks` is off for the caller). RemoveBookmark deliberately does not:
 ///   Lets a user dropped from the allowlist still remove what
@@ -119,6 +123,10 @@ class BookmarksRepository {
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
   final RateLimitHold _hold;
 
+  /// The most entries the session keeps (see the class comment).
+  static const maxEntries = 1000;
+
+  /// Least recently used first (a Dart map keeps insertion order).
   final Map<String, _Rec> _recs = {};
   final StreamController<BookmarkEvent> _events =
       StreamController<BookmarkEvent>.broadcast(sync: true);
@@ -152,15 +160,19 @@ class BookmarksRepository {
     var changed = false;
     for (final id in postIds) {
       if (id.isEmpty) continue;
-      final rec = _recs[id];
+      final rec = _recs.remove(id);
       if (rec == null) {
         _recs[id] = _Rec(confirmed: true, touched: false);
         changed = true;
-      } else if (!rec.busy && !rec.confirmed) {
-        rec.confirmed = true;
-        changed = true;
+      } else {
+        _recs[id] = rec;
+        if (!rec.busy && !rec.confirmed) {
+          rec.confirmed = true;
+          changed = true;
+        }
       }
     }
+    if (_forgetOldest()) changed = true;
     if (changed) _emit(const BookmarksChanged());
   }
 
@@ -230,16 +242,19 @@ class BookmarksRepository {
   }) async {
     if (postId.isEmpty) return;
     _sync();
-    var rec = _recs[postId];
+    var rec = _recs.remove(postId);
     // New to the session, listed only, or the row was refreshed since the
     // last toggle (the server's newer data wins): start from what it says.
     if (rec == null || !rec.touched || (!rec.busy && rec.base != server)) {
-      rec = _recs[postId] = _Rec(
+      rec = _Rec(
         confirmed: rec?.entry.resolve(server) ?? server ?? false,
         touched: true,
         base: server,
       );
     }
+    // Most recently used last.
+    _recs[postId] = rec;
+    _forgetOldest();
     if (rec.busy) {
       // Latest intent wins; one request at a time.
       rec.wanted = saved;
@@ -320,6 +335,22 @@ class BookmarksRepository {
     rec.wanted = null;
     _emit(const BookmarksChanged());
     _emit(BookmarkFailed(postId: postId, wanted: wanted, error: error));
+  }
+
+  /// Forgets the least recently used idle entries past [maxEntries]; an
+  /// entry with a request in flight is kept. Whether any was forgotten.
+  bool _forgetOldest() {
+    var excess = _recs.length - maxEntries;
+    if (excess <= 0) return false;
+    final drop = <String>[];
+    for (final e in _recs.entries) {
+      if (excess == 0) break;
+      if (e.value.busy) continue;
+      drop.add(e.key);
+      excess--;
+    }
+    drop.forEach(_recs.remove);
+    return drop.isNotEmpty;
   }
 
   bool get _staleEpoch => _epoch.value != _seenEpoch;

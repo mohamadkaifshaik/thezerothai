@@ -39,7 +39,22 @@ class _Target {
   final _Lane like = _Lane();
   final _Lane repost = _Lane();
 
+  /// When the viewer last acted on the target or the server last answered;
+  /// see [EngagementEntry.holdAfterAction].
+  DateTime? actedAt;
+
   bool get busy => like.busy || repost.busy;
+}
+
+/// What the cubit knows about one session reply delta.
+class _ReplyDelta {
+  _ReplyDelta(this.at, this.base);
+
+  /// When the delta last changed.
+  DateTime at;
+
+  /// The server's reply count without any of the delta, when known.
+  int? base;
 }
 
 /// The session-wide engagement overlay (likes and reposts): optimistic
@@ -61,6 +76,9 @@ class _Target {
 ///   being sent does not wait.
 /// - A count that is unknown (REPOST rows) stays unknown until a server
 ///   answer brings the real count.
+/// - After an action the entry wins over every row and every counters
+///   answer for [EngagementEntry.holdAfterAction]: rows and counters can
+///   come from a server cache older than the action (audit E-09).
 /// - [reset] (sign-out) forgets everything; requests still in flight are
 ///   ignored when they land.
 class EngagementCubit extends Cubit<EngagementState> {
@@ -68,12 +86,15 @@ class EngagementCubit extends Cubit<EngagementState> {
     required EngagementRepository repository,
     this.onUnexpectedError,
     Uuid? uuid,
+    DateTime Function()? clock,
   }) : _repository = repository,
        _uuid = uuid ?? const Uuid(),
+       _now = clock ?? DateTime.now,
        super(const EngagementState());
 
   final EngagementRepository _repository;
   final Uuid _uuid;
+  final DateTime Function() _now;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
 
   /// The most targets the cubit remembers. Past it the least recently used
@@ -81,9 +102,20 @@ class EngagementCubit extends Cubit<EngagementState> {
   /// so a long session does not keep every post ever liked in memory.
   static const maxTargets = 1000;
 
+  /// How long after a reply delta changed a server count of unknown origin
+  /// can still predate the reply (a cached row or counters answer): within
+  /// it the delta is kept (audit E-10).
+  static const replyDeltaGrace = Duration(seconds: 90);
+
+  /// The longest a reply delta waits for the server to catch up before the
+  /// server's count wins anyway (a reply removed by a moderator never
+  /// shows up in the count).
+  static const replyDeltaMaxAge = Duration(minutes: 10);
+
   /// Least recently used first (a Dart map keeps insertion order; [_publish]
   /// moves a target to the end).
   final Map<String, _Target> _targets = {};
+  final Map<String, _ReplyDelta> _replyMeta = {};
   int _generation = 0;
   int _serial = 0;
 
@@ -121,12 +153,13 @@ class EngagementCubit extends Cubit<EngagementState> {
     );
     if (result == null || isClosed || generation != _generation) return;
     var target = _targets[postId];
-    if (target == null || (!target.busy && !target.base.sameState(shown))) {
+    if (target == null || _outdated(target, shown)) {
       target = _targets[postId] = _Target(shown);
     }
     target.confirmed = target.confirmed.copyWith(
       shareCount: result.shareCount.toInt(),
     );
+    target.actedAt = _now();
     _publish(postId);
   }
 
@@ -139,15 +172,29 @@ class EngagementCubit extends Cubit<EngagementState> {
     final updated = (next.remove(postId) ?? 0) + delta;
     if (updated != 0) {
       next[postId] = updated;
+      final meta = _replyMeta[postId];
+      if (meta == null) {
+        // The last server count seen, from before this reply, is the base.
+        _replyMeta[postId] = _ReplyDelta(
+          _now(),
+          state.liveCounters[postId]?.replyCount.toInt(),
+        );
+      } else {
+        meta.at = _now();
+      }
       while (next.length > maxTargets) {
+        _replyMeta.remove(next.keys.first);
         next.remove(next.keys.first);
       }
+    } else {
+      _replyMeta.remove(postId);
     }
     emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
   }
 
-  /// Drops session reply deltas for [postIds] whose counts were just refreshed
-  /// from the server, preventing double-counting after a feed reload.
+  /// Drops session reply deltas for [postIds] unconditionally. Only for
+  /// counts known to include every reply of this session; a refreshed feed
+  /// uses [reconcileReplyCounts].
   void clearReplyDeltasFor(Iterable<String> postIds) {
     if (isClosed || state.replyDeltas.isEmpty) return;
     Map<String, int>? next;
@@ -155,19 +202,87 @@ class EngagementCubit extends Cubit<EngagementState> {
       if (state.replyDeltas.containsKey(id)) {
         next ??= Map<String, int>.of(state.replyDeltas);
         next.remove(id);
+        _replyMeta.remove(id);
       }
     }
     if (next == null) return;
     emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
   }
 
+  /// Reconciles session reply deltas with server reply counts
+  /// ([serverCounts], post id to `replyCount`) that were requested at
+  /// [requestedAt]. A delta is dropped once the server's count shows it;
+  /// an answer that may predate the reply keeps it, so a reply the viewer
+  /// just posted never vanishes from the count (audit E-10). A null
+  /// [requestedAt] means the counts are known to be current: every delta
+  /// for them is dropped.
+  void reconcileReplyCounts(
+    Map<String, int> serverCounts, {
+    DateTime? requestedAt,
+  }) {
+    if (isClosed || state.replyDeltas.isEmpty) return;
+    Map<String, int>? next;
+    for (final e in serverCounts.entries) {
+      final delta = state.replyDeltas[e.key];
+      if (delta == null) continue;
+      final kept = _reconciledDelta(e.key, delta, e.value, requestedAt);
+      if (kept == delta) continue;
+      next ??= Map<String, int>.of(state.replyDeltas);
+      if (kept == 0) {
+        next.remove(e.key);
+        _replyMeta.remove(e.key);
+      } else {
+        next[e.key] = kept;
+      }
+    }
+    if (next == null) return;
+    emit(state.copyWith(replyDeltas: Map.unmodifiable(next)));
+  }
+
+  /// The part of [delta] on [postId] that a server count of [server],
+  /// requested at [requestedAt], does not show yet; 0 drops the delta.
+  int _reconciledDelta(
+    String postId,
+    int delta,
+    int server,
+    DateTime? requestedAt,
+  ) {
+    final meta = _replyMeta[postId];
+    if (requestedAt == null || meta == null) return 0;
+    if (!requestedAt.isBefore(meta.at.add(replyDeltaMaxAge))) return 0;
+    final base = meta.base;
+    if (base != null) {
+      final caught = server - base;
+      if (delta > 0 ? caught >= delta : caught <= delta) return 0;
+      // Partly caught up: keep the rest, measured from this count.
+      final progressed = delta > 0 ? caught > 0 : caught < 0;
+      meta.base = server;
+      return progressed ? delta - caught : delta;
+    }
+    if (requestedAt.isBefore(meta.at)) {
+      // Asked before the reply: the count is the base.
+      meta.base = server;
+      return delta;
+    }
+    if (!requestedAt.isBefore(meta.at.add(replyDeltaGrace))) return 0;
+    return delta;
+  }
+
   /// Merges a batch of server counters from `GetPostCounters` into
-  /// [EngagementState.liveCounters] and clears superseded local reply deltas.
-  /// Never overwrites in-flight optimistic like/repost mutations.
-  void applyLiveCounters(Iterable<posts_pb.PostCounters> counters) {
+  /// [EngagementState.liveCounters], reconciles reply deltas
+  /// ([reconcileReplyCounts]) and moves the counts of every idle entry to
+  /// them, so a card the viewer acted on keeps showing other people's likes
+  /// (audit E-11). Never overwrites an in-flight mutation, nor an entry the
+  /// viewer acted on within [EngagementEntry.holdAfterAction] of
+  /// [requestedAt] (when the counters were requested; null: just now).
+  void applyLiveCounters(
+    Iterable<posts_pb.PostCounters> counters, {
+    DateTime? requestedAt,
+  }) {
     if (isClosed) return;
     Map<String, posts_pb.PostCounters>? nextLive;
     Map<String, int>? nextReplyDeltas;
+    Map<String, EngagementEntry>? nextEntries;
     for (final c in counters) {
       if (c.postId.isEmpty) continue;
       final existing = state.liveCounters[c.postId];
@@ -184,20 +299,75 @@ class EngagementCubit extends Cubit<EngagementState> {
           nextLive.remove(nextLive.keys.first);
         }
       }
-      if (state.replyDeltas.containsKey(c.postId)) {
-        nextReplyDeltas ??= Map<String, int>.of(state.replyDeltas);
-        nextReplyDeltas.remove(c.postId);
+      final delta = state.replyDeltas[c.postId];
+      if (delta != null) {
+        final kept = _reconciledDelta(
+          c.postId,
+          delta,
+          c.replyCount.toInt(),
+          requestedAt,
+        );
+        if (kept != delta) {
+          nextReplyDeltas ??= Map<String, int>.of(state.replyDeltas);
+          if (kept == 0) {
+            nextReplyDeltas.remove(c.postId);
+            _replyMeta.remove(c.postId);
+          } else {
+            nextReplyDeltas[c.postId] = kept;
+          }
+        }
+      }
+      final target = _targets[c.postId];
+      if (target != null && _takesCounters(target, requestedAt)) {
+        final counted = target.confirmed.copyWith(
+          likeCount: c.likeCount.toInt(),
+          repostCount: c.repostCount.toInt(),
+          shareCount: c.shareCount.toInt(),
+        );
+        if (!counted.sameState(target.confirmed)) {
+          target.confirmed = counted;
+          nextEntries ??= {...state.entries};
+          nextEntries[c.postId] = _display(target);
+        }
       }
     }
-    if (nextLive == null && nextReplyDeltas == null) return;
+    if (nextLive == null && nextReplyDeltas == null && nextEntries == null) {
+      return;
+    }
     emit(
       state.copyWith(
+        entries: nextEntries,
         liveCounters: nextLive == null ? null : Map.unmodifiable(nextLive),
         replyDeltas: nextReplyDeltas == null
             ? null
             : Map.unmodifiable(nextReplyDeltas),
       ),
     );
+  }
+
+  /// Whether counters requested at [requestedAt] are newer than what
+  /// [target] shows: no request in flight and no action of the viewer's
+  /// within [EngagementEntry.holdAfterAction] before they were requested.
+  bool _takesCounters(_Target target, DateTime? requestedAt) {
+    if (target.busy) return false;
+    final acted = target.actedAt;
+    if (acted == null) return true;
+    final asked = requestedAt ?? _now();
+    return !asked.isBefore(acted.add(EngagementEntry.holdAfterAction));
+  }
+
+  /// Whether the row [shown] is newer than what [target] started from: the
+  /// server's newer data then wins. Not while a request runs, and not
+  /// within [EngagementEntry.holdAfterAction] of the viewer's last action
+  /// (the row may come from a cache older than the action, audit E-09).
+  bool _outdated(_Target target, EngagementEntry shown) {
+    if (target.busy) return false;
+    final acted = target.actedAt;
+    if (acted != null &&
+        _now().difference(acted) < EngagementEntry.holdAfterAction) {
+      return false;
+    }
+    return !target.base.agreesWith(shown);
   }
 
   /// The failure was shown; clears it.
@@ -211,6 +381,7 @@ class EngagementCubit extends Cubit<EngagementState> {
   void reset() {
     _generation++;
     _targets.clear();
+    _replyMeta.clear();
     if (!isClosed) emit(const EngagementState());
   }
 
@@ -224,13 +395,14 @@ class EngagementCubit extends Cubit<EngagementState> {
     var target = _targets[postId];
     // The row was refreshed since the last action (the server's newer data
     // wins): start again from what it says now.
-    if (target == null || (!target.busy && !target.base.sameState(shown))) {
+    if (target == null || _outdated(target, shown)) {
       target = _targets[postId] = _Target(shown);
     }
     final lane = isLike ? target.like : target.repost;
     if (lane.busy) {
       // Latest intent wins; the display follows it, one request at a time.
       lane.wanted = intent;
+      target.actedAt = _now();
       _publish(postId);
       return;
     }
@@ -241,6 +413,7 @@ class EngagementCubit extends Cubit<EngagementState> {
 
     lane.busy = true;
     lane.wanted = intent;
+    target.actedAt = _now();
     _publish(postId);
     final generation = _generation;
     while (true) {
@@ -252,6 +425,7 @@ class EngagementCubit extends Cubit<EngagementState> {
         lane.key = null;
         lane.keyIntent = null;
         target.confirmed = _confirm(target.confirmed, result, isLike);
+        target.actedAt = _now();
         final flag = isLike
             ? target.confirmed.liked
             : target.confirmed.reposted;
@@ -370,6 +544,7 @@ class EngagementCubit extends Cubit<EngagementState> {
       likeBusy: t.like.busy,
       repostBusy: t.repost.busy,
       base: t.base,
+      actedAt: t.actedAt,
     );
   }
 

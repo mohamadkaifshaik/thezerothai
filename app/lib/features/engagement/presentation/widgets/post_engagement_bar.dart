@@ -190,27 +190,35 @@ class PostEngagementBar extends StatelessWidget {
         final entry = state.entries[target];
         final hasActiveEntry = entry != null && entry.matches(view);
         final current = hasActiveEntry ? entry : shown;
+        // Just after the viewer's action the entry's flags win over any row
+        // (a row's flags can come from a cache older than the action), but
+        // a row with other counts than the entry started from is newer for
+        // the counts: other people's likes still show.
+        final entryCounts = hasActiveEntry && !entry.rowIsNewer(view);
         final live = state.liveCounters[target];
         final baseReplyCount = live != null
             ? live.replyCount.toInt()
             : view.post.replyCount.toInt();
         final rawReplies = baseReplyCount + (state.replyDeltas[target] ?? 0);
         final effectiveReplyCount = rawReplies < 0 ? 0 : rawReplies;
-        final effectiveLikeCount = hasActiveEntry
-            ? (current.likeCount ?? 0)
+        // An active entry's counts win (the cubit moves an idle entry's
+        // counts to live counters itself); a count the entry does not know
+        // yet (a REPOST row) falls back to the live one.
+        final effectiveLikeCount = entryCounts
+            ? (current.likeCount ?? live?.likeCount.toInt() ?? 0)
             : (live != null
                   ? live.likeCount.toInt()
-                  : (current.likeCount ?? 0));
-        final effectiveRepostCount = hasActiveEntry
-            ? (current.repostCount ?? 0)
+                  : (shown.likeCount ?? 0));
+        final effectiveRepostCount = entryCounts
+            ? (current.repostCount ?? live?.repostCount.toInt() ?? 0)
             : (live != null
                   ? live.repostCount.toInt()
-                  : (current.repostCount ?? 0));
-        final effectiveShareCount = hasActiveEntry
-            ? (current.shareCount ?? 0)
+                  : (shown.repostCount ?? 0));
+        final effectiveShareCount = entryCounts
+            ? (current.shareCount ?? live?.shareCount.toInt() ?? 0)
             : (live != null
                   ? live.shareCount.toInt()
-                  : (current.shareCount ?? 0));
+                  : (shown.shareCount ?? 0));
         final effectiveViews = views == null
             ? null
             : (live != null && live.viewCount.toInt() > views
