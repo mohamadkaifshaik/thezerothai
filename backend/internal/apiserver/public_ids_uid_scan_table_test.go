@@ -389,6 +389,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		graphv1connect.GraphServiceListFollowingProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListFollowingRequest{UserId: v.id(w.F), PageSize: 20}
 		}},
+		graphv1connect.GraphServiceListMutualsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &graphv1.ListMutualsRequest{UserId: v.id(w.F), PageSize: 20}
+		}},
 		graphv1connect.GraphServiceListBlockedUsersProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListBlockedUsersRequest{PageSize: 20}
 		}},

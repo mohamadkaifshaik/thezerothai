@@ -126,12 +126,14 @@ class UserListItem extends $pb.GeneratedMessage {
     $1.Timestamp? since,
     Relationship? relationship,
     $core.String? bio,
+    $core.bool? unavailable,
   }) {
     final result = UserListItem._();
     if (user != null) result.user = user;
     if (since != null) result.since = since;
     if (relationship != null) result.relationship = relationship;
     if (bio != null) result.bio = bio;
+    if (unavailable != null) result.unavailable = unavailable;
     return result;
   }
 
@@ -156,6 +158,7 @@ class UserListItem extends $pb.GeneratedMessage {
     ..aOM<Relationship>(3, _omitFieldNames ? '' : 'relationship',
         subBuilder: Relationship.$_createMessage)
     ..aOS(4, _omitFieldNames ? '' : 'bio')
+    ..aOB(5, _omitFieldNames ? '' : 'unavailable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -225,6 +228,18 @@ class UserListItem extends $pb.GeneratedMessage {
   $core.bool hasBio() => $_has(3);
   @$pb.TagNumber(4)
   void clearBio() => $_clearField(4);
+
+  /// True only on ListBlockedUsers / ListMutedUsers rows for an account that also blocked the caller: user carries only
+  /// user_id (no handle, name or avatar) and bio is empty. Clients show "Unavailable account" with the Unblock or
+  /// Unmute action, which still works on it.
+  @$pb.TagNumber(5)
+  $core.bool get unavailable => $_getBF(4);
+  @$pb.TagNumber(5)
+  set unavailable($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUnavailable() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUnavailable() => $_clearField(5);
 }
 
 class FollowRequest extends $pb.GeneratedMessage {
@@ -1996,6 +2011,156 @@ class ListFollowingResponse extends $pb.GeneratedMessage {
   void clearNextPageToken() => $_clearField(2);
 }
 
+class ListMutualsRequest extends $pb.GeneratedMessage {
+  factory ListMutualsRequest({
+    $core.String? userId,
+    $core.int? pageSize,
+    $core.String? pageToken,
+  }) {
+    final result = ListMutualsRequest._();
+    if (userId != null) result.userId = userId;
+    if (pageSize != null) result.pageSize = pageSize;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListMutualsRequest._();
+
+  factory ListMutualsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMutualsRequest()..mergeFromBuffer(data, registry);
+  factory ListMutualsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMutualsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMutualsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: ListMutualsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'userId')
+    ..aI(2, _omitFieldNames ? '' : 'pageSize')
+    ..aOS(3, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMutualsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMutualsRequest copyWith(void Function(ListMutualsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListMutualsRequest))
+          as ListMutualsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListMutualsRequest() / ListMutualsRequest.new instead')
+  static ListMutualsRequest create() => ListMutualsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListMutualsRequest._();
+  @$core.override
+  ListMutualsRequest createEmptyInstance() => ListMutualsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListMutualsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMutualsRequest>(
+          ListMutualsRequest.$_createMessage);
+  static ListMutualsRequest? _defaultInstance;
+
+  /// [A-Za-z0-9-]{1,128}; the caller's own id lists the caller's mutual follows.
+  @$pb.TagNumber(1)
+  $core.String get userId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set userId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUserId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUserId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get pageSize => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set pageSize($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPageSize() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPageSize() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get pageToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set pageToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPageToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPageToken() => $_clearField(3);
+}
+
+class ListMutualsResponse extends $pb.GeneratedMessage {
+  factory ListMutualsResponse({
+    $core.Iterable<UserListItem>? users,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListMutualsResponse._();
+    if (users != null) result.users.addAll(users);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListMutualsResponse._();
+
+  factory ListMutualsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMutualsResponse()..mergeFromBuffer(data, registry);
+  factory ListMutualsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMutualsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMutualsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.graph.v1'),
+      createEmptyInstance: ListMutualsResponse.$_createMessage)
+    ..pPM<UserListItem>(1, _omitFieldNames ? '' : 'users',
+        subBuilder: UserListItem.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMutualsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMutualsResponse copyWith(void Function(ListMutualsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListMutualsResponse))
+          as ListMutualsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListMutualsResponse() / ListMutualsResponse.new instead')
+  static ListMutualsResponse create() => ListMutualsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListMutualsResponse._();
+  @$core.override
+  ListMutualsResponse createEmptyInstance() => ListMutualsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListMutualsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMutualsResponse>(
+          ListMutualsResponse.$_createMessage);
+  static ListMutualsResponse? _defaultInstance;
+
+  /// since is when the row's user followed user_id.
+  @$pb.TagNumber(1)
+  $pb.PbList<UserListItem> get users => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
 class ListBlockedUsersRequest extends $pb.GeneratedMessage {
   factory ListBlockedUsersRequest({
     $core.int? pageSize,
@@ -2462,8 +2627,24 @@ class GraphServiceApi {
       _client.invoke<ListFollowingResponse>(ctx, 'GraphService',
           'ListFollowing', request, ListFollowingResponse());
 
+  /// Mutuals of user_id for the caller: accounts that follow user_id AND that the caller follows. On the caller's own
+  /// profile (user_id = caller) these are the caller's mutual follows; on someone else's they are "followed by people
+  /// you follow". Order: the caller's follow order, newest first (stable across pages; a page token names the last
+  /// followee scanned). Visibility, NOT_FOUND and PROTECTED_ACCOUNT rules, row filtering (blocks either way, users who
+  /// are not ACTIVE) and rate limits are ListFollowers' (the follow_list_daily cap is shared).
+  /// Reads: the caller's graph doc (1), then one `followeeId == user_id AND followerId in [<=30 followees]` query per
+  /// chunk of the caller's followees, each billed as its matches (minimum 1), scanning at most 10 chunks (300
+  /// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
+  /// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
+  $async.Future<ListMutualsResponse> listMutuals(
+          $pb.ClientContext? ctx, ListMutualsRequest request) =>
+      _client.invoke<ListMutualsResponse>(
+          ctx, 'GraphService', 'ListMutuals', request, ListMutualsResponse());
+
   /// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-  /// Users who blocked the caller, and missing or inactive users, are omitted.
+  /// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
+  /// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
+  /// without learning anything about that account.
   /// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
   $async.Future<ListBlockedUsersResponse> listBlockedUsers(
           $pb.ClientContext? ctx, ListBlockedUsersRequest request) =>
@@ -2471,7 +2652,7 @@ class GraphServiceApi {
           'ListBlockedUsers', request, ListBlockedUsersResponse());
 
   /// Caller's muted accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-  /// Users who blocked the caller, and missing or inactive users, are omitted.
+  /// Missing or inactive users are omitted; a user who blocked the caller is an unavailable row (see ListBlockedUsers).
   /// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
   $async.Future<ListMutedUsersResponse> listMutedUsers(
           $pb.ClientContext? ctx, ListMutedUsersRequest request) =>

@@ -23,7 +23,9 @@ const (
 	fieldEdgesGone = "edges_removed"
 	// fieldDriftHealed is true on a request that found an edge doc and its graph array entry out of step and repaired them.
 	fieldDriftHealed = "graph_drift_healed"
-	fieldFlagOff     = "feature_disabled"
+	// fieldUnavailableRows counts blocked/muted-list rows returned redacted (the account also blocked the caller).
+	fieldUnavailableRows = "unavailable_rows"
+	fieldFlagOff         = "feature_disabled"
 	// confirmed_missing counts only uids whose users/{uid} doc a fresh read confirmed absent on this page;
 	// SUSPENDED/DELETING users and negatively-cached uids are not counted (see identity.Directory).
 	fieldConfirmedMissing = "confirmed_missing"

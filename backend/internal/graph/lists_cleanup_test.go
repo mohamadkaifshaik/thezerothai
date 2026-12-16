@@ -222,11 +222,12 @@ func TestListOwnArray_LazyCleanup_ReadOnlySkipsWrite(t *testing.T) {
 	}
 }
 
-// The early-return path (every entry on the page hidden by blockedBy) still reports both fields as 0.
+// A page whose only entry blocked the caller (an unavailable row, nothing to clean up) reports both fields as 0.
 func TestListOwnArray_EarlyReturnSetsCleanupFields(t *testing.T) {
 	repo := newFakeRepo()
 	repo.lists = map[string]Lists{"uid-1": {Muted: []string{"x"}, Snapshot: Snapshot{Muted: map[string]bool{"x": true}, BlockedBy: map[string]bool{"x": true}}}}
-	svc := newTestServiceWithDirectory(repo, &fakeDirectory{}, Deps{CursorKey: []byte("k")})
+	dir := &fakeDirectory{profiles: map[string]identity.Profile{"x": {UserID: "x", Handle: "x", Status: identity.AccountStatusActive}}}
+	svc := newTestServiceWithDirectory(repo, dir, Deps{CursorKey: []byte("k")})
 	ctx, info := obsCtx()
 	if _, err := svc.ListMutedUsers(ctx, "uid-1", 50, ""); err != nil {
 		t.Fatal(err)

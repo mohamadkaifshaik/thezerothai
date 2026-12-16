@@ -174,7 +174,11 @@ type UserListItem struct {
 	Relationship *Relationship `protobuf:"bytes,3,opt,name=relationship,proto3" json:"relationship,omitempty"`
 	// The user's bio (<= 160 chars), hydrated from the live profile like `user` (up to 60 s stale); empty if none.
 	// Lets the follower, following and suggested rows show it without a second call. Costs no extra read.
-	Bio           string `protobuf:"bytes,4,opt,name=bio,proto3" json:"bio,omitempty"`
+	Bio string `protobuf:"bytes,4,opt,name=bio,proto3" json:"bio,omitempty"`
+	// True only on ListBlockedUsers / ListMutedUsers rows for an account that also blocked the caller: user carries only
+	// user_id (no handle, name or avatar) and bio is empty. Clients show "Unavailable account" with the Unblock or
+	// Unmute action, which still works on it.
+	Unavailable   bool `protobuf:"varint,5,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -235,6 +239,13 @@ func (x *UserListItem) GetBio() string {
 		return x.Bio
 	}
 	return ""
+}
+
+func (x *UserListItem) GetUnavailable() bool {
+	if x != nil {
+		return x.Unavailable
+	}
+	return false
 }
 
 type FollowRequest struct {
@@ -1528,6 +1539,120 @@ func (x *ListFollowingResponse) GetNextPageToken() string {
 	return ""
 }
 
+type ListMutualsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// [A-Za-z0-9-]{1,128}; the caller's own id lists the caller's mutual follows.
+	UserId        string `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	PageSize      int32  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMutualsRequest) Reset() {
+	*x = ListMutualsRequest{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMutualsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMutualsRequest) ProtoMessage() {}
+
+func (x *ListMutualsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMutualsRequest.ProtoReflect.Descriptor instead.
+func (*ListMutualsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ListMutualsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ListMutualsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListMutualsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListMutualsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// since is when the row's user followed user_id.
+	Users         []*UserListItem `protobuf:"bytes,1,rep,name=users,proto3" json:"users,omitempty"`
+	NextPageToken string          `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMutualsResponse) Reset() {
+	*x = ListMutualsResponse{}
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMutualsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMutualsResponse) ProtoMessage() {}
+
+func (x *ListMutualsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMutualsResponse.ProtoReflect.Descriptor instead.
+func (*ListMutualsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ListMutualsResponse) GetUsers() []*UserListItem {
+	if x != nil {
+		return x.Users
+	}
+	return nil
+}
+
+func (x *ListMutualsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 type ListBlockedUsersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
@@ -1538,7 +1663,7 @@ type ListBlockedUsersRequest struct {
 
 func (x *ListBlockedUsersRequest) Reset() {
 	*x = ListBlockedUsersRequest{}
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[28]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1550,7 +1675,7 @@ func (x *ListBlockedUsersRequest) String() string {
 func (*ListBlockedUsersRequest) ProtoMessage() {}
 
 func (x *ListBlockedUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[28]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1563,7 +1688,7 @@ func (x *ListBlockedUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListBlockedUsersRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{28}
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListBlockedUsersRequest) GetPageSize() int32 {
@@ -1590,7 +1715,7 @@ type ListBlockedUsersResponse struct {
 
 func (x *ListBlockedUsersResponse) Reset() {
 	*x = ListBlockedUsersResponse{}
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[29]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1602,7 +1727,7 @@ func (x *ListBlockedUsersResponse) String() string {
 func (*ListBlockedUsersResponse) ProtoMessage() {}
 
 func (x *ListBlockedUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[29]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1615,7 +1740,7 @@ func (x *ListBlockedUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlockedUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListBlockedUsersResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{29}
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListBlockedUsersResponse) GetUsers() []*UserListItem {
@@ -1642,7 +1767,7 @@ type ListMutedUsersRequest struct {
 
 func (x *ListMutedUsersRequest) Reset() {
 	*x = ListMutedUsersRequest{}
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[30]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1654,7 +1779,7 @@ func (x *ListMutedUsersRequest) String() string {
 func (*ListMutedUsersRequest) ProtoMessage() {}
 
 func (x *ListMutedUsersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[30]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1667,7 +1792,7 @@ func (x *ListMutedUsersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMutedUsersRequest.ProtoReflect.Descriptor instead.
 func (*ListMutedUsersRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{30}
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListMutedUsersRequest) GetPageSize() int32 {
@@ -1694,7 +1819,7 @@ type ListMutedUsersResponse struct {
 
 func (x *ListMutedUsersResponse) Reset() {
 	*x = ListMutedUsersResponse{}
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[31]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1706,7 +1831,7 @@ func (x *ListMutedUsersResponse) String() string {
 func (*ListMutedUsersResponse) ProtoMessage() {}
 
 func (x *ListMutedUsersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[31]
+	mi := &file_dzeroth_graph_v1_graph_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1719,7 +1844,7 @@ func (x *ListMutedUsersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMutedUsersResponse.ProtoReflect.Descriptor instead.
 func (*ListMutedUsersResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{31}
+	return file_dzeroth_graph_v1_graph_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListMutedUsersResponse) GetUsers() []*UserListItem {
@@ -1745,12 +1870,13 @@ const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12@\n" +
 	"\ffollow_state\x18\x02 \x01(\x0e2\x1d.dzeroth.graph.v1.FollowStateR\vfollowState\x12\x1a\n" +
 	"\bblocking\x18\x03 \x01(\bR\bblocking\x12\x16\n" +
-	"\x06muting\x18\x04 \x01(\bR\x06muting\"\xcd\x01\n" +
+	"\x06muting\x18\x04 \x01(\bR\x06muting\"\xef\x01\n" +
 	"\fUserListItem\x125\n" +
 	"\x04user\x18\x01 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x04user\x120\n" +
 	"\x05since\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12B\n" +
 	"\frelationship\x18\x03 \x01(\v2\x1e.dzeroth.graph.v1.RelationshipR\frelationship\x12\x10\n" +
-	"\x03bio\x18\x04 \x01(\tR\x03bio\"W\n" +
+	"\x03bio\x18\x04 \x01(\tR\x03bio\x12 \n" +
+	"\vunavailable\x18\x05 \x01(\bR\vunavailable\"W\n" +
 	"\rFollowRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
 	"\auser_id\x18\x02 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\"T\n" +
@@ -1824,6 +1950,14 @@ const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tR\tpageToken\"u\n" +
 	"\x15ListFollowingResponse\x124\n" +
 	"\x05users\x18\x01 \x03(\v2\x1e.dzeroth.graph.v1.UserListItemR\x05users\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"o\n" +
+	"\x12ListMutualsRequest\x12\x1d\n" +
+	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"s\n" +
+	"\x13ListMutualsResponse\x124\n" +
+	"\x05users\x18\x01 \x03(\v2\x1e.dzeroth.graph.v1.UserListItemR\x05users\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"U\n" +
 	"\x17ListBlockedUsersRequest\x12\x1b\n" +
 	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
@@ -1843,7 +1977,7 @@ const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
 	"\x18FOLLOW_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11FOLLOW_STATE_NONE\x10\x01\x12\x1a\n" +
 	"\x16FOLLOW_STATE_FOLLOWING\x10\x02\x12\x1a\n" +
-	"\x16FOLLOW_STATE_REQUESTED\x10\x032\xe0\v\n" +
+	"\x16FOLLOW_STATE_REQUESTED\x10\x032\xc1\f\n" +
 	"\fGraphService\x12K\n" +
 	"\x06Follow\x12\x1f.dzeroth.graph.v1.FollowRequest\x1a .dzeroth.graph.v1.FollowResponse\x12Q\n" +
 	"\bUnfollow\x12!.dzeroth.graph.v1.UnfollowRequest\x1a\".dzeroth.graph.v1.UnfollowResponse\x12t\n" +
@@ -1857,7 +1991,8 @@ const file_dzeroth_graph_v1_graph_proto_rawDesc = "" +
 	"\x16GetProfileRelationship\x12/.dzeroth.graph.v1.GetProfileRelationshipRequest\x1a0.dzeroth.graph.v1.GetProfileRelationshipResponse\"\x03\x90\x02\x01\x12t\n" +
 	"\x12ListSuggestedUsers\x12+.dzeroth.graph.v1.ListSuggestedUsersRequest\x1a,.dzeroth.graph.v1.ListSuggestedUsersResponse\"\x03\x90\x02\x01\x12e\n" +
 	"\rListFollowers\x12&.dzeroth.graph.v1.ListFollowersRequest\x1a'.dzeroth.graph.v1.ListFollowersResponse\"\x03\x90\x02\x01\x12e\n" +
-	"\rListFollowing\x12&.dzeroth.graph.v1.ListFollowingRequest\x1a'.dzeroth.graph.v1.ListFollowingResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\rListFollowing\x12&.dzeroth.graph.v1.ListFollowingRequest\x1a'.dzeroth.graph.v1.ListFollowingResponse\"\x03\x90\x02\x01\x12_\n" +
+	"\vListMutuals\x12$.dzeroth.graph.v1.ListMutualsRequest\x1a%.dzeroth.graph.v1.ListMutualsResponse\"\x03\x90\x02\x01\x12n\n" +
 	"\x10ListBlockedUsers\x12).dzeroth.graph.v1.ListBlockedUsersRequest\x1a*.dzeroth.graph.v1.ListBlockedUsersResponse\"\x03\x90\x02\x01\x12h\n" +
 	"\x0eListMutedUsers\x12'.dzeroth.graph.v1.ListMutedUsersRequest\x1a(.dzeroth.graph.v1.ListMutedUsersResponse\"\x03\x90\x02\x01BAZ?github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1;graphv1b\x06proto3"
 
@@ -1874,7 +2009,7 @@ func file_dzeroth_graph_v1_graph_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_graph_v1_graph_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_dzeroth_graph_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_dzeroth_graph_v1_graph_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_dzeroth_graph_v1_graph_proto_goTypes = []any{
 	(FollowState)(0),                       // 0: dzeroth.graph.v1.FollowState
 	(*Relationship)(nil),                   // 1: dzeroth.graph.v1.Relationship
@@ -1905,17 +2040,19 @@ var file_dzeroth_graph_v1_graph_proto_goTypes = []any{
 	(*ListFollowersResponse)(nil),          // 26: dzeroth.graph.v1.ListFollowersResponse
 	(*ListFollowingRequest)(nil),           // 27: dzeroth.graph.v1.ListFollowingRequest
 	(*ListFollowingResponse)(nil),          // 28: dzeroth.graph.v1.ListFollowingResponse
-	(*ListBlockedUsersRequest)(nil),        // 29: dzeroth.graph.v1.ListBlockedUsersRequest
-	(*ListBlockedUsersResponse)(nil),       // 30: dzeroth.graph.v1.ListBlockedUsersResponse
-	(*ListMutedUsersRequest)(nil),          // 31: dzeroth.graph.v1.ListMutedUsersRequest
-	(*ListMutedUsersResponse)(nil),         // 32: dzeroth.graph.v1.ListMutedUsersResponse
-	(*v1.AuthorSnapshot)(nil),              // 33: dzeroth.common.v1.AuthorSnapshot
-	(*timestamppb.Timestamp)(nil),          // 34: google.protobuf.Timestamp
+	(*ListMutualsRequest)(nil),             // 29: dzeroth.graph.v1.ListMutualsRequest
+	(*ListMutualsResponse)(nil),            // 30: dzeroth.graph.v1.ListMutualsResponse
+	(*ListBlockedUsersRequest)(nil),        // 31: dzeroth.graph.v1.ListBlockedUsersRequest
+	(*ListBlockedUsersResponse)(nil),       // 32: dzeroth.graph.v1.ListBlockedUsersResponse
+	(*ListMutedUsersRequest)(nil),          // 33: dzeroth.graph.v1.ListMutedUsersRequest
+	(*ListMutedUsersResponse)(nil),         // 34: dzeroth.graph.v1.ListMutedUsersResponse
+	(*v1.AuthorSnapshot)(nil),              // 35: dzeroth.common.v1.AuthorSnapshot
+	(*timestamppb.Timestamp)(nil),          // 36: google.protobuf.Timestamp
 }
 var file_dzeroth_graph_v1_graph_proto_depIdxs = []int32{
 	0,  // 0: dzeroth.graph.v1.Relationship.follow_state:type_name -> dzeroth.graph.v1.FollowState
-	33, // 1: dzeroth.graph.v1.UserListItem.user:type_name -> dzeroth.common.v1.AuthorSnapshot
-	34, // 2: dzeroth.graph.v1.UserListItem.since:type_name -> google.protobuf.Timestamp
+	35, // 1: dzeroth.graph.v1.UserListItem.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	36, // 2: dzeroth.graph.v1.UserListItem.since:type_name -> google.protobuf.Timestamp
 	1,  // 3: dzeroth.graph.v1.UserListItem.relationship:type_name -> dzeroth.graph.v1.Relationship
 	1,  // 4: dzeroth.graph.v1.FollowResponse.relationship:type_name -> dzeroth.graph.v1.Relationship
 	1,  // 5: dzeroth.graph.v1.UnfollowResponse.relationship:type_name -> dzeroth.graph.v1.Relationship
@@ -1930,43 +2067,46 @@ var file_dzeroth_graph_v1_graph_proto_depIdxs = []int32{
 	2,  // 14: dzeroth.graph.v1.ListSuggestedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
 	2,  // 15: dzeroth.graph.v1.ListFollowersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
 	2,  // 16: dzeroth.graph.v1.ListFollowingResponse.users:type_name -> dzeroth.graph.v1.UserListItem
-	2,  // 17: dzeroth.graph.v1.ListBlockedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
-	2,  // 18: dzeroth.graph.v1.ListMutedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
-	3,  // 19: dzeroth.graph.v1.GraphService.Follow:input_type -> dzeroth.graph.v1.FollowRequest
-	5,  // 20: dzeroth.graph.v1.GraphService.Unfollow:input_type -> dzeroth.graph.v1.UnfollowRequest
-	7,  // 21: dzeroth.graph.v1.GraphService.ListFollowRequests:input_type -> dzeroth.graph.v1.ListFollowRequestsRequest
-	9,  // 22: dzeroth.graph.v1.GraphService.RespondToFollowRequest:input_type -> dzeroth.graph.v1.RespondToFollowRequestRequest
-	11, // 23: dzeroth.graph.v1.GraphService.Block:input_type -> dzeroth.graph.v1.BlockRequest
-	13, // 24: dzeroth.graph.v1.GraphService.Unblock:input_type -> dzeroth.graph.v1.UnblockRequest
-	15, // 25: dzeroth.graph.v1.GraphService.Mute:input_type -> dzeroth.graph.v1.MuteRequest
-	17, // 26: dzeroth.graph.v1.GraphService.Unmute:input_type -> dzeroth.graph.v1.UnmuteRequest
-	19, // 27: dzeroth.graph.v1.GraphService.GetRelationships:input_type -> dzeroth.graph.v1.GetRelationshipsRequest
-	21, // 28: dzeroth.graph.v1.GraphService.GetProfileRelationship:input_type -> dzeroth.graph.v1.GetProfileRelationshipRequest
-	23, // 29: dzeroth.graph.v1.GraphService.ListSuggestedUsers:input_type -> dzeroth.graph.v1.ListSuggestedUsersRequest
-	25, // 30: dzeroth.graph.v1.GraphService.ListFollowers:input_type -> dzeroth.graph.v1.ListFollowersRequest
-	27, // 31: dzeroth.graph.v1.GraphService.ListFollowing:input_type -> dzeroth.graph.v1.ListFollowingRequest
-	29, // 32: dzeroth.graph.v1.GraphService.ListBlockedUsers:input_type -> dzeroth.graph.v1.ListBlockedUsersRequest
-	31, // 33: dzeroth.graph.v1.GraphService.ListMutedUsers:input_type -> dzeroth.graph.v1.ListMutedUsersRequest
-	4,  // 34: dzeroth.graph.v1.GraphService.Follow:output_type -> dzeroth.graph.v1.FollowResponse
-	6,  // 35: dzeroth.graph.v1.GraphService.Unfollow:output_type -> dzeroth.graph.v1.UnfollowResponse
-	8,  // 36: dzeroth.graph.v1.GraphService.ListFollowRequests:output_type -> dzeroth.graph.v1.ListFollowRequestsResponse
-	10, // 37: dzeroth.graph.v1.GraphService.RespondToFollowRequest:output_type -> dzeroth.graph.v1.RespondToFollowRequestResponse
-	12, // 38: dzeroth.graph.v1.GraphService.Block:output_type -> dzeroth.graph.v1.BlockResponse
-	14, // 39: dzeroth.graph.v1.GraphService.Unblock:output_type -> dzeroth.graph.v1.UnblockResponse
-	16, // 40: dzeroth.graph.v1.GraphService.Mute:output_type -> dzeroth.graph.v1.MuteResponse
-	18, // 41: dzeroth.graph.v1.GraphService.Unmute:output_type -> dzeroth.graph.v1.UnmuteResponse
-	20, // 42: dzeroth.graph.v1.GraphService.GetRelationships:output_type -> dzeroth.graph.v1.GetRelationshipsResponse
-	22, // 43: dzeroth.graph.v1.GraphService.GetProfileRelationship:output_type -> dzeroth.graph.v1.GetProfileRelationshipResponse
-	24, // 44: dzeroth.graph.v1.GraphService.ListSuggestedUsers:output_type -> dzeroth.graph.v1.ListSuggestedUsersResponse
-	26, // 45: dzeroth.graph.v1.GraphService.ListFollowers:output_type -> dzeroth.graph.v1.ListFollowersResponse
-	28, // 46: dzeroth.graph.v1.GraphService.ListFollowing:output_type -> dzeroth.graph.v1.ListFollowingResponse
-	30, // 47: dzeroth.graph.v1.GraphService.ListBlockedUsers:output_type -> dzeroth.graph.v1.ListBlockedUsersResponse
-	32, // 48: dzeroth.graph.v1.GraphService.ListMutedUsers:output_type -> dzeroth.graph.v1.ListMutedUsersResponse
-	34, // [34:49] is the sub-list for method output_type
-	19, // [19:34] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	2,  // 17: dzeroth.graph.v1.ListMutualsResponse.users:type_name -> dzeroth.graph.v1.UserListItem
+	2,  // 18: dzeroth.graph.v1.ListBlockedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
+	2,  // 19: dzeroth.graph.v1.ListMutedUsersResponse.users:type_name -> dzeroth.graph.v1.UserListItem
+	3,  // 20: dzeroth.graph.v1.GraphService.Follow:input_type -> dzeroth.graph.v1.FollowRequest
+	5,  // 21: dzeroth.graph.v1.GraphService.Unfollow:input_type -> dzeroth.graph.v1.UnfollowRequest
+	7,  // 22: dzeroth.graph.v1.GraphService.ListFollowRequests:input_type -> dzeroth.graph.v1.ListFollowRequestsRequest
+	9,  // 23: dzeroth.graph.v1.GraphService.RespondToFollowRequest:input_type -> dzeroth.graph.v1.RespondToFollowRequestRequest
+	11, // 24: dzeroth.graph.v1.GraphService.Block:input_type -> dzeroth.graph.v1.BlockRequest
+	13, // 25: dzeroth.graph.v1.GraphService.Unblock:input_type -> dzeroth.graph.v1.UnblockRequest
+	15, // 26: dzeroth.graph.v1.GraphService.Mute:input_type -> dzeroth.graph.v1.MuteRequest
+	17, // 27: dzeroth.graph.v1.GraphService.Unmute:input_type -> dzeroth.graph.v1.UnmuteRequest
+	19, // 28: dzeroth.graph.v1.GraphService.GetRelationships:input_type -> dzeroth.graph.v1.GetRelationshipsRequest
+	21, // 29: dzeroth.graph.v1.GraphService.GetProfileRelationship:input_type -> dzeroth.graph.v1.GetProfileRelationshipRequest
+	23, // 30: dzeroth.graph.v1.GraphService.ListSuggestedUsers:input_type -> dzeroth.graph.v1.ListSuggestedUsersRequest
+	25, // 31: dzeroth.graph.v1.GraphService.ListFollowers:input_type -> dzeroth.graph.v1.ListFollowersRequest
+	27, // 32: dzeroth.graph.v1.GraphService.ListFollowing:input_type -> dzeroth.graph.v1.ListFollowingRequest
+	29, // 33: dzeroth.graph.v1.GraphService.ListMutuals:input_type -> dzeroth.graph.v1.ListMutualsRequest
+	31, // 34: dzeroth.graph.v1.GraphService.ListBlockedUsers:input_type -> dzeroth.graph.v1.ListBlockedUsersRequest
+	33, // 35: dzeroth.graph.v1.GraphService.ListMutedUsers:input_type -> dzeroth.graph.v1.ListMutedUsersRequest
+	4,  // 36: dzeroth.graph.v1.GraphService.Follow:output_type -> dzeroth.graph.v1.FollowResponse
+	6,  // 37: dzeroth.graph.v1.GraphService.Unfollow:output_type -> dzeroth.graph.v1.UnfollowResponse
+	8,  // 38: dzeroth.graph.v1.GraphService.ListFollowRequests:output_type -> dzeroth.graph.v1.ListFollowRequestsResponse
+	10, // 39: dzeroth.graph.v1.GraphService.RespondToFollowRequest:output_type -> dzeroth.graph.v1.RespondToFollowRequestResponse
+	12, // 40: dzeroth.graph.v1.GraphService.Block:output_type -> dzeroth.graph.v1.BlockResponse
+	14, // 41: dzeroth.graph.v1.GraphService.Unblock:output_type -> dzeroth.graph.v1.UnblockResponse
+	16, // 42: dzeroth.graph.v1.GraphService.Mute:output_type -> dzeroth.graph.v1.MuteResponse
+	18, // 43: dzeroth.graph.v1.GraphService.Unmute:output_type -> dzeroth.graph.v1.UnmuteResponse
+	20, // 44: dzeroth.graph.v1.GraphService.GetRelationships:output_type -> dzeroth.graph.v1.GetRelationshipsResponse
+	22, // 45: dzeroth.graph.v1.GraphService.GetProfileRelationship:output_type -> dzeroth.graph.v1.GetProfileRelationshipResponse
+	24, // 46: dzeroth.graph.v1.GraphService.ListSuggestedUsers:output_type -> dzeroth.graph.v1.ListSuggestedUsersResponse
+	26, // 47: dzeroth.graph.v1.GraphService.ListFollowers:output_type -> dzeroth.graph.v1.ListFollowersResponse
+	28, // 48: dzeroth.graph.v1.GraphService.ListFollowing:output_type -> dzeroth.graph.v1.ListFollowingResponse
+	30, // 49: dzeroth.graph.v1.GraphService.ListMutuals:output_type -> dzeroth.graph.v1.ListMutualsResponse
+	32, // 50: dzeroth.graph.v1.GraphService.ListBlockedUsers:output_type -> dzeroth.graph.v1.ListBlockedUsersResponse
+	34, // 51: dzeroth.graph.v1.GraphService.ListMutedUsers:output_type -> dzeroth.graph.v1.ListMutedUsersResponse
+	36, // [36:52] is the sub-list for method output_type
+	20, // [20:36] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_graph_v1_graph_proto_init() }
@@ -1980,7 +2120,7 @@ func file_dzeroth_graph_v1_graph_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_graph_v1_graph_proto_rawDesc), len(file_dzeroth_graph_v1_graph_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   32,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

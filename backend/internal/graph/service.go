@@ -81,6 +81,10 @@ type Repo interface {
 
 	Eraser
 
+	// ListEdgesToAmong returns the follow edges into followeeUID made by any of followerUIDs (1 to 30): ListMutuals'
+	// per-chunk query, billed as its matches (minimum 1).
+	ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string) ([]Edge, error)
+
 	// ListEdges returns one page of follow edges, newest first. <= q.Limit reads.
 	ListEdges(ctx context.Context, q EdgeQuery) ([]Edge, error)
 	// FollowEdgeExists reports whether follows/{followerUID}_{followeeUID} exists: one point read whether or
