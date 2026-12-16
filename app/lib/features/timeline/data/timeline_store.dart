@@ -180,6 +180,23 @@ class TimelineStore {
     });
   }
 
+  /// Rewrites the saved rows of [feed] that [posts] carries again (fresh
+  /// signed media links, counters), adding no row, gap or token and deleting
+  /// nothing: the rows the user is reading stay where they are.
+  Future<void> relinkRows(
+    FeedKey feed, {
+    required List<pb.PostView> posts,
+    required int session,
+  }) {
+    return _tx(session, () async {
+      final existing = await _postIds(feed);
+      await _upsertPosts(feed, [
+        for (final view in _valid(posts))
+          if (existing.contains(view.post.postId)) view,
+      ]);
+    });
+  }
+
   /// Cuts [feed] back to [kTimelineRetention] rows (see [_prune]). Scrolling
   /// adds older pages without a cut, so a long session can leave a feed far
   /// past the hard cap; the repository trims each feed the first time it is
