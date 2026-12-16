@@ -619,6 +619,10 @@ class AuthRepository implements AuthTokenProvider {
     return !age.isNegative && age <= kPendingLinkWindow;
   }
 
+  /// Drops a refused credential without linking it (the person dismissed the
+  /// note).
+  void cancelPendingLink() => _pendingLink = null;
+
   void _notePendingLink(fb.FirebaseAuthException e) {
     final credential = e.credential;
     final email = e.email;
