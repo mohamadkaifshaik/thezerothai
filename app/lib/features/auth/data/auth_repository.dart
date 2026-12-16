@@ -248,6 +248,7 @@ class AuthRepository implements AuthTokenProvider {
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     }
+    await _linkPendingCredential();
   }
 
   Future<void> sendEmailVerification() async {
@@ -313,7 +314,24 @@ class AuthRepository implements AuthTokenProvider {
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     }
+    final hook = onPasswordChanged;
+    if (hook == null) return;
+    try {
+      // Bounded: the change is done; a slow server only delays the snackbar
+      // this long, and the hook's own record retries the call later.
+      await hook(user.uid).timeout(kPasswordChangedHookTimeout);
+    } catch (_) {
+      // Never fails the change (the hook never throws; a timeout is fine).
+    }
   }
+
+  /// How long [updatePassword] waits for [onPasswordChanged].
+  static const kPasswordChangedHookTimeout = Duration(seconds: 5);
+
+  /// Told after [updatePassword] changed [uid]'s password; bootstrap points
+  /// it at `PasswordChangeSessionEnd.afterPasswordChange`, which ends the
+  /// account's other sessions on the server too (auth audit P1-1).
+  Future<void> Function(String uid)? onPasswordChanged;
 
   /// Re-fetches the user from Firebase so `emailVerified` reflects a recent
   /// confirmation. Call after the user taps "I've verified my email".
@@ -362,6 +380,7 @@ class AuthRepository implements AuthTokenProvider {
       } on fb.FirebaseAuthException catch (e) {
         throw _mapFirebaseAuthException(e);
       }
+      await _linkPendingCredential();
       return;
     }
     try {
@@ -389,7 +408,7 @@ class AuthRepository implements AuthTokenProvider {
       throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
-    }
+    }    await _linkPendingCredential();
   }
 
   /// [webOptions] must be provided on web and Android (Apple's REST-based
@@ -420,7 +439,7 @@ class AuthRepository implements AuthTokenProvider {
       throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
-    }
+    }    await _linkPendingCredential();
   }
 
   /// Re-authenticates the signed-in user with the provider they signed in
@@ -580,6 +599,69 @@ class AuthRepository implements AuthTokenProvider {
       await _firebaseAuth.revokeTokenWithAuthorizationCode(authorizationCode);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
+    }
+  }
+
+  /// How long a credential refused with account-exists-with-different-
+  /// credential waits for the person to sign in the way they did before.
+  static const kPendingLinkWindow = Duration(minutes: 10);
+
+  /// The credential of a sign-in Firebase refused because the email already
+  /// belongs to an account with another method (auth audit P2-2), with that
+  /// email. In memory only: never written to disk or logged.
+  ({String email, fb.AuthCredential credential, DateTime at})? _pendingLink;
+
+  /// Whether a refused credential is waiting to be linked.
+  bool get hasPendingLink {
+    final pending = _pendingLink;
+    if (pending == null) return false;
+    final age = _clock().difference(pending.at);
+    return !age.isNegative && age <= kPendingLinkWindow;
+  }
+
+  void _notePendingLink(fb.FirebaseAuthException e) {
+    final credential = e.credential;
+    final email = e.email;
+    if (credential == null || email == null || email.isEmpty) {
+      _pendingLink = null;
+      return;
+    }
+    _pendingLink = (
+      email: email.trim().toLowerCase(),
+      credential: credential,
+      at: _clock(),
+    );
+  }
+
+  /// After a successful sign-in: links the refused credential when it was
+  /// refused for this same email inside [kPendingLinkWindow], so the person
+  /// ends up with both methods on one account instead of a dead end. Best
+  /// effort: a failed link never fails the sign-in (the person can still link
+  /// from Settings), and the credential is dropped either way.
+  Future<void> _linkPendingCredential() async {
+    final pending = _pendingLink;
+    if (pending == null) return;
+    final fresh = hasPendingLink;
+    _pendingLink = null;
+    final user = _firebaseAuth.currentUser;
+    final email = user?.email?.trim().toLowerCase();
+    if (!fresh || user == null || email == null || email != pending.email) {
+      return;
+    }
+    try {
+      await user.linkWithCredential(pending.credential);
+    } on fb.FirebaseAuthException catch (e, stack) {
+      switch (e.code) {
+        // Already linked here, or taken by another account meanwhile: nothing
+        // to add.
+        case 'provider-already-linked':
+        case 'credential-already-in-use':
+        case 'email-already-in-use':
+          return;
+      }
+      _reportUnexpected(e, stack);
+    } catch (e, stack) {
+      _reportUnexpected(e, stack);
     }
   }
 
@@ -803,9 +885,14 @@ class AuthRepository implements AuthTokenProvider {
     return check != null ? check(uid) : probeSignIn();
   }
 
+  /// The nonce alphabet (Firebase's sample: digits, both letter cases and
+  /// `-._`), 65 characters. Visible for the charset test (auth audit P3-1).
+  @visibleForTesting
+  static String generateNonce([int length = 32]) => _generateNonce(length);
+
   static String _generateNonce([int length = 32]) {
     const charset =
-        '0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._';
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-._';
     final random = Random.secure();
     return List.generate(
       length,
@@ -815,17 +902,18 @@ class AuthRepository implements AuthTokenProvider {
 
   AuthFailure _mapFirebaseAuthException(fb.FirebaseAuthException e) {
     switch (e.code) {
+      // A disabled account is the same generic answer as a wrong password
+      // (auth audit P2-1): the copy never confirms that the account exists.
       case 'invalid-credential':
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-email':
+      case 'user-disabled':
         return const AuthFailure.invalidCredentials();
       case 'email-already-in-use':
         return const AuthFailure.emailAlreadyInUse();
       case 'weak-password':
         return const AuthFailure.weakPassword();
-      case 'user-disabled':
-        return const AuthFailure.userDisabled();
       case 'too-many-requests':
         return const AuthFailure.tooManyRequests();
       case 'user-mismatch':
@@ -847,10 +935,8 @@ class AuthRepository implements AuthTokenProvider {
           'this site and try again.',
         );
       case 'account-exists-with-different-credential':
-        return const AuthFailure.unknown(
-          'An account with this email already exists. Sign in with your '
-          'email and password instead.',
-        );
+        _notePendingLink(e);
+        return const AuthFailure.accountExistsWithDifferentMethod();
       default:
         // A code this switch does not know: fixed copy for the user, the code
         // and the SDK's text for the crash reporter (audit P2-2).

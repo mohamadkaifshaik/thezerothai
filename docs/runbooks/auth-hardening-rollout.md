@@ -81,3 +81,30 @@ Also watch the `auth_admin_op` lines with `account_job=revocation_check`.
 **`auth_event=sessions_ended`:** written by EndOtherSessions. It carries `uid_hash`, `reason` and `wrote`.
 
 Neither line carries an email or a raw uid.
+
+## 6. Web sign-in on the app's own domain (Phase 2, optional)
+
+The prod web build serves Firebase Auth's sign-in pages from `dzeroth-prod.firebaseapp.com` unless the
+`PROD_WEB_AUTH_DOMAIN` repository variable is set. Serving them from `dzeroth.com` keeps popup and redirect sign-in
+first-party, which Safari and Chrome storage partitioning otherwise break. Do these steps in this order. Setting the
+variable first breaks web Google and Apple sign-in.
+
+1. In Google Cloud Console > APIs & Services > Credentials, open the web OAuth client that Firebase uses. Add
+   `https://dzeroth.com/__/auth/handler` to its authorized redirect URIs.
+2. In the Apple Developer portal, open the Sign in with Apple service id. Add `dzeroth.com` to its domains, and add
+   `https://dzeroth.com/__/auth/handler` to its return URLs.
+3. Check that `dzeroth.com` is in Firebase Auth's authorized domains. The Terraform from section 1 adds every custom
+   hosting domain.
+4. Set the repository variable `PROD_WEB_AUTH_DOMAIN=dzeroth.com`. The next promote-prod web build uses it.
+5. Sign in on the web with Google and with Apple in Safari and Chrome.
+
+To roll back, clear the variable and promote again.
+
+## 7. Client lifecycle (Phase 2)
+
+- **Password change:** after a password change, the app calls EndOtherSessions. If the call can't go out, the app
+  keeps a record (`auth.pendingSessionEnd.<hash>` in device settings) and retries it at the next start-up, for up to
+  an hour. EndOtherSessions follows `device_sign_out`, so it does nothing while that flag is off.
+- **Offline sign-out:** if a sign-out's RemoveKeyDevice isn't confirmed, the app keeps a record
+  (`keys.pendingRemoval.<hash>`) and sends it as a SIGN_OUT removal the next time the same account signs in on this
+  device, for up to 30 days. The record holds the device id. It never holds the uid or an email.
