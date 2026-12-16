@@ -75,8 +75,16 @@ class _PrivacyNotice extends StatelessWidget {
     final colors = theme.colorScheme;
     final light = theme.brightness == Brightness.light;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      margin: const EdgeInsetsDirectional.fromSTEB(
+        AppSpacing.md,
+        AppSpacing.smd + 2,
+        AppSpacing.md,
+        AppSpacing.actionGap,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.smd + 2,
+        vertical: AppSpacing.smd,
+      ),
       decoration: BoxDecoration(
         color: light ? AppFollowRequests.noticeLight : colors.primaryContainer,
         borderRadius: BorderRadius.circular(16),
@@ -200,7 +208,10 @@ class _PhoneRequestRow extends StatelessWidget {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.smd,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Give the name room on narrow screens with large text.
