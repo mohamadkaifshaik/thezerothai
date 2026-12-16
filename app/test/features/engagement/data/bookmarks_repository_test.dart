@@ -328,6 +328,35 @@ void main() {
     });
   });
 
+  group('bounded (audit E-13)', () {
+    test('keeps at most maxEntries, forgetting the least recently used', () {
+      const max = BookmarksRepository.maxEntries;
+      repo.recordListed([for (var i = 0; i < max; i++) 'listed$i']);
+      // Using the oldest entry makes it the most recent one.
+      repo.recordListed(['listed0']);
+      repo.recordListed(['extra']);
+
+      final entries = repo.snapshot();
+      expect(entries, hasLength(max));
+      expect(entries.containsKey('listed0'), isTrue);
+      expect(entries.containsKey('listed1'), isFalse);
+      expect(entries.containsKey('extra'), isTrue);
+    });
+
+    test('a toggle in flight is never forgotten', () async {
+      const max = BookmarksRepository.maxEntries;
+      final future = repo.setBookmarked(postId(1), saved: true);
+      await settle();
+      repo.recordListed([for (var i = 0; i < max + 5; i++) 'listed$i']);
+
+      expect(repo.snapshot(), hasLength(max));
+      expect(repo.snapshot()[postId(1)]?.busy, isTrue);
+      calls.single.ok();
+      await future;
+      expect(repo.isBookmarked(postId(1)), isTrue);
+    });
+  });
+
   group('session', () {
     test('ending the epoch empties the overlay for every reader', () async {
       repo.recordListed([postId(1)]);

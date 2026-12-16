@@ -21,7 +21,15 @@ class EngagementEntry {
     this.likeBusy = false,
     this.repostBusy = false,
     this.base,
+    this.actedAt,
   });
+
+  /// How long after the viewer's own action (or the server's answer to it)
+  /// the entry wins over any row. A feed row can carry the viewer's
+  /// like/repost flags from a per-instance cache up to a minute old, so a
+  /// row read just after a like can still say "not liked"; without the hold
+  /// the heart would flip back until the cache expires (audit E-09).
+  static const holdAfterAction = Duration(seconds: 90);
 
   /// The state a feed row describes: [pb.PostView.likedByViewer] and
   /// friends. For a REPOST item the flags describe the original (the proto
@@ -54,6 +62,12 @@ class EngagementEntry {
   /// own last action.
   final EngagementEntry? base;
 
+  /// When the viewer last acted on the target or the server last answered
+  /// such an action; null when the entry carries no action of the viewer's.
+  /// See [holdAfterAction]. Like [base], not part of equality: it never
+  /// changes what a card draws by itself.
+  final DateTime? actedAt;
+
   bool get busy => likeBusy || repostBusy;
 
   /// The same like/repost state and counts, ignoring in-flight flags and
@@ -65,12 +79,45 @@ class EngagementEntry {
       repostCount == other.repostCount &&
       shareCount == other.shareCount;
 
-  /// Whether this entry is still newer than [view]: a request is running, or
-  /// the row still says what it said when the entry was created.
-  bool matches(pb.PostView view) {
+  /// Whether two rows describe the same server state: the same flags, and
+  /// the same value for every count that both know. A REPOST row knows no
+  /// counts (see the class comment), so it agrees with a row of the original
+  /// that has the same flags: liking from the REPOST row and then seeing the
+  /// original's row keeps the like (audit E-06).
+  bool agreesWith(EngagementEntry other) =>
+      liked == other.liked &&
+      reposted == other.reposted &&
+      _sameWhenKnown(likeCount, other.likeCount) &&
+      _sameWhenKnown(repostCount, other.repostCount) &&
+      _sameWhenKnown(shareCount, other.shareCount);
+
+  static bool _sameWhenKnown(int? a, int? b) =>
+      a == null || b == null || a == b;
+
+  /// Whether [at] is within [holdAfterAction] of [actedAt].
+  bool heldAt(DateTime at) {
+    final acted = actedAt;
+    return acted != null && at.difference(acted) < holdAfterAction;
+  }
+
+  /// Whether this entry is still newer than [view]: a request is running,
+  /// the viewer acted less than [holdAfterAction] ago ([now], default the
+  /// current time), or the row still agrees with what it said when the
+  /// entry was created ([agreesWith]).
+  bool matches(pb.PostView view, {DateTime? now}) {
     if (busy) return true;
+    if (heldAt(now ?? DateTime.now())) return true;
     final b = base;
-    return b == null || b.sameState(EngagementEntry.fromView(view));
+    return b == null || b.agreesWith(EngagementEntry.fromView(view));
+  }
+
+  /// Whether [view] says something else than the row this entry started
+  /// from while no request runs: the row is newer for the counts even when
+  /// the entry's flags still win ([matches] within [holdAfterAction]).
+  bool rowIsNewer(pb.PostView view) {
+    if (busy) return false;
+    final b = base;
+    return b != null && !b.agreesWith(EngagementEntry.fromView(view));
   }
 
   /// A copy with the given fields replaced; a null argument keeps the field
@@ -92,6 +139,7 @@ class EngagementEntry {
     likeBusy: likeBusy ?? this.likeBusy,
     repostBusy: repostBusy ?? this.repostBusy,
     base: base,
+    actedAt: actedAt,
   );
 
   @override
