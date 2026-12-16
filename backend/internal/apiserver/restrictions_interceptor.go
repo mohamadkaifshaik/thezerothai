@@ -104,15 +104,10 @@ func restricted(what string, until time.Time) error {
 		what+" is restricted until "+until.UTC().Format(time.RFC3339)).WithMeta("restriction", what).WithMeta("until", until.UTC().Format(time.RFC3339)))
 }
 
-// restrictionsInterceptor refuses what the caller's live restrictions forbid. A call without a uid (profile-exempt,
-// already gated upstream) passes. A failed read is an internal error, like account status (fail closed). Likes and
-// poll votes stay open under a posting restriction; restrictionsInterceptorWith can close them.
-func restrictionsInterceptor(rc restrictionGetter, now func() time.Time) connect.UnaryInterceptorFunc {
-	return restrictionsInterceptorWith(rc, now, false)
-}
-
-// restrictionsInterceptorWith is restrictionsInterceptor with blockEngagement (RESTRICTED_BLOCKS_ENGAGEMENT): when
-// true, engagementProcedures are refused while posting is restricted too.
+// restrictionsInterceptorWith refuses what the caller's live restrictions forbid. A call without a uid (profile-exempt,
+// already gated upstream) passes. A failed read is an internal error, like account status (fail closed).
+// blockEngagement is RESTRICTED_BLOCKS_ENGAGEMENT: when true, engagementProcedures (likes and poll votes) are refused
+// while posting is restricted too; when false they stay open.
 func restrictionsInterceptorWith(rc restrictionGetter, now func() time.Time, blockEngagement bool) connect.UnaryInterceptorFunc {
 	reachable, posting, messaging := procedureSet(enforcementReachable()), procedureSet(postingProcedures()), procedureSet(messagingProcedures())
 	if blockEngagement {
