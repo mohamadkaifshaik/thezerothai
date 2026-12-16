@@ -39,6 +39,10 @@ type chainDeps struct {
 	accountStatus        authn.AccountStatusProvider
 	restricted           []string
 	// restrictions is the moderation restriction check (restrictions_interceptor.go), right after account status.
+	// revocation is authn.NewRevocationInterceptor over identity's TokenValidity (revocationCheckedProcedures always,
+	// every RPC when AUTH_REVOCATION_CHECK=all). After the rate limit, so a flood is limited before it can cause Auth
+	// reads; before account status, so a revoked session learns SESSION_ENDED rather than a status answer.
+	revocation   connect.Interceptor
 	restrictions connect.Interceptor
 	publicIDs    connect.Interceptor
 }
@@ -76,6 +80,10 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 		authn.SessionCutInterceptor(d.sessionCuts, d.sessionCutOn),
 		identity.SignInMethodInterceptor(d.signInBaselines, d.signInQuarantineOn, d.signInQuarantineMode, d.log),
 		ratelimit.Interceptor(d.rateLimit),
+		d.revocation,
+		// One PII-safe auth_event=session_started line per new sign-in per instance (auth audit P2-5), after every check
+		// that can refuse the session.
+		authn.SessionAuditInterceptor(d.log),
 		degraded.Interceptor(d.degradedMode, d.media),
 		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...)),
 		d.restrictions,

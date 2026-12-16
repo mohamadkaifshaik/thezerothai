@@ -40,3 +40,25 @@ variable "android_sha256_hashes" {
   type        = list(string)
   default     = null
 }
+
+variable "auth_extra_authorized_domains" {
+  description = "Authorized domains for Firebase Auth beyond the project's default domains and custom_domains (e.g. localhost in dev). Prod should need none."
+  type        = list(string)
+  default     = []
+}
+
+variable "auth_app_check_enforcement" {
+  description = "App Check enforcement for identitytoolkit.googleapis.com: UNENFORCED (metrics only) or ENFORCED."
+  type        = string
+  default     = "UNENFORCED"
+  validation {
+    condition     = contains(["UNENFORCED", "ENFORCED"], var.auth_app_check_enforcement)
+    error_message = "auth_app_check_enforcement must be UNENFORCED or ENFORCED."
+  }
+}
+
+variable "auth_request_logging" {
+  description = "Identity Platform request logging (every auth request to Cloud Logging, including email addresses). Off by default for PII."
+  type        = bool
+  default     = false
+}

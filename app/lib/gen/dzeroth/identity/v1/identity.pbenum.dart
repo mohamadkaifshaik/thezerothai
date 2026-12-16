@@ -146,5 +146,35 @@ class SignInMethodState extends $pb.ProtobufEnum {
   const SignInMethodState._(super.value, super.name);
 }
 
+/// Why the app asks to end the account's other sessions; only logged.
+class EndSessionsReason extends $pb.ProtobufEnum {
+  static const EndSessionsReason END_SESSIONS_REASON_UNSPECIFIED =
+      EndSessionsReason._(
+          0, _omitEnumNames ? '' : 'END_SESSIONS_REASON_UNSPECIFIED');
+
+  /// The user just changed their password in the app.
+  static const EndSessionsReason END_SESSIONS_REASON_PASSWORD_CHANGED =
+      EndSessionsReason._(
+          1, _omitEnumNames ? '' : 'END_SESSIONS_REASON_PASSWORD_CHANGED');
+
+  /// The user asked to sign out every other device.
+  static const EndSessionsReason END_SESSIONS_REASON_USER_REQUESTED =
+      EndSessionsReason._(
+          2, _omitEnumNames ? '' : 'END_SESSIONS_REASON_USER_REQUESTED');
+
+  static const $core.List<EndSessionsReason> values = <EndSessionsReason>[
+    END_SESSIONS_REASON_UNSPECIFIED,
+    END_SESSIONS_REASON_PASSWORD_CHANGED,
+    END_SESSIONS_REASON_USER_REQUESTED,
+  ];
+
+  static final $core.List<EndSessionsReason?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static EndSessionsReason? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const EndSessionsReason._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

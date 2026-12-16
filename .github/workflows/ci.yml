@@ -872,7 +872,7 @@ jobs:
 
       - name: shellcheck
         if: steps.gate.outputs.run == 'true'
-        run: shellcheck -x -P SCRIPTDIR -S warning scripts/promotion/*.sh scripts/promotion/checks/*.sh scripts/promotion/smoke/*.sh scripts/promotion/billing/*.sh scripts/promotion/test/*.sh scripts/promotion/test/fakebin/* scripts/ci/*.sh scripts/ci/test/*.sh
+        run: shellcheck -x -P SCRIPTDIR -S warning scripts/promotion/*.sh scripts/promotion/checks/*.sh scripts/promotion/smoke/*.sh scripts/promotion/billing/*.sh scripts/promotion/test/*.sh scripts/promotion/test/fakebin/* scripts/ci/*.sh scripts/ci/test/*.sh scripts/auth/*.sh
 
       - name: actionlint
         if: steps.gate.outputs.run == 'true'

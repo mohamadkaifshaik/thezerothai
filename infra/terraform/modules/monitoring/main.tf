@@ -1316,3 +1316,98 @@ resource "google_monitoring_alert_policy" "auth_token_rejected_spike" {
     auto_close = "3600s"
   }
 }
+
+// Auth Phase 4: the two signals the refused-token counters above do not cover.
+//   - revocation_refused: a sensitive procedure (or, with AUTH_REVOCATION_CHECK=all, any procedure) refused a token
+//     that Firebase had revoked (request field revocation_refused, authn/revocation.go). Each one is a token that
+//     outlived a password change, a console revoke or an account disable and was then used for a sensitive action.
+//   - auth_sessions_started: the api's PII-safe sign-in record (auth_event=session_started, authn/session_audit.go),
+//     labelled by provider. At least one line per instance per session, so read it as a trend, not an exact count.
+// Both counters are free. Their alert is off by default with the refused-token alert (var.enable_auth_failure_alert),
+// because alert policies are billable.
+resource "google_logging_metric" "auth_revocation_refused" { # free log-based metric
+  project     = var.project_id
+  name        = "auth_revocation_refused"
+  description = "Requests the api refused with SESSION_ENDED because Firebase had revoked the caller's token (request field revocation_refused)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.revocation_refused=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+resource "google_logging_metric" "auth_sessions_started" { # free log-based metric
+  project     = var.project_id
+  name        = "auth_sessions_started"
+  description = "Sign-ins first seen by an api instance (auth_event=session_started), by sign-in provider. No uid, no email."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.auth_event=\"session_started\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key        = "provider"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    "provider" = "EXTRACT(jsonPayload.provider)"
+  }
+}
+
+// A burst of new sessions (credential stuffing that works, a leaked token replayed from many places, a bot sign-up
+// wave) or of revoked tokens still being used. Off by default: billable (two metric references, ~$0.70/month).
+resource "google_monitoring_alert_policy" "auth_session_anomaly" {
+  count        = var.enable_auth_failure_alert ? 1 : 0
+  project      = var.project_id
+  display_name = "Auth session anomaly (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "auth_sessions_started > ${var.auth_sessions_started_per_hour} in 1 h"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.auth_sessions_started.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.auth_sessions_started_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  conditions {
+    display_name = "auth_revocation_refused > ${var.auth_revocation_refused_per_hour} in 1 h"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.auth_revocation_refused.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.auth_revocation_refused_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Unusual sign-in or revoked-token activity. Logs Explorer: jsonPayload.auth_event=\"session_started\" shows new sessions (uid_hash, provider); jsonPayload.revocation_refused=true shows revoked tokens used on sensitive actions. Many sessions from one provider point at a sign-up or stuffing wave: check the Identity Platform usage page and consider ENFORCED App Check. Repeated revocation_refused for one uid_hash is a stolen token still being tried: follow docs/runbooks/auth-production-signoff.md, section Compromised account."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}

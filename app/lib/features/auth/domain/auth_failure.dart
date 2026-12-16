@@ -11,7 +11,13 @@ sealed class AuthFailure with _$AuthFailure {
   const factory AuthFailure.invalidCredentials() = AuthInvalidCredentials;
   const factory AuthFailure.emailAlreadyInUse() = AuthEmailAlreadyInUse;
   const factory AuthFailure.weakPassword() = AuthWeakPassword;
-  const factory AuthFailure.userDisabled() = AuthUserDisabled;
+
+  /// The email already belongs to an account that signs in another way
+  /// (account-exists-with-different-credential). The copy names no method and
+  /// no provider; the repository keeps the new credential and links it after
+  /// the person signs in the way they did before.
+  const factory AuthFailure.accountExistsWithDifferentMethod() =
+      AuthAccountExistsWithDifferentMethod;
   const factory AuthFailure.tooManyRequests() = AuthTooManyRequests;
   const factory AuthFailure.requiresRecentLogin() = AuthRequiresRecentLogin;
   const factory AuthFailure.network() = AuthNetworkFailure;
@@ -36,11 +42,16 @@ extension AuthFailureMessage on AuthFailure {
   /// A friendly, user-facing message. Never surfaces raw SDK text:
   /// [AuthFailure.unknown] carries only fixed copy written here in the app, and
   /// an empty one shows [kAuthUnknownMessage].
+  ///
+  /// A disabled account reads as [AuthFailure.invalidCredentials] (auth audit
+  /// P2-1): sign-in never confirms that a disabled account exists.
   String get message => switch (this) {
     AuthInvalidCredentials() => 'Incorrect email or password.',
     AuthEmailAlreadyInUse() => 'An account with this email already exists.',
     AuthWeakPassword() => 'Choose a stronger password (at least 8 characters).',
-    AuthUserDisabled() => 'This account has been disabled.',
+    AuthAccountExistsWithDifferentMethod() =>
+      'This email is already used with another sign-in method. Sign in the '
+          'way you did before, and this method will be added to your account.',
     AuthTooManyRequests() => 'Too many attempts. Please wait and try again.',
     AuthRequiresRecentLogin() =>
       'Please sign in again to confirm it is you before doing this.',
