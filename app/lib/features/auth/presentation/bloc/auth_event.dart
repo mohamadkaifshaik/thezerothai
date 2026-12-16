@@ -131,3 +131,9 @@ final class AuthSignedOutAfterOwnRemoval extends AuthEvent {
 final class AuthFailureDismissed extends AuthEvent {
   const AuthFailureDismissed();
 }
+
+/// The person dismissed the "sign in the way you did before" note: the
+/// refused credential is dropped and nothing is linked.
+final class AuthPendingLinkDismissed extends AuthEvent {
+  const AuthPendingLinkDismissed();
+}

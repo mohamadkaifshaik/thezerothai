@@ -54,6 +54,13 @@ abstract class AuthState with _$AuthState {
     /// closed and kept). Never set together with [signedOutByDeviceRemoval];
     /// cleared when a user signs in.
     @Default(false) bool signedOutAfterOwnRemoval,
+
+    /// A sign-in was refused because the email already uses another sign-in
+    /// method (auth audit P2-2): the repository keeps the refused credential
+    /// and links it once the person signs in the way they did before. The
+    /// sign-in screens explain that; cleared when a user signs in or the
+    /// person dismisses it ([AuthPendingLinkDismissed]).
+    @Default(false) bool linkPending,
   }) = _AuthState;
 
   const AuthState._();

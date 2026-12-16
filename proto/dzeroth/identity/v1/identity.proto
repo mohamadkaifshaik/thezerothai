@@ -192,6 +192,17 @@ service IdentityService {
   // in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
   // already gone is skipped, and the cut and revoke run again.
   rpc RemoveSignInMethod(RemoveSignInMethodRequest) returns (RemoveSignInMethodResponse);
+
+  // EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+  // users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+  // SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+  // This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+  // which already revoked every other session's refresh token, and only the API's own cut was missing.
+  // Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+  // that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+  // cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+  // Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+  rpc EndOtherSessions(EndOtherSessionsRequest) returns (EndOtherSessionsResponse);
 }
 
 enum AccountStatus {
@@ -578,6 +589,24 @@ message ConfirmSignInMethodsResponse {
 message RemoveSignInMethodRequest {
   string idempotency_key = 1;
   string method_ref = 2;
+}
+
+// Why the app asks to end the account's other sessions; only logged.
+enum EndSessionsReason {
+  END_SESSIONS_REASON_UNSPECIFIED = 0;
+  // The user just changed their password in the app.
+  END_SESSIONS_REASON_PASSWORD_CHANGED = 1;
+  // The user asked to sign out every other device.
+  END_SESSIONS_REASON_USER_REQUESTED = 2;
+}
+
+message EndOtherSessionsRequest {
+  EndSessionsReason reason = 1;
+}
+
+message EndOtherSessionsResponse {
+  // The account's session cut after the call: every session that signed in before it is refused.
+  google.protobuf.Timestamp sessions_valid_after = 1;
 }
 
 message RemoveSignInMethodResponse {

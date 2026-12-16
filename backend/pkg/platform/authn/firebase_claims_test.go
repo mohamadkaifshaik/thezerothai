@@ -10,7 +10,8 @@ import (
 func TestClaimsFromToken_IdentitiesAndEmail(t *testing.T) {
 	t.Parallel()
 	tok := &fbauth.Token{
-		UID: "u1",
+		UID:      "u1",
+		IssuedAt: 1700000100,
 		Claims: map[string]interface{}{
 			"email":          "a@example.com",
 			"email_verified": true,
@@ -32,6 +33,9 @@ func TestClaimsFromToken_IdentitiesAndEmail(t *testing.T) {
 	if got.SignInProvider != "google.com" || !got.EmailVerified || got.UID != "u1" || got.AuthTime.IsZero() {
 		t.Fatalf("existing fields wrong: %+v", got)
 	}
+	if got.IssuedAt.Unix() != 1700000100 {
+		t.Fatalf("IssuedAt = %v, want the token's iat 1700000100", got.IssuedAt)
+	}
 	want := map[string][]string{
 		"google.com": {"g-sub-1"},
 		"email":      {"a@example.com"},
@@ -45,7 +49,7 @@ func TestClaimsFromToken_IdentitiesAndEmail(t *testing.T) {
 func TestClaimsFromToken_AbsentClaimsAreEmpty(t *testing.T) {
 	t.Parallel()
 	got := claimsFromToken(&fbauth.Token{UID: "u2", Claims: map[string]interface{}{}})
-	if got.Identities != nil || got.UID != "u2" {
+	if got.Identities != nil || got.UID != "u2" || !got.IssuedAt.IsZero() {
 		t.Fatalf("absent claims should leave Identities empty: %+v", got)
 	}
 }

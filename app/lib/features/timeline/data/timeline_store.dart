@@ -21,6 +21,10 @@ const kTimelineHardCap = 2 * kTimelineRetention;
 /// community the user ever opened would otherwise stay stored for good.
 const kTimelineFeedEvictionAge = Duration(days: 14);
 
+/// How many feeds keep their decoded rows between reads (Home's tabs and
+/// the last few profiles or lists opened).
+const kDecodedFeedCacheSize = 6;
+
 /// One row of a cached feed: a post, or a gap marker between two runs of
 /// posts (the "show more" row).
 class TimelineEntry {
@@ -87,6 +91,14 @@ class TimelineStore {
 
   final AppDatabase _db;
 
+  /// The rows each recent feed decoded on its last [read], by item key. A
+  /// read runs after every refresh, page and gap fill; a row whose stored
+  /// bytes did not change reuses its decoded view instead of decoding it
+  /// again. Insertion order is recency; the oldest feed is dropped past
+  /// [kDecodedFeedCacheSize]. Belongs to [_decodedSession] only.
+  final Map<String, Map<String, _Decoded>> _decoded = {};
+  int? _decodedSession;
+
   /// Generation of the signed-in session (the shared
   /// `AppDatabase.sessionEpoch`, also checked by the graph and identity
   /// caches). Every write takes the generation its caller started under and
@@ -117,17 +129,18 @@ class TimelineStore {
             .get();
     final entries = <TimelineEntry>[];
     final undecodable = <String>[];
+    final previous = _decodedFor(feed);
+    final decoded = <String, _Decoded>{};
     for (final row in rows) {
       final payload = row.payload;
       if (payload != null) {
         try {
-          entries.add(
-            TimelineEntry.post(
-              row.itemKey,
-              row.sortKey,
-              pb.PostView.fromBuffer(payload),
-            ),
-          );
+          final kept = previous?[row.itemKey];
+          final view = kept != null && _sameBytes(kept.bytes, payload)
+              ? kept.view
+              : pb.PostView.fromBuffer(payload);
+          decoded[row.itemKey] = _Decoded(payload, view);
+          entries.add(TimelineEntry.post(row.itemKey, row.sortKey, view));
         } catch (_) {
           // Undecodable row (schema drift): skip it and delete it below,
           // the next refresh re-fetches it.
@@ -137,6 +150,7 @@ class TimelineStore {
         entries.add(TimelineEntry.gap(row.itemKey, row.sortKey, row.gapToken!));
       }
     }
+    _keepDecoded(feed, decoded);
     if (undecodable.isNotEmpty) {
       await (_db.delete(_db.timelineItemEntries)..where(
             (t) => t.feedKey.equals(feed.value) & t.itemKey.isIn(undecodable),
@@ -149,6 +163,33 @@ class TimelineStore {
       sinceToken: state?.sinceToken ?? '',
       olderPageToken: state?.olderPageToken ?? '',
     );
+  }
+
+  /// The decoded rows of [feed]'s last read in this session, if kept.
+  Map<String, _Decoded>? _decodedFor(FeedKey feed) {
+    if (_decodedSession != session) {
+      _decoded.clear();
+      _decodedSession = session;
+      return null;
+    }
+    return _decoded[feed.value];
+  }
+
+  void _keepDecoded(FeedKey feed, Map<String, _Decoded> rows) {
+    _decoded.remove(feed.value);
+    _decoded[feed.value] = rows;
+    while (_decoded.length > kDecodedFeedCacheSize) {
+      _decoded.remove(_decoded.keys.first);
+    }
+  }
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Merges a `since_token` refresh response. A non-empty [gapPageToken]
@@ -177,6 +218,23 @@ class TimelineStore {
       }
       await _saveState(feed, sinceToken: sinceToken);
       if (trim) await _prune(feed);
+    });
+  }
+
+  /// Rewrites the saved rows of [feed] that [posts] carries again (fresh
+  /// signed media links, counters), adding no row, gap or token and deleting
+  /// nothing: the rows the user is reading stay where they are.
+  Future<void> relinkRows(
+    FeedKey feed, {
+    required List<pb.PostView> posts,
+    required int session,
+  }) {
+    return _tx(session, () async {
+      final existing = await _postIds(feed);
+      await _upsertPosts(feed, [
+        for (final view in _valid(posts))
+          if (existing.contains(view.post.postId)) view,
+      ]);
     });
   }
 
@@ -715,4 +773,12 @@ class TimelineStore {
         ))
         .go();
   }
+}
+
+/// A row's stored bytes and the view decoded from them.
+class _Decoded {
+  const _Decoded(this.bytes, this.view);
+
+  final Uint8List bytes;
+  final pb.PostView view;
 }

@@ -98,7 +98,7 @@ variable "creator_insights_staged_per_day" {
 
 
 variable "enable_auth_failure_alert" {
-  description = "Create the refused-token spike alert (accounts audit P2-8). Billable like the other alert policies (~$0.35 per metric reference per month), so off until a cost approval. The auth_token_rejected, reauth_required and session_cut_refused counters exist regardless at $0."
+  description = "Create the refused-token spike alert (accounts audit P2-8) and the auth session anomaly alert (auth Phase 4). Billable like the other alert policies (~$0.35 per metric reference per month, three references in all), so off until a cost approval. The auth_token_rejected, reauth_required, session_cut_refused, auth_revocation_refused and auth_sessions_started counters exist regardless at $0."
   type        = bool
   default     = false
 }
@@ -107,4 +107,16 @@ variable "auth_token_rejected_per_10min" {
   description = "Refused ID tokens in 10 minutes, all instances and reasons, above which the refused-token alert fires."
   type        = number
   default     = 300
+}
+
+variable "auth_sessions_started_per_hour" {
+  description = "New sessions seen by the api in 1 h, all instances and providers, above which the auth session anomaly alert fires. Size it from the auth_sessions_started chart before enabling the alert."
+  type        = number
+  default     = 500
+}
+
+variable "auth_revocation_refused_per_hour" {
+  description = "Revoked tokens refused in 1 h above which the auth session anomaly alert fires. A handful is normal (a device that missed a password change)."
+  type        = number
+  default     = 20
 }

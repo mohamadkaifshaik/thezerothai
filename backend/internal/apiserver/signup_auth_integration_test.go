@@ -51,6 +51,7 @@ func (v prodLikeVerifier) VerifyIDToken(_ context.Context, idToken string) (auth
 		UserID        string  `json:"user_id"`
 		EmailVerified bool    `json:"email_verified"`
 		AuthTime      float64 `json:"auth_time"`
+		IssuedAt      float64 `json:"iat"`
 		Firebase      struct {
 			SignInProvider string `json:"sign_in_provider"`
 		} `json:"firebase"`
@@ -65,7 +66,8 @@ func (v prodLikeVerifier) VerifyIDToken(_ context.Context, idToken string) (auth
 	if p.Aud != v.projectID || uid == "" || (p.Exp > 0 && time.Unix(int64(p.Exp), 0).Before(time.Now())) {
 		return authn.Claims{}, errors.New("invalid token claims")
 	}
-	return authn.Claims{UID: uid, EmailVerified: p.EmailVerified, SignInProvider: p.Firebase.SignInProvider, AuthTime: time.Unix(int64(p.AuthTime), 0)}, nil
+	return authn.Claims{UID: uid, EmailVerified: p.EmailVerified, SignInProvider: p.Firebase.SignInProvider,
+		AuthTime: time.Unix(int64(p.AuthTime), 0), IssuedAt: time.Unix(int64(p.IssuedAt), 0)}, nil
 }
 
 // newM2Env is a lifecycle chain whose token verifier behaves like production's (see prodLikeVerifier); the
