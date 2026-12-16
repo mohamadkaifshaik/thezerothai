@@ -39,6 +39,9 @@ type foldCoalescer struct {
 }
 
 type foldBatch struct {
+	// base is the opening delivery's context without its cancellation: the fold serves every delivery in the batch,
+	// so it must not end with the first one's request, but it keeps that context's values (trace, logging).
+	base          context.Context
 	recipient, id string
 	actors        []Actor
 	at            time.Time
@@ -62,7 +65,7 @@ func (c *foldCoalescer) add(ctx context.Context, recipient, id string, a Actor, 
 	c.mu.Lock()
 	b, ok := c.pending[key]
 	if !ok {
-		b = &foldBatch{recipient: recipient, id: id, at: at, done: make(chan struct{})}
+		b = &foldBatch{base: context.WithoutCancel(ctx), recipient: recipient, id: id, at: at, done: make(chan struct{})}
 		c.pending[key] = b
 		b.timer = time.AfterFunc(c.window, func() { c.flush(key, b) })
 	}
@@ -98,7 +101,7 @@ func (c *foldCoalescer) flush(key string, b *foldBatch) {
 	actors, at := b.actors, b.at
 	c.mu.Unlock()
 
-	ctx, cancel := context.WithTimeout(context.Background(), foldTimeout)
+	ctx, cancel := context.WithTimeout(b.base, foldTimeout)
 	defer cancel()
 	if f, ok := c.repo.(ActorsFolder); ok {
 		b.err = f.AddActors(ctx, b.recipient, b.id, actors, at)

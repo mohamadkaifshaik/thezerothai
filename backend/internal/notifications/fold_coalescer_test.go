@@ -30,7 +30,7 @@ func (b *batchRepo) AddActors(ctx context.Context, uid, id string, as []Actor, a
 		return err
 	}
 	for _, a := range as {
-		if err := b.fakeRepo.AddActor(ctx, uid, id, a, at); err != nil {
+		if err := b.AddActor(ctx, uid, id, a, at); err != nil {
 			return err
 		}
 	}
