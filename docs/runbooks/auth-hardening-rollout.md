@@ -1,7 +1,8 @@
 # Auth hardening rollout (auth audit Phase 1)
 
 This runbook covers the parts of the Phase 1 auth hardening that need an operator. The API changes ship with the
-normal release. Nothing here runs automatically.
+normal release. Nothing here runs automatically. Once these steps are done, confirm them with
+[auth-production-signoff.md](auth-production-signoff.md), which also has the compromised-account runbook.
 
 ## 1. Firebase Auth / Identity Platform config (Terraform)
 
