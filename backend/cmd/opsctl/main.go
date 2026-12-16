@@ -48,8 +48,10 @@ const (
 
 // backends is everything a command needs; a struct of interfaces so tests can substitute fakes.
 type backends struct {
-	eraser  graph.Eraser
-	planner interface {
+	// graphCounts serves graph-verify: one account's stored follower/following counters against its counted edges.
+	graphCounts graphCountVerifier
+	eraser      graph.Eraser
+	planner     interface {
 		PlanPurge(ctx context.Context, uid string) (graph.PurgePlan, error)
 	}
 	exporter interface {
@@ -235,6 +237,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		})
 	}
 	return &backends{
+		graphCounts:              graphRepo,
 		eraser:                   graphRepo,
 		planner:                  graphRepo,
 		exporter:                 graphRepo,
@@ -303,7 +306,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 const usage = `usage:
   opsctl purge-graph  --project P --uid U [--dry-run] [--skip-start-gate]
   opsctl export-graph --project P --uid U [--out FILE]
-  opsctl purge-posts  --project P --uid U [--dry-run] [--skip-start-gate]   (run before purge-graph)
+` + graphVerifyUsage + `  opsctl purge-posts  --project P --uid U [--dry-run] [--skip-start-gate]   (run before purge-graph)
   opsctl export-posts --project P --uid U [--out FILE]
   opsctl check-t26    --project P   (read-only; prints aggregate counts only)
   opsctl backfill-has-media --project P [--dry-run] [--after POST_ID]   (one-off per project; <= 5,000 writes per run)
@@ -382,7 +385,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	fs.StringVar(&ma.pageToken, "page-token", "", "community hidden, restore-hidden: resume after the token a previous page printed")
 
 	switch cmd {
-	case "purge-graph", "export-graph", "purge-posts", "export-posts", "check-t26",
+	case "purge-graph", "export-graph", "graph-verify", "purge-posts", "export-posts", "check-t26",
 		"reports", "takedown-post", "restore-post", "suspend-user", "unsuspend-user", "backfill-has-media", "backfill-thread-fields", "backfill-article-excerpts", "clear-profile-fields",
 		"messages", "trends", "polls", "lists", "beacon", "community", "backfill-media-orphans", "media-orphan-sweep", "count-unscreened-media", "recount-shares", "recount-likes", "recount-reposts", "recount-list-follows", "recount-replies", "recount-quotes", "recount-children", "search",
 		"backfill-public-ids", "public-id":
@@ -472,7 +475,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		return 2
 	}
 	// recount-shares writes only with --write; on any other command it would be silently ignored.
-	if *write && cmd != "recount-shares" && cmd != "recount-likes" && cmd != "recount-reposts" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "search" {
+	if *write && cmd != "graph-verify" && cmd != "recount-shares" && cmd != "recount-likes" && cmd != "recount-reposts" && cmd != "recount-list-follows" && cmd != "recount-replies" && cmd != "recount-quotes" && cmd != "recount-children" && cmd != "search" {
 		fmt.Fprintf(errOut, "--write is not supported by %s\n%s", cmd, usage)
 		return 2
 	}
@@ -724,6 +727,8 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = backfillPublicIDs(ctx, b, pubArgs, out, now)
 	case "public-id":
 		err = publicIDLookup(ctx, b.publicIDLookup, *uid, ma.id, out)
+	case "graph-verify":
+		err = graphVerify(ctx, b, *uid, *write, out)
 	case "purge-graph":
 		err = purge(ctx, b, *uid, *dryRun, *skipGate, out, now)
 	case "purge-posts":
