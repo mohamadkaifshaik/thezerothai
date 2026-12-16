@@ -228,6 +228,12 @@ type RateLimitConfig struct {
 	SharesPerUserPerMinute int
 	SharesRecordedPerDay   int64
 
+	// EngagementMutationsPerDay is an optional in-memory daily call cap (one counter per uid per instance,
+	// ratelimit.DailyCap) that LikePost, UnlikePost, RepostPost and UndoRepost share, env ENGAGEMENT_MUTATIONS_PER_DAY,
+	// logged as limit_name "engagement_mutation_daily"; it counts every call. Default 1000 (owner decision 2026-12-16,
+	// Engagement audit E-07). 0 turns it off, leaving only the shared per-minute engagement bucket.
+	EngagementMutationsPerDay int64
+
 	// ImpressionsPerUserPerMinute is the RecordImpressions bucket, env RATE_LIMIT_IMPRESSIONS_PER_MIN, default 6, per
 	// instance (36 per minute with 6; the client flushes every 30 s and on pause). ImpressionsRecordedPerDay is its
 	// in-memory daily call cap (one counter per uid per instance, ratelimit.DailyCap), env IMPRESSIONS_RECORDED_PER_DAY,
