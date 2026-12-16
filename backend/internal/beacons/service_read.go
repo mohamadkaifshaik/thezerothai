@@ -20,6 +20,7 @@ const (
 	// Request-line fields of the read side: counts only.
 	fieldDroppedHidden  = "rows_dropped_hidden"
 	fieldDroppedBlocked = "rows_dropped_blocked"
+	fieldDroppedMuted   = "rows_dropped_muted"
 	fieldDroppedGone    = "rows_dropped_gone"
 	fieldDroppedEnded   = "rows_dropped_ended"
 )
@@ -314,17 +315,24 @@ func (s *service) visibleRows(ctx context.Context, viewer string, rows []Beacon,
 	keptAt := make([]int, 0, len(rows)) // each kept row's index in rows
 	organisers := make([]string, 0, len(rows))
 	seen := map[string]bool{}
-	droppedHidden, droppedBlocked := 0, 0
+	droppedHidden, droppedBlocked, droppedMuted := 0, 0, 0
 	for i, b := range rows {
 		cause, err := visibleRow(ctx, bc, viewer, b)
 		if err != nil {
 			return nil, nil, err
+		}
+		if cause == "" && b.OrganiserID != viewer && bc.snap.Muted[b.OrganiserID] {
+			// Mute (KK, 2026-12-16): a muted organiser's plans leave the browse feeds (ListBeacons, ListNearby). A direct
+			// link, the viewer's own plans (ListMyBeacons) and plans shared in chat still open: mute hides, it never blocks.
+			cause = "muted"
 		}
 		switch {
 		case cause == "hidden" && i < countable:
 			droppedHidden++
 		case cause == "blocked" && i < countable:
 			droppedBlocked++
+		case cause == "muted" && i < countable:
+			droppedMuted++
 		}
 		if cause != "" {
 			continue
@@ -338,6 +346,7 @@ func (s *service) visibleRows(ctx context.Context, viewer string, rows []Beacon,
 	}
 	logger.SetRequestField(ctx, fieldDroppedHidden, droppedHidden)
 	logger.SetRequestField(ctx, fieldDroppedBlocked, droppedBlocked)
+	logger.SetRequestField(ctx, fieldDroppedMuted, droppedMuted)
 	if len(kept) == 0 {
 		return nil, nil, nil
 	}
