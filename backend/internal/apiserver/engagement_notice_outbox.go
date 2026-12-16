@@ -16,7 +16,7 @@ import (
 	"cloud.google.com/go/firestore"
 
 	"github.com/dzeroth/dzeroth/backend/internal/notifications"
-	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
+	platformids "github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
@@ -42,7 +42,7 @@ func (w engagementNotice) validate() error {
 	if t != notifications.TypeLike && t != notifications.TypeRepost {
 		return errors.New("engagement notice: type must be like or repost")
 	}
-	if !ids.ValidUID(w.ActorUID) || !ids.ValidUID(w.RecipientUID) || !ids.ValidPostID(w.PostID) || w.AtMillis <= 0 {
+	if !platformids.ValidUID(w.ActorUID) || !platformids.ValidUID(w.RecipientUID) || !platformids.ValidPostID(w.PostID) || w.AtMillis <= 0 {
 		return errors.New("engagement notice: invalid actor, recipient, post or time")
 	}
 	return nil

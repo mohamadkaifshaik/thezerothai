@@ -37,7 +37,7 @@ func (b *batchRepo) AddActors(ctx context.Context, uid, id string, as []Actor, a
 	return nil
 }
 
-func likeRow(t *testing.T, repo *fakeRepo) {
+func seedFoldRow(t *testing.T, repo *fakeRepo) {
 	t.Helper()
 	if _, err := repo.Create(context.Background(), "bob", Notification{ID: "like_x", Type: TypeLike, ActorIDs: []string{"a0"}, ActorCount: 1}); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func addAll(c *foldCoalescer, n int) []error {
 
 func TestFoldCoalescer_NoWindowFoldsAtOnce(t *testing.T) {
 	repo := &batchRepo{fakeRepo: newFakeRepo()}
-	likeRow(t, repo.fakeRepo)
+	seedFoldRow(t, repo.fakeRepo)
 	c := newFoldCoalescer(repo, 0)
 	for _, err := range addAll(c, 3) {
 		if err != nil {
@@ -75,7 +75,7 @@ func TestFoldCoalescer_NoWindowFoldsAtOnce(t *testing.T) {
 
 func TestFoldCoalescer_JoinsTheLikesOfOneRow(t *testing.T) {
 	repo := &batchRepo{fakeRepo: newFakeRepo()}
-	likeRow(t, repo.fakeRepo)
+	seedFoldRow(t, repo.fakeRepo)
 	c := newFoldCoalescer(repo, 100*time.Millisecond)
 	for _, err := range addAll(c, 5) {
 		if err != nil {
@@ -96,7 +96,7 @@ func TestFoldCoalescer_JoinsTheLikesOfOneRow(t *testing.T) {
 func TestFoldCoalescer_EveryWaiterGetsTheFoldError(t *testing.T) {
 	boom := errors.New("contention")
 	repo := &batchRepo{fakeRepo: newFakeRepo(), err: boom}
-	likeRow(t, repo.fakeRepo)
+	seedFoldRow(t, repo.fakeRepo)
 	c := newFoldCoalescer(repo, 50*time.Millisecond)
 	for i, err := range addAll(c, 4) {
 		if !errors.Is(err, boom) {
@@ -107,7 +107,7 @@ func TestFoldCoalescer_EveryWaiterGetsTheFoldError(t *testing.T) {
 
 func TestFoldCoalescer_RepoWithoutBatchFoldsOneByOne(t *testing.T) {
 	repo := newFakeRepo()
-	likeRow(t, repo)
+	seedFoldRow(t, repo)
 	c := newFoldCoalescer(repo, 50*time.Millisecond)
 	for _, err := range addAll(c, 3) {
 		if err != nil {
@@ -121,7 +121,7 @@ func TestFoldCoalescer_RepoWithoutBatchFoldsOneByOne(t *testing.T) {
 
 func TestFoldCoalescer_FullBatchFlushesBeforeTheWindow(t *testing.T) {
 	repo := &batchRepo{fakeRepo: newFakeRepo()}
-	likeRow(t, repo.fakeRepo)
+	seedFoldRow(t, repo.fakeRepo)
 	c := newFoldCoalescer(repo, time.Hour)
 	done := make(chan []error, 1)
 	go func() { done <- addAll(c, foldBatchMax) }()
@@ -142,7 +142,7 @@ func TestFoldCoalescer_FullBatchFlushesBeforeTheWindow(t *testing.T) {
 
 func TestFoldCoalescer_CallerThatGivesUpGetsItsContextError(t *testing.T) {
 	repo := &batchRepo{fakeRepo: newFakeRepo()}
-	likeRow(t, repo.fakeRepo)
+	seedFoldRow(t, repo.fakeRepo)
 	c := newFoldCoalescer(repo, 200*time.Millisecond)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -167,7 +167,7 @@ func TestFoldCoalescer_CallerThatGivesUpGetsItsContextError(t *testing.T) {
 
 func TestFoldCoalescer_KnownActorWritesNothing(t *testing.T) {
 	repo := &batchRepo{fakeRepo: newFakeRepo()}
-	likeRow(t, repo.fakeRepo)
+	seedFoldRow(t, repo.fakeRepo)
 	c := newFoldCoalescer(repo, 20*time.Millisecond)
 	if err := c.add(context.Background(), "bob", "like_x", Actor{UserID: "a0"}, t0); err != nil {
 		t.Fatal(err)
