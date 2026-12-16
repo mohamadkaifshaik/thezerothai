@@ -377,16 +377,21 @@ jobs:
           API_BASE_URL: /api
           RECAPTCHA_SITE_KEY: ${{ vars.PROD_RECAPTCHA_SITE_KEY }}
           GOOGLE_WEB_CLIENT_ID: ${{ vars.PROD_GOOGLE_WEB_CLIENT_ID }}
+          # Auth audit P2-4: empty keeps <project>.firebaseapp.com. Set the var to the app's domain only after its
+          # /__/auth/handler is an authorized redirect URI of the Google and Apple sign-in clients (runbook).
+          WEB_AUTH_DOMAIN: ${{ vars.PROD_WEB_AUTH_DOMAIN }}
           BILLING_STATUS_ENABLED: ${{ vars.PROD_BILLING_CONFIG_ENABLED }}
           APP_LINK_ANDROID_SHA256: ${{ vars.PROD_APP_LINK_ANDROID_SHA256 }}
           APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
+          bash ../scripts/promotion/checks/check-recaptcha-site-key.sh
           flutter build web --dart-define=BILLING_STATUS_ENABLED="${BILLING_STATUS_ENABLED}" --release \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=prod \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \
             --dart-define=RECAPTCHA_SITE_KEY="${RECAPTCHA_SITE_KEY}" \
-            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}"
+            --dart-define=GOOGLE_WEB_CLIENT_ID="${GOOGLE_WEB_CLIENT_ID}" \
+            --dart-define=WEB_AUTH_DOMAIN="${WEB_AUTH_DOMAIN}"
           bash ../scripts/prepare-web-landing.sh build/web
           # App Links / Universal Links identities (scripts/ci/fill-app-link-ids.sh): a warning while unset.
           bash ../scripts/ci/fill-app-link-ids.sh build/web

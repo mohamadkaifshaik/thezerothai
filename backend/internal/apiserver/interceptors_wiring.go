@@ -71,6 +71,19 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 	if !ok {
 		return nil, nil, errors.New("sign-in quarantine: the identity service does not implement identity.SignInBaselineProvider")
 	}
+	// Revocation (auth audit P1-1/P1-2): VerifyIDToken never asks Firebase whether a token was revoked, so the
+	// sensitive procedures re-check every call against Firebase Auth (fresh, fail closed), and AUTH_REVOCATION_CHECK=all
+	// adds a cached check on every RPC. identity's service is the only holder of the Auth client (C2).
+	tokenValidity, ok := identitySvc.(authn.TokenValidityProvider)
+	if !ok {
+		return nil, nil, errors.New("revocation check: the identity service does not implement authn.TokenValidityProvider")
+	}
+	revocation, err := authn.NewRevocationInterceptor(tokenValidity, revocationCheckedProcedures(),
+		func() bool { return cfg.AuthRevocationCheck == config.AuthRevocationCheckAll }, maxCutToRevoke,
+		revocationDeletionReplay())
+	if err != nil {
+		return nil, nil, err
+	}
 	// Verified ticks (FEATURE_VERIFIED_TICKS): identity's batched, 60 s cached users/{uid} read. The dev Plus grant
 	// (BILLING_DEV_PLUS_UIDS) shows the blue tick too; billing is wired below, after the route table this chain feeds,
 	// so the grant is bound late like subscriptionPostLimit (assigned before Build returns, never while serving).
@@ -91,6 +104,7 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		rateLimit:            rlCfg,
 		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
+		revocation:   revocation,
 		restrictions: restrictionsInterceptor(moderation.NewRestrictionCache(moderation.NewFirestoreRepo(fsClient, nil), nil), time.Now),
 		publicIDs:    publicIDs,
 	}, ticksInterceptor(featureFlags, tickSource, log))

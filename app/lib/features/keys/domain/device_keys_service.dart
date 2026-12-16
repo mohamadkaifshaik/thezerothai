@@ -16,6 +16,7 @@ import '../../../gen/dzeroth/keys/v1/keys.pb.dart' as pb;
 import '../data/keys_repository.dart';
 import 'key_batch_day.dart';
 import 'key_limits.dart';
+import 'pending_device_removals.dart';
 import 'pending_upload.dart';
 
 export 'key_limits.dart';
@@ -266,7 +267,9 @@ class DeviceKeysService {
     Duration rpcTimeout = kDeviceKeysRpcTimeout,
     bool Function() isForeground = deviceKeysForegroundFromBinding,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
+    PendingDeviceRemovals? pendingRemovals,
   }) : _session = session,
+       _pendingRemovals = pendingRemovals,
        _repo = repository,
        _engine = engine,
        _currentUid = currentUid,
@@ -304,6 +307,10 @@ class DeviceKeysService {
   final Duration _rpcTimeout;
   final bool Function() _isForeground;
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
+
+  /// Auth audit P3-5: sign-out removals not yet confirmed, sent again at the
+  /// next sign-in of the same account here. Null: not kept (tests, rigs).
+  final PendingDeviceRemovals? _pendingRemovals;
 
   /// The uid of the last vault [onVaultReady] saw: the back-off state below
   /// ([_notBefore], [_forceRegister]) belongs to that user only.
@@ -475,6 +482,7 @@ class DeviceKeysService {
     }
     _timer ??= _periodic(kDeviceKeysTickPeriod, _onTick);
     await _loadRemoved(vault);
+    unawaited(_retryPendingRemoval(vault));
     return ensureReady();
   }
 
@@ -564,7 +572,8 @@ class DeviceKeysService {
       return; // closed or wiped meanwhile
     }
     if (id == null) return;
-    await _removeQuietly(id);
+    await _recordPendingRemoval(vault.uid, id);
+    await _removeQuietly(id, uid: vault.uid);
   }
 
   /// The explicit sign-out of [uid] failed and [uid] is still signed in:
@@ -573,6 +582,8 @@ class DeviceKeysService {
   /// the same id and key) with a fresh pool, at once.
   Future<void> onSignOutFailed(String uid) async {
     if (_disposed || _currentUid() != uid) return;
+    // The same id is registered again: it must never be removed later.
+    await _clearPendingRemoval(uid);
     _removing = false;
     _removingVault = null;
     final vault = _session.vault;
@@ -600,18 +611,93 @@ class DeviceKeysService {
 
   /// This device's own removal: always SIGN_OUT (removal design 2.4: the
   /// server keeps no mark, so [onSignOutFailed] can register the same id).
-  Future<void> _removeQuietly(String id) async {
+  Future<void> _removeQuietly(String id, {String? uid}) async {
     final rpc = _repo.removeDevice(
       deviceId: id,
       idempotencyKey: _newKey(),
       reason: pb.RemoveReason.REMOVE_REASON_SIGN_OUT,
     );
-    final settled = rpc.then<void>((_) {}, onError: (Object _) {});
+    // Confirmed (even after the timeout below): nothing left to send again.
+    final settled = rpc.then<void>((_) async {
+      if (uid != null) await _clearPendingRemoval(uid, deviceId: id);
+    }, onError: (Object _) {});
     _removalRpc = settled;
     try {
       await rpc.timeout(_removeTimeout);
     } catch (_) {
       // Offline, refused or slow: the wipe goes on; see removeThisDevice.
+    }
+  }
+
+  Future<void> _recordPendingRemoval(String uid, String id) async {
+    final store = _pendingRemovals;
+    if (store == null) return;
+    try {
+      await store.record(uid, id, _now());
+    } catch (_, stack) {
+      _report('pendingRemoval', stack);
+    }
+  }
+
+  Future<void> _clearPendingRemoval(String uid, {String? deviceId}) async {
+    final store = _pendingRemovals;
+    if (store == null) return;
+    try {
+      await store.clear(uid, deviceId: deviceId);
+    } catch (_, stack) {
+      _report('pendingRemoval', stack);
+    }
+  }
+
+  /// Auth audit P3-5: [vault]'s account signed out here earlier without the
+  /// server confirming the removal of that device; sends it again now, as a
+  /// SIGN_OUT removal of that id (never this device's own, never another
+  /// account's). Dropped once the server answers, or when it is past
+  /// [PendingDeviceRemovals.kMaxAge]; kept for the next sign-in when the
+  /// call fails for a reason a retry can fix. Never throws.
+  Future<void> _retryPendingRemoval(SecureVault vault) async {
+    final store = _pendingRemovals;
+    if (store == null) return;
+    final uid = vault.uid;
+    try {
+      final pending = await store.read(uid);
+      if (pending == null) return;
+      final age = _now().difference(pending.at);
+      if (age.isNegative || age > PendingDeviceRemovals.kMaxAge) {
+        await store.clear(uid);
+        return;
+      }
+      final own = _decodeId(await vault.deviceId());
+      if (own == pending.deviceId) {
+        // This vault still holds that device: it is in use, not gone.
+        await store.clear(uid);
+        return;
+      }
+      if (_disposed ||
+          _currentUid() != uid ||
+          !identical(_session.vault, vault)) {
+        return;
+      }
+      try {
+        await _repo
+            .removeDevice(
+              deviceId: pending.deviceId,
+              idempotencyKey: _newKey(),
+              reason: pb.RemoveReason.REMOVE_REASON_SIGN_OUT,
+            )
+            .timeout(_rpcTimeout);
+      } on AppException catch (e) {
+        final finalAnswer =
+            e is NotFoundException ||
+            e is ValidationException ||
+            e is FeatureDisabledException;
+        if (!finalAnswer) return; // offline, paused, rate limited: next time
+      }
+      await store.clear(uid, deviceId: pending.deviceId);
+    } on TimeoutException {
+      // Unknown outcome: sent again next time (the removal is idempotent).
+    } catch (_, stack) {
+      _report('pendingRemoval', stack);
     }
   }
 

@@ -247,4 +247,20 @@ abstract final class IdentityService {
     dzerothidentityv1identity.RemoveSignInMethodRequest.new,
     dzerothidentityv1identity.RemoveSignInMethodResponse.new,
   );
+
+  /// EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+  /// users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+  /// SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+  /// This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+  /// which already revoked every other session's refresh token, and only the API's own cut was missing.
+  /// Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+  /// that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+  /// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+  /// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+  static const endOtherSessions = connect.Spec(
+    '/$name/EndOtherSessions',
+    connect.StreamType.unary,
+    dzerothidentityv1identity.EndOtherSessionsRequest.new,
+    dzerothidentityv1identity.EndOtherSessionsResponse.new,
+  );
 }

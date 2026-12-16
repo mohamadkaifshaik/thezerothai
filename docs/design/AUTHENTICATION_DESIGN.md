@@ -1,99 +1,93 @@
-# Authentication design port
+# Authentication screens: design and behaviour
 
-The sign-in and sign-up routes render the approved design as Flutter widgets.
-Visual authority: `.design-reference/dzeroth-auth/reference/`, its desktop
-preview, and the mobile adapter and screenshot boards. No WebView, HTML screen,
-preview toolbar, or phone frame is included in the application.
+This covers the welcome, sign-in and sign-up routes in `app/lib/features/auth/presentation/`. It describes the code as
+of the auth audit's Phase 3 (2026-12). Code wins if the two ever disagree; update this file in the same change.
 
-## Implementation
+## Design system
 
-- `app/lib/features/auth/presentation/auth_screen.dart` shares the provider-first
-  and expanded email states, existing BLoC events, errors, and route switches.
-- `widgets/auth_experience_layout.dart` contains the 760px mobile breakpoint,
-  equal desktop columns, tabs, header, help, appearance menu, and footer.
-- `widgets/auth_brand_scene.dart` draws the orbital illustration, tilted plan
-  cards, four manual captions, and seven-second motion. Device reduced-motion
-  preferences stop the animation. The plan details are decorative example copy.
-- `widgets/auth_design.dart` scopes the original light palette, documented dark
-  extension, Manrope headings, and DM Sans controls to authentication.
-- `widgets/email_password_form.dart` retains password confirmation, validation,
-  autofill, keyboard submission, password visibility, and trimmed email handling.
-- `widgets/password_reset_dialog.dart` and `bloc/password_reset_cubit.dart`
-  request real Firebase password-reset emails through `AuthRepository`, prevent
-  duplicate requests, and give neutral confirmation for unknown addresses.
-- `app/assets/branding/auth-icon.png` matches the approved reference asset.
-  `app/assets/fonts/` contains Google Fonts variable TTFs and their OFL licenses;
-  they are bundled locally through `app/pubspec.yaml`, with no new dependency.
+- **Palette (`core/theme/app_palette.dart`):** Navy, Pearl, White and Electric Teal. The theme extension
+  `AppColors` (`core/theme/app_colors.dart`) maps them per theme. Auth text uses only these roles:
+  - `onSurface` for body text and labels.
+  - `onSurfaceVariant` for helper text and the body of notes.
+  - `accentText` for links and text actions: `tealText` on light, `tealElectric` on dark.
+  - `colorScheme.error` for errors.
 
-## Integration and accessibility choices
+  `test/features/auth/presentation/auth_contrast_test.dart` pins every one of them at WCAG AA (4.5:1) on the surface
+  in both themes.
+- **Type (`core/theme/app_typography.dart`):** Inter Display for headings, display text and the wordmark, and Inter
+  for everything else. The fonts are bundled, never loaded from the network. Headlines use `_Headline`, which sets
+  the lead words in `onSurface` and the accent word in `accentText`.
+- **Spacing, sizes and radii:** `AppSpacing`, `AppIconSize`, `AppRadius` and the auth-specific `AppAuthLayout` tokens
+  in `core/theme/app_surface_tokens.dart`. No raw colours or font families live in the auth widgets.
+- **Shared primitives:** `AppPillButton` for submit, `TextButton` and `OutlinedButton` through the app theme, and
+  `showAppMaterialDialog` for help and password reset.
 
-Google and Apple continue using the existing handlers. Apple remains hidden on
-unsupported platforms and unconfigured web builds. Verification, onboarding,
-route guards, sessions, provider linking, and backend contracts are unchanged.
-Names are collected in existing profile onboarding. Signup retains its current
-confirmation field and 18+ consent sentence; legal links use the existing real
-Privacy Policy URL. There is no published Terms route in the app to connect, so
-no placeholder Terms link is shipped. Help explains the available account flows.
+## Layout: the phone is the source of truth
 
-Appearance uses the existing persisted Light / Dark / System controller. Theme
-changes and returning from the email form preserve drafts. The email field gets
-focus on reveal, and returning to providers focuses the Email button. Large text
-can wrap and scroll; the mobile header moves controls below the brand when
-needed. Provider buttons retain the reference's 53/54px minimum height. Tabs,
-small help/appearance controls, and caption targets have larger hit areas than
-the source. Legal and footer text are slightly larger. Decorative card text
-keeps its illustration scale, while functional text honors device scaling.
+`AuthLook.of(width)` in `widgets/auth_page_layout.dart` picks one of three looks from the app breakpoints
+(`AppBreakpoints`):
 
-## Verification on 2026-11-07
+| Look | Width | Shape |
+|---|---|---|
+| phone | < 600 | One column. The submit button is pinned to the bottom, and the actions sit under the form. |
+| tablet | 600 to 839 | A centred card with field icons, help and the appearance menu. |
+| desktop | ≥ 840 | A brand panel and a form panel, split 1:1 below 1200 and 1.6:1 from 1200. |
 
-- Bundled fonts have valid TrueType headers; the auth icon matches the reference
-  byte for byte. Edited Dart files are formatted; `dart analyze lib/features/auth`
-  and `dart analyze test/features/auth` passed. `git diff --check` passed.
-- Added a widget matrix for provider/email login/signup in both appearances at
-  320, 360, 390, 760, 768, 1200, 1440, and 2560px. Additional tests cover auth
-  events, keyboard actions, draft preservation, errors, busy controls, existing
-  consent and validation, platform availability, routes, System preference,
-  manual captions, reduced motion, and password reset.
-- Screenshot capture is opt-in with `AUTH_SCREENSHOTS=true`; the widget matrix
-  writes provider/email images at 390×844, 1200×750, and 1440×900 to
-  `app/build/artifacts/auth/`. No implementation screenshots were produced in
-  this session: Flutter cannot open its SDK cache lockfile, and escalated test
-  launches failed with a tool setup error. Visual comparison and widget tests
-  remain unverified, as do real-device keyboard/OAuth/reset-email delivery.
-- `make ci` passed Go formatting and vet, then failed in backend identity guard
-  tests (`TestAuthAdminConfinement` and `TestAuthAdminConfinement_ClosedHoles`):
-  their package loader found zero packages. Backend source was not changed.
-  Race testing was unavailable with local CGO disabled.
-- Buf checks and the CSP hash script could not execute installed `buf` and `jq`
-  because of local permission errors. Go lint also failed to load packages, with
-  an access-denied diagnostic resolving the backend working directory. No tools
-  or package dependencies were installed.
+All three looks build the **same** `EmailPasswordForm`, the same `SocialSignInButtons` and the same notices, from one
+`AuthScreen` state. A window resize keeps typed input and focus, because the form has a single `GlobalKey`. When a
+wider look needs a change, start from the phone layout and add to it. Never fork the form.
 
-After repairing local tool access, run `flutter analyze --no-pub`,
-`flutter test --no-pub`, and `make ci`. To capture the comparison images:
+## States the screens show
 
-```sh
-cd app
-flutter test --no-pub --dart-define=AUTH_SCREENSHOTS=true \
-  test/features/auth/presentation/auth_screens_layout_test.dart
-```
+Every message sits inline, in a place reserved for it, so the page does not jump. Each one is announced once (a
+`Semantics` live region). None of them is a snackbar.
 
-## CI regression correction
+| State | Where | Copy |
+|---|---|---|
+| Request error (wrong credentials, network, rate limit) | `AuthFormError`, the reserved line above submit | `AuthFailure.message` |
+| Field validation | the reserved helper line under each field | "Enter a valid email", "Use at least 8 characters", "Passwords do not match" |
+| Sign-up: email already has an account | notice slot | "An account with this email already exists." plus *Sign in instead* (KK's decision: sign-up stays explicit) |
+| Provider conflict, link pending (`AuthState.linkPending`) | notice slot, `LinkPendingNotice` | "This email already uses another sign-in method." plus how to continue. Actions: *Sign in instead* (sign-up only) and *Not now* |
+| Signed out without asking | notice slot, `SessionEndedNotice` | one of three fixed texts, none naming a device |
 
-The initial GitHub run passed Flutter analysis, the other Flutter shards, Go
-checks, and emulator integration tests. Flutter shard 1 exposed the following
-issues, corrected without relaxing the tests or the central palette policy:
+**Enumeration rules (auth audit P2-1):**
 
-- Approved color values now live in `AppAuthPalette` in `app_theme.dart`.
-- Platform overrides are restored within each test before Flutter verifies its
-  global invariants.
-- The email form has a stable key, preserving controller state when the welcome
-  badge and provider choices are inserted or removed.
-- Forms use natural-height scrolling instead of intrinsic form sizing. The email
-  divider and password/reset row can wrap at enlarged text scales.
-- Empty-password validation checks the field's error state, distinguishing it
-  from the identically worded placeholder.
+- Sign-in never says an account is disabled. That reads as "Incorrect email or password."
+- The provider-conflict note names no method and no provider.
+- Password reset always answers the same way.
 
-Static analysis, formatting, whitespace checks, and the existing color-policy
-scan pass for this correction. Local runtime tests remain blocked by SDK cache
-access; the updated PR runs the full CI suite again.
+## Account linking (auth audit P2-2)
+
+1. A Google or Apple sign-in fails with `account-exists-with-different-credential`. `AuthRepository` keeps the refused
+   credential in memory for 10 minutes, and the bloc sets `linkPending`.
+2. The person signs in the way they did before, with any method.
+3. If the signed-in email matches, the repository links the refused credential, and `linkPending` clears on the
+   signed-in user.
+4. *Not now* sends `AuthPendingLinkDismissed`, which drops the credential without linking.
+5. A failed link never fails the sign-in. The person can still link from Settings > Sign-in methods.
+
+## Accessibility
+
+- **Tap targets are 48 dp or larger.** This includes the phone's *Forgot password?* and *Create an account* text
+  actions, which were 44 dp before Phase 3, and both actions of the link note. The layout test checks
+  `androidTapTargetGuideline` and `labeledTapTargetGuideline` on both phone screens, in both themes, with and without
+  the link note.
+- **Fields carry their visible label as their semantics label.** The label text itself is excluded, so it is read
+  once.
+- **Focus order follows the widget order,** which matches the visual order in each look. Keyboard *Next* moves
+  between fields, and *Done* on the last field submits; the layout test covers that.
+- **Text scales with the device setting.** Large text wraps and the page scrolls.
+- **Motion follows the reduced-motion setting** (`MediaQuery.disableAnimations`).
+
+## Tests
+
+- `test/features/auth/presentation/auth_screens_layout_test.dart`:
+  - Both modes, both themes, 11 widths from 320 to 2560.
+  - The link note at 5 widths.
+  - Busy, keyboard, resize and draft behaviour.
+  - Accessibility guidelines.
+  - Opt-in screenshots with `--dart-define=AUTH_SCREENSHOTS=true`, written to `app/build/artifacts/auth/`.
+- `test/features/auth/presentation/auth_contrast_test.dart`: the colour-role contrast.
+- `test/features/auth/presentation/bloc/auth_bloc_test.dart`: the bloc, including the pending-link state machine.
+- `test/features/auth/data/auth_repository_test.dart`: error mapping, enumeration-neutral copy, linking and the
+  nonce.
