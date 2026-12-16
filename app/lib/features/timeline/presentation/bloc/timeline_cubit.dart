@@ -282,7 +282,7 @@ class TimelineCubit extends Cubit<TimelineState> {
     try {
       final counters = await _posts.getPostCounters(ids);
       if (isClosed || counters.isEmpty) return;
-      engagement.applyLiveCounters(counters);
+      engagement.applyLiveCounters(counters, requestedAt: now);
       _checkMissing(ids, counters);
     } on Object {
       // Best-effort: live counters never surface errors or disrupt the feed.
@@ -350,6 +350,7 @@ class TimelineCubit extends Cubit<TimelineState> {
     final keepRows =
         !userInitiated && state.entries.length >= kTimelineRetention;
     emit(state.copyWith(refreshing: true));
+    final requestedAt = DateTime.now();
     try {
       final snapshot = keepRows
           ? await _timeline.refresh(_feed, trim: false)
@@ -360,7 +361,10 @@ class TimelineCubit extends Cubit<TimelineState> {
         _held.clear();
         _quietRefreshes = 0;
       }
-      _engagement?.clearReplyDeltasFor(_postIds(snapshot));
+      _engagement?.reconcileReplyCounts(
+        _replyCounts(snapshot),
+        requestedAt: requestedAt,
+      );
       _apply(snapshot, holdNew: !userInitiated && hadPosts);
       emit(
         state.copyWith(
@@ -565,6 +569,15 @@ class TimelineCubit extends Cubit<TimelineState> {
     for (final e in s.entries)
       if (!e.isGap) e.postView!.post.postId,
   ];
+
+  /// The reply count each post of [s] carries (REPOST rows left out: their
+  /// counters are the REPOST doc's, not the original's).
+  Map<String, int> _replyCounts(TimelineSnapshot s) => {
+    for (final e in s.entries)
+      if (!e.isGap &&
+          e.postView!.post.kind != PostKind.POST_KIND_REPOST)
+        e.postView!.post.postId: e.postView!.post.replyCount.toInt(),
+  };
 
   /// Stores [snapshot] as the latest and emits the visible rows. With
   /// [holdNew], posts not seen before (and not the viewer's own) are held

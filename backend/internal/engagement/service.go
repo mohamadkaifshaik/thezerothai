@@ -464,11 +464,16 @@ func (s *service) result(ctx context.Context, uid string, p *posts.Post, likeDel
 	return r
 }
 
-// trim is the best-effort trim of D8: a cached list over its cap + slack gets its oldest chunk ArrayRemoved (1
-// write, no read). A failure is logged and ignored; the list stays long until the next like retries.
+// trim is the best-effort trim of D8: a list over its cap + slack gets its oldest chunk ArrayRemoved (1 write). The
+// list is the instance cache; on a miss it is read once (state), which fills the cache for the next 60 s, so a user
+// whose likes keep landing on instances that have not cached them still gets trimmed. A failure is logged and
+// ignored; the list stays long until the next like retries.
 func (s *service) trim(ctx context.Context, uid string) {
-	st, ok := s.cache.get(uid)
-	if !ok {
+	ctx, cancel := context.WithTimeout(ctx, trimTimeout)
+	defer cancel()
+	st, err := s.state(ctx, uid)
+	if err != nil {
+		slog.WarnContext(ctx, "engagement_trim_failed", "error", logger.RedactErr(err, uid).Error())
 		return
 	}
 	var dropLikes, dropReposts []string
@@ -481,8 +486,6 @@ func (s *service) trim(ctx context.Context, uid string) {
 	if len(dropLikes) == 0 && len(dropReposts) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, trimTimeout)
-	defer cancel()
 	if err := s.d.Repo.TrimLikes(ctx, uid, dropLikes, dropReposts); err != nil {
 		slog.WarnContext(ctx, "engagement_trim_failed", "error", logger.RedactErr(err, uid).Error())
 		return
@@ -632,11 +635,12 @@ func (s *service) undoRepost(ctx context.Context, uid, key, postID string) (_ Re
 	if err != nil {
 		return Result{}, logger.RedactErr(fmt.Errorf("engagement: undo repost: load post: %w", err), uid)
 	}
-	author := "" // the creator stats undo (F2); none when the original is gone
+	var known int64 // the repostCount as read routes the counter write (hot originals: their shards); 0 = cold when not found
+	author := ""    // the creator stats undo (F2); none when the original is gone
 	if found {
-		author = orig.AuthorID
+		known, author = orig.RepostCount, orig.AuthorID
 	}
-	res, err := s.d.Repo.UndoRepost(ctx, uid, id, author)
+	res, err := s.d.Repo.UndoRepost(ctx, uid, id, known, author)
 	if err != nil {
 		return Result{}, logger.RedactErrPosts(fmt.Errorf("engagement: undo repost: %w", err), []string{postID, id}, uid)
 	}

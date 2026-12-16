@@ -216,6 +216,61 @@ func (r *FirestoreRepo) SetShareCount(ctx context.Context, postID string, n int6
 	return r.setCounter(ctx, postID, shareCountField, max(n, 0))
 }
 
+// EngagementCount names a post counter the engagement repair can set (opsctl recount-likes / recount-reposts).
+type EngagementCount int
+
+const (
+	// EngagementLikes is posts/{id}.likeCount (the likes docs of the post).
+	EngagementLikes EngagementCount = iota + 1
+	// EngagementReposts is posts/{id}.repostCount (the reposts docs of the post).
+	EngagementReposts
+)
+
+func (c EngagementCount) field() (firestore.FieldPath, bool) {
+	switch c {
+	case EngagementLikes:
+		return likeCountField, true
+	case EngagementReposts:
+		return repostCountField, true
+	}
+	return nil, false
+}
+
+// EngagementCounter is the operator seam of opsctl recount-likes and recount-reposts, ShareCounter's shape for likeCount
+// and repostCount: the stored value (plain field plus the deltas pending on a hot post's shards) and its shard-aware
+// repair. *FirestoreRepo implements it.
+type EngagementCounter interface {
+	StoredEngagementCount(ctx context.Context, postID string, which EngagementCount) (c StoredCount, found bool, err error)
+	SetEngagementCount(ctx context.Context, postID string, which EngagementCount, n int64) error
+}
+
+var _ EngagementCounter = (*FirestoreRepo)(nil)
+
+// StoredEngagementCount implements EngagementCounter: 1 + ViewShardCount reads.
+func (r *FirestoreRepo) StoredEngagementCount(ctx context.Context, postID string, which EngagementCount) (StoredCount, bool, error) {
+	f, ok := which.field()
+	if !ok {
+		return StoredCount{}, false, fmt.Errorf("posts: unknown engagement counter %d", which)
+	}
+	if !ids.ValidPostID(postID) {
+		return StoredCount{}, false, ErrInvalidID
+	}
+	return r.storedCounter(ctx, postID, f)
+}
+
+// SetEngagementCount implements EngagementCounter: one transaction (1 + ViewShardCount reads; the post write plus one
+// per non-zero shard), n below 0 is 0, a missing post is ErrNotFound.
+func (r *FirestoreRepo) SetEngagementCount(ctx context.Context, postID string, which EngagementCount, n int64) error {
+	f, ok := which.field()
+	if !ok {
+		return fmt.Errorf("posts: unknown engagement counter %d", which)
+	}
+	if !ids.ValidPostID(postID) {
+		return ErrInvalidID
+	}
+	return r.setCounter(ctx, postID, f, max(n, 0))
+}
+
 // StagePollVote implements EngagementWriter.
 func (r *FirestoreRepo) StagePollVote(b store.Batch, postID string, choice int, known int64) func() {
 	if !r.Hot(known) {

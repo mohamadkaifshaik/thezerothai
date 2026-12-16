@@ -13,8 +13,8 @@ int istDayOf(DateTime moment) {
 }
 
 /// Collects the post ids the viewer saw and reports them in batches
-/// (`RecordImpressions`). Best effort by design: nothing here ever throws,
-/// shows an error or retries.
+/// (`RecordImpressions`). Best effort by design: nothing here ever throws
+/// or shows an error.
 ///
 /// - Does nothing while [isEnabled] is false (`post_views` off): no
 ///   bookkeeping, no call.
@@ -23,7 +23,12 @@ int istDayOf(DateTime moment) {
 ///   memory and resets when the IST day changes.
 /// - Flush: [flushInterval] after the first pending id (30 s), at once on
 ///   [onBackground] (app paused / hidden, web tab hidden), in batches of
-///   [maxBatch]. A failed batch is dropped, not retried.
+///   [maxBatch]. A failed batch is dropped, not retried, except when the
+///   server answers RATE_LIMITED for a short while: the batch goes back to
+///   the front of the queue and is sent again after the wait the server
+///   asked for (at least [flushInterval], doubling each time), up to
+///   [maxRateLimitRetries] times (audit E-12). At most [maxPending] ids wait;
+///   past it the oldest are dropped.
 /// - A FEATURE_DISABLED answer stops sending until [reset] (sign-out).
 class ImpressionTracker {
   ImpressionTracker({
@@ -37,6 +42,15 @@ class ImpressionTracker {
 
   /// The most ids one `RecordImpressions` call carries (server limit).
   static const maxBatch = 50;
+
+  /// The most ids that wait to be sent; past it the oldest are dropped.
+  static const maxPending = 500;
+
+  /// How many times in a row a rate-limited batch is sent again.
+  static const maxRateLimitRetries = 3;
+
+  /// The longest wait before a rate-limited batch is sent again.
+  static const maxRetryWait = Duration(minutes: 5);
 
   final ImpressionSender _send;
   final bool Function() _isEnabled;
@@ -52,6 +66,7 @@ class ImpressionTracker {
   bool _refused = false;
   bool _disposed = false;
   int _session = 0;
+  int _rateLimitRetries = 0;
   Timer? _timer;
   Future<void>? _flushing;
 
@@ -73,6 +88,7 @@ class ImpressionTracker {
     _rollDay();
     if (!_known.add(postId)) return;
     _pending.add(postId);
+    _trimPending();
     _timer ??= Timer(flushInterval, _onTimer);
   }
 
@@ -93,6 +109,7 @@ class ImpressionTracker {
     _pending.clear();
     _known.clear();
     _refused = false;
+    _rateLimitRetries = 0;
   }
 
   void dispose() {
@@ -127,6 +144,18 @@ class ImpressionTracker {
       _pending.removeAll(batch);
       try {
         await _send(batch);
+        _rateLimitRetries = 0;
+      } on RateLimitedException catch (e) {
+        if (session != _session) return;
+        if (!e.isDaily && _rateLimitRetries < maxRateLimitRetries) {
+          _rateLimitRetries++;
+          _requeue(batch);
+          _timer?.cancel();
+          _timer = Timer(_retryWait(e.retryAfter), _onTimer);
+          return;
+        }
+        // A daily limit, or still limited after every retry: drop it.
+        _rateLimitRetries = 0;
       } on FeatureDisabledException {
         if (session == _session) {
           _refused = true;
@@ -138,5 +167,34 @@ class ImpressionTracker {
       }
       if (session != _session) return;
     }
+  }
+
+  /// Puts [batch] back in front of the ids that wait.
+  void _requeue(List<String> batch) {
+    final rest = _pending.toList();
+    _pending
+      ..clear()
+      ..addAll(batch)
+      ..addAll(rest);
+    _trimPending();
+  }
+
+  void _trimPending() {
+    while (_pending.length > maxPending) {
+      _pending.remove(_pending.first);
+    }
+  }
+
+  /// The wait before retry number [_rateLimitRetries]: what the server
+  /// asked for, at least [flushInterval], doubled per retry, at most
+  /// [maxRetryWait].
+  Duration _retryWait(Duration? retryAfter) {
+    var wait = retryAfter != null && retryAfter > flushInterval
+        ? retryAfter
+        : flushInterval;
+    for (var i = 1; i < _rateLimitRetries; i++) {
+      wait *= 2;
+    }
+    return wait > maxRetryWait ? maxRetryWait : wait;
   }
 }

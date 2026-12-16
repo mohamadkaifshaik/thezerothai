@@ -2,7 +2,8 @@
 // job's (kind, uid, postId, mediaIds): apiserver runs both handlers on it and acknowledges only when both do.
 //
 // The job never acts on a message's word alone (the IAM control C1 pattern): ids are validated and the post must
-// really be gone (a fresh read, not an instance cache). It only touches collections keyed by the post id.
+// really be gone (a fresh read, not an instance cache). It only touches collections keyed by the post id, and the
+// deleted post's id in its likers' userLikes.recent.
 // Everything is idempotent and resumable: handled documents leave the queries, so a redelivery, a crash or a
 // second concurrent delivery converges on the same end state.
 //
@@ -17,6 +18,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+
+	"cloud.google.com/go/firestore"
 
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -88,7 +91,7 @@ func (j *Jobs) Handle(ctx context.Context, data []byte) (string, error) {
 		name string
 		run  func() (n int, full bool, err error)
 	}{
-		// Likes: delete the docs; the counter died with the post.
+		// Likes: delete the docs and drop the id from the likers' recent lists; the counter died with the post.
 		{"likes", func() (int, bool, error) {
 			return j.repo.deleteLikesOf(ctx, m.PostID, jobPage)
 		}},
@@ -144,10 +147,31 @@ steps:
 	return "done", nil
 }
 
-// deleteLikesOf deletes up to limit like docs of postID (Q-L: likes where postId == X LIMIT n, automatic index).
-// full reports whether the page was full (more may remain). Blind deletes in one batch; reads len(page), minimum 1.
+// deleteLikesOf deletes up to limit like docs of postID (Q-L: likes where postId == X LIMIT n, automatic index) and, in
+// the same batch, removes postID from each liker's userLikes.recent (E-16: a deleted post's id otherwise keeps a slot
+// of the liker's recent list until trim pushes it out). The userLikes write is field-level (Set with MergeAll and
+// ArrayRemove), so a liker without the id, or without the document, is unchanged in substance. full reports whether
+// the page was full (more may remain). Reads len(page), minimum 1; writes 2 per like.
 func (r *FirestoreRepo) deleteLikesOf(ctx context.Context, postID string, limit int) (n int, full bool, err error) {
-	return r.deleteByPost(ctx, likesCollection, postID, limit)
+	docs, err := r.client.Collection(likesCollection).Where("postId", "==", postID).Limit(limit).Documents(ctx).GetAll()
+	if err != nil {
+		return 0, false, fmt.Errorf("engagement: %s query: %w", likesCollection, err)
+	}
+	if len(docs) == 0 {
+		return 0, false, nil
+	}
+	b := store.NewFirestoreBatch(r.client)
+	for _, d := range docs {
+		b.Delete(d.Ref)
+		var l likeDoc
+		if err := d.DataTo(&l); err == nil && ids.ValidUID(l.UID) {
+			b.Set(r.userLikesRef(l.UID), map[string]any{"recent": firestore.ArrayRemove(postID)}, firestore.MergeAll)
+		}
+	}
+	if err := b.Commit(ctx); err != nil {
+		return 0, false, fmt.Errorf("engagement: delete %s: %w", likesCollection, err)
+	}
+	return len(docs), len(docs) >= limit, nil
 }
 
 // deleteByPost deletes up to limit docs of collection whose postId is postID (a single-field equality, automatic index),
