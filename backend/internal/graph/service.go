@@ -56,6 +56,11 @@ type Repo interface {
 	// caller's pending follow request to targetUID and the `requested` entry. changed=false means nothing to withdraw (nothing is written).
 	WithdrawRequest(ctx context.Context, callerUID, targetUID string, now time.Time) (changed bool, err error)
 
+	// HealOutgoing repairs drift on the caller's side of one pair, in a transaction that reads the caller graph, the
+	// edge doc and the request doc: a `following` entry with no edge doc and a `requested` entry with no request doc are
+	// removed. No counter moves (counters count the edge docs). healed=false means nothing was out of step.
+	HealOutgoing(ctx context.Context, callerUID, targetUID string, now time.Time) (healed bool, err error)
+
 	// Block runs the whole Block transaction.
 	Block(ctx context.Context, callerUID, targetUID string, now time.Time) (BlockResult, error)
 	// changed=false means "wasn't blocking" (nothing is written).
@@ -75,6 +80,10 @@ type Repo interface {
 	ListEdgesByFollowers(ctx context.Context, followers []string, limit int) ([]Edge, error)
 
 	Eraser
+
+	// ListEdgesToAmong returns the follow edges into followeeUID made by any of followerUIDs (1 to 30): ListMutuals'
+	// per-chunk query, billed as its matches (minimum 1).
+	ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string) ([]Edge, error)
 
 	// ListEdges returns one page of follow edges, newest first. <= q.Limit reads.
 	ListEdges(ctx context.Context, q EdgeQuery) ([]Edge, error)

@@ -74,6 +74,7 @@ var expectedDailyCaps = map[string][]string{
 	"notification_prefs_update_daily": {notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure},
 	"follow_list_daily": {
 		graphv1connect.GraphServiceListFollowersProcedure, graphv1connect.GraphServiceListFollowingProcedure,
+		graphv1connect.GraphServiceListMutualsProcedure,
 	},
 	"beacons_created_daily": {beaconsv1connect.BeaconServiceCreateBeaconProcedure},
 	// CancelBeacon (beacons PR 5 R24, BEACONS_CANCELLED_PER_DAY): bounds the recipient-cap-exempt cancellation notices.
@@ -95,6 +96,7 @@ var expectedDailyCaps = map[string][]string{
 var requiredPerProcedureBuckets = []string{
 	graphv1connect.GraphServiceListFollowersProcedure,
 	graphv1connect.GraphServiceListFollowingProcedure,
+	graphv1connect.GraphServiceListMutualsProcedure,
 	graphv1connect.GraphServiceListBlockedUsersProcedure,
 	graphv1connect.GraphServiceListMutedUsersProcedure,
 	graphv1connect.GraphServiceListFollowRequestsProcedure,

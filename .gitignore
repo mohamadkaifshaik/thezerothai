@@ -51,3 +51,6 @@ docs/*
 app/web/mls/
 crypto/target/
 app/rust/target/
+
+# Local `go build ./cmd/opsctl` output
+/backend/opsctl

@@ -84,6 +84,15 @@ func toProtoAuthorSnapshot(p identity.Profile) *commonv1.AuthorSnapshot {
 }
 
 func toProtoListItem(item ListItem) *graphv1.UserListItem {
+	if item.Unavailable {
+		// Only the id the caller already holds in its own blocked/muted array: no handle, name, avatar or bio of an account
+		// that blocked the caller ever leaves the server.
+		return &graphv1.UserListItem{
+			User:         &commonv1.AuthorSnapshot{UserId: item.User.UserID},
+			Relationship: toProtoRelationship(item.Relationship),
+			Unavailable:  true,
+		}
+	}
 	out := &graphv1.UserListItem{
 		User:         toProtoAuthorSnapshot(item.User),
 		Relationship: toProtoRelationship(item.Relationship),
@@ -199,6 +208,14 @@ func (s *Server) ListFollowing(ctx context.Context, req *connect.Request[graphv1
 	return respond(ctx, func(uid string) (*graphv1.ListFollowingResponse, error) {
 		page, err := s.svc.ListFollowing(ctx, uid, req.Msg.GetUserId(), req.Msg.GetPageSize(), req.Msg.GetPageToken())
 		return &graphv1.ListFollowingResponse{Users: toProtoListItems(page.Items), NextPageToken: page.NextPageToken}, err
+	})
+}
+
+//nolint:dupl // mirrors ListFollowers over distinct generated proto types
+func (s *Server) ListMutuals(ctx context.Context, req *connect.Request[graphv1.ListMutualsRequest]) (*connect.Response[graphv1.ListMutualsResponse], error) {
+	return respond(ctx, func(uid string) (*graphv1.ListMutualsResponse, error) {
+		page, err := s.svc.ListMutuals(ctx, uid, req.Msg.GetUserId(), req.Msg.GetPageSize(), req.Msg.GetPageToken())
+		return &graphv1.ListMutualsResponse{Users: toProtoListItems(page.Items), NextPageToken: page.NextPageToken}, err
 	})
 }
 

@@ -90,6 +90,7 @@ const UserListItem$json = {
       '10': 'relationship'
     },
     {'1': 'bio', '3': 4, '4': 1, '5': 9, '10': 'bio'},
+    {'1': 'unavailable', '3': 5, '4': 1, '5': 8, '10': 'unavailable'},
   ],
 };
 
@@ -98,7 +99,8 @@ final $typed_data.Uint8List userListItemDescriptor = $convert.base64Decode(
     'CgxVc2VyTGlzdEl0ZW0SNQoEdXNlchgBIAEoCzIhLmR6ZXJvdGguY29tbW9uLnYxLkF1dGhvcl'
     'NuYXBzaG90UgR1c2VyEjAKBXNpbmNlGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFt'
     'cFIFc2luY2USQgoMcmVsYXRpb25zaGlwGAMgASgLMh4uZHplcm90aC5ncmFwaC52MS5SZWxhdG'
-    'lvbnNoaXBSDHJlbGF0aW9uc2hpcBIQCgNiaW8YBCABKAlSA2Jpbw==');
+    'lvbnNoaXBSDHJlbGF0aW9uc2hpcBIQCgNiaW8YBCABKAlSA2JpbxIgCgt1bmF2YWlsYWJsZRgF'
+    'IAEoCFILdW5hdmFpbGFibGU=');
 
 @$core.Deprecated('Use followRequestDescriptor instead')
 const FollowRequest$json = {
@@ -570,6 +572,43 @@ final $typed_data.Uint8List listFollowingResponseDescriptor = $convert.base64Dec
     'YxLlVzZXJMaXN0SXRlbVIFdXNlcnMSJgoPbmV4dF9wYWdlX3Rva2VuGAIgASgJUg1uZXh0UGFn'
     'ZVRva2Vu');
 
+@$core.Deprecated('Use listMutualsRequestDescriptor instead')
+const ListMutualsRequest$json = {
+  '1': 'ListMutualsRequest',
+  '2': [
+    {'1': 'user_id', '3': 1, '4': 1, '5': 9, '8': {}, '10': 'userId'},
+    {'1': 'page_size', '3': 2, '4': 1, '5': 5, '10': 'pageSize'},
+    {'1': 'page_token', '3': 3, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListMutualsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMutualsRequestDescriptor = $convert.base64Decode(
+    'ChJMaXN0TXV0dWFsc1JlcXVlc3QSHQoHdXNlcl9pZBgBIAEoCUIE6OAYAVIGdXNlcklkEhsKCX'
+    'BhZ2Vfc2l6ZRgCIAEoBVIIcGFnZVNpemUSHQoKcGFnZV90b2tlbhgDIAEoCVIJcGFnZVRva2Vu');
+
+@$core.Deprecated('Use listMutualsResponseDescriptor instead')
+const ListMutualsResponse$json = {
+  '1': 'ListMutualsResponse',
+  '2': [
+    {
+      '1': 'users',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.graph.v1.UserListItem',
+      '10': 'users'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListMutualsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMutualsResponseDescriptor = $convert.base64Decode(
+    'ChNMaXN0TXV0dWFsc1Jlc3BvbnNlEjQKBXVzZXJzGAEgAygLMh4uZHplcm90aC5ncmFwaC52MS'
+    '5Vc2VyTGlzdEl0ZW1SBXVzZXJzEiYKD25leHRfcGFnZV90b2tlbhgCIAEoCVINbmV4dFBhZ2VU'
+    'b2tlbg==');
+
 @$core.Deprecated('Use listBlockedUsersRequestDescriptor instead')
 const ListBlockedUsersRequest$json = {
   '1': 'ListBlockedUsersRequest',
@@ -718,6 +757,12 @@ const $core.Map<$core.String, $core.dynamic> GraphServiceBase$json = {
       '4': {'34': 1},
     },
     {
+      '1': 'ListMutuals',
+      '2': '.dzeroth.graph.v1.ListMutualsRequest',
+      '3': '.dzeroth.graph.v1.ListMutualsResponse',
+      '4': {'34': 1},
+    },
+    {
       '1': 'ListBlockedUsers',
       '2': '.dzeroth.graph.v1.ListBlockedUsersRequest',
       '3': '.dzeroth.graph.v1.ListBlockedUsersResponse',
@@ -771,6 +816,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.graph.v1.ListFollowersResponse': ListFollowersResponse$json,
   '.dzeroth.graph.v1.ListFollowingRequest': ListFollowingRequest$json,
   '.dzeroth.graph.v1.ListFollowingResponse': ListFollowingResponse$json,
+  '.dzeroth.graph.v1.ListMutualsRequest': ListMutualsRequest$json,
+  '.dzeroth.graph.v1.ListMutualsResponse': ListMutualsResponse$json,
   '.dzeroth.graph.v1.ListBlockedUsersRequest': ListBlockedUsersRequest$json,
   '.dzeroth.graph.v1.ListBlockedUsersResponse': ListBlockedUsersResponse$json,
   '.dzeroth.graph.v1.ListMutedUsersRequest': ListMutedUsersRequest$json,
@@ -802,8 +849,9 @@ final $typed_data.Uint8List graphServiceDescriptor = $convert.base64Decode(
     'YXBoLnYxLkxpc3RGb2xsb3dlcnNSZXF1ZXN0GicuZHplcm90aC5ncmFwaC52MS5MaXN0Rm9sbG'
     '93ZXJzUmVzcG9uc2UiA5ACARJlCg1MaXN0Rm9sbG93aW5nEiYuZHplcm90aC5ncmFwaC52MS5M'
     'aXN0Rm9sbG93aW5nUmVxdWVzdBonLmR6ZXJvdGguZ3JhcGgudjEuTGlzdEZvbGxvd2luZ1Jlc3'
-    'BvbnNlIgOQAgESbgoQTGlzdEJsb2NrZWRVc2VycxIpLmR6ZXJvdGguZ3JhcGgudjEuTGlzdEJs'
-    'b2NrZWRVc2Vyc1JlcXVlc3QaKi5kemVyb3RoLmdyYXBoLnYxLkxpc3RCbG9ja2VkVXNlcnNSZX'
-    'Nwb25zZSIDkAIBEmgKDkxpc3RNdXRlZFVzZXJzEicuZHplcm90aC5ncmFwaC52MS5MaXN0TXV0'
-    'ZWRVc2Vyc1JlcXVlc3QaKC5kemVyb3RoLmdyYXBoLnYxLkxpc3RNdXRlZFVzZXJzUmVzcG9uc2'
-    'UiA5ACAQ==');
+    'BvbnNlIgOQAgESXwoLTGlzdE11dHVhbHMSJC5kemVyb3RoLmdyYXBoLnYxLkxpc3RNdXR1YWxz'
+    'UmVxdWVzdBolLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dHVhbHNSZXNwb25zZSIDkAIBEm4KEE'
+    'xpc3RCbG9ja2VkVXNlcnMSKS5kemVyb3RoLmdyYXBoLnYxLkxpc3RCbG9ja2VkVXNlcnNSZXF1'
+    'ZXN0GiouZHplcm90aC5ncmFwaC52MS5MaXN0QmxvY2tlZFVzZXJzUmVzcG9uc2UiA5ACARJoCg'
+    '5MaXN0TXV0ZWRVc2VycxInLmR6ZXJvdGguZ3JhcGgudjEuTGlzdE11dGVkVXNlcnNSZXF1ZXN0'
+    'GiguZHplcm90aC5ncmFwaC52MS5MaXN0TXV0ZWRVc2Vyc1Jlc3BvbnNlIgOQAgE=');

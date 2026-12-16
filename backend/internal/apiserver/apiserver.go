@@ -825,6 +825,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		CacheTTL:    cfg.CacheTTL,
 		// Moderation's leaderboard disqualifications (enforcements, accountRestrictions/{uid}).
 		Disqualified: moderationRepo,
+		// The graph's block contract on the leaderboard and the creator breakdown (a blocker never shows, nor their plan).
+		Blocks: graphSvc,
 	})
 	rankSlot.w = rankingsSvc
 	rankingsHandler := rankings.NewHandler(rankingsSvc)

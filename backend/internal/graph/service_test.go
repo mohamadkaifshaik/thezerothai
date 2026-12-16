@@ -41,6 +41,12 @@ type fakeRepo struct {
 	withdrawErr     error
 	withdrawCalls   int
 
+	amongCalls int
+
+	healChanged bool
+	healErr     error
+	healCalls   int
+
 	blockResult BlockResult
 	blockErr    error
 	blockCalls  int
@@ -249,6 +255,30 @@ func (f *fakeRepo) WithdrawRequest(_ context.Context, _, _ string, _ time.Time) 
 		return false, f.withdrawErr
 	}
 	return f.withdrawChanged, nil
+}
+
+// ListEdgesToAmong serves ListMutuals from f.edges: edges into followee whose follower is in followers.
+func (f *fakeRepo) ListEdgesToAmong(_ context.Context, followee string, followers []string) ([]Edge, error) {
+	f.amongCalls++
+	in := map[string]bool{}
+	for _, u := range followers {
+		in[u] = true
+	}
+	var out []Edge
+	for _, e := range f.edges {
+		if e.FolloweeID == followee && in[e.FollowerID] {
+			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeRepo) HealOutgoing(_ context.Context, _, _ string, _ time.Time) (bool, error) {
+	f.healCalls++
+	if f.healErr != nil {
+		return false, f.healErr
+	}
+	return f.healChanged, nil
 }
 
 func (f *fakeRepo) Unfollow(_ context.Context, _, _ string, _ time.Time) (bool, error) {

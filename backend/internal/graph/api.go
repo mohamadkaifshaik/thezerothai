@@ -85,6 +85,9 @@ type ListItem struct {
 	// Since is the follow edge's createdAt; zero for blocked/muted rows (unordered-by-time arrays).
 	Since        time.Time
 	Relationship Relationship
+	// Unavailable marks a blocked/muted-list row for an account that also blocked the caller: User carries only UserID
+	// (the server never serializes its profile), so the caller can still unblock or unmute it.
+	Unavailable bool
 }
 
 // Page is one page of list results, with an opaque next_page_token ("" => no more).
@@ -114,6 +117,8 @@ type Service interface {
 	GetRelationships(ctx context.Context, callerUID string, targetUIDs []string) ([]Relationship, error)
 	ListFollowers(ctx context.Context, callerUID, targetUID string, pageSize int32, pageToken string) (Page, error)
 	ListFollowing(ctx context.Context, callerUID, targetUID string, pageSize int32, pageToken string) (Page, error)
+	// ListMutuals lists accounts that follow targetUID and that the caller follows (mutuals.go).
+	ListMutuals(ctx context.Context, callerUID, targetUID string, pageSize int32, pageToken string) (Page, error)
 	ListBlockedUsers(ctx context.Context, callerUID string, pageSize int32, pageToken string) (Page, error)
 	ListMutedUsers(ctx context.Context, callerUID string, pageSize int32, pageToken string) (Page, error)
 	// GetProfileRelationship is the header RPC: the caller's Relationship to one user plus followed_by.

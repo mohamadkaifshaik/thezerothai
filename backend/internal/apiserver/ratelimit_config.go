@@ -329,6 +329,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			graphv1connect.GraphServiceUnmuteProcedure:                              rlGraphBlock,
 			graphv1connect.GraphServiceListFollowersProcedure:                       rlGraphList,
 			graphv1connect.GraphServiceListFollowingProcedure:                       rlGraphList,
+			graphv1connect.GraphServiceListMutualsProcedure:                         rlGraphList,
 			graphv1connect.GraphServiceListBlockedUsersProcedure:                    rlGraphList,
 			graphv1connect.GraphServiceListMutedUsersProcedure:                      rlGraphList,
 			graphv1connect.GraphServiceListFollowRequestsProcedure:                  rlGraphList,
@@ -478,6 +479,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 			graphv1connect.GraphServiceListFollowersProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
 			graphv1connect.GraphServiceListFollowingProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
+			graphv1connect.GraphServiceListMutualsProcedure:   {Name: "follow_list_daily", Cap: followListDailyCap},
 
 			beaconsv1connect.BeaconServiceCreateBeaconProcedure: {Name: "beacons_created_daily", Cap: beaconsCreatedDailyCap},
 			beaconsv1connect.BeaconServiceCancelBeaconProcedure: {Name: "beacons_cancelled_daily", Cap: beaconsCancelledDailyCap},

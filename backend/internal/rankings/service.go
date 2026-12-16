@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -35,6 +36,9 @@ type Deps struct {
 	// Disqualified lists the accounts a moderator disqualified from the leaderboards; the rollup leaves them out.
 	// nil disqualifies nobody.
 	Disqualified Disqualifier
+	// Blocks hides creators the viewer blocks or who block the viewer, on the leaderboard and the creator breakdown
+	// (the graph's block contract). Nil hides nobody (tests and tools only; apiserver always wires it).
+	Blocks BlockFilter
 	// MinCreatorsPerBoard overrides the publish threshold (0 = MinCreatorsPerBoard). Dev only, to see boards with
 	// a handful of test accounts.
 	MinCreatorsPerBoard int
@@ -55,6 +59,13 @@ type Service struct {
 	now          func() time.Time
 	minCreators  int
 	disqualified Disqualifier
+	blocks       BlockFilter
+}
+
+// BlockFilter is graph.BlockFilter: which candidates a block in either direction hides from the viewer. An error means
+// the answer is unknown, and the read fails closed.
+type BlockFilter interface {
+	HiddenByBlock(ctx context.Context, viewerUID string, candidateUIDs []string) (map[string]bool, error)
 }
 
 // Disqualifier is moderation's leaderboard disqualification list (moderation.FirestoreRepo.LeaderboardDisqualified).
@@ -87,6 +98,7 @@ func NewService(d Deps) *Service {
 		cacheTTL:     ttl,
 		snapCache:    cache.New[string, BoardSnapshot](512, ttl),
 		disqualified: d.Disqualified,
+		blocks:       d.Blocks,
 		now:          nowFn,
 		minCreators:  minCreators,
 	}
@@ -226,9 +238,18 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := s.hiddenByBlock(ctx, callerUID, uids)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range snap.Entries {
 		p := profiles[e.UID]
 		if s.directory != nil && (p == nil || p.IsPrivate || p.Status != identity.AccountStatusActive) {
+			continue
+		}
+		if hidden[e.UID] {
+			// A block either way: the creator is not on this viewer's board, exactly as a withdrawn one (no gap, no
+			// placeholder), and neither is their active plan.
 			continue
 		}
 		entries = append(entries, HydratedEntry{SnapshotEntry: e, Profile: p})
@@ -313,6 +334,14 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 	}
 	p := profiles[creatorUID]
 	if p == nil || p.Status != identity.AccountStatusActive || (p.IsPrivate && creatorUID != callerUID) {
+		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
+	}
+	// A block either way answers exactly as a missing creator: no profile, no score and above all no plan venue.
+	hidden, err := s.hiddenByBlock(ctx, callerUID, []string{creatorUID})
+	if err != nil {
+		return nil, err
+	}
+	if hidden[creatorUID] {
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
 	}
 
@@ -721,4 +750,16 @@ func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingPro
 	if err := s.repo.DeleteUserRanks(ctx, uid); err != nil {
 		slog.WarnContext(ctx, "rankings_withdraw_user_ranks_failed", "err", err)
 	}
+}
+
+// hiddenByBlock is BlockFilter.HiddenByBlock, or nobody hidden when no filter is wired. Fails closed on error.
+func (s *Service) hiddenByBlock(ctx context.Context, viewerUID string, uids []string) (map[string]bool, error) {
+	if s.blocks == nil || len(uids) == 0 {
+		return nil, nil
+	}
+	hidden, err := s.blocks.HiddenByBlock(ctx, viewerUID, uids)
+	if err != nil {
+		return nil, fmt.Errorf("rankings: block filter: %w", err)
+	}
+	return hidden, nil
 }

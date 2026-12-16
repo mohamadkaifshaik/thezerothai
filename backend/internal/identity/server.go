@@ -449,10 +449,12 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		IsPrivate:            p.IsPrivate,
 		Verified:             p.Verified,
 		SubscriptionVerified: p.SubscriptionVerified,
-		FollowersCount:       p.FollowersCount,
-		FollowingCount:       p.FollowingCount,
-		PostsCount:           p.PostsCount,
-		CreatedAt:            timestamppb.New(p.CreatedAt),
+		// Clamped at 0 on the way out (Graph audit M2): a drifted counter never renders negative; `opsctl graph-verify`
+		// repairs the stored value.
+		FollowersCount: max(p.FollowersCount, 0),
+		FollowingCount: max(p.FollowingCount, 0),
+		PostsCount:     p.PostsCount,
+		CreatedAt:      timestamppb.New(p.CreatedAt),
 	}
 }
 
