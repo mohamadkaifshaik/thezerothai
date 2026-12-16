@@ -24,7 +24,8 @@ func (r *FirestoreRepo) countByPost(ctx context.Context, collection, postID stri
 	if !ids.ValidPostID(postID) {
 		return 0, fmt.Errorf("engagement: count %s: invalid post id", collection)
 	}
-	res, err := r.client.Collection(collection).Where("postId", "==", postID).NewAggregationQuery().WithCount("count").Get(ctx)
+	q := r.client.Collection(collection).Where("postId", "==", postID)
+	res, err := q.NewAggregationQuery().WithCount("count").Get(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("engagement: count %s: %w", collection, err)
 	}
