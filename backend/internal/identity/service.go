@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/handle"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -42,6 +44,9 @@ type service struct {
 	// sessionAuth is the H1 refresh-token revoke on a session cut (RevokeSessionsAt), the same authAdmin as signup (one
 	// narrow client, C2). Nil (tests) makes RevokeSessionsAt an error, never a silent success.
 	sessionAuth *authAdmin
+	// authValidityOnce/authValidityCache: the per-instance Auth part of TokenValidity (token_validity.go).
+	authValidityOnce  sync.Once
+	authValidityCache *cache.LRU[string, cachedAuthValidity]
 	// snap is the profile-snapshot-refresh trigger (profile_snapshot.go); nil = never publishes.
 	snap *profileSnapshots
 	// retire hands a replaced or removed avatar to the media module after the commit (media_retire.go

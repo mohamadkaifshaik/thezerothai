@@ -60,6 +60,8 @@ const (
 	jobSessionCut      = AuditJobSessionCut
 	// jobSignInMethods is the C3 account_job value for ListSignInMethods, ConfirmSignInMethods, and RemoveSignInMethod.
 	jobSignInMethods = "sign_in_methods"
+	// jobRevocationCheck is the C3 job of the revocation check's Auth read (authn.RevocationInterceptor).
+	jobRevocationCheck = "revocation_check"
 	// jobBaselineBackfill and jobBaselineRebaseline are the C3 account_job values for sign-in baseline v2 ops.
 	jobBaselineBackfill   = "baseline_backfill"
 	jobBaselineRebaseline = "baseline_rebaseline"
@@ -87,6 +89,8 @@ const (
 	// deletionAuthCallTimeout bounds each Auth Admin call of the deletion chain (UpdateUser, RevokeRefreshTokens,
 	// DeleteUser), so one hung call cannot eat a whole job slice (audit P1-3).
 	deletionAuthCallTimeout = 5 * time.Second
+	// revocationAuthTimeout bounds the one Auth read of a revocation check (sensitive procedures wait on it).
+	revocationAuthTimeout = 2 * time.Second
 	// deleteRequestAuthTimeout bounds the best-effort disable inside DeleteAccount (both calls together), so the RPC
 	// stays inside its deadline when Auth is slow; the job's gated first delivery repeats the disable anyway.
 	deleteRequestAuthTimeout = 3 * time.Second
@@ -149,6 +153,16 @@ type unlinkMethodTarget struct {
 	uid        string
 	providerID string
 }
+
+// revocationTarget authorizes tokenValidity (read-only GetUser) for the authenticated caller's own token uid. Only
+// newRevocationTarget builds it.
+type revocationTarget struct {
+	uid string
+}
+
+// newRevocationTarget builds the target for the authenticated caller's own token uid (the revocation interceptor
+// passes claims.UID, never a request field).
+func newRevocationTarget(tokenUID string) revocationTarget { return revocationTarget{uid: tokenUID} }
 
 // newSignInMethodsTarget builds the target for the authenticated caller's own token uid.
 func newSignInMethodsTarget(tokenUID string) signInMethodsTarget {
@@ -369,6 +383,35 @@ func (a *authAdmin) getUserRecord(ctx context.Context, t exportTarget) (accountR
 		}
 	}
 	return out, nil
+}
+
+// tokenValidity reads the caller's own Auth record for the revocation check (authn.RevocationInterceptor): the
+// account's tokensValidAfter and whether the user is disabled. A user that no longer exists reads as disabled. 1 Auth
+// read (revocationAuthTimeout), 0 Firestore ops, one C3 NOTICE line (op get, job revocation_check, actor caller,
+// outcome ok|not_found|disabled|error). Any other failure is returned; the interceptor decides fail open or closed.
+func (a *authAdmin) tokenValidity(ctx context.Context, t revocationTarget) (validAfter time.Time, disabled bool, err error) {
+	if t.uid == "" {
+		return time.Time{}, false, a.refuseAs(ctx, actorCaller, authOpGet, jobRevocationCheck, "no uid", "", 0)
+	}
+	cctx, cancel := context.WithTimeout(ctx, revocationAuthTimeout)
+	defer cancel()
+	rec, err := a.client.GetUser(cctx, t.uid)
+	outcome := a.outcomeOf(err)
+	if outcome == authOutcomeOK && (rec == nil || rec.Disabled) {
+		outcome = authOutcomeDisabled
+	}
+	a.auditAs(ctx, actorCaller, authOpGet, outcome, jobRevocationCheck, t.uid, 0)
+	switch outcome {
+	case authOutcomeOK:
+		if rec.TokensValidAfterMillis > 0 {
+			validAfter = time.UnixMilli(rec.TokensValidAfterMillis).UTC()
+		}
+		return validAfter, false, nil
+	case authOutcomeNotFound, authOutcomeDisabled:
+		return time.Time{}, true, nil
+	default:
+		return time.Time{}, false, logger.RedactErr(fmt.Errorf("identity: get auth user for revocation check: %w", err), t.uid)
+	}
 }
 
 // checkSignup is the M2 CreateProfile-boundary check : the caller's verified ID token

@@ -163,6 +163,8 @@ var uidScanExcluded = map[string]string{
 		"lifecycle tests, and the response carries no user id",
 	identityv1connect.IdentityServiceRemoveSignInMethodProcedure: "destructive: unlinks a sign-in provider and revokes refresh tokens for the scanner; " +
 		"the sign-in methods chain has its own tests, and the response carries no user id",
+	identityv1connect.IdentityServiceEndOtherSessionsProcedure: "destructive: writes a session cut that ends the scanner's other " +
+		"sessions mid-scan; it has its own tests, and the response carries only a timestamp, no user id",
 	billingv1connect.BillingServiceEnsureBillingIdentityProcedure: "creates a customer at the external billing provider (RevenueCat), which the emulator " +
 		"chain does not have; the other two billing RPCs are called",
 }

@@ -48,6 +48,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthFailureDismissed>((event, emit) {
       emit(state.copyWith(failure: null));
     });
+    on<AuthPendingLinkDismissed>((event, emit) {
+      _authRepository.cancelPendingLink();
+      emit(state.copyWith(linkPending: false));
+    });
     // The network layer reports a session the server ended (SESSION_ENDED,
     // and again after one forced refresh) through the repository: the one
     // place both already share, so bootstrap needs no new wiring.
@@ -428,6 +432,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         lastSessionEnd: lastSessionEnd,
         signedOutByDeviceRemoval: byRemoval,
         signedOutAfterOwnRemoval: byOwnRemoval,
+        // Signed in: the repository linked the credential, or dropped it.
+        linkPending: user == null && state.linkPending,
       ),
     );
   }
@@ -663,6 +669,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           isSubmitting: false,
           submittingAction: null,
           failure: failure,
+          // Stays set through a later failure (a mistyped password while
+          // signing in the usual way): the credential is still waiting.
+          linkPending:
+              failure is AuthAccountExistsWithDifferentMethod ||
+              state.linkPending,
         ),
       );
     } catch (error, stack) {

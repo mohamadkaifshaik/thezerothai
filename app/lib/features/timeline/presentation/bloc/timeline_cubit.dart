@@ -236,10 +236,15 @@ class TimelineCubit extends Cubit<TimelineState> {
     return kAutoRefreshInterval * (1 << doublings);
   }
 
-  /// Lightweight batch refresh of live counters for up to 30 visible posts,
-  /// merged into the app-wide [EngagementCubit] so other users' likes,
-  /// reposts, replies, shares and views update without a full feed refetch.
-  Future<void> refreshCounters() async {
+  /// Lightweight batch refresh of live counters for up to 30 posts, merged
+  /// into the app-wide [EngagementCubit] so other users' likes, reposts,
+  /// replies, shares and views update without a full feed refetch.
+  ///
+  /// [onScreen] is the indices into `state.entries` of the rows the feed
+  /// shows now: only those posts are asked for (a few, not 30, and the rows
+  /// the reader actually sees when deep in the feed). Null means the view
+  /// does not track its rows, so the newest posts are asked for.
+  Future<void> refreshCounters({List<int>? onScreen}) async {
     final engagement = _engagement;
     if (isClosed ||
         engagement == null ||
@@ -255,7 +260,14 @@ class TimelineCubit extends Cubit<TimelineState> {
     }
     final ids = <String>[];
     final seen = <String>{};
-    for (final entry in state.entries) {
+    final entries = state.entries;
+    final rows = onScreen == null
+        ? entries
+        : [
+            for (final i in onScreen)
+              if (i >= 0 && i < entries.length) entries[i],
+          ];
+    for (final entry in rows) {
       final view = entry.postView;
       if (view == null) continue;
       final id = engagementTargetId(view.post);
@@ -299,8 +311,20 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   /// Returns whether the refresh brought a post this cubit had not seen, or
   /// null when it was skipped or failed.
-  Future<bool?> _refresh({required bool userInitiated}) {
-    if (isClosed || state.refreshing) return Future.value();
+  ///
+  /// While a refresh runs, an automatic one is skipped. One the viewer asked
+  /// for (a pull, a Home retap, a follow) waits for it and then asks again:
+  /// the running one may hold its new posts behind the pill, or predate the
+  /// follow.
+  Future<bool?> _refresh({required bool userInitiated}) async {
+    if (isClosed) return null;
+    if (state.refreshing) {
+      final running = _inFlight;
+      if (!userInitiated || running == null) return null;
+      await running;
+      if (isClosed) return null;
+      return _refresh(userInitiated: true);
+    }
     final run = _refreshNow(userInitiated: userInitiated);
     _inFlight = run;
     unawaited(

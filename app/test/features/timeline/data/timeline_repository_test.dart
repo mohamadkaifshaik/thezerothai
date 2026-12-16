@@ -16,6 +16,7 @@ import 'package:dzeroth/gen/dzeroth/communities/v1/communities.pb.dart'
     as communities_pb;
 import 'package:dzeroth/gen/dzeroth/lists/v1/lists.pb.dart' as lists_pb;
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
+import 'package:dzeroth/shared/media/media_link_expiry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fakes/fake_transport.dart';
@@ -138,6 +139,72 @@ void main() {
       final sent = requests.whereType<tl.GetHomeTimelineRequest>().toList();
       expect(sent.last.sinceToken, 's1');
       expect(ids(snapshot), idsOf([6, 5, 4]));
+    });
+
+    group('an automatic refresh deep in the feed (trim false)', () {
+      List<int> range(int from, int to) => [
+        for (var i = from; i > to; i--) i,
+      ];
+
+      setUp(() async {
+        // 600 saved rows (past the retention size) whose links ran out.
+        final old = DateTime.now().subtract(const Duration(hours: 9));
+        script[_home]!.add(
+          tl.GetHomeTimelineResponse(
+            posts: [
+              for (final id in range(600, 0))
+                postView(id)..post.author.avatarUrl = link(old),
+            ],
+            nextPageToken: 'older1',
+            sinceToken: 's1',
+          ),
+        );
+        await repo.refresh(home);
+        requests.clear();
+      });
+
+      test('keeps every row the user is reading and rewrites the ones page '
+          'one carries again', () async {
+        giveHome([601], since: 's2');
+        giveHomeWithAvatar([601, 600, 599], link(DateTime.now()), 's3');
+
+        final snapshot = await repo.refresh(home, trim: false);
+
+        final sent = requests.whereType<tl.GetHomeTimelineRequest>().toList();
+        expect(sent, hasLength(2));
+        expect(sent.first.sinceToken, 's1');
+        expect(sent.last.sinceToken, isEmpty);
+        expect(sent.last.pageToken, isEmpty);
+        expect(snapshot.posts, hasLength(601));
+        expect(ids(snapshot).take(3), idsOf([601, 600, 599]));
+        expect(snapshot.entries.where((e) => e.isGap), isEmpty);
+        expect(snapshot.sinceToken, 's2');
+        expect(snapshot.olderPageToken, 'older1');
+        final relinked = snapshot.posts.firstWhere(
+          (v) => v.post.postId == postId(600),
+        );
+        expect(hasExpiredMediaLink(relinked), isFalse);
+      });
+
+      test('a failed page one keeps the refresh that landed', () async {
+        giveHome([601], since: 's2');
+        script[_home]!.add(
+          connect.ConnectException(connect.Code.unavailable, 'down'),
+        );
+
+        final snapshot = await repo.refresh(home, trim: false);
+
+        expect(snapshot.posts, hasLength(601));
+        expect(snapshot.sinceToken, 's2');
+      });
+
+      test('a pull (trim true) still rebuilds from page one', () async {
+        giveHome([601, 600], next: 'fresh', since: 's2');
+
+        final snapshot = await repo.refresh(home);
+
+        expect(ids(snapshot), idsOf([601, 600]));
+      });
     });
   });
 
@@ -1494,6 +1561,59 @@ void main() {
       repo.clearSession();
 
       expect((await repo.cached(FeedKey.user('p1'))).authorProtected, isFalse);
+    });
+  });
+
+  group('a feed request that never answers', () {
+    late TimelineRepository quick;
+
+    setUp(() {
+      quick = TimelineRepository(
+        apiClient: ApiClient.withTransport(transport),
+        store: store,
+        gate: gate,
+        requestTimeout: const Duration(milliseconds: 50),
+      );
+    });
+
+    test('fails as NetworkException at the deadline and cancels the '
+        'request', () async {
+      hold = Completer<void>(); // never answered
+
+      await expectLater(quick.refresh(home), throwsA(isA<NetworkException>()));
+
+      final signal = transport.calledOptions.single!.signal!;
+      var aborted = false;
+      unawaited(signal.future.then((_) => aborted = true));
+      await Future<void>.delayed(Duration.zero);
+      expect(aborted, isTrue);
+    });
+
+    test('does not hold the feed: the next refresh is sent and '
+        'lands', () async {
+      hold = Completer<void>(); // never answered
+      await expectLater(quick.refresh(home), throwsA(isA<NetworkException>()));
+      giveHome([5, 4], since: 's1');
+
+      final snapshot = await quick.refresh(home);
+
+      expect(transport.calledOptions, hasLength(2));
+      expect(ids(snapshot), idsOf([5, 4]));
+    });
+
+    test('an answer inside the deadline is kept and its request is not '
+        'cancelled', () async {
+      giveHome([5, 4], since: 's1');
+
+      final snapshot = await quick.refresh(home);
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+
+      final signal = transport.calledOptions.single!.signal!;
+      var aborted = false;
+      unawaited(signal.future.then((_) => aborted = true));
+      await Future<void>.delayed(Duration.zero);
+      expect(aborted, isFalse);
+      expect(ids(snapshot), idsOf([5, 4]));
     });
   });
 }

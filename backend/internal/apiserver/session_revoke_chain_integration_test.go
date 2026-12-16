@@ -87,6 +87,7 @@ func (v unrevokedVerifier) VerifyIDToken(ctx context.Context, idToken string) (a
 		UserID        string  `json:"user_id"`
 		EmailVerified bool    `json:"email_verified"`
 		AuthTime      float64 `json:"auth_time"`
+		IssuedAt      float64 `json:"iat"`
 		Firebase      struct {
 			SignInProvider string         `json:"sign_in_provider"`
 			Identities     map[string]any `json:"identities"`
@@ -96,7 +97,8 @@ func (v unrevokedVerifier) VerifyIDToken(ctx context.Context, idToken string) (a
 		return authn.Claims{}, err
 	}
 	return authn.Claims{UID: p.UserID, EmailVerified: p.EmailVerified, SignInProvider: p.Firebase.SignInProvider,
-		AuthTime: time.Unix(int64(p.AuthTime), 0), Identities: testNormalizeIdentities(p.Firebase.Identities)}, nil
+		AuthTime: time.Unix(int64(p.AuthTime), 0), IssuedAt: time.Unix(int64(p.IssuedAt), 0),
+		Identities: testNormalizeIdentities(p.Firebase.Identities)}, nil
 }
 
 // testNormalizeIdentities is authn's normalizeIdentities (pkg/platform/authn/firebase.go, unexported), copied so the
