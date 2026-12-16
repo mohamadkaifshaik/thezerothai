@@ -57,6 +57,18 @@ class FeedKeyboardRows {
     return null;
   }
 
+  /// The indices of the built rows that are on screen now, top first, or
+  /// null when no row registered (a feed drawn by its own sliver), so the
+  /// caller can tell "nothing visible" from "not tracked here".
+  List<int>? visibleIndices() {
+    if (_rows.isEmpty) return null;
+    final indices = _rows.keys.toList()..sort();
+    return [
+      for (final index in indices)
+        if (_rows[index]!.mounted && _rows[index]!._onScreen()) index,
+    ];
+  }
+
   /// The built row nearest the top of its viewport that is still visible.
   int? _firstVisibleIndex() {
     final indices = _rows.keys.toList()..sort();

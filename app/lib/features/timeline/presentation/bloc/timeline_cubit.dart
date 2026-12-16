@@ -236,10 +236,15 @@ class TimelineCubit extends Cubit<TimelineState> {
     return kAutoRefreshInterval * (1 << doublings);
   }
 
-  /// Lightweight batch refresh of live counters for up to 30 visible posts,
-  /// merged into the app-wide [EngagementCubit] so other users' likes,
-  /// reposts, replies, shares and views update without a full feed refetch.
-  Future<void> refreshCounters() async {
+  /// Lightweight batch refresh of live counters for up to 30 posts, merged
+  /// into the app-wide [EngagementCubit] so other users' likes, reposts,
+  /// replies, shares and views update without a full feed refetch.
+  ///
+  /// [onScreen] is the indices into `state.entries` of the rows the feed
+  /// shows now: only those posts are asked for (a few, not 30, and the rows
+  /// the reader actually sees when deep in the feed). Null means the view
+  /// does not track its rows, so the newest posts are asked for.
+  Future<void> refreshCounters({List<int>? onScreen}) async {
     final engagement = _engagement;
     if (isClosed ||
         engagement == null ||
@@ -255,7 +260,14 @@ class TimelineCubit extends Cubit<TimelineState> {
     }
     final ids = <String>[];
     final seen = <String>{};
-    for (final entry in state.entries) {
+    final entries = state.entries;
+    final rows = onScreen == null
+        ? entries
+        : [
+            for (final i in onScreen)
+              if (i >= 0 && i < entries.length) entries[i],
+          ];
+    for (final entry in rows) {
       final view = entry.postView;
       if (view == null) continue;
       final id = engagementTargetId(view.post);
