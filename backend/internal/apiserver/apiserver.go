@@ -332,6 +332,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := registerAvatarRetirement(ob, identityRepo, mediaMod.jobs, cfg.ProfileMediaRetire); err != nil {
 		return nil, nil, err
 	}
+	// E-03: a like or repost notice whose publish failed is staged in the outbox and re-emitted by the sweep.
+	if err := ob.Handle(engagementNoticeOutboxKind, engagementNoticeOutboxHandler(notifSlot, log)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
+	engagementRetry := newEngagementNoticeRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
 
 	var inlinePostDeleteJobs posts.PostDeleteJobs = mediaMod.jobs
 	if bo.inlinePostDeleteJobs != nil {
@@ -419,7 +424,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	rankPostMeta.viewer = postsSvc
 	engagementMod, err := engagement.New(engagement.Deps{
 		Repo: engagementRepo, Posts: postsSvc.(posts.Engagement), Reader: postsSvc, Directory: engagementDir,
-		Events:   engagementNotifier{slot: notifSlot},
+		Events:   engagementNotifier{slot: notifSlot, retry: engagementRetry},
 		CacheTTL: cfg.CacheTTL, AllowAnonymous: cfg.AuthEmulator,
 		// Bookmarks: the repo is the engagement repo, the cap is config, not a literal.
 		BookmarkRepo: engagementRepo, BookmarksMaxPerUser: cfg.Quota.BookmarksMaxPerUser,

@@ -271,6 +271,9 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 		MessagePushLimit: notifications.NewPushLimiter(cfg.Messaging.PushesPerRecipientPerHour),
 		// Rows, not just pushes: one actor can raise at most this many mention rows in one recipient's inbox a day.
 		MentionRowLimit: notifications.NewMentionRowLimiter(notifications.MentionRowsPerActorPerRecipientPerDay),
+		// Folds the likes of one hot row together (E-02). Inline delivery runs inside the like request, so it folds
+		// each like at once instead of holding the request for the window.
+		LikeFoldWindow: likeFoldWindow(cfg.NotificationsDelivery),
 	})
 	switch cfg.NotificationsDelivery {
 	case "inline":
@@ -296,4 +299,12 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 	})
 	notifServer := notifications.NewServer(notifService, featureFlags, notifications.WithPrefs(notifPrefs))
 	return notificationsModule{actorAges: actorAges, isNewActor: isNewActor, fanout: notifFanout, server: notifServer, audience: notifAudience}, nil
+}
+
+// likeFoldWindow is the fan-out's like fold window for a delivery mode: none inline, DefaultLikeFoldWindow on Pub/Sub.
+func likeFoldWindow(delivery string) time.Duration {
+	if delivery == "inline" {
+		return 0
+	}
+	return notifications.DefaultLikeFoldWindow
 }
