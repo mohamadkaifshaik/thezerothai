@@ -13,6 +13,20 @@ const kPushNotificationsNote =
     'Choose what sends a push notification to your devices. Your '
     'notifications list still shows everything.';
 
+/// Pause and quiet hours.
+const kScheduleHeader = 'Schedule';
+const kPauseNotificationsTitle = 'Pause notifications';
+const kPauseNotificationsOff = 'Off';
+const kResumeNotifications = 'Resume now';
+const kQuietHoursTitle = 'Quiet hours';
+const kQuietHoursSubtitle =
+    'No push during these hours each day. Your notifications list still '
+    'fills in.';
+const kQuietHoursStarts = 'Starts';
+const kQuietHoursEnds = 'Ends';
+const kQuietHoursStartsPicker = 'Quiet hours start';
+const kQuietHoursEndsPicker = 'Quiet hours end';
+
 /// The page while the preferences are off for the caller.
 const kNotificationSettingsUnavailableTitle =
     "Notification settings aren't available";

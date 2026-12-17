@@ -369,6 +369,78 @@ void main() {
       expect(find.text('Look through older notifications'), findsOneWidget);
     });
 
+    group('P1-10 a sparse filtered tab fetches older pages', () {
+      List<pb.Notification> follows(String prefix, int n, int from) => [
+        for (var i = 0; i < n; i++)
+          notif('$prefix$i', minutesAgo: from + i, actorId: 'a$i'),
+      ];
+
+      testWidgets('at most 3 pages per visit, none on All', (tester) async {
+        var loaded = follows('f', 3, 1);
+        stubList(snapshotOfNotifs(loaded, older: 'p0', seenAt: kNotifBase));
+        var pages = 0;
+        when(() => repo.loadOlder()).thenAnswer((_) async {
+          pages++;
+          loaded = [...loaded, ...follows('o$pages-', 3, 100 * pages)];
+          return snapshotOfNotifs(loaded, older: 'p$pages', seenAt: kNotifBase);
+        });
+        await open(tester);
+        // All shows every row: nothing fetched on its own.
+        verifyNever(() => repo.loadOlder());
+
+        await tester.tap(find.text('Mentions'));
+        await tester.pumpAndSettle();
+        verify(() => repo.loadOlder()).called(3);
+        expect(find.text('No mentions yet'), findsOneWidget);
+        expect(find.text('Look through older notifications'), findsOneWidget);
+
+        // A new visit may look again, with the same limit.
+        await tester.tap(find.text('All'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mentions'));
+        await tester.pumpAndSettle();
+        verify(() => repo.loadOlder()).called(3);
+      });
+
+      testWidgets('it stops once enough rows match', (tester) async {
+        List<pb.Notification> mentions(String prefix, int n, int from) => [
+          for (var i = 0; i < n; i++)
+            notif(
+              '$prefix$i',
+              minutesAgo: from + i,
+              type: NotificationType.NOTIFICATION_TYPE_MENTION,
+              postId: '$i',
+              actorId: 'm$i',
+            ),
+        ];
+        final first = mentions('m', 4, 1);
+        stubList(snapshotOfNotifs(first, older: 'p0', seenAt: kNotifBase));
+        when(() => repo.loadOlder()).thenAnswer(
+          (_) async => snapshotOfNotifs(
+            [...first, ...mentions('o', 8, 100)],
+            older: 'p1',
+            seenAt: kNotifBase,
+          ),
+        );
+        await open(tester);
+        await tester.tap(find.text('Mentions'));
+        await tester.pumpAndSettle();
+        verify(() => repo.loadOlder()).called(1);
+      });
+
+      testWidgets('a failed page stops it', (tester) async {
+        stubList(
+          snapshotOfNotifs(follows('f', 2, 1), older: 'p0', seenAt: kNotifBase),
+        );
+        when(() => repo.loadOlder())
+            .thenThrow(const NetworkException('offline'));
+        await open(tester);
+        await tester.tap(find.text('Mentions'));
+        await tester.pumpAndSettle();
+        verify(() => repo.loadOlder()).called(1);
+      });
+    });
+
     testWidgets('the tabs are equal-width and announced as a group', (
       tester,
     ) async {

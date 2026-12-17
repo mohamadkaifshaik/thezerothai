@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
@@ -110,13 +112,38 @@ func (q QuietHours) Validate() (field string, ok bool) {
 	if q.StartMinute < 0 || q.StartMinute >= minutesPerDay || q.EndMinute < 0 || q.EndMinute >= minutesPerDay || q.StartMinute == q.EndMinute {
 		return "quiet_hours", false
 	}
-	if q.Zone == "" {
-		return "quiet_hours", false
-	}
-	if _, err := time.LoadLocation(q.Zone); err != nil {
+	if _, ok := quietZone(q.Zone); !ok {
 		return "quiet_hours", false
 	}
 	return "", true
+}
+
+// fixedOffsetZone is the other zone form a client may send: a fixed UTC offset ("UTC+05:30", "UTC-03:00") when it
+// cannot name an IANA zone (the app reads only the device's current offset). It does not follow daylight saving.
+var fixedOffsetZone = regexp.MustCompile(`^UTC([+-])(0\d|1[0-4]):([0-5]\d)$`)
+
+// quietZone loads q.Zone: an IANA name ("Asia/Kolkata") or a fixed offset (fixedOffsetZone, at most ±14:00).
+func quietZone(zone string) (*time.Location, bool) {
+	if zone == "" {
+		return nil, false
+	}
+	if m := fixedOffsetZone.FindStringSubmatch(zone); m != nil {
+		h, _ := strconv.Atoi(m[2])
+		mm, _ := strconv.Atoi(m[3])
+		off := h*3600 + mm*60
+		if off > 14*3600 {
+			return nil, false
+		}
+		if m[1] == "-" {
+			off = -off
+		}
+		return time.FixedZone(zone, off), true
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil || zone == "Local" {
+		return nil, false
+	}
+	return loc, true
 }
 
 // Active reports whether now falls inside the quiet hours. A zone that no longer loads is treated as not quiet (the
@@ -125,8 +152,8 @@ func (q QuietHours) Active(now time.Time) bool {
 	if !q.Enabled || q.StartMinute == q.EndMinute {
 		return false
 	}
-	loc, err := time.LoadLocation(q.Zone)
-	if err != nil {
+	loc, ok := quietZone(q.Zone)
+	if !ok {
 		return false
 	}
 	local := now.In(loc)

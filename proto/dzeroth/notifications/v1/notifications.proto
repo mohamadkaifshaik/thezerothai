@@ -260,7 +260,9 @@ message QuietHours {
   // metadata["field"] = "quiet_hours").
   int32 start_minute = 2;
   int32 end_minute = 3;
-  // IANA time zone, e.g. "Asia/Kolkata". Required when enabled; an unknown zone is INVALID_ARGUMENT + VALIDATION.
+  // IANA time zone, e.g. "Asia/Kolkata", or a fixed UTC offset "UTC+05:30" / "UTC-03:00" (at most +-14:00; no
+  // daylight saving) for a client that cannot name its zone. Required when enabled; an unknown zone is
+  // INVALID_ARGUMENT + VALIDATION.
   string time_zone = 4;
 }
 

@@ -16,6 +16,7 @@ import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../shared/widgets/primitives/layout/settings_phone_style.dart';
 import '../../auth/presentation/bloc/auth_bloc.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
+import '../../communities/domain/communities_feature_flag.dart';
 import '../../messages/domain/messaging_feature_gate.dart';
 import '../../messages/presentation/widgets/messaging_access_builder.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -29,6 +30,7 @@ import 'bloc/notification_prefs_cubit.dart';
 import 'bloc/push_cubit.dart';
 import 'bloc/push_opt_in_cubit.dart';
 import 'bloc/social_previews_cubit.dart';
+import 'notification_schedule_section.dart';
 import 'notification_settings_messages.dart';
 
 /// Whether the push preferences can be used: `notifications` and
@@ -63,8 +65,10 @@ class NotificationSettingsScreen extends StatelessWidget {
           ? AppBar(
               toolbarHeight:
                   77 +
-                  (MediaQuery.textScalerOf(context).scale(22) - 22)
-                      .clamp(0.0, double.infinity),
+                  (MediaQuery.textScalerOf(context).scale(22) - 22).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
               automaticallyImplyLeading: false,
               backgroundColor: background,
               foregroundColor: ink,
@@ -137,7 +141,8 @@ class NotificationSettingsScreen extends StatelessWidget {
 /// and the tablet Notifications category both show it.
 ///
 /// One `GetNotificationPrefs` when it opens (none while the flags are off).
-/// Plans shows with `beacons` on, Messages while Messages is fully usable;
+/// Plans shows with `beacons` on, Communities with `communities` on,
+/// Messages while Messages is fully usable;
 /// a hidden group keeps its stored value (every save sends all of them).
 class NotificationSettingsBody extends StatelessWidget {
   const NotificationSettingsBody({super.key, this.phoneArtboard = false});
@@ -203,6 +208,10 @@ class NotificationSettingsBody extends StatelessWidget {
             context,
             kFeatureBeacons,
           ),
+          NotificationPrefsGroup.communities => isFeatureEnabled(
+            context,
+            kFeatureCommunities,
+          ),
           NotificationPrefsGroup.messages => access == MessagingAccess.full,
           _ => true,
         })
@@ -250,7 +259,7 @@ class NotificationSettingsBody extends StatelessWidget {
           subtitleMaxLines: null,
           toggled: prefs.isOn(group),
           busy: state.saving == group,
-          onTap: state.saving != null
+          onTap: state.busy
               ? null
               : () => cubit.setGroup(group, on: !prefs.isOn(group)),
         );
@@ -300,6 +309,10 @@ class NotificationSettingsBody extends StatelessWidget {
                 title: kPushNotificationsHeader,
                 rows: groups.map(row).toList(),
               ),
+            NotificationScheduleSection(
+              state: state,
+              phoneArtboard: phoneArtboard,
+            ),
             _SocialPreviewsSection(phoneArtboard: phoneArtboard),
             if (!phoneArtboard) const _Note(),
           ],
@@ -312,6 +325,7 @@ class NotificationSettingsBody extends StatelessWidget {
     NotificationPrefsGroup.mentionsReplies => Icons.alternate_email,
     NotificationPrefsGroup.likesReposts => Icons.favorite_border,
     NotificationPrefsGroup.followers => Icons.person_add_alt,
+    NotificationPrefsGroup.communities => Icons.groups_outlined,
     NotificationPrefsGroup.messages => Icons.mail_outline,
   };
 }
@@ -331,8 +345,7 @@ class _SocialPreviewsSection extends StatelessWidget {
           SettingsRow(
             icon: phoneArtboard ? null : Icons.visibility_outlined,
             title: 'Show activity previews',
-            subtitle:
-                'Show names and actions on social banners. Encrypted direct messages always stay private.',
+            subtitle: 'Show names and actions on social banners. Encrypted direct messages always stay private.',
             subtitleMaxLines: null,
             toggled: enabled,
             onTap: () => unawaited(cubit.setEnabled(!enabled)),

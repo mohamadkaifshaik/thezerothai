@@ -914,7 +914,8 @@ class NotificationPrefs extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   void clearMessagesPush() => $_clearField(5);
 
-  /// Communities: every COMMUNITY_* type (your standing in a community, join requests you moderate, post decisions).
+  /// Communities: COMMUNITY_JOIN_REQUEST, COMMUNITY_JOIN_APPROVED, COMMUNITY_POST_APPROVED and COMMUNITY_POST_DECLINED. A
+  /// change to your own standing (banned, unbanned, removed, moderator added or removed, made owner) is always pushed.
   /// Always set in responses (default true); unset in an update keeps the stored value.
   @$pb.TagNumber(6)
   $core.bool get communitiesPush => $_getBF(5);
@@ -1038,7 +1039,9 @@ class QuietHours extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearEndMinute() => $_clearField(3);
 
-  /// IANA time zone, e.g. "Asia/Kolkata". Required when enabled; an unknown zone is INVALID_ARGUMENT + VALIDATION.
+  /// IANA time zone, e.g. "Asia/Kolkata", or a fixed UTC offset "UTC+05:30" / "UTC-03:00" (at most +-14:00; no
+  /// daylight saving) for a client that cannot name its zone. Required when enabled; an unknown zone is
+  /// INVALID_ARGUMENT + VALIDATION.
   @$pb.TagNumber(4)
   $core.String get timeZone => $_getSZ(3);
   @$pb.TagNumber(4)

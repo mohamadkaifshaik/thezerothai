@@ -285,6 +285,128 @@ void main() {
     );
   });
 
+  group('P1-9 quiet hours and pause', () {
+    const quiet = QuietHours(
+      startMinute: 22 * 60,
+      endMinute: 7 * 60,
+      timeZone: 'UTC+01:00',
+    );
+    final now = DateTime.utc(2026, 12, 17, 12);
+
+    Future<NotificationPrefsCubit> ready() async {
+      when(() => repo.getPushPrefs()).thenAnswer((_) async => _server);
+      final cubit = build();
+      await cubit.load();
+      return cubit;
+    }
+
+    void echo() =>
+        when(
+          () => repo.updatePushPrefs(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            prefs: any(named: 'prefs'),
+          ),
+        ).thenAnswer(
+          (i) async => i.namedArguments[#prefs] as NotificationPushPrefs,
+        );
+
+    test('setQuietHours saves every group with the window', () async {
+      final cubit = await ready();
+      echo();
+      final states = <NotificationPrefsState>[];
+      final sub = cubit.stream.listen(states.add);
+      await cubit.setQuietHours(quiet);
+      await sub.cancel();
+      expect(states.first.savingSchedule, isTrue);
+      expect(states.first.busy, isTrue);
+      expect(cubit.state.savingSchedule, isFalse);
+      expect(cubit.state.prefs, _server.withQuietHours(quiet));
+      final sent =
+          verify(
+                () => repo.updatePushPrefs(
+                  idempotencyKey: any(named: 'idempotencyKey'),
+                  prefs: captureAny(named: 'prefs'),
+                ),
+              ).captured.single
+              as NotificationPushPrefs;
+      expect(sent.quietHours, quiet);
+      expect(sent.plans, _server.plans);
+      expect(sent.messages, _server.messages);
+      await cubit.close();
+    });
+
+    test('setQuietHours with the same value sends nothing', () async {
+      final cubit = await ready();
+      await cubit.setQuietHours(null);
+      verifyNever(
+        () => repo.updatePushPrefs(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          prefs: any(named: 'prefs'),
+        ),
+      );
+      await cubit.close();
+    });
+
+    test('setPause pauses from now, capped at 30 days, and resumes', () async {
+      final cubit = await ready();
+      echo();
+      await cubit.setPause(const Duration(hours: 8), now: now);
+      expect(cubit.state.prefs!.pausedUntil, now.add(const Duration(hours: 8)));
+      await cubit.setPause(const Duration(days: 90), now: now);
+      expect(cubit.state.prefs!.pausedUntil, now.add(kMaxNotificationPause));
+      await cubit.setPause(null);
+      expect(cubit.state.prefs!.pausedUntil, isNull);
+      // Resuming when not paused sends nothing more.
+      await cubit.setPause(null);
+      verify(
+        () => repo.updatePushPrefs(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          prefs: any(named: 'prefs'),
+        ),
+      ).called(3);
+      await cubit.close();
+    });
+
+    test('a failed save keeps the server values and reports it', () async {
+      final cubit = await ready();
+      when(
+        () => repo.updatePushPrefs(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          prefs: any(named: 'prefs'),
+        ),
+      ).thenThrow(const NetworkException('offline'));
+      await cubit.setQuietHours(quiet);
+      expect(cubit.state.prefs, _server);
+      expect(cubit.state.busy, isFalse);
+      expect(cubit.state.error, isA<NetworkException>());
+      expect(cubit.state.serial, 1);
+      await cubit.close();
+    });
+
+    test('nothing starts while another save runs', () async {
+      final cubit = await ready();
+      final gate = Completer<NotificationPushPrefs>();
+      when(
+        () => repo.updatePushPrefs(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          prefs: any(named: 'prefs'),
+        ),
+      ).thenAnswer((_) => gate.future);
+      final first = cubit.setQuietHours(quiet);
+      await cubit.setPause(const Duration(hours: 1), now: now);
+      await cubit.setGroup(NotificationPrefsGroup.plans, on: false);
+      gate.complete(_server.withQuietHours(quiet));
+      await first;
+      verify(
+        () => repo.updatePushPrefs(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          prefs: any(named: 'prefs'),
+        ),
+      ).called(1);
+      await cubit.close();
+    });
+  });
+
   group('M1: bound to the account', () {
     test('a load answer after an account switch is dropped', () async {
       var current = 'uid-a';

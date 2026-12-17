@@ -1,3 +1,5 @@
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+
 import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
@@ -362,6 +364,19 @@ class NotificationsRepository {
         likesReposts: p.likesRepostsPush,
         followers: p.followersPush,
         messages: p.messagesPush,
+        // An older server sends no communities field: on, as it pushes them.
+        communities: p.hasCommunitiesPush() ? p.communitiesPush : true,
+        quietHours: p.hasQuietHours() && p.quietHours.enabled
+            ? QuietHours(
+                startMinute: p.quietHours.startMinute,
+                endMinute: p.quietHours.endMinute,
+                timeZone: p.quietHours.timeZone,
+              )
+            : null,
+        // The "no pause" marker a save sends (epoch 0) reads as none.
+        pausedUntil: p.hasPausedUntil() && p.pausedUntil.seconds > 0
+            ? p.pausedUntil.toDateTime()
+            : null,
         serverExtras: _unknownGroups(p),
       );
 
@@ -385,7 +400,23 @@ class NotificationsRepository {
       ..mentionsRepliesPush = prefs.mentionsReplies
       ..likesRepostsPush = prefs.likesReposts
       ..followersPush = prefs.followers
-      ..messagesPush = prefs.messages;
+      ..messagesPush = prefs.messages
+      ..communitiesPush = prefs.communities
+      // Always sent, so a save carries the current choice: quiet hours off is
+      // an explicit "disabled", no pause is a time in the past (both clear).
+      ..quietHours = switch (prefs.quietHours) {
+        final q? => pb.QuietHours(
+          enabled: true,
+          startMinute: q.startMinute,
+          endMinute: q.endMinute,
+          timeZone: q.timeZone,
+        ),
+        null => pb.QuietHours(enabled: false),
+      }
+      ..pausedUntil = Timestamp.fromDateTime(
+        prefs.pausedUntil ??
+            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
   }
 
   // --- internals -----------------------------------------------------------
