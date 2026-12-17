@@ -108,13 +108,16 @@ bool addsNoAdPermission(String manifest) => adPermissions.every(
   (p) => _usesOf(manifest, p).isEmpty || removesPermission(manifest, p),
 );
 
-/// Every `Content-Security-Policy` header value in a decoded `firebase.json`,
-/// whatever the nesting (`hosting` may be a map or a list).
+/// Every `Content-Security-Policy` and `Content-Security-Policy-Report-Only`
+/// header value in a decoded `firebase.json`, whatever the nesting (`hosting`
+/// may be a map or a list).
 List<String> cspValues(Object? json) {
   final out = <String>[];
   void walk(Object? node) {
     if (node is Map) {
-      if ('${node['key']}'.toLowerCase() == 'content-security-policy') {
+      final key = '${node['key']}'.toLowerCase();
+      if (key == 'content-security-policy' ||
+          key == 'content-security-policy-report-only') {
         out.add('${node['value']}');
       }
       node.values.forEach(walk);

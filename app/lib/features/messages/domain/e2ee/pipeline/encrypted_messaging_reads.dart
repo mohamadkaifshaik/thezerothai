@@ -334,6 +334,7 @@ extension _Reads on EncryptedMessagingImpl {
         inactive: d.inactive,
         inConversations: pinned.contains(d.deviceId),
         heldUntil: d.hasHeldUntil() ? d.heldUntil.toDateTime() : null,
+        code: d.hasHeldUntil() ? deviceCode(d.signaturePublicKey) : null,
       );
     }
     for (final ref in [?me, ...pinned]) {

@@ -6,6 +6,7 @@
 #   rule 2  E2EE_REQUIRED covers MESSAGING: prod fails, dev warns (plan §1.4)
 #   rule 3  DM_SHARE_CHECK covers E2EE_REQUIRED              (plan §1.4)
 #   rule 4  E2EE_REQUIRED, DEVICE_SIGN_OUT and MESSAGING cover E2EE_CLAIM (apiserver.coupleE2EE)
+#   rule 5  DEVICE_HOLD covers E2EE_DM: warns in every env (Keys audit K-5)
 # Most cases use a test ceiling that lets the six flags reach "on" with any percent in both envs (and gives prod dev's
 # scaling), so only the coupling rules decide; a few use the committed ceiling for today's dev stage.
 set -uo pipefail
@@ -61,9 +62,9 @@ expect_no_msg() {
   fi
 }
 
-# The test ceiling: the six coupled flags may be anything in both envs; prod gets dev's scaling caps.
+# The test ceiling: the seven coupled flags may be anything in both envs; prod gets dev's scaling caps.
 tc=$tmp/ceil-open
-jq 'reduce ("DM_SHARE_CHECK", "E2EE_DM", "E2EE_REQUIRED", "E2EE_CLAIM", "DEVICE_SIGN_OUT", "MESSAGING") as $f
+jq 'reduce ("DM_SHARE_CHECK", "E2EE_DM", "E2EE_REQUIRED", "E2EE_CLAIM", "DEVICE_SIGN_OUT", "MESSAGING", "DEVICE_HOLD") as $f
     (.; .envs.dev.flags[$f] = {"mode": "on", "max_allowlist": 6, "max_percent": 100})
   | .envs.prod = .envs.dev' "$ceil" | tr -d '\r' >"$tc"
 
@@ -189,6 +190,20 @@ rv "$(fl DM_SHARE_CHECK on)" "$(fl E2EE_CLAIM percent "" 5)" "$(fl E2EE_REQUIRED
 expect_msg "r4 claim percent, device sign-out allowlist" 1 "E2EE_CLAIM is percent, so DEVICE_SIGN_OUT must be on" "$V" "$tmp/r" "$tc" prod
 rv "$(fl DM_SHARE_CHECK on)" "$(fl E2EE_CLAIM percent "" 5)" "$(fl E2EE_REQUIRED on)" "$(fl DEVICE_SIGN_OUT on)" "$(fl MESSAGING allowlist "$A")"
 expect_msg "r4 claim percent, messaging allowlist" 1 "E2EE_CLAIM is percent, so MESSAGING must be on" "$V" "$tmp/r" "$tc" prod
+
+# --- rule 5: DEVICE_HOLD covers E2EE_DM, a warning only (the share check covers E2EE_DM throughout)
+rv "$(fl E2EE_DM allowlist "$A")" "$(fl DM_SHARE_CHECK allowlist "$A")"
+expect_msg "r5 dev hold off warns and passes" 0 "WARN: E2EE coupling (device_hold should be on wherever e2ee_dm is): E2EE_DM allowlist has 1 uid(s) but DEVICE_HOLD is off" "$V" "$tmp/r" "$tc" dev
+expect_msg "r5 prod hold off warns and passes" 0 "WARN: E2EE coupling (device_hold" "$V" "$tmp/r" "$tc" prod
+rv "$(fl E2EE_DM allowlist "$A")" "$(fl DM_SHARE_CHECK allowlist "$A")" "$(fl DEVICE_HOLD allowlist "$A")"
+expect_no_msg "r5 hold in the same cohort, no warning" 0 "WARN" "$V" "$tmp/r" "$tc" prod
+rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD allowlist "$A")"
+expect_msg "r5 e2ee_dm on, hold allowlist warns" 0 "E2EE_DM is on, so DEVICE_HOLD must be on" "$V" "$tmp/r" "$tc" prod
+rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)"
+expect_no_msg "r5 both on, no warning" 0 "WARN" "$V" "$tmp/r" "$tc" prod
+# the committed prod ceiling now lets the hold go on everywhere encrypted DMs can
+rv "$(fl E2EE_DM on)" "$(fl DM_SHARE_CHECK on)" "$(fl DEVICE_HOLD on)" "$(fl E2EE_REQUIRED on)" "$(fl MESSAGING on)"
+expect_no_msg "r5 committed prod ceiling allows the hold on" 0 "DEVICE_HOLD mode=on (ceiling off)" "$V" "$tmp/r" "$ceil" prod
 
 # --- fail closed
 jq '.flags -= ["E2EE_CLAIM"] | del(.envs[].flags.E2EE_CLAIM)' "$tc" | tr -d '\r' >"$tmp/ceil-noclaim"

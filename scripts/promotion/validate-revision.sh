@@ -139,6 +139,10 @@ covers DM_SHARE_CHECK E2EE_REQUIRED fail "dm_share_check must be on wherever e2e
 covers E2EE_REQUIRED E2EE_CLAIM fail "e2ee_required must be on wherever claim_live is"
 covers DEVICE_SIGN_OUT E2EE_CLAIM fail "device_sign_out must be on wherever claim_live is"
 covers MESSAGING E2EE_CLAIM fail "messaging must be on wherever claim_live is"
+# 5. Keys audit K-5: a new device of a user with encrypted DMs should wait for approval (or 24 h) before it gets new
+#    messages. Warn only, in every env: the hold is new and is raised in its own cohort, and an encrypted-DM cohort
+#    without it is no worse than before the hold existed.
+covers DEVICE_HOLD E2EE_DM warn "device_hold should be on wherever e2ee_dm is"
 
 # 3. Shape: instance caps are cost caps (the cost-caps-are-code rule).
 want_max=$(jqr --arg e "$env" '.envs[$e].max_instances' "$ceil")

@@ -436,6 +436,10 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
+      # Keys audit K-4: no iOS build while the app has no MLS engine on iOS and prod can require encryption.
+      - name: Gate on an iOS crypto engine
+        run: bash scripts/promotion/checks/check-ios-crypto.sh app/lib/core/crypto/crypto_engine_factory_io.dart scripts/promotion/flag-ceiling.json
+
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:

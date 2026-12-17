@@ -11,7 +11,9 @@ import '../../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../../messages/presentation/e2ee/encryption_copy.dart';
 
-/// One of the user's own devices (R4, K5, R17). Shows dates and differences only: never an id, a key or a code.
+/// One of the user's own devices (R4, K5, R17). Shows dates and differences only: never an id or a key. The one
+/// exception is a held device's verification code (Keys audit K-5), shown while it is held, on the held device and on
+/// the device that approves it, so the user can check they match.
 ///
 /// - This device: [kDeviceThisTitle] and "Added {date}" (or [kDeviceNotSetUp] when it is neither in the directory
 ///   nor in a conversation); no Remove (signing out removes it).
@@ -264,6 +266,26 @@ class OwnDeviceRow extends StatelessWidget {
               ],
             ),
           ),
+          if (held && device.code != null)
+            Padding(
+              padding: phone
+                  ? const EdgeInsetsDirectional.only(start: 54, top: 4)
+                  : const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      0,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+              child: Text(
+                device.thisDevice
+                    ? deviceThisCodeLine(device.code!)
+                    : deviceCodeLine(device.code!),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
           if (unlisted)
             Padding(
               padding: const EdgeInsets.fromLTRB(
