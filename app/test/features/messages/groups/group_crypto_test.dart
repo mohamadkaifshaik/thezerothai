@@ -584,7 +584,7 @@ void main() {
   });
 
   test('a member without devices cannot be added', () async {
-    world.keys.devices['erin'] = [];
+    world.keys.byUser['erin'] = [];
     final a1 = world.crypto('a1');
     await expectLater(
       a1.createGroup(name: 'x', memberIds: ['bob', 'erin']),
@@ -747,7 +747,7 @@ class _World {
     );
     _owner[name] = user;
     server.deviceOwner[id] = user;
-    keys.devices
+    keys.byUser
         .putIfAbsent(user, () => [])
         .add(_KeyDevice(id, created.signaturePublicKey, [...pkgs.keyPackages]));
   }
@@ -768,7 +768,7 @@ class _World {
     return pkgs.keyPackages;
   }
 
-  _KeyDevice keyDevice(String name) => keys.devices[_owner[name]!]!
+  _KeyDevice keyDevice(String name) => keys.byUser[_owner[name]!]!
       .firstWhere((d) => d.id == _dev(name));
 
   _Store store(String name) => _stores[name]!;
@@ -788,7 +788,7 @@ class _World {
       now: () => clock,
       ownDeviceIds: () async {
         listCalls++;
-        return [for (final d in keys.devices[_owner[name]!]!) d.id];
+        return [for (final d in keys.byUser[_owner[name]!]!) d.id];
       },
     ),
   );
@@ -823,7 +823,8 @@ class _KeyDevice {
 }
 
 class _Keys implements GroupKeyClaims {
-  final Map<String, List<_KeyDevice>> devices = {};
+  /// Each user's key devices.
+  final Map<String, List<_KeyDevice>> byUser = {};
 
   /// The user claimed for and the group id of every claim, in order.
   final List<(String, String)> claims = [];
@@ -840,7 +841,7 @@ class _Keys implements GroupKeyClaims {
   }) async {
     claims.add((userId, groupId));
     final out = kpb.ClaimKeyPackagesResponse();
-    for (final d in devices[userId] ?? const <_KeyDevice>[]) {
+    for (final d in byUser[userId] ?? const <_KeyDevice>[]) {
       if (d.id == excludeDeviceId) continue;
       if (d.packages.isEmpty) {
         out.keyPackages.add(
@@ -872,7 +873,7 @@ class _Keys implements GroupKeyClaims {
           kpb.UserKeyDevices(
             userId: uid,
             devices: [
-              for (final d in devices[uid] ?? const <_KeyDevice>[])
+              for (final d in byUser[uid] ?? const <_KeyDevice>[])
                 kpb.KeyDevice(
                   deviceId: d.id,
                   signaturePublicKey: d.key,
