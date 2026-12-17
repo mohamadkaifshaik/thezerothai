@@ -2234,7 +2234,7 @@ variable "feature_chat_media_percent" {
 }
 
 variable "feature_device_hold" {
-  description = "FEATURE_DEVICE_HOLD rollout mode for the new-device hold (a new encryption device of a user who already has one gets no new messages for 24 h or until another device approves it; ApproveKeyDevice): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  description = "FEATURE_DEVICE_HOLD rollout mode for the new-device hold (a new encryption device of a user who already has one gets no new messages for 24 h or until another device approves it; ApproveKeyDevice): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: on in dev (allowlist of at most 6) and in prod (allowlist of at most 6, percent up to 100; Keys audit K-5), with a rollback floor at #1314."
   type        = string
   default     = "off"
 

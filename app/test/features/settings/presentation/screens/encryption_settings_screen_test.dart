@@ -391,6 +391,58 @@ void main() {
       expect(find.text(kDeviceApprovedText), findsOneWidget);
     });
 
+    testWidgets('a held device shows its code on the row and in the Approve '
+        'dialog (Keys audit K-5)', (tester) async {
+      const code = '12345 67890 13579 24680';
+      port.setOwnDevices(
+        OwnDeviceList(
+          devices: [
+            _mine,
+            OwnDevice(
+              ref: 'ref-held',
+              thisDevice: false,
+              addedAt: _now.subtract(const Duration(hours: 4)),
+              heldUntil: _now.add(const Duration(hours: 20)),
+              code: code,
+            ),
+          ],
+        ),
+      );
+      await pump(tester);
+      expect(find.text(deviceCodeLine(code)), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(AppPillButton, kDeviceApproveAction),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(deviceApproveCodeMessage(code)), findsOneWidget);
+      expect(find.text(kDeviceApproveMessage), findsNothing);
+      await tester.tap(_inDialog(kDeviceApproveAction));
+      await tester.pumpAndSettle();
+      expect(port.approvedDevices, ['ref-held']);
+    });
+
+    testWidgets('this device, held, shows its code to match; a device not '
+        'held shows none', (tester) async {
+      const code = '11111 22222 33333 44444';
+      port.setOwnDevices(
+        OwnDeviceList(
+          devices: [
+            OwnDevice(
+              ref: 'ref-mine',
+              thisDevice: true,
+              addedAt: _now,
+              heldUntil: _now.add(const Duration(hours: 23)),
+              code: code,
+            ),
+            _older,
+          ],
+        ),
+      );
+      await pump(tester);
+      expect(find.text(deviceThisCodeLine(code)), findsOneWidget);
+      expect(find.textContaining('Code: '), findsNothing);
+    });
+
     testWidgets('this device, held, says it waits for approval; no Approve', (
       tester,
     ) async {

@@ -351,6 +351,7 @@ final class OwnDevice {
     this.inDirectory = true,
     this.inConversations = false,
     this.heldUntil,
+    this.code,
   });
   final String
   ref; // opaque handle for removeDevice; never displayed, never logged
@@ -362,6 +363,7 @@ final class OwnDevice {
   final bool inDirectory; // listed by ListMyKeyDevices
   final bool inConversations; // pinned `mine` in at least one group stored in this vault (R4)
   final DateTime? heldUntil; // KeyDevice.held_until (audit P1-14): no new messages until another device approves it or this passes
+  final String? code; // Keys audit K-5: the device code of KeyDevice.signature_public_key, set only while held; both devices show it
 }
 
 final class OwnDeviceList {

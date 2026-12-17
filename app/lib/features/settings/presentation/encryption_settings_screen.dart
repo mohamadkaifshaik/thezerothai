@@ -584,7 +584,10 @@ class _DevicesView extends StatelessWidget {
     final confirmed = await showAppAlertConfirm(
       context,
       title: kDeviceApproveTitle,
-      message: kDeviceApproveMessage,
+      // Keys audit K-5: the held device's code, to match on the new device.
+      message: device.code == null
+          ? kDeviceApproveMessage
+          : deviceApproveCodeMessage(device.code!),
       confirmLabel: kDeviceApproveAction,
     );
     if (!confirmed || !context.mounted) return;

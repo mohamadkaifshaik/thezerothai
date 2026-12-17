@@ -9,6 +9,7 @@ import '../../../../../core/vault/secure_vault.dart';
 import '../../../../../core/vault/vault_session.dart';
 import '../../../../../core/vault/vault_status.dart';
 import '../../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
+import '../../../../keys/domain/device_code.dart';
 import '../../conversation_id.dart';
 import 'e2ee_pipeline.dart';
 import 'e2ee_types.dart';

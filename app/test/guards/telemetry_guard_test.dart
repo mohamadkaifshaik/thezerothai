@@ -176,6 +176,11 @@ void main() {
         '{"hosting":[{"headers":[{"headers":[{"key":"content-security-policy","value":"a"}]}]}]}',
       );
       expect(cspValues(json), ['a']);
+      final both = jsonDecode(
+        '{"hosting":{"headers":[{"headers":[{"key":"Content-Security-Policy","value":"a"},'
+        '{"key":"Content-Security-Policy-Report-Only","value":"b"}]}]}}',
+      );
+      expect(cspValues(both), ['a', 'b']);
       expect(cspValues(jsonDecode('{"hosting":{}}')), isEmpty);
     });
   });
