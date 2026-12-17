@@ -559,7 +559,8 @@ func (f *Fanout) publicIDsOn(uid string) bool {
 	return f.d.Flags != nil && f.d.Flags.Enabled(uid, identity.PublicIDsFlag)
 }
 
-// prefsSuppress reports whether uid switched push off for the group of t (F6). It costs nothing unless FEATURE_NOTIFICATION_PREFS
+// prefsSuppress reports whether uid switched push off for the group of t (F6), or holds every visible push right now with
+// a pause or quiet hours (P1-9; a silent messaging nudge is never held). It costs nothing unless FEATURE_NOTIFICATION_PREFS
 // is on for uid and a Prefs lookup is wired, and one Firestore read per 60 s per recipient per instance when it is.
 func (f *Fanout) prefsSuppress(ctx context.Context, uid string, t Type) bool {
 	if f.d.Prefs == nil || f.d.Flags == nil || !f.d.Flags.Enabled(uid, PrefsFlagName) {
@@ -570,7 +571,7 @@ func (f *Fanout) prefsSuppress(ctx context.Context, uid string, t Type) bool {
 		f.d.Log.WarnContext(ctx, "notification_prefs_failed", "uid_hash", logger.HashUID(uid), "err", logger.RedactErr(err, uid))
 		return false
 	}
-	return !p.PushAllowed(t)
+	return !p.PushAllowed(t, f.d.Now())
 }
 
 // blockedBy reports whether actor has blocked recipient. The recipient's snapshot (already fetched) answers

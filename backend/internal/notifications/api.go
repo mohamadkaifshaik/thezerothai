@@ -98,7 +98,7 @@ const (
 	// moderator; TypeCommunityRemoved to the member a moderator removed without a ban; TypeCommunityOwner to the moderator
 	// the owner handed the community to. Each names a community (Event.CommunityID), never a post, writes one row per change and pushes; the
 	// recipient needs only `notifications` on. No preference group governs them (a change to your own standing in a
-	// community is always worth knowing).
+	// community is always worth knowing); the join and post-decision types below are the communities group.
 	TypeCommunityBanned           Type = "community_banned"
 	TypeCommunityUnbanned         Type = "community_unbanned"
 	TypeCommunityModeratorAdded   Type = "community_moderator_added"

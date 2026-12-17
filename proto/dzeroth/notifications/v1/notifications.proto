@@ -70,7 +70,8 @@ service NotificationService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
-  // Replaces the caller's push preferences (every group is sent; false = push off for that group). Same flags as
+  // Replaces the caller's push preferences (every group of fields 1-5 is sent; false = push off for that group; the
+  // fields added later, 6-8, keep their stored value when unset, so an older client never clears them). Same flags as
   // GetNotificationPrefs. The in-app list and the badge are never affected: a muted group still writes its row, only the
   // FCM push is skipped. The fan-out reads the preference through a 60 s per-instance cache, so another instance can keep
   // pushing for up to 60 s after the change. Idempotent by state (a full replace; an update equal to the stored value
@@ -225,9 +226,11 @@ message UnregisterDeviceRequest {
 
 message UnregisterDeviceResponse {}
 
-// Push on or off per notification type group. true = the push is sent (the default for everyone).
+// Push on or off per notification type group. true = the push is sent (the default for everyone). Quiet hours and a
+// pause hold every visible push (silent messaging sync nudges are never held); the in-app rows and the badge are never
+// affected by any field here.
 message NotificationPrefs {
-  // Plans: a join request, an accepted request, a cancelled plan.
+  // Plans: a join request, an accepted request, a cancelled plan, a changed plan.
   bool plans_push = 1;
   // Mentions and replies: MENTION, REPLY, QUOTE.
   bool mentions_replies_push = 2;
@@ -237,6 +240,28 @@ message NotificationPrefs {
   bool followers_push = 4;
   // Messages: the direct-message push (which has no in-app row).
   bool messages_push = 5;
+  // Communities: COMMUNITY_JOIN_REQUEST, COMMUNITY_JOIN_APPROVED, COMMUNITY_POST_APPROVED and COMMUNITY_POST_DECLINED. A
+  // change to your own standing (banned, unbanned, removed, moderator added or removed, made owner) is always pushed.
+  // Always set in responses (default true); unset in an update keeps the stored value.
+  optional bool communities_push = 6;
+  // Daily quiet hours in the caller's time zone. Always set in responses; unset in an update keeps the stored value.
+  QuietHours quiet_hours = 7;
+  // Every visible push is held until this time. Set in responses only while in the future. In an update: unset keeps
+  // the stored value, a time at or before now clears it, and a time more than 30 days ahead is INVALID_ARGUMENT +
+  // VALIDATION (metadata["field"] = "paused_until").
+  google.protobuf.Timestamp paused_until = 8;
+}
+
+// No visible push from start_minute (inclusive) to end_minute (exclusive), every day, in time_zone. end < start crosses
+// midnight (22:00 to 07:00 is start 1320, end 420).
+message QuietHours {
+  bool enabled = 1;
+  // Minutes after local midnight, 0-1439. When enabled, start != end (else INVALID_ARGUMENT + VALIDATION,
+  // metadata["field"] = "quiet_hours").
+  int32 start_minute = 2;
+  int32 end_minute = 3;
+  // IANA time zone, e.g. "Asia/Kolkata". Required when enabled; an unknown zone is INVALID_ARGUMENT + VALIDATION.
+  string time_zone = 4;
 }
 
 message GetNotificationPrefsRequest {}

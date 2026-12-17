@@ -108,7 +108,8 @@ type NotificationServiceClient interface {
 	// "notification_prefs" for the latter), before any lookup. A user who never saved anything has every group on (today's
 	// behaviour). Reads users/{caller}/settings/notifications (1 read). Rate limit: default per-minute bucket.
 	GetNotificationPrefs(context.Context, *connect.Request[v1.GetNotificationPrefsRequest]) (*connect.Response[v1.GetNotificationPrefsResponse], error)
-	// Replaces the caller's push preferences (every group is sent; false = push off for that group). Same flags as
+	// Replaces the caller's push preferences (every group of fields 1-5 is sent; false = push off for that group; the
+	// fields added later, 6-8, keep their stored value when unset, so an older client never clears them). Same flags as
 	// GetNotificationPrefs. The in-app list and the badge are never affected: a muted group still writes its row, only the
 	// FCM push is skipped. The fan-out reads the preference through a 60 s per-instance cache, so another instance can keep
 	// pushing for up to 60 s after the change. Idempotent by state (a full replace; an update equal to the stored value
@@ -248,7 +249,8 @@ type NotificationServiceHandler interface {
 	// "notification_prefs" for the latter), before any lookup. A user who never saved anything has every group on (today's
 	// behaviour). Reads users/{caller}/settings/notifications (1 read). Rate limit: default per-minute bucket.
 	GetNotificationPrefs(context.Context, *connect.Request[v1.GetNotificationPrefsRequest]) (*connect.Response[v1.GetNotificationPrefsResponse], error)
-	// Replaces the caller's push preferences (every group is sent; false = push off for that group). Same flags as
+	// Replaces the caller's push preferences (every group of fields 1-5 is sent; false = push off for that group; the
+	// fields added later, 6-8, keep their stored value when unset, so an older client never clears them). Same flags as
 	// GetNotificationPrefs. The in-app list and the badge are never affected: a muted group still writes its row, only the
 	// FCM push is skipped. The fan-out reads the preference through a 60 s per-instance cache, so another instance can keep
 	// pushing for up to 60 s after the change. Idempotent by state (a full replace; an update equal to the stored value

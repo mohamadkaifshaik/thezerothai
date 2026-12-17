@@ -71,7 +71,7 @@ func TestIntegration_PrefsSuppressedPushOnRedelivery(t *testing.T) {
 	store := NewPrefsStore(repo, rig.dir)
 	rig.f.d.Prefs = store
 	register(t, repo, "bob", "device-bbbbbbbbbbbb", "tok-b1", t0)
-	_, err := store.UpdatePrefs(ctx, "bob", goodKey, Prefs{Plans: true, MentionsReplies: true, LikesReposts: true, Followers: false, Messages: true})
+	_, err := store.UpdatePrefs(ctx, "bob", goodKey, upd(pr(true, true, true, false, true)))
 	mustNoErr(t, err)
 
 	ev := Event{Type: TypeFollow, ActorID: "alice", RecipientIDs: []string{"bob"}, At: t0}
@@ -85,7 +85,7 @@ func TestIntegration_PrefsSuppressedPushOnRedelivery(t *testing.T) {
 	if len(rows) != 1 || rows[0].Type != TypeFollow {
 		t.Fatalf("rows = %+v, want the follow row written despite the muted push", rows)
 	}
-	_, err = store.UpdatePrefs(ctx, "bob", goodKey, DefaultPrefs())
+	_, err = store.UpdatePrefs(ctx, "bob", goodKey, upd(DefaultPrefs()))
 	mustNoErr(t, err)
 	out, err = rig.f.Deliver(ctx, ev)
 	mustNoErr(t, err)
@@ -105,7 +105,7 @@ func TestIntegration_PrefsErasedAndExported(t *testing.T) {
 	repo := NewFirestoreRepo(client)
 	ctx := context.Background()
 	register(t, repo, "alice", "device-aaaaaaaaaaaa", "tok-a1", t0)
-	_, err := repo.SetPrefs(ctx, "alice", Prefs{Plans: false, MentionsReplies: true, LikesReposts: true, Followers: true, Messages: false}, t0)
+	_, err := repo.SetPrefs(ctx, "alice", Prefs{Plans: false, MentionsReplies: true, LikesReposts: true, Followers: true, Messages: false, Communities: true}, t0)
 	mustNoErr(t, err)
 	_, err = repo.SetPrefs(ctx, "bob", Prefs{}, t0)
 	mustNoErr(t, err)
@@ -120,7 +120,7 @@ func TestIntegration_PrefsErasedAndExported(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &out); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, buf.String())
 	}
-	if len(out.Settings.PushEnabled) != 5 || out.Settings.PushEnabled["plans"] || !out.Settings.PushEnabled["followers"] || out.Settings.PushEnabled["messages"] {
+	if len(out.Settings.PushEnabled) != len(Groups) || !out.Settings.PushEnabled["communities"] || out.Settings.PushEnabled["plans"] || !out.Settings.PushEnabled["followers"] || out.Settings.PushEnabled["messages"] {
 		t.Errorf("exported settings = %v", out.Settings.PushEnabled)
 	}
 	// A user who never saved anything exports the defaults.

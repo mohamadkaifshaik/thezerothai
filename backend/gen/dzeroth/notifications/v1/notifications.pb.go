@@ -792,10 +792,12 @@ func (*UnregisterDeviceResponse) Descriptor() ([]byte, []int) {
 	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{8}
 }
 
-// Push on or off per notification type group. true = the push is sent (the default for everyone).
+// Push on or off per notification type group. true = the push is sent (the default for everyone). Quiet hours and a
+// pause hold every visible push (silent messaging sync nudges are never held); the in-app rows and the badge are never
+// affected by any field here.
 type NotificationPrefs struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Plans: a join request, an accepted request, a cancelled plan.
+	// Plans: a join request, an accepted request, a cancelled plan, a changed plan.
 	PlansPush bool `protobuf:"varint,1,opt,name=plans_push,json=plansPush,proto3" json:"plans_push,omitempty"`
 	// Mentions and replies: MENTION, REPLY, QUOTE.
 	MentionsRepliesPush bool `protobuf:"varint,2,opt,name=mentions_replies_push,json=mentionsRepliesPush,proto3" json:"mentions_replies_push,omitempty"`
@@ -804,7 +806,16 @@ type NotificationPrefs struct {
 	// Followers: FOLLOW, FOLLOW_REQUEST, FOLLOW_ACCEPTED.
 	FollowersPush bool `protobuf:"varint,4,opt,name=followers_push,json=followersPush,proto3" json:"followers_push,omitempty"`
 	// Messages: the direct-message push (which has no in-app row).
-	MessagesPush  bool `protobuf:"varint,5,opt,name=messages_push,json=messagesPush,proto3" json:"messages_push,omitempty"`
+	MessagesPush bool `protobuf:"varint,5,opt,name=messages_push,json=messagesPush,proto3" json:"messages_push,omitempty"`
+	// Communities: every COMMUNITY_* type (your standing in a community, join requests you moderate, post decisions).
+	// Always set in responses (default true); unset in an update keeps the stored value.
+	CommunitiesPush *bool `protobuf:"varint,6,opt,name=communities_push,json=communitiesPush,proto3,oneof" json:"communities_push,omitempty"`
+	// Daily quiet hours in the caller's time zone. Always set in responses; unset in an update keeps the stored value.
+	QuietHours *QuietHours `protobuf:"bytes,7,opt,name=quiet_hours,json=quietHours,proto3" json:"quiet_hours,omitempty"`
+	// Every visible push is held until this time. Set in responses only while in the future. In an update: unset keeps
+	// the stored value, a time at or before now clears it, and a time more than 30 days ahead is INVALID_ARGUMENT +
+	// VALIDATION (metadata["field"] = "paused_until").
+	PausedUntil   *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=paused_until,json=pausedUntil,proto3" json:"paused_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -874,6 +885,100 @@ func (x *NotificationPrefs) GetMessagesPush() bool {
 	return false
 }
 
+func (x *NotificationPrefs) GetCommunitiesPush() bool {
+	if x != nil && x.CommunitiesPush != nil {
+		return *x.CommunitiesPush
+	}
+	return false
+}
+
+func (x *NotificationPrefs) GetQuietHours() *QuietHours {
+	if x != nil {
+		return x.QuietHours
+	}
+	return nil
+}
+
+func (x *NotificationPrefs) GetPausedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PausedUntil
+	}
+	return nil
+}
+
+// No visible push from start_minute (inclusive) to end_minute (exclusive), every day, in time_zone. end < start crosses
+// midnight (22:00 to 07:00 is start 1320, end 420).
+type QuietHours struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Minutes after local midnight, 0-1439. When enabled, start != end (else INVALID_ARGUMENT + VALIDATION,
+	// metadata["field"] = "quiet_hours").
+	StartMinute int32 `protobuf:"varint,2,opt,name=start_minute,json=startMinute,proto3" json:"start_minute,omitempty"`
+	EndMinute   int32 `protobuf:"varint,3,opt,name=end_minute,json=endMinute,proto3" json:"end_minute,omitempty"`
+	// IANA time zone, e.g. "Asia/Kolkata". Required when enabled; an unknown zone is INVALID_ARGUMENT + VALIDATION.
+	TimeZone      string `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QuietHours) Reset() {
+	*x = QuietHours{}
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QuietHours) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QuietHours) ProtoMessage() {}
+
+func (x *QuietHours) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QuietHours.ProtoReflect.Descriptor instead.
+func (*QuietHours) Descriptor() ([]byte, []int) {
+	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *QuietHours) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *QuietHours) GetStartMinute() int32 {
+	if x != nil {
+		return x.StartMinute
+	}
+	return 0
+}
+
+func (x *QuietHours) GetEndMinute() int32 {
+	if x != nil {
+		return x.EndMinute
+	}
+	return 0
+}
+
+func (x *QuietHours) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
+}
+
 type GetNotificationPrefsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -882,7 +987,7 @@ type GetNotificationPrefsRequest struct {
 
 func (x *GetNotificationPrefsRequest) Reset() {
 	*x = GetNotificationPrefsRequest{}
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[10]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +999,7 @@ func (x *GetNotificationPrefsRequest) String() string {
 func (*GetNotificationPrefsRequest) ProtoMessage() {}
 
 func (x *GetNotificationPrefsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[10]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1012,7 @@ func (x *GetNotificationPrefsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationPrefsRequest.ProtoReflect.Descriptor instead.
 func (*GetNotificationPrefsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{11}
 }
 
 type GetNotificationPrefsResponse struct {
@@ -919,7 +1024,7 @@ type GetNotificationPrefsResponse struct {
 
 func (x *GetNotificationPrefsResponse) Reset() {
 	*x = GetNotificationPrefsResponse{}
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[11]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +1036,7 @@ func (x *GetNotificationPrefsResponse) String() string {
 func (*GetNotificationPrefsResponse) ProtoMessage() {}
 
 func (x *GetNotificationPrefsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[11]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +1049,7 @@ func (x *GetNotificationPrefsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationPrefsResponse.ProtoReflect.Descriptor instead.
 func (*GetNotificationPrefsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetNotificationPrefsResponse) GetPrefs() *NotificationPrefs {
@@ -966,7 +1071,7 @@ type UpdateNotificationPrefsRequest struct {
 
 func (x *UpdateNotificationPrefsRequest) Reset() {
 	*x = UpdateNotificationPrefsRequest{}
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[12]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +1083,7 @@ func (x *UpdateNotificationPrefsRequest) String() string {
 func (*UpdateNotificationPrefsRequest) ProtoMessage() {}
 
 func (x *UpdateNotificationPrefsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[12]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +1096,7 @@ func (x *UpdateNotificationPrefsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNotificationPrefsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateNotificationPrefsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateNotificationPrefsRequest) GetIdempotencyKey() string {
@@ -1017,7 +1122,7 @@ type UpdateNotificationPrefsResponse struct {
 
 func (x *UpdateNotificationPrefsResponse) Reset() {
 	*x = UpdateNotificationPrefsResponse{}
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[13]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1029,7 +1134,7 @@ func (x *UpdateNotificationPrefsResponse) String() string {
 func (*UpdateNotificationPrefsResponse) ProtoMessage() {}
 
 func (x *UpdateNotificationPrefsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[13]
+	mi := &file_dzeroth_notifications_v1_notifications_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1042,7 +1147,7 @@ func (x *UpdateNotificationPrefsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNotificationPrefsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateNotificationPrefsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateNotificationPrefsResponse) GetPrefs() *NotificationPrefs {
@@ -1095,14 +1200,26 @@ const file_dzeroth_notifications_v1_notifications_proto_rawDesc = "" +
 	"\x17UnregisterDeviceRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\"\x1a\n" +
-	"\x18UnregisterDeviceResponse\"\xe0\x01\n" +
+	"\x18UnregisterDeviceResponse\"\xab\x03\n" +
 	"\x11NotificationPrefs\x12\x1d\n" +
 	"\n" +
 	"plans_push\x18\x01 \x01(\bR\tplansPush\x122\n" +
 	"\x15mentions_replies_push\x18\x02 \x01(\bR\x13mentionsRepliesPush\x12,\n" +
 	"\x12likes_reposts_push\x18\x03 \x01(\bR\x10likesRepostsPush\x12%\n" +
 	"\x0efollowers_push\x18\x04 \x01(\bR\rfollowersPush\x12#\n" +
-	"\rmessages_push\x18\x05 \x01(\bR\fmessagesPush\"\x1d\n" +
+	"\rmessages_push\x18\x05 \x01(\bR\fmessagesPush\x12.\n" +
+	"\x10communities_push\x18\x06 \x01(\bH\x00R\x0fcommunitiesPush\x88\x01\x01\x12E\n" +
+	"\vquiet_hours\x18\a \x01(\v2$.dzeroth.notifications.v1.QuietHoursR\n" +
+	"quietHours\x12=\n" +
+	"\fpaused_until\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\vpausedUntilB\x13\n" +
+	"\x11_communities_push\"\x85\x01\n" +
+	"\n" +
+	"QuietHours\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12!\n" +
+	"\fstart_minute\x18\x02 \x01(\x05R\vstartMinute\x12\x1d\n" +
+	"\n" +
+	"end_minute\x18\x03 \x01(\x05R\tendMinute\x12\x1b\n" +
+	"\ttime_zone\x18\x04 \x01(\tR\btimeZone\"\x1d\n" +
 	"\x1bGetNotificationPrefsRequest\"a\n" +
 	"\x1cGetNotificationPrefsResponse\x12A\n" +
 	"\x05prefs\x18\x01 \x01(\v2+.dzeroth.notifications.v1.NotificationPrefsR\x05prefs\"\x8c\x01\n" +
@@ -1163,7 +1280,7 @@ func file_dzeroth_notifications_v1_notifications_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_notifications_v1_notifications_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dzeroth_notifications_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_dzeroth_notifications_v1_notifications_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_dzeroth_notifications_v1_notifications_proto_goTypes = []any{
 	(NotificationType)(0),                   // 0: dzeroth.notifications.v1.NotificationType
 	(DevicePlatform)(0),                     // 1: dzeroth.notifications.v1.DevicePlatform
@@ -1177,42 +1294,45 @@ var file_dzeroth_notifications_v1_notifications_proto_goTypes = []any{
 	(*UnregisterDeviceRequest)(nil),         // 9: dzeroth.notifications.v1.UnregisterDeviceRequest
 	(*UnregisterDeviceResponse)(nil),        // 10: dzeroth.notifications.v1.UnregisterDeviceResponse
 	(*NotificationPrefs)(nil),               // 11: dzeroth.notifications.v1.NotificationPrefs
-	(*GetNotificationPrefsRequest)(nil),     // 12: dzeroth.notifications.v1.GetNotificationPrefsRequest
-	(*GetNotificationPrefsResponse)(nil),    // 13: dzeroth.notifications.v1.GetNotificationPrefsResponse
-	(*UpdateNotificationPrefsRequest)(nil),  // 14: dzeroth.notifications.v1.UpdateNotificationPrefsRequest
-	(*UpdateNotificationPrefsResponse)(nil), // 15: dzeroth.notifications.v1.UpdateNotificationPrefsResponse
-	(*v1.AuthorSnapshot)(nil),               // 16: dzeroth.common.v1.AuthorSnapshot
-	(*timestamppb.Timestamp)(nil),           // 17: google.protobuf.Timestamp
+	(*QuietHours)(nil),                      // 12: dzeroth.notifications.v1.QuietHours
+	(*GetNotificationPrefsRequest)(nil),     // 13: dzeroth.notifications.v1.GetNotificationPrefsRequest
+	(*GetNotificationPrefsResponse)(nil),    // 14: dzeroth.notifications.v1.GetNotificationPrefsResponse
+	(*UpdateNotificationPrefsRequest)(nil),  // 15: dzeroth.notifications.v1.UpdateNotificationPrefsRequest
+	(*UpdateNotificationPrefsResponse)(nil), // 16: dzeroth.notifications.v1.UpdateNotificationPrefsResponse
+	(*v1.AuthorSnapshot)(nil),               // 17: dzeroth.common.v1.AuthorSnapshot
+	(*timestamppb.Timestamp)(nil),           // 18: google.protobuf.Timestamp
 }
 var file_dzeroth_notifications_v1_notifications_proto_depIdxs = []int32{
 	0,  // 0: dzeroth.notifications.v1.Notification.type:type_name -> dzeroth.notifications.v1.NotificationType
-	16, // 1: dzeroth.notifications.v1.Notification.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
-	17, // 2: dzeroth.notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	16, // 3: dzeroth.notifications.v1.Notification.actors:type_name -> dzeroth.common.v1.AuthorSnapshot
+	17, // 1: dzeroth.notifications.v1.Notification.actor:type_name -> dzeroth.common.v1.AuthorSnapshot
+	18, // 2: dzeroth.notifications.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	17, // 3: dzeroth.notifications.v1.Notification.actors:type_name -> dzeroth.common.v1.AuthorSnapshot
 	2,  // 4: dzeroth.notifications.v1.ListNotificationsResponse.notifications:type_name -> dzeroth.notifications.v1.Notification
-	17, // 5: dzeroth.notifications.v1.ListNotificationsResponse.seen_at:type_name -> google.protobuf.Timestamp
-	17, // 6: dzeroth.notifications.v1.MarkNotificationsSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
+	18, // 5: dzeroth.notifications.v1.ListNotificationsResponse.seen_at:type_name -> google.protobuf.Timestamp
+	18, // 6: dzeroth.notifications.v1.MarkNotificationsSeenResponse.seen_at:type_name -> google.protobuf.Timestamp
 	1,  // 7: dzeroth.notifications.v1.RegisterDeviceRequest.platform:type_name -> dzeroth.notifications.v1.DevicePlatform
-	11, // 8: dzeroth.notifications.v1.GetNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
-	11, // 9: dzeroth.notifications.v1.UpdateNotificationPrefsRequest.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
-	11, // 10: dzeroth.notifications.v1.UpdateNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
-	3,  // 11: dzeroth.notifications.v1.NotificationService.ListNotifications:input_type -> dzeroth.notifications.v1.ListNotificationsRequest
-	5,  // 12: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:input_type -> dzeroth.notifications.v1.MarkNotificationsSeenRequest
-	7,  // 13: dzeroth.notifications.v1.NotificationService.RegisterDevice:input_type -> dzeroth.notifications.v1.RegisterDeviceRequest
-	9,  // 14: dzeroth.notifications.v1.NotificationService.UnregisterDevice:input_type -> dzeroth.notifications.v1.UnregisterDeviceRequest
-	12, // 15: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:input_type -> dzeroth.notifications.v1.GetNotificationPrefsRequest
-	14, // 16: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:input_type -> dzeroth.notifications.v1.UpdateNotificationPrefsRequest
-	4,  // 17: dzeroth.notifications.v1.NotificationService.ListNotifications:output_type -> dzeroth.notifications.v1.ListNotificationsResponse
-	6,  // 18: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:output_type -> dzeroth.notifications.v1.MarkNotificationsSeenResponse
-	8,  // 19: dzeroth.notifications.v1.NotificationService.RegisterDevice:output_type -> dzeroth.notifications.v1.RegisterDeviceResponse
-	10, // 20: dzeroth.notifications.v1.NotificationService.UnregisterDevice:output_type -> dzeroth.notifications.v1.UnregisterDeviceResponse
-	13, // 21: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:output_type -> dzeroth.notifications.v1.GetNotificationPrefsResponse
-	15, // 22: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:output_type -> dzeroth.notifications.v1.UpdateNotificationPrefsResponse
-	17, // [17:23] is the sub-list for method output_type
-	11, // [11:17] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	12, // 8: dzeroth.notifications.v1.NotificationPrefs.quiet_hours:type_name -> dzeroth.notifications.v1.QuietHours
+	18, // 9: dzeroth.notifications.v1.NotificationPrefs.paused_until:type_name -> google.protobuf.Timestamp
+	11, // 10: dzeroth.notifications.v1.GetNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
+	11, // 11: dzeroth.notifications.v1.UpdateNotificationPrefsRequest.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
+	11, // 12: dzeroth.notifications.v1.UpdateNotificationPrefsResponse.prefs:type_name -> dzeroth.notifications.v1.NotificationPrefs
+	3,  // 13: dzeroth.notifications.v1.NotificationService.ListNotifications:input_type -> dzeroth.notifications.v1.ListNotificationsRequest
+	5,  // 14: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:input_type -> dzeroth.notifications.v1.MarkNotificationsSeenRequest
+	7,  // 15: dzeroth.notifications.v1.NotificationService.RegisterDevice:input_type -> dzeroth.notifications.v1.RegisterDeviceRequest
+	9,  // 16: dzeroth.notifications.v1.NotificationService.UnregisterDevice:input_type -> dzeroth.notifications.v1.UnregisterDeviceRequest
+	13, // 17: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:input_type -> dzeroth.notifications.v1.GetNotificationPrefsRequest
+	15, // 18: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:input_type -> dzeroth.notifications.v1.UpdateNotificationPrefsRequest
+	4,  // 19: dzeroth.notifications.v1.NotificationService.ListNotifications:output_type -> dzeroth.notifications.v1.ListNotificationsResponse
+	6,  // 20: dzeroth.notifications.v1.NotificationService.MarkNotificationsSeen:output_type -> dzeroth.notifications.v1.MarkNotificationsSeenResponse
+	8,  // 21: dzeroth.notifications.v1.NotificationService.RegisterDevice:output_type -> dzeroth.notifications.v1.RegisterDeviceResponse
+	10, // 22: dzeroth.notifications.v1.NotificationService.UnregisterDevice:output_type -> dzeroth.notifications.v1.UnregisterDeviceResponse
+	14, // 23: dzeroth.notifications.v1.NotificationService.GetNotificationPrefs:output_type -> dzeroth.notifications.v1.GetNotificationPrefsResponse
+	16, // 24: dzeroth.notifications.v1.NotificationService.UpdateNotificationPrefs:output_type -> dzeroth.notifications.v1.UpdateNotificationPrefsResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_notifications_v1_notifications_proto_init() }
@@ -1220,13 +1340,14 @@ func file_dzeroth_notifications_v1_notifications_proto_init() {
 	if File_dzeroth_notifications_v1_notifications_proto != nil {
 		return
 	}
+	file_dzeroth_notifications_v1_notifications_proto_msgTypes[9].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_notifications_v1_notifications_proto_rawDesc), len(file_dzeroth_notifications_v1_notifications_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
