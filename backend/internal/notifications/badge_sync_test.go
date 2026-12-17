@@ -99,8 +99,8 @@ func TestDeliver_BadgeSync(t *testing.T) {
 		r.repo.devices["bob"] = append(r.repo.devices["bob"], Device{ID: "dev-2", Token: "tok-2", Platform: PlatformIOS}, Device{ID: "dev-3", Token: "tok-3", Platform: PlatformWeb})
 		out, err := r.f.Deliver(context.Background(), Event{Type: TypeBadgeSync, ActorID: "bob", RecipientIDs: []string{"bob"}, At: t0})
 		mustNoErr(t, err)
-		if out.Pushed != 2 || out.Created != 0 || len(r.repo.rows["bob"]) != 0 {
-			t.Fatalf("outcome = %+v rows = %v, want 2 pushes (not the web device) and no row", out, r.repo.rows["bob"])
+		if out.Pushed != 3 || out.Created != 0 || len(r.repo.rows["bob"]) != 0 {
+			t.Fatalf("outcome = %+v rows = %v, want 3 pushes (web too) and no row", out, r.repo.rows["bob"])
 		}
 		for _, s := range r.sender.sent {
 			if s.Push.Type != TypeBadgeSync || s.Push.ConversationID != "" || s.Push.ActorID != "" || s.Push.Badge != nil {

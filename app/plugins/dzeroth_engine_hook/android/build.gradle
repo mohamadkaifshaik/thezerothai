@@ -1,0 +1,23 @@
+// Java only (no Kotlin plugin): the app's own channels stay in the app module; this module just calls the app's hook.
+group 'com.dzeroth.enginehook'
+version '1.0'
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'com.dzeroth.enginehook'
+    compileSdkVersion 36
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        minSdkVersion 21
+    }
+}
+
+dependencies {
+    implementation 'androidx.annotation:annotation:1.7.1'
+}
