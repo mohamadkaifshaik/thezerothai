@@ -269,6 +269,11 @@ type Outcome struct {
 	// PrefSuppressed counts pushes skipped because the recipient switched that type group's push off (F6). The row, if
 	// the type has one, was written.
 	PrefSuppressed int
+	// PushRetry counts recipients whose push reached no device for a retryable reason on a delivery that may retry: the
+	// row was marked push-pending and the delivery asked Pub/Sub to redeliver (P1-2).
+	PushRetry int
+	// PushResumed counts pushes sent on a redelivery for a row still marked push-pending.
+	PushResumed int
 }
 
 // Deliver processes one event idempotently. A non-nil error means "retry": at least one recipient hit
@@ -287,6 +292,35 @@ type Outcome struct {
 // until its 90-day TTL; the purge cannot find it by uid afterwards (the account-lifecycle backstop keys on
 // users/{uid}, deleted last).
 func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
+	return f.deliver(ctx, e, false)
+}
+
+// MaxPushRetryAttempts bounds the push retry (P1-2): a push that reached no device for a retryable reason asks for a
+// redelivery only on Pub/Sub delivery attempts below this one. The attempt that reaches it sends what it can and
+// acknowledges, so an FCM outage costs at most this many deliveries per event and never dead-letters a delivery whose
+// rows are all written. It stays below the subscription's max_delivery_attempts (5).
+const MaxPushRetryAttempts = 3
+
+// errPushRetry is the error a delivery returns when a push should be tried again on redelivery (never logged with ids).
+var errPushRetry = errors.New("notifications: push reached no device, retryable")
+
+// PushRetryStore is the optional storage of the push-pending marker (FirestoreRepo implements it). A Repo without it
+// keeps pushes at most once.
+type PushRetryStore interface {
+	// PushPending reports whether row id of uid is marked push-pending (a missing row is false).
+	PushPending(ctx context.Context, uid, id string) (bool, error)
+	// SetPushPending sets or clears the marker (a missing row is not an error).
+	SetPushPending(ctx context.Context, uid, id string, pending bool) error
+}
+
+// deliver is Deliver; retryPush says whether a push that reached no device for a retryable reason may mark its row
+// push-pending and ask for a redelivery (the push handler's early attempts). Inline delivery never retries: nothing
+// would redeliver it.
+//
+// The marker costs nothing on the happy path. A failed push writes it once (one field update) and fails the delivery;
+// on the redelivery the row is a duplicate, and only a duplicate that is not a like reads the marker (one read). A
+// like's push is never retried: its row folds the next like of the hour, which pushes nothing either way.
+func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome, error) {
 	var out Outcome
 	if reason := validateEvent(e); reason != "" {
 		out.Dropped++
@@ -336,7 +370,12 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 	type pending struct {
 		uid string
 		p   Push
+		// rowID is the row a retryable push marks; empty for push-only types (no row, never retried).
+		rowID string
+		// resumed is a redelivery of a row still marked push-pending: the marker is cleared once the push is settled.
+		resumed bool
 	}
+	retryStore, _ := f.d.Repo.(PushRetryStore)
 	var toPush []pending
 	var createdFor []string
 	var errs []error
@@ -347,7 +386,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		}
 		if r == e.ActorID && e.Type.pushOnly() {
 			// Self-device sync nudge (e.g., CommitConversation adding another own device): skip graph block/mute check.
-			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
+			toPush = append(toPush, pending{uid: r, p: Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
 			continue
 		}
 		snap, err := f.d.Social.Snapshot(ctx, r)
@@ -387,7 +426,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		if e.Type.pushOnly() {
 			// No row, no ForgetUnread, no badge move. The push below is the whole delivery; a redelivery
 			// sends at most one more, which the device collapses on the `message` key.
-			toPush = append(toPush, pending{r, Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
+			toPush = append(toPush, pending{uid: r, p: Push{Type: e.Type, ConversationID: e.ConversationID, MessageID: e.pushMessageID()}})
 			continue
 		}
 		if e.Type == TypeMention && f.d.MentionRowLimit != nil {
@@ -408,6 +447,16 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		}
 		if !created {
 			out.Duplicate++
+			if e.Type != TypeLike && retryStore != nil {
+				// A redelivery after a failed push: the row exists, and its marker says the push is still owed.
+				owed, err := retryStore.PushPending(ctx, r, n.ID)
+				if err != nil {
+					errs = append(errs, fmt.Errorf("push pending: %w", err))
+				} else if owed {
+					toPush = append(toPush, pending{uid: r, p: f.rowPush(e, n.ID, r, ap), rowID: n.ID, resumed: true})
+				}
+				continue
+			}
 			if e.Type == TypeLike {
 				if err := f.foldLike(ctx, r, n.ID, actor, now); err != nil {
 					errs = append(errs, err)
@@ -421,12 +470,7 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 		}
 		out.Created++
 		createdFor = append(createdFor, r)
-		p := Push{Type: e.Type, NotificationID: n.ID, PostID: e.PostID, ActorID: e.ActorID, BeaconID: e.BeaconID, CommunityID: e.CommunityID}
-		if f.publicIDsOn(r) {
-			// The actor's public id comes from the profile loaded above: no extra read.
-			p.PublicIDs, p.ActorPublicID = true, ap.PublicID
-		}
-		toPush = append(toPush, pending{r, p})
+		toPush = append(toPush, pending{uid: r, p: f.rowPush(e, n.ID, r, ap), rowID: n.ID})
 	}
 	// A concurrent GetMe on this instance may have re-cached the recipient's unread count between the status read
 	// above and this write (it would then serve the pre-write badge until the cache TTL). Evict only the unread
@@ -441,31 +485,72 @@ func (f *Fanout) Deliver(ctx context.Context, e Event) (Outcome, error) {
 	for _, pd := range toPush {
 		if f.prefsSuppress(ctx, pd.uid, pd.p.Type) {
 			out.PrefSuppressed++
+			f.settlePush(ctx, retryStore, pd.uid, pd.rowID, pd.resumed)
 			continue
 		}
 		if pd.p.Type.pushOnly() {
 			if f.d.MessagePushLimit != nil {
 				if ok, _ := f.d.MessagePushLimit.Allow(messageLimitKey(pd.uid)); !ok {
 					out.Throttled++
-					continue
+					continue // push-only: no row, no marker
 				}
 			}
 		} else if pd.p.Type.directSocial() && f.d.DirectPushLimit != nil {
 			if ok, _ := f.d.DirectPushLimit.Allow(directLimitKey(pd.uid)); !ok {
 				out.Throttled++
+				f.settlePush(ctx, retryStore, pd.uid, pd.rowID, pd.resumed)
 				continue
 			}
 		} else if f.d.PushLimit != nil {
 			if ok, _ := f.d.PushLimit.Allow(pd.uid); !ok {
 				out.Throttled++
+				f.settlePush(ctx, retryStore, pd.uid, pd.rowID, pd.resumed)
 				continue
 			}
 		}
-		pushed, pruned := f.push(ctx, pd.uid, pd.p)
+		pushed, pruned, retryable := f.push(ctx, pd.uid, pd.p)
 		out.Pushed += pushed
 		out.Pruned += pruned
+		if pd.resumed && pushed > 0 {
+			out.PushResumed++
+		}
+		if retryable && retryPush && pd.rowID != "" && retryStore != nil {
+			// Nothing reached the recipient and FCM may accept it later: owe the push and ask for a redelivery. A failed
+			// marker write is a retry too (the redelivery then finds no marker and the push is lost, as before).
+			out.PushRetry++
+			if !pd.resumed {
+				if err := retryStore.SetPushPending(ctx, pd.uid, pd.rowID, true); err != nil {
+					errs = append(errs, fmt.Errorf("push pending: %w", err))
+					continue
+				}
+			}
+			errs = append(errs, errPushRetry)
+			continue
+		}
+		f.settlePush(ctx, retryStore, pd.uid, pd.rowID, pd.resumed)
 	}
 	return out, errors.Join(errs...)
+}
+
+// rowPush is the push of a row-bearing event for recipient r: ids only, the actor by public id when the recipient has
+// FEATURE_PUBLIC_IDS on (from the profile already loaded, no read).
+func (f *Fanout) rowPush(e Event, rowID, r string, ap identity.Profile) Push {
+	p := Push{Type: e.Type, NotificationID: rowID, PostID: e.PostID, ActorID: e.ActorID, BeaconID: e.BeaconID, CommunityID: e.CommunityID}
+	if f.publicIDsOn(r) {
+		p.PublicIDs, p.ActorPublicID = true, ap.PublicID
+	}
+	return p
+}
+
+// settlePush clears the push-pending marker of a resumed row once its push is settled (sent, skipped by a preference
+// or a limit, or given up on the last retrying attempt). A failed clear only costs one more read on a later redelivery.
+func (f *Fanout) settlePush(ctx context.Context, store PushRetryStore, uid, rowID string, resumed bool) {
+	if !resumed || store == nil || rowID == "" {
+		return
+	}
+	if err := store.SetPushPending(ctx, uid, rowID, false); err != nil {
+		f.d.Log.WarnContext(ctx, "notification_push_pending_clear_failed", "uid_hash", logger.HashUID(uid), "row_hash", logger.HashUID(rowID))
+	}
 }
 
 // publicIDsOn is FEATURE_PUBLIC_IDS for the recipient, from the in-memory flags registry (no read). An unwired checker
@@ -504,17 +589,20 @@ func (f *Fanout) blockedBy(ctx context.Context, recipient, actor string, snap gr
 	return as.Blocked[recipient], nil
 }
 
-// push sends to every registered device of uid. Delivery is at most once and best effort: the row is the source of
-// truth, and a push failure never fails the delivery (a redelivery would find the row and not push again anyway).
-func (f *Fanout) push(ctx context.Context, uid string, p Push) (pushed, pruned int) {
+// push sends to every registered device of uid. The row is the source of truth and push stays best effort: push never
+// fails the delivery itself. retryable reports that nothing reached a device while at least one failure may succeed
+// later (a failed device read, or an FCM code in retryableFCMCodes); deliver decides whether to ask for a redelivery.
+// A push that reached any device is never retried, so no device sees it twice.
+func (f *Fanout) push(ctx context.Context, uid string, p Push) (pushed, pruned int, retryable bool) {
 	if f.d.Sender == nil {
-		return 0, 0
+		return 0, 0, false
 	}
 	devices, err := f.d.Repo.Devices(ctx, uid, MaxDevicesPerUser)
 	if err != nil {
 		f.d.Log.WarnContext(ctx, "notification_devices_failed", "uid_hash", logger.HashUID(uid), "err", logger.RedactErr(err, uid))
-		return 0, 0
+		return 0, 0, true
 	}
+	transient := false
 	for _, d := range devices {
 		dp := p
 		if p.Type == TypeMessage {
@@ -538,10 +626,18 @@ func (f *Fanout) push(ctx context.Context, uid string, p Push) (pushed, pruned i
 			}
 			// A fixed FCM code only (never err.Error(), which may echo the token). The device is kept.
 			f.d.Log.WarnContext(ctx, "notification_push_failed", "uid_hash", logger.HashUID(uid), "platform", string(d.Platform), "type", string(p.Type), "fcm_code", code)
+			if retryableFCMCodes[code] {
+				transient = true
+			}
 		}
 	}
-	return pushed, pruned
+	return pushed, pruned, pushed == 0 && transient
 }
+
+// retryableFCMCodes are the send failures a later attempt may get past: FCM or the network was briefly unavailable, or
+// the project was over its send quota. Configuration errors (INVALID_ARGUMENT, auth, permission) are not retried: every
+// attempt would fail the same way. UNKNOWN covers a client creation error and a timeout.
+var retryableFCMCodes = map[string]bool{"UNAVAILABLE": true, "INTERNAL": true, "QUOTA_EXCEEDED": true, "UNKNOWN": true}
 
 // Handler is the Pub/Sub push endpoint (/internal/pubsub/notifications-fanout, behind the OIDC middleware).
 // 2xx acknowledges (including malformed or permanently undeliverable messages, so they never reach the DLQ);
@@ -568,11 +664,13 @@ func (f *Fanout) Handler() http.Handler {
 		ctx, cancel := context.WithTimeout(ctx, handlerBudget)
 		defer cancel()
 		started := f.d.Now()
-		out, derr := f.Deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, At: time.UnixMilli(m.AtMillis)})
+		// A push that reached no device asks for a redelivery only on the early attempts (MaxPushRetryAttempts). An
+		// unknown attempt (0: no dead-letter policy) is the first.
+		out, derr := f.deliver(ctx, Event{Type: m.Type, ActorID: m.ActorID, RecipientIDs: m.RecipientIDs, PostID: m.PostID, ConversationID: m.ConversationID, MessageID: m.MessageID, BeaconID: m.BeaconID, CommunityID: m.CommunityID, At: time.UnixMilli(m.AtMillis)}, max(d.Attempt, 1) < MaxPushRetryAttempts)
 		attrs := append([]any{
 			"event", "notification_delivery", "type", string(m.Type), "message_id", d.MessageID, "delivery_attempt", d.Attempt,
 			"recipients", len(m.RecipientIDs), "created", out.Created, "duplicate", out.Duplicate, "suppressed", out.Suppressed, "suppressed_protected", out.SuppressedProtected,
-			"dropped", out.Dropped, "pushed", out.Pushed, "pruned", out.Pruned, "push_throttled", out.Throttled, "mention_capped", out.MentionCapped, "push_pref_suppressed", out.PrefSuppressed,
+			"dropped", out.Dropped, "pushed", out.Pushed, "pruned", out.Pruned, "push_throttled", out.Throttled, "mention_capped", out.MentionCapped, "push_pref_suppressed", out.PrefSuppressed, "push_retry", out.PushRetry, "push_resumed", out.PushResumed,
 			"rpc", fanoutRPC,
 			"elapsed_ms", f.d.Now().Sub(started).Milliseconds(),
 		}, logger.TraceAttrs(ctx)...)
