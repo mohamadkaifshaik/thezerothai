@@ -5,7 +5,6 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +12,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	keysv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/keys/v1"
 )
 
@@ -202,11 +202,8 @@ func TestWriteProof_UploadNeedsTheDevicesOwnProof(t *testing.T) {
 func TestWriteProof_UploadForAnUnlistedDeviceIsTheRepositorysAnswer(t *testing.T) {
 	r := newProofRig(t, true)
 	r.register(t, devA2)
-	// devA1 was never registered: no proof is asked for, the repository answers ErrNotFound as before.
-	err := r.upload("", [][]byte{[]byte("kp")}, nil)
-	if !errors.Is(err, ErrNotFound) {
-		t.Fatalf("upload for an unregistered device = %v, want ErrNotFound", err)
-	}
+	// devA1 was never registered: no proof is asked for, the repository answers NOT_FOUND as before.
+	wantErr(t, r.upload("", [][]byte{[]byte("kp")}, nil), connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
 }
 
 func TestWriteProof_SignOut(t *testing.T) {
