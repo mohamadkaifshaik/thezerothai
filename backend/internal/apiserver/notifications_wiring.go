@@ -57,14 +57,20 @@ func (a *accountAges) IsNew(uid string) (isNew, known bool) {
 // before ListenAndServe (the same pattern as graph.SetDirectory). An empty slot drops events.
 type emitterSlot struct {
 	em notifications.Emitter
+	// retry stages a row-bearing event whose publish failed in the outbox (audit P1-1); filled once the outbox exists.
+	// Nil keeps the old best effort.
+	retry *notificationEventRetry
 }
 
 func (s *emitterSlot) emit(ctx context.Context, e notifications.Event) {
 	if s.em == nil {
 		return
 	}
-	// Best effort: Emit already logged a failure, and a lost notification must never fail a follow or a post.
-	_ = s.emitErr(ctx, e)
+	// Never fails the producer: Emit already logged a failure, and a lost notification must never fail a follow or a
+	// post. A failed row-bearing event is staged for the outbox sweep instead of being lost.
+	if err := s.emitErr(ctx, e); err != nil {
+		s.retry.stage(ctx, e)
+	}
 }
 
 // emitErr is emit for a producer that retries (the beacon cancellation outbox): it returns Emit's error. An empty slot

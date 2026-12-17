@@ -229,6 +229,10 @@ func (t Type) pushOnly() bool {
 	return t == TypeMessage || t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupMessage || t == TypeGroupSync
 }
 
+// PushOnly reports whether events of type t produce a push and no row (the messaging types). Producers outside this
+// package use it to keep such events out of the durable notification retry: a late message push is noise.
+func (t Type) PushOnly() bool { return t.pushOnly() }
+
 // silentPush reports whether events of type t are data-only nudges with no visible OS notification banner.
 func (t Type) silentPush() bool {
 	return t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupSync
