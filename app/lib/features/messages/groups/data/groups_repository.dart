@@ -201,4 +201,12 @@ class KeysGroupClaims implements GroupKeyClaims {
     idempotencyKey: idempotencyKey,
     groupId: groupId,
   );
+
+  @override
+  Future<kpb.GetKeyDevicesResponse> devices({
+    required List<String> userIds,
+    String groupId = '',
+  }) => groupId.isEmpty
+      ? _keys.getDevices(userIds)
+      : _keys.getDevicesForGroup(userIds, groupId: groupId);
 }

@@ -30,12 +30,21 @@ abstract interface class GroupApi {
   Future<pb.Group> rejoin(pb.RejoinGroupRequest request);
 }
 
-/// Key-package claims ([groupId] set: a co-member's devices in that group).
+/// Key-package claims and the directory they are checked against ([groupId]
+/// set: co-members' devices in that group).
 abstract interface class GroupKeyClaims {
   Future<kpb.ClaimKeyPackagesResponse> claim({
     required String userId,
     String excludeDeviceId = '',
     required String idempotencyKey,
+    String groupId = '',
+  });
+
+  /// `GetKeyDevices` for 1-10 users (the caller's own id allowed), answered
+  /// in the order asked. With [groupId], every other user must be a member of
+  /// that encrypted group with the caller.
+  Future<kpb.GetKeyDevicesResponse> devices({
+    required List<String> userIds,
     String groupId = '',
   });
 }
