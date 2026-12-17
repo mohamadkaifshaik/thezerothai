@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$NotificationPrefsState {
 
- NotificationPrefsStatus get status; NotificationPushPrefs? get prefs; NotificationPrefsGroup? get saving; AppException? get loadError; AppException? get error; int get serial;
+ NotificationPrefsStatus get status; NotificationPushPrefs? get prefs; NotificationPrefsGroup? get saving;/// Quiet hours or the pause is being saved.
+ bool get savingSchedule; AppException? get loadError; AppException? get error; int get serial;
 /// Create a copy of NotificationPrefsState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +28,20 @@ $NotificationPrefsStateCopyWith<NotificationPrefsState> get copyWith => _$Notifi
 @override
 bool operator ==(Object other) {
   final _this = this as NotificationPrefsState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPrefsState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.prefs, _this.prefs) || other.prefs == _this.prefs)&&(identical(other.saving, _this.saving) || other.saving == _this.saving)&&(identical(other.loadError, _this.loadError) || other.loadError == _this.loadError)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.serial, _this.serial) || other.serial == _this.serial));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NotificationPrefsState&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.prefs, _this.prefs) || other.prefs == _this.prefs)&&(identical(other.saving, _this.saving) || other.saving == _this.saving)&&(identical(other.savingSchedule, _this.savingSchedule) || other.savingSchedule == _this.savingSchedule)&&(identical(other.loadError, _this.loadError) || other.loadError == _this.loadError)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.serial, _this.serial) || other.serial == _this.serial));
 }
 
 
 @override
 int get hashCode {
   final _this = this as NotificationPrefsState;
-  return Object.hash(runtimeType,_this.status,_this.prefs,_this.saving,_this.loadError,_this.error,_this.serial);
+  return Object.hash(runtimeType,_this.status,_this.prefs,_this.saving,_this.savingSchedule,_this.loadError,_this.error,_this.serial);
 }
 
 @override
 String toString() {
   final _this = this as NotificationPrefsState;
-  return 'NotificationPrefsState(status: ${_this.status}, prefs: ${_this.prefs}, saving: ${_this.saving}, loadError: ${_this.loadError}, error: ${_this.error}, serial: ${_this.serial})';
+  return 'NotificationPrefsState(status: ${_this.status}, prefs: ${_this.prefs}, saving: ${_this.saving}, savingSchedule: ${_this.savingSchedule}, loadError: ${_this.loadError}, error: ${_this.error}, serial: ${_this.serial})';
 }
 
 
@@ -51,7 +52,7 @@ abstract mixin class $NotificationPrefsStateCopyWith<$Res>  {
   factory $NotificationPrefsStateCopyWith(NotificationPrefsState value, $Res Function(NotificationPrefsState) _then) = _$NotificationPrefsStateCopyWithImpl;
 @useResult
 $Res call({
- NotificationPrefsStatus status, NotificationPushPrefs? prefs, NotificationPrefsGroup? saving, AppException? loadError, AppException? error, int serial
+ NotificationPrefsStatus status, NotificationPushPrefs? prefs, NotificationPrefsGroup? saving, bool savingSchedule, AppException? loadError, AppException? error, int serial
 });
 
 
@@ -68,12 +69,13 @@ class _$NotificationPrefsStateCopyWithImpl<$Res>
 
 /// Create a copy of NotificationPrefsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? prefs = freezed,Object? saving = freezed,Object? loadError = freezed,Object? error = freezed,Object? serial = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? status = null,Object? prefs = freezed,Object? saving = freezed,Object? savingSchedule = null,Object? loadError = freezed,Object? error = freezed,Object? serial = null,}) {
   return _then(NotificationPrefsState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as NotificationPrefsStatus,prefs: freezed == prefs ? _self.prefs : prefs // ignore: cast_nullable_to_non_nullable
 as NotificationPushPrefs?,saving: freezed == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
-as NotificationPrefsGroup?,loadError: freezed == loadError ? _self.loadError : loadError // ignore: cast_nullable_to_non_nullable
+as NotificationPrefsGroup?,savingSchedule: null == savingSchedule ? _self.savingSchedule : savingSchedule // ignore: cast_nullable_to_non_nullable
+as bool,loadError: freezed == loadError ? _self.loadError : loadError // ignore: cast_nullable_to_non_nullable
 as AppException?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as AppException?,serial: null == serial ? _self.serial : serial // ignore: cast_nullable_to_non_nullable
 as int,
@@ -161,10 +163,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( NotificationPrefsStatus status,  NotificationPushPrefs? prefs,  NotificationPrefsGroup? saving,  AppException? loadError,  AppException? error,  int serial)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( NotificationPrefsStatus status,  NotificationPushPrefs? prefs,  NotificationPrefsGroup? saving,  bool savingSchedule,  AppException? loadError,  AppException? error,  int serial)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _NotificationPrefsState() when $default != null:
-return $default(_that.status,_that.prefs,_that.saving,_that.loadError,_that.error,_that.serial);case _:
+return $default(_that.status,_that.prefs,_that.saving,_that.savingSchedule,_that.loadError,_that.error,_that.serial);case _:
   return orElse();
 
 }
@@ -182,10 +184,10 @@ return $default(_that.status,_that.prefs,_that.saving,_that.loadError,_that.erro
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( NotificationPrefsStatus status,  NotificationPushPrefs? prefs,  NotificationPrefsGroup? saving,  AppException? loadError,  AppException? error,  int serial)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( NotificationPrefsStatus status,  NotificationPushPrefs? prefs,  NotificationPrefsGroup? saving,  bool savingSchedule,  AppException? loadError,  AppException? error,  int serial)  $default,) {final _that = this;
 switch (_that) {
 case _NotificationPrefsState():
-return $default(_that.status,_that.prefs,_that.saving,_that.loadError,_that.error,_that.serial);case _:
+return $default(_that.status,_that.prefs,_that.saving,_that.savingSchedule,_that.loadError,_that.error,_that.serial);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +204,10 @@ return $default(_that.status,_that.prefs,_that.saving,_that.loadError,_that.erro
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( NotificationPrefsStatus status,  NotificationPushPrefs? prefs,  NotificationPrefsGroup? saving,  AppException? loadError,  AppException? error,  int serial)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( NotificationPrefsStatus status,  NotificationPushPrefs? prefs,  NotificationPrefsGroup? saving,  bool savingSchedule,  AppException? loadError,  AppException? error,  int serial)?  $default,) {final _that = this;
 switch (_that) {
 case _NotificationPrefsState() when $default != null:
-return $default(_that.status,_that.prefs,_that.saving,_that.loadError,_that.error,_that.serial);case _:
+return $default(_that.status,_that.prefs,_that.saving,_that.savingSchedule,_that.loadError,_that.error,_that.serial);case _:
   return null;
 
 }
@@ -216,13 +218,15 @@ return $default(_that.status,_that.prefs,_that.saving,_that.loadError,_that.erro
 /// @nodoc
 
 
-class _NotificationPrefsState implements NotificationPrefsState {
-  const _NotificationPrefsState({this.status = NotificationPrefsStatus.loading, this.prefs, this.saving, this.loadError, this.error, this.serial = 0});
+class _NotificationPrefsState extends NotificationPrefsState {
+  const _NotificationPrefsState({this.status = NotificationPrefsStatus.loading, this.prefs, this.saving, this.savingSchedule = false, this.loadError, this.error, this.serial = 0}): super._();
   
 
 @override@JsonKey() final  NotificationPrefsStatus status;
 @override final  NotificationPushPrefs? prefs;
 @override final  NotificationPrefsGroup? saving;
+/// Quiet hours or the pause is being saved.
+@override@JsonKey() final  bool savingSchedule;
 @override final  AppException? loadError;
 @override final  AppException? error;
 @override@JsonKey() final  int serial;
@@ -237,18 +241,18 @@ _$NotificationPrefsStateCopyWith<_NotificationPrefsState> get copyWith => __$Not
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NotificationPrefsState&&(identical(other.status, status) || other.status == status)&&(identical(other.prefs, prefs) || other.prefs == prefs)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.loadError, loadError) || other.loadError == loadError)&&(identical(other.error, error) || other.error == error)&&(identical(other.serial, serial) || other.serial == serial));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _NotificationPrefsState&&(identical(other.status, status) || other.status == status)&&(identical(other.prefs, prefs) || other.prefs == prefs)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.savingSchedule, savingSchedule) || other.savingSchedule == savingSchedule)&&(identical(other.loadError, loadError) || other.loadError == loadError)&&(identical(other.error, error) || other.error == error)&&(identical(other.serial, serial) || other.serial == serial));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,status,prefs,saving,loadError,error,serial);
+    return Object.hash(runtimeType,status,prefs,saving,savingSchedule,loadError,error,serial);
 }
 
 @override
 String toString() {
-    return 'NotificationPrefsState(status: $status, prefs: $prefs, saving: $saving, loadError: $loadError, error: $error, serial: $serial)';
+    return 'NotificationPrefsState(status: $status, prefs: $prefs, saving: $saving, savingSchedule: $savingSchedule, loadError: $loadError, error: $error, serial: $serial)';
 }
 
 
@@ -259,7 +263,7 @@ abstract mixin class _$NotificationPrefsStateCopyWith<$Res> implements $Notifica
   factory _$NotificationPrefsStateCopyWith(_NotificationPrefsState value, $Res Function(_NotificationPrefsState) _then) = __$NotificationPrefsStateCopyWithImpl;
 @override @useResult
 $Res call({
- NotificationPrefsStatus status, NotificationPushPrefs? prefs, NotificationPrefsGroup? saving, AppException? loadError, AppException? error, int serial
+ NotificationPrefsStatus status, NotificationPushPrefs? prefs, NotificationPrefsGroup? saving, bool savingSchedule, AppException? loadError, AppException? error, int serial
 });
 
 
@@ -276,12 +280,13 @@ class __$NotificationPrefsStateCopyWithImpl<$Res>
 
 /// Create a copy of NotificationPrefsState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? prefs = freezed,Object? saving = freezed,Object? loadError = freezed,Object? error = freezed,Object? serial = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? status = null,Object? prefs = freezed,Object? saving = freezed,Object? savingSchedule = null,Object? loadError = freezed,Object? error = freezed,Object? serial = null,}) {
   return _then(_NotificationPrefsState(
 status: null == status ? _self.status : status // ignore: cast_nullable_to_non_nullable
 as NotificationPrefsStatus,prefs: freezed == prefs ? _self.prefs : prefs // ignore: cast_nullable_to_non_nullable
 as NotificationPushPrefs?,saving: freezed == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
-as NotificationPrefsGroup?,loadError: freezed == loadError ? _self.loadError : loadError // ignore: cast_nullable_to_non_nullable
+as NotificationPrefsGroup?,savingSchedule: null == savingSchedule ? _self.savingSchedule : savingSchedule // ignore: cast_nullable_to_non_nullable
+as bool,loadError: freezed == loadError ? _self.loadError : loadError // ignore: cast_nullable_to_non_nullable
 as AppException?,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as AppException?,serial: null == serial ? _self.serial : serial // ignore: cast_nullable_to_non_nullable
 as int,

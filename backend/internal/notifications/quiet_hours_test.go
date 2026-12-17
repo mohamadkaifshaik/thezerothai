@@ -41,6 +41,24 @@ func TestQuietHours_Active(t *testing.T) {
 	}
 }
 
+// A fixed offset zone shifts the window like the IANA zone with the same offset.
+func TestQuietHours_FixedOffset(t *testing.T) {
+	at := time.Date(2026, 12, 17, 17, 0, 0, 0, time.UTC) // 22:30 in UTC+05:30
+	q := QuietHours{Enabled: true, StartMinute: 22 * 60, EndMinute: 7 * 60, Zone: "UTC+05:30"}
+	ist := q
+	ist.Zone = "Asia/Kolkata"
+	if !q.Active(at) || !ist.Active(at) {
+		t.Errorf("22:30 local: fixed %v, IANA %v, want both quiet", q.Active(at), ist.Active(at))
+	}
+	if q.Active(at.Add(-time.Hour)) {
+		t.Error("21:30 local is quiet")
+	}
+	west := QuietHours{Enabled: true, StartMinute: 22 * 60, EndMinute: 7 * 60, Zone: "UTC-03:00"}
+	if !west.Active(time.Date(2026, 12, 17, 2, 0, 0, 0, time.UTC)) { // 23:00 in UTC-03:00
+		t.Error("23:00 in UTC-03:00 is not quiet")
+	}
+}
+
 func TestQuietHours_Validate(t *testing.T) {
 	for _, tt := range []struct {
 		q    QuietHours
@@ -53,6 +71,13 @@ func TestQuietHours_Validate(t *testing.T) {
 		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 1440, Zone: "UTC"}, false},
 		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60}, false},
 		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "Not/AZone"}, false},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "Local"}, false},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "UTC+05:30"}, true},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "UTC-03:00"}, true},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "UTC+14:00"}, true},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "UTC+14:30"}, false},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "UTC+5:30"}, false},
+		{QuietHours{Enabled: true, StartMinute: 0, EndMinute: 60, Zone: "UTC+05:60"}, false},
 	} {
 		if _, ok := tt.q.Validate(); ok != tt.want {
 			t.Errorf("Validate(%+v) = %v, want %v", tt.q, ok, tt.want)

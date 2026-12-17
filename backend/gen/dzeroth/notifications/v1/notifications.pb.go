@@ -807,7 +807,8 @@ type NotificationPrefs struct {
 	FollowersPush bool `protobuf:"varint,4,opt,name=followers_push,json=followersPush,proto3" json:"followers_push,omitempty"`
 	// Messages: the direct-message push (which has no in-app row).
 	MessagesPush bool `protobuf:"varint,5,opt,name=messages_push,json=messagesPush,proto3" json:"messages_push,omitempty"`
-	// Communities: every COMMUNITY_* type (your standing in a community, join requests you moderate, post decisions).
+	// Communities: COMMUNITY_JOIN_REQUEST, COMMUNITY_JOIN_APPROVED, COMMUNITY_POST_APPROVED and COMMUNITY_POST_DECLINED. A
+	// change to your own standing (banned, unbanned, removed, moderator added or removed, made owner) is always pushed.
 	// Always set in responses (default true); unset in an update keeps the stored value.
 	CommunitiesPush *bool `protobuf:"varint,6,opt,name=communities_push,json=communitiesPush,proto3,oneof" json:"communities_push,omitempty"`
 	// Daily quiet hours in the caller's time zone. Always set in responses; unset in an update keeps the stored value.
@@ -915,7 +916,9 @@ type QuietHours struct {
 	// metadata["field"] = "quiet_hours").
 	StartMinute int32 `protobuf:"varint,2,opt,name=start_minute,json=startMinute,proto3" json:"start_minute,omitempty"`
 	EndMinute   int32 `protobuf:"varint,3,opt,name=end_minute,json=endMinute,proto3" json:"end_minute,omitempty"`
-	// IANA time zone, e.g. "Asia/Kolkata". Required when enabled; an unknown zone is INVALID_ARGUMENT + VALIDATION.
+	// IANA time zone, e.g. "Asia/Kolkata", or a fixed UTC offset "UTC+05:30" / "UTC-03:00" (at most +-14:00; no
+	// daylight saving) for a client that cannot name its zone. Required when enabled; an unknown zone is
+	// INVALID_ARGUMENT + VALIDATION.
 	TimeZone      string `protobuf:"bytes,4,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

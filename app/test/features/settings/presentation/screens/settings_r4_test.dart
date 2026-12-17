@@ -4,6 +4,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/theme/text_size_cubit.dart';
 import 'package:dzeroth/features/beacons/domain/beacons_feature_flag.dart';
+import 'package:dzeroth/features/communities/domain/communities_feature_flag.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/domain/notification_prefs.dart';
@@ -209,6 +210,9 @@ void main() {
         'Likes and reposts': false,
         'Followers': true,
         'Messages': true,
+        // The schedule (P1-9): pause opens a sheet, quiet hours is a switch.
+        'Pause notifications': null,
+        'Quiet hours': false,
       });
       verify(() => notifications.getPushPrefs()).called(1);
     });
@@ -237,6 +241,7 @@ void main() {
           await _tap(tester, category);
           expect(rig.uri.toString(), '/settings?c=notifications');
           // Plans needs beacons, Messages needs messaging: hidden here.
+          // The schedule rows follow the groups.
           expect(
             [
               for (final row in tester.widgetList<SettingsRow>(
@@ -247,7 +252,13 @@ void main() {
               ))
                 row.title,
             ],
-            ['Mentions and replies', 'Likes and reposts', 'Followers'],
+            [
+              'Mentions and replies',
+              'Likes and reposts',
+              'Followers',
+              'Pause notifications',
+              'Quiet hours',
+            ],
           );
         },
       );
@@ -274,7 +285,8 @@ void main() {
       expect(find.byType(SettingsPhoneSwitch), findsNothing);
       pending.complete(_server);
       await tester.pumpAndSettle();
-      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(3));
+      // Three groups and the quiet-hours switch.
+      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(4));
     });
 
     testWidgets('a load failure shows the error and Retry loads again', (
@@ -295,7 +307,8 @@ void main() {
       );
       expect(find.byType(SettingsPhoneSwitch), findsNothing);
       await _tap(tester, find.text('Retry'));
-      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(3));
+      // Three groups and the quiet-hours switch.
+      expect(find.byType(SettingsPhoneSwitch), findsNWidgets(4));
     });
 
     testWidgets('a switch shows the server value while saving and after a '
@@ -341,6 +354,110 @@ void main() {
               as NotificationPushPrefs;
       // Every group sent, from the server's values, one changed.
       expect(sent, _server.withGroup(NotificationPrefsGroup.followers, false));
+    });
+
+    group('P1-9 schedule', () {
+      void echo() =>
+          when(
+            () => notifications.updatePushPrefs(
+              idempotencyKey: any(named: 'idempotencyKey'),
+              prefs: any(named: 'prefs'),
+            ),
+          ).thenAnswer(
+            (i) async => i.namedArguments[#prefs] as NotificationPushPrefs,
+          );
+
+      NotificationPushPrefs sent() =>
+          verify(
+                () => notifications.updatePushPrefs(
+                  idempotencyKey: any(named: 'idempotencyKey'),
+                  prefs: captureAny(named: 'prefs'),
+                ),
+              ).captured.single
+              as NotificationPushPrefs;
+
+      Future<void> open(WidgetTester tester, double width) =>
+          SettingsTabletRig().pump(
+            tester,
+            width: width,
+            location: AppRouter.notificationSettingsPath,
+            flags: {...kSettingsTabletFlags, ..._prefsFlags},
+            notifications: notifications,
+          );
+
+      for (final width in [360.0, 1024.0]) {
+        testWidgets('${width.toInt()}: quiet hours on shows 22:00 to 07:00 in '
+            'the device offset, with start and end rows', (tester) async {
+          echo();
+          await open(tester, width);
+          expect(_row('Starts'), findsNothing);
+          await _tap(tester, _row('Quiet hours'));
+          final quiet = sent().quietHours!;
+          expect(quiet.startMinute, 22 * 60);
+          expect(quiet.endMinute, 7 * 60);
+          expect(
+            quiet.timeZone,
+            fixedOffsetZone(DateTime.now().timeZoneOffset),
+          );
+          expect(tester.widget<SettingsRow>(_row('Quiet hours')).toggled, true);
+          expect(_row('Starts'), findsOneWidget);
+          expect(_row('Ends'), findsOneWidget);
+
+          // Off again: the rows go, an explicit "off" is saved.
+          await _tap(tester, _row('Quiet hours'));
+          expect(sent().quietHours, isNull);
+          expect(_row('Starts'), findsNothing);
+        });
+
+        testWidgets('${width.toInt()}: Pause opens the lengths, one pauses, '
+            'Resume clears it', (tester) async {
+          echo();
+          await open(tester, width);
+          expect(
+            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
+            'Off',
+          );
+          final before = DateTime.now();
+          await _tap(tester, _row('Pause notifications'));
+          expect(find.text('For 1 hour'), findsOneWidget);
+          expect(find.text('For 1 week'), findsOneWidget);
+          expect(find.text('Resume now'), findsNothing);
+          await _tap(tester, find.text('For 8 hours'));
+          final until = sent().pausedUntil!;
+          expect(
+            until.difference(before).inMinutes,
+            inInclusiveRange(8 * 60 - 1, 8 * 60 + 1),
+          );
+          expect(
+            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
+            startsWith('Paused until'),
+          );
+
+          await _tap(tester, _row('Pause notifications'));
+          await _tap(tester, find.text('Resume now'));
+          expect(sent().pausedUntil, isNull);
+          expect(
+            tester.widget<SettingsRow>(_row('Pause notifications')).subtitle,
+            'Off',
+          );
+        });
+      }
+
+      testWidgets('with communities on, Communities is a switch', (
+        tester,
+      ) async {
+        echo();
+        await SettingsTabletRig().pump(
+          tester,
+          width: 360,
+          location: AppRouter.notificationSettingsPath,
+          flags: {...kSettingsTabletFlags, ..._prefsFlags, kFeatureCommunities},
+          notifications: notifications,
+        );
+        expect(tester.widget<SettingsRow>(_row('Communities')).toggled, true);
+        await _tap(tester, _row('Communities'));
+        expect(sent().communities, isFalse);
+      });
     });
 
     testWidgets('typed without notification_prefs: "not available", nothing '
@@ -873,6 +990,8 @@ void main() {
             'Likes and reposts',
             'Followers',
             'Messages',
+            'Pause notifications',
+            'Quiet hours',
           ],
         );
 
