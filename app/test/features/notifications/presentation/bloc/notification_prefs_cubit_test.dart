@@ -291,7 +291,7 @@ void main() {
       endMinute: 7 * 60,
       timeZone: 'UTC+01:00',
     );
-    final now = DateTime.utc(2026, 12, 17, 12);
+    final now = DateTime.now().toUtc();
 
     Future<NotificationPrefsCubit> ready() async {
       when(() => repo.getPushPrefs()).thenAnswer((_) async => _server);

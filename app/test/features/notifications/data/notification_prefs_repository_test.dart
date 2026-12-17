@@ -90,7 +90,11 @@ void main() {
     });
 
     test('get maps communities off, quiet hours and the pause', () async {
-      final until = DateTime.utc(2026, 12, 18, 9, 30);
+      // Whole seconds, 20 h ahead: survives the Timestamp round trip.
+      final until = DateTime.fromMillisecondsSinceEpoch(
+        (DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20 * 3600) * 1000,
+        isUtc: true,
+      );
       answer = pb.GetNotificationPrefsResponse(
         prefs: pb.NotificationPrefs(
           communitiesPush: false,
@@ -128,7 +132,11 @@ void main() {
     test(
       'a save always sends communities, quiet hours and the pause',
       () async {
-        final until = DateTime.utc(2026, 12, 18, 9, 30);
+        // Whole seconds, 20 h ahead: survives the Timestamp round trip.
+        final until = DateTime.fromMillisecondsSinceEpoch(
+          (DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20 * 3600) * 1000,
+          isUtc: true,
+        );
         final target = const NotificationPushPrefs(
           plans: true,
           mentionsReplies: true,

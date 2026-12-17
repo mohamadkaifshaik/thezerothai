@@ -141,14 +141,15 @@ void main() {
     });
 
     test('withGroup keeps quiet hours and the pause', () {
-      final until = DateTime.utc(2026, 12, 18);
+      final now = DateTime.now().toUtc();
+      final until = now.add(const Duration(days: 1));
       final prefs = all
           .withQuietHours(QuietHours.night('UTC+01:00'))
           .withPausedUntil(until);
       final next = prefs.withGroup(NotificationPrefsGroup.followers, false);
       expect(next.quietHours, QuietHours.night('UTC+01:00'));
       expect(next.pausedUntil, until);
-      expect(next.pausedAt(DateTime.utc(2026, 12, 17)), isTrue);
+      expect(next.pausedAt(now), isTrue);
       expect(next.pausedAt(until), isFalse);
       expect(next.withPausedUntil(null).pausedUntil, isNull);
       expect(next.withQuietHours(null).quietHours, isNull);
