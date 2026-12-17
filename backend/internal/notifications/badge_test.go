@@ -91,18 +91,28 @@ func TestUnreadBadge_ExcludesHiddenRows(t *testing.T) {
 		{
 			name: "cap holds on the filtered path", actors: manyActors("u", UnreadBadgeCap+50),
 			snap: graph.Snapshot{Muted: map[string]bool{"zz": true}},
-			want: UnreadBadgeCap, wantActors: 1,
+			want: UnreadBadgeCap, wantCount: 1, wantActors: 1,
 		},
 		{
-			name: "filtered path reads the newest UnreadBadgeCap rows only", actors: append(manyActors("u", UnreadBadgeCap), "B"),
+			name: "a window that is not full is exact and needs no aggregation", actors: append(manyActors("u", UnreadBadgeWindow-2), "B"),
 			snap: graph.Snapshot{Blocked: map[string]bool{"B": true}},
-			want: UnreadBadgeCap, wantActors: 1,
+			want: UnreadBadgeWindow - 2, wantActors: 1,
 		},
 		{
-			name: "overflow over a full window: one lookup of at most MaxBlockLookup", actors: manyActors("u", UnreadBadgeCap+50),
+			name: "hidden rows inside a full window are not counted", actors: append([]string{"B", "M"}, manyActors("u", UnreadBadgeWindow+8)...),
+			snap: graph.Snapshot{Blocked: map[string]bool{"B": true}, Muted: map[string]bool{"M": true}},
+			want: UnreadBadgeWindow + 8, wantCount: 1, wantActors: 1,
+		},
+		{
+			name: "past the window rows count unfiltered (documented over-count)", actors: append(manyActors("u", UnreadBadgeWindow), "B"),
+			snap: graph.Snapshot{Blocked: map[string]bool{"B": true}},
+			want: UnreadBadgeWindow + 1, wantCount: 1, wantActors: 1,
+		},
+		{
+			name: "overflow over a full window: one lookup of at most the window", actors: manyActors("u", UnreadBadgeCap+50),
 			snap:     graph.Snapshot{BlockedByOverflow: true},
 			blockers: map[string]bool{"u000": true, "u001": true},
-			want:     UnreadBadgeCap - 2, wantActors: 1, wantLookup: 1,
+			want:     UnreadBadgeCap - 2, wantCount: 1, wantActors: 1, wantLookup: 1,
 		},
 		{
 			name: "no unseen rows", actors: nil,
@@ -124,9 +134,14 @@ func TestUnreadBadge_ExcludesHiddenRows(t *testing.T) {
 			if store.countCalls != tc.wantCount || store.actorCalls != tc.wantActors {
 				t.Errorf("reads = %d aggregations + %d row queries, want %d + %d", store.countCalls, store.actorCalls, tc.wantCount, tc.wantActors)
 			}
-			for _, l := range append(append([]int(nil), store.countLimits...), store.actorLimits...) {
+			for _, l := range store.countLimits {
 				if l != UnreadBadgeCap {
-					t.Errorf("query limit = %d, want %d", l, UnreadBadgeCap)
+					t.Errorf("count limit = %d, want %d", l, UnreadBadgeCap)
+				}
+			}
+			for _, l := range store.actorLimits {
+				if l != UnreadBadgeWindow {
+					t.Errorf("row query limit = %d, want %d (the billed rows)", l, UnreadBadgeWindow)
 				}
 			}
 			if blocks.calls != tc.wantLookup {
@@ -168,5 +183,12 @@ func TestUnreadBadge_FailuresAreErrors(t *testing.T) {
 				t.Errorf("err = %v, want it to wrap the cause", err)
 			}
 		})
+	}
+}
+
+// The window's actors go to one BlockLookup call, so it must fit graph.MaxBlockLookup.
+func TestUnreadBadgeWindow_FitsOneLookup(t *testing.T) {
+	if UnreadBadgeWindow > graph.MaxBlockLookup || UnreadBadgeWindow >= UnreadBadgeCap || UnreadBadgeWindow < 1 {
+		t.Fatalf("UnreadBadgeWindow = %d, want 1..min(%d, %d)", UnreadBadgeWindow, graph.MaxBlockLookup, UnreadBadgeCap-1)
 	}
 }

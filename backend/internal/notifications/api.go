@@ -423,6 +423,11 @@ type BlockLookup = graph.BlockLookup
 // UnreadBadgeCap is the most unseen rows the GetMe badge counts (the client shows "99+" at the cap).
 const UnreadBadgeCap = 100
 
+// UnreadBadgeWindow is how many of the newest unseen rows the badge reads one by one to drop hidden actors when the
+// caller blocks or mutes anyone (P1-7: was UnreadBadgeCap, up to 100 billed reads per GetMe miss). Rows past the
+// window are counted by one aggregation. It must not exceed graph.MaxBlockLookup (a test pins this).
+const UnreadBadgeWindow = 25
+
 // UnreadStore is the storage half of UnreadBadge (*FirestoreRepo implements it). Both reads are on the caller's own
 // users/{uid}/notifications with createdAt > since and Limit limit.
 type UnreadStore interface {
