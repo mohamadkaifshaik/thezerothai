@@ -114,6 +114,11 @@ class DeviceKeysRig {
   /// What the service's foreground check answers.
   bool foreground = true;
 
+  /// The device state sizes the service shrinks and stops generation at
+  /// (Keys audit K-3; set before [launch]).
+  int stateSoftLimit = kDeviceStateSoftLimit;
+  int stateHardLimit = kDeviceStateHardLimit;
+
   /// The service's client deadline on list/register/upload.
   Duration rpcTimeout = kDeviceKeysRpcTimeout;
 
@@ -198,6 +203,8 @@ class DeviceKeysRig {
       isForeground: () => foreground,
       onUnexpectedError: (error, _) => reported.add(error),
       pendingRemovals: pendingRemovals,
+      deviceStateSoftLimit: stateSoftLimit,
+      deviceStateHardLimit: stateHardLimit,
     );
     session
       ..addVaultReadyHook(service.onVaultReady)

@@ -273,7 +273,11 @@ class DeviceKeysService {
     bool Function() isForeground = deviceKeysForegroundFromBinding,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
     PendingDeviceRemovals? pendingRemovals,
+    int deviceStateSoftLimit = kDeviceStateSoftLimit,
+    int deviceStateHardLimit = kDeviceStateHardLimit,
   }) : _session = session,
+       _stateSoftLimit = deviceStateSoftLimit,
+       _stateHardLimit = deviceStateHardLimit,
        _pendingRemovals = pendingRemovals,
        _repo = repository,
        _engine = engine,
@@ -362,6 +366,13 @@ class DeviceKeysService {
 
   /// Vaults whose refused device proof (Keys audit K-2) was reported.
   final _reportedProof = Expando<bool>();
+
+  /// Keys audit K-3: the device state sizes past which generation shrinks
+  /// ([kDeviceStateSoftLimit]) or stops ([kDeviceStateHardLimit]), and the
+  /// vaults whose full state was already reported (`stateFull`, once each).
+  final int _stateSoftLimit;
+  final int _stateHardLimit;
+  final _reportedStateFull = Expando<bool>();
 
   /// A sign-out removal started (and for which vault); every run stops
   /// before publishing anything, and a run whose registration or upload
@@ -843,6 +854,10 @@ class DeviceKeysService {
       _status.value = const DeviceKeysStatus.failed(retryable: true);
     } on _BatchCap {
       // Retried hourly; generation resumes on the next IST day.
+      _status.value = const DeviceKeysStatus.failed(retryable: true);
+    } on _StateFull {
+      // Keys audit K-3: reported once (`stateFull`); retried hourly, and the
+      // state shrinks as peers consume its one-time packages.
       _status.value = const DeviceKeysStatus.failed(retryable: true);
     } on _BadPoolCount catch (_, stack) {
       // Nothing generated or saved; reported on every run (hourly at most)
