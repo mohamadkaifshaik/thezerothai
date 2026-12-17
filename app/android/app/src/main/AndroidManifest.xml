@@ -11,11 +11,10 @@
          of Auto Backup and device-to-device transfer (allowBackup for Android 11 and
          below, dataExtractionRules for 12 and up). -->
     <application
-        android:name=".DzerothApplication"
         android:label="Dzeroth"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:name="${applicationName}"
+        android:name=".DzerothApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -58,7 +57,7 @@
             </intent-filter>
         </activity>
         <!-- Channel the backend names in every push (fcm.go ChannelID); it is
-             created in MainActivity. Also the default for messages without one. -->
+             created in DzerothApplication. Also the default for messages without one. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="social" />
