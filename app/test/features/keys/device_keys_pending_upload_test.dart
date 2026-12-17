@@ -28,6 +28,27 @@ void main() {
     rig = DeviceKeysRig()..launch();
   });
 
+  // The next upload lands and its answer is lost, and so is the pool count
+  // read right after it: the run cannot tell whether the batch landed
+  // (Keys audit Phase E) and leaves the saved batch to the next run.
+  void loseAnswerAndCount() {
+    final lost = connect.ConnectException(
+      connect.Code.deadlineExceeded,
+      'timeout',
+    );
+    rig.server.failAfterApply['upload'] = [lost];
+    final snapshot = rig.server.onCall['upload'];
+    rig.server.onCall['upload'] = () async {
+      if (snapshot != null) {
+        rig.server.onCall['upload'] = snapshot;
+        await snapshot();
+      } else {
+        rig.server.onCall.remove('upload');
+      }
+      rig.server.failNext['list'] = [lost];
+    };
+  }
+
   group('pending upload', () {
     const setting = 'keys.device.pendingUpload';
     Future<void> nextRun() async {
@@ -252,9 +273,10 @@ void main() {
       await rig.signIn(_a);
       final device = rig.devices.values.single;
       device.pool.removeRange(10, device.pool.length);
-      rig.server.failAfterApply['upload'] = [timeout(), timeout()];
+      loseAnswerAndCount();
       await nextRun();
       expect(saved()['outcome'], 'unknown');
+      expect(saved()['countBefore'], 10);
       expect(saved()['lastResort'], isNull);
       device
         ..pool.removeRange(0, 5)
@@ -292,18 +314,18 @@ void main() {
       await rig.signIn(_a);
       final pool = rig.devices.values.single.pool;
       pool.removeRange(10, pool.length);
-      rig.server.failAfterApply['upload'] = [timeout(), timeout()];
+      loseAnswerAndCount();
       await nextRun();
       expect(saved()['countBefore'], 10);
       final old = rig.server.uploads.last.keyPackages.map(base64Encode).toSet();
       final privateState = rig.file()!.deviceState!;
       pool.removeRange(0, pool.length - 8);
       await nextRun();
-      expect(rig.server.uploads, hasLength(3));
+      expect(rig.server.uploads, hasLength(2));
       expect(saved()['oneTime'], isEmpty);
       expect(rig.file()!.deviceState, privateState);
       await nextRun();
-      expect(rig.server.uploads, hasLength(4));
+      expect(rig.server.uploads, hasLength(3));
       final fresh = rig.server.uploads.last.keyPackages;
       expect(fresh, hasLength(42));
       expect(fresh.map(base64Encode).where(old.contains), isEmpty);
@@ -316,8 +338,9 @@ void main() {
         await rig.signIn(_a);
         final pool = rig.devices.values.single.pool;
         pool.removeRange(10, pool.length);
-        // Both attempts land, both answers are lost: the pool is at 50.
-        rig.server.failAfterApply['upload'] = [timeout(), timeout()];
+        // The batch lands, its answer and the count after it are lost: the
+        // pool is at 50.
+        loseAnswerAndCount();
         await nextRun();
         expect(saved()['outcome'], 'unknown');
         expect(saved()['countBefore'], 10);
@@ -348,9 +371,9 @@ void main() {
 
     test('after a timeout, a changed pool count resends only the saved '
         'last-resort package and generates nothing in that run', () async {
-      // The sign-in batch (50 + a last-resort package) lands twice, both
-      // answers are lost: the count went from 0 to 50.
-      rig.server.failAfterApply['upload'] = [timeout(), timeout()];
+      // The sign-in batch (50 + a last-resort package) lands, its answer and
+      // the count after it are lost: the count went from 0 to 50.
+      loseAnswerAndCount();
       await rig.signIn(_a);
       final generatedAt = rig.now.microsecondsSinceEpoch;
       final first = rig.server.uploads.first;
@@ -359,7 +382,7 @@ void main() {
       rig.devices.values.single.pool.removeRange(0, 40); // 10 left
 
       await nextRun();
-      expect(rig.server.uploads, hasLength(3));
+      expect(rig.server.uploads, hasLength(2));
       final resent = rig.server.uploads.last;
       expect(resent.keyPackages, isEmpty);
       expect(resent.lastResortKeyPackage, first.lastResortKeyPackage);
@@ -377,16 +400,17 @@ void main() {
 
     test('a resent last-resort package whose answer is lost stays saved and '
         'is sent again', () async {
-      rig.server.failAfterApply['upload'] = List.generate(4, (_) => timeout());
+      loseAnswerAndCount();
       await rig.signIn(_a);
       final first = rig.server.uploads.first;
       rig.devices.values.single.pool.removeRange(0, 5);
+      loseAnswerAndCount();
       await nextRun();
       expect(saved()['oneTime'], isEmpty);
       expect(saved()['lastResort'], base64Encode(first.lastResortKeyPackage));
       expect(saved()['outcome'], 'unknown');
       await nextRun();
-      expect(rig.server.uploads, hasLength(5));
+      expect(rig.server.uploads, hasLength(3));
       expect(
         rig.server.uploads.last.lastResortKeyPackage,
         first.lastResortKeyPackage,
@@ -455,11 +479,19 @@ void main() {
       rig.server.onCall['upload'] = () async {
         if (++calls == 2) rig.server.failNext['upload'] = [refused()];
       };
-      rig.server.failAfterApply['upload'] = [timeout()];
+      // The first attempt does not land (the count is unchanged), so it is
+      // retried, and the retry is refused.
+      rig.server.failNext['upload'] = [timeout()];
       await nextRun();
       expect(saved()['outcome'], 'unknown');
+      // The count is still the one the batch was made for: the saved bytes
+      // are sent.
       await nextRun();
-      expect(rig.server.uploads, hasLength(3));
+      expect(rig.server.uploads, hasLength(4));
+      expect(
+        rig.server.uploads.last.keyPackages,
+        rig.server.uploads[1].keyPackages,
+      );
       expect(saved()['oneTime'], isEmpty);
     });
 
@@ -706,13 +738,10 @@ void main() {
         device.pool.clear();
         await nextRun();
       }
-      // The last batch of the day (no last-resort package): both answers
-      // are lost.
+      // The last batch of the day (no last-resort package) lands; its
+      // answer and the count after it are lost.
       device.pool.clear();
-      rig.server.failAfterApply['upload'] = [
-        connect.ConnectException(connect.Code.deadlineExceeded, 'timeout'),
-        connect.ConnectException(connect.Code.deadlineExceeded, 'timeout'),
-      ];
+      loseAnswerAndCount();
       await nextRun();
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay));
       expect(rig.engine.generated.last, (50, false));
@@ -742,14 +771,12 @@ void main() {
         await nextRun();
       }
       // The last batch of the day carries a last-resort package (the
-      // server lost its one); both answers are lost.
+      // server lost its one); it lands, and its answer and the count after
+      // it are lost.
       device
         ..pool.clear()
         ..lastResort = null;
-      rig.server.failAfterApply['upload'] = [
-        connect.ConnectException(connect.Code.deadlineExceeded, 'timeout'),
-        connect.ConnectException(connect.Code.deadlineExceeded, 'timeout'),
-      ];
+      loseAnswerAndCount();
       await nextRun();
       expect(rig.engine.generated, hasLength(kMaxKeyBatchesPerDay));
       final lastResort = rig.server.uploads.last.lastResortKeyPackage;

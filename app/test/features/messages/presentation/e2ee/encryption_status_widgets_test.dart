@@ -110,6 +110,24 @@ void main() {
     EncryptionStatusKind.offline: (null, kStatusOfflineText, [], true),
   };
 
+  testWidgets('a setup failure that is not retried says how to retry', (
+    tester,
+  ) async {
+    final taps = _Taps();
+    await pumpThemed(
+      tester,
+      taps.card(
+        const EncryptionStatus(
+          kind: EncryptionStatusKind.setupFailed,
+          access: EncryptionAccess.full,
+          setupStopped: true,
+        ),
+      ),
+    );
+    expect(find.text(kStatusSetupStoppedText), findsOneWidget);
+    expect(find.text(kStatusSetupFailedText), findsNothing);
+  });
+
   group('card: every kind shows its title, body and buttons', () {
     table.forEach((kind, row) {
       testWidgets('$kind', (tester) async {
