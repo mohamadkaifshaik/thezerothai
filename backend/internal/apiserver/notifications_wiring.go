@@ -280,6 +280,9 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 		// Folds the likes of one hot row together (E-02). Inline delivery runs inside the like request, so it folds
 		// each like at once instead of holding the request for the window.
 		LikeFoldWindow: likeFoldWindow(cfg.NotificationsDelivery),
+		// P1-6: aps.badge on visible iOS pushes, the same count GetMe shows (one aggregation read per such push when the
+		// recipient hides nobody; see notifications.UnreadBadge for the filtered path).
+		Badge: notifications.NewUnreadBadge(notifRepo, graphSvc, graphSvc),
 	})
 	switch cfg.NotificationsDelivery {
 	case "inline":
@@ -302,6 +305,8 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 		// (never the 60 s cache) unless device_sign_out is globally off, so a cut thief cannot re-register push inside
 		// the other instances' stale-cache window.
 		SessionCuts: freshSessionCuts{repo: identityRepo}, SessionCutOn: sessionCutEnforced(featureFlags),
+		// P1-6: a seen mark nudges the caller's other devices (badge_sync); notifSlot.em is set just above.
+		Events: notifSlot.em,
 	})
 	notifServer := notifications.NewServer(notifService, featureFlags, notifications.WithPrefs(notifPrefs))
 	return notificationsModule{actorAges: actorAges, isNewActor: isNewActor, fanout: notifFanout, server: notifServer, audience: notifAudience}, nil

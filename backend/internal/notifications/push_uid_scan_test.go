@@ -38,6 +38,8 @@ func (f scanFlags) Enabled(uid, name string) bool {
 func scanEvent(ty Type) Event {
 	ev := Event{Type: ty, ActorID: wireActorUID, RecipientIDs: []string{scanFlaggedUID, scanUnflaggedUID}, At: t0}
 	switch {
+	case ty == TypeBadgeSync:
+		// Only ever the caller's own devices: delivered once per recipient as its own actor (see the test).
 	case ty.pushOnly():
 		ev.ConversationID = "0123456789abcdef0123456789abcdef"
 	case ty.needsBeacon():
@@ -62,8 +64,18 @@ func TestUIDScan_PushPayloadsPerRecipient(t *testing.T) {
 			r.addDevice(scanFlaggedUID, "dev-f", "tok-flagged")
 			r.addDevice(scanUnflaggedUID, "dev-u", "tok-unflagged")
 
-			out, err := r.f.Deliver(context.Background(), scanEvent(ty))
-			mustNoErr(t, err)
+			var out Outcome
+			if ty == TypeBadgeSync {
+				for _, u := range []string{scanFlaggedUID, scanUnflaggedUID} {
+					o, err := r.f.Deliver(context.Background(), Event{Type: ty, ActorID: u, RecipientIDs: []string{u}, At: t0})
+					mustNoErr(t, err)
+					out.Pushed += o.Pushed
+				}
+			} else {
+				var err error
+				out, err = r.f.Deliver(context.Background(), scanEvent(ty))
+				mustNoErr(t, err)
+			}
 			if out.Pushed != 2 {
 				t.Fatalf("outcome = %+v, want 2 pushed (one per recipient)", out)
 			}

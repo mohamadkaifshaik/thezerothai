@@ -18,7 +18,8 @@ func TestPush_CarriesIdsOnlyForEveryType(t *testing.T) {
 	}
 	// PublicIDs, ActorPublicID and Platform (reviewed): recipient flag, opaque id and platform enum, no text.
 	// MessageID (reviewed, messaging 3.8): the random 32-hex id of a direct message, no text or sender.
-	if got, want := strings.Join(fields, ","), "Type,NotificationID,PostID,ActorID,ConversationID,MessageID,BeaconID,CommunityID,PublicIDs,ActorPublicID,Platform"; got != want {
+	// Badge (reviewed, P1-6): the recipient's own unread count, on their own iOS devices only; no text, no other user.
+	if got, want := strings.Join(fields, ","), "Type,NotificationID,PostID,ActorID,ConversationID,MessageID,BeaconID,CommunityID,PublicIDs,ActorPublicID,Platform,Badge"; got != want {
 		t.Fatalf("Push fields = %s, want %s: a new field needs a review against 'a push carries no post text'", got, want)
 	}
 	for _, ty := range []Type{TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted} {

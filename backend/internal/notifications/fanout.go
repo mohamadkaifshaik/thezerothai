@@ -60,8 +60,10 @@ func validateEvent(e Event) string {
 		return "invalid_recipients"
 	case e.Type.needsPost() && !ids.ValidPostID(e.PostID):
 		return "invalid_post"
-	case e.Type.pushOnly() && !validConversationID(e.ConversationID):
+	case e.Type.messaging() && !validConversationID(e.ConversationID):
 		return "invalid_conversation"
+	case e.Type == TypeBadgeSync && (len(e.RecipientIDs) != 1 || e.RecipientIDs[0] != e.ActorID):
+		return "invalid_recipients" // only the caller's own devices
 	case e.Type.needsBeacon() && !ids.ValidBeaconID(e.BeaconID):
 		return "invalid_beacon"
 	case e.Type.needsCommunity() && !ids.ValidPostID(e.CommunityID):
@@ -184,6 +186,10 @@ type FanoutDeps struct {
 	// disables the check. A lookup error fails open (the push goes out): a settings blip must not drop pushes, and a
 	// redelivery would not resend them anyway.
 	Prefs PrefsReader
+	// Badge is the recipient's unread count for aps.badge on visible iOS pushes (P1-6). It is read at most once per
+	// recipient per event, only when a visible row push goes to an iOS device; a failure sends the push without a
+	// badge. Nil sends no badge.
+	Badge BadgeCounter
 	// LikeFoldWindow coalesces the like folds of one collapsed row on this instance: the duplicate likes of a row that
 	// arrive within the window fold in one transaction (DefaultLikeFoldWindow in deployed builds). 0 folds each like
 	// in its own transaction.
@@ -488,7 +494,9 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 			f.settlePush(ctx, retryStore, pd.uid, pd.rowID, pd.resumed)
 			continue
 		}
-		if pd.p.Type.pushOnly() {
+		if pd.p.Type == TypeBadgeSync {
+			// No limiter: MarkSeen writes (and emits) at most once per MarkSeenMinInterval per user.
+		} else if pd.p.Type.pushOnly() {
 			if f.d.MessagePushLimit != nil {
 				if ok, _ := f.d.MessagePushLimit.Allow(messageLimitKey(pd.uid)); !ok {
 					out.Throttled++
@@ -508,7 +516,12 @@ func (f *Fanout) deliver(ctx context.Context, e Event, retryPush bool) (Outcome,
 				continue
 			}
 		}
-		pushed, pruned, retryable := f.push(ctx, pd.uid, pd.p)
+		var seenAt *time.Time
+		if pd.rowID != "" {
+			at := profiles[pd.uid].NotificationsSeenAt
+			seenAt = &at
+		}
+		pushed, pruned, retryable := f.push(ctx, pd.uid, pd.p, seenAt)
 		out.Pushed += pushed
 		out.Pruned += pruned
 		if pd.resumed && pushed > 0 {
@@ -594,7 +607,10 @@ func (f *Fanout) blockedBy(ctx context.Context, recipient, actor string, snap gr
 // fails the delivery itself. retryable reports that nothing reached a device while at least one failure may succeed
 // later (a failed device read, or an FCM code in retryableFCMCodes); deliver decides whether to ask for a redelivery.
 // A push that reached any device is never retried, so no device sees it twice.
-func (f *Fanout) push(ctx context.Context, uid string, p Push) (pushed, pruned int, retryable bool) {
+//
+// seenAt is the recipient's notificationsSeenAt for a visible row push (nil otherwise): with FanoutDeps.Badge wired,
+// the unread count is read once, on the first iOS device, and set as that device's aps.badge.
+func (f *Fanout) push(ctx context.Context, uid string, p Push, seenAt *time.Time) (pushed, pruned int, retryable bool) {
 	if f.d.Sender == nil {
 		return 0, 0, false
 	}
@@ -604,10 +620,27 @@ func (f *Fanout) push(ctx context.Context, uid string, p Push) (pushed, pruned i
 		return 0, 0, true
 	}
 	transient := false
+	var badge *int64
+	badgeRead := false
 	for _, d := range devices {
+		if p.Type == TypeBadgeSync && d.Platform == PlatformWeb {
+			// The web service worker shows no banner for it yet, and a browser may then show its own generic one (Phase 3).
+			continue
+		}
 		dp := p
-		if p.Type == TypeMessage {
+		if p.Type == TypeMessage || p.Type == TypeBadgeSync {
 			dp.Platform = d.Platform
+		}
+		if d.Platform == PlatformIOS && seenAt != nil && f.d.Badge != nil && !p.Type.silentPush() {
+			if !badgeRead {
+				badgeRead = true
+				if n, err := f.d.Badge.UnreadNotifications(ctx, uid, *seenAt); err == nil {
+					badge = &n
+				} else {
+					f.d.Log.WarnContext(ctx, "notification_badge_failed", "uid_hash", logger.HashUID(uid))
+				}
+			}
+			dp.Platform, dp.Badge = d.Platform, badge
 		}
 		err := f.d.Sender.Send(ctx, d.Token, dp)
 		switch {

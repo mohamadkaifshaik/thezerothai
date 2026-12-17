@@ -75,7 +75,10 @@ type Deps struct {
 	CursorKey    []byte
 	// TokenTTL is the lifetime of a persisted since/gap token (RefreshTokenTTL when zero).
 	TokenTTL time.Duration
-	Now      func() time.Time
+	// Events receives one TypeBadgeSync to the caller's own devices after each MarkSeen write (P1-6), so the badge and
+	// posted notifications clear on the caller's other devices. Best effort: Emit logs its own failure. Nil sends none.
+	Events Emitter
+	Now    func() time.Time
 }
 
 type service struct {
@@ -506,6 +509,11 @@ func (s *service) MarkSeen(ctx context.Context, uid, idempotencyKey string) (tim
 	}
 	// The cached profile carries the old seen_at and the cached unread count the old badge: evict both here.
 	s.d.Directory.Forget(uid)
+	if s.d.Events != nil {
+		// Only after a write: the MarkSeenMinInterval no-op above sends nothing, so this is at most one nudge per
+		// interval per user. A failed publish is not the caller's error (the seen mark is already stored).
+		_ = s.d.Events.Emit(ctx, Event{Type: TypeBadgeSync, ActorID: uid, RecipientIDs: []string{uid}, At: at})
+	}
 	return at, nil
 }
 
