@@ -284,14 +284,27 @@ type allFlags struct{}
 
 func (allFlags) Enabled(_, name string) bool { return name == FlagName }
 
+// messagingFlags has `notifications` and `messaging` on for everyone (the push-only message types need both).
+type messagingFlags struct{}
+
+func (messagingFlags) Enabled(_, name string) bool {
+	return name == FlagName || name == MessagingFlagName
+}
+
 type fakePublisher struct {
 	data [][]byte
 	err  error
+	// failFirst fails that many publishes with errBoom before succeeding.
+	failFirst int
 }
 
 func (p *fakePublisher) Publish(_ context.Context, data []byte) error {
 	if p.err != nil {
 		return p.err
+	}
+	if p.failFirst > 0 {
+		p.failFirst--
+		return errBoom
 	}
 	p.data = append(p.data, data)
 	return nil

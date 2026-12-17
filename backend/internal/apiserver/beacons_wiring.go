@@ -36,8 +36,8 @@ func (n beaconNotifier) RequestAccepted(ctx context.Context, e beacons.Participa
 	})
 }
 
-// Cancelled splits the accepted participants into events of at most notifications.MaxRecipientsPerEvent (R24): the
-// emitter truncates a longer list silently and a beacon seats up to 20. Nobody accepted means no event. The type is
+// Cancelled splits the accepted participants into events of at most notifications.MaxRecipientsPerEvent (R24), so each
+// chunk's error is its own (the emitter now splits a longer list too, but reports one joined error). Nobody accepted means no event. The type is
 // exempt from the per-actor daily recipient cap (notifications.capExempt, B07), so no chunk is dropped for budget.
 // Every chunk is emitted even when an earlier one failed; the error joins the failures, so the cancellation outbox
 // item stays and a later run emits every chunk again. That re-run is harmless for the chunks that did go out: the row

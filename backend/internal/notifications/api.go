@@ -28,6 +28,9 @@ const (
 	MaxDevicesPerUser = 5
 	// MaxRecipientsPerEvent is the most recipients one event carries (one post carries at most 10 mentions).
 	MaxRecipientsPerEvent = 10
+	// MaxRecipientsPerEmit is the most recipients one Emit accepts: the emitter splits them into events of
+	// MaxRecipientsPerEvent. It covers the largest producer (a 32-member group's sync nudge) with room to spare.
+	MaxRecipientsPerEmit = 4 * MaxRecipientsPerEvent
 	// TTL is how long a notification lives (the Firestore TTL policy on expireAt).
 	TTL = 90 * 24 * time.Hour
 	// DefaultPageSize and MaxPageSize are the query-limit rule.
