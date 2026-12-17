@@ -33,6 +33,9 @@ class RecordingKeyEngine implements CryptoEngine {
   /// Thrown by the next createDevice when set.
   MlsException? failCreate;
 
+  /// Thrown by every generateKeyPackages while set.
+  MlsException? failGenerate;
+
   @override
   Future<Uint8List> randomBytes(int length) {
     log.add('engine.random:$length');
@@ -59,6 +62,8 @@ class RecordingKeyEngine implements CryptoEngine {
   }) async {
     log.add('engine.generate:$count:$lastResort');
     generated.add((count, lastResort));
+    final fail = failGenerate;
+    if (fail != null) throw fail;
     final r = await _inner.generateKeyPackages(
       deviceState,
       count: count,

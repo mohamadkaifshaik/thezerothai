@@ -456,63 +456,93 @@ void main() {
         expect(rig.reported.single.toString(), isNot(contains('secret')));
       },
     );
+
+    test('a device state the engine cannot read is latched as an unusable '
+        'record, reported once, not retried hourly', () async {
+      rig.engine.failGenerate = const MlsException(
+        MlsErrorCode.corruptState,
+        'detail',
+      );
+      await rig.signIn(_a);
+      expect(
+        rig.service.status.value,
+        const DeviceKeysStatus.failed(
+          retryable: false,
+          localRecordUnusable: true,
+        ),
+      );
+      expect(rig.reported.map((e) => e.toString()), [
+        'DeviceKeysError(deviceStateCorrupt)',
+      ]);
+      final generated = rig.engine.generated.length;
+      rig.advance(_hour);
+      await rig.service.onAppResumed();
+      expect(rig.engine.generated, hasLength(generated));
+      expect(rig.reported, hasLength(1));
+    });
   });
 
   group('uploads with an unknown outcome', () {
-    test('one identical retry (same key, same bytes), then a fresh top-up '
-        'after the next list', () async {
-      // Both attempts are applied by the server but answer UNAVAILABLE.
-      rig.server.failAfterApply['upload'] = [
-        keyServerUnavailable(),
-        keyServerUnavailable(),
-      ];
+    // Keys audit (Phase E): the pool count decides whether the batch is sent
+    // again, so a retry never publishes packages that landed and were
+    // claimed meanwhile.
+    test('a batch that did not land is sent again once, same key and '
+        'bytes', () async {
+      rig.server.failNext['upload'] = [keyServerUnavailable()];
       await rig.signIn(_a);
+      final uploads = rig.server.uploads;
+      expect(uploads, hasLength(2));
+      expect(uploads[1].idempotencyKey, uploads[0].idempotencyKey);
+      expect(uploads[1].keyPackages, uploads[0].keyPackages);
+      expect(uploads[1].lastResortKeyPackage, uploads[0].lastResortKeyPackage);
+      expect(rig.rpcs(), ['register', 'upload', 'list', 'upload']);
+      expect(rig.devices[rig.storedId()!]!.pool, hasLength(50));
+      expect(rig.service.status.value, DeviceKeysStatus.ready);
+    });
+
+    test('a batch that landed is not sent again', () async {
+      rig.server.failAfterApply['upload'] = [keyServerUnavailable()];
+      await rig.signIn(_a);
+      expect(rig.server.uploads, hasLength(1));
+      expect(rig.rpcs(), ['register', 'upload', 'list']);
+      expect(rig.devices[rig.storedId()!]!.pool, hasLength(50));
+      expect(rig.service.status.value, DeviceKeysStatus.ready);
+
+      // Nothing is left to resend: the next run only lists.
+      rig.advance(_hour);
+      await rig.service.onAppResumed();
+      expect(rig.server.uploads, hasLength(1));
+    });
+
+    test('a batch that landed and was claimed from meanwhile is not sent '
+        'again; the next run sends only its last-resort package', () async {
+      rig.server.failAfterApply['upload'] = [keyServerUnavailable()];
+      rig.server.onCall['list'] = () async {
+        rig.server.onCall.remove('list');
+        rig.devices.values.single.pool.removeRange(0, 10);
+      };
+      await rig.signIn(_a);
+      final first = rig.server.uploads.single;
       expect(
         rig.service.status.value,
         const DeviceKeysStatus.failed(retryable: true),
       );
-      final first = rig.server.uploads;
-      expect(first, hasLength(2));
-      expect(first[1].idempotencyKey, first[0].idempotencyKey);
-      expect(first[1].keyPackages, first[0].keyPackages);
-      expect(first[1].lastResortKeyPackage, first[0].lastResortKeyPackage);
-      expect(rig.engine.generated, [(50, true)]);
-      final id = rig.storedId()!;
-      expect(rig.devices[id]!.pool, hasLength(50));
 
-      // Others claim 40 packages. The changed count clears the batch's
-      // one-time packages (only its last-resort one is sent again); the
-      // following run tops up with fresh packages under a new key.
-      rig.devices[id]!.pool.removeRange(0, 40);
       rig.advance(_hour);
       await rig.service.onAppResumed();
-      expect(
-        rig.server.uploads,
-        hasLength(3),
-        reason: 'changed pool clears first',
-      );
+      expect(rig.server.uploads, hasLength(2));
       expect(rig.server.uploads.last.keyPackages, isEmpty);
       expect(
         rig.server.uploads.last.lastResortKeyPackage,
-        first[0].lastResortKeyPackage,
+        first.lastResortKeyPackage,
       );
-      rig.advance(_hour);
-      await rig.service.onAppResumed();
-      final fresh = rig.server.uploads.last;
-      expect(rig.server.uploads, hasLength(4));
-      expect(fresh.idempotencyKey, isNot(first[0].idempotencyKey));
-      expect(fresh.keyPackages, hasLength(40));
-      for (final p in fresh.keyPackages) {
-        expect(first[0].keyPackages, isNot(contains(p)));
+      for (final p in rig.devices.values.single.pool) {
+        expect(
+          first.keyPackages.sublist(0, 10),
+          isNot(contains(p)),
+          reason: 'a claimed package is never published again',
+        );
       }
-      expect(rig.service.status.value, DeviceKeysStatus.ready);
-    });
-
-    test('a retry that succeeds completes the run', () async {
-      rig.server.failAfterApply['upload'] = [keyServerUnavailable()];
-      await rig.signIn(_a);
-      expect(rig.server.uploads, hasLength(2));
-      expect(rig.service.status.value, DeviceKeysStatus.ready);
     });
   });
 

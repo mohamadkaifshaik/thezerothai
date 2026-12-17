@@ -884,9 +884,22 @@ class DeviceKeysService {
         localRecordUnusable: true,
       );
       _report('vaultCorrupt', stack);
-    } on MlsException catch (_, stack) {
-      _status.value = const DeviceKeysStatus.failed(retryable: true);
-      _report('engine', stack);
+    } on MlsException catch (e, stack) {
+      if (e.code == MlsErrorCode.corruptState) {
+        // Keys audit (Phase E): the engine cannot read this device's state,
+        // so no later run can either. Latched as a local fact (M5) instead
+        // of failing and reporting every hour; the vault reset is offered.
+        _latchedVault = vault;
+        _latchedForLimit = false;
+        _status.value = const DeviceKeysStatus.failed(
+          retryable: false,
+          localRecordUnusable: true,
+        );
+        _report('deviceStateCorrupt', stack);
+      } else {
+        _status.value = const DeviceKeysStatus.failed(retryable: true);
+        _report('engine', stack);
+      }
     } on StateError catch (_, stack) {
       // The vault closed under the run: cancelled. Otherwise a bug.
       if (live()) {

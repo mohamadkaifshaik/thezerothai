@@ -619,6 +619,11 @@ const kStatusSetupFailedText =
     "Couldn't finish setting up encrypted messages on this device. It will try "
     'again.';
 
+/// Keys audit (Phase E): a setup failure that is not retried by itself.
+const kStatusSetupStoppedText =
+    "Couldn't finish setting up encrypted messages on this device. Close and "
+    'reopen the app to try again.';
+
 /// Unusable device record, title.
 const kStatusDeviceRecordTitle =
     'Encrypted messages on this device need a reset';

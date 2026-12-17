@@ -50,6 +50,7 @@ class EncryptionStatus {
     this.access = EncryptionAccess.hidden,
     this.vault = VaultStatus.off,
     this.unavailableLong = false,
+    this.setupStopped = false,
   });
 
   final EncryptionStatusKind kind;
@@ -94,6 +95,10 @@ class EncryptionStatus {
 
   /// Second re-read R4: meaningful only for [EncryptionStatusKind.unavailable].
   final bool unavailableLong;
+
+  /// Keys audit (Phase E): meaningful only for [EncryptionStatusKind.setupFailed]. The device-keys failure is not
+  /// retried by itself (a server refusal latched until the app restarts), so the copy must not say it will try again.
+  final bool setupStopped;
 
   /// Encrypted threads are read-only or unreadable.
   bool get blocksMessaging => switch (kind) {
@@ -163,11 +168,20 @@ class EncryptionStatus {
       other.mayStart == mayStart &&
       other.access == access &&
       other.vault == vault &&
-      other.unavailableLong == unavailableLong;
+      other.unavailableLong == unavailableLong &&
+      other.setupStopped == setupStopped;
 
   @override
   int get hashCode =>
-      Object.hash(kind, historyLost, mayStart, access, vault, unavailableLong);
+      Object.hash(
+        kind,
+        historyLost,
+        mayStart,
+        access,
+        vault,
+        unavailableLong,
+        setupStopped,
+      );
 }
 
 /// Pure. Precedence (first match): access hidden or unsupported => none; removedElsewhere; then by vault status
@@ -222,6 +236,7 @@ EncryptionStatus encryptionStatusOfPhase({
     vault: vault,
     unavailableLong:
         kind == EncryptionStatusKind.unavailable && unavailableLong,
+    setupStopped: kind == EncryptionStatusKind.setupFailed && !phaseRetryable,
   );
 
   switch (access) {

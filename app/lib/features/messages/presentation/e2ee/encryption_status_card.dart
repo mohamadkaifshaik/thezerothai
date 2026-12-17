@@ -41,7 +41,8 @@ String? encryptionStatusBody(EncryptionStatus status) => switch (status.kind) {
     status.mayStart ? kStatusRemovedBody : kStatusRemovedBodyNoRestart,
   EncryptionStatusKind.deviceLimitReached => kStatusDeviceLimitBody,
   EncryptionStatusKind.deviceRecordUnusable => kStatusDeviceRecordBody,
-  EncryptionStatusKind.setupFailed => kStatusSetupFailedText,
+  EncryptionStatusKind.setupFailed =>
+    status.setupStopped ? kStatusSetupStoppedText : kStatusSetupFailedText,
   EncryptionStatusKind.dormant => kStatusDormantText,
   EncryptionStatusKind.offline => kStatusOfflineText,
 };
