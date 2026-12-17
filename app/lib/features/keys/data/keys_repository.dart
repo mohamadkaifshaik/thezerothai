@@ -1,9 +1,12 @@
 import 'dart:typed_data';
 
+import 'package:connectrpc/connect.dart' as connect;
+
 import '../../../core/feature_flags/service_feature_gate.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/keys/v1/keys.pb.dart' as pb;
+import '../domain/device_write_proof.dart';
 
 /// The only caller of `KeyService`, the end-to-end encryption key directory
 /// (proto/dzeroth/keys/v1/keys.proto).
@@ -92,10 +95,15 @@ class KeysRepository {
   /// marked). Never `REMOVE_REASON_UNSPECIFIED` (the server reads it as
   /// SIGN_OUT): an [ArgumentError] before any call (fix wave 8, SA L4);
   /// `test/guards/remove_reason_guard_test.dart` scans for it.
+  ///
+  /// [proof] (Keys audit K-2) is sent in [kDeviceProofHeader] when given: a
+  /// sign-out signed by this device. The server needs it only while
+  /// `keys_signed_writes` is on for the user.
   Future<pb.RemoveKeyDeviceResponse> removeDevice({
     required String deviceId,
     required String idempotencyKey,
     required pb.RemoveReason reason,
+    DeviceWriteProof? proof,
   }) {
     if (reason == pb.RemoveReason.REMOVE_REASON_UNSPECIFIED) {
       throw ArgumentError.value(reason, 'reason', 'A removal names its reason');
@@ -107,9 +115,15 @@ class KeysRepository {
           deviceId: deviceId,
           reason: reason,
         ),
+        headers: _proofHeaders(proof),
       ),
     );
   }
+
+  static connect.Headers? _proofHeaders(DeviceWriteProof? proof) =>
+      proof == null
+      ? null
+      : (connect.Headers()..[kDeviceProofHeader] = proof.headerValue);
 
   /// Adds [keyPackages] (0-100) to the device's pool and, when given,
   /// replaces its last-resort package. The private parts of every package
@@ -134,11 +148,15 @@ class KeysRepository {
     ),
   );
 
+  /// UploadKeyPackages: [proof] (Keys audit K-2) is this device's signature
+  /// over exactly these packages, sent in [kDeviceProofHeader] when given;
+  /// the server needs it only while `keys_signed_writes` is on for the user.
   Future<pb.UploadKeyPackagesResponse> uploadKeyPackages({
     required String deviceId,
     required List<Uint8List> keyPackages,
     Uint8List? lastResortKeyPackage,
     required String idempotencyKey,
+    DeviceWriteProof? proof,
   }) => _gate.run(
     () => _apiClient.keys.uploadKeyPackages(
       pb.UploadKeyPackagesRequest(
@@ -147,6 +165,7 @@ class KeysRepository {
         keyPackages: keyPackages,
         lastResortKeyPackage: lastResortKeyPackage,
       ),
+      headers: _proofHeaders(proof),
     ),
   );
 

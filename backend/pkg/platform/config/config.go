@@ -406,6 +406,12 @@ type Config struct {
 	// (ApproveKeyDevice). Off stops new holds only; a stored hold still runs out or is approved.
 	// FEATURE_DEVICE_HOLD[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureDeviceHold flags.Spec
+	// FeatureKeysSignedWrites is the flag (wire name `keys_signed_writes`) of device-signed key writes (Keys audit K-2): on
+	// for a user, UploadKeyPackages and a SIGN_OUT RemoveKeyDevice need a proof signed by one of the user's devices
+	// (keys.DeviceProofHeader), so a stolen sign-in alone cannot fill a device's pool, replace its last-resort package or
+	// delete it. Turn it on only for users whose app builds sign. FEATURE_KEYS_SIGNED_WRITES[_ALLOWLIST|_PERCENT], default
+	// off in every environment.
+	FeatureKeysSignedWrites flags.Spec
 	// ChatMediaBucket is CHAT_MEDIA_BUCKET: the private bucket of encrypted chat images (30-day lifecycle). Default
 	// `<project>-chat-media`, the name Terraform gives it.
 	ChatMediaBucket string
@@ -1537,6 +1543,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureKeysSignedWrites, err := flags.LoadSpec("KEYS_SIGNED_WRITES", "keys_signed_writes", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1727,6 +1737,7 @@ func Load() (Config, error) {
 		FeatureGroups:                featureGroups,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
+		FeatureKeysSignedWrites:      featureKeysSignedWrites,
 		ChatMediaBucket:              getenv("CHAT_MEDIA_BUCKET", projectID+"-chat-media"),
 		FeatureFullStory:             featureFullStory,
 		FeaturePublicIDs:             featurePublicIDs,

@@ -324,6 +324,9 @@ func (s *service) RemoveDevice(ctx context.Context, uid, deviceID string, reason
 		}
 		res.OtherSessionsEnded = st.CutDone
 		logger.SetRequestField(ctx, fieldSessionsEnded, res.OtherSessionsEnded)
+	} else if err := s.checkWriteProof(ctx, WriteSignOut, uid, deviceID, nil, nil); err != nil {
+		// (K-2) A SIGN_OUT removal, with FEATURE_KEYS_SIGNED_WRITES on, needs a device's proof (checkWriteProof).
+		return RemoveResult{}, err
 	}
 	// (5a) Both reasons: the device leaves the caller's encrypted groups (queued for an MLS removal commit) before its
 	// keys go, so a failure leaves the device for the retry and a removed device never gets a later epoch's keys.
@@ -637,6 +640,9 @@ func (s *service) Upload(ctx context.Context, uid, deviceID string, packages [][
 	}
 	if len(packages) == 0 && lr == nil {
 		return 0, false, invalid(ctx, "key_packages", "send key_packages or last_resort_key_package")
+	}
+	if err := s.checkWriteProof(ctx, WriteUpload, uid, deviceID, packages, lastResort); err != nil {
+		return 0, false, err
 	}
 	uniq := dedupe(packages)
 	logger.SetRequestField(ctx, fieldPackages, len(uniq))

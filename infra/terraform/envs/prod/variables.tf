@@ -2260,3 +2260,31 @@ variable "feature_device_hold_percent" {
     error_message = "feature_device_hold_percent must be an integer 0-100."
   }
 }
+
+variable "feature_keys_signed_writes" {
+  description = "FEATURE_KEYS_SIGNED_WRITES rollout mode for device-signed key writes (Keys audit K-2: UploadKeyPackages and a SIGN_OUT RemoveKeyDevice need a proof signed by one of the user's devices, X-Dz-Device-Proof): off | allowlist | percent | on. Default off. Turn on only for users whose app builds sign. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_keys_signed_writes)
+    error_message = "feature_keys_signed_writes must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_keys_signed_writes_allowlist" {
+  description = "FEATURE_KEYS_SIGNED_WRITES_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_keys_signed_writes_percent" {
+  description = "FEATURE_KEYS_SIGNED_WRITES_PERCENT: 0-100, only meaningful when feature_keys_signed_writes = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_keys_signed_writes_percent >= 0 && var.feature_keys_signed_writes_percent <= 100 && floor(var.feature_keys_signed_writes_percent) == var.feature_keys_signed_writes_percent
+    error_message = "feature_keys_signed_writes_percent must be an integer 0-100."
+  }
+}
