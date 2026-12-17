@@ -28,6 +28,37 @@ type fakeRepo struct {
 	foldWrite int      // AddActor calls that changed the row
 	removed   []string // "uid/deviceID/onlyIfToken"
 	lastList  ListQuery
+	// pending is the push-pending marker per "uid/id" (PushRetryStore); pendingReads counts PushPending calls.
+	pending      map[string]bool
+	pendingReads int
+	pendingErr   error
+}
+
+func (f *fakeRepo) PushPending(_ context.Context, uid, id string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.pendingReads++
+	if f.pendingErr != nil {
+		return false, f.pendingErr
+	}
+	return f.pending[uid+"/"+id], nil
+}
+
+func (f *fakeRepo) SetPushPending(_ context.Context, uid, id string, pending bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.pendingErr != nil {
+		return f.pendingErr
+	}
+	if f.pending == nil {
+		f.pending = map[string]bool{}
+	}
+	if pending {
+		f.pending[uid+"/"+id] = true
+	} else {
+		delete(f.pending, uid+"/"+id)
+	}
+	return nil
 }
 
 func newFakeRepo() *fakeRepo {

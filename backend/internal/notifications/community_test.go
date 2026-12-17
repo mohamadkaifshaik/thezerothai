@@ -184,8 +184,13 @@ func TestCommunityTypesOnTheWire(t *testing.T) {
 		if p.GetType() != want || p.GetCommunityId() != communityA || p.GetPostId() != "" {
 			t.Errorf("%s: proto = %v", ty, p)
 		}
-		if g := GroupOf(ty); g != "" {
-			t.Errorf("%s: group = %q, want none (always pushed)", ty, g)
+		// A change to your own standing is always pushed; community activity is the communities group (P1-9).
+		wantGroup := Group("")
+		if ty == TypeCommunityJoinRequest || ty == TypeCommunityJoinApproved {
+			wantGroup = GroupCommunities
+		}
+		if g := GroupOf(ty); g != wantGroup {
+			t.Errorf("%s: group = %q, want %q", ty, g, wantGroup)
 		}
 		if !ty.directSocial() || ty.ActorKeyedID() {
 			t.Errorf("%s: directSocial=%v actorKeyed=%v, want direct and not actor-keyed", ty, ty.directSocial(), ty.ActorKeyedID())

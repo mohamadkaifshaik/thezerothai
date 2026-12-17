@@ -84,6 +84,10 @@ const (
 	// TypeGroupSync is the silent nudge of a group commit or welcome (as TypeMessageSync), to every member and the
 	// actor's own other devices.
 	TypeGroupSync Type = "group_sync"
+	// TypeBadgeSync is a silent nudge to the caller's own devices after MarkNotificationsSeen (P1-6), so a badge or a
+	// posted notification cleared on one device clears on the others. Actor and only recipient are the caller; it
+	// names nothing (no row, no conversation, no post) and needs only `notifications` on. iOS sets aps.badge to 0.
+	TypeBadgeSync Type = "badge_sync"
 	// TypeBeaconRequest goes to a beacon's organiser when someone asks to join; TypeBeaconAccepted to the requester when
 	// the organiser accepts; TypeBeaconCancelled to each accepted participant when the organiser cancels;
 	// TypeBeaconUpdated to each accepted participant when the organiser changes the start, duration or cost (F28, one
@@ -98,7 +102,7 @@ const (
 	// moderator; TypeCommunityRemoved to the member a moderator removed without a ban; TypeCommunityOwner to the moderator
 	// the owner handed the community to. Each names a community (Event.CommunityID), never a post, writes one row per change and pushes; the
 	// recipient needs only `notifications` on. No preference group governs them (a change to your own standing in a
-	// community is always worth knowing).
+	// community is always worth knowing); the join and post-decision types below are the communities group.
 	TypeCommunityBanned           Type = "community_banned"
 	TypeCommunityUnbanned         Type = "community_unbanned"
 	TypeCommunityModeratorAdded   Type = "community_moderator_added"
@@ -127,7 +131,7 @@ const MessagingFlagName = "messaging"
 // the decision of how its row id goes on the wire.
 var allTypes = []Type{
 	TypeFollow, TypeMention, TypeReply, TypeLike, TypeRepost, TypeQuote, TypeFollowRequest, TypeFollowAccepted,
-	TypeMessage, TypeMessageSync, TypeMessageRead, TypeGroupMessage, TypeGroupSync,
+	TypeMessage, TypeMessageSync, TypeMessageRead, TypeGroupMessage, TypeGroupSync, TypeBadgeSync,
 	TypeBeaconRequest, TypeBeaconAccepted, TypeBeaconCancelled, TypeBeaconUpdated,
 	TypeCommunityBanned, TypeCommunityUnbanned, TypeCommunityModeratorAdded, TypeCommunityModeratorRemoved,
 	TypeCommunityRemoved, TypeCommunityOwner, TypeCommunityJoinRequest, TypeCommunityJoinApproved,
@@ -226,18 +230,27 @@ func (t Type) needsCommunity() bool {
 
 // pushOnly reports whether events of type t produce a push and no users/{uid}/notifications row.
 func (t Type) pushOnly() bool {
-	return t == TypeMessage || t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupMessage || t == TypeGroupSync
+	return t == TypeMessage || t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupMessage || t == TypeGroupSync ||
+		t == TypeBadgeSync
 }
+
+// messaging reports whether t is a push-only messaging type: it names a conversation and needs `messaging` on.
+// TypeBadgeSync is push-only but not messaging.
+func (t Type) messaging() bool { return t.pushOnly() && t != TypeBadgeSync }
+
+// PushOnly reports whether events of type t produce a push and no row (the messaging types). Producers outside this
+// package use it to keep such events out of the durable notification retry: a late message push is noise.
+func (t Type) PushOnly() bool { return t.pushOnly() }
 
 // silentPush reports whether events of type t are data-only nudges with no visible OS notification banner.
 func (t Type) silentPush() bool {
-	return t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupSync
+	return t == TypeMessageSync || t == TypeMessageRead || t == TypeGroupSync || t == TypeBadgeSync
 }
 
 // allowsSelfRecipient reports whether events of type t may target the actor's own other devices (e.g., an MLS
 // commit/welcome adding one of the caller's own devices).
 func (t Type) allowsSelfRecipient() bool {
-	return t == TypeMessageSync || t == TypeGroupSync
+	return t == TypeMessageSync || t == TypeGroupSync || t == TypeBadgeSync
 }
 
 // postBearing reports whether a row of type t exposes a post of the actor to the recipient, so an actor the recipient
@@ -362,6 +375,14 @@ type Push struct {
 	// TypeMessage delivery: Android gets a high-priority data-only wake for local decryption, while iOS gets
 	// mutable-content: 1 for NotificationServiceExtension.
 	Platform Platform
+	// Badge is the recipient's unread count for aps.badge on a visible iOS push (P1-6), set per device by Fanout.push
+	// when FanoutDeps.Badge is wired; nil leaves the app's badge as it is. Never sent to Android or the web.
+	Badge *int64
+}
+
+// BadgeCounter is the unread count Fanout puts on visible iOS pushes (*UnreadBadge implements it).
+type BadgeCounter interface {
+	UnreadNotifications(ctx context.Context, uid string, since time.Time) (int64, error)
 }
 
 // ErrTokenUnregistered is returned by PushSender.Send when FCM says the token is no longer valid: the device is
@@ -418,6 +439,11 @@ type BlockLookup = graph.BlockLookup
 
 // UnreadBadgeCap is the most unseen rows the GetMe badge counts (the client shows "99+" at the cap).
 const UnreadBadgeCap = 100
+
+// UnreadBadgeWindow is how many of the newest unseen rows the badge reads one by one to drop hidden actors when the
+// caller blocks or mutes anyone (P1-7: was UnreadBadgeCap, up to 100 billed reads per GetMe miss). Rows past the
+// window are counted by one aggregation. It must not exceed graph.MaxBlockLookup (a test pins this).
+const UnreadBadgeWindow = 25
 
 // UnreadStore is the storage half of UnreadBadge (*FirestoreRepo implements it). Both reads are on the caller's own
 // users/{uid}/notifications with createdAt > since and Limit limit.

@@ -265,6 +265,15 @@ type exportedDevice struct {
 // exportedSettings is the user's push preferences (F6): true = push on for that group.
 type exportedSettings struct {
 	PushEnabled map[string]bool `json:"pushEnabled"`
+	QuietHours  *exportedQuiet  `json:"quietHours,omitempty"`
+	PausedUntil *time.Time      `json:"pausedUntil,omitempty"`
+}
+
+// exportedQuiet is the user's quiet-hours window, in minutes after local midnight.
+type exportedQuiet struct {
+	StartMinute int    `json:"startMinute"`
+	EndMinute   int    `json:"endMinute"`
+	TimeZone    string `json:"timeZone"`
 }
 
 func exportSettings(p Prefs) exportedSettings {
@@ -272,7 +281,15 @@ func exportSettings(p Prefs) exportedSettings {
 	for _, g := range Groups {
 		m[string(g)] = p.On(g)
 	}
-	return exportedSettings{PushEnabled: m}
+	out := exportedSettings{PushEnabled: m}
+	if p.Quiet.Enabled {
+		out.QuietHours = &exportedQuiet{StartMinute: p.Quiet.StartMinute, EndMinute: p.Quiet.EndMinute, TimeZone: p.Quiet.Zone}
+	}
+	if !p.PausedUntil.IsZero() {
+		t := p.PausedUntil.UTC()
+		out.PausedUntil = &t
+	}
+	return out
 }
 
 // ExportUser implements Exporter: it streams {"userId", "devices": [...], "settings": {...}, "notifications": [...]} to w, newest

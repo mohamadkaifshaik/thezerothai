@@ -121,6 +121,9 @@ type notificationDoc struct {
 	CommunityID string    `firestore:"communityId,omitempty"`
 	CreatedAt   time.Time `firestore:"createdAt"`
 	ExpireAt    time.Time `firestore:"expireAt"`
+	// PushPending marks a row whose push reached no device for a retryable reason; the redelivery that settles the push
+	// deletes it (PushRetryStore). Absent on every other row.
+	PushPending bool `firestore:"pushPending,omitempty"`
 }
 
 type deviceDoc struct {
@@ -174,6 +177,38 @@ func (r *FirestoreRepo) Create(ctx context.Context, recipientUID string, n Notif
 		return false, fmt.Errorf("notifications: create row %s for %s: %w", logger.HashUID(n.ID), logger.HashUID(recipientUID), err)
 	}
 	return true, nil
+}
+
+var _ PushRetryStore = (*FirestoreRepo)(nil)
+
+// PushPending implements PushRetryStore: one read of the row (a missing row is false).
+func (r *FirestoreRepo) PushPending(ctx context.Context, uid, id string) (bool, error) {
+	snap, err := r.notifications(uid).Doc(id).Get(ctx)
+	if err != nil {
+		if status.Code(err) == codes.NotFound {
+			return false, nil
+		}
+		return false, fmt.Errorf("notifications: push pending %s for %s: %w", logger.HashUID(id), logger.HashUID(uid), err)
+	}
+	v, err := snap.DataAt("pushPending")
+	if err != nil {
+		return false, nil // the field is absent: nothing is owed
+	}
+	pending, _ := v.(bool)
+	return pending, nil
+}
+
+// SetPushPending implements PushRetryStore: one field update (set to true, or deleted). A missing row is not an error.
+func (r *FirestoreRepo) SetPushPending(ctx context.Context, uid, id string, pending bool) error {
+	var v any = firestore.Delete
+	if pending {
+		v = true
+	}
+	_, err := r.notifications(uid).Doc(id).Update(ctx, []firestore.Update{{Path: "pushPending", Value: v}})
+	if err != nil && status.Code(err) != codes.NotFound {
+		return fmt.Errorf("notifications: set push pending %s for %s: %w", logger.HashUID(id), logger.HashUID(uid), err)
+	}
+	return nil
 }
 
 // foldActor returns ids with actorID as the newest entry, trimmed to the last MaxActorIDs, and whether anything

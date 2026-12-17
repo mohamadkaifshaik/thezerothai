@@ -21,17 +21,21 @@ import (
 //   - the caller's graph snapshot (graph's 60 s cache; one graph/{uid} read on a miss), shared with every other read path;
 //   - a caller whose snapshot hides nobody (no blocked, muted or blockedBy entry, no overflow): one count() aggregation,
 //     Limit UnreadBadgeCap, billed as one read, the same query identity ran before;
-//   - otherwise: one query for the newest UnreadBadgeCap unseen rows projected to actor.userId, billed one read per
-//     row returned (at most UnreadBadgeCap; one when none), filtered in memory against the snapshot;
-//   - and only when blockedBy overflowed: one graph.BlockLookup call for the distinct displayed actors not already
-//     hidden (at most UnreadBadgeCap = graph.MaxBlockLookup, so every one is covered), answered from the graph cache
-//     or batched GetAlls of up to 25 docs.
+//   - otherwise: one query for the newest UnreadBadgeWindow unseen rows projected to actor.userId, billed one read per
+//     row returned (at most UnreadBadgeWindow; one when none), filtered in memory against the snapshot. Only when that
+//     window comes back full: one more count() aggregation, Limit UnreadBadgeCap (one read), and the rows past the
+//     window are added unfiltered (P1-7: at most UnreadBadgeWindow+1 row reads instead of UnreadBadgeCap);
+//   - and only when blockedBy overflowed: one graph.BlockLookup call for the distinct displayed actors in the window not
+//     already hidden (at most UnreadBadgeWindow <= graph.MaxBlockLookup), answered from the graph cache or batched
+//     GetAlls of up to 25 docs.
 //
-// It never reads in a loop and never falls back to the raw count: any failed read is an error (identity turns it into
-// a WARN and a badge of 0, so GetMe still answers). A row that does not decode is skipped, not counted (see
-// FirestoreRepo.UnreadActors). The filtered path reads
-// only the newest UnreadBadgeCap unseen rows, so with more unseen rows than that and some of them hidden the badge can
-// read below the cap: it may under-count past the cap, never over-count a hidden row.
+// It never reads in a loop and never falls back to the raw count on a failure: any failed read is an error (identity
+// turns it into a WARN and a badge of 0, so GetMe still answers). A row that does not decode is skipped, not counted
+// (see FirestoreRepo.UnreadActors).
+//
+// Accuracy: with at most UnreadBadgeWindow unseen rows the count is exact. Past the window, a hidden row older than the
+// newest UnreadBadgeWindow unseen rows is counted: the badge can then over-count by such rows, by design, and only
+// once it already reads above UnreadBadgeWindow. List itself never shows those rows, and the count carries no actor.
 func (b *UnreadBadge) unreadVisible(ctx context.Context, uid string, since time.Time) (int64, error) {
 	snap, err := b.social.Snapshot(ctx, uid)
 	if err != nil {
@@ -44,7 +48,7 @@ func (b *UnreadBadge) unreadVisible(ctx context.Context, uid string, since time.
 		}
 		return n, nil
 	}
-	actors, err := b.store.UnreadActors(ctx, uid, since, UnreadBadgeCap)
+	actors, err := b.store.UnreadActors(ctx, uid, since, UnreadBadgeWindow)
 	if err != nil {
 		return 0, logger.RedactErr(fmt.Errorf("notifications: unread badge: %w", err), uid)
 	}
@@ -65,7 +69,14 @@ func (b *UnreadBadge) unreadVisible(ctx context.Context, uid string, since time.
 			n++
 		}
 	}
-	return min(n, UnreadBadgeCap), nil
+	if len(actors) < UnreadBadgeWindow {
+		return n, nil
+	}
+	total, err := b.store.CountUnread(ctx, uid, since, UnreadBadgeCap)
+	if err != nil {
+		return 0, logger.RedactErr(fmt.Errorf("notifications: unread badge: %w", err), uid)
+	}
+	return min(n+max(total-int64(len(actors)), 0), UnreadBadgeCap), nil
 }
 
 // snapHidesAnyone reports whether the snapshot can hide any row: otherwise every unseen row is visible and the badge

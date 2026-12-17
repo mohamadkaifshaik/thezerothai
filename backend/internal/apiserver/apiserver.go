@@ -337,6 +337,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return nil, nil, fmt.Errorf("outbox: %w", err)
 	}
 	engagementRetry := newEngagementNoticeRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
+	// P1-1: every other row-bearing notification event whose publish failed is staged the same way.
+	if err := ob.Handle(notificationEventOutboxKind, notificationEventOutboxHandler(notifSlot, log)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
+	notifSlot.retry = newNotificationEventRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
 
 	var inlinePostDeleteJobs posts.PostDeleteJobs = mediaMod.jobs
 	if bo.inlinePostDeleteJobs != nil {

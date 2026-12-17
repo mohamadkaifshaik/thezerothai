@@ -120,3 +120,15 @@ variable "auth_revocation_refused_per_hour" {
   type        = number
   default     = 20
 }
+
+variable "enable_notification_alerts" {
+  description = "Alert on notification pipeline failures (lost events, a failing fan-out handler, an FCM send-failure burst; audit P1-12). Billable like the other alert policies (~$0.35 per metric reference per month, two references): needs a cost approval before an env sets it. The notification_pipeline metric exists regardless (free)."
+  type        = bool
+  default     = false
+}
+
+variable "notification_push_failure_threshold" {
+  description = "FCM send failures (notification_push_failed) per 10 minutes, per FCM code, above which the notification alert opens."
+  type        = number
+  default     = 50
+}

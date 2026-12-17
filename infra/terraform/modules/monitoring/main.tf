@@ -1411,3 +1411,97 @@ resource "google_monitoring_alert_policy" "auth_session_anomaly" {
     auto_close = "3600s"
   }
 }
+
+// 11. The notification pipeline (audit P1-12). The api writes one WARN line per lost or degraded delivery step, all named
+// notification_* and carrying hashes and fixed codes only (never a token, a uid or text):
+//   - notification_publish_failed: a Pub/Sub publish failed (a row-bearing event is then staged in the outbox);
+//   - notification_event_stage_failed: that outbox stage failed too, so the event is lost;
+//   - notification_delivery_failed (ERROR): the fan-out handler failed and Pub/Sub will redeliver (DLQ after 5);
+//   - notification_push_failed: an FCM send failed for one device (fcm_code label);
+//   - notification_devices_failed: the recipient's devices could not be read (push retried);
+//   - notification_fanout_capped / notification_recipients_truncated: the per-actor cap or the per-emit cut dropped
+//     recipients (abuse signal or a producer bug).
+// One label-extracting counter keeps it to one metric, free like the others. The alert is behind
+// enable_notification_alerts (default off): it is billable and needs a cost approval before an env sets it.
+resource "google_logging_metric" "notification_pipeline" {
+  project     = var.project_id
+  name        = "notification_pipeline"
+  description = "Notification pipeline failures and drops by event (publish, outbox stage, fan-out handler, FCM send, device read, recipient cap, recipient cut) and FCM code."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND severity>=WARNING AND jsonPayload.message=(\"notification_publish_failed\" OR \"notification_event_stage_failed\" OR \"notification_delivery_failed\" OR \"notification_push_failed\" OR \"notification_devices_failed\" OR \"notification_fanout_capped\" OR \"notification_recipients_truncated\")"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "event"
+      value_type  = "STRING"
+      description = "The log line (e.g. notification_push_failed)."
+    }
+    labels {
+      key         = "fcm_code"
+      value_type  = "STRING"
+      description = "FCM error code on notification_push_failed (e.g. UNAVAILABLE); empty otherwise."
+    }
+  }
+
+  label_extractors = {
+    "event"    = "EXTRACT(jsonPayload.message)"
+    "fcm_code" = "EXTRACT(jsonPayload.fcm_code)"
+  }
+}
+
+// Two conditions on the one metric: any lost event (outbox stage failed) or failed fan-out in 10 minutes, and a burst of
+// FCM send failures (a credentials, quota or FCM outage problem, not one dead phone).
+resource "google_monitoring_alert_policy" "notification_pipeline" {
+  count        = var.enable_notification_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Notification pipeline failing (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "lost or failed notification events, 10 min sum"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.notification_pipeline.name}\" resource.type=\"cloud_run_revision\" metric.label.event=monitoring.regex.full_match(\"notification_(event_stage|delivery)_failed\")"
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.event"]
+      }
+    }
+  }
+
+  conditions {
+    display_name = "FCM send failures, 10 min sum above ${var.notification_push_failure_threshold}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.notification_pipeline.name}\" resource.type=\"cloud_run_revision\" metric.label.event=\"notification_push_failed\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.notification_push_failure_threshold
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.fcm_code"]
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Notifications are failing. Logs Explorer: resource.type=\"cloud_run_revision\" jsonPayload.message=~\"^notification_\" severity>=WARNING. notification_event_stage_failed means an event was lost (its Pub/Sub publish and its outbox stage both failed). notification_delivery_failed means the fan-out handler is failing and Pub/Sub is redelivering; check the notifications-fanout DLQ. A burst of notification_push_failed grouped by fcm_code points at FCM: THIRD_PARTY_AUTH_ERROR or SENDER_ID_MISMATCH is configuration (APNs key, project), QUOTA_EXCEEDED or UNAVAILABLE is FCM-side (pushes retry on the first attempts). Logs carry hashes only."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}

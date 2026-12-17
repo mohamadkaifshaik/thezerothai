@@ -789,7 +789,9 @@ class UnregisterDeviceResponse extends $pb.GeneratedMessage {
   static UnregisterDeviceResponse? _defaultInstance;
 }
 
-/// Push on or off per notification type group. true = the push is sent (the default for everyone).
+/// Push on or off per notification type group. true = the push is sent (the default for everyone). Quiet hours and a
+/// pause hold every visible push (silent messaging sync nudges are never held); the in-app rows and the badge are never
+/// affected by any field here.
 class NotificationPrefs extends $pb.GeneratedMessage {
   factory NotificationPrefs({
     $core.bool? plansPush,
@@ -797,6 +799,9 @@ class NotificationPrefs extends $pb.GeneratedMessage {
     $core.bool? likesRepostsPush,
     $core.bool? followersPush,
     $core.bool? messagesPush,
+    $core.bool? communitiesPush,
+    QuietHours? quietHours,
+    $1.Timestamp? pausedUntil,
   }) {
     final result = NotificationPrefs._();
     if (plansPush != null) result.plansPush = plansPush;
@@ -805,6 +810,9 @@ class NotificationPrefs extends $pb.GeneratedMessage {
     if (likesRepostsPush != null) result.likesRepostsPush = likesRepostsPush;
     if (followersPush != null) result.followersPush = followersPush;
     if (messagesPush != null) result.messagesPush = messagesPush;
+    if (communitiesPush != null) result.communitiesPush = communitiesPush;
+    if (quietHours != null) result.quietHours = quietHours;
+    if (pausedUntil != null) result.pausedUntil = pausedUntil;
     return result;
   }
 
@@ -827,6 +835,11 @@ class NotificationPrefs extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'likesRepostsPush')
     ..aOB(4, _omitFieldNames ? '' : 'followersPush')
     ..aOB(5, _omitFieldNames ? '' : 'messagesPush')
+    ..aOB(6, _omitFieldNames ? '' : 'communitiesPush')
+    ..aOM<QuietHours>(7, _omitFieldNames ? '' : 'quietHours',
+        subBuilder: QuietHours.$_createMessage)
+    ..aOM<$1.Timestamp>(8, _omitFieldNames ? '' : 'pausedUntil',
+        subBuilder: $1.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -851,7 +864,7 @@ class NotificationPrefs extends $pb.GeneratedMessage {
           NotificationPrefs.$_createMessage);
   static NotificationPrefs? _defaultInstance;
 
-  /// Plans: a join request, an accepted request, a cancelled plan.
+  /// Plans: a join request, an accepted request, a cancelled plan, a changed plan.
   @$pb.TagNumber(1)
   $core.bool get plansPush => $_getBF(0);
   @$pb.TagNumber(1)
@@ -900,6 +913,140 @@ class NotificationPrefs extends $pb.GeneratedMessage {
   $core.bool hasMessagesPush() => $_has(4);
   @$pb.TagNumber(5)
   void clearMessagesPush() => $_clearField(5);
+
+  /// Communities: every COMMUNITY_* type (your standing in a community, join requests you moderate, post decisions).
+  /// Always set in responses (default true); unset in an update keeps the stored value.
+  @$pb.TagNumber(6)
+  $core.bool get communitiesPush => $_getBF(5);
+  @$pb.TagNumber(6)
+  set communitiesPush($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCommunitiesPush() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCommunitiesPush() => $_clearField(6);
+
+  /// Daily quiet hours in the caller's time zone. Always set in responses; unset in an update keeps the stored value.
+  @$pb.TagNumber(7)
+  QuietHours get quietHours => $_getN(6);
+  @$pb.TagNumber(7)
+  set quietHours(QuietHours value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasQuietHours() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearQuietHours() => $_clearField(7);
+  @$pb.TagNumber(7)
+  QuietHours ensureQuietHours() => $_ensure(6);
+
+  /// Every visible push is held until this time. Set in responses only while in the future. In an update: unset keeps
+  /// the stored value, a time at or before now clears it, and a time more than 30 days ahead is INVALID_ARGUMENT +
+  /// VALIDATION (metadata["field"] = "paused_until").
+  @$pb.TagNumber(8)
+  $1.Timestamp get pausedUntil => $_getN(7);
+  @$pb.TagNumber(8)
+  set pausedUntil($1.Timestamp value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasPausedUntil() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearPausedUntil() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $1.Timestamp ensurePausedUntil() => $_ensure(7);
+}
+
+/// No visible push from start_minute (inclusive) to end_minute (exclusive), every day, in time_zone. end < start crosses
+/// midnight (22:00 to 07:00 is start 1320, end 420).
+class QuietHours extends $pb.GeneratedMessage {
+  factory QuietHours({
+    $core.bool? enabled,
+    $core.int? startMinute,
+    $core.int? endMinute,
+    $core.String? timeZone,
+  }) {
+    final result = QuietHours._();
+    if (enabled != null) result.enabled = enabled;
+    if (startMinute != null) result.startMinute = startMinute;
+    if (endMinute != null) result.endMinute = endMinute;
+    if (timeZone != null) result.timeZone = timeZone;
+    return result;
+  }
+
+  QuietHours._();
+
+  factory QuietHours.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuietHours()..mergeFromBuffer(data, registry);
+  factory QuietHours.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      QuietHours()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'QuietHours',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.notifications.v1'),
+      createEmptyInstance: QuietHours.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..aI(2, _omitFieldNames ? '' : 'startMinute')
+    ..aI(3, _omitFieldNames ? '' : 'endMinute')
+    ..aOS(4, _omitFieldNames ? '' : 'timeZone')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuietHours clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  QuietHours copyWith(void Function(QuietHours) updates) =>
+      super.copyWith((message) => updates(message as QuietHours)) as QuietHours;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use QuietHours() / QuietHours.new instead')
+  static QuietHours create() => QuietHours._();
+  static $pb.GeneratedMessage $_createMessage() => QuietHours._();
+  @$core.override
+  QuietHours createEmptyInstance() => QuietHours._();
+  @$core.pragma('dart2js:noInline')
+  static QuietHours getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<QuietHours>(QuietHours.$_createMessage);
+  static QuietHours? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+
+  /// Minutes after local midnight, 0-1439. When enabled, start != end (else INVALID_ARGUMENT + VALIDATION,
+  /// metadata["field"] = "quiet_hours").
+  @$pb.TagNumber(2)
+  $core.int get startMinute => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set startMinute($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStartMinute() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStartMinute() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get endMinute => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set endMinute($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEndMinute() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEndMinute() => $_clearField(3);
+
+  /// IANA time zone, e.g. "Asia/Kolkata". Required when enabled; an unknown zone is INVALID_ARGUMENT + VALIDATION.
+  @$pb.TagNumber(4)
+  $core.String get timeZone => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set timeZone($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTimeZone() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTimeZone() => $_clearField(4);
 }
 
 class GetNotificationPrefsRequest extends $pb.GeneratedMessage {
@@ -1224,7 +1371,8 @@ class NotificationServiceApi {
       _client.invoke<GetNotificationPrefsResponse>(ctx, 'NotificationService',
           'GetNotificationPrefs', request, GetNotificationPrefsResponse());
 
-  /// Replaces the caller's push preferences (every group is sent; false = push off for that group). Same flags as
+  /// Replaces the caller's push preferences (every group of fields 1-5 is sent; false = push off for that group; the
+  /// fields added later, 6-8, keep their stored value when unset, so an older client never clears them). Same flags as
   /// GetNotificationPrefs. The in-app list and the badge are never affected: a muted group still writes its row, only the
   /// FCM push is skipped. The fan-out reads the preference through a 60 s per-instance cache, so another instance can keep
   /// pushing for up to 60 s after the change. Idempotent by state (a full replace; an update equal to the stored value

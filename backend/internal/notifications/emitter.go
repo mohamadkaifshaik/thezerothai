@@ -62,7 +62,7 @@ func recipientFlagsOn(fl FlagChecker, uid string, t Type) bool {
 	if !fl.Enabled(uid, FlagName) {
 		return false
 	}
-	return !t.pushOnly() || fl.Enabled(uid, MessagingFlagName)
+	return !t.messaging() || fl.Enabled(uid, MessagingFlagName)
 }
 
 // RecipientCap is the per-actor daily cap on notification recipients (security audit N-1). Every
