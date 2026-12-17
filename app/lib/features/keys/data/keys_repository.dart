@@ -157,6 +157,19 @@ class KeysRepository {
     ),
   );
 
+  /// [getDevices] scoped to the encrypted group [groupId]: every other user
+  /// in [userIds] must be a member of it with the caller, and the messaging
+  /// permission is not asked (a separate method so the one-to-one path never
+  /// sends a group id). Used to check the key packages a group claims.
+  Future<pb.GetKeyDevicesResponse> getDevicesForGroup(
+    List<String> userIds, {
+    required String groupId,
+  }) => _open(
+    () => _apiClient.keys.getKeyDevices(
+      pb.GetKeyDevicesRequest(userIds: userIds, groupId: groupId),
+    ),
+  );
+
   /// Claims one key package per active device of [userId]. NOT replayable:
   /// a retry consumes fresh packages (later plans; unused in this one).
   Future<pb.ClaimKeyPackagesResponse> claim({

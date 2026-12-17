@@ -13,6 +13,10 @@ import '../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
     show GroupEncryption;
+import '../../domain/e2ee/device/device_directory.dart'
+    show DeviceList, ListState, directoryDevicesOf, kDirectoryBatchUsers;
+import '../../domain/e2ee/membership/group_claims.dart'
+    show checkGroupClaims;
 import '../../domain/e2ee/receiver/mls_control_processor.dart'
     show kMaxEditAgeMicros;
 import '../../domain/e2ee/sender/message_content_codec.dart';
@@ -209,16 +213,22 @@ class GroupCrypto {
     await _resumeCreateLocked();
     final device = await _device();
     final ownId = utf8.decode(device.id);
+    final lists = await _usableDevicesOrThrow(memberIds);
     final packages = <_Claimed>[];
     for (final uid in memberIds) {
-      final claimed = await _claim(uid);
+      final claimed = await _claim(uid, lists: lists);
       if (claimed.isEmpty) {
         throw GroupCryptoException(GroupCryptoFailure.memberHasNoDevice, uid);
       }
       packages.addAll(claimed);
     }
     packages.addAll(
-      await _claim(_ownUserId(), excludeDeviceId: ownId, optional: true),
+      await _claim(
+        _ownUserId(),
+        excludeDeviceId: ownId,
+        optional: true,
+        lists: lists,
+      ),
     );
 
     final engine = _engine();
@@ -295,9 +305,11 @@ class GroupCrypto {
   /// devices of people who left, so the add is built on the current epoch.
   Future<pb.Group> addMembers(String groupId, List<String> userIds) =>
       _locks.run(groupId, () async {
+        // New members are not in the group yet: no group id on these calls.
+        final lists = await _usableDevicesOrThrow(userIds);
         final packages = <_Claimed>[];
         for (final uid in userIds) {
-          final claimed = await _claim(uid);
+          final claimed = await _claim(uid, lists: lists);
           if (claimed.isEmpty) {
             throw GroupCryptoException(
               GroupCryptoFailure.memberHasNoDevice,
@@ -463,7 +475,11 @@ class GroupCrypto {
         for (final MapEntry(key: uid, value: devices) in waiting.entries) {
           devices.remove(ownId);
           if (devices.isEmpty) continue;
-          for (final c in await _claim(uid, optional: true)) {
+          for (final c in await _claim(
+            uid,
+            optional: true,
+            groupId: groupId,
+          )) {
             if (devices.contains(c.deviceId)) packages.add(c);
           }
         }
@@ -1656,39 +1672,124 @@ class GroupCrypto {
     return l;
   }
 
-  /// One key package per device of [userId] that has one, checked against the
-  /// device id the server listed.
+  /// The key devices of [userIds], each as one [DeviceList] (unreadable when
+  /// the server left the user out or listed a malformed or repeated entry),
+  /// read fresh with `GetKeyDevices` in batches of [kDirectoryBatchUsers].
+  /// [groupId]: every other user shares that encrypted group with the caller.
+  /// A refusal (CANNOT_MESSAGE, a limit, offline) is rethrown.
+  Future<Map<String, DeviceList>> _lookUp(
+    Iterable<String> userIds, {
+    String groupId = '',
+  }) async {
+    final ids = {...userIds}.toList();
+    final out = <String, DeviceList>{};
+    for (var i = 0; i < ids.length; i += kDirectoryBatchUsers) {
+      final batch = ids.sublist(
+        i,
+        i + kDirectoryBatchUsers > ids.length
+            ? ids.length
+            : i + kDirectoryBatchUsers,
+      );
+      final resp = await _keys.devices(userIds: batch, groupId: groupId);
+      final now = _now();
+      for (var j = 0; j < batch.length; j++) {
+        // Same order as asked; a short answer leaves the rest unknown.
+        if (resp.users.length != batch.length) {
+          out[batch[j]] = const DeviceList.unreadable();
+          continue;
+        }
+        try {
+          out[batch[j]] = DeviceList(
+            ListState.readable,
+            directoryDevicesOf(resp.users[j].devices, now),
+            now,
+          );
+        } on FormatException {
+          out[batch[j]] = const DeviceList.unreadable();
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Reads the directory of [memberIds] and the caller once, before any key
+  /// package is claimed, so a member who cannot be added costs no one a
+  /// package (audit K-1). Throws [GroupCryptoFailure.memberHasNoDevice] for
+  /// the first member whose list is unreadable or holds no active device.
+  Future<Map<String, DeviceList>> _usableDevicesOrThrow(
+    List<String> memberIds,
+  ) async {
+    final lists = await _lookUp([...memberIds, _ownUserId()]);
+    for (final uid in memberIds) {
+      final list = lists[uid];
+      if (list == null ||
+          !list.readable ||
+          !list.devices.any((d) => !d.inactive)) {
+        throw GroupCryptoException(GroupCryptoFailure.memberHasNoDevice, uid);
+      }
+    }
+    return lists;
+  }
+
+  /// One key package per device of [userId] that has one, each checked as a
+  /// one-to-one claim is ([checkGroupClaims], audit K-1): the package's
+  /// credential names the claimed device id and signature key, the directory
+  /// (read fresh, or [lists] when the caller just read it) lists that id with
+  /// that key and not inactive or held, no id or key is repeated, it is not
+  /// this device, and another user's device is not one of the caller's. A
+  /// package that fails any check is skipped; never retried (a claim
+  /// consumes).
+  /// [groupId]: [userId] is a co-member of that encrypted group, so the
+  /// server does not ask the one-to-one messaging permission.
   Future<List<_Claimed>> _claim(
     String userId, {
     String excludeDeviceId = '',
     bool optional = false,
+    String groupId = '',
+    Map<String, DeviceList>? lists,
   }) async {
+    final me = _ownUserId();
+    final Uint8List thisDeviceId;
     final kpb.ClaimKeyPackagesResponse resp;
+    final Map<String, DeviceList> directory;
     try {
+      thisDeviceId = (await _device()).id;
+      directory = lists ?? await _lookUp([userId, me], groupId: groupId);
       resp = await _keys.claim(
         userId: userId,
         excludeDeviceId: excludeDeviceId,
         idempotencyKey: await _newKey(),
+        groupId: groupId,
       );
     } on AppException {
       if (optional) return const [];
       rethrow;
     }
-    final out = <_Claimed>[];
+    final inspected = <KeyPackageInfo?>[];
     for (final p in resp.keyPackages) {
-      if (!p.hasKeyPackage_4 || p.keyPackage.isEmpty) continue;
-      final pkg = Uint8List.fromList(p.keyPackage);
-      try {
-        final info = await _engine().inspectKeyPackage(pkg);
-        if (utf8.decode(info.deviceId, allowMalformed: true) != p.deviceId) {
-          continue;
-        }
-      } on MlsException {
+      if (!p.hasKeyPackage_4 || p.keyPackage.isEmpty) {
+        inspected.add(null);
         continue;
       }
-      out.add(_Claimed(p.deviceId, pkg));
+      try {
+        inspected.add(
+          await _engine().inspectKeyPackage(Uint8List.fromList(p.keyPackage)),
+        );
+      } on MlsException {
+        inspected.add(null);
+      }
     }
-    return out;
+    return [
+      for (final u in checkGroupClaims(
+        mine: userId == me,
+        claimed: resp.keyPackages,
+        inspected: inspected,
+        directory: directory[userId] ?? const DeviceList.unreadable(),
+        ownList: directory[me] ?? const DeviceList.unreadable(),
+        thisDeviceId: thisDeviceId,
+      ))
+        _Claimed(u.deviceId, u.keyPackage),
+    ];
   }
 
   /// Repeats [call] when its answer was lost; the call must be replayable
