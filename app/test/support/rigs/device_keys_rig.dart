@@ -68,6 +68,19 @@ class RecordingKeyEngine implements CryptoEngine {
     return r;
   }
 
+  /// Signs key writes (Keys audit K-2). Not logged, so the engine order the
+  /// tests pin is the same with signing.
+  @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) => _inner.approveDevice(
+    deviceState,
+    approvedDeviceId: approvedDeviceId,
+    approvedSignatureKey: approvedSignatureKey,
+  );
+
   @override
   Object? noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('$invocation');

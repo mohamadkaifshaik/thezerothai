@@ -111,11 +111,19 @@ extension _Upkeep on DeviceKeysService {
     Future<pb.UploadKeyPackagesResponse> upload() => _publish(
       local.id,
       epoch,
-      () => _repo.uploadKeyPackages(
+      // Keys audit K-2: signed by this device over exactly these packages.
+      () async => _repo.uploadKeyPackages(
         deviceId: local.id,
         keyPackages: batch.oneTime,
         lastResortKeyPackage: batch.lastResort,
         idempotencyKey: key,
+        proof: await _signWrite(
+          vault,
+          DeviceWriteOp.upload,
+          local.id,
+          keyPackages: batch.oneTime,
+          lastResort: batch.lastResort,
+        ),
       ),
     );
     try {

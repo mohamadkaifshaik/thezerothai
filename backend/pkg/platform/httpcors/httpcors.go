@@ -36,10 +36,11 @@ func Wrap(origins []string, next http.Handler) http.Handler {
 		AllowedMethods: connectcors.AllowedMethods(),
 		// The app's own request headers: the ID token, App Check, the per-call X-Request-Id (sent since Phase 0), the
 		// X-Dz-Client capability header (plan 6 section 3.1), X-Dz-Ticks (the app draws verified ticks; no user data) and
-		// X-Dz-Refresh (a manual refresh of creator insights, identity.InsightsRefreshHeader).
+		// X-Dz-Refresh (a manual refresh of creator insights, identity.InsightsRefreshHeader) and X-Dz-Device-Proof (a
+		// device's signature over a key upload or sign-out, keys.DeviceProofHeader).
 		// Only local web development calls cross-origin; production web is same-origin through Firebase Hosting and
 		// never preflights.
-		AllowedHeaders: append(connectcors.AllowedHeaders(), "Authorization", authn.AppCheckHeader, "X-Request-Id", clientinfo.Header, ticks.CapabilityHeader, "X-Dz-Refresh"),
+		AllowedHeaders: append(connectcors.AllowedHeaders(), "Authorization", authn.AppCheckHeader, "X-Request-Id", clientinfo.Header, ticks.CapabilityHeader, "X-Dz-Refresh", "X-Dz-Device-Proof"),
 		ExposedHeaders: connectcors.ExposedHeaders(),
 		MaxAge:         maxAgeSeconds,
 		// No cookies/credentials are used for auth (Firebase ID tokens go in the Authorization header), so

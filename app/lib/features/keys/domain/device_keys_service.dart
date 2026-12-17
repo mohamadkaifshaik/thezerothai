@@ -14,6 +14,7 @@ import '../../../core/vault/vault_session.dart';
 import '../../../core/vault/vault_status.dart' show VaultCorruptException;
 import '../../../gen/dzeroth/keys/v1/keys.pb.dart' as pb;
 import '../data/keys_repository.dart';
+import 'device_write_proof.dart';
 import 'key_batch_day.dart';
 import 'key_limits.dart';
 import 'pending_device_removals.dart';
@@ -43,6 +44,10 @@ const Duration kDeviceKeysTickPeriod = Duration(minutes: 15);
 /// How long the sign-out removal waits for RemoveKeyDevice (inside the auth
 /// bloc's 3 s budget); the RPC itself may keep running.
 const Duration kDeviceKeysRemoveTimeout = Duration(seconds: 2);
+
+/// How long signing a key write may take (Keys audit K-2) before it is sent
+/// without its proof; kept well inside [kDeviceKeysRemoveTimeout].
+const Duration kDeviceWriteSignTimeout = Duration(milliseconds: 500);
 
 /// How long a failed sign-out waits for a removal still in flight before it
 /// registers the device again.
@@ -611,12 +616,21 @@ class DeviceKeysService {
 
   /// This device's own removal: always SIGN_OUT (removal design 2.4: the
   /// server keeps no mark, so [onSignOutFailed] can register the same id).
+  ///
+  /// Signed by this device (Keys audit K-2) when its vault is still open;
+  /// the call is built at once, so [_removalRpc] is set before any await.
   Future<void> _removeQuietly(String id, {String? uid}) async {
-    final rpc = _repo.removeDevice(
-      deviceId: id,
-      idempotencyKey: _newKey(),
-      reason: pb.RemoveReason.REMOVE_REASON_SIGN_OUT,
-    );
+    final vault = _removingVault ?? _session.vault;
+    final key = _newKey();
+    final rpc = () async {
+      final proof = await _signWrite(vault, DeviceWriteOp.signOut, id);
+      return _repo.removeDevice(
+        deviceId: id,
+        idempotencyKey: key,
+        reason: pb.RemoveReason.REMOVE_REASON_SIGN_OUT,
+        proof: proof,
+      );
+    }();
     // Confirmed (even after the timeout below): nothing left to send again.
     final settled = rpc.then<void>((_) async {
       if (uid != null) await _clearPendingRemoval(uid, deviceId: id);
@@ -679,17 +693,28 @@ class DeviceKeysService {
         return;
       }
       try {
+        // Keys audit K-2: signed by the device this vault holds now (one of
+        // the user's devices); the server checks it only while
+        // `keys_signed_writes` is on for the user.
+        final proof = await _signWrite(
+          vault,
+          DeviceWriteOp.signOut,
+          pending.deviceId,
+        );
         await _repo
             .removeDevice(
               deviceId: pending.deviceId,
               idempotencyKey: _newKey(),
               reason: pb.RemoveReason.REMOVE_REASON_SIGN_OUT,
+              proof: proof,
             )
             .timeout(_rpcTimeout);
       } on AppException catch (e) {
+        // A refused proof is not final: this device may still be held
+        // (not yet approved), and it can sign again on the next sign-in.
         final finalAnswer =
             e is NotFoundException ||
-            e is ValidationException ||
+            (e is ValidationException && e.field != kDeviceProofField) ||
             e is FeatureDisabledException;
         if (!finalAnswer) return; // offline, paused, rate limited: next time
       }
@@ -942,6 +967,41 @@ class DeviceKeysService {
       nowMicros - atMicros >= age.inMicroseconds;
 
   static final RegExp _idPattern = RegExp(r'^[0-9a-f]{32}$');
+
+  /// Keys audit K-2: [vault]'s device signs one write for [deviceId] of
+  /// [vault]'s user. Best effort: no vault, no device, an engine error or a
+  /// signature slower than [kDeviceWriteSignTimeout] is null, and the write
+  /// goes without a proof (accepted while `keys_signed_writes` is off).
+  /// Reads the device state without [VaultSession.runWrite], as the device
+  /// approval does: signing changes no state, and the sign-out hook must not
+  /// wait on a write in flight.
+  Future<DeviceWriteProof?> _signWrite(
+    SecureVault? vault,
+    DeviceWriteOp op,
+    String deviceId, {
+    List<List<int>> keyPackages = const [],
+    List<int>? lastResort,
+  }) async {
+    if (vault == null) return null;
+    try {
+      final signer = _decodeId(await vault.deviceId());
+      final state = await vault.deviceState();
+      if (signer == null || state == null) return null;
+      return await signDeviceWrite(
+        engine: _engine(),
+        deviceState: state,
+        signerDeviceId: signer,
+        op: op,
+        uid: vault.uid,
+        deviceId: deviceId,
+        now: _now(),
+        keyPackages: keyPackages,
+        lastResort: lastResort,
+      ).timeout(kDeviceWriteSignTimeout, onTimeout: () => null);
+    } catch (_) {
+      return null;
+    }
+  }
 
   static String? _decodeId(Uint8List? bytes) {
     if (bytes == null) return null;

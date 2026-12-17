@@ -34,6 +34,7 @@ type fakeService struct {
 	userIDs                        []string
 	reason                         RemoveReason
 	removeResult                   RemoveResult // what RemoveDevice answers
+	proof                          string       // the DeviceProofHeader value the service saw (K-2)
 
 	device   Device
 	devices  []Device
@@ -72,13 +73,13 @@ func (f *fakeService) Remove(ctx context.Context, uid, deviceID string, reason R
 
 func (f *fakeService) RemoveDevice(ctx context.Context, uid, deviceID string, reason RemoveReason) (RemoveResult, error) {
 	f.note(ctx, "remove", uid)
-	f.deviceID, f.reason = deviceID, reason
+	f.deviceID, f.reason, f.proof = deviceID, reason, deviceProofFrom(ctx)
 	return f.removeResult, f.err
 }
 
 func (f *fakeService) Upload(ctx context.Context, uid, deviceID string, packages [][]byte, lastResort []byte) (int, bool, error) {
 	f.note(ctx, "upload", uid)
-	f.deviceID, f.packages, f.lastResort = deviceID, packages, lastResort
+	f.deviceID, f.packages, f.lastResort, f.proof = deviceID, packages, lastResort, deviceProofFrom(ctx)
 	return f.pool, f.hasLR, f.err
 }
 

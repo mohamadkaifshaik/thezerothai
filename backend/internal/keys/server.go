@@ -146,6 +146,7 @@ func (s *Server) RemoveKeyDevice(ctx context.Context, req *connect.Request[keysv
 		return nil, err
 	}
 	defer cancel()
+	ctx = withDeviceProof(ctx, req.Header().Get(DeviceProofHeader))
 	var reason RemoveReason
 	switch m.GetReason() {
 	case keysv1.RemoveReason_REMOVE_REASON_UNSPECIFIED, keysv1.RemoveReason_REMOVE_REASON_SIGN_OUT:
@@ -162,7 +163,7 @@ func (s *Server) RemoveKeyDevice(ctx context.Context, req *connect.Request[keysv
 	return connect.NewResponse(&keysv1.RemoveKeyDeviceResponse{OtherSessionsEnded: res.OtherSessionsEnded}), nil
 }
 
-// UploadKeyPackages needs the flag on for the caller.
+// UploadKeyPackages needs the flag on for the caller. Its DeviceProofHeader goes to the service (checkWriteProof, K-2).
 func (s *Server) UploadKeyPackages(ctx context.Context, req *connect.Request[keysv1.UploadKeyPackagesRequest]) (*connect.Response[keysv1.UploadKeyPackagesResponse], error) {
 	m := req.Msg
 	key := m.GetIdempotencyKey()
@@ -171,6 +172,7 @@ func (s *Server) UploadKeyPackages(ctx context.Context, req *connect.Request[key
 		return nil, err
 	}
 	defer cancel()
+	ctx = withDeviceProof(ctx, req.Header().Get(DeviceProofHeader))
 	n, has, err := s.svc.Upload(ctx, uid, m.GetDeviceId(), m.GetKeyPackages(), m.GetLastResortKeyPackage())
 	if err != nil {
 		return nil, err

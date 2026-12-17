@@ -709,3 +709,31 @@ func TestFeatureRegistry_IncludesExploreFeed(t *testing.T) {
 		})
 	}
 }
+
+// TestFeatureRegistry_IncludesKeysSignedWrites (Keys audit K-2): the config spec's wire name is keys.SignedWritesFlag,
+// unset is off for everyone, and an allowlist reaches the registry Build wires.
+func TestFeatureRegistry_IncludesKeysSignedWrites(t *testing.T) {
+	for _, k := range []string{"FEATURE_KEYS_SIGNED_WRITES", "FEATURE_KEYS_SIGNED_WRITES_ALLOWLIST", "FEATURE_KEYS_SIGNED_WRITES_PERCENT"} {
+		t.Setenv(k, "")
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+	if cfg.FeatureKeysSignedWrites.Name != keys.SignedWritesFlag {
+		t.Fatalf("config flag name %q != keys.SignedWritesFlag %q", cfg.FeatureKeysSignedWrites.Name, keys.SignedWritesFlag)
+	}
+	if reg := featureRegistry(cfg); reg.Enabled("uid-a", keys.SignedWritesFlag) || !reg.GloballyOff(keys.SignedWritesFlag) {
+		t.Fatal("keys_signed_writes must be off for everyone when unset")
+	}
+	t.Setenv("FEATURE_KEYS_SIGNED_WRITES", "allowlist")
+	t.Setenv("FEATURE_KEYS_SIGNED_WRITES_ALLOWLIST", "uid-a")
+	cfg, err = config.Load()
+	if err != nil {
+		t.Fatalf("config.Load: %v", err)
+	}
+	reg := featureRegistry(cfg)
+	if !reg.Enabled("uid-a", keys.SignedWritesFlag) || reg.Enabled("uid-z", keys.SignedWritesFlag) {
+		t.Fatal("keys_signed_writes allowlist did not reach the registry")
+	}
+}
