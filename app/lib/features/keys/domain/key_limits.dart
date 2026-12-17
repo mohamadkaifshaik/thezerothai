@@ -42,3 +42,17 @@ const int kMaxKeyBatchesPerDay = 4;
 /// kMaxLastResortOnlyPerDay`, nothing more is generated that day. 24
 /// covers one per hourly run.
 const int kMaxLastResortOnlyPerDay = 24;
+
+/// Keys audit K-3: the device state (every unused one-time package's
+/// private part stays in it until the core prune exists, Open question 9)
+/// is sealed as one value, and the seal takes at most 1 MiB. Past this
+/// soft limit no one-time packages are generated any more, only a
+/// last-resort package when the server has none, so the state stops
+/// growing well before the seal would refuse it. Peers then join through
+/// the last-resort package, which answers any number of claims.
+const int kDeviceStateSoftLimit = 768 * 1024;
+
+/// Past this, nothing is generated at all, a last-resort package included:
+/// the margin left under the seal's 1 MiB is kept for the group and
+/// approval writes the device still has to make.
+const int kDeviceStateHardLimit = 960 * 1024;

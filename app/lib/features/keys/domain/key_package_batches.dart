@@ -17,6 +17,13 @@ class _BatchCap implements Exception {
   const _BatchCap();
 }
 
+/// Keys audit K-3: the device state is too large to generate anything this
+/// run (see [kDeviceStateSoftLimit]); reported once per vault as
+/// `stateFull`, then the run ends quietly as at the batch cap.
+class _StateFull implements Exception {
+  const _StateFull();
+}
+
 /// A reported pool count, refused outside [0, [kMaxKeyPackagePool]]: a
 /// negative one would make every saved record unreadable (a fresh batch
 /// each run), an oversize one is not a server we can trust.
@@ -123,9 +130,23 @@ extension _KeyPackageBatches on DeviceKeysService {
     }) async {
       final state = await v.deviceState();
       if (state == null) throw StateError('No device state.');
+      // Keys audit K-3: a state past the soft limit gets no more one-time
+      // packages (the saved ones in [keep] still go), past the hard limit
+      // nothing; the caller sees the smaller batch, or [_StateFull].
+      var oneTimeNow = oneTimeCount;
+      if (state.length >= _stateSoftLimit) {
+        if (_reportedStateFull[v] != true) {
+          _reportedStateFull[v] = true;
+          _report('stateFull', StackTrace.current);
+        }
+        if (!withLastResort || state.length >= _stateHardLimit) {
+          throw const _StateFull();
+        }
+        oneTimeNow = 0;
+      }
       final r = await _engine().generateKeyPackages(
         state,
-        count: oneTimeCount,
+        count: oneTimeNow,
         lastResort: withLastResort,
       );
       final packages = r.keyPackages;
