@@ -500,6 +500,12 @@
     { "collectionGroup": "rankingsUserRanks", "fieldPath": "ranks", "indexes": [] },
 
     { "collectionGroup": "notifications", "fieldPath": "actor", "indexes": [] },
+    { "collectionGroup": "notifications", "fieldPath": "type", "indexes": [] },
+    { "collectionGroup": "notifications", "fieldPath": "postId", "indexes": [] },
+    { "collectionGroup": "notifications", "fieldPath": "beaconId", "indexes": [] },
+    { "collectionGroup": "notifications", "fieldPath": "communityId", "indexes": [] },
+    { "collectionGroup": "notifications", "fieldPath": "actorCount", "indexes": [] },
+    { "collectionGroup": "notifications", "fieldPath": "pushPending", "indexes": [] },
     {
       "collectionGroup": "notifications",
       "fieldPath": "actorIds",
