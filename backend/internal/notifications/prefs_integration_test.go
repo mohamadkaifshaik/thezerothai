@@ -23,7 +23,7 @@ func TestIntegration_PrefsStoreAndRoundTrip(t *testing.T) {
 	if changed, err := repo.SetPrefs(ctx, "alice", DefaultPrefs(), t0); err != nil || changed || docExists(t, client, "users/alice/settings/notifications") {
 		t.Fatalf("defaults over nothing: changed=%v err=%v", changed, err)
 	}
-	want := Prefs{Plans: true, MentionsReplies: false, LikesReposts: false, Followers: true, Messages: true}
+	want := Prefs{Plans: true, MentionsReplies: false, LikesReposts: false, Followers: true, Messages: true, Communities: true}
 	if changed, err := repo.SetPrefs(ctx, "alice", want, t0); err != nil || !changed {
 		t.Fatalf("set: changed=%v err=%v", changed, err)
 	}
