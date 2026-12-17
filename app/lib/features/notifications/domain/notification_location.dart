@@ -29,6 +29,12 @@ const kNotificationTypeMessageRead = 'message_read';
 const kNotificationTypeGroupMessage = 'group_message';
 const kNotificationTypeGroupSync = 'group_sync';
 
+/// Wire value of the silent nudge the server sends to a user's own devices
+/// after they mark their notifications seen on one of them (backend
+/// `TypeBadgeSync`). It names nothing and opens nothing: the device clears its
+/// posted activity notifications and its badge.
+const kNotificationTypeBadgeSync = 'badge_sync';
+
 bool isGroupNotificationType(String type) =>
     type == kNotificationTypeGroupMessage || type == kNotificationTypeGroupSync;
 

@@ -105,6 +105,7 @@ import '../features/notifications/data/push_messaging.dart' show PushMessage;
 import '../features/notifications/data/push_opt_in_store.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
+import 'notification_actions_wiring.dart';
 import '../features/notifications/presentation/bloc/push_opt_in_cubit.dart';
 import '../features/notifications/presentation/bloc/social_previews_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -878,10 +879,22 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       unawaited(_postSender.restore(_purgedDraftsUid!));
     }
     _screenViews = ScreenViewTracker(_appRouter.router, widget.usage);
-    widget.pushCubit.onOpen = (location) => _appRouter.router.push(location);
+    widget.pushCubit.onOpen = _openPushLocation;
     widget.pushCubit.onForeground = _onForegroundPush;
     widget.pushCubit.onSocialPush = _onSocialPush;
     widget.pushCubit.onMessagePush = _onMessagePush;
+    widget.pushCubit.onBadgeSync = widget.unreadBadgeCubit.clear;
+    widget.pushCubit.onNotificationActions = notificationActionRunner(
+      encrypted: widget.encryptedMessaging,
+      messaging: widget.messagingRepository,
+    ).run;
+    // A badge cleared here (the list was seen) clears this device's posted
+    // activity notifications too (audit P1-6).
+    _badgeClearSub = widget.unreadBadgeCubit.stream.listen((count) {
+      if (count == 0) unawaited(widget.pushCubit.clearActivityNotifications());
+    });
+    // Cold start from a notification: open it now, not after GetMe (P1-4).
+    unawaited(widget.pushCubit.openLaunch());
     // Every fresh GetMe (a new flag-set instance) seeds the badge, and
     // starts push once the notifications flag is on. Never a GetMe of its
     // own: the badge costs 0 extra reads.
@@ -998,6 +1011,17 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   /// A push arrived in the foreground: bump the badge, unless the list is
   /// open (it refreshes and marks everything seen itself, so the badge would
   /// only flash and then stick).
+  /// Opens a tapped notification's location: nothing when it is already the
+  /// current route (no duplicate stack), else pushed over the current route, so
+  /// Back returns to where the user was (Home on a cold start).
+  void _openPushLocation(String location) {
+    final current = _appRouter.router.routeInformationProvider.value.uri;
+    if (current.toString() == location || current.path == location) return;
+    _appRouter.router.push(location);
+  }
+
+  StreamSubscription<int>? _badgeClearSub;
+
   void _onForegroundPush() {
     final path = _appRouter.router.routeInformationProvider.value.uri.path;
     if (path == AppRouter.notificationsPath) return;
@@ -1239,6 +1263,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _appRouter.dispose();
     _authSub.cancel();
     _onboardingSub.cancel();
+    unawaited(_badgeClearSub?.cancel());
     unawaited(_tickRefresh?.dispose());
     _publicIdsSub?.cancel();
     _relationshipChangesSub?.cancel();
@@ -1292,6 +1317,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // A tapped message notification, queued notification actions and the
+      // OS permission (P0-2, P1-11); no-op before push started.
+      unawaited(widget.pushCubit.resume());
       final now = DateTime.now();
       final last = _lastResumeRefresh;
       final delta = last == null ? null : now.difference(last);

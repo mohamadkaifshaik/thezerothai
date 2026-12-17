@@ -58,8 +58,10 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 /// Pure, testable core of [firebaseMessagingBackgroundHandler].
 ///
-/// - Drops non-`message` pushes (including silent `message_sync` / `message_read`)
-///   and malformed conversation IDs.
+/// - A `badge_sync` (the inbox was seen on another device) clears this
+///   device's posted activity notifications.
+/// - Drops other non-`message` pushes (including silent `message_sync` /
+///   `message_read`) and malformed conversation IDs.
 /// - Invokes [decryptPreview] with a bounded [timeout] so a locked or slow
 ///   vault never blocks notification delivery; falls back to generic copy
 ///   ("New message") on timeout or error.
@@ -74,6 +76,10 @@ Future<void> handleBackgroundMessageData(
   Duration timeout = const Duration(seconds: 6),
 }) async {
   final msg = PushMessage.fromData(data);
+  if (msg.isBadgeSync) {
+    await notifier.cancelSocial();
+    return;
+  }
   // Only visible direct-message pushes show an OS notification.
   if (!msg.isMessage) return;
   if (!isConversationId(msg.conversationId)) return;

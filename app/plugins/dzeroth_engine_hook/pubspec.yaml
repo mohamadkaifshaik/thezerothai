@@ -1,0 +1,21 @@
+name: dzeroth_engine_hook
+description: "Lets the app attach its own Android method channels to every Flutter engine, including the FCM background isolate's."
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: '>=3.3.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+# Android only. A plugin is registered on every engine (GeneratedPluginRegistrant), the FCM background engine included;
+# app code (MainActivity) is not. The app sets EngineHookPlugin.setHook in its Application.
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.dzeroth.enginehook
+        pluginClass: EngineHookPlugin

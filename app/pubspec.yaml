@@ -72,6 +72,9 @@ dependencies:
   connectivity_plus: ^7.3.2
   dzmls_flutter:
     path: rust_builder
+  # Android: runs the app's channel hook on every engine, the FCM background one included (audit P0-1).
+  dzeroth_engine_hook:
+    path: plugins/dzeroth_engine_hook
   flutter_rust_bridge: 2.13.0
   video_player: ^2.14.1
   emoji_picker_flutter: ^4.5.4

@@ -11,6 +11,7 @@
          of Auto Backup and device-to-device transfer (allowBackup for Android 11 and
          below, dataExtractionRules for 12 and up). -->
     <application
+        android:name=".DzerothApplication"
         android:label="Dzeroth"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

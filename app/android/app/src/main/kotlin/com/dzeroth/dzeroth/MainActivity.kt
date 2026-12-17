@@ -1,8 +1,7 @@
 package com.dzeroth.dzeroth
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.ContentValues
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -18,26 +17,25 @@ import java.io.OutputStream
 
 class MainActivity : FlutterFragmentActivity() {
     private var vaultKeyChannel: VaultKeyChannel? = null
-    private var messageNotificationChannel: MessageNotificationChannel? = null
     private var videoTranscoderChannel: VideoTranscoderChannel? = null
     private var galleryChannel: MethodChannel? = null
     private var pipChannel: PipChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        createSocialChannel()
-        createMessagesChannel()
+        if (savedInstanceState == null) MessageNotificationChannel.noteOpenedFromIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        MessageNotificationChannel.noteOpenedFromIntent(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine) // registers the plugins
         vaultKeyChannel?.dispose()
         vaultKeyChannel = VaultKeyChannel(this, flutterEngine.dartExecutor.binaryMessenger)
-        messageNotificationChannel?.dispose()
-        messageNotificationChannel = MessageNotificationChannel(
-            this,
-            flutterEngine.dartExecutor.binaryMessenger,
-        )
+        // dzeroth/local_notifications is attached to every engine by DzerothApplication (EngineHookPlugin).
         videoTranscoderChannel?.dispose()
         videoTranscoderChannel = VideoTranscoderChannel(
             this,
@@ -103,8 +101,6 @@ class MainActivity : FlutterFragmentActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         vaultKeyChannel?.dispose()
         vaultKeyChannel = null
-        messageNotificationChannel?.dispose()
-        messageNotificationChannel = null
         videoTranscoderChannel?.dispose()
         videoTranscoderChannel = null
         galleryChannel?.setMethodCallHandler(null)
@@ -176,41 +172,5 @@ class MainActivity : FlutterFragmentActivity() {
             contentResolver.delete(uri, null, null)
             throw error
         }
-    }
-
-    /**
-     * The backend sends every push with channel id "social"
-     * (backend/internal/notifications/fcm.go). Android 8+ drops the channel
-     * choice and falls back to a generic one unless it exists, so create it
-     * at startup (idempotent).
-     */
-    private fun createSocialChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(
-            "social",
-            "Activity",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply {
-            description = "Follows, replies, likes, mentions and reposts"
-        }
-        manager.createNotificationChannel(channel)
-    }
-
-    /**
-     * High-importance channel for direct-message pushes (fcm.go ChannelID "messages").
-     * Separate from "social" so messages get heads-up alerts and sound immediately.
-     */
-    private fun createMessagesChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(
-            "messages",
-            "Messages",
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = "Direct messages"
-        }
-        manager.createNotificationChannel(channel)
     }
 }

@@ -623,10 +623,6 @@ func (f *Fanout) push(ctx context.Context, uid string, p Push, seenAt *time.Time
 	var badge *int64
 	badgeRead := false
 	for _, d := range devices {
-		if p.Type == TypeBadgeSync && d.Platform == PlatformWeb {
-			// The web service worker shows no banner for it yet, and a browser may then show its own generic one (Phase 3).
-			continue
-		}
 		dp := p
 		if p.Type == TypeMessage || p.Type == TypeBadgeSync {
 			dp.Platform = d.Platform

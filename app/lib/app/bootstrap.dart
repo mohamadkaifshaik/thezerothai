@@ -91,6 +91,7 @@ import '../features/search/data/search_repository.dart';
 import '../features/rankings/data/rankings_repository.dart';
 import '../features/stories/data/stories_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
+import '../features/notifications/data/local_message_notifier.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
@@ -749,6 +750,9 @@ Future<void> bootstrap() async {
     ),
     repository: notificationsRepository,
     onUnexpectedError: reportUnexpectedError,
+    // Android message notifications: tapped conversations, queued actions and
+    // clearing activity notifications (no-op elsewhere).
+    notifier: const MethodChannelLocalMessageNotifier(),
   );
 
   // Plan 5a Task 13: the E2EE message pipeline (one for the app's
