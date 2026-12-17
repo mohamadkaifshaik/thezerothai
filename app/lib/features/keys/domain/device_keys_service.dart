@@ -360,6 +360,9 @@ class DeviceKeysService {
   final ValueNotifier<bool> _removedFact = ValueNotifier(false);
   final _reportedPending = Expando<bool>();
 
+  /// Vaults whose refused device proof (Keys audit K-2) was reported.
+  final _reportedProof = Expando<bool>();
+
   /// A sign-out removal started (and for which vault); every run stops
   /// before publishing anything, and a run whose registration or upload
   /// raced it removes the device again.
@@ -797,6 +800,17 @@ class DeviceKeysService {
         _status.value = const DeviceKeysStatus.failed(retryable: true);
       }
     } on ValidationException catch (e, stack) {
+      if (e.field == kDeviceProofField) {
+        // Keys audit K-2: the server refused this device's proof (a clock
+        // far off, or a state that no longer signs). Not latched: the next
+        // run signs again. Reported once per vault.
+        _status.value = const DeviceKeysStatus.failed(retryable: true);
+        if (_reportedProof[vault] != true) {
+          _reportedProof[vault] = true;
+          _report('deviceProof', stack);
+        }
+        return;
+      }
       // `signature_public_key`: the server holds another key for this id,
       // which random ids make impossible short of a bug. Not rotated
       // automatically; reported. Any other field is a bug too. A server

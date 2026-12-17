@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/crypto/crypto_engine.dart';
+import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
 import 'package:dzeroth/features/keys/domain/device_write_proof.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:flutter_test/flutter_test.dart';
@@ -276,6 +277,31 @@ void main() {
           .split('.');
       expect(retried.take(2), ['v1', fresh]);
       expect(rig.settings, hasLength(1), reason: 'kept for next time');
+    });
+
+    test('a refused upload proof is retried on the next run, not latched, '
+        'and reported once', () async {
+      rig.server.failNext['upload'] = [
+        keyServerError(
+          connect.Code.invalidArgument,
+          common.ErrorReason.ERROR_REASON_VALIDATION,
+          metadata: {'field': kDeviceProofField},
+        ),
+      ];
+      await rig.signIn('user-a');
+      expect(
+        rig.service.status.value,
+        const DeviceKeysStatus.failed(retryable: true),
+      );
+      expect(rig.reported.map((e) => e.toString()), [
+        'DeviceKeysError(deviceProof)',
+      ]);
+
+      rig.advance(const Duration(hours: 1));
+      await rig.service.onAppResumed();
+      expect(rig.service.status.value, DeviceKeysStatus.ready);
+      expect(rig.devices.values.single.pool, isNotEmpty);
+      expect(rig.reported, hasLength(1));
     });
   });
 }
