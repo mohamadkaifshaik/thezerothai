@@ -487,8 +487,16 @@ class DeviceKeysService {
     }
     _timer ??= _periodic(kDeviceKeysTickPeriod, _onTick);
     await _loadRemoved(vault);
-    unawaited(_retryPendingRemoval(vault));
-    return ensureReady();
+    final ready = ensureReady();
+    // After the run (Keys audit K-2): the retried removal is signed by this
+    // vault's device, which a fresh vault only has once the run created it.
+    unawaited(
+      ready.then<void>(
+        (_) => _retryPendingRemoval(vault),
+        onError: (Object _) => _retryPendingRemoval(vault),
+      ),
+    );
+    return ready;
   }
 
   /// The app came back to the foreground: a run if the last one started at
