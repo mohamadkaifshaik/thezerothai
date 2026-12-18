@@ -508,7 +508,7 @@ class ViewerRank extends $pb.GeneratedMessage {
   @$pb.TagNumber(6)
   void clearRegionLabel() => $_clearField(6);
 
-  /// Pre-filled suggestion from LocationService when opted_in is false (visible only to caller).
+  /// Always empty: rankings does not suggest a city from the saved area. Kept for wire compatibility.
   @$pb.TagNumber(7)
   $core.String get suggestedCityId => $_getSZ(6);
   @$pb.TagNumber(7)

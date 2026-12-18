@@ -33,7 +33,7 @@ func TestRankCandidates_CompetitionRanksAndTieOrder(t *testing.T) {
 func rollupFixture(t *testing.T, minCreators int, points []int) (*Service, *memRepo) {
 	t.Helper()
 	repo := newMemRepo()
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	svc.minCreators = minCreators
 	ctx := context.Background()
 	at := svc.now()
