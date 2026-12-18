@@ -9,6 +9,7 @@ import '../../../account/presentation/widgets/delete_account_link.dart';
 import '../../../profile/domain/profile_extras_rules.dart'
     show kMaxDisplayNameLength;
 import '../../domain/handle_rules.dart';
+import '../../domain/onboarding_steps.dart';
 import '../bloc/onboarding_state.dart';
 import '../profile_photo_step_screen.dart' show ProfilePhotoCircle;
 
@@ -240,10 +241,14 @@ class CreateProfilePhoneView extends StatelessWidget {
     );
   }
 
+  // No flag set is known before the profile exists, so this counts every
+  // step there can be; the later steps count only the ones this account gets.
+  static final _step = onboardingStepPosition(OnboardingStep.profile);
+
   Widget _progress(ColorScheme colors) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
     child: Semantics(
-      label: 'Step 1 of 3',
+      label: 'Step ${_step.position} of ${_step.total}',
       excludeSemantics: true,
       child: Row(
         spacing: 12,
@@ -252,13 +257,13 @@ class CreateProfilePhoneView extends StatelessWidget {
             child: Row(
               spacing: 6,
               children: [
-                for (var step = 0; step < 3; step++)
+                for (var step = 0; step < _step.total; step++)
                   Expanded(
                     child: Container(
                       height: 5,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(3),
-                        color: step == 0
+                        color: step < _step.position
                             ? AppPalette.teal
                             : colors.surfaceContainerHighest,
                       ),
@@ -268,7 +273,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             ),
           ),
           Text(
-            '1 of 3',
+            '${_step.position} of ${_step.total}',
             style: _profileText(
               13,
               16,

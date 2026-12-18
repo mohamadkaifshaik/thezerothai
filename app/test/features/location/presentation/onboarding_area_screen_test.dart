@@ -10,6 +10,9 @@ import 'package:dzeroth/features/location/data/location_repository.dart';
 import 'package:dzeroth/features/location/domain/location_copy.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/location/presentation/location_rationale_screen.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +22,22 @@ import '../../../support/helpers/app_fonts.dart';
 import '../../../support/fakes/fake_location_repository.dart';
 
 class _Auth extends MockBloc<AuthEvent, AuthState> implements AuthBloc {}
+
+class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
+    implements OnboardingBloc {}
+
+_Onboarding _onboardingWith(Set<String> features) {
+  final bloc = _Onboarding();
+  whenListen(
+    bloc,
+    const Stream<OnboardingState>.empty(),
+    initialState: OnboardingState(
+      status: OnboardingStatus.ready,
+      enabledFeatures: features,
+    ),
+  );
+  return bloc;
+}
 
 const _suggestions = {
   'indiranagar': 'Indiranagar',
@@ -54,6 +73,7 @@ Future<GoRouter> _open(
   Size size = const Size(390, 844),
   Brightness brightness = Brightness.light,
   double textScale = 1,
+  OnboardingBloc? onboarding,
 }) async {
   final auth = _Auth();
   whenListen(
@@ -87,8 +107,12 @@ Future<GoRouter> _open(
   await tester.pumpWidget(
     RepositoryProvider<LocationRepository>.value(
       value: repo,
-      child: BlocProvider<AuthBloc>.value(
-        value: auth,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AuthBloc>.value(value: auth),
+          if (onboarding != null)
+            BlocProvider<OnboardingBloc>.value(value: onboarding),
+        ],
         child: MaterialApp.router(
           theme: buildAppTheme(brightness: brightness),
           routerConfig: router,
@@ -192,5 +216,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.state.uri.path, AppRouter.homePath);
     expect(repo.settings.area, isNull);
+  });
+
+  testWidgets('the step count leaves out a photo step this account lacks', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _OnboardingRepository(),
+      onboarding: _onboardingWith({'location'}),
+    );
+    expect(find.text('2 of 2'), findsOneWidget);
+  });
+
+  testWidgets('with the photo step on, the area step is 3 of 3', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      _OnboardingRepository(),
+      onboarding: _onboardingWith({'media', 'location'}),
+    );
+    expect(find.text('3 of 3'), findsOneWidget);
   });
 }
