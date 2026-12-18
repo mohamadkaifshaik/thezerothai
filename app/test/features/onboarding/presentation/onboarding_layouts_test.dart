@@ -71,6 +71,7 @@ void main() {
     required Size size,
     double textScale = 1,
     ImagePickerService? imagePicker,
+    bool settle = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -107,7 +108,8 @@ void main() {
               child: screen,
             ),
     );
-    await tester.pumpAndSettle();
+    // A spinner (Continue in flight) never settles.
+    settle ? await tester.pumpAndSettle() : await tester.pump();
   }
 
   Finder cont(Size size) => size == phone
@@ -235,6 +237,36 @@ void main() {
       expect(find.text('delete stub'), findsOneWidget);
     }
     verify(() => bloc.add(const OnboardingProfileSubmitted())).called(3);
+  });
+
+  testWidgets('while Continue is in flight the fields and suggestions are '
+      'locked at every width (onboarding audit P3)', (tester) async {
+    whenListen(
+      bloc,
+      const Stream<OnboardingState>.empty(),
+      initialState: const OnboardingState(
+        status: OnboardingStatus.profileRequired,
+        displayName: 'Kaif',
+        handle: 'falkon1',
+        handleCheckStatus: HandleCheckStatus.unavailable,
+        handleCheckMessage: 'That handle is taken.',
+        handleSuggestions: ['kaif_builds'],
+        isSubmitting: true,
+      ),
+    );
+    for (final size in [phone, tablet, desktop]) {
+      await open(tester, size: size, settle: false);
+      final fields = tester.widgetList<TextField>(find.byType(TextField));
+      expect(fields, isNotEmpty, reason: '$size');
+      for (final field in fields) {
+        expect(field.enabled, isFalse, reason: '$size');
+      }
+      final chip = find.textContaining('@kaif_builds');
+      expect(chip, findsOneWidget, reason: '$size');
+      await tester.tap(chip, warnIfMissed: false);
+      await tester.pump();
+      verifyNever(() => bloc.add(any(that: isA<OnboardingHandleChanged>())));
+    }
   });
 
   testWidgets('the display name stops at 50 characters at every width '
