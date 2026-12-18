@@ -115,6 +115,10 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 		"users/" + uid,
 		"users/" + uid + "/notifications/n1",
 		"users/" + uid + "/private/secrets",
+		// Location: the stored area and the consent log are the user's own and still never reachable by a client
+		// (location audit Phase D).
+		"users/" + uid + "/locationArea/current",
+		"users/" + uid + "/locationConsents/c1",
 		fmt.Sprintf("handles/rules%d", suffix),
 		fmt.Sprintf("graph/%s", uid),
 		fmt.Sprintf("posts/rules-post-%d", suffix),
@@ -143,6 +147,13 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 			body: `{"structuredQuery":{"from":[{"collectionId":"handles"}],"limit":5}}`},
 		rulesCall{name: "query users across collections", method: http.MethodPost, url: base + ":runQuery",
 			body: `{"structuredQuery":{"from":[{"collectionId":"users","allDescendants":true}],"limit":5}}`},
+		rulesCall{name: "query every stored area", method: http.MethodPost, url: base + ":runQuery",
+			body: `{"structuredQuery":{"from":[{"collectionId":"locationArea","allDescendants":true}],"limit":5}}`},
+		rulesCall{name: "query every location consent", method: http.MethodPost, url: base + ":runQuery",
+			body: `{"structuredQuery":{"from":[{"collectionId":"locationConsents","allDescendants":true}],"limit":5}}`},
+		rulesCall{name: "create location consent", method: http.MethodPost,
+			url:  base + "/users/" + uid + "/locationConsents?documentId=" + url.QueryEscape(fmt.Sprintf("forged-%d", suffix)),
+			body: `{"fields":{"purpose":{"stringValue":"plans_nearby"},"action":{"stringValue":"grant"}}}`},
 	)
 
 	// Control: the admin credential reads every seeded document, so a 403 below is the rules, not a missing doc.
