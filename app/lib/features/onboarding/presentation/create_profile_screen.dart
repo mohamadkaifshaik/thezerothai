@@ -10,6 +10,7 @@ import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart
 import '../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/presentation/request_sign_out.dart';
+import '../../auth/domain/auth_failure.dart' show kAuthUnknownMessage;
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../auth/presentation/widgets/verify_email_view.dart';
 import '../../media/data/image/image_picker_service.dart';
@@ -125,7 +126,15 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         if (error == null) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.message)));
+          ..showSnackBar(
+            SnackBar(
+              // An error with no text still says something (onboarding
+              // audit P3), with the copy the sign-in screens use.
+              content: Text(
+                error.message.isEmpty ? kAuthUnknownMessage : error.message,
+              ),
+            ),
+          );
       },
       builder: (context, state) {
         final submit = !picking && state.canSubmit
@@ -202,6 +211,9 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
               inputFormatters: const [
                 MaxRunesTextFormatter(kMaxDisplayNameLength),
               ],
+              // Both fields hold what Continue sends: locked while it is in
+              // flight (onboarding audit P3).
+              enabled: !state.isSubmitting,
               decoration: const InputDecoration(
                 labelText: 'Display name',
                 hintText: 'Your name',
@@ -210,6 +222,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             ),
             TextField(
               controller: _handleController,
+              enabled: !state.isSubmitting,
               textInputAction: TextInputAction.done,
               // A handle is not prose (as on Change handle).
               autocorrect: false,
@@ -262,6 +275,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             HandleSuggestionChips(
               handles: suggestions,
               onChosen: _chooseHandle,
+              enabled: !state.isSubmitting,
             ),
           ],
         );

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/domain/auth_failure.dart'
+    show kAuthUnknownMessage;
 import 'package:dzeroth/features/onboarding/domain/handle_rules.dart'
     show HandleCheckStatus;
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -233,5 +235,27 @@ void main() {
     verify(
       () => onboardingBloc.add(const OnboardingEmailVerificationDismissed()),
     ).called(1);
+  });
+
+  testWidgets('an error with no text shows the generic copy, not an empty '
+      'snackbar (onboarding audit P3)', (tester) async {
+    whenListen(
+      onboardingBloc,
+      Stream<OnboardingState>.fromIterable(const [
+        OnboardingState(
+          status: OnboardingStatus.profileRequired,
+          error: UnknownApiException(''),
+        ),
+      ]),
+      initialState: const OnboardingState(
+        status: OnboardingStatus.profileRequired,
+      ),
+    );
+
+    await tester.pumpWidget(wrap());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 750));
+
+    expect(find.text(kAuthUnknownMessage), findsOneWidget);
   });
 }

@@ -11,10 +11,14 @@ class HandleSuggestionChips extends StatelessWidget {
     super.key,
     required this.handles,
     required this.onChosen,
+    this.enabled = true,
   });
 
   final List<String> handles;
   final ValueChanged<String> onChosen;
+
+  /// False while the form is being sent: the chips show but do nothing.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +43,7 @@ class HandleSuggestionChips extends StatelessWidget {
               ActionChip(
                 label: Text('@$h'),
                 tooltip: 'Use @$h',
-                onPressed: () => onChosen(h),
+                onPressed: enabled ? () => onChosen(h) : null,
               ),
           ],
         ),
