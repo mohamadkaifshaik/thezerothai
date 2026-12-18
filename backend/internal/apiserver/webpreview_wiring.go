@@ -5,8 +5,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/internal/articles"
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/communities"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -425,25 +427,167 @@ func (a webPreviewRankingsAdapter) GetPublicCreatorRank(ctx context.Context, han
 	}, nil
 }
 
+// webPreviewArticleAdapter serves a published article preview after checking posts visibility,
+// community privacy, protected authors, and author ACTIVE / non-private status.
+type webPreviewArticleAdapter struct {
+	articles     articles.PublicReader
+	posts        posts.Reader
+	directory    identity.Directory
+	protected    *identity.ProtectedSetLoader
+	flags        *flags.Registry
+	media        previewMedia
+	resolveCover func(context.Context, string, string) (string, error)
+}
+
+func (a webPreviewArticleAdapter) GetPublicArticle(ctx context.Context, articleID string) (*webpreview.ArticlePreview, error) {
+	if a.articles == nil || a.posts == nil || a.directory == nil {
+		return nil, webpreview.ErrNotFound
+	}
+	if a.flags != nil && a.flags.GloballyOff(posts.FlagName) {
+		return nil, webpreview.ErrNotFound
+	}
+	art, err := a.articles.GetPublished(ctx, articleID)
+	if err != nil {
+		if errors.Is(err, articles.ErrNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	root, err := a.posts.Get(ctx, art.PostID)
+	if err != nil {
+		if errors.Is(err, posts.ErrNotFound) {
+			return nil, webpreview.ErrNotFound
+		}
+		return nil, err
+	}
+	if root == nil || !root.Visible() || root.CommunityHidden || root.PrivateCommunityID != "" || root.HeldByCommunity() {
+		return nil, webpreview.ErrNotFound
+	}
+	if a.protected != nil {
+		set, pErr := a.protected.Current(ctx)
+		if pErr != nil {
+			return nil, pErr
+		}
+		if set.Has(art.AuthorID) {
+			return nil, webpreview.ErrNotFound
+		}
+	}
+	profiles, err := a.directory.GetProfiles(ctx, []string{art.AuthorID})
+	if err != nil {
+		return nil, err
+	}
+	author, ok := profiles[art.AuthorID]
+	if !ok || author.Status != identity.AccountStatusActive || author.IsPrivate {
+		return nil, webpreview.ErrNotFound
+	}
+	avatarURL := author.AvatarThumbURL
+	if avatarURL == "" {
+		avatarURL = author.AvatarURL
+	}
+	coverURL := ""
+	if art.CoverMediaID != "" && a.resolveCover != nil && (a.flags == nil || !a.flags.GloballyOff("media")) {
+		if raw, cErr := a.resolveCover(ctx, art.AuthorID, art.CoverMediaID); cErr == nil && raw != "" {
+			coverURL = a.media.signed(ctx, raw)
+		}
+	}
+	return &webpreview.ArticlePreview{
+		ArticleID:   art.ArticleID,
+		PostID:      art.PostID,
+		Title:       art.Title,
+		Excerpt:     art.Excerpt,
+		CoverURL:    coverURL,
+		PublishedAt: art.PublishedAt,
+		ReadTimeMin: art.ReadTimeMin,
+		Author: webpreview.AuthorInfo{
+			Handle:               author.Handle,
+			DisplayName:          author.DisplayName,
+			AvatarURL:            a.media.signed(ctx, avatarURL),
+			Verified:             author.Verified,
+			SubscriptionVerified: author.SubscriptionVerified,
+		},
+	}, nil
+}
+
+// webPreviewProfileAdapter serves public profile previews by handle for ACTIVE, non-private, non-protected users.
+type webPreviewProfileAdapter struct {
+	directory identity.Directory
+	protected *identity.ProtectedSetLoader
+	media     previewMedia
+}
+
+func (a webPreviewProfileAdapter) GetPublicProfile(ctx context.Context, handle string) (*webpreview.ProfilePreview, error) {
+	if a.directory == nil || handle == "" {
+		return nil, webpreview.ErrNotFound
+	}
+	lower := strings.ToLower(handle)
+	resolved, err := a.directory.ResolveHandles(ctx, []string{lower})
+	if err != nil {
+		return nil, err
+	}
+	uid, ok := resolved[lower]
+	if !ok || uid == "" {
+		return nil, webpreview.ErrNotFound
+	}
+	if a.protected != nil {
+		set, pErr := a.protected.Current(ctx)
+		if pErr != nil {
+			return nil, pErr
+		}
+		if set.Has(uid) {
+			return nil, webpreview.ErrNotFound
+		}
+	}
+	profiles, err := a.directory.GetProfiles(ctx, []string{uid})
+	if err != nil {
+		return nil, err
+	}
+	prof, ok := profiles[uid]
+	if !ok || prof.Status != identity.AccountStatusActive || prof.IsPrivate {
+		return nil, webpreview.ErrNotFound
+	}
+	avatarURL := prof.AvatarThumbURL
+	if avatarURL == "" {
+		avatarURL = prof.AvatarURL
+	}
+	return &webpreview.ProfilePreview{
+		User: webpreview.AuthorInfo{
+			Handle:               prof.Handle,
+			DisplayName:          prof.DisplayName,
+			AvatarURL:            a.media.signed(ctx, avatarURL),
+			Verified:             prof.Verified,
+			SubscriptionVerified: prof.SubscriptionVerified,
+		},
+		Bio:            prof.Bio,
+		Location:       prof.Location,
+		Website:        prof.Website,
+		FollowersCount: max(prof.FollowersCount, 0),
+		FollowingCount: max(prof.FollowingCount, 0),
+		PostsCount:     max(prof.PostsCount, 0),
+		JoinedAt:       prof.CreatedAt,
+	}, nil
+}
+
 // webPreviewDeps is what the public web previews read from the modules build has already wired.
 type webPreviewDeps struct {
-	beaconsSvc       beacons.Service
-	postsSvc         posts.Service
-	identitySvc      identity.Service
-	protectedAuthors *identity.ProtectedSetLoader
-	featureFlags     *flags.Registry
-	rankingsSvc      *rankings.Service
-	communities      communities.Reader
+	beaconsSvc          beacons.Service
+	postsSvc            posts.Service
+	identitySvc         identity.Service
+	protectedAuthors    *identity.ProtectedSetLoader
+	featureFlags        *flags.Registry
+	rankingsSvc         *rankings.Service
+	communities         communities.Reader
+	articles            articles.PublicReader
+	resolveArticleCover func(context.Context, string, string) (string, error)
 	// mediaSign signs a serving-bucket object for previews (objstore SignedMediaURL); nil serves references as they are.
 	mediaSign func(context.Context, string, time.Duration) (string, error)
 }
 
-// registerWebPreview mounts the public server-rendered previews (/plans/, /post/, /communities/, /rankings/, /og/). Extracted from
+// registerWebPreview mounts the public server-rendered previews (/plans/, /post/, /communities/, /rankings/, /articles/, /profile/, /og/). Extracted from
 // build (review 2026-12-09); the routes are public, so each is listed in publicRoutes.
 func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger, d webPreviewDeps) {
 	beaconsSvc, postsSvc, identitySvc, protectedAuthors, featureFlags, rankingsSvc := d.beaconsSvc, d.postsSvc, d.identitySvc, d.protectedAuthors, d.featureFlags, d.rankingsSvc
 
-	// Public SSR web previews and dynamic Open Graph PNG cards for shared Plans, Posts/Videos, and Rankings.
+	// Public SSR web previews and dynamic Open Graph PNG cards for shared Plans, Posts/Videos, Articles, Profiles, and Rankings.
 	// Protected by PreAuthIPMiddleware and fail-closed on FEATURE_WEB_PREVIEW, private accounts, community plans,
 	// and non-opted-in creators. Never emits UID or PublicID.
 	var publicBeacons beacons.PublicReader
@@ -451,13 +595,14 @@ func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger,
 		publicBeacons = pr
 	}
 	media := newPreviewMedia(cfg.MediaPublicBaseURL, d.mediaSign, log)
+	dir := identitySvc.(identity.Directory)
 	webPreviewHandler := webpreview.NewHandler(webpreview.Deps{
 		Origin: cfg.PublicWebOrigin,
 		Plans:  webPreviewPlanAdapter{reader: publicBeacons, media: media},
 		Posts: webPreviewPostAdapter{
 			media:          media,
 			posts:          postsSvc,
-			directory:      identitySvc.(identity.Directory),
+			directory:      dir,
 			protected:      protectedAuthors,
 			plans:          publicBeacons,
 			flags:          featureFlags,
@@ -465,13 +610,29 @@ func registerWebPreview(routes *routeTable, cfg config.Config, log *slog.Logger,
 		},
 		Communities: webPreviewCommunityAdapter{reader: d.communities, flags: featureFlags},
 		Rankings:    webPreviewRankingsAdapter{svc: rankingsSvc, media: media},
-		Flags:       featureFlags,
-		Log:         log,
-		CacheTTL:    5 * time.Minute,
+		Articles: webPreviewArticleAdapter{
+			articles:     d.articles,
+			posts:        postsSvc,
+			directory:    dir,
+			protected:    protectedAuthors,
+			flags:        featureFlags,
+			media:        media,
+			resolveCover: d.resolveArticleCover,
+		},
+		Profiles: webPreviewProfileAdapter{
+			directory: dir,
+			protected: protectedAuthors,
+			media:     media,
+		},
+		Flags:    featureFlags,
+		Log:      log,
+		CacheTTL: 5 * time.Minute,
 	})
 	routes.public("/plans/", http.HandlerFunc(webPreviewHandler.ServePlan))
 	routes.public("/post/", http.HandlerFunc(webPreviewHandler.ServePost))
 	routes.public("/communities/", http.HandlerFunc(webPreviewHandler.ServeCommunity))
 	routes.public("/rankings/", http.HandlerFunc(webPreviewHandler.ServeRankings))
+	routes.public("/articles/", http.HandlerFunc(webPreviewHandler.ServeArticle))
+	routes.public("/profile/", http.HandlerFunc(webPreviewHandler.ServeProfile))
 	routes.public("/og/", http.HandlerFunc(webPreviewHandler.ServeOGImage))
 }

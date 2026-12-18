@@ -226,6 +226,45 @@ func RenderCreatorRankCard(cr *CreatorRankPreview) ([]byte, error) {
 	return encodePNG(img)
 }
 
+// RenderArticleCard renders a 1200x630 PNG card for a published long-form article.
+func RenderArticleCard(a *ArticlePreview) ([]byte, error) {
+	img := newCardCanvas("ARTICLE")
+	if a.ReadTimeMin > 0 {
+		drawPill(img, 76, 152, fmt.Sprintf("%d MIN READ", a.ReadTimeMin), 2, colTealDim, colTeal)
+	}
+	y := drawWrappedText(img, 76, 218, 1048, a.Title, 5, colWhite, 2)
+	if ex := singleLine(a.Excerpt); ex != "" {
+		drawWrappedText(img, 76, y+20, 1048, ex, 3, colMuted, 3)
+	}
+	author := a.Author.DisplayOrHandle()
+	if a.Author.Handle != "" {
+		author = "@" + a.Author.Handle
+	}
+	drawFooter(img, "By "+author+"  ·  Read on Dzeroth")
+	return encodePNG(img)
+}
+
+// RenderProfileCard renders a 1200x630 PNG card for a public user profile.
+func RenderProfileCard(p *ProfilePreview) ([]byte, error) {
+	img := newCardCanvas("PROFILE")
+	name := p.User.DisplayOrHandle()
+	y := drawWrappedText(img, 76, 164, 1048, name, 5, colWhite, 1)
+	if p.User.Handle != "" {
+		y = drawWrappedText(img, 76, y+10, 1048, "@"+p.User.Handle, 3, colTeal, 1)
+	}
+	if bio := singleLine(p.Bio); bio != "" {
+		y = drawWrappedText(img, 76, y+22, 1048, bio, 3, colMuted, 3)
+	}
+	stats := fmt.Sprintf("%s FOLLOWERS  ·  %s FOLLOWING  ·  %s POSTS",
+		formatCompactCount(p.FollowersCount),
+		formatCompactCount(p.FollowingCount),
+		formatCompactCount(p.PostsCount),
+	)
+	drawPill(img, 76, max(y+24, 430), stats, 2, colPillBg, colWhite)
+	drawFooter(img, "Follow @"+p.User.Handle+"  ·  dzeroth.com")
+	return encodePNG(img)
+}
+
 func newCardCanvas(badge string) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, ogImageWidth, ogImageHeight))
 	draw.Draw(img, img.Bounds(), &image.Uniform{colNavyBg}, image.Point{}, draw.Src)

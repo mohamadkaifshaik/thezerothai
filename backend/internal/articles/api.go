@@ -3,6 +3,8 @@ package articles
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
 
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
@@ -102,4 +104,62 @@ func (r evidenceReader) ReportEvidence(ctx context.Context, articleID, postID st
 	text := plainText(a.Body)
 	body := truncateBytes(text, MaxEvidenceBodyBytes)
 	return Evidence{ArticleID: a.ID, Title: a.Title, Revision: a.Revision, Body: body, Truncated: len(body) < len(text), ImageMediaIDs: imageIDsOf(a.Body)}, nil
+}
+
+// PublicArticle is the read-only snapshot of a published article used by public SSR web previews.
+// Callers must still authorize the root PostID and author privacy/status before rendering.
+type PublicArticle struct {
+	ArticleID    string
+	PostID       string
+	AuthorID     string
+	Title        string
+	Excerpt      string
+	CoverMediaID string
+	PublishedAt  time.Time
+	ReadTimeMin  int
+}
+
+// PublicReader reads a published article by ID (one point read of articles/{articleId}).
+type PublicReader interface {
+	GetPublished(ctx context.Context, articleID string) (PublicArticle, error)
+}
+
+// NewPublicReader builds a PublicReader over the shared Firestore client.
+func NewPublicReader(client *firestore.Client) PublicReader {
+	return publicReader{repo: &firestoreRepo{client}}
+}
+
+type publicReader struct{ repo repository }
+
+func (r publicReader) GetPublished(ctx context.Context, articleID string) (PublicArticle, error) {
+	if !validID.MatchString(articleID) {
+		return PublicArticle{}, ErrNotFound
+	}
+	a, err := r.repo.get(ctx, articleID)
+	if err != nil {
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			return PublicArticle{}, ErrNotFound
+		}
+		return PublicArticle{}, err
+	}
+	if !a.Published || a.PostID == "" {
+		return PublicArticle{}, ErrNotFound
+	}
+	text := plainText(a.Body)
+	words := len(strings.Fields(text))
+	readMin := max(1, (words+199)/200)
+	excerpt := strings.TrimSpace(a.Excerpt)
+	if excerpt == "" && text != "" {
+		excerpt = truncateBytes(text, 240)
+	}
+	return PublicArticle{
+		ArticleID:    a.ID,
+		PostID:       a.PostID,
+		AuthorID:     a.AuthorID,
+		Title:        a.Title,
+		Excerpt:      excerpt,
+		CoverMediaID: a.CoverMediaID,
+		PublishedAt:  a.UpdatedAt,
+		ReadTimeMin:  readMin,
+	}, nil
 }

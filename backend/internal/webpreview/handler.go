@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,11 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 )
 
+var (
+	validArticleIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+	validHandleRe    = regexp.MustCompile(`^[A-Za-z0-9_]{1,30}$`)
+)
+
 // Deps wires the webpreview Handler.
 type Deps struct {
 	Origin      string
@@ -22,6 +28,8 @@ type Deps struct {
 	Posts       PostReader
 	Communities CommunityReader
 	Rankings    RankingsReader
+	Articles    ArticleReader
+	Profiles    ProfileReader
 	Flags       FlagChecker
 	Log         *slog.Logger
 	CacheTTL    time.Duration
@@ -39,6 +47,8 @@ type Handler struct {
 	posts    PostReader
 	comms    CommunityReader
 	rankings RankingsReader
+	articles ArticleReader
+	profiles ProfileReader
 	flags    FlagChecker
 	log      *slog.Logger
 	ogCache  *cache.LRU[string, []byte]
@@ -64,6 +74,8 @@ func NewHandler(d Deps) *Handler {
 		posts:    d.Posts,
 		comms:    d.Communities,
 		rankings: d.Rankings,
+		articles: d.Articles,
+		profiles: d.Profiles,
 		flags:    d.Flags,
 		log:      log,
 		ogCache:  cache.New[string, []byte](256, ttl),
@@ -125,6 +137,66 @@ func (h *Handler) ServeCommunity(w http.ResponseWriter, r *http.Request) {
 			Meta:      buildCommunityMeta(h.origin, c),
 			Community: c,
 		}, nil
+	})
+}
+
+// ServeArticle handles GET /articles/<article-id>.
+func (h *Handler) ServeArticle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.enabled() || h.articles == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	id := strings.TrimPrefix(r.URL.Path, "/articles/")
+	if id == "" || strings.Contains(id, "/") || !validArticleIDRe.MatchString(id) {
+		h.renderNotFound(w, r)
+		return
+	}
+	a, err := h.articles.GetPublicArticle(r.Context(), id)
+	if err != nil || a == nil {
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			h.log.Warn("webpreview_article_error", "err", err)
+		}
+		h.renderNotFound(w, r)
+		return
+	}
+	h.renderHTML(w, r, http.StatusOK, pageData{
+		Kind:    "article",
+		Meta:    buildArticleMeta(h.origin, a),
+		Article: a,
+	})
+}
+
+// ServeProfile handles GET /profile/<handle>.
+func (h *Handler) ServeProfile(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.enabled() || h.profiles == nil {
+		h.renderNotFound(w, r)
+		return
+	}
+	handle := strings.TrimPrefix(r.URL.Path, "/profile/")
+	if handle == "" || strings.Contains(handle, "/") || !validHandleRe.MatchString(handle) {
+		h.renderNotFound(w, r)
+		return
+	}
+	p, err := h.profiles.GetPublicProfile(r.Context(), handle)
+	if err != nil || p == nil {
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			h.log.Warn("webpreview_profile_error", "err", err)
+		}
+		h.renderNotFound(w, r)
+		return
+	}
+	h.renderHTML(w, r, http.StatusOK, pageData{
+		Kind:    "profile",
+		Meta:    buildProfileMeta(h.origin, p),
+		Profile: p,
 	})
 }
 
@@ -294,6 +366,16 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 		cr, cErr := h.rankings.GetPublicCreatorRank(r.Context(), parts[1], parts[2])
 		if cErr == nil && cr != nil {
 			pngBytes, err = RenderCreatorRankCard(cr)
+		}
+	case len(parts) == 2 && parts[0] == "article" && validArticleIDRe.MatchString(parts[1]) && h.articles != nil:
+		a, aErr := h.articles.GetPublicArticle(r.Context(), parts[1])
+		if aErr == nil && a != nil {
+			pngBytes, err = RenderArticleCard(a)
+		}
+	case len(parts) == 2 && parts[0] == "profile" && validHandleRe.MatchString(parts[1]) && h.profiles != nil:
+		p, pErr := h.profiles.GetPublicProfile(r.Context(), parts[1])
+		if pErr == nil && p != nil {
+			pngBytes, err = RenderProfileCard(p)
 		}
 	}
 

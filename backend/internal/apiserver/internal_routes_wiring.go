@@ -82,7 +82,11 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// The view rollup (F1 post views) rides the same tick last, under its own 15-minute gate (view_rollup_wiring.go);
 	// /internal/cron/view-rollup runs it alone. Skipped while FEATURE_POST_VIEWS is globally off or under DEGRADED_MODE=readonly.
 	viewRollupTick, viewRollupRoute := newViewRollups(postsRepo, func() bool { return featureFlags.GloballyOff(posts.ViewsFlagName) }, cfg.Degraded == config.DegradedReadonly, postsCache.DeletePost)
-	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandler(postsSvc.(posts.Sweeper), log, cfg.ProjectID), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
+	// Cap the chained scheduled-post sweep at 10 s (out of the 28 s total cutoff) so a burst of due posts
+	// cannot starve the downstream outbox sweep (6 s max), billing webhook recovery (12 s max, >10 s provider budget),
+	// and view rollup steps.
+	const chainedPublishSweepDeadline = 10 * time.Second
+	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
 	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep, log, cfg.ProjectID))

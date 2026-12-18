@@ -32,7 +32,7 @@ func withBillingRecoveryClock(inner http.Handler, step trendsStep, log *slog.Log
 		if r.Method == http.MethodPost {
 			left := 28*time.Second - now().Sub(started)
 			if left >= billing.RecoveryAttemptBudget {
-				ctx, cancel := context.WithTimeout(r.Context(), min(left, 15*time.Second))
+				ctx, cancel := context.WithTimeout(r.Context(), min(left, 12*time.Second))
 				runBillingRecovery(ctx, step, log)
 				cancel()
 			} else {

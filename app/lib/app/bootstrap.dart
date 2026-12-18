@@ -1002,7 +1002,7 @@ Future<void> bootstrap() async {
       chatImages: chatImages,
     ),
   );
-  // Italic and photo editor faces load after the first frame, so the web
+  // Photo editor faces load after the first frame, so the web
   // app does not download them before it can draw.
   WidgetsBinding.instance.addPostFrameCallback((_) => startDeferredFonts());
 }
