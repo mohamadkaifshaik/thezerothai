@@ -142,61 +142,37 @@ func (h *Handler) ServeCommunity(w http.ResponseWriter, r *http.Request) {
 
 // ServeArticle handles GET /articles/<article-id>.
 func (h *Handler) ServeArticle(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !h.enabled() || h.articles == nil {
-		h.renderNotFound(w, r)
-		return
-	}
-	id := strings.TrimPrefix(r.URL.Path, "/articles/")
-	if id == "" || strings.Contains(id, "/") || !validArticleIDRe.MatchString(id) {
-		h.renderNotFound(w, r)
-		return
-	}
-	a, err := h.articles.GetPublicArticle(r.Context(), id)
-	if err != nil || a == nil {
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			h.log.Warn("webpreview_article_error", "err", err)
+	h.serveByKey(w, r, "/articles/", "webpreview_article_error", h.articles != nil, validArticleIDRe.MatchString, func(ctx context.Context, id string) (pageData, error) {
+		a, err := h.articles.GetPublicArticle(ctx, id)
+		if err != nil {
+			return pageData{}, err
 		}
-		h.renderNotFound(w, r)
-		return
-	}
-	h.renderHTML(w, r, http.StatusOK, pageData{
-		Kind:    "article",
-		Meta:    buildArticleMeta(h.origin, a),
-		Article: a,
+		if a == nil {
+			return pageData{}, ErrNotFound
+		}
+		return pageData{
+			Kind:    "article",
+			Meta:    buildArticleMeta(h.origin, a),
+			Article: a,
+		}, nil
 	})
 }
 
 // ServeProfile handles GET /profile/<handle>.
 func (h *Handler) ServeProfile(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if !h.enabled() || h.profiles == nil {
-		h.renderNotFound(w, r)
-		return
-	}
-	handle := strings.TrimPrefix(r.URL.Path, "/profile/")
-	if handle == "" || strings.Contains(handle, "/") || !validHandleRe.MatchString(handle) {
-		h.renderNotFound(w, r)
-		return
-	}
-	p, err := h.profiles.GetPublicProfile(r.Context(), handle)
-	if err != nil || p == nil {
-		if err != nil && !errors.Is(err, ErrNotFound) {
-			h.log.Warn("webpreview_profile_error", "err", err)
+	h.serveByKey(w, r, "/profile/", "webpreview_profile_error", h.profiles != nil, validHandleRe.MatchString, func(ctx context.Context, handle string) (pageData, error) {
+		p, err := h.profiles.GetPublicProfile(ctx, handle)
+		if err != nil {
+			return pageData{}, err
 		}
-		h.renderNotFound(w, r)
-		return
-	}
-	h.renderHTML(w, r, http.StatusOK, pageData{
-		Kind:    "profile",
-		Meta:    buildProfileMeta(h.origin, p),
-		Profile: p,
+		if p == nil {
+			return pageData{}, ErrNotFound
+		}
+		return pageData{
+			Kind:    "profile",
+			Meta:    buildProfileMeta(h.origin, p),
+			Profile: p,
+		}, nil
 	})
 }
 
@@ -208,6 +184,18 @@ func (h *Handler) serveByID(
 	ready bool,
 	fetch func(context.Context, string) (pageData, error),
 ) {
+	h.serveByKey(w, r, prefix, logEvent, ready, ids.ValidPostID, fetch)
+}
+
+func (h *Handler) serveByKey(
+	w http.ResponseWriter,
+	r *http.Request,
+	prefix string,
+	logEvent string,
+	ready bool,
+	valid func(string) bool,
+	fetch func(context.Context, string) (pageData, error),
+) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -216,12 +204,12 @@ func (h *Handler) serveByID(
 		h.renderNotFound(w, r)
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, prefix)
-	if id == "" || strings.Contains(id, "/") || !ids.ValidPostID(id) {
+	key := strings.TrimPrefix(r.URL.Path, prefix)
+	if key == "" || strings.Contains(key, "/") || !valid(key) {
 		h.renderNotFound(w, r)
 		return
 	}
-	data, err := fetch(r.Context(), id)
+	data, err := fetch(r.Context(), key)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			h.log.Warn(logEvent, "err", err)
