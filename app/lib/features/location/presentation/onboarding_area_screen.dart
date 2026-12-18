@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
@@ -11,6 +12,7 @@ import '../../onboarding/domain/onboarding_steps.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../data/location_repository.dart';
+import '../domain/area_search.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
 import 'bloc/location_settings_cubit.dart';
@@ -38,16 +40,8 @@ class _AreaStep extends StatefulWidget {
 }
 
 class _AreaStepState extends State<_AreaStep> {
-  // The artboard's suggestions are real catalogue entries. Resolve by ID so
-  // the catalogue still controls their labels and availability.
-  static const _suggestedIds = [
-    'in.blr.indiranagar',
-    'in.blr.koramangala',
-    'in.blr.hsr-layout',
-    'in.blr.whitefield',
-    'in.blr.jayanagar',
-  ];
-
+  // Nothing is chosen for the user: the button waits for a tap on a
+  // suggested city or a search result.
   AreaRef? selected;
   bool saving = false;
 
@@ -67,10 +61,26 @@ class _AreaStepState extends State<_AreaStep> {
     }
     if (mounted) context.go(path);
   }
+
+  void showError(AppException? error) {
+    if (error == null) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
+  }
+
   Future<void> save(AreaRef area) async {
     final cubit = context.read<LocationSettingsCubit>();
     setState(() => saving = true);
     try {
+      // Whether a consent is needed, and which copy version it carries, come
+      // from the stored settings: never decide before they have loaded.
+      if (cubit.state.data == null) await cubit.load();
+      if (!mounted) return;
+      if (cubit.state.data == null) {
+        showError(cubit.state.error);
+        return;
+      }
       ConsentGrantData? consent;
       if (!cubit.state.consentValid) {
         consent = await context.push<ConsentGrantData>(
@@ -90,9 +100,8 @@ class _AreaStepState extends State<_AreaStep> {
       if (!mounted) return;
       if (result == SetAreaResult.ok) {
         await leave(AppRouter.plansPath);
-      } else if (cubit.state.error case final error?) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
+      } else {
+        showError(cubit.state.error);
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -120,20 +129,11 @@ class _AreaStepState extends State<_AreaStep> {
     );
     final matches = state.results;
     final isBrowsing = state.query.trim().isEmpty;
-    final activeById = {for (final entry in matches) entry.ref.id: entry};
-    final suggested = [for (final id in _suggestedIds) ?activeById[id]];
+    final suggested = suggestedCities(state.areas);
     final visible = isBrowsing
         ? (suggested.isEmpty ? matches.take(5) : suggested)
         : matches.take(30);
-    final area =
-        selected ??
-        (isBrowsing
-            ? (visible
-                          .where((entry) => entry.ref.type == AreaType.area)
-                          .firstOrNull ??
-                      visible.firstOrNull)
-                  ?.ref
-            : null);
+    final area = selected;
     final searchBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: outline),
@@ -200,7 +200,9 @@ class _AreaStepState extends State<_AreaStep> {
                             ],
                           ),
                           style: AppTextStyles.dzHeadlineL(theme).copyWith(
-                            fontVariations: const [FontVariation('opsz', 14)],
+                            fontVariations: const [
+                              FontVariation('opsz', AppTypeTokens.opszText),
+                            ],
                           ),
                         ),
                       ),
@@ -387,7 +389,7 @@ TextStyle _areaText(
   Color? color,
 ]) => TextStyle(
   fontFamily: AppFonts.body,
-  fontVariations: const [FontVariation('opsz', 14)],
+  fontVariations: const [FontVariation('opsz', AppTypeTokens.opszText)],
   fontSize: size,
   fontWeight: weight,
   height: line / size,

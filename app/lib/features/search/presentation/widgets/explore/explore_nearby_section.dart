@@ -161,7 +161,9 @@ class ExploreNearbySection extends StatelessWidget {
               child: AppEmptyView(
                 icon: Icons.event_outlined,
                 title: nearbyEmptyTitle(area?.name ?? 'you'),
-                subtitle: 'Plans anyone can join show up here.',
+                // Nearby lists open and full public plans: a full plan cannot
+                // be joined, so the copy promises public plans only.
+                subtitle: 'Public plans in and around your area show up here.',
               ),
             ),
           )

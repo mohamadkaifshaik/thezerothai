@@ -23,6 +23,37 @@ void main() {
     }
   });
 
+  group('suggestedCities', () {
+    test('cities with neighbourhoods, most first, never retired', () {
+      AreaEntry area(String id, String city, {bool retired = false}) =>
+          AreaEntry(
+            ref: AreaRef(
+              id: id,
+              name: id,
+              type: AreaType.area,
+              cityId: city,
+              cityName: city,
+            ),
+            retired: retired,
+          );
+      final r = suggestedCities([
+        ...fakeCatalogEntries,
+        area('in.ocity.delta', 'in.ocity'),
+        area('in.ocity.gone', 'in.ocity', retired: true),
+        area('in.nocity.x', 'in.nocity'),
+      ]);
+      // Otherton has two active neighbourhoods and Testville two: catalogue
+      // order breaks the tie. A city with no entry of its own is left out.
+      expect(r.map((e) => e.ref.id), ['in.tcity', 'in.ocity']);
+      expect(suggestedCities(fakeCatalogEntries, max: 1), hasLength(1));
+      expect(
+        suggestedCities(fakeCatalogEntries).first.ref.id,
+        'in.tcity',
+        reason: 'Testville has two neighbourhoods, Otherton one',
+      );
+    });
+  });
+
   group('searchAreas', () {
     test('empty query lists active areas, city row first', () {
       final r = searchAreas(fakeCatalogEntries, '');

@@ -143,6 +143,34 @@ void main() {
     expect(requests, hasLength(2));
   });
 
+  test('a failed write sent again reuses its key; a new one does not', () async {
+    final repo = build();
+    fail = connect.ConnectException(connect.Code.deadlineExceeded, 'slow');
+    await expectLater(repo.setArea('in.x.one'), throwsA(isA<AppException>()));
+    fail = null;
+    await repo.setArea('in.x.one');
+    await repo.setArea('in.x.one');
+    final keys = [
+      for (final r in requests.cast<pb.SetAreaRequest>()) r.idempotencyKey,
+    ];
+    expect(keys[1], keys[0]);
+    expect(keys[2], isNot(keys[0]));
+
+    fail = connect.ConnectException(connect.Code.unavailable, 'down');
+    await expectLater(repo.setArea('in.x.two'), throwsA(isA<AppException>()));
+    fail = null;
+    await repo.setArea('in.x.three');
+    final set = requests.cast<pb.SetAreaRequest>();
+    expect(set[4].idempotencyKey, isNot(set[3].idempotencyKey));
+
+    fail = connect.ConnectException(connect.Code.unavailable, 'down');
+    await expectLater(repo.clearArea(), throwsA(isA<AppException>()));
+    fail = null;
+    await repo.clearArea();
+    final clears = requests.whereType<pb.ClearAreaRequest>().toList();
+    expect(clears[1].idempotencyKey, clears[0].idempotencyKey);
+  });
+
   test('clearArea returns settings without an area', () async {
     final data = await build().clearArea();
     expect(data.area, isNull);
