@@ -72,8 +72,8 @@ type NearbyPage struct {
 	Count         *NearbyCount
 }
 
-// errAreaNotSet: ListNearbyBeacons without an area_id while the caller has no usable stored area (none, or a consent
-// below the current copy version: location.Reader answers ok false).
+// errAreaNotSet: ListNearbyBeacons without an area_id while the caller has no usable stored area (none, a consent
+// below the current copy version: location.Reader answers ok false, or a retired area with no successor).
 func errAreaNotSet() error {
 	return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "choose an area first").
 		WithMeta("reason", reasonAreaNotSet)
@@ -103,7 +103,9 @@ func nearbyBinding(viewer, areaID string, scope NearbyScope) string {
 }
 
 // resolveNearbyArea is step 4 of the gates: the request's area (any catalogue id, retired included: browsing an area is
-// not storing it) or the caller's stored one (1 read; none is area_not_set).
+// not storing it) or the caller's stored one (1 read; none is area_not_set). A stored area the catalogue has since
+// retired follows its successor chain, since new plans can only use live ids and the retired one would list nothing;
+// a retired one with no successor is area_not_set, so the app asks for a new pick.
 func (s *service) resolveNearbyArea(ctx context.Context, viewer, id string) (location.Area, error) {
 	if id != "" {
 		if !location.ValidIDFormat(id) || s.d.Areas == nil {
@@ -125,7 +127,7 @@ func (s *service) resolveNearbyArea(ctx context.Context, viewer, id string) (loc
 	if !ok {
 		return location.Area{}, errAreaNotSet()
 	}
-	a, found := s.d.Areas.Lookup(stored)
+	a, found := s.d.Areas.Resolve(stored)
 	if !found {
 		return location.Area{}, errAreaNotSet()
 	}

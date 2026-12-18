@@ -266,8 +266,9 @@ type BeaconServiceClient interface {
 	//
 	// A plan tagged with a city (not a neighbourhood) is in that city's results only, so a neighbourhood sees it under
 	// NEARBY_SCOPE_CITY. Community beacons are never listed (a widened one, F28b, is public and is).
-	// area_id: empty means the caller's stored area (LocationService; FAILED_PRECONDITION "area_not_set" when none);
-	// otherwise a catalogue id, retired included (malformed or unknown => VALIDATION "area_id", the value never echoed), so
+	// area_id: empty means the caller's stored area (LocationService; a retired one follows its successor chain;
+	// FAILED_PRECONDITION "area_not_set" when none, or when a retired one has no successor); otherwise a catalogue
+	// id, retired included as is (malformed or unknown => VALIDATION "area_id", the value never echoed), so
 	// a user may browse an area without storing it. A scope outside the enum => VALIDATION "scope".
 	// Blocks and hidden apply as in ListBeacons (dropped rows; a page may be short while next_page_token is set).
 	// Needs FEATURE_BEACONS not globally off and FEATURE_LOCATION on for the caller (FEATURE_DISABLED names the flag),
@@ -597,8 +598,9 @@ type BeaconServiceHandler interface {
 	//
 	// A plan tagged with a city (not a neighbourhood) is in that city's results only, so a neighbourhood sees it under
 	// NEARBY_SCOPE_CITY. Community beacons are never listed (a widened one, F28b, is public and is).
-	// area_id: empty means the caller's stored area (LocationService; FAILED_PRECONDITION "area_not_set" when none);
-	// otherwise a catalogue id, retired included (malformed or unknown => VALIDATION "area_id", the value never echoed), so
+	// area_id: empty means the caller's stored area (LocationService; a retired one follows its successor chain;
+	// FAILED_PRECONDITION "area_not_set" when none, or when a retired one has no successor); otherwise a catalogue
+	// id, retired included as is (malformed or unknown => VALIDATION "area_id", the value never echoed), so
 	// a user may browse an area without storing it. A scope outside the enum => VALIDATION "scope".
 	// Blocks and hidden apply as in ListBeacons (dropped rows; a page may be short while next_page_token is set).
 	// Needs FEATURE_BEACONS not globally off and FEATURE_LOCATION on for the caller (FEATURE_DISABLED names the flag),
