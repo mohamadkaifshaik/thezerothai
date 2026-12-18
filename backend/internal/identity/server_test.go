@@ -67,6 +67,9 @@ func (f *fakeService) ChangeHandle(context.Context, string, string, string) (Pro
 func (f *fakeService) AccountStatus(context.Context, string) (bool, AccountStatus, error) {
 	return true, AccountStatusActive, f.err
 }
+func (f *fakeService) AccountStatusFresh(context.Context, string) (bool, AccountStatus, error) {
+	return true, AccountStatusActive, f.err
+}
 func (f *fakeService) EndSessionsBefore(context.Context, string, time.Time) error { return f.err }
 func (f *fakeService) SessionsValidAfter(context.Context, string) (time.Time, error) {
 	return time.Time{}, f.err

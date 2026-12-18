@@ -38,6 +38,9 @@ type chainDeps struct {
 	media                degraded.ProcedureSet
 	accountStatus        authn.AccountStatusProvider
 	restricted           []string
+	// recheckMissing names the procedures that look again, without the short negative cache, before answering
+	// PROFILE_REQUIRED (authn.RecheckWhenMissing; GetMe, onboarding audit P1-1).
+	recheckMissing []string
 	// restrictions is the moderation restriction check (restrictions_interceptor.go), right after account status.
 	// revocation is authn.NewRevocationInterceptor over identity's TokenValidity (revocationCheckedProcedures always,
 	// every RPC when AUTH_REVOCATION_CHECK=all). After the rate limit, so a flood is limited before it can cause Auth
@@ -85,7 +88,8 @@ func chainInterceptors(d chainDeps) []connect.Interceptor {
 		// that can refuse the session.
 		authn.SessionAuditInterceptor(d.log),
 		degraded.Interceptor(d.degradedMode, d.media),
-		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...)),
+		authn.AccountStatusInterceptor(d.accountStatus, d.profileExempt, authn.AllowRestricted(d.restricted...),
+			authn.RecheckWhenMissing(d.recheckMissing...)),
 		d.restrictions,
 		mw.ErrorMapping(d.log),
 		d.publicIDs,
