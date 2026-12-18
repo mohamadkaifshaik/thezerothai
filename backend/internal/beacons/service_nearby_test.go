@@ -20,7 +20,8 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 )
 
-// The test catalogue: one city-only entry and a city with three chained neighbourhoods and one retired one.
+// The test catalogue: one city-only entry and a city with three chained neighbourhoods, one retired one and one retired
+// in favour of gamma.
 const (
 	areaCityOnly = "in.oth"
 	areaCity     = "in.tst"
@@ -28,6 +29,7 @@ const (
 	areaBeta     = "in.tst.beta"  // neighbours: alpha, gamma
 	areaGamma    = "in.tst.gamma" // neighbour: beta
 	areaRetired  = "in.tst.old"
+	areaMoved    = "in.tst.moved" // retired, successor: gamma
 )
 
 const testCatalogJSON = `{"version": 1, "areas": [
@@ -36,6 +38,7 @@ const testCatalogJSON = `{"version": 1, "areas": [
 {"id": "in.tst.alpha", "name": "Alpha", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": ["in.tst.beta"], "retired": false},
 {"id": "in.tst.beta", "name": "Beta", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": ["in.tst.alpha", "in.tst.gamma"], "retired": false},
 {"id": "in.tst.gamma", "name": "Gamma", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": ["in.tst.beta"], "retired": false},
+{"id": "in.tst.moved", "name": "Moved Town", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": [], "retired": true, "successor": "in.tst.gamma"},
 {"id": "in.tst.old", "name": "Old Town", "kind": "AREA", "city": "in.tst", "aliases": [], "neighbours": [], "retired": true}
 ]}`
 
@@ -410,6 +413,16 @@ func TestListNearby_Gates(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	t.Run("a stored retired area with no successor is area_not_set", func(t *testing.T) {
+		t.Parallel()
+		e, my := newAreaEnv(t)
+		my.areas[testViewer] = areaRetired
+		_, err := e.svc.ListNearby(ctx, testViewer, NearbyInput{})
+		assertPrecondition(t, err, "area_not_set")
+		if len(e.repo.nqueries) != 0 {
+			t.Errorf("queries ran: %d", len(e.repo.nqueries))
+		}
+	})
 }
 
 func TestListNearby_ScopeAndQuery(t *testing.T) {
@@ -425,6 +438,7 @@ func TestListNearby_ScopeAndQuery(t *testing.T) {
 		{"a named area, CITY scope", "", areaBeta, NearbyScopeCity, "", areaCity},
 		{"a CITY area forces CITY scope", "", areaCityOnly, NearbyScopeArea, "", areaCityOnly},
 		{"a stored CITY area forces CITY scope", areaCity, "", "", "", areaCity},
+		{"a stored retired area follows its successor", areaMoved, "", "", areaGamma, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -440,7 +454,11 @@ func TestListNearby_ScopeAndQuery(t *testing.T) {
 			if q.AreaID != tc.wantArea || q.CityID != tc.city || !q.From.Equal(e.now.Add(-StartedGrace)) {
 				t.Errorf("query = %+v", q)
 			}
-			if want := tc.stored + tc.param; page.Area.ID != want {
+			want := tc.stored + tc.param
+			if a, ok := testCatalog(t).Resolve(want); ok {
+				want = a.ID
+			}
+			if page.Area.ID != want {
 				t.Errorf("resolved area = %s, want %s", page.Area.ID, want)
 			}
 		})

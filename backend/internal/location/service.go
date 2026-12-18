@@ -43,7 +43,7 @@ const (
 type Limits struct {
 	// MinCopyVersion is LOCATION_CONSENT_MIN_COPY_VERSION (default 2): the oldest rationale copy a consent may be at.
 	MinCopyVersion int
-	// CurrentCopyVersion is LOCATION_CONSENT_COPY_VERSION (default 1, at least MinCopyVersion): the newest copy a grant
+	// CurrentCopyVersion is LOCATION_CONSENT_COPY_VERSION (default 2, at least MinCopyVersion): the newest copy a grant
 	// may carry.
 	CurrentCopyVersion int
 	// ConsentChangesPerDay is LOCATION_CONSENT_CHANGES_PER_DAY (default 10): consent records per user per IST day,

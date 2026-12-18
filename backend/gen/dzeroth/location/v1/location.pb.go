@@ -460,8 +460,8 @@ func (x *ConsentState) GetAdultConfirmedAt() *timestamppb.Timestamp {
 // What the client sends with the first SetArea (and again after a copy version bump).
 type ConsentGrant struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The rationale copy the user saw: between the server minimum (LOCATION_CONSENT_MIN_COPY_VERSION, 1) and the current
-	// copy (LOCATION_CONSENT_COPY_VERSION, 1), both inclusive; LocationSettings carries both.
+	// The rationale copy the user saw: between the server minimum (LOCATION_CONSENT_MIN_COPY_VERSION, default 2) and the current
+	// copy (LOCATION_CONSENT_COPY_VERSION, default 2), both inclusive; LocationSettings carries both.
 	CopyVersion int32 `protobuf:"varint,1,opt,name=copy_version,json=copyVersion,proto3" json:"copy_version,omitempty"`
 	// The user ticked "I am 18 or older". Must be true.
 	AdultConfirmed bool `protobuf:"varint,2,opt,name=adult_confirmed,json=adultConfirmed,proto3" json:"adult_confirmed,omitempty"`
