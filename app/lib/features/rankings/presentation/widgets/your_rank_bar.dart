@@ -7,8 +7,8 @@ import '../../domain/ranking_models.dart';
 
 /// Sticky "Your Rank" bar pinned at the bottom of the Rankings screen.
 /// Shows the user's current rank, score, distance to Top 10, and `+ Host Plan`
-/// CTA when opted in; or a 1-tap opt-in CTA pre-filled from `LocationService`
-/// when not yet opted in.
+/// CTA when opted in; or an opt-in CTA that opens the city picker when not yet
+/// opted in.
 class YourRankBar extends StatelessWidget {
   const YourRankBar({
     super.key,

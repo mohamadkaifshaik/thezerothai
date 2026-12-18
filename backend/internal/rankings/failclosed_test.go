@@ -34,7 +34,7 @@ func TestGetLeaderboard_FailsClosedAndSkipsMissingProfiles(t *testing.T) {
 			// u2 intentionally absent (deleted/erased)
 		}},
 	}
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	svc.directory = dir
 	ctx := context.Background()
 

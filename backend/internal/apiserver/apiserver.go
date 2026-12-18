@@ -822,7 +822,6 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	rankingsSvc := rankings.NewService(rankings.Deps{
 		Repo:        rankingsRepo,
 		Geo:         rankings.NewGeoResolver(locationMod.catalog),
-		Location:    locationMod.svc,
 		Directory:   identitySvc.(identity.Directory),
 		ActivePlans: rankingsActivePlanAdapter{svc: beaconsSvc},
 		PostMeta:    rankingsPostMetaAdapter{viewer: postsSvc},

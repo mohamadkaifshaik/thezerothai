@@ -15,7 +15,6 @@ import (
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
-	"github.com/dzeroth/dzeroth/backend/internal/location"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
@@ -26,7 +25,6 @@ import (
 type Deps struct {
 	Repo        Repo
 	Geo         *GeoResolver
-	Location    location.Reader
 	Directory   identity.Directory
 	ActivePlans ActivePlanReader
 	PostMeta    PostMetaReader
@@ -48,7 +46,6 @@ type Deps struct {
 type Service struct {
 	repo         Repo
 	geo          *GeoResolver
-	location     location.Reader
 	directory    identity.Directory
 	activePlans  ActivePlanReader
 	postMeta     PostMetaReader
@@ -90,7 +87,6 @@ func NewService(d Deps) *Service {
 	return &Service{
 		repo:         d.Repo,
 		geo:          d.Geo,
-		location:     d.Location,
 		directory:    d.Directory,
 		activePlans:  d.ActivePlans,
 		postMeta:     d.PostMeta,
@@ -130,17 +126,15 @@ type HydratedEntry struct {
 
 // ViewerRankView is the caller's personal rank and opt-in status.
 type ViewerRankView struct {
-	OptedIn           bool
-	GraceUntil        time.Time
-	Rank              int32
-	TotalPoints       int64
-	PointsToTop10     int64
-	GeoCode           string
-	RegionLabel       string
-	SuggestedCityID   string
-	SuggestedCityName string
-	GeoCooldownUntil  time.Time
-	Breakdown         ScoreBreakdown
+	OptedIn          bool
+	GraceUntil       time.Time
+	Rank             int32
+	TotalPoints      int64
+	PointsToTop10    int64
+	GeoCode          string
+	RegionLabel      string
+	GeoCooldownUntil time.Time
+	Breakdown        ScoreBreakdown
 }
 
 // CreatorBreakdownView is the hydrated response of GetCreatorBreakdown.
@@ -173,20 +167,13 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	}
 	prof = s.canonicalProfilePtr(prof)
 
-	// Pre-fill city suggestion from LocationService when viewer has not opted in yet.
-	var suggestedCityID, suggestedCityName string
-	if (prof == nil || !prof.OptedIn) && s.location != nil && s.geo != nil {
-		if areaID, ok, err := s.location.MyArea(ctx, callerUID); err == nil && ok {
-			if h, err := s.geo.ResolveArea(areaID); err == nil {
-				suggestedCityID = h.DistrictCode
-				suggestedCityName = h.DistrictName
-			}
-		}
-	}
-
+	// Rankings never reads the area saved for Happening nearby: that area was consented for plans nearby only
+	// (location.proto), so it is not used to suggest a city or pick a board here. A caller who has not opted in names a
+	// region, or sees the Country board.
+	//
 	// Resolve the target board. An explicit geo_code must name a real region for the scope (no arbitrary board keys);
-	// otherwise the caller's own region, then their suggested city. A caller with no region sees the Country board, and
-	// an empty City/State board (never a guessed default region).
+	// otherwise the caller's own region. A caller with no region sees the Country board, and an empty City/State board
+	// (never a guessed default region).
 	var resolvedGeo string
 	if raw := strings.TrimSpace(geoCode); raw != "" {
 		canon, ok := s.geo.CanonicalGeo(scope, raw)
@@ -197,17 +184,6 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		resolvedGeo = canon
 	} else if prof != nil && prof.OptedIn {
 		resolvedGeo = prof.GeoCodeFor(scope)
-	} else if suggestedCityID != "" && s.geo != nil {
-		if h, err := s.geo.ResolveArea(suggestedCityID); err == nil {
-			switch scope {
-			case ScopeCountry:
-				resolvedGeo = h.CountryCode
-			case ScopeState:
-				resolvedGeo = h.StateCode
-			default:
-				resolvedGeo = h.DistrictCode
-			}
-		}
 	}
 	if resolvedGeo == "" && scope == ScopeCountry {
 		resolvedGeo = DefaultCountryCode
@@ -257,10 +233,8 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 
 	// Build caller's own rank summary.
 	viewer := ViewerRankView{
-		GeoCode:           resolvedGeo,
-		RegionLabel:       regionLabel,
-		SuggestedCityID:   suggestedCityID,
-		SuggestedCityName: suggestedCityName,
+		GeoCode:     resolvedGeo,
+		RegionLabel: regionLabel,
 	}
 	if prof != nil && prof.OptedIn {
 		viewer.OptedIn = true

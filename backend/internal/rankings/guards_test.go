@@ -13,20 +13,16 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
-func newGuardTestService(t *testing.T, repo *memRepo, loc *fakeLocationReader) *Service {
+func newGuardTestService(t *testing.T, repo *memRepo) *Service {
 	t.Helper()
 	cat, err := location.DefaultCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loc == nil {
-		loc = &fakeLocationReader{}
-	}
 	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 	return NewService(Deps{
-		Repo:     repo,
-		Geo:      NewGeoResolver(cat),
-		Location: loc,
+		Repo: repo,
+		Geo:  NewGeoResolver(cat),
 		Directory: &fakeDirectory{profiles: map[string]identity.Profile{
 			"u1": {UserID: "u1", Handle: "one", Status: identity.AccountStatusActive, CreatedAt: established},
 			"u2": {UserID: "u2", Handle: "two", Status: identity.AccountStatusActive, CreatedAt: established},
@@ -68,7 +64,7 @@ func TestGetLeaderboard_RejectsUnknownGeo(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			repo := newMemRepo()
-			svc := newGuardTestService(t, repo, nil)
+			svc := newGuardTestService(t, repo)
 			_, err := svc.GetLeaderboard(context.Background(), "u1", tc.scope, tc.geo, WindowWeek, CategoryAll)
 			if err == nil {
 				t.Fatal("want INVALID_ARGUMENT, got nil")
@@ -95,7 +91,7 @@ func TestGetLeaderboard_CanonicalisesGeo(t *testing.T) {
 		{ScopeDistrict, "in.hyd.gachibowli", "in.hyd", "Hyderabad"}, // an AREA folds into its city
 	}
 	for _, tc := range cases {
-		svc := newGuardTestService(t, newMemRepo(), nil)
+		svc := newGuardTestService(t, newMemRepo())
 		lb, err := svc.GetLeaderboard(context.Background(), "u1", tc.scope, tc.geo, WindowWeek, CategoryAll)
 		if err != nil {
 			t.Fatalf("%s %q: %v", tc.scope, tc.geo, err)
@@ -108,7 +104,7 @@ func TestGetLeaderboard_CanonicalisesGeo(t *testing.T) {
 
 func TestGetLeaderboard_NoRegionNeverGuessesHyderabad(t *testing.T) {
 	repo := newMemRepo()
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 
 	lb, err := svc.GetLeaderboard(ctx, "u1", ScopeCountry, "", WindowWeek, CategoryAll)
@@ -148,7 +144,7 @@ func TestLeaderboards_HideWithdrawnAndMovedCreators(t *testing.T) {
 			{Rank: 3, UID: "u3", TotalPoints: 40},
 		},
 	}
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 
 	lb, err := svc.GetLeaderboard(ctx, "u1", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll)
@@ -176,7 +172,7 @@ func TestLeaderboards_HideWithdrawnAndMovedCreators(t *testing.T) {
 func TestGetCreatorBreakdown_RequiresOptIn(t *testing.T) {
 	repo := newMemRepo()
 	repo.profiles["u1"] = optedIn("u1", "in.hyd", "IN-TG")
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 
 	if _, err := svc.GetCreatorBreakdown(ctx, "u1", "u2", WindowWeek); err == nil || apiCode(t, err) != connect.CodeNotFound {

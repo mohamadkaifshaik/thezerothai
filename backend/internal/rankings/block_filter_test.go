@@ -47,7 +47,7 @@ func blockBoard(repo *memRepo) {
 func TestGetLeaderboard_HidesCreatorsBlockedEitherWay(t *testing.T) {
 	repo := newMemRepo()
 	blockBoard(repo)
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	blocks := &fakeBlocks{hidden: map[string]map[string]bool{"u3": {"u2": true}}}
 	svc.blocks = blocks
 
@@ -77,7 +77,7 @@ func TestGetLeaderboard_HidesCreatorsBlockedEitherWay(t *testing.T) {
 func TestGetLeaderboard_BlockLookupErrorFailsClosed(t *testing.T) {
 	repo := newMemRepo()
 	blockBoard(repo)
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	svc.blocks = &fakeBlocks{err: errors.New("graph unavailable")}
 	if _, err := svc.GetLeaderboard(context.Background(), "u3", ScopeDistrict, "in.hyd", WindowWeek, CategoryAll); err == nil {
 		t.Fatal("want an error when the block lookup fails, got a board")
@@ -87,7 +87,7 @@ func TestGetLeaderboard_BlockLookupErrorFailsClosed(t *testing.T) {
 func TestGetCreatorBreakdown_BlockedEitherWayIsNotFound(t *testing.T) {
 	repo := newMemRepo()
 	blockBoard(repo)
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	svc.blocks = &fakeBlocks{hidden: map[string]map[string]bool{"u3": {"u2": true}}}
 	ctx := context.Background()
 

@@ -12,7 +12,7 @@ import (
 func scoringSvc(t *testing.T) (*Service, *memRepo) {
 	t.Helper()
 	repo := newMemRepo()
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	if _, err := svc.SetRankingRegion(context.Background(), "u1", "in.hyd", "idem-key-000000000001"); err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestScoring_OrganiserPlanCapPerDay(t *testing.T) {
 
 func TestScoring_ActorEligibility(t *testing.T) {
 	repo := newMemRepo()
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	now := svc.now()
 	svc.directory = &fakeDirectory{strict: true, profiles: map[string]identity.Profile{
 		"old":       {UserID: "old", Status: identity.AccountStatusActive, CreatedAt: now.Add(-8 * 24 * time.Hour)},
