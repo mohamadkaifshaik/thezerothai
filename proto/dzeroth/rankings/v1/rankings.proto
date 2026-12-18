@@ -6,9 +6,9 @@ syntax = "proto3";
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
 // rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}, rankingsMeta/{rollup,rollupLock}.
 //
-// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. When the caller
-// has not opted in, GetLeaderboard returns suggested_city_id / suggested_city_name pre-filled from LocationService
-// (returned only to the caller, never publicly). Region changes enforce a 30-day anti-geo-hopping cooldown.
+// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. Rankings never
+// reads the area saved for Happening nearby (consented for that purpose only), so suggested_city_id and
+// suggested_city_name are always empty; they are kept for wire compatibility. Region changes enforce a 30-day anti-geo-hopping cooldown.
 //
 // Flag FEATURE_RANKINGS (wire name "rankings", default off).
 package dzeroth.rankings.v1;
@@ -111,7 +111,7 @@ message ViewerRank {
   int64 points_to_top_10 = 4;
   string geo_code = 5;
   string region_label = 6;
-  // Pre-filled suggestion from LocationService when opted_in is false (visible only to caller).
+  // Always empty: rankings does not suggest a city from the saved area. Kept for wire compatibility.
   string suggested_city_id = 7;
   string suggested_city_name = 8;
   // Non-null when a region change cooldown is active.

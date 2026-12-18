@@ -10,9 +10,9 @@
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
 // rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}, rankingsMeta/{rollup,rollupLock}.
 //
-// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. When the caller
-// has not opted in, GetLeaderboard returns suggested_city_id / suggested_city_name pre-filled from LocationService
-// (returned only to the caller, never publicly). Region changes enforce a 30-day anti-geo-hopping cooldown.
+// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. Rankings never
+// reads the area saved for Happening nearby (consented for that purpose only), so suggested_city_id and
+// suggested_city_name are always empty; they are kept for wire compatibility. Region changes enforce a 30-day anti-geo-hopping cooldown.
 //
 // Flag FEATURE_RANKINGS (wire name "rankings", default off).
 
@@ -496,7 +496,7 @@ type ViewerRank struct {
 	PointsToTop_10 int64  `protobuf:"varint,4,opt,name=points_to_top_10,json=pointsToTop10,proto3" json:"points_to_top_10,omitempty"`
 	GeoCode        string `protobuf:"bytes,5,opt,name=geo_code,json=geoCode,proto3" json:"geo_code,omitempty"`
 	RegionLabel    string `protobuf:"bytes,6,opt,name=region_label,json=regionLabel,proto3" json:"region_label,omitempty"`
-	// Pre-filled suggestion from LocationService when opted_in is false (visible only to caller).
+	// Always empty: rankings does not suggest a city from the saved area. Kept for wire compatibility.
 	SuggestedCityId   string `protobuf:"bytes,7,opt,name=suggested_city_id,json=suggestedCityId,proto3" json:"suggested_city_id,omitempty"`
 	SuggestedCityName string `protobuf:"bytes,8,opt,name=suggested_city_name,json=suggestedCityName,proto3" json:"suggested_city_name,omitempty"`
 	// Non-null when a region change cooldown is active.

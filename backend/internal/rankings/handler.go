@@ -233,15 +233,13 @@ func toProtoBreakdown(b ScoreBreakdown) *rankingsv1.ScoreBreakdown {
 
 func toProtoViewerRank(v ViewerRankView) *rankingsv1.ViewerRank {
 	out := &rankingsv1.ViewerRank{
-		OptedIn:           v.OptedIn,
-		Rank:              v.Rank,
-		TotalPoints:       v.TotalPoints,
-		PointsToTop_10:    v.PointsToTop10,
-		GeoCode:           v.GeoCode,
-		RegionLabel:       v.RegionLabel,
-		SuggestedCityId:   v.SuggestedCityID,
-		SuggestedCityName: v.SuggestedCityName,
-		Breakdown:         toProtoBreakdown(v.Breakdown),
+		OptedIn:        v.OptedIn,
+		Rank:           v.Rank,
+		TotalPoints:    v.TotalPoints,
+		PointsToTop_10: v.PointsToTop10,
+		GeoCode:        v.GeoCode,
+		RegionLabel:    v.RegionLabel,
+		Breakdown:      toProtoBreakdown(v.Breakdown),
 	}
 	if !v.GeoCooldownUntil.IsZero() {
 		out.GeoCooldownUntil = timestamppb.New(v.GeoCooldownUntil)
