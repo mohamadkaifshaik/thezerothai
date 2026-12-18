@@ -60,8 +60,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       _onUserRefreshRequested,
       transformer: _droppable(),
     );
-    on<OnboardingHandleChanged>(
-      _onHandleChanged,
+    // The field's value lands in state at once, so Submit can never send a
+    // handle the user has already typed past (onboarding audit P1-2); only
+    // the server check waits for typing to pause.
+    on<OnboardingHandleChanged>(_onHandleChanged);
+    on<OnboardingHandleCheckRequested>(
+      _onHandleCheckRequested,
       transformer: _debounceRestartable(kHandleCheckDebounce),
     );
     on<OnboardingDisplayNameChanged>((event, emit) {
@@ -335,11 +339,15 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     );
   }
 
-  Future<void> _onHandleChanged(
+  void _onHandleChanged(
     OnboardingHandleChanged event,
     Emitter<OnboardingState> emit,
-  ) async {
+  ) {
     final handle = event.handle.trim().toLowerCase();
+    if (handle == state.handle &&
+        state.handleCheckStatus != HandleCheckStatus.idle) {
+      return; // Same text again (a formatter echo): its check stands.
+    }
     if (handle.isEmpty) {
       emit(
         state.copyWith(
@@ -363,8 +371,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       );
       return;
     }
-    final uid = _uid;
-    bool stale() => emit.isDone || _uid != uid;
+    // `checking` turns Continue off until this exact handle has an answer.
     emit(
       state.copyWith(
         handle: handle,
@@ -373,6 +380,21 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         handleSuggestions: const [],
       ),
     );
+    add(OnboardingHandleCheckRequested(handle));
+  }
+
+  Future<void> _onHandleCheckRequested(
+    OnboardingHandleCheckRequested event,
+    Emitter<OnboardingState> emit,
+  ) async {
+    final handle = event.handle;
+    // The field moved on (or a submit already settled it): no RPC.
+    if (state.handle != handle ||
+        state.handleCheckStatus != HandleCheckStatus.checking) {
+      return;
+    }
+    final uid = _uid;
+    bool stale() => emit.isDone || _uid != uid;
     try {
       final response = await _identityRepository.checkHandleAvailability(
         handle,
@@ -474,8 +496,42 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       );
     } on AppException catch (e) {
       if (stale()) return;
+      // A lost answer says nothing about whether the create committed. The
+      // server replays a create by uid and keeps the first handle, so handing
+      // the form back now would let the user edit the handle and silently get
+      // the old one on Retry (onboarding audit P2-1). GetMe settles it first.
+      if (_outcomeUnknown(e) && await _recoverCommittedCreate(emit, stale)) {
+        return;
+      }
+      if (stale()) return;
       emit(state.copyWith(isSubmitting: false, error: e));
     }
+  }
+
+  /// A transport failure or an unrecognised answer: the request may have
+  /// committed. Every other error is a definite refusal.
+  static bool _outcomeUnknown(AppException e) =>
+      e is NetworkException || e is UnknownApiException;
+
+  /// After a CreateProfile whose outcome is unknown: true when GetMe shows the
+  /// profile exists (the create committed; the app carries on as created, the
+  /// photo step included) or the attempt went stale; false when GetMe failed
+  /// too or says there is no profile, so the caller shows the create's error.
+  Future<bool> _recoverCommittedCreate(
+    Emitter<OnboardingState> emit,
+    bool Function() stale,
+  ) async {
+    final identity.GetMeResponse response;
+    try {
+      response = await _identityRepository.getMe();
+    } on AppException {
+      return false;
+    }
+    if (stale()) return true;
+    _idempotencyKey = null;
+    _profileCreated = true;
+    _emitMe(emit, response, isSubmitting: false);
+    return true;
   }
 
   /// The profile exists now; `GetMe` brings the caller's flags. Until it

@@ -259,6 +259,10 @@ type Service interface {
 	// AccountStatus backs pkg/platform/authn.AccountStatusProvider (wired in main.go): whether uid has a
 	// profile yet, and its current status, read from the same 60s instance cache as GetMe/GetProfile.
 	AccountStatus(ctx context.Context, uid string) (exists bool, status AccountStatus, err error)
+	// AccountStatusFresh is AccountStatus without the short "no profile yet" cache: a cached profile still answers
+	// (0 reads), a miss re-reads users/{uid}. Backs authn.FreshAccountStatusProvider, which the interceptor asks only for
+	// GetMe after AccountStatus said "no profile" (onboarding audit P1-1).
+	AccountStatusFresh(ctx context.Context, uid string) (exists bool, status AccountStatus, err error)
 
 	// SessionCuts is part of Service so the composition root gets it at compile time, not from a type assertion that
 	// could fail at Build (CR N4).
