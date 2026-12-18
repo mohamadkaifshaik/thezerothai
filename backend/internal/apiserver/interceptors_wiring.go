@@ -105,9 +105,10 @@ func buildInterceptors(cfg config.Config, log *slog.Logger, d interceptorDeps) (
 		rateLimit:            rlCfg,
 		degradedMode:         cfg.Degraded, media: mediaProcedures(),
 		accountStatus: accountStatusProvider, restricted: RestrictedAllowedProcedures(),
-		revocation:   revocation,
-		restrictions: restrictionsInterceptorWith(restrictionCache, time.Now, cfg.RestrictedBlocksEngagement),
-		publicIDs:    publicIDs,
+		recheckMissing: recheckMissingProcedures(),
+		revocation:     revocation,
+		restrictions:   restrictionsInterceptorWith(restrictionCache, time.Now, cfg.RestrictedBlocksEngagement),
+		publicIDs:      publicIDs,
 	}, ticksInterceptor(featureFlags, tickSource, log))
 	if cfg.Env == "prod" || cfg.Env == "dev" {
 		chain = append(chain, mediaMod.delivery.interceptor())
