@@ -62,7 +62,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             ? kHandleTakenMessage
             : state.handleCheckMessage,
       HandleCheckStatus.unknown => state.handleCheckMessage,
-      _ => '3–15 letters, numbers or underscores',
+      _ => kHandleFormatHint,
     };
     final messageColor = issue
         ? colors.error
@@ -70,6 +70,9 @@ class CreateProfilePhoneView extends StatelessWidget {
         ? accent
         : muted;
     final pickPhoto = onPickPhoto;
+    // The fields hold what Continue sends: they stay put while it is in
+    // flight (onboarding audit P3), as the photo circle already does.
+    final editable = !state.isSubmitting;
 
     final form = Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -150,6 +153,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             controller: displayNameController,
             action: TextInputAction.next,
             hint: 'Your name',
+            enabled: editable,
             onChanged: onNameChanged,
           ),
           const SizedBox(height: 16),
@@ -159,6 +163,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             action: TextInputAction.done,
             isHandle: true,
             hasError: issue,
+            enabled: editable,
             onChanged: onHandleChanged,
           ),
           const SizedBox(height: 6),
@@ -193,7 +198,7 @@ class CreateProfilePhoneView extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       textStyle: _profileText(14, 17, FontWeight.w600),
                     ),
-                    onPressed: () => onHandleChosen(handle),
+                    onPressed: editable ? () => onHandleChosen(handle) : null,
                     child: Text('@$handle'),
                   ),
               ],
@@ -284,12 +289,10 @@ class CreateProfilePhoneView extends StatelessWidget {
       children: [
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: colors.brightness == Brightness.dark
-                ? AppPalette.pearl
-                : AppPalette.navy,
-            foregroundColor: colors.brightness == Brightness.dark
-                ? AppPalette.navy
-                : AppPalette.white,
+            // The theme's inverse pair is navy on light and pearl on dark
+            // (app_theme.dart), the same ink this button always used.
+            backgroundColor: colors.inverseSurface,
+            foregroundColor: colors.onInverseSurface,
             disabledBackgroundColor: colors.surfaceContainerHighest,
             disabledForegroundColor: colors.onSurfaceVariant,
             minimumSize: const Size(0, 54),
@@ -359,6 +362,7 @@ class _ProfileField extends StatelessWidget {
     this.hint,
     this.isHandle = false,
     this.hasError = false,
+    this.enabled = true,
   });
 
   final String label;
@@ -368,6 +372,7 @@ class _ProfileField extends StatelessWidget {
   final String? hint;
   final bool isHandle;
   final bool hasError;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -394,6 +399,7 @@ class _ProfileField extends StatelessWidget {
           label: label,
           child: TextField(
             controller: controller,
+            enabled: enabled,
             textInputAction: action,
             autocorrect: !isHandle,
             enableSuggestions: !isHandle,
