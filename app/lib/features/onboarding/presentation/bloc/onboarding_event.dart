@@ -57,6 +57,11 @@ final class OnboardingPhotoStepFinished extends OnboardingEvent {
   const OnboardingPhotoStepFinished();
 }
 
+/// The optional area step was finished or skipped: it is not shown again.
+final class OnboardingAreaStepFinished extends OnboardingEvent {
+  const OnboardingAreaStepFinished();
+}
+
 final class OnboardingProfileSubmitted extends OnboardingEvent {
   const OnboardingProfileSubmitted();
 }

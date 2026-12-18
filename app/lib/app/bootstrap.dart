@@ -102,6 +102,7 @@ import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../features/onboarding/data/identity_repository.dart';
+import '../features/onboarding/data/onboarding_step_store.dart';
 import '../core/widgets/states/privacy_policy_link.dart' show staticPagesOrigin;
 import '../features/settings/data/own_privacy_store.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -411,7 +412,10 @@ Future<void> bootstrap() async {
       if (uid != null) unawaited(passwordSessionEnd.retryPending(uid));
     }
   });
-  final onboardingBloc = OnboardingBloc(identityRepository: identityRepository);
+  final onboardingBloc = OnboardingBloc(
+    identityRepository: identityRepository,
+    stepStore: DatabaseOnboardingStepStore(database),
+  );
   // Every fresh GetMe re-applies the decision with its flags (0 extra reads).
   onboardingBloc.stream.listen((state) {
     if (state.status == OnboardingStatus.ready) {

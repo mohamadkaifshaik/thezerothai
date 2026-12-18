@@ -162,4 +162,40 @@ void main() {
     );
     expect(result, AppRouter.welcomePath);
   });
+
+  testWidgets('a restart in the middle of sign-up opens the area step again', (
+    tester,
+  ) async {
+    final result = await openUserRoute(
+      tester,
+      auth: auth,
+      onboarding: const OnboardingState(
+        status: OnboardingStatus.ready,
+        enabledFeatures: {'location'},
+        areaStepPending: true,
+      ),
+      path: AppRouter.homePath,
+      repositories: [
+        RepositoryProvider<LocationRepository>.value(
+          value: FakeLocationRepository(),
+        ),
+      ],
+    );
+    expect(result, AppRouter.onboardingAreaPath);
+  });
+
+  testWidgets('a remembered area step stays away with location off', (
+    tester,
+  ) async {
+    final result = await openUserRoute(
+      tester,
+      auth: auth,
+      onboarding: const OnboardingState(
+        status: OnboardingStatus.ready,
+        areaStepPending: true,
+      ),
+      path: AppRouter.homePath,
+    );
+    expect(result, AppRouter.homePath);
+  });
 }

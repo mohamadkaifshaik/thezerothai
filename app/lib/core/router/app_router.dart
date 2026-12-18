@@ -505,8 +505,12 @@ class AppRouter {
     } else if (!hop) {
       // Only a settled, ready session counts: while GetMe is loading the
       // visitor may still be bounced to onboarding and must keep the target.
+      // A cached profile shows before this start's GetMe answers
+      // (flagsPending): not settled yet, since that answer can still send
+      // the visitor to a sign-up step the app was closed in.
       if (_authBloc.state.status == AuthStatus.authenticated &&
-          _onboardingBloc.state.status == OnboardingStatus.ready) {
+          _onboardingBloc.state.status == OnboardingStatus.ready &&
+          !_onboardingBloc.state.flagsPending) {
         _landed = true;
       }
       if (from != _pendingTarget) _pendingTarget = null;
@@ -559,6 +563,18 @@ class AppRouter {
         // refreshes this redirect. A later visit to the path goes Home.
         if (_onboardingBloc.state.photoStepPending) {
           return loc == onboardingPhotoPath ? null : onboardingPhotoPath;
+        }
+        // A sign-up the app was closed in before the area step was finished
+        // or skipped: this start opens it again, unless a shared link is on
+        // its way or the visitor already settled on a page. The consent page
+        // the step pushes stays reachable.
+        if (_onboardingBloc.state.areaStepPending &&
+            !_landed &&
+            _pendingTarget == null &&
+            _onboardingBloc.state.enabledFeatures.contains(kFeatureLocation)) {
+          return (loc == onboardingAreaPath || loc == locationConsentPath)
+              ? null
+              : onboardingAreaPath;
         }
         if ((loc == onboardingPath || loc == onboardingPhotoPath) &&
             _pendingTarget == null &&
@@ -933,6 +949,7 @@ class _OnboardingRedirectKey {
   const _OnboardingRedirectKey({
     required this.status,
     required this.photoStepPending,
+    required this.areaStepPending,
     required this.flagsPending,
     required this.myUserId,
     required this.isPrivate,
@@ -944,6 +961,7 @@ class _OnboardingRedirectKey {
       _OnboardingRedirectKey(
         status: state.status,
         photoStepPending: state.photoStepPending,
+        areaStepPending: state.areaStepPending,
         flagsPending: state.flagsPending,
         myUserId: state.myUserId,
         isPrivate: state.profile?.isPrivate ?? false,
@@ -953,6 +971,7 @@ class _OnboardingRedirectKey {
 
   final OnboardingStatus status;
   final bool photoStepPending;
+  final bool areaStepPending;
   final bool flagsPending;
   final String? myUserId;
   final bool isPrivate;
@@ -964,6 +983,7 @@ class _OnboardingRedirectKey {
       other is _OnboardingRedirectKey &&
       status == other.status &&
       photoStepPending == other.photoStepPending &&
+      areaStepPending == other.areaStepPending &&
       flagsPending == other.flagsPending &&
       myUserId == other.myUserId &&
       isPrivate == other.isPrivate &&
@@ -974,6 +994,7 @@ class _OnboardingRedirectKey {
   int get hashCode => Object.hash(
     status,
     photoStepPending,
+    areaStepPending,
     flagsPending,
     myUserId,
     isPrivate,
