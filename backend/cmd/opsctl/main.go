@@ -26,6 +26,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/lists"
+	"github.com/dzeroth/dzeroth/backend/internal/location"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
 	"github.com/dzeroth/dzeroth/backend/internal/messaging"
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
@@ -123,6 +124,9 @@ type backends struct {
 	beaconAreas beacons.AreaClearer
 	// beaconTTL stamps expireAt on old membership rows (`opsctl beacon backfill-membership-ttl`); the same repo as beacons.
 	beaconTTL beacons.MembershipTTLBackfiller
+	// beaconRestamp brings live plans' stored areas in step with the catalogue (`opsctl beacon restamp-areas`); the same
+	// repo as beacons.
+	beaconRestamp beacons.AreaRestamper
 	// stories is the Full Story operator lever (`opsctl story ...`).
 	stories storyOperator
 	// communities serves `community suspend|restore|archive` and removals is the recentRemovals append of takedown-post and suspend-user.
@@ -269,6 +273,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		beaconStats:              beaconRepo,
 		beaconAreas:              beaconRepo,
 		beaconTTL:                beaconRepo,
+		beaconRestamp:            beaconRepo,
 		stories:                  stories.NewOperator(client).WithLinks(postsRepo),
 		communities:              communitiesRepo,
 		removals:                 communitiesRepo,
@@ -353,7 +358,7 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 	fs.SetOutput(errOut)
 	project := fs.String("project", "", "GCP project id (required)")
 	uid := fs.String("uid", "", "user id (required)")
-	dryRun := fs.Bool("dry-run", false, "purge-graph, purge-posts, backfill-has-media, backfill-public-ids, backfill-media-orphans, media-orphan-sweep, suspend-user, unsuspend-user, clear-profile-fields, messages takedown|migrate-placeholder|purge-plaintext, lists hide|restore, beacon hide|restore|clear-area|backfill-membership-ttl, community suspend|restore|archive: print counts or the plan, write nothing (other commands reject it)")
+	dryRun := fs.Bool("dry-run", false, "purge-graph, purge-posts, backfill-has-media, backfill-public-ids, backfill-media-orphans, media-orphan-sweep, suspend-user, unsuspend-user, clear-profile-fields, messages takedown|migrate-placeholder|purge-plaintext, lists hide|restore, beacon hide|restore|clear-area|backfill-membership-ttl|restamp-areas, community suspend|restore|archive: print counts or the plan, write nothing (other commands reject it)")
 	skipGate := fs.Bool("skip-start-gate", false, "purge-graph, purge-posts: skip the DELETING >= 120 s start gate (ADR-0008 D10)")
 	outFile := fs.String("out", "", "export-graph, export-posts: write JSON to this file instead of stdout")
 	after := fs.String("after", "", "backfill-has-media, backfill-media-orphans, recount-children, recount-list-follows --all-missing, search backfill-name-keys: resume after this post, media, list or community id (the checkpoint a capped run printed)")
@@ -762,6 +767,14 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 			err = beaconClearArea(ctx, b, *project, beaconID, ma.dryRun, out, now)
 		case "backfill-membership-ttl":
 			err = beaconBackfillMembershipTTL(ctx, b.beaconTTL, *project, ma.dryRun, out, now)
+		case "restamp-areas":
+			// The catalogue built into this binary: run the opsctl of the release whose catalogue should apply.
+			cat, cerr := location.DefaultCatalog()
+			if cerr != nil {
+				err = cerr
+				break
+			}
+			err = beaconRestampAreas(ctx, b.beaconRestamp, cat, *project, ma.dryRun, out, now)
 		default:
 			err = beaconCommand(ctx, b, *project, sub, beaconID, ma, out, now)
 		}

@@ -1505,3 +1505,57 @@ resource "google_monitoring_alert_policy" "notification_pipeline" {
     auto_close = "3600s"
   }
 }
+
+// 18. Happening nearby without its composite index (location audit P1, 2026-12-18). When Firestore answers
+// FAILED_PRECONDITION for the Nearby query (index missing or still building), the api writes one WARN
+// `beacons_nearby_index_not_ready` line (scope, query=list|count; no uid, no area) and answers an empty page, so users see
+// "no plans nearby" and nothing else notices. Free label-free log-based metric in both envs; the alert is part of the prod
+// ops alerts (enable_ops_alerts), so dev has the metric only.
+resource "google_logging_metric" "beacons_nearby_index_not_ready" { # cost-approved: KK 2026-12-18 (location audit Phase B) (free log-based metric)
+  project     = var.project_id
+  name        = "beacons_nearby_index_not_ready"
+  description = "Happening nearby queries answered empty because Firestore reported a missing or building index (WARN beacons_nearby_index_not_ready from the api)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"beacons_nearby_index_not_ready\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+// Any occurrence in 10 minutes opens an incident: every Nearby read is empty until the index is serving. An index that
+// is still building after a deploy also fires once; the incident auto-closes an hour after the last line.
+resource "google_monitoring_alert_policy" "beacons_nearby_index_not_ready" { # cost-approved: KK 2026-12-18 (location audit Phase B) (~$0.20/month, prod only)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Happening nearby index not ready (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "beacons_nearby_index_not_ready, 10 min sum > 0"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.beacons_nearby_index_not_ready.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Happening nearby is answering empty pages because Firestore reports its composite index as missing or still building. Logs Explorer: jsonPayload.message=\"beacons_nearby_index_not_ready\" shows scope and query (list or count). Check the beacons indexes in firebase/firestore.indexes.json against the Firestore console's Indexes page and deploy or wait for the build; nothing else is needed, and reads recover on their own once the index is serving."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}

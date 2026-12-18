@@ -29,10 +29,13 @@ const (
 
 	// LIMIT_REACHED metadata["limit"] and FAILED_PRECONDITION metadata["reason"] values (location.proto header).
 	limitConsentChanges   = "location_consent_changes"
+	limitAreaChanges      = "location_area_changes"
 	reasonConsentRequired = "consent_required"
 
 	// defaultConsentChangesPerDay is LOCATION_CONSENT_CHANGES_PER_DAY's default, used when Deps leaves it unset.
 	defaultConsentChangesPerDay = 10
+	// defaultAreaChangesPerDay is LOCATION_AREA_CHANGES_PER_DAY's default, used when Deps leaves it unset.
+	defaultAreaChangesPerDay = 20
 
 	// ListAreas limit clamp: 0 (or below) = defaultAreasLimit, above maxAreasLimit = maxAreasLimit.
 	defaultAreasLimit = 200
@@ -49,6 +52,10 @@ type Limits struct {
 	// ConsentChangesPerDay is LOCATION_CONSENT_CHANGES_PER_DAY (default 10): consent records per user per IST day,
 	// checked by SetArea when it grants. ClearArea is never limited by it.
 	ConsentChangesPerDay int
+	// AreaChangesPerDay is LOCATION_AREA_CHANGES_PER_DAY (default 20): area changes per user per IST day under a current
+	// consent, counted on the area doc inside the SetArea transaction, so it holds across instances. A grant starts a
+	// new count; the consent cap bounds clear-and-set.
+	AreaChangesPerDay int
 }
 
 // Deps wires the service.
@@ -131,6 +138,9 @@ func New(d Deps) Service {
 	}
 	if d.Limits.ConsentChangesPerDay < 1 {
 		d.Limits.ConsentChangesPerDay = defaultConsentChangesPerDay
+	}
+	if d.Limits.AreaChangesPerDay < 1 {
+		d.Limits.AreaChangesPerDay = defaultAreaChangesPerDay
 	}
 	return &service{d: d, now: now}
 }
@@ -251,7 +261,7 @@ func (s *service) SetArea(ctx context.Context, uid string, in SetAreaInput) (Set
 	res, err := s.d.Repo.SetArea(ctx, SetParams{
 		UID: uid, IdemKey: idempotency.Key(uid, rpcSetArea, in.Key), RequestHash: setHash(in), AreaID: in.AreaID,
 		ConsentID: s.d.IDs.Generate(), Grant: in.Consent, MinCopyVersion: s.d.Limits.MinCopyVersion,
-		ConsentsPerDay: s.d.Limits.ConsentChangesPerDay, Now: s.now(),
+		ConsentsPerDay: s.d.Limits.ConsentChangesPerDay, AreaChangesPerDay: s.d.Limits.AreaChangesPerDay, Now: s.now(),
 	})
 	if err != nil {
 		return Settings{}, s.mapErr(ctx, "set", uid, err, in.AreaID)
@@ -353,6 +363,11 @@ func (s *service) mapErr(ctx context.Context, op, uid string, err error, areaIDs
 		logger.SetRequestField(ctx, "limit", limitConsentChanges)
 		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED, "too many location consent changes today").
 			WithMeta("limit", limitConsentChanges)
+	case errors.Is(err, ErrAreaChangeLimit):
+		logger.SetRequestField(ctx, fieldOutcome, "rejected:limit_reached")
+		logger.SetRequestField(ctx, "limit", limitAreaChanges)
+		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED, "too many area changes today").
+			WithMeta("limit", limitAreaChanges)
 	case errors.Is(err, ErrKeyReused):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:key_reused")
 		return apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED,

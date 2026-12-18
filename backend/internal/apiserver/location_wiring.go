@@ -33,7 +33,7 @@ func newLocationModule(fs *firestore.Client, cfg config.Config, fc location.Flag
 		Repo: repo, Catalog: catalog, IDs: ids, CursorKey: cfg.CursorHMACKey,
 		Limits: location.Limits{
 			MinCopyVersion: cfg.Location.ConsentMinCopyVersion, CurrentCopyVersion: cfg.Location.ConsentCopyVersion,
-			ConsentChangesPerDay: cfg.Location.ConsentChangesPerDay,
+			ConsentChangesPerDay: cfg.Location.ConsentChangesPerDay, AreaChangesPerDay: cfg.Location.AreaChangesPerDay,
 		},
 	})
 	return locationModule{catalog: catalog, repo: repo, svc: svc, server: location.NewServer(fc, svc)}, nil

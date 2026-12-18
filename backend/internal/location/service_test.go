@@ -209,11 +209,11 @@ func TestSetArea_CopyVersionWindow(t *testing.T) {
 	}
 }
 
-// TestNew_DefensiveDefaults: zero limits fall back to a usable service (copy versions 1/1, 10 consent changes a day),
-// and a current copy version below the minimum is raised to it.
+// TestNew_DefensiveDefaults: zero limits fall back to a usable service (copy versions 1/1, 10 consent changes and 20
+// area changes a day), and a current copy version below the minimum is raised to it.
 func TestNew_DefensiveDefaults(t *testing.T) {
 	s := New(Deps{}).(*service)
-	if l := s.d.Limits; l.MinCopyVersion != 1 || l.CurrentCopyVersion != 1 || l.ConsentChangesPerDay != 10 {
+	if l := s.d.Limits; l.MinCopyVersion != 1 || l.CurrentCopyVersion != 1 || l.ConsentChangesPerDay != 10 || l.AreaChangesPerDay != 20 {
 		t.Fatalf("defaults = %+v", l)
 	}
 	s = New(Deps{Limits: Limits{MinCopyVersion: 3, CurrentCopyVersion: 2, ConsentChangesPerDay: 4}}).(*service)
@@ -253,6 +253,62 @@ func TestSetArea_DailyConsentCap(t *testing.T) {
 	}
 	if got := istMidnight(time.Date(2026, 11, 15, 18, 29, 0, 0, time.UTC)); !got.Equal(time.Date(2026, 11, 14, 18, 30, 0, 0, time.UTC)) {
 		t.Fatalf("istMidnight = %v", got)
+	}
+}
+
+// TestSetArea_DailyAreaChangeCap: under a current consent, area changes past LOCATION_AREA_CHANGES_PER_DAY in an IST
+// day are refused with LIMIT_REACHED location_area_changes; setting the stored area again is not a change; a fresh
+// grant (after a clear) starts a new count; the next IST day allows again.
+func TestSetArea_DailyAreaChangeCap(t *testing.T) {
+	e := newEnv(t, Limits{AreaChangesPerDay: 2})
+	ctx := context.Background()
+	steps := []struct{ k, area string }{{"g1", areaIndi}, {"m1", areaDoml}, {"m2", areaIndi}}
+	for i, st := range steps {
+		in := SetAreaInput{Key: key(st.k), AreaID: st.area}
+		if i == 0 {
+			in.Consent = grant
+		}
+		if _, err := e.svc.SetArea(ctx, uidA, in); err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+	}
+	_, err := e.svc.SetArea(ctx, uidA, SetAreaInput{Key: key("m3"), AreaID: areaDoml})
+	if ae := apiErr(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED); ae.Metadata["limit"] != "location_area_changes" {
+		t.Fatalf("limit = %q", ae.Metadata["limit"])
+	}
+	if st, err := e.svc.SetArea(ctx, uidA, SetAreaInput{Key: key("s1"), AreaID: areaIndi}); err != nil || st.Area == nil || st.Area.ID != areaIndi {
+		t.Fatalf("the stored area again at the cap: %+v, %v", st, err)
+	}
+	// Another user has their own count.
+	if _, err := e.svc.SetArea(ctx, uidB, SetAreaInput{Key: key("b1"), AreaID: areaIndi, Consent: grant}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetArea(ctx, uidB, SetAreaInput{Key: key("b2"), AreaID: areaDoml}); err != nil {
+		t.Fatalf("another user's change: %v", err)
+	}
+	// A clear and a fresh grant start a new count (the consent cap bounds that path).
+	if _, err := e.svc.ClearArea(ctx, uidA, key("c1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetArea(ctx, uidA, SetAreaInput{Key: key("g2"), AreaID: areaIndi, Consent: grant}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetArea(ctx, uidA, SetAreaInput{Key: key("m4"), AreaID: areaDoml}); err != nil {
+		t.Fatalf("change after a fresh grant: %v", err)
+	}
+	// 18:30 UTC is the next IST midnight.
+	e.clock.t = time.Date(2026, 11, 15, 18, 30, 0, 0, time.UTC)
+	for i, k := range []string{"d1", "d2"} {
+		area := areaIndi
+		if i == 1 {
+			area = areaDoml
+		}
+		if _, err := e.svc.SetArea(ctx, uidA, SetAreaInput{Key: key(k), AreaID: area}); err != nil {
+			t.Fatalf("next IST day, change %d: %v", i, err)
+		}
+	}
+	if got := istDay(time.Date(2026, 11, 15, 18, 29, 0, 0, time.UTC)); got != "2026-11-15" {
+		t.Fatalf("istDay = %q", got)
 	}
 }
 

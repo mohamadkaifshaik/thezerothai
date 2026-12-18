@@ -71,7 +71,8 @@ type Config struct {
 	// Beacons holds BEACONS_MAX_OPEN_PER_USER, BEACONS_MAX_PENDING_REQUESTS and BEACONS_MAX_OPEN_SPOTS. The beacon buckets
 	// and the daily create cap live in RateLimit.
 	Beacons BeaconsConfig
-	// Location holds LOCATION_CONSENT_CHANGES_PER_DAY, LOCATION_CONSENT_MIN_COPY_VERSION and LOCATION_NEARBY_K_MIN. The
+	// Location holds LOCATION_CONSENT_CHANGES_PER_DAY, LOCATION_AREA_CHANGES_PER_DAY, LOCATION_CONSENT_MIN_COPY_VERSION and
+	// LOCATION_NEARBY_K_MIN. The
 	// location buckets live in RateLimit.
 	Location LocationConfig
 	// Search holds the cache sizes and trend-refresh values of search and trends. The search buckets and the SearchPeople daily cap

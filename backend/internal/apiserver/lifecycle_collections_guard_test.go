@@ -267,7 +267,8 @@ var lifecycleCollections = []collectionRow{
 	// no uid to erase and nothing to export.
 	{Name: "trends", Disposition: notPersonal, ExportNote: "tags and counts only (trends/current), folded tag keys (trends/hidden); no uid; not exported", Owner: "search", Cite: "ADR-0028 D6, note 2026-10-31"},
 	// Location (design 2026-11-15). users/{uid}/locationArea/current {areaId, purposes, consentCopyVersion, adultConfirmedAt,
-	// consentedAt, updatedAt} (no TTL: a deliberate choice lives until ClearArea) and users/{uid}/locationConsents/{snowflake}
+	// consentedAt, updatedAt, changesDay, changesToday} (no TTL: a deliberate choice lives until ClearArea; the two counters
+	// are the day's area change count, not history) and users/{uid}/locationConsents/{snowflake}
 	// {purpose, action, copyVersion, adultConfirmed, at} (append-only, no area id). Deleting users/{uid} removes neither; the
 	// `location` step (BeforeIdentity, appended last, after daily_stats) deletes the area doc, then the consent log in pages,
 	// and the `location` section exports both (DPDP: erased and exported with the account).

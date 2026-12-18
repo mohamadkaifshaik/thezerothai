@@ -237,7 +237,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// Location: GetLocationSettings and ListAreas share a read bucket (RATE_LIMIT_LOCATION_READ_PER_MIN, 30/min per
 	// instance); SetArea has a write bucket (RATE_LIMIT_LOCATION_WRITE_PER_MIN, 6/min) and ClearArea its own
 	// (RATE_LIMIT_LOCATION_CLEAR_PER_MIN, 30/min), so a burst of SetArea never delays a withdrawal. No in-memory daily
-	// cap: the consent cap (LOCATION_CONSENT_CHANGES_PER_DAY) is persisted and checked inside the SetArea transaction.
+	// cap: the consent cap (LOCATION_CONSENT_CHANGES_PER_DAY) and the area change cap (LOCATION_AREA_CHANGES_PER_DAY) are
+	// persisted and checked inside the SetArea transaction.
 	rlLocationRead := ratelimit.NewLimiter(cfg.RateLimit.LocationReadPerUserPerMinute, idleBucketTTL)
 	rlLocationWrite := ratelimit.NewLimiter(cfg.RateLimit.LocationWritePerUserPerMinute, idleBucketTTL)
 	rlLocationClear := ratelimit.NewLimiter(cfg.RateLimit.LocationClearPerUserPerMinute, idleBucketTTL)

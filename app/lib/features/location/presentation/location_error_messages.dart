@@ -7,6 +7,9 @@ const kLocationConsentRequiredReason = 'consent_required';
 /// The `LIMIT_REACHED` name of the daily consent-change cap.
 const kLocationConsentChangesLimit = 'location_consent_changes';
 
+/// The `LIMIT_REACHED` name of the daily area-change cap.
+const kLocationAreaChangesLimit = 'location_area_changes';
+
 /// Whether [error] is the server asking for a (new) consent.
 bool isConsentRequired(Object error) =>
     error is StateConflictException &&
@@ -21,6 +24,8 @@ String locationErrorMessage(AppException error) => switch (error) {
   LimitReachedException(quota: kLocationConsentChangesLimit) =>
     "You've changed your location choice too many times today. Try again "
         'tomorrow.',
+  LimitReachedException(quota: kLocationAreaChangesLimit) =>
+    "You've changed your area too many times today. Try again tomorrow.",
   StateConflictException(reason: kLocationUpdateRequiredReason) =>
     'Update the app to change your location settings.',
   FeatureDisabledException() =>
