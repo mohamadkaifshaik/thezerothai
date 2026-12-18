@@ -435,8 +435,8 @@ class ConsentGrant extends $pb.GeneratedMessage {
           ConsentGrant.$_createMessage);
   static ConsentGrant? _defaultInstance;
 
-  /// The rationale copy the user saw: between the server minimum (LOCATION_CONSENT_MIN_COPY_VERSION, 1) and the current
-  /// copy (LOCATION_CONSENT_COPY_VERSION, 1), both inclusive; LocationSettings carries both.
+  /// The rationale copy the user saw: between the server minimum (LOCATION_CONSENT_MIN_COPY_VERSION, default 2) and the current
+  /// copy (LOCATION_CONSENT_COPY_VERSION, default 2), both inclusive; LocationSettings carries both.
   @$pb.TagNumber(1)
   $core.int get copyVersion => $_getIZ(0);
   @$pb.TagNumber(1)
