@@ -142,37 +142,47 @@ func (h *Handler) ServeCommunity(w http.ResponseWriter, r *http.Request) {
 
 // ServeArticle handles GET /articles/<article-id>.
 func (h *Handler) ServeArticle(w http.ResponseWriter, r *http.Request) {
-	h.serveByKey(w, r, "/articles/", "webpreview_article_error", h.articles != nil, validArticleIDRe.MatchString, func(ctx context.Context, id string) (pageData, error) {
-		a, err := h.articles.GetPublicArticle(ctx, id)
-		if err != nil {
-			return pageData{}, err
-		}
-		if a == nil {
-			return pageData{}, ErrNotFound
-		}
-		return pageData{
-			Kind:    "article",
-			Meta:    buildArticleMeta(h.origin, a),
-			Article: a,
-		}, nil
-	})
+	serveTyped(h, w, r, "/articles/", "webpreview_article_error", h.articles != nil, validArticleIDRe.MatchString,
+		func(ctx context.Context, id string) (*ArticlePreview, error) {
+			return h.articles.GetPublicArticle(ctx, id)
+		},
+		func(a *ArticlePreview) pageData {
+			return pageData{Kind: "article", Meta: buildArticleMeta(h.origin, a), Article: a}
+		},
+	)
 }
 
 // ServeProfile handles GET /profile/<handle>.
 func (h *Handler) ServeProfile(w http.ResponseWriter, r *http.Request) {
-	h.serveByKey(w, r, "/profile/", "webpreview_profile_error", h.profiles != nil, validHandleRe.MatchString, func(ctx context.Context, handle string) (pageData, error) {
-		p, err := h.profiles.GetPublicProfile(ctx, handle)
+	serveTyped(h, w, r, "/profile/", "webpreview_profile_error", h.profiles != nil, validHandleRe.MatchString,
+		func(ctx context.Context, handle string) (*ProfilePreview, error) {
+			return h.profiles.GetPublicProfile(ctx, handle)
+		},
+		func(p *ProfilePreview) pageData {
+			return pageData{Kind: "profile", Meta: buildProfileMeta(h.origin, p), Profile: p}
+		},
+	)
+}
+
+func serveTyped[T any](
+	h *Handler,
+	w http.ResponseWriter,
+	r *http.Request,
+	prefix, logEvent string,
+	ready bool,
+	valid func(string) bool,
+	get func(context.Context, string) (*T, error),
+	build func(*T) pageData,
+) {
+	h.serveByKey(w, r, prefix, logEvent, ready, valid, func(ctx context.Context, key string) (pageData, error) {
+		v, err := get(ctx, key)
 		if err != nil {
 			return pageData{}, err
 		}
-		if p == nil {
+		if v == nil {
 			return pageData{}, ErrNotFound
 		}
-		return pageData{
-			Kind:    "profile",
-			Meta:    buildProfileMeta(h.origin, p),
-			Profile: p,
-		}, nil
+		return build(v), nil
 	})
 }
 
