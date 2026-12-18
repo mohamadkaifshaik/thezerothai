@@ -1,0 +1,35 @@
+{{define "profile_body"}}
+<article class="card">
+  <div class="author-row">
+    {{if .User.AvatarURL}}
+      <img class="avatar" src="{{.User.AvatarURL}}" alt="{{.User.DisplayOrHandle}}">
+    {{else}}
+      <span class="avatar">{{.User.Initials}}</span>
+    {{end}}
+    <div>
+      <div class="author-name" style="font-size:18px;">
+        <span>{{.User.DisplayOrHandle}}</span>
+        {{if .User.Verified}}<span class="tick" title="Verified">✓</span>{{else if .User.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+      </div>
+      <div class="author-handle">@{{.User.Handle}}</div>
+    </div>
+  </div>
+
+  {{if .Bio}}
+    <div class="body-text" style="margin-top:16px;">{{.Bio}}</div>
+  {{end}}
+
+  {{if or .Location .Website (not .JoinedAt.IsZero)}}
+    <div class="pill-row" style="margin-top:12px;">
+      {{if .Location}}<span class="pill">{{.Location}}</span>{{end}}
+      {{if not .JoinedAt.IsZero}}<span class="pill">Joined {{formatISTDateShort .JoinedAt}}</span>{{end}}
+    </div>
+  {{end}}
+
+  <div class="stats-row">
+    <span><strong>{{compact .FollowersCount}}</strong> follower{{if ne .FollowersCount 1}}s{{end}}</span>
+    <span><strong>{{compact .FollowingCount}}</strong> following</span>
+    <span><strong>{{compact .PostsCount}}</strong> post{{if ne .PostsCount 1}}s{{end}}</span>
+  </div>
+</article>
+{{end}}

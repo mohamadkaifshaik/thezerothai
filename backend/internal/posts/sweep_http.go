@@ -23,13 +23,23 @@ import (
 
 // NewSweepHandler is the cron route of the publish sweep. log receives the run line and the Error Reporting entries.
 func NewSweepHandler(sw Sweeper, log *slog.Logger, projectID string) http.Handler {
+	return NewSweepHandlerWithDeadline(sw, log, projectID, sweepRunDeadline)
+}
+
+// NewSweepHandlerWithDeadline is NewSweepHandler with a caller-supplied per-run context deadline (clamped to
+// sweepRunDeadline when <= 0 or larger). Used by the chained /internal/cron/publish-scheduled route so a burst
+// of scheduled posts cannot starve downstream outbox, billing recovery, and view-rollup steps.
+func NewSweepHandlerWithDeadline(sw Sweeper, log *slog.Logger, projectID string, deadline time.Duration) http.Handler {
+	if deadline <= 0 || deadline > sweepRunDeadline {
+		deadline = sweepRunDeadline
+	}
 	return mw.RecoverHTTP(log, projectID, sweepOp, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
 		started := time.Now()
-		ctx, cancel := context.WithTimeout(logger.WithTrace(r.Context(), logger.TraceFromRequest(r, projectID)), sweepRunDeadline)
+		ctx, cancel := context.WithTimeout(logger.WithTrace(r.Context(), logger.TraceFromRequest(r, projectID)), deadline)
 		defer cancel()
 
 		res, err := sw.Sweep(ctx)

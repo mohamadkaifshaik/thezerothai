@@ -29,7 +29,7 @@ import (
 // outboxStepMin. The standalone route runs it under outboxRouteDeadline.
 const (
 	outboxCutoff        = 28 * time.Second
-	outboxStepMax       = 10 * time.Second
+	outboxStepMax       = 6 * time.Second
 	outboxStepMin       = 3 * time.Second
 	outboxRouteDeadline = 25 * time.Second
 	outboxSweepOp       = "cron/outbox-sweep"

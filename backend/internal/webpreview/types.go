@@ -294,3 +294,37 @@ type RankingsReader interface {
 	GetPublicLeaderboard(ctx context.Context, scope, geoCode, window, category string) (*LeaderboardPreview, error)
 	GetPublicCreatorRank(ctx context.Context, handle, window string) (*CreatorRankPreview, error)
 }
+
+// ArticlePreview is the sanitized public preview of a published long-form article.
+type ArticlePreview struct {
+	ArticleID   string
+	PostID      string
+	Title       string
+	Excerpt     string
+	CoverURL    string
+	PublishedAt time.Time
+	ReadTimeMin int
+	Author      AuthorInfo
+}
+
+// ArticleReader fetches sanitized public published articles.
+type ArticleReader interface {
+	GetPublicArticle(ctx context.Context, articleID string) (*ArticlePreview, error)
+}
+
+// ProfilePreview is the sanitized public preview of an ACTIVE, non-private user profile.
+type ProfilePreview struct {
+	User           AuthorInfo
+	Bio            string
+	Location       string
+	Website        string
+	FollowersCount int64
+	FollowingCount int64
+	PostsCount     int64
+	JoinedAt       time.Time
+}
+
+// ProfileReader fetches sanitized public user profiles by handle.
+type ProfileReader interface {
+	GetPublicProfile(ctx context.Context, handle string) (*ProfilePreview, error)
+}

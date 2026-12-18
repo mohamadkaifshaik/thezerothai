@@ -25,6 +25,14 @@
           {
             "/": "/profile/*",
             "comment": "Shared Profiles (/profile/<handle> and its follower lists)"
+          },
+          {
+            "/": "/articles/*",
+            "comment": "Shared Published Articles"
+          },
+          {
+            "/": "/u/*",
+            "comment": "Shared User Profiles and Public Lists by Public ID"
           }
         ]
       }

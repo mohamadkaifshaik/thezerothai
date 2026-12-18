@@ -147,6 +147,8 @@
     {{else if eq .Kind "community"}}{{template "community_body" .Community}}
     {{else if eq .Kind "rankings"}}{{template "rankings_body" .Leaderboard}}
     {{else if eq .Kind "creator_rank"}}{{template "creator_rank_body" .CreatorRank}}
+    {{else if eq .Kind "article"}}{{template "article_body" .Article}}
+    {{else if eq .Kind "profile"}}{{template "profile_body" .Profile}}
     {{else}}{{template "not_found_body" .}}
     {{end}}
 

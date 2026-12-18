@@ -879,6 +879,11 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	registerWebPreview(routes, cfg, log, webPreviewDeps{
 		beaconsSvc: beaconsSvc, postsSvc: postsSvc, identitySvc: identitySvc, protectedAuthors: protectedAuthors,
 		featureFlags: featureFlags, rankingsSvc: rankingsSvc, communities: communitiesSvc.(communities.Reader),
+		articles: articles.NewPublicReader(fsClient),
+		resolveArticleCover: func(ctx context.Context, uid, id string) (string, error) {
+			ref, err := mediaMod.library.ResolvePostCover(ctx, uid, id)
+			return ref.URL, err
+		},
 		mediaSign: previewMediaSigner(cfg, mediaMod),
 	})
 

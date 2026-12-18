@@ -57,6 +57,20 @@
         }
       },
       {
+        "regex": "^/articles/[A-Za-z0-9_-]{16,64}$",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "regex": "^/profile/[A-Za-z0-9_]{1,30}$",
+        "run": {
+          "serviceId": "api",
+          "region": "asia-south1"
+        }
+      },
+      {
         "source": "/og/**",
         "run": {
           "serviceId": "api",
