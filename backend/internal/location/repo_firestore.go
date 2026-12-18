@@ -39,6 +39,11 @@ const (
 // ist is the fixed IST (+05:30) offset the daily consent cap rolls over at.
 var ist = time.FixedZone("IST", 5*3600+30*60)
 
+// istDay is t's IST day as 2006-01-02 (the daily area change cap's key).
+func istDay(t time.Time) string {
+	return t.In(ist).Format(time.DateOnly)
+}
+
 // istMidnight is the start of t's IST day.
 func istMidnight(t time.Time) time.Time {
 	y, m, d := t.In(ist).Date()
@@ -53,6 +58,8 @@ type areaDoc struct {
 	AdultConfirmedAt   time.Time `firestore:"adultConfirmedAt"`
 	ConsentedAt        time.Time `firestore:"consentedAt"`
 	UpdatedAt          time.Time `firestore:"updatedAt"`
+	ChangesDay         string    `firestore:"changesDay,omitempty"`
+	ChangesToday       int       `firestore:"changesToday,omitempty"`
 }
 
 func (d areaDoc) stored() *StoredArea {
@@ -232,8 +239,9 @@ func (r *FirestoreRepo) write(ctx context.Context, uid, key, rpc, hash string, n
 // SetArea implements Repo. Current consent means the area doc exists with consentCopyVersion >= p.MinCopyVersion.
 //   - Without it, p.Grant must be set (else ErrConsentRequired); the caller's consent records since IST midnight are
 //     counted (at most p.ConsentsPerDay, else ErrConsentLimit), the area doc is Set whole and a GRANTED record appended.
-//   - With it, a new area id updates areaId and updatedAt only (no consent record: no location history); the stored id
-//     again writes only the idempotency doc.
+//   - With it, a new area id updates areaId, updatedAt and the day's change count only (no consent record: no location
+//     history), at most p.AreaChangesPerDay per IST day (else ErrAreaChangeLimit); the stored id again writes only the
+//     idempotency doc.
 func (r *FirestoreRepo) SetArea(ctx context.Context, p SetParams) (WriteResult, error) {
 	now := p.Now.UTC()
 	return r.write(ctx, p.UID, p.IdemKey, rpcSetArea, p.RequestHash, now, func(ctx context.Context, tx *firestore.Transaction, cur *StoredArea, b store.Batch) (State, Outcome, error) {
@@ -261,9 +269,19 @@ func (r *FirestoreRepo) SetArea(ctx context.Context, p SetParams) (WriteResult, 
 		if cur.AreaID == p.AreaID {
 			return State{Area: cur}, Unchanged, nil
 		}
-		b.Update(r.areaRef(p.UID), []firestore.Update{{Path: "areaId", Value: p.AreaID}, {Path: "updatedAt", Value: now}})
+		day, n := istDay(now), 0
+		if cur.ChangesDay == day {
+			n = cur.ChangesToday
+		}
+		if p.AreaChangesPerDay > 0 && n >= p.AreaChangesPerDay {
+			return State{}, Unchanged, ErrAreaChangeLimit
+		}
+		b.Update(r.areaRef(p.UID), []firestore.Update{
+			{Path: "areaId", Value: p.AreaID}, {Path: "updatedAt", Value: now},
+			{Path: "changesDay", Value: day}, {Path: "changesToday", Value: n + 1},
+		})
 		next := *cur
-		next.AreaID, next.UpdatedAt = p.AreaID, now
+		next.AreaID, next.UpdatedAt, next.ChangesDay, next.ChangesToday = p.AreaID, now, day, n+1
 		return State{Area: &next}, Written, nil
 	})
 }

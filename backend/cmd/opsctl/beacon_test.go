@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
+	"github.com/dzeroth/dzeroth/backend/internal/location"
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 )
 
@@ -539,6 +540,80 @@ func TestBeaconBackfillMembershipTTL_DryRunAndErrors(t *testing.T) {
 		t.Fatal("--report accepted")
 	}
 	if err := parseBeaconArgs("backfill-membership-ttl", "", modArgs{dryRun: true}); err != nil {
+		t.Fatalf("--dry-run refused: %v", err)
+	}
+}
+
+// fakeRestamper serves pages and records each call's cursor, dry-run flag and catalogue.
+type fakeRestamper struct {
+	pages  []beacons.AreaRestampPage
+	afters []string
+	dry    []bool
+	cats   []location.Catalog
+	err    error
+}
+
+func (f *fakeRestamper) RestampAreas(_ context.Context, cat location.Catalog, after string, _ int, dryRun bool, _ time.Time) (beacons.AreaRestampPage, error) {
+	f.afters, f.dry, f.cats = append(f.afters, after), append(f.dry, dryRun), append(f.cats, cat)
+	if f.err != nil {
+		return beacons.AreaRestampPage{}, f.err
+	}
+	p := f.pages[0]
+	f.pages = f.pages[1:]
+	return p, nil
+}
+
+func TestBeaconRestampAreas_PagesAndPrintsCountsOnly(t *testing.T) {
+	cat, err := location.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeRestamper{pages: []beacons.AreaRestampPage{
+		{Scanned: 400, WithArea: 30, Restamped: 4, Unresolved: 1, Next: "0000000000000000001"},
+		{Scanned: 9, WithArea: 2, Restamped: 1},
+	}}
+	var out bytes.Buffer
+	now := func() time.Time { return time.Date(2026, 12, 18, 0, 0, 0, 0, time.UTC) }
+	if err := beaconRestampAreas(context.Background(), f, cat, "dzeroth-dev", false, &out, now); err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(f.afters) != "[ 0000000000000000001]" || f.dry[0] || f.dry[1] || f.cats[0] != location.Catalog(cat) {
+		t.Fatalf("calls = %v dry %v", f.afters, f.dry)
+	}
+	got := out.String()
+	for _, want := range []string{fmt.Sprintf("catalogue_version=%d\n", cat.Version()), "beacons_scanned=409\n", "plans_live_with_area=32\n", "plans_restamped=5\n", "plans_area_unresolved=1\n", "dry_run=false"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output %q lacks %q", got, want)
+		}
+	}
+	if strings.Contains(got, "0000000000000000001") || strings.Contains(got, "in.") {
+		t.Errorf("output leaks an id or an area: %q", got)
+	}
+}
+
+func TestBeaconRestampAreas_DryRunAndErrors(t *testing.T) {
+	cat, err := location.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeRestamper{pages: []beacons.AreaRestampPage{{Scanned: 3, WithArea: 2, Restamped: 2}}}
+	var out bytes.Buffer
+	if err := beaconRestampAreas(context.Background(), f, cat, "p", true, &out, time.Now); err != nil || !f.dry[0] || !strings.Contains(out.String(), "plans_would_restamp=2") {
+		t.Fatalf("dry run: %v %v %q", err, f.dry, out.String())
+	}
+	if err := beaconRestampAreas(context.Background(), &fakeRestamper{err: errors.New("boom")}, cat, "p", false, &out, time.Now); err == nil {
+		t.Fatal("store error swallowed")
+	}
+	if err := beaconRestampAreas(context.Background(), nil, cat, "p", false, &out, time.Now); err == nil {
+		t.Fatal("nil restamper accepted")
+	}
+	if err := beaconRestampAreas(context.Background(), f, nil, "p", false, &out, time.Now); err == nil {
+		t.Fatal("nil catalogue accepted")
+	}
+	if err := parseBeaconArgs("restamp-areas", "", modArgs{note: "n"}); err == nil {
+		t.Fatal("--note accepted")
+	}
+	if err := parseBeaconArgs("restamp-areas", "", modArgs{dryRun: true}); err != nil {
 		t.Fatalf("--dry-run refused: %v", err)
 	}
 }

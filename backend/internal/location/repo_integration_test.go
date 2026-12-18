@@ -32,6 +32,12 @@ type repoEnv struct {
 
 func newRepoEnv(t *testing.T, perDay int) *repoEnv {
 	t.Helper()
+	return newRepoEnvLimits(t, Limits{ConsentChangesPerDay: perDay})
+}
+
+// newRepoEnvLimits is newRepoEnv with every limit given.
+func newRepoEnvLimits(t *testing.T, limits Limits) *repoEnv {
+	t.Helper()
 	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
 		t.Skip("FIRESTORE_EMULATOR_HOST not set; run via `make test-int`")
 	}
@@ -46,7 +52,7 @@ func newRepoEnv(t *testing.T, perDay int) *repoEnv {
 	}
 	clock := &fakeClock{t: time.Date(2026, 11, 15, 6, 0, 0, 0, time.UTC)}
 	repo := NewFirestoreRepo(client, idempotency.New(client))
-	svc := New(Deps{Repo: repo, Catalog: mustCatalog(t), IDs: node, CursorKey: testCursorKey, Limits: Limits{ConsentChangesPerDay: perDay}, Now: clock.now})
+	svc := New(Deps{Repo: repo, Catalog: mustCatalog(t), IDs: node, CursorKey: testCursorKey, Limits: limits, Now: clock.now})
 	return &repoEnv{client: client, repo: repo, svc: svc, clock: clock}
 }
 
@@ -282,5 +288,40 @@ func TestRepo_PurgeAndExport(t *testing.T) {
 	}
 	if _, done, err := NewEraser(e.repo).PurgeUser(ctx, uid, cp); err != nil || !done {
 		t.Fatalf("re-run: %v, %v", done, err)
+	}
+}
+
+// TestRepo_DailyAreaChangeCapInTransaction: the area doc counts area changes per IST day (changesDay, changesToday);
+// a change past LOCATION_AREA_CHANGES_PER_DAY is refused without writing, and the next IST day starts a new count.
+func TestRepo_DailyAreaChangeCapInTransaction(t *testing.T) {
+	e := newRepoEnvLimits(t, Limits{ConsentChangesPerDay: 10, AreaChangesPerDay: 1})
+	ctx := context.Background()
+	uid := uniqueUID(t)
+	if _, err := e.svc.SetArea(ctx, uid, SetAreaInput{Key: key("g1"), AreaID: areaIndi, Consent: grant}); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := e.docs(t, uid); a["changesDay"] != nil || a["changesToday"] != nil {
+		t.Fatalf("a grant counted as a change: %v", a)
+	}
+	if _, err := e.svc.SetArea(ctx, uid, SetAreaInput{Key: key("m1"), AreaID: areaDoml}); err != nil {
+		t.Fatal(err)
+	}
+	a, c := e.docs(t, uid)
+	if a["areaId"] != areaDoml || a["changesDay"] != "2026-11-15" || a["changesToday"] != int64(1) || len(c) != 1 {
+		t.Fatalf("after one change: %v %v", a, c)
+	}
+	_, err := e.svc.SetArea(ctx, uid, SetAreaInput{Key: key("m2"), AreaID: areaIndi})
+	if ae := apiErr(t, err, connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_LIMIT_REACHED); ae.Metadata["limit"] != "location_area_changes" {
+		t.Fatalf("capped change: limit %q", ae.Metadata["limit"])
+	}
+	if a2, _ := e.docs(t, uid); a2["areaId"] != areaDoml || a2["changesToday"] != int64(1) {
+		t.Fatalf("the refused change wrote: %v", a2)
+	}
+	e.clock.t = time.Date(2026, 11, 15, 18, 31, 0, 0, time.UTC) // the next IST day
+	if _, err := e.svc.SetArea(ctx, uid, SetAreaInput{Key: key("m3"), AreaID: areaIndi}); err != nil {
+		t.Fatalf("next IST day: %v", err)
+	}
+	if a3, _ := e.docs(t, uid); a3["areaId"] != areaIndi || a3["changesDay"] != "2026-11-16" || a3["changesToday"] != int64(1) {
+		t.Fatalf("next day: %v", a3)
 	}
 }

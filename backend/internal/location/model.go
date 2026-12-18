@@ -23,6 +23,10 @@ type StoredArea struct {
 	AdultConfirmedAt   time.Time
 	ConsentedAt        time.Time
 	UpdatedAt          time.Time
+	// ChangesDay is the IST day (2006-01-02) of the last area change under the current consent, and ChangesToday how
+	// many changes that day (LOCATION_AREA_CHANGES_PER_DAY). A count only: never the areas themselves.
+	ChangesDay   string
+	ChangesToday int
 }
 
 // ConsentRecord is one append-only consent log entry. It holds no area id (data minimisation).
@@ -70,9 +74,10 @@ type SetParams struct {
 	ConsentID string
 	// Grant is the request's consent (nil when absent).
 	Grant *Grant
-	// MinCopyVersion is LOCATION_CONSENT_MIN_COPY_VERSION; ConsentsPerDay is LOCATION_CONSENT_CHANGES_PER_DAY.
-	MinCopyVersion, ConsentsPerDay int
-	Now                            time.Time
+	// MinCopyVersion is LOCATION_CONSENT_MIN_COPY_VERSION; ConsentsPerDay is LOCATION_CONSENT_CHANGES_PER_DAY;
+	// AreaChangesPerDay is LOCATION_AREA_CHANGES_PER_DAY.
+	MinCopyVersion, ConsentsPerDay, AreaChangesPerDay int
+	Now                                               time.Time
 }
 
 // ClearParams is one ClearArea transaction.
@@ -114,4 +119,6 @@ var (
 	ErrConsentRequired = errors.New("location: consent required")
 	// ErrConsentLimit: LOCATION_CONSENT_CHANGES_PER_DAY consent records today.
 	ErrConsentLimit = errors.New("location: consent change limit reached")
+	// ErrAreaChangeLimit: LOCATION_AREA_CHANGES_PER_DAY area changes under the current consent today.
+	ErrAreaChangeLimit = errors.New("location: area change limit reached")
 )

@@ -109,7 +109,14 @@ func (f *fakeRepo) SetArea(_ context.Context, p SetParams) (WriteResult, error) 
 	case cur.AreaID == p.AreaID:
 		res = WriteResult{Outcome: Unchanged, State: State{Area: &cur}}
 	default:
-		cur.AreaID, cur.UpdatedAt = p.AreaID, now
+		day, n := istDay(now), 0
+		if cur.ChangesDay == day {
+			n = cur.ChangesToday
+		}
+		if p.AreaChangesPerDay > 0 && n >= p.AreaChangesPerDay {
+			return WriteResult{}, ErrAreaChangeLimit
+		}
+		cur.AreaID, cur.UpdatedAt, cur.ChangesDay, cur.ChangesToday = p.AreaID, now, day, n+1
 		f.areas[p.UID] = cur
 		f.writes++
 		res = WriteResult{Outcome: Written, State: State{Area: &cur}}

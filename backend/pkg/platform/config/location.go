@@ -9,6 +9,10 @@ type LocationConfig struct {
 	// SetArea counts them inside its transaction when it grants and refuses with LIMIT_REACHED "location_consent_changes"
 	// at the cap; ClearArea is never limited by it.
 	ConsentChangesPerDay int
+	// AreaChangesPerDay is LOCATION_AREA_CHANGES_PER_DAY (default 20, > 0): area changes per user per IST day under a
+	// current consent. SetArea counts them on the area doc inside its transaction and refuses with LIMIT_REACHED
+	// "location_area_changes" at the cap.
+	AreaChangesPerDay int
 	// ConsentMinCopyVersion is LOCATION_CONSENT_MIN_COPY_VERSION (default 2, > 0): the oldest rationale copy a consent may
 	// be at. Raising it makes every older consent non-current, so the next SetArea needs a new grant.
 	ConsentMinCopyVersion int
@@ -26,6 +30,7 @@ func loadLocation() (LocationConfig, error) {
 	var c LocationConfig
 	err := loadPositiveInts([]positiveInt{
 		{&c.ConsentChangesPerDay, "LOCATION_CONSENT_CHANGES_PER_DAY", 10},
+		{&c.AreaChangesPerDay, "LOCATION_AREA_CHANGES_PER_DAY", 20},
 		{&c.ConsentMinCopyVersion, "LOCATION_CONSENT_MIN_COPY_VERSION", 2},
 		{&c.ConsentCopyVersion, "LOCATION_CONSENT_COPY_VERSION", 2},
 		{&c.NearbyKMin, "LOCATION_NEARBY_K_MIN", 5},
