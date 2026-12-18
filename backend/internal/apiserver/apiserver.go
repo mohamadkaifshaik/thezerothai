@@ -902,6 +902,17 @@ type accountStatusAdapter struct {
 
 func (a accountStatusAdapter) AccountStatus(ctx context.Context, uid string) (bool, authn.AccountStatus, error) {
 	exists, status, err := a.svc.AccountStatus(ctx, uid)
+	return a.adapt(uid, exists, status, err)
+}
+
+// FreshAccountStatus implements authn.FreshAccountStatusProvider (onboarding audit P1-1): GetMe's recheck that skips
+// the short "no profile yet" cache.
+func (a accountStatusAdapter) FreshAccountStatus(ctx context.Context, uid string) (bool, authn.AccountStatus, error) {
+	exists, status, err := a.svc.AccountStatusFresh(ctx, uid)
+	return a.adapt(uid, exists, status, err)
+}
+
+func (a accountStatusAdapter) adapt(uid string, exists bool, status identity.AccountStatus, err error) (bool, authn.AccountStatus, error) {
 	if err != nil {
 		return false, authn.AccountStatusUnknown, err
 	}

@@ -436,6 +436,36 @@ func TestGetMe_IgnoresNegativeCacheAfterRemoteCreate(t *testing.T) {
 	}
 }
 
+// TestAccountStatusFresh_IgnoresNegativeCacheAfterRemoteCreate (onboarding audit P1-1): AccountStatus keeps its short
+// "no profile yet" answer after a create on another instance, while AccountStatusFresh (the interceptor's GetMe
+// recheck) re-reads and finds the profile; the GetMe after it then costs no read.
+func TestAccountStatusFresh_IgnoresNegativeCacheAfterRemoteCreate(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newTestService(repo)
+	ctx := context.Background()
+
+	if exists, _, err := svc.AccountStatus(ctx, "uid-remote"); err != nil || exists {
+		t.Fatalf("AccountStatus() before create = (%v, %v), want (false, nil)", exists, err)
+	}
+	// Another instance creates the profile; this instance's negative entry is untouched.
+	repo.profiles["uid-remote"] = Profile{UserID: "uid-remote", Handle: "remote", HandleLower: "remote", Status: AccountStatusActive}
+
+	if exists, _, err := svc.AccountStatus(ctx, "uid-remote"); err != nil || exists {
+		t.Fatalf("AccountStatus() after remote create = (%v, %v), want the cached (false, nil)", exists, err)
+	}
+	exists, status, err := svc.AccountStatusFresh(ctx, "uid-remote")
+	if err != nil || !exists || status != AccountStatusActive {
+		t.Fatalf("AccountStatusFresh() = (%v, %v, %v), want (true, ACTIVE, nil)", exists, status, err)
+	}
+	reads := repo.getProfileCalls
+	if _, err := svc.GetMe(ctx, "uid-remote"); err != nil {
+		t.Fatalf("GetMe() after the fresh lookup = %v, want the profile", err)
+	}
+	if repo.getProfileCalls != reads {
+		t.Errorf("GetMe after AccountStatusFresh read %d more times, want 0 (the fresh lookup cached the profile)", repo.getProfileCalls-reads)
+	}
+}
+
 // TestGetProfileCached_NegativeCacheStillBoundsReads: the per-request interceptor path keeps its short
 // negative cache (M1), so a profile-less caller costs at most one read per notFoundTTL.
 func TestGetProfileCached_NegativeCacheStillBoundsReads(t *testing.T) {

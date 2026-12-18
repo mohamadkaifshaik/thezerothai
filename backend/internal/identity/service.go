@@ -1037,7 +1037,17 @@ func (s *service) ForgetUnread(uids ...string) {
 // AccountStatus backs pkg/platform/authn.AccountStatusProvider; reuses the same 60s cache as every
 // other RPC, so it adds no Firestore read once a user's first request has warmed the cache.
 func (s *service) AccountStatus(ctx context.Context, uid string) (bool, AccountStatus, error) {
-	p, err := s.getProfileCached(ctx, uid)
+	return s.accountStatus(ctx, uid, true)
+}
+
+// AccountStatusFresh: see Service. Same as GetMe's own lookup (loadProfile with useNegative=false), so the GetMe that
+// follows hits the profile this read cached and adds no read.
+func (s *service) AccountStatusFresh(ctx context.Context, uid string) (bool, AccountStatus, error) {
+	return s.accountStatus(ctx, uid, false)
+}
+
+func (s *service) accountStatus(ctx context.Context, uid string, useNegative bool) (bool, AccountStatus, error) {
+	p, err := s.loadProfile(ctx, uid, useNegative)
 	if err != nil {
 		var ae *apierr.Error
 		if errors.As(err, &ae) && ae.Code == connect.CodeNotFound {

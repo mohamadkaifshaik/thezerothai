@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -337,4 +338,51 @@ func TestIsRecentSignIn_FailsClosedOnNonPositiveMaxAge(t *testing.T) {
 	if authn.IsRecentSignIn(ctx, -time.Second, now) {
 		t.Fatal("expected false for maxAge < 0")
 	}
+}
+
+// freshAccountStatusProvider says "no profile" from its cache and "active" when asked fresh (onboarding audit P1-1).
+type freshAccountStatusProvider struct{ freshCalls *atomic.Int64 }
+
+func (freshAccountStatusProvider) AccountStatus(context.Context, string) (bool, authn.AccountStatus, error) {
+	return false, authn.AccountStatusUnknown, nil
+}
+
+func (p freshAccountStatusProvider) FreshAccountStatus(context.Context, string) (bool, authn.AccountStatus, error) {
+	p.freshCalls.Add(1)
+	return true, authn.AccountStatusActive, nil
+}
+
+func TestAccountStatusInterceptor_RecheckWhenMissing(t *testing.T) {
+	idVerifier := fakeIDTokenVerifier{tokens: map[string]authn.Claims{"good": {UID: "new-uid"}}}
+	auth := map[string]string{"Authorization": "Bearer good"}
+
+	t.Run("named procedure rechecks and passes", func(t *testing.T) {
+		var calls atomic.Int64
+		srv := newServer(t, authn.IDTokenInterceptor(idVerifier), authn.AccountStatusInterceptor(
+			freshAccountStatusProvider{freshCalls: &calls}, authn.ProfileExemptProcedures(), authn.RecheckWhenMissing(procedure)))
+		if err := call(t, srv, auth); err != nil {
+			t.Fatalf("recheck found the profile, want a pass: %v", err)
+		}
+		if calls.Load() != 1 {
+			t.Errorf("fresh lookups = %d, want 1", calls.Load())
+		}
+	})
+	t.Run("other procedures keep the cached answer", func(t *testing.T) {
+		var calls atomic.Int64
+		srv := newServer(t, authn.IDTokenInterceptor(idVerifier), authn.AccountStatusInterceptor(
+			freshAccountStatusProvider{freshCalls: &calls}, authn.ProfileExemptProcedures(), authn.RecheckWhenMissing("/other.Service/Method")))
+		if err := call(t, srv, auth); codeOf(t, err) != connect.CodeFailedPrecondition {
+			t.Fatalf("err = %v, want PROFILE_REQUIRED", err)
+		}
+		if calls.Load() != 0 {
+			t.Errorf("fresh lookups = %d, want 0", calls.Load())
+		}
+	})
+	t.Run("a provider without the fresh lookup keeps the cached answer", func(t *testing.T) {
+		srv := newServer(t, authn.IDTokenInterceptor(idVerifier), authn.AccountStatusInterceptor(
+			fakeAccountStatusProvider{}, authn.ProfileExemptProcedures(), authn.RecheckWhenMissing(procedure)))
+		if err := call(t, srv, auth); codeOf(t, err) != connect.CodeFailedPrecondition {
+			t.Fatalf("err = %v, want PROFILE_REQUIRED", err)
+		}
+	})
 }

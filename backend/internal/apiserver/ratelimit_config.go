@@ -582,6 +582,13 @@ func profileExemptProcedures() map[string]struct{} {
 	)
 }
 
+// recheckMissingProcedures look again, past identity's 10 s "no profile yet" cache, before answering PROFILE_REQUIRED
+// (onboarding audit P1-1). GetMe alone: it is the call the app makes right after CreateProfile, which may have committed
+// through another instance. A profile-less GetMe costs at most one extra read, inside rlGetMe's per-minute limit.
+func recheckMissingProcedures() []string {
+	return []string{identityv1connect.IdentityServiceGetMeProcedure}
+}
+
 // accountExportsDailyName is the limit_name of the RequestAccountExport daily cap (accounts audit P2-9).
 const accountExportsDailyName = "account_exports_daily"
 
