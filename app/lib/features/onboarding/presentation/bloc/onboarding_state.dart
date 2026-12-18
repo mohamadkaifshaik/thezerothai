@@ -88,11 +88,17 @@ abstract class OnboardingState with _$OnboardingState {
     // keeps the splash instead of drawing the flags-off placeholder.
     // Cleared by any GetMe outcome.
     @Default(false) bool flagsPending,
-    // This session's CreateProfile just succeeded and `media` is on: the
-    // optional "Add a profile photo" step shows before Home. In memory only
-    // (never persisted), so a warm start never shows it; cleared by finishing
-    // or skipping the step and by sign-out.
+    // This session's CreateProfile just succeeded and `media` is on, or the
+    // app restarted before the photo step was finished or skipped
+    // (`OnboardingStepStore`): the optional "Add a profile photo" step shows
+    // before Home. Cleared by finishing or skipping the step and by sign-out.
     @Default(false) bool photoStepPending,
+    // The app restarted before the area step was finished or skipped, and
+    // `location` is on (`OnboardingStepStore`): the router opens the area
+    // step on this start. Right after this session's CreateProfile the
+    // router reaches the area step on its own, so this stays false then.
+    // Cleared by finishing or skipping the step and by sign-out.
+    @Default(false) bool areaStepPending,
     // `OnboardingBloc.flagsGeneration` at the last successful GetMe this
     // state carries (0: none since sign-out). Part of equality on purpose: a
     // GetMe that answers exactly what the state already holds must still

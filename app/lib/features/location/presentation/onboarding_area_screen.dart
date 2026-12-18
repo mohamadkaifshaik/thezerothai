@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
 import '../../onboarding/domain/onboarding_steps.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../data/location_repository.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
@@ -49,6 +50,23 @@ class _AreaStepState extends State<_AreaStep> {
 
   AreaRef? selected;
   bool saving = false;
+
+  /// The step is done (saved or skipped): it is not shown again, even after a
+  /// restart, and then [path] opens. A step resumed after a restart is held by
+  /// the router until the bloc has cleared it, so that is awaited first.
+  Future<void> leave(String path) async {
+    final bloc = context.read<OnboardingBloc?>();
+    if (bloc != null) {
+      final pending = bloc.state.areaStepPending;
+      bloc.add(const OnboardingAreaStepFinished());
+      if (pending) {
+        await bloc.stream
+            .firstWhere((s) => !s.areaStepPending)
+            .timeout(const Duration(seconds: 2), onTimeout: () => bloc.state);
+      }
+    }
+    if (mounted) context.go(path);
+  }
   Future<void> save(AreaRef area) async {
     final cubit = context.read<LocationSettingsCubit>();
     setState(() => saving = true);
@@ -71,7 +89,7 @@ class _AreaStepState extends State<_AreaStep> {
       }
       if (!mounted) return;
       if (result == SetAreaResult.ok) {
-        context.go(AppRouter.plansPath);
+        await leave(AppRouter.plansPath);
       } else if (cubit.state.error case final error?) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
@@ -347,7 +365,7 @@ class _AreaStepState extends State<_AreaStep> {
                         ),
                         onPressed: saving
                             ? null
-                            : () => context.go(AppRouter.homePath),
+                            : () => leave(AppRouter.homePath),
                         child: const Text('Skip for now'),
                       ),
                     ],
