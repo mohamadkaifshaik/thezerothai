@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../onboarding/domain/onboarding_steps.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../data/location_repository.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
@@ -92,6 +94,12 @@ class _AreaStepState extends State<_AreaStep> {
     final fieldFill = colors.surfaceContainerLowest;
     final actionFill = dark ? AppPalette.pearl : AppPalette.navy;
     final actionInk = dark ? AppPalette.navy : AppPalette.white;
+    // The last sign-up step: "N of N", counting only the steps this
+    // account's flags show (no photo step with `media` off).
+    final step = onboardingStepPosition(
+      OnboardingStep.area,
+      enabledFeatures: context.read<OnboardingBloc?>()?.state.enabledFeatures,
+    );
     final matches = state.results;
     final isBrowsing = state.query.trim().isEmpty;
     final activeById = {for (final entry in matches) entry.ref.id: entry};
@@ -128,11 +136,11 @@ class _AreaStepState extends State<_AreaStep> {
                     children: [
                       Expanded(
                         child: Semantics(
-                          label: 'Step 3 of 3',
+                          label: 'Step ${step.position} of ${step.total}',
                           child: Row(
                             spacing: 6,
                             children: [
-                              for (var i = 0; i < 3; i++)
+                              for (var i = 0; i < step.total; i++)
                                 Expanded(
                                   child: Container(
                                     height: 5,
@@ -149,7 +157,7 @@ class _AreaStepState extends State<_AreaStep> {
                       const SizedBox(width: 12),
                       ExcludeSemantics(
                         child: Text(
-                          '3 of 3',
+                          '${step.position} of ${step.total}',
                           style: _areaText(13, 16, FontWeight.w600, muted),
                         ),
                       ),
