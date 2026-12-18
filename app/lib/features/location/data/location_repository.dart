@@ -21,7 +21,9 @@ import 'area_catalog_cache.dart';
 /// - The settings read is memoised for the session (dropped by a successful
 ///   set or clear and when the [SessionEpoch] ends) and every change is also
 ///   published on [changes], so open screens agree.
-/// - Each set and clear sends a fresh idempotency key.
+/// - Each set and clear sends a fresh idempotency key, except that sending
+///   the same request again after it failed reuses that request's key, so a
+///   write whose answer was lost is replayed by the server, not applied twice.
 class LocationRepository {
   LocationRepository({
     required ApiClient apiClient,
@@ -52,6 +54,10 @@ class LocationRepository {
   AreaCatalog? _catalog;
   int _seenEpoch;
 
+  /// The key and body of the last set or clear that did not succeed.
+  String? _retryKey;
+  String? _retryBody;
+
   /// Whether the `location` flag lets SetArea and ListAreas go out.
   bool get enabled => _gate.enabled;
 
@@ -62,6 +68,22 @@ class LocationRepository {
     if (_epoch.value == _seenEpoch) return;
     _seenEpoch = _epoch.value;
     _memo = null;
+    _retryKey = null;
+    _retryBody = null;
+  }
+
+  /// The idempotency key for the request [body]: the failed request's key
+  /// when [body] is that request again, else a fresh one.
+  String _keyFor(String body) {
+    final key = _retryBody == body ? _retryKey : null;
+    if (key != null) return key;
+    _retryBody = body;
+    return _retryKey = _uuid.v4();
+  }
+
+  void _settled() {
+    _retryKey = null;
+    _retryBody = null;
   }
 
   /// The caller's settings; one read per session unless [refresh].
@@ -92,10 +114,13 @@ class LocationRepository {
   }) async {
     _sync();
     final epoch = _seenEpoch;
+    final key = _keyFor(
+      'set|$areaId|${consent?.copyVersion}|${consent?.adultConfirmed}',
+    );
     final response = await _gate.run(
       () => _apiClient.location.setArea(
         pb.SetAreaRequest(
-          idempotencyKey: _uuid.v4(),
+          idempotencyKey: key,
           areaId: areaId,
           consent: consent == null
               ? null
@@ -106,6 +131,7 @@ class LocationRepository {
         ),
       ),
     );
+    _settled();
     return _publish(_map(response.settings), epoch);
   }
 
@@ -113,11 +139,13 @@ class LocationRepository {
   Future<LocationSettingsData> clearArea() async {
     _sync();
     final epoch = _seenEpoch;
+    final key = _keyFor('clear');
     final response = await guardApiCall(
       () => _apiClient.location.clearArea(
-        pb.ClearAreaRequest(idempotencyKey: _uuid.v4()),
+        pb.ClearAreaRequest(idempotencyKey: key),
       ),
     );
+    _settled();
     return _publish(_map(response.settings), epoch);
   }
 
