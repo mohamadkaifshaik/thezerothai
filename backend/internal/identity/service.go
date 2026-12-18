@@ -208,22 +208,31 @@ func (s *service) loadProfile(ctx context.Context, uid string, useNegative bool)
 // one users.get of the token's own uid, only when users/{uid} does not exist, before any create; a deleted or
 // disabled Auth user is PERMISSION_DENIED, an Auth outage UNAVAILABLE (fail closed), nothing written either way.
 // No extra Firestore operation.
+//
+// Request log (onboarding audit, Phase D): account_op "create_profile" and outcome one of created, replay,
+// rejected:validation, rejected:handle_taken, rejected:refused, unavailable or error. No handle, name or uid is logged.
 func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle, displayName string) (Profile, error) {
+	logger.SetRequestField(ctx, "account_op", "create_profile")
+	outcome := func(o string) { logger.SetRequestField(ctx, "outcome", o) }
 	// Backstop that keeps the uid and public id spaces disjoint, whatever FEATURE_PUBLIC_IDS says: the edge
 	// (pkg/platform/publicid) passes an unknown public id and the tombstone to handlers as if they were unknown uids,
 	// which is only safe while no account can have such a uid. A Firebase uid (28 mixed-case characters) never does;
 	// this refuses one that would, before any read, write or Auth call, with the terminal signup refusal (not a
 	// sign-in-again answer the app would loop on).
 	if ValidPublicID(uid) || uid == publicid.Tombstone {
+		outcome("rejected:refused")
 		return Profile{}, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this account cannot be used to sign up")
 	}
 	if idempotencyKeyIssue(idempotencyKey) {
+		outcome("rejected:validation")
 		return Profile{}, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 chars of [A-Za-z0-9_-]")
 	}
 	if reason := handleFormatIssue(handle); reason != "" {
+		outcome("rejected:validation")
 		return Profile{}, apierr.Validation("handle", "handle must be 3-15 characters: letters, numbers, underscore, and not reserved").WithMeta("reason", reason)
 	}
 	if displayNameIssue(displayName) {
+		outcome("rejected:validation")
 		return Profile{}, apierr.Validation("display_name", "display name must be 1-50 characters and contain a visible character")
 	}
 
@@ -235,19 +244,29 @@ func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle
 		}
 	}
 	// While public_ids is not globally off the same transaction also creates the public id (publicIds/{id}, 1 write).
-	profile, err := s.createProfileMinting(ctx, uid, handle, handleLower, normalizeDisplayName(displayName), authorize)
+	profile, replay, err := s.createProfileMinting(ctx, uid, handle, handleLower, normalizeDisplayName(displayName), authorize)
 	if err != nil {
 		switch {
 		case errors.Is(err, errSignupRefused), errors.Is(err, ErrAuthAdminRefused):
+			outcome("rejected:refused")
 			return Profile{}, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this account cannot be used to sign up")
 		case errors.Is(err, errSignupUnavailable):
+			outcome("unavailable")
 			return Profile{}, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-up is temporarily unavailable, please retry").WithCause(err)
 		}
 		if errors.Is(err, ErrHandleTaken) {
+			outcome("rejected:handle_taken")
 			s.cache.InvalidateHandleFree(handleLower)
 			return Profile{}, apierr.New(connect.CodeAlreadyExists, commonv1.ErrorReason_ERROR_REASON_HANDLE_TAKEN, "handle is taken")
 		}
+		outcome("error")
 		return Profile{}, logger.RedactErr(fmt.Errorf("identity: create profile: %w", err), uid)
+	}
+	// A replay is the app retrying after it lost the first answer; how often that happens is worth seeing.
+	if replay {
+		outcome("replay")
+	} else {
+		outcome("created")
 	}
 	s.cache.SetProfile(profile)
 	return s.present(profile), nil
@@ -255,26 +274,42 @@ func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle
 
 // CheckHandleAvailability reads once and never writes (a cache hit on the handle map or the 10 s negative handle
 // cache reads nothing). A stale "available" is only a hint; CreateProfile/ChangeHandle stay transactional.
+//
+// Request log (onboarding audit, Phase D): handle_op "check", outcome one of available, taken, held, invalid:<reason>
+// or error, and handle_check_cached true when no read was made. The handle itself is not logged.
 func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (bool, string, error) {
+	logger.SetRequestField(ctx, "handle_op", "check")
+	outcome := func(o string) { logger.SetRequestField(ctx, "outcome", o) }
 	if reason := handleFormatIssue(handle); reason != "" {
+		outcome("invalid:" + reason)
 		return false, reason, nil
 	}
 	lower := strings.ToLower(handle)
 	if _, ok := s.cache.GetHandleUID(lower); ok {
+		logger.SetRequestField(ctx, "handle_check_cached", true)
+		outcome("taken")
 		return false, "", nil
 	}
 	if s.cache.GetHandleFree(lower) {
+		logger.SetRequestField(ctx, "handle_check_cached", true)
+		outcome("available")
 		return true, "", nil
 	}
 	_, err := s.repo.ResolveHandle(ctx, lower)
 	switch {
-	case err == nil, errors.Is(err, ErrHandleHeld):
+	case err == nil:
+		outcome("taken")
+		return false, "", nil
+	case errors.Is(err, ErrHandleHeld):
 		// A handle in its release hold is not available to anyone else (handle_hold.go).
+		outcome("held")
 		return false, "", nil
 	case errors.Is(err, ErrNotFound):
+		outcome("available")
 		s.cache.SetHandleFree(lower)
 		return true, "", nil
 	default:
+		outcome("error")
 		return false, "", fmt.Errorf("identity: check handle availability %q: %w", handle, err)
 	}
 }
