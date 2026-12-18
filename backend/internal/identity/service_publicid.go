@@ -51,7 +51,8 @@ func (s *service) drawPublicID() (string, error) {
 // Auth call or write) is retried, at most maxPublicIDAttempts runs in all. Any other conflict (a pre-existing graph/{uid},
 // say) is deterministic and returned after one run. Globally off it is the one run it always was, with no id and no
 // extra read. Every error leaves with the uid and the drawn id redacted (Firestore's text names document paths).
-func (s *service) createProfileMinting(ctx context.Context, uid, handle, handleLower, displayName string, authorize func(context.Context) (*AuthBaseline, error)) (Profile, error) {
+// The bool (replay) is true when users/{uid} already existed and the profile came back unchanged (CreateProfile is idempotent by uid).
+func (s *service) createProfileMinting(ctx context.Context, uid, handle, handleLower, displayName string, authorize func(context.Context) (*AuthBaseline, error)) (Profile, bool, error) {
 	minting := s.publicIDsMinting()
 	var lastErr error
 	for range maxPublicIDAttempts {
@@ -59,20 +60,20 @@ func (s *service) createProfileMinting(ctx context.Context, uid, handle, handleL
 		if minting {
 			var err error
 			if publicID, err = s.drawPublicID(); err != nil {
-				return Profile{}, err
+				return Profile{}, false, err
 			}
 		}
-		profile, _, err := s.repo.CreateProfile(ctx, uid, handle, handleLower, displayName, publicID, s.now().UTC(), authorize)
+		profile, replay, err := s.repo.CreateProfile(ctx, uid, handle, handleLower, displayName, publicID, s.now().UTC(), authorize)
 		if err == nil {
-			return profile, nil
+			return profile, replay, nil
 		}
 		if !minting || !errors.Is(err, ErrPublicIDCollision) {
-			return Profile{}, logger.RedactErr(err, uid, publicID)
+			return Profile{}, false, logger.RedactErr(err, uid, publicID)
 		}
 		lastErr = logger.RedactErr(err, uid, publicID)
 		logger.SetRequestField(ctx, "public_id_mint_conflicts", true)
 	}
-	return Profile{}, fmt.Errorf("identity: public id still conflicting after %d attempts: %w", maxPublicIDAttempts, lastErr)
+	return Profile{}, false, fmt.Errorf("identity: public id still conflicting after %d attempts: %w", maxPublicIDAttempts, lastErr)
 }
 
 // ensurePublicID is GetMe's lazy mint for an account created before public ids existed: only while public_ids is not
