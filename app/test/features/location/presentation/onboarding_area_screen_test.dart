@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/core/router/routes/location_routes.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
@@ -53,6 +54,15 @@ class _OnboardingRepository extends FakeLocationRepository {
     version: 1,
     areas: [
       ...fakeCatalogEntries,
+      const AreaEntry(
+        ref: AreaRef(
+          id: 'in.blr',
+          name: 'Bengaluru',
+          type: AreaType.city,
+          cityId: 'in.blr',
+          cityName: 'Bengaluru',
+        ),
+      ),
       for (final entry in _suggestions.entries)
         AreaEntry(
           ref: AreaRef(
@@ -133,22 +143,28 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadAppFonts);
 
-  testWidgets('screen 13 suggestions, selected badge and fixed footer', (
+  testWidgets('screen 13 suggests cities, chooses nothing, fixed footer', (
     tester,
   ) async {
     await _open(tester, _OnboardingRepository());
 
+    // The catalogue's cities with neighbourhoods, the most first: no city is
+    // built into the app, and nothing is chosen for the user.
     final chips = find.byType(OutlinedButton);
     expect(
       tester
           .widgetList<OutlinedButton>(chips)
           .map((b) => (b.child! as Text).data),
-      orderedEquals(_suggestions.values),
+      orderedEquals(['Bengaluru', 'Testville', 'Otherton']),
     );
-    expect(find.text('Indiranagar'), findsNWidgets(2));
+    expect(find.text('Choose an area'), findsOneWidget);
+    expect(find.text('See plans'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
     expect(tester.getSize(chips.first).height, 38);
     expect(tester.getTopLeft(chips.first).dy, closeTo(449, 1));
-    expect(tester.getTopLeft(chips.at(2)).dy, closeTo(495, 1));
     expect(
       tester.getRect(find.byType(TextField)),
       const Rect.fromLTWH(20, 383, 350, 54),
@@ -158,9 +174,15 @@ void main() {
       const Rect.fromLTWH(20, 722, 350, 54),
     );
 
+    await tester.tap(find.text('Testville'));
+    await tester.pumpAndSettle();
+    expect(find.text('Testville'), findsNWidgets(2));
+    expect(find.text('See plans in Testville'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Kora');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Koramangala'));
     await tester.pumpAndSettle();
-    expect(find.text('Koramangala'), findsNWidgets(2));
     expect(find.text('See plans in Koramangala'), findsOneWidget);
   });
 
@@ -197,6 +219,25 @@ void main() {
     expect(repo.settings.area, fakeAreaTwo);
     expect(repo.lastConsent?.adultConfirmed, isTrue);
     expect(router.state.uri.path, AppRouter.plansPath);
+  });
+
+  testWidgets('save waits for the stored settings and stops if they fail', (
+    tester,
+  ) async {
+    final repo = FakeLocationRepository()
+      ..loadError = const NetworkException('down');
+    await _open(tester, repo);
+    await tester.tap(find.text(fakeCityBlr.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See plans in ${fakeCityBlr.name}'));
+    await tester.pumpAndSettle();
+
+    // The settings were read again, nothing was sent and no consent was asked
+    // for on a guess.
+    expect(repo.calls.where((c) => c == 'get'), hasLength(2));
+    expect(repo.calls.where((c) => c.startsWith('set:')), isEmpty);
+    expect(find.byType(LocationRationaleScreen), findsNothing);
+    expect(find.byType(SnackBar), findsOneWidget);
   });
 
   testWidgets('Skip is reachable on a small dark screen with larger text', (
