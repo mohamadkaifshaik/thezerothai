@@ -162,6 +162,43 @@ void main() {
     expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
   });
 
+  testWidgets('offline: the sheet says so, then a retry loads and a vote '
+      'counts', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..loadError = const NetworkException('Check your connection.');
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load the full story."), findsOneWidget);
+
+    repo.loadError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+    expect(repo.gets, 2);
+
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('vote-${StoryVote.STORY_VOTE_HELPFUL.name}-n1')),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.votes, [('n1', StoryVote.STORY_VOTE_HELPFUL)]);
+    expect(repo.postIds, everyElement('post1'));
+  });
+
   testWidgets('a long title and a long host fit a 320 dp screen', (
     tester,
   ) async {

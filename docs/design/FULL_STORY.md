@@ -10,7 +10,7 @@ rules the backend enforces, how an operator works the queue, and what still hold
 ## What shipped
 
 PR #1233 (`feat/full-story`), merged to main on 2026-12-11 (commit f6f2769a) and still off in every environment.
-The production-readiness audit of 2026-12-19 hardened it in four phases (A to D); the rules below are as of Phase A.
+The production-readiness audit of 2026-12-19 hardened it in four phases (A to D); the rules below are as of Phase D.
 
 - `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode).
   Every call names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
@@ -124,7 +124,14 @@ or device token is stored anywhere.
   (rules, decisions, access, anti-brigading, loopholes, the opsctl command).
 - Firestore emulator tests (`make test-int`, CI): `internal/stories/repo_integration_test.go` covers add and link,
   replay, promotion, the network cap and its claim TTL, a freeze and the DISPUTED status, an operator rejection run
-  twice, the queue, counts, unlink, title, the link rule and claim erasure.
+  twice, the queue, counts, unlink, title, the link rule and claim erasure, the scam backfill and source rejection, a
+  scam mark racing new notes, and a vote racing its voter's erasure.
+- `backend/e2e/client_rules_test.go` seeds every story collection and checks that no client can read, write or query
+  them.
+- Explore's misleading filter, including its fail-closed path: `internal/search/explore_misleading_test.go`.
+- App: `test/features/stories/` (labels, tones, the 48 dp pill, loading, offline retry, a 320 dp screen, the add form's
+  keys) and `test/features/articles/data/rpc_articles_repository_test.dart` (an Article's scam story).
+- Load: `loadtest/scenarios/full_story.js` (k6 against the emulators; not run in CI).
 - `TestStoryVoteClaimsTTLFieldIsInTerraform` keeps the Terraform TTL entry and the code in step.
 
 ## Known limits
@@ -140,6 +147,22 @@ or device token is stored anywhere.
 - `storyNodes` keeps no single-field index on `summary`, `sourceUrl`, `recentHelpfulAt`, `reportNetworks` or
   `helpfulNetworks` (no query reads them); a query on one of them needs the exemption removed first.
 - Report evidence for a note is not yet a moderation report target (`opsctl story queue` is the queue).
+- Only an operator can take a post out of a story (`opsctl story unlink`): a post's author can't detach a story someone
+  else started on it, and a deleted post's story and notes stay until erasure or an operator removes them.
+- GetStory reads the story, up to 100 notes and the caller's votes in one call (no paging), and every vote transaction
+  reads the story document: a very hot story is bound by Firestore's write rate on one document.
+- The device token is any string the client sends (only its presence and length are checked), so one device can
+  present many tokens; the network cap (3 accounts per /24 or /48) is the stronger of the two limits.
+- A source's domain age fails open (an RDAP error or a TLD without RDAP lets the link through), and a source is
+  checked when the note is added only; `opsctl story scam` rejects notes citing a newly flagged link, but a domain
+  that changes hands later is not re-checked.
+- The source check sends a HEAD request from the API to the cited site, which shows the site our egress address and
+  refuses a real but slow site after 3 seconds (`source_unreachable`). The RDAP cache holds 10,000 domains and, when
+  full, drops expired entries first and then single entries (never the whole cache).
+- An AddStoryNode replay (same idempotency key, same caller) is answered before the account gate and the visibility
+  check; it only ever returns what that caller already added.
+- Scam-link matching covers `http(s)://` and `www.` links in posts and Articles. Direct messages and bare domains
+  (`example.com` with no scheme) are not matched.
 
 ## Open decisions (owner)
 
@@ -153,3 +176,7 @@ or device token is stored anywhere.
   (`story_summaries_failed`, `scam_link_check_failed`, `explore_misleading_check_failed`, `source_age_lookup_failed`)
   need the founder's cost approval like every other monitoring resource.
 - Applying the `story_vote_claims_expire_at` TTL (edited only, not applied).
+- Whether scam-link warnings should cover direct messages and bare domains.
+- Whether to require more than 5 counted votes to publish, or a 24-hour velocity window on top of the 2-minute one
+  (both change how fast honest notes publish; the network-diversity rule already applies).
+- A separate flag for the scam-link warning, so it can run while community notes stay off.

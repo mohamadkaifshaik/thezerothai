@@ -428,3 +428,127 @@ func TestFirestoreRejectScamSources(t *testing.T) {
 		t.Fatalf("re-run rejected %d err %v", n, err)
 	}
 }
+
+// Full Story audit Phase D: an operator's scam mark racing new notes on the same story loses no note count (MarkScam
+// rewrites the story doc in a transaction that conflicts with every add), and once the mark lands no note is added.
+func TestFirestoreConcurrentScamMarkAndAdds(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	postID := e.seedPost(t, "author")
+	storyID := e.add(t, "writer", postID, "", phaseBefore).Story.ID
+	const adders = 6
+	ids := make([]string, 0, adders*2)
+	for range adders * 2 {
+		ids = append(ids, e.id())
+	}
+	var wg sync.WaitGroup
+	for i := range adders {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			in := addInput{
+				UID: "adder" + strconv.Itoa(i), PostID: postID, PostAuthorID: "author", StoryID: storyID, Type: typeEvent,
+				Phase: phaseAfter, Summary: "It was a giveaway scam.", SourceURL: "https://news.example.com/n" + strconv.Itoa(i),
+				NewStoryID: ids[2*i], NewNodeID: ids[2*i+1], IdemKey: "scamrace-" + strconv.Itoa(i), RequestHash: "h" + strconv.Itoa(i), Now: e.now,
+			}
+			for range 5 { // the emulator's lock timeout answers ABORTED under contention; the app retries the same way
+				if _, err := e.repo.add(ctx, in); status.Code(err) != codes.Aborted {
+					return
+				}
+			}
+		}(i)
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		var err error
+		for range 5 {
+			if _, err = e.op.MarkScam(ctx, storyID, "", []string{"https://promo.scam.example/win"}); status.Code(err) != codes.Aborted {
+				break
+			}
+		}
+		if err != nil {
+			t.Errorf("mark scam: %v", err)
+		}
+	}()
+	wg.Wait()
+
+	s := e.story(t, storyID)
+	if s.Status != storyScam {
+		t.Fatalf("status %q, want the scam mark", s.Status)
+	}
+	docs, err := e.client.Collection(nodesCollection).Where("storyId", "==", storyID).Documents(ctx).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int(s.NodeCount) != len(docs) {
+		t.Fatalf("story counts %d notes but %d exist: a concurrent write was lost", s.NodeCount, len(docs))
+	}
+	in := addInput{
+		UID: "late", PostID: postID, PostAuthorID: "author", StoryID: storyID, Type: typeEvent, Phase: phaseAfter,
+		Summary: "s", SourceURL: "https://news.example.com/late", NewStoryID: e.id(), NewNodeID: e.id(), IdemKey: "late", RequestHash: "h", Now: e.now,
+	}
+	if _, err := e.repo.add(ctx, in); !hasReason(err, reasonStoryLocked) {
+		t.Fatalf("add after the scam mark: %v, want %s", err, reasonStoryLocked)
+	}
+}
+
+// Full Story audit Phase D: a vote that races its voter's erasure never leaves a counted vote behind once erasure has
+// run to the end (erasure is re-run until done, as the lifecycle runner does), and the node's count matches its votes.
+func TestFirestoreConcurrentVoteAndErasure(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	postID := e.seedPost(t, "author")
+	nodeID := e.add(t, "writer", postID, "", phaseAfter).Node.ID
+	e.vote(t, "keeper", nodeID, voteHelpful, "dev-k", "net-k")
+	l := NewLifecycle(e.client)
+	l.now = func() time.Time { return e.now }
+	at := e.now.Add(time.Hour)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		in := voteInput{UID: "leaver", NodeID: nodeID, Vote: voteHelpful, Eligible: true, DeviceHash: "dev-l", SubnetHash: "net-l", Now: at}
+		for range 5 {
+			if _, err := e.repo.vote(ctx, in); status.Code(err) != codes.Aborted {
+				return
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for range 10 {
+			if _, done, err := l.Run(ctx, "leaver", nil); err != nil || done {
+				return
+			}
+		}
+	}()
+	wg.Wait()
+	// The account is gone: the runner keeps going until the module says done.
+	for range 10 {
+		_, done, err := l.Run(ctx, "leaver", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			break
+		}
+	}
+
+	left, err := e.client.Collection(votesCollection).Where("userId", "==", "leaver").Documents(ctx).GetAll()
+	if err != nil || len(left) != 0 {
+		t.Fatalf("votes left after erasure: %d %v", len(left), err)
+	}
+	counted, err := e.client.Collection(votesCollection).Where("nodeId", "==", nodeID).Where("vote", "==", voteHelpful).Where("weight", "==", 1).Documents(ctx).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := e.repo.node(ctx, nodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int(n.Helpful) != len(counted) || n.Helpful != 1 {
+		t.Fatalf("node counts %d helpful, %d counted votes remain; want 1 and 1 (the keeper)", n.Helpful, len(counted))
+	}
+}
