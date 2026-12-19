@@ -31,7 +31,7 @@ void main() {
     );
     expect(
       storyPillTone(StoryStatus.STORY_STATUS_DISPUTED),
-      StoryPillTone.developing,
+      StoryPillTone.disputed,
     );
     expect(
       storyPillTone(StoryStatus.STORY_STATUS_SCAM_WARNING),
@@ -106,4 +106,25 @@ void main() {
       expect(LinkDestination.of('xn--pypal-4ve.com').lookalike, isTrue);
     },
   );
+
+  test('a page on a shared host names its own subdomain', () {
+    expect(
+      LinkDestination.of('paypal-refunds.github.io').rootDomain,
+      'paypal-refunds.github.io',
+    );
+    expect(
+      LinkDestination.of('a.b.shop-promo.vercel.app').rootDomain,
+      'shop-promo.vercel.app',
+    );
+    expect(LinkDestination.of('github.io').rootDomain, 'github.io');
+    expect(LinkDestination.of('docs.github.com').rootDomain, 'github.com');
+  });
+
+  test('a note still being rated reads as proposed', () {
+    expect(proposedLabel('AFTER'), 'PROPOSED · AFTER');
+    expect(
+      proposedLabel(StoryActLabels.claim.after),
+      'PROPOSED · LATER CONTEXT',
+    );
+  });
 }

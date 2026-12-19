@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
@@ -76,6 +78,20 @@ void main() {
 
     await pump(storySummary());
     expect(find.text('Full Story · Developing'), findsOneWidget);
+    expect(find.byIcon(Icons.timelapse), findsOneWidget);
+
+    await pump(storySummary(status: StoryStatus.STORY_STATUS_DISPUTED));
+    expect(find.text('Full Story · Disputed'), findsOneWidget);
+    expect(find.byIcon(Icons.forum_outlined), findsOneWidget);
+    final disputed = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('full-story-pill')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(disputed.color, AppPalette.disputedSurfaceLight);
 
     await pump(storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING));
     expect(
@@ -94,6 +110,98 @@ void main() {
         ),
       ),
       isTrue,
+    );
+  });
+
+  testWidgets('the pill takes taps across a 48 dp target', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appLightTheme,
+        home: Scaffold(
+          body: Center(
+            child: FullStoryPill(summary: storySummary(), onTap: () => taps++),
+          ),
+        ),
+      ),
+    );
+    final target = tester.getRect(
+      find.byKey(const ValueKey('full-story-pill-target')),
+    );
+    final pill = tester.getRect(find.byKey(const ValueKey('full-story-pill')));
+    expect(target.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+    expect(pill.height, AppSpacing.minTapTarget - 2 * FullStoryPill.hitSlop);
+    // Just above the drawn pill still opens it.
+    await tester.tapAt(Offset(pill.center.dx, pill.top - 3));
+    expect(taps, 1);
+  });
+
+  testWidgets('the sheet shows note shapes while it loads', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()..loadGate = Completer<void>();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('story-loading')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    repo.loadGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('story-loading')), findsNothing);
+    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+  });
+
+  testWidgets('a long title and a long host fit a 320 dp screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320 * 2, 640 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final long = storySummary(title: 'A very long story title ' * 7);
+    final repo = FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: long,
+        published: [
+          storyNode(
+            'p1',
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+          )..sourceDomain =
+              'a-really-long-subdomain-name.of-a-news-site.example.org',
+        ],
+        pending: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: long,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final heading = tester.widget<Text>(
+      find.byKey(const ValueKey('story-heading')),
+    );
+    expect(heading.maxLines, 3);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('story-source-p1'))).right,
+      lessThanOrEqualTo(320),
     );
   });
 
@@ -128,6 +236,7 @@ void main() {
     await tester.tap(find.text('Pending Review (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Another angle of the clip.'), findsOneWidget);
+    expect(find.text('PROPOSED · BEFORE'), findsOneWidget);
     expect(find.text('Helpful · 0'), findsOneWidget);
     await tester.tap(find.text('Helpful · 0'));
     await tester.pumpAndSettle();
@@ -416,6 +525,49 @@ void main() {
       find.byKey(const ValueKey('add-context-url')),
     );
     expect(url.decoration?.errorText, "We couldn't open this link.");
+  });
+
+  testWidgets('an edited note is sent with a fresh key', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..addError = const NetworkException('Check your connection.');
+    await tester.pumpWidget(
+      _host(
+        (c) => showAddContextSheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          story: storySummary(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The clip is from 2019.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'https://news.example.com/bridge',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The clip is from March 2019.',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(repo.adds, hasLength(2));
+    expect(
+      repo.adds[1]['idempotencyKey'],
+      isNot(repo.adds[0]['idempotencyKey']),
+    );
   });
 
   testWidgets('a scam link asks first and shows only the team\'s words', (

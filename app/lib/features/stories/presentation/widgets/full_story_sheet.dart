@@ -8,6 +8,7 @@ import '../../../../gen/dzeroth/stories/v1/stories.pb.dart' as pb;
 import '../../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 import '../../../../shared/widgets/post/card/post_card_link_preview.dart'
     show launchPostLink;
+import '../../../../shared/widgets/primitives/feedback/app_skeleton.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../data/stories_repository.dart';
 import '../../domain/story_labels.dart';
@@ -105,9 +106,7 @@ class FullStorySheet extends StatelessWidget {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(maxHeight: height),
                     child: switch (state.status) {
-                      FullStoryStatus.loading => const Center(
-                        child: CircularProgressIndicator(),
-                      ),
+                      FullStoryStatus.loading => const _LoadingNotes(),
                       FullStoryStatus.failed => _Failed(
                         featureOff: state.featureOff,
                         onRetry: context.read<FullStoryCubit>().load,
@@ -186,7 +185,13 @@ class _Header extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        Text(storyHeading(summary), style: theme.textTheme.titleLarge),
+        Text(
+          storyHeading(summary),
+          key: const ValueKey('story-heading'),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleLarge,
+        ),
         const SizedBox(height: AppSpacing.sm),
       ],
     );
@@ -334,10 +339,51 @@ class _Pending extends StatelessWidget {
       ),
       children: [
         for (final n in state.pending)
-          _NodeCard(node: n, pending: true, phaseLabel: labels.phase(n.phase)),
+          _NodeCard(
+            node: n,
+            pending: true,
+            phaseLabel: proposedLabel(labels.phase(n.phase)),
+          ),
       ],
     );
   }
+}
+
+/// What the sheet shows while the notes load: the shape of two note cards,
+/// announced once as "Loading the full story".
+class _LoadingNotes extends StatelessWidget {
+  const _LoadingNotes();
+
+  @override
+  Widget build(BuildContext context) => AppSkeletonScope(
+    key: const ValueKey('story-loading'),
+    semanticsLabel: 'Loading the full story',
+    child: ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      children: [
+        for (var i = 0; i < 2; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                AppSkeletonBlock(width: 96, height: 12),
+                SizedBox(height: AppSpacing.sm),
+                AppSkeletonBlock(height: 14),
+                SizedBox(height: AppSpacing.xs),
+                FractionallySizedBox(
+                  widthFactor: 0.7,
+                  child: AppSkeletonBlock(height: 14),
+                ),
+                SizedBox(height: AppSpacing.sm),
+                AppSkeletonBlock(width: 120, height: 28, radius: AppRadius.lg),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {
@@ -482,7 +528,16 @@ class _NodeCard extends StatelessWidget {
                       semanticLabel: 'Address can imitate another site',
                     )
                   : const Icon(Icons.link, size: 16),
-              label: Text(sourceChipLabel(node)),
+              label: ConstrainedBox(
+                // A long host ends in an ellipsis instead of running off a
+                // 320 dp screen; the full address is the tooltip.
+                constraints: const BoxConstraints(maxWidth: 220),
+                child: Text(
+                  sourceChipLabel(node),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               tooltip: node.sourceUrl,
               onPressed: () => _openSource(context),
             ),

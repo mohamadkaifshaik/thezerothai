@@ -34,7 +34,9 @@ The production-readiness audit of 2026-12-19 hardened it in four phases (A to D)
   approves it (`opsctl story title`) or marks the story a scam: until then the pill and sheet say "Full Story · N notes".
 - **What readers are told.** The wire's VERIFIED means a published AFTER note says how it ended. It is community-rated,
   so the app labels it "Full Story · Outcome added" with a timeline icon, never "Verified" or a check mark (which would
-  read as the account badge).
+  read as the account badge). A disputed story has its own violet pill with a discussion icon, so it never reads
+  as one still developing; a note still being rated is labelled "PROPOSED · <act>" in Pending Review. The pill's tap
+  target is 48 dp (its drawn height stays 36 dp).
 - **Scam warnings are the operators' word.** A SCAM_WARNING story takes no new notes (`FAILED_PRECONDITION`
   `story_locked`), votes never publish a note inside one, and the app's link warning shows only the warning's approved
   title, never a community note.
@@ -83,7 +85,8 @@ Teredo or IPv4-compatible address (SSRF guard). A link that can't be opened is r
 is one on the platform's scam-link list (`scam_source`; a list read error refuses rather than lets it through).
 Hosts are stored as punycode; a mixed-script look-alike, and a whole-script one whose letters all read as Latin (an
 all-Cyrillic "ехро.com"), is shown as punycode. The app flags any non-Latin or punycode source address on its chip and
-asks before opening it, published or not. A source whose domain was registered less
+asks before opening it, published or not. Where the server sent no domain, the app's root-domain guess keeps the subdomain on shared hosts
+(`x.github.io`, `x.vercel.app` and the like), so a page there is never shown as the platform's. A source whose domain was registered less
 than 90 days ago is refused (`source_too_new`); that age lookup (RDAP, single-flighted, a failed bootstrap remembered for
 a minute) fails open, so an unknown date lets the link through, and the TLD is logged. The Safe Browsing check is a stub: no API key, no service.
 

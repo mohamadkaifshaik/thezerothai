@@ -128,6 +128,13 @@ abstract final class AppPalette {
   static const Color amberOnLight = Color(0xFF8A4B00);
   static const Color amberOnDark = Color(0xFFF5B942);
 
+  /// Disputed (Full Story): violet text and icons on light (6.3:1 on its
+  /// tint, 6.8:1 on pearl) and on dark (7.1:1 on navy under its tint), so a
+  /// disputed story never reads as the amber of one still developing.
+  static const Color disputedOnLight = Color(0xFF6D28D9);
+  static const Color disputedOnDark = Color(0xFFC4B5FD);
+  static const Color disputedSurfaceLight = Color(0xFFF3EEFF);
+
   /// Decorative only; never for input, chip or button borders.
   static const Color hairlineLight = Color(0x140D1528);
   static const Color hairlineDark = Color(0x1AFAFAFA);

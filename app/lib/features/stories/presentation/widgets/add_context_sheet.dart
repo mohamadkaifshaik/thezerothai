@@ -50,9 +50,13 @@ class _AddContextFormState extends State<AddContextForm> {
   StoryType _type = StoryType.STORY_TYPE_EVENT;
   bool _sending = false;
 
-  /// One key for this form: a retry after a lost answer replays the first
-  /// add instead of adding the note twice.
-  final String _idempotencyKey = StoriesRepository.newIdempotencyKey();
+  /// The key of the last add sent and what it carried. Sending the same note
+  /// again reuses the key, so a retry after a lost answer replays the first
+  /// add instead of adding the note twice. Once the note is edited it is a
+  /// different request and gets a fresh key (the server refuses a key reused
+  /// for other content).
+  String _idempotencyKey = StoriesRepository.newIdempotencyKey();
+  String? _keyedRequest;
   String? _urlError;
   String? _summaryError;
   String? _titleError;
@@ -98,6 +102,18 @@ class _AddContextFormState extends State<AddContextForm> {
       _error = null;
     });
     if (urlError != null || titleError != null) return;
+    final request = [
+      widget.story?.storyId ?? '',
+      _newStory ? _title.text : '',
+      _effectiveType.value,
+      _phase.value,
+      _summary.text,
+      _url.text,
+    ].join('\u0000');
+    if (_keyedRequest != null && _keyedRequest != request) {
+      _idempotencyKey = StoriesRepository.newIdempotencyKey();
+    }
+    _keyedRequest = request;
     setState(() => _sending = true);
     try {
       final r = await widget.repository.addNode(
