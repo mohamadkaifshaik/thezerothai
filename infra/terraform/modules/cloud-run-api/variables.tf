@@ -180,6 +180,6 @@ variable "preserve_deployed_billing_env" {
     scripts, not by Terraform) through every plan, so an apply never strips billing. Reads the live service, so set it
     false only for the first apply that creates the service.
   EOT
-  type    = bool
-  default = false
+  type        = bool
+  default     = false
 }
