@@ -100,7 +100,7 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 		// A scam warning is the operators' word: community notes inside it could argue the scam is legitimate.
 		return addPlan{}, precondition(reasonStoryLocked, "context can't be added to a scam warning")
 	default:
-		if existing.NodeCount >= MaxNodesPerStory {
+		if existing.NodeCount-existing.RejectedCount >= MaxNodesPerStory || existing.NodeCount >= MaxNodesEver {
 			return addPlan{}, precondition(reasonStoryFull, "this story has reached its limit of 100 context notes")
 		}
 		for _, n := range mine {
@@ -116,7 +116,7 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 	plan.Node = &nodeDoc{
 		ID: in.NewNodeID, StoryID: plan.Story.ID, AuthorID: in.UID, Phase: in.Phase, Summary: in.Summary,
 		SourceURL: in.SourceURL, Status: nodePending, CreatedAt: in.Now, UpdatedAt: in.Now, RequestHash: in.RequestHash,
-		PostID: in.PostID, PostAuthorID: in.PostAuthorID,
+		PostID: in.PostID, PostAuthorID: in.PostAuthorID, SourceKeys: posts.LinkKeys(in.SourceURL),
 	}
 	return plan, nil
 }

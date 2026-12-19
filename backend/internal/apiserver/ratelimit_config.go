@@ -160,6 +160,11 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// (rlBookmarks, RATE_LIMIT_BOOKMARKS_PER_MIN, 30/min) and has its own per-uid daily call cap, limit_name
 	// "explore_hidden_daily" (EXPLORE_HIDDEN_PER_DAY, default 300), counting every call, a repeat hide included.
 	exploreHiddenDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ExploreHiddenPerDay)
+	// Full Story (Full Story audit P2-3): AddStoryNode, VoteStoryNode and ReportStoryNode each have a per-uid daily call
+	// cap on top of their per-minute buckets (an add follows its source link and may look up its domain).
+	storyAddDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.StoryNodesAddedPerDay)
+	storyVoteDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.StoryVotesPerDay)
+	storyReportDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.StoryReportsPerDay)
 	// UpdateNotificationPrefs (a full rewrite of users/{uid}/settings/notifications) keeps the default per-minute bucket and
 	// has its own per-uid daily call cap, limit_name "notification_prefs_update_daily" (NOTIFICATION_PREFS_UPDATES_PER_DAY,
 	// default 100), counting every call. GetNotificationPrefs is a read and has no daily cap.
@@ -481,6 +486,10 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 
 			searchv1connect.SearchServiceSearchPeopleProcedure:      {Name: "search_people_daily", Cap: searchPeopleDailyCap},
 			searchv1connect.SearchServiceMarkNotInterestedProcedure: {Name: "explore_hidden_daily", Cap: exploreHiddenDailyCap},
+
+			storiesv1connect.StoryServiceAddStoryNodeProcedure:    {Name: "story_add_daily", Cap: storyAddDailyCap},
+			storiesv1connect.StoryServiceVoteStoryNodeProcedure:   {Name: "story_vote_daily", Cap: storyVoteDailyCap},
+			storiesv1connect.StoryServiceReportStoryNodeProcedure: {Name: "story_report_daily", Cap: storyReportDailyCap},
 
 			notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure: {Name: "notification_prefs_update_daily", Cap: notificationPrefsUpdateDailyCap},
 

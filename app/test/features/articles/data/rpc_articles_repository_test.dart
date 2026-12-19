@@ -16,6 +16,7 @@ import 'package:dzeroth/gen/dzeroth/articles/v1/articles.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as posts;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart';
+import 'package:dzeroth/gen/dzeroth/stories/v1/stories.pb.dart' as stories;
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
@@ -265,6 +266,34 @@ void main() {
     final record = await repo.get('a' * 32);
     expect(record.authorVerified, isFalse);
     expect(record.authorSubscriptionVerified, isFalse);
+  });
+
+  test('only a scam warning story reaches the reader as scamStory', () async {
+    Future<ArticleRecord> read(stories.StoryStatus status) async {
+      reply = Completer<Object>();
+      reply.complete(
+        pb.GetArticleResponse(
+          article: pb.Article(articleId: 'a' * 32, authorId: 'alice'),
+          post: posts.PostView(
+            post: posts.Post(
+              author: common.AuthorSnapshot(userId: 'alice', handle: 'alice'),
+              story: stories.StorySummary(
+                storyId: 's1',
+                status: status,
+                title: 'Fake giveaway',
+              ),
+            ),
+          ),
+        ),
+      );
+      return repo.get('a' * 32);
+    }
+
+    final scam = await read(stories.StoryStatus.STORY_STATUS_SCAM_WARNING);
+    expect(scam.scamStory?.title, 'Fake giveaway');
+    expect(scam.withImages(scam.images).scamStory, isNotNull);
+    final developing = await read(stories.StoryStatus.STORY_STATUS_DEVELOPING);
+    expect(developing.scamStory, isNull);
   });
 
   group('save', () {

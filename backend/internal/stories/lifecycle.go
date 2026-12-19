@@ -187,12 +187,17 @@ func (l *Lifecycle) deleteNode(ctx context.Context, r *firestoreRepo, nodeID str
 			return err
 		}
 		ss, err := tx.Get(r.storyRef(n.StoryID))
-		b := store.NewFirestoreTxBatch(tx)
-		switch {
-		case status.Code(err) == codes.NotFound:
-		case err != nil:
+		if err != nil && status.Code(err) != codes.NotFound {
 			return err
-		default:
+		}
+		// A vote that landed after the vote pages above were deleted goes with the node (Full Story audit P2-8): the
+		// query is part of the transaction, so a vote committed meanwhile retries it.
+		late, qerr := tx.Documents(l.client.Collection(votesCollection).Where("nodeId", "==", nodeID).Limit(eraseVotePage)).GetAll()
+		if qerr != nil {
+			return fmt.Errorf("stories: erase late node votes: %w", qerr)
+		}
+		b := store.NewFirestoreTxBatch(tx)
+		if err == nil {
 			s, err := decodeStory(ss)
 			if err != nil {
 				return err
@@ -200,6 +205,9 @@ func (l *Lifecycle) deleteNode(ctx context.Context, r *firestoreRepo, nodeID str
 			removeNode(n, s, now)
 			s.NodeCount = max(s.NodeCount-1, 0)
 			b.Set(ss.Ref, s)
+		}
+		for _, v := range late {
+			b.Delete(v.Ref)
 		}
 		b.Delete(ns.Ref)
 		return b.Err()

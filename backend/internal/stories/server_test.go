@@ -591,3 +591,27 @@ func nodeIDsOf(ns []*nodeDoc) []string {
 	}
 	return out
 }
+
+// Full Story audit P2-1: notes still in review are shown only to accounts that can rate them, their author and anyone
+// who already acted on them; every other reader sees the published timeline only.
+func TestPendingNotesOnlyForRaters(t *testing.T) {
+	s, _ := newTestServer(t)
+	res, err := s.AddStoryNode(as("u0"), addReq(postA, "Bridge closure", sv.StoryPhase_STORY_PHASE_BEFORE, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storyID := res.Msg.GetStory().GetStoryId()
+	read := func(uid string) int {
+		got, err := s.GetStory(as(uid), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got.Msg.GetPending())
+	}
+	if read("u1") != 1 || read("u0") != 1 {
+		t.Fatal("a rater or the author does not see the pending note")
+	}
+	if read("newbie") != 0 {
+		t.Fatal("an account that cannot rate sees an unreviewed note")
+	}
+}

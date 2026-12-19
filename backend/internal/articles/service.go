@@ -41,7 +41,17 @@ type Server struct {
 	images           ImageResolver
 	attacher         ImageAttacher
 	editor           posts.ArticleEditor
+	// stories hydrates the article post's Full Story (its scam warning) on every read (SetStorySummaries); scams refuses
+	// an update that adds a link on the scam-link list (SetScamLinks). nil: neither.
+	stories posts.StorySummaries
+	scams   posts.ScamLinks
 }
+
+// SetStorySummaries wires Post.story on the article's post (apiserver, Full Story).
+func (s *Server) SetStorySummaries(st posts.StorySummaries) { s.stories = st }
+
+// SetScamLinks wires the scam-link check of UpdateArticle (apiserver, Full Story).
+func (s *Server) SetScamLinks(l posts.ScamLinks) { s.scams = l }
 
 // WithImages wires inline image blocks: resolver answers reads (nil leaves images out of every response), attacher claims
 // them at publication (nil fails a publication that has images, closed). Both come from media in apiserver.
@@ -165,8 +175,11 @@ func audienceErr(err error) error {
 	}
 	return fmt.Errorf("articles: authorize article read: %w", err)
 }
-func postWire(p *posts.Post, uid string) *pv.PostView {
-	return posts.ToView(p, posts.ViewerSet{}, uid)
+
+// postWire is the article's post for uid, with its Full Story summary (a scam warning on the article shows as on any
+// post: Full Story audit P1-4).
+func (s *Server) postWire(ctx context.Context, p *posts.Post, uid string) *pv.PostView {
+	return posts.ToView(p, posts.HydrateStories(ctx, s.flags, s.stories, posts.ViewerSet{}, p), uid)
 }
 func cover(a *av.Article, p *posts.Post) {
 	if a.CoverMediaId != "" && len(p.Media) > 0 {
@@ -193,7 +206,7 @@ func (s *Server) GetArticle(ctx context.Context, req *connect.Request[av.GetArti
 		if e != nil {
 			return nil, audienceErr(e)
 		}
-		out.Post = postWire(p, uid)
+		out.Post = s.postWire(ctx, p, uid)
 		out.Article = wire(a)
 		cover(out.Article, p)
 		s.withImages(ctx, out.Article, a, a.PostID)
@@ -506,7 +519,7 @@ func (s *Server) PublishArticle(ctx context.Context, req *connect.Request[av.Pub
 		article := wire(a)
 		cover(article, p)
 		s.withImages(ctx, article, a, a.PostID)
-		return connect.NewResponse(&av.PublishArticleResponse{Article: article, Post: postWire(p, uid)}), nil
+		return connect.NewResponse(&av.PublishArticleResponse{Article: article, Post: s.postWire(ctx, p, uid)}), nil
 	}
 	info, _ := inspectContent(a.Title, a.Body, true)
 	text := a.Caption
@@ -515,6 +528,7 @@ func (s *Server) PublishArticle(ctx context.Context, req *connect.Request[av.Pub
 	}
 	sum := sha256.Sum256([]byte(fmt.Sprintf("article:%s:%s:%d:%s", uid, id, a.Revision, a.PendingKey)))
 	in := posts.CreateInput{IdempotencyKey: hex.EncodeToString(sum[:]), Text: text, ReplyPolicy: a.ReplyPolicy, ReplyAudienceEnabled: s.flags != nil && s.flags.Enabled(uid, "reply_audience"), Article: &posts.ArticlePreview{ArticleID: id, Title: a.Title, Excerpt: info.Excerpt, ReadMinutes: readMinutes(info.Words)}}
+	in.ArticleLinks = info.Links
 	in.ArticlePublication = &publicationIntent{repo: s.repo, expected: a, now: s.now().UTC(), uid: uid, images: s.attacher}
 	if a.CoverMediaID != "" {
 		in.MediaIDs = []string{a.CoverMediaID}
@@ -550,5 +564,5 @@ func (s *Server) PublishArticle(ctx context.Context, req *connect.Request[av.Pub
 	article := wire(a)
 	cover(article, p)
 	s.withImages(ctx, article, a, a.PostID)
-	return connect.NewResponse(&av.PublishArticleResponse{Article: article, Post: postWire(p, uid)}), nil
+	return connect.NewResponse(&av.PublishArticleResponse{Article: article, Post: s.postWire(ctx, p, uid)}), nil
 }

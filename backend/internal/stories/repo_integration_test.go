@@ -388,3 +388,43 @@ func TestFirestoreBackfillScam(t *testing.T) {
 		t.Fatalf("re-run: %+v err %v", res, err)
 	}
 }
+
+// Full Story audit P2-6: a note that cited a link before an operator flagged it as a scam is rejected with the flag
+// (and leaves its story's published counts); a re-run rejects nothing again.
+func TestFirestoreRejectScamSources(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	postID := e.seedPost(t, "author")
+	created := e.add(t, "writer", postID, "", phaseAfter)
+	nodeID, storyID := created.Node.ID, created.Story.ID
+	// The note was published before the flag, citing what is now a scam page.
+	if _, err := e.client.Collection("storyNodes").Doc(nodeID).Update(ctx, []firestore.Update{
+		{Path: "status", Value: nodePublished},
+		{Path: "sourceKeys", Value: posts.LinkKeys("https://promo.scam.example/win")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.client.Collection("stories").Doc(storyID).Update(ctx, []firestore.Update{
+		{Path: "publishedNodeCount", Value: 1}, {Path: "publishedAfterCount", Value: 1}, {Path: "status", Value: storyVerified},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scamID := e.id()
+	if bad, err := e.op.MarkScam(ctx, scamID, "Fake giveaway", []string{"scam.example"}); err != nil || len(bad) > 0 {
+		t.Fatalf("mark scam: %v %v", bad, err)
+	}
+	n, err := e.op.RejectScamSources(ctx, scamID)
+	if err != nil || n != 1 {
+		t.Fatalf("rejected %d err %v, want 1", n, err)
+	}
+	node, err := e.repo.node(ctx, nodeID)
+	if err != nil || node.Status != nodeRejected {
+		t.Fatalf("node %+v err %v", node, err)
+	}
+	if s := e.story(t, storyID); s.PublishedNodeCount != 0 || s.Status != storyDeveloping || s.RejectedCount != 1 {
+		t.Fatalf("story after the rejection: %+v", s)
+	}
+	if n, err = e.op.RejectScamSources(ctx, scamID); err != nil || n != 0 {
+		t.Fatalf("re-run rejected %d err %v", n, err)
+	}
+}

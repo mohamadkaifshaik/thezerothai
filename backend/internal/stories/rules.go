@@ -51,8 +51,11 @@ type storyDoc struct {
 	// "url:<host><path>"), written by operators only. A new post whose text carries a matching link is linked to the
 	// story at creation (array-contains-any over the automatic single-field index).
 	FlaggedURLs []string `firestore:"flaggedUrls,omitempty"`
-	// NodeCount is every node ever added (REJECTED ones included): the cap of MaxNodesPerStory.
-	NodeCount int64 `firestore:"nodeCount"`
+	// NodeCount is every node ever added (REJECTED ones included), RejectedCount the REJECTED ones: live nodes
+	// (NodeCount - RejectedCount) are capped at MaxNodesPerStory, so dismissed junk frees its slot, and every node ever
+	// added at MaxNodesEver (a bound on the story's reads).
+	NodeCount     int64 `firestore:"nodeCount"`
+	RejectedCount int64 `firestore:"rejectedCount,omitempty"`
 	// FrozenCount is the number of nodes reports froze that no operator or vote has settled yet: the story stays
 	// DISPUTED while it is above 0 (a later promotion never hides the dispute).
 	FrozenCount int64 `firestore:"frozenCount"`
@@ -82,6 +85,9 @@ type nodeDoc struct {
 	// author (or the node's author) do not count (follow-graph isolation). Never on the wire.
 	PostID       string `firestore:"postId"`
 	PostAuthorID string `firestore:"postAuthorId"`
+	// SourceKeys is the source's normalized link keys (posts.LinkKeys): an operator who flags a scam link later finds
+	// the notes that cite it (Operator.RejectScamSources). Absent on notes added before it existed.
+	SourceKeys []string `firestore:"sourceKeys,omitempty"`
 	// RecentHelpfulAt is the times of the latest first-time COUNTED helpful votes (one per account, weight > 0 only), at
 	// most VelocityMaxHelpful, newest last: the velocity circuit breaker's window. Uncounted votes never enter it, so
 	// throwaway accounts cannot hold a node for review.
@@ -263,7 +269,8 @@ func statusAfterPublish(s *storyDoc) string {
 // a PENDING node the breaker then holds it as FLAGGED_FOR_REVIEW when either VelocityMaxHelpful counted helpful votes
 // arrived within VelocityWindow, or the node would be promoted while its whole promoting quorum (PromoteMinHelpful
 // counted helpful votes) arrived within VelocityWindow (the circuit breaker wins over promotion). Otherwise promotion
-// and dismissal apply. A frozen node is never promoted or dismissed by votes: only an operator settles it. A node that
+// and dismissal apply (a dismissal frees the node's slot: RejectedCount). A frozen node is never promoted or dismissed
+// by votes: only an operator settles it. A node that
 // reports would already freeze once published (freezable) is held for an operator instead of published, a node whose
 // helpful votes come from too few networks (networksDiverse) waits for more, and a node of a SCAM_WARNING story is never
 // published by votes (the warning carries only what operators wrote). The caller has already refused a REJECTED node
@@ -304,6 +311,8 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 		return transitionPromoted
 	case !n.Frozen && dismissable(n):
 		n.Status = nodeRejected
+		s.RejectedCount++
+		s.UpdatedAt = now
 		return transitionDismissed
 	}
 	return transitionNone
@@ -380,6 +389,9 @@ func applyReport(n *nodeDoc, s *storyDoc, network string, now time.Time) transit
 func removeNode(n *nodeDoc, s *storyDoc, now time.Time) {
 	if n.Frozen {
 		unfreeze(n, s)
+	}
+	if n.Status == nodeRejected {
+		s.RejectedCount = max(s.RejectedCount-1, 0)
 	}
 	if n.Status == nodePublished {
 		s.PublishedNodeCount = max(s.PublishedNodeCount-1, 0)

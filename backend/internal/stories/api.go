@@ -89,7 +89,9 @@ type DomainAges interface {
 
 // The write limits.
 const (
-	MaxNodesPerStory  = 100
+	MaxNodesPerStory = 100
+	// MaxNodesEver bounds every node a story ever takes, dismissed ones included (the nodes read of GetStory).
+	MaxNodesEver      = 2 * MaxNodesPerStory
 	MaxSummaryRunes   = 280
 	MaxTitleRunes     = 160
 	MaxSourceURLBytes = 2048

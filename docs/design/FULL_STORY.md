@@ -44,6 +44,13 @@ The production-readiness audit of 2026-12-19 hardened it in four phases (A to D)
 - **Earned votes.** A vote counts only from an account older than 30 days with a verified contact, that does not
   follow the note's author or the post's author. Other votes are recorded with weight 0 (the caller still sees their
   own vote).
+- **Pending notes are for raters.** A note still being rated is shown only to accounts that could rate it (the same
+  identity and 30-day rule), to its author and to anyone who already voted on or reported it. Everyone else sees
+  published notes only, so a pending note is not a way to put unreviewed text in front of every reader.
+- **Daily caps.** Per account and day: 20 notes added (`STORY_NODES_ADDED_PER_DAY`), 300 votes
+  (`STORY_VOTES_PER_DAY`) and 50 reports (`STORY_REPORTS_PER_DAY`), counted with the other daily caps.
+- **Dismissed notes free their slot.** A story holds 50 live notes; a rejected or dismissed one no longer takes a slot,
+  but a story never takes more than 100 notes in all (`MaxNodesEver`), so dismissing does not open an endless queue.
 - **One device, one network.** A note counts one account per device token (a vote or report without a token is recorded
   but never counted) and at most 3 accounts per network
   (`MaxCountedPerSubnet`, a /24 or /48). Device and network are stored only as keyed hashes salted with the note id,
@@ -61,7 +68,9 @@ The production-readiness audit of 2026-12-19 hardened it in four phases (A to D)
 - **Scam links in posts.** Every link of a new post is checked against the scam-link list (shortened links are
   followed first, at most 3 in 2.5 s), and the post stores its normalized link keys so `opsctl story scam` also links
   posts made before the flag. Keys drop tracking parameters but keep the query that names a page (one video, not all
-  of `/watch`). A quote of a scam post shows the red pill on the embed and the link warning on its links.
+  of `/watch`). A quote of a scam post shows the red pill on the embed and the link warning on its links. An Article's
+  body links are checked the same way when it is published and on every edit (`scam_link`), and the reader shows the
+  scam link warning before opening a link from an Article whose post is a scam warning.
 - **Notes are not edited.** A note can't be changed once added, so its votes always rate the text people saw. A
   scheduled post is checked against the scam-link list when it is scheduled and again on every edit, so it can't be
   scheduled clean and edited to carry a flagged link.
@@ -92,6 +101,7 @@ for confirmation on prod and prints an audit line (`audit: story <sub> project=.
 | `counts` | Aggregate counts only (no ids, titles or accounts). |
 | `review NODE publish\|reject\|pending` | Settles a note. A rejection counts against every account whose counted vote on it is helpful (each vote once, so a rejection that stopped half way is finished by running it again); 3 such counts mute the account's votes. |
 | `scam STORY --link URL [--link ...] [--title T]` | Marks a story SCAM_WARNING, adds its links to the scam-link list and links existing posts that carry them. A post in another (non-scam) story is moved into the warning (`storyIdBeforeScam` keeps the old id), and the reposts and quotes of every linked post get the warning on their embed. |
+| | After marking, notes in any story whose source cites one of the flagged links are rejected (their raters are not counted against). Notes added before `sourceKeys` was stored are not found. |
 | `clear-scam STORY` | Lifts a scam warning. |
 | `misleading STORY on\|off` | Drops the story's posts (and quotes and reposts of them) from Explore. |
 | `title STORY [--title T]` | Approves a story's title, replacing it first with `--title`. |
@@ -119,16 +129,24 @@ or device token is stored anywhere.
 - A repost or quote copies its original's story id when it is made. Context linked to the original later does not
   show on copies made earlier, except a scam warning: `opsctl story scam` marks the copies' embeds (at most 500 reposts
   and 500 quotes per post).
-- Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched.
+- Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched, and
+  answers are cached in each instance for 30 seconds (5000 entries), so an operator's scam or misleading mark can take
+  up to 30 seconds to reach every reader. If the misleading check fails, Explore drops every post on that page that
+  carries a story (fail closed) rather than show a misleading one.
+- A late vote that lands while a note is being deleted is deleted in the same transaction.
+- `storyNodes` keeps no single-field index on `summary`, `sourceUrl`, `recentHelpfulAt`, `reportNetworks` or
+  `helpfulNetworks` (no query reads them); a query on one of them needs the exemption removed first.
 - Report evidence for a note is not yet a moderation report target (`opsctl story queue` is the queue).
 
 ## Open decisions (owner)
 
-- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment) and the
-  Terraform `FEATURE_FULL_STORY` rollout variables.
+- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment). The Terraform
+  `feature_full_story*` variables exist and default to `off`; `terraform_data.full_story_ttl_guard` refuses a plan above
+  `off` while the `storyVoteClaims` TTL policy is missing.
 - Whether the per-install device token may be kept across sign-out (privacy review).
 - A dedicated secret for the vote-dedup hashes instead of reusing `CursorHMACKey`.
 - A `STORY_NODE` report target in moderation.
-- Load tests and monitoring alerts before any percent rollout.
-- Single-field index exemptions for the long text fields (`summary`, `sourceUrl`).
+- Load tests and monitoring alerts before any percent rollout. Log-based metrics for the fail-open paths
+  (`story_summaries_failed`, `scam_link_check_failed`, `explore_misleading_check_failed`, `source_age_lookup_failed`)
+  need the founder's cost approval like every other monitoring resource.
 - Applying the `story_vote_claims_expire_at` TTL (edited only, not applied).

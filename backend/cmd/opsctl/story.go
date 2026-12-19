@@ -37,6 +37,7 @@ type storyOperator interface {
 	ReviewNode(ctx context.Context, nodeID string, r stories.Review) (int, error)
 	MarkScam(ctx context.Context, storyID, title string, links []string) ([]string, error)
 	BackfillScam(ctx context.Context, storyID string) (stories.BackfillResult, error)
+	RejectScamSources(ctx context.Context, storyID string) (int, error)
 	ClearScam(ctx context.Context, storyID string) error
 	SetMisleading(ctx context.Context, storyID string, on bool) error
 	SetTitle(ctx context.Context, storyID, title string) error
@@ -357,6 +358,13 @@ func runStory(ctx context.Context, op storyOperator, a storyArgs, out io.Writer,
 		fmt.Fprintf(out, "existing posts linked: %d, moved from another story: %d, reposts and quotes marked: %d (skipped %d: reposts or already in another scam warning)\n",
 			r.Linked, r.Relinked, r.Copies, r.Skipped)
 		audit(fmt.Sprintf("story=%s backfill_linked=%d backfill_relinked=%d backfill_copies=%d backfill_skipped=%d", a.id, r.Linked, r.Relinked, r.Copies, r.Skipped))
+		// Notes anywhere that cite a flagged link as their source leave the timeline (a scam link is never evidence).
+		rejected, err := op.RejectScamSources(cctx, a.id)
+		if err != nil {
+			return fmt.Errorf("scam warning set, but rejecting notes that cite its links stopped (re-run to continue): %w", err)
+		}
+		fmt.Fprintf(out, "notes citing a flagged link rejected: %d\n", rejected)
+		audit(fmt.Sprintf("story=%s scam_source_notes_rejected=%d", a.id, rejected))
 		return nil
 	case "clear-scam":
 		if err := op.ClearScam(cctx, a.id); err != nil {

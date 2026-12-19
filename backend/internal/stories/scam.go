@@ -400,3 +400,92 @@ func (o *Operator) markCopies(ctx context.Context, postID, storyID string) (int,
 	}
 	return n, nil
 }
+
+// MaxScamSourceNodes bounds one RejectScamSources run (an operator re-runs it to continue; rejected notes are skipped).
+const MaxScamSourceNodes = 2000
+
+// RejectScamSources rejects the notes, in any story, whose source cites one of a SCAM_WARNING story's flagged links:
+// a scam link is never evidence (AddStoryNode refuses it as "scam_source"), so a note that cited it before the flag
+// leaves the timeline too (a published one leaves its story's counts). The notes' raters are not counted against (the
+// link was not known as a scam when they rated it). Notes added before sourceKeys existed are not found. It answers
+// how many notes it rejected.
+func (o *Operator) RejectScamSources(ctx context.Context, storyID string) (int, error) {
+	repo := &firestoreRepo{client: o.client}
+	st, err := repo.story(ctx, storyID)
+	if err != nil {
+		return 0, err
+	}
+	if st.Status != storyScam || len(st.FlaggedURLs) == 0 {
+		return 0, fmt.Errorf("stories: reject scam sources: story %s is not a scam warning with links", storyID)
+	}
+	rejected := 0
+	seen := map[string]bool{}
+	for chunk := range slices.Chunk(st.FlaggedURLs, maxMatchKeys) {
+		var last *firestore.DocumentSnapshot
+		for rejected < MaxScamSourceNodes {
+			q := o.client.Collection(nodesCollection).Where("sourceKeys", "array-contains-any", chunk).
+				OrderBy(firestore.DocumentID, firestore.Asc).Limit(200)
+			if last != nil {
+				q = q.StartAfter(last)
+			}
+			docs, err := q.Documents(ctx).GetAll()
+			if err != nil {
+				return rejected, fmt.Errorf("stories: reject scam sources: find notes: %w", err)
+			}
+			for _, d := range docs {
+				if seen[d.Ref.ID] || rejected >= MaxScamSourceNodes {
+					continue
+				}
+				seen[d.Ref.ID] = true
+				did, err := o.rejectNode(ctx, repo, d.Ref.ID)
+				if err != nil {
+					return rejected, err
+				}
+				if did {
+					rejected++
+				}
+			}
+			if len(docs) < 200 {
+				break
+			}
+			last = docs[len(docs)-1]
+		}
+	}
+	return rejected, nil
+}
+
+// rejectNode applies an operator rejection to one node and its story in one transaction (true when it changed), without
+// ReviewNode's count against the node's helpful raters.
+func (o *Operator) rejectNode(ctx context.Context, repo *firestoreRepo, nodeID string) (bool, error) {
+	changed := false
+	err := o.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+		changed = false
+		snap, err := tx.Get(repo.nodeRef(nodeID))
+		if status.Code(err) == codes.NotFound {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("stories: get node: %w", err)
+		}
+		n, err := decodeNode(snap)
+		if err != nil {
+			return err
+		}
+		ss, err := tx.Get(repo.storyRef(n.StoryID))
+		if err != nil {
+			return fmt.Errorf("stories: get node story: %w", err)
+		}
+		s, err := decodeStory(ss)
+		if err != nil {
+			return err
+		}
+		if changed, err = applyReview(n, s, ReviewReject, o.now().UTC()); err != nil || !changed {
+			return err
+		}
+		if err = tx.Set(repo.nodeRef(nodeID), n); err != nil {
+			return err
+		}
+		return tx.Set(repo.storyRef(s.ID), s)
+	})
+	return changed, err
+}

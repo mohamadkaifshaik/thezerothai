@@ -83,6 +83,8 @@ type storiesDeps struct {
 type storiesModule struct {
 	summaries posts.StorySummaries
 	lifecycle *stories.Lifecycle
+	// scams is the scam-link index (the create-time check and the article update check).
+	scams posts.ScamLinks
 }
 
 // registerStories mounts the StoryService (every RPC behind FEATURE_FULL_STORY, FEATURE_DISABLED feature=full_story)
@@ -118,12 +120,13 @@ func registerStories(routes *routeTable, cfg config.Config, d storiesDeps, produ
 	if !ok {
 		return storiesModule{}, errors.New("posts service does not implement the Full Story scam-link seams")
 	}
-	scam.SetScamLinks(stories.NewScamLinks(d.fsClient))
+	scams := stories.NewScamLinks(d.fsClient)
+	scam.SetScamLinks(scams)
 	// A shortened link in a new post is followed (SSRF-safe, bounded) and matched as the page it hides.
 	scam.SetShortLinks(stories.NewShortLinks(stories.NewRedirectResolver()))
 	// The scheduled publish paths run without a request: they read the global flag state (a checker that cannot tell
 	// counts as off).
 	g, isGlobal := d.flags.(posts.GloballyOffChecker)
 	scam.SetFullStoryOff(func() bool { return !isGlobal || g.GloballyOff(posts.StoryFlagName) })
-	return storiesModule{summaries: summaries, lifecycle: stories.NewLifecycle(d.fsClient)}, nil
+	return storiesModule{summaries: summaries, lifecycle: stories.NewLifecycle(d.fsClient), scams: scams}, nil
 }

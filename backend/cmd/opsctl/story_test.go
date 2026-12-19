@@ -55,6 +55,11 @@ func (f *fakeStories) BackfillScam(context.Context, string) (stories.BackfillRes
 	return stories.BackfillResult{Linked: 2, Relinked: 1, Skipped: 1, Copies: 3}, nil
 }
 
+func (f *fakeStories) RejectScamSources(context.Context, string) (int, error) {
+	f.calls = append(f.calls, "reject-sources")
+	return 1, nil
+}
+
 func (f *fakeStories) ClearScam(context.Context, string) error {
 	f.calls = append(f.calls, "clear-scam")
 	if f.missing {
@@ -135,7 +140,7 @@ func TestStoryCommands(t *testing.T) {
 		t.Fatalf("review: %d %q %q", code, out, errOut)
 	}
 	code, out, _ = runStoryCmd(f, "", "scam", testStoryID, "--link", "scam.example", "--link", "https://x.example/win", "--project", "p-dev")
-	if code != 0 || len(f.links) != 2 || !strings.Contains(out, "links=2") {
+	if code != 0 || len(f.links) != 2 || !strings.Contains(out, "links=2") || !strings.Contains(out, "scam_source_notes_rejected=1") {
 		t.Fatalf("scam: %d %q %v", code, out, f.links)
 	}
 	f.linked = testStoryID
