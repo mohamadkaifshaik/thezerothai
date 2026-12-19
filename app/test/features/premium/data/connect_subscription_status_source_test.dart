@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('deviceAnchoredWindow (Premium audit P2-5)', () {
-    final server = DateTime.utc(2026, 12, 19, 10);
+    // Every time below is relative to this one, so it can be the real clock.
+    final server = DateTime.now().toUtc();
 
     SubscriptionAccess plusAt(DateTime received) {
       final window = deviceAnchoredWindow(
