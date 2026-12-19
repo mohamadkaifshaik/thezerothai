@@ -402,6 +402,8 @@ class AppRouter {
   // between. Only ever a value [deepLinkTarget] returned.
   String? _pendingTarget;
   String? _pendingForUid;
+  // The pending target a hop just redirected to; arriving there spends it.
+  String? _spendOnArrival;
 
   /// The auth page (`/sign-in` or `/sign-up`) a cold open asked for while the
   /// session was still unknown; cleared once any auth page or a session is
@@ -513,29 +515,38 @@ class AppRouter {
       } else {
         _pendingTarget = target;
       }
-    } else if (!hop) {
-      var settled = false;
+    } else if (hop) {
+      // A hop sending the visitor on to the target: arriving there next, in a
+      // settled session, spends it, so a link lands once and a later welcome
+      // or sign-in hop goes Home. The target stays pending until that arrival
+      // so the onboarding steps still see a link on its way.
+      if (result != null && result == _pendingTarget) _spendOnArrival = result;
+    } else {
+      final settled = _settled(auth);
       if (auth == AuthStatus.authenticated) {
         _lastPrivatePath = from;
-        // Only a settled, ready session counts: while GetMe is loading the
-        // visitor may still be bounced to onboarding and must keep the target.
-        // A cached profile shows before this start's GetMe answers
-        // (flagsPending): not settled yet, since that answer can still send
-        // the visitor to a sign-up step the app was closed in.
-        if (_onboardingBloc.state.status == OnboardingStatus.ready &&
-            !_onboardingBloc.state.flagsPending) {
-          _landed = true;
-          settled = true;
-        }
+        if (settled) _landed = true;
       }
-      // Arriving on the target in a settled session spends it, so a link lands
-      // once: a later welcome or sign-in hop goes Home. Settling anywhere else
-      // forgets it too.
-      if (settled || from != _pendingTarget) _pendingTarget = null;
+      // Reaching the target without a hop (a push stacked over a hop, which
+      // go_router re-evaluates under it) keeps it for the hop below.
+      if (from != _pendingTarget || (settled && from == _spendOnArrival)) {
+        _pendingTarget = null;
+      }
     }
+    if (_pendingTarget == null) _spendOnArrival = null;
     _pendingForUid = _pendingTarget == null ? null : uid;
     return result;
   }
+
+  /// Only a settled, ready session counts: while GetMe is loading the visitor
+  /// may still be bounced to onboarding and must keep the target. A cached
+  /// profile shows before this start's GetMe answers (flagsPending): not
+  /// settled yet, since that answer can still send the visitor to a sign-up
+  /// step the app was closed in.
+  bool _settled(AuthStatus auth) =>
+      auth == AuthStatus.authenticated &&
+      _onboardingBloc.state.status == OnboardingStatus.ready &&
+      !_onboardingBloc.state.flagsPending;
 
   String? _resolve(GoRouterState state) {
     final authState = _authBloc.state;
