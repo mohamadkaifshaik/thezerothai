@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
 	timelinev1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/timeline/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/internal/lists"
@@ -162,6 +163,7 @@ func (s *Server) listTimeline(ctx context.Context, uid string, req *timelinev1.G
 	}
 
 	out.Posts, out.RemovedIds = s.toViews(ctx, uid, snap.Following, nil, items, af.embed), removed
+	s.applyFeedReason(uid, out.Posts, items, snap.Following, postsv1.FeedReason_FEED_REASON_LIST)
 	it := s.tokensRev(f, md, tok, page, res.entries, start, rev)
 	out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap
 	logger.SetRequestField(ctx, fieldClamped, it.clamped)

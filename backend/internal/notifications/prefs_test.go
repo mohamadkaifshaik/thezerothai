@@ -21,7 +21,7 @@ func pr(plans, mentionsReplies, likesReposts, followers, messages bool) Prefs {
 
 // upd is a full update: every field set, as a current client sends it.
 func upd(p Prefs) PrefsUpdate {
-	return PrefsUpdate{Prefs: p, HasCommunities: true, HasQuiet: true, HasPause: true}
+	return PrefsUpdate{Prefs: p, HasCommunities: true, HasQuiet: true, HasPause: true, HasDigest: true}
 }
 
 // fakePrefsRepo is an in-memory PrefsRepo that counts reads and writes.

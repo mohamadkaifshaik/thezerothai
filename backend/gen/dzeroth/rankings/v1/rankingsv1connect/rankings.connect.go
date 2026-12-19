@@ -8,9 +8,9 @@
 // Collections owned: rankingsProfiles/{uid}, rankingsEvents/{eventKey}, rankingsDaily/{uid}_{yyyymmdd},
 // rankingsSnapshots/{boardKey}, rankingsUserRanks/{uid}, rankingsMeta/{rollup,rollupLock}.
 //
-// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. When the caller
-// has not opted in, GetLeaderboard returns suggested_city_id / suggested_city_name pre-filled from LocationService
-// (returned only to the caller, never publicly). Region changes enforce a 30-day anti-geo-hopping cooldown.
+// Privacy (DPDP): Appearing on public leaderboards requires explicit opt-in via SetRankingRegion. Rankings never
+// reads the area saved for Happening nearby (consented for that purpose only), so suggested_city_id and
+// suggested_city_name are always empty; they are kept for wire compatibility. Region changes enforce a 30-day anti-geo-hopping cooldown.
 //
 // Flag FEATURE_RANKINGS (wire name "rankings", default off).
 package rankingsv1connect

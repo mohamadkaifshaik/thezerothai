@@ -25,6 +25,19 @@ import (
 // PrefsFlagName is the wire name of FEATURE_NOTIFICATION_PREFS.
 const PrefsFlagName = "notification_prefs"
 
+// EthicalEngagementFlagName is the wire name of FEATURE_ETHICAL_ENGAGEMENT (Phase 5).
+const EthicalEngagementFlagName = "ethical_engagement"
+
+// DigestMode is the opt-in calm digest cadence stored on users/{uid}/settings/notifications.
+// Empty string and DigestOff both mean disabled (opt-in only).
+type DigestMode string
+
+const (
+	DigestOff    DigestMode = ""
+	DigestDaily  DigestMode = "daily"
+	DigestWeekly DigestMode = "weekly"
+)
+
 const (
 	// PrefsCacheTTL is how long the fan-out keeps a recipient's preferences. A change made on another instance takes up
 	// to this long to reach a fan-out running elsewhere (the saving instance is evicted at once).
@@ -82,6 +95,8 @@ type Prefs struct {
 	Quiet                                                                  QuietHours
 	// PausedUntil holds every visible push until this time (zero = not paused).
 	PausedUntil time.Time
+	// Digest is the opt-in calm digest cadence (Phase 5, FEATURE_ETHICAL_ENGAGEMENT). Empty = off.
+	Digest DigestMode
 }
 
 // QuietHours is a daily window with no visible push: [StartMinute, EndMinute) after local midnight in Zone, crossing
@@ -258,7 +273,7 @@ type PrefsService interface {
 // later are applied only when set, so an older client that does not know them never clears them.
 type PrefsUpdate struct {
 	Prefs
-	HasCommunities, HasQuiet, HasPause bool
+	HasCommunities, HasQuiet, HasPause, HasDigest bool
 }
 
 // merge applies u over cur at now: a pause at or before now clears it.
@@ -272,6 +287,9 @@ func (u PrefsUpdate) merge(cur Prefs, now time.Time) Prefs {
 	}
 	if !u.HasPause {
 		p.PausedUntil = cur.PausedUntil
+	}
+	if !u.HasDigest {
+		p.Digest = cur.Digest
 	}
 	if !p.PausedUntil.IsZero() && !p.PausedUntil.After(now) {
 		p.PausedUntil = time.Time{}
@@ -348,7 +366,7 @@ func (s *PrefsStore) UpdatePrefs(ctx context.Context, uid, idempotencyKey string
 		}
 	}
 	cur := DefaultPrefs()
-	if !u.HasCommunities || !u.HasQuiet || !u.HasPause {
+	if !u.HasCommunities || !u.HasQuiet || !u.HasPause || !u.HasDigest {
 		// One read for the fields this update leaves as they are (an older client sends none of them).
 		got, err := s.repo.GetPrefs(ctx, uid)
 		if err != nil {

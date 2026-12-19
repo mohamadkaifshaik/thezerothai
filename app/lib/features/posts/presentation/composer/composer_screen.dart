@@ -55,6 +55,7 @@ import '../../data/drafts_repository.dart';
 import '../../data/posts_repository.dart';
 import '../../domain/composer_attachment_rules.dart';
 import '../../domain/composer_draft.dart';
+import '../../domain/content_label.dart';
 import '../../domain/post_text_rules.dart' show kMaxPostCodePoints;
 import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_audience.dart';
@@ -311,6 +312,10 @@ class ComposerScreen extends StatelessWidget {
             replyAudienceEnabled: featureEnabledSnapshot(
               context,
               kFeatureReplyAudience,
+            ),
+            contentLabelsEnabled: featureEnabledSnapshot(
+              context,
+              kFeatureContentLabels,
             ),
             // Scheduling needs both flags; the cubit also refuses it for a
             // quote (a reply never uses this screen).
@@ -1391,6 +1396,12 @@ class _ComposerViewState extends State<_ComposerView> {
                         ),
                       if (widget.mediaEnabled && !mobilePost)
                         AttachmentGrid(enabled: !state.isSubmitting),
+                      if (cubit.canChooseContentLabel)
+                        _ContentLabelBar(
+                          selected: state.contentLabel,
+                          enabled: !state.isSubmitting,
+                          onChanged: cubit.contentLabelChanged,
+                        ),
                       // A community post takes no reply policy:
                       // the cubit hides this control while one is chosen.
                       if (cubit.canChooseReplyAudience)
@@ -1492,6 +1503,66 @@ class _ComposerViewState extends State<_ComposerView> {
           ),
         );
       },
+    );
+  }
+}
+
+class _ContentLabelBar extends StatelessWidget {
+  const _ContentLabelBar({
+    required this.selected,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final PostContentLabel selected;
+  final bool enabled;
+  final ValueChanged<PostContentLabel> onChanged;
+
+  static const _choices = [
+    PostContentLabel.fact,
+    PostContentLabel.opinion,
+    PostContentLabel.rumor,
+    PostContentLabel.humor,
+    PostContentLabel.question,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final choice in _choices) ...[
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: AppSpacing.xs),
+                child: ChoiceChip(
+                  label: Text(choice.displayLabel),
+                  selected: selected == choice,
+                  visualDensity: VisualDensity.compact,
+                  labelStyle: theme.textTheme.labelSmall?.copyWith(
+                    color: selected == choice
+                        ? cs.onPrimaryContainer
+                        : cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: enabled
+                      ? (isSelected) => onChanged(
+                          isSelected ? choice : PostContentLabel.none,
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

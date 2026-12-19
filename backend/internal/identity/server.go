@@ -231,6 +231,13 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 		}
 		params.DMPolicy = &pol
 	}
+	if req.Msg.DefaultReplyPolicy != nil {
+		pol, ok := defaultReplyPolicyFromProto(req.Msg.GetDefaultReplyPolicy())
+		if !ok {
+			return nil, apierr.Validation("default_reply_policy", "default_reply_policy must be EVERYONE, FOLLOWING or MENTIONED_ONLY")
+		}
+		params.DefaultReplyPolicy = &pol
+	}
 	profile, err := s.svc.UpdateProfile(ctx, uid, params)
 	if err != nil {
 		return nil, err
@@ -431,6 +438,30 @@ func dmPolicyFromProto(p identityv1.DmPolicy) (DMPolicy, bool) {
 	return "", false
 }
 
+func defaultReplyPolicyToProto(p DefaultReplyPolicy) identityv1.DefaultReplyPolicy {
+	switch p {
+	case DefaultReplyPolicyFollowing:
+		return identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_FOLLOWING
+	case DefaultReplyPolicyMentionedOnly:
+		return identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_MENTIONED_ONLY
+	default:
+		return identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED
+	}
+}
+
+func defaultReplyPolicyFromProto(p identityv1.DefaultReplyPolicy) (DefaultReplyPolicy, bool) {
+	switch p {
+	case identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_EVERYONE:
+		return DefaultReplyPolicyEveryone, true
+	case identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_FOLLOWING:
+		return DefaultReplyPolicyFollowing, true
+	case identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_MENTIONED_ONLY:
+		return DefaultReplyPolicyMentionedOnly, true
+	default:
+		return "", false
+	}
+}
+
 func toProtoProfile(p Profile) *identityv1.Profile {
 	return &identityv1.Profile{
 		UserId:               p.UserID,
@@ -446,6 +477,9 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		PinnedPostId:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
 		DmPolicy:             dmPolicyToProto(p.DMPolicy),
+		LimitsReplies:        p.DefaultReplyPolicy.Restricted(),
+		DefaultReplyPolicy:   defaultReplyPolicyToProto(p.DefaultReplyPolicy),
+		VerificationTier:     verificationTierToProto(p.VerificationTier),
 		IsPrivate:            p.IsPrivate,
 		Verified:             p.Verified,
 		SubscriptionVerified: p.SubscriptionVerified,

@@ -317,4 +317,14 @@ abstract final class PostService {
     dzerothpostsv1posts.GetPostCountersResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  /// Hide or unhide a reply in a conversation authored by the caller (conversation root's author only).
+  /// Behind FEATURE_TRANSPARENT_REPLIES (on for the caller). Sets posts/{reply_post_id}.hiddenByAuthor
+  /// (0 extra reads on GetThread). Never touches or reveals the caller's block/mute graph.
+  static const setReplyHidden = connect.Spec(
+    '/$name/SetReplyHidden',
+    connect.StreamType.unary,
+    dzerothpostsv1posts.SetReplyHiddenRequest.new,
+    dzerothpostsv1posts.SetReplyHiddenResponse.new,
+  );
 }

@@ -14,6 +14,36 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+/// Account verification tier (Phase 3, FEATURE_ACCOUNT_RISK).
+class VerificationTier extends $pb.ProtobufEnum {
+  static const VerificationTier VERIFICATION_TIER_UNSPECIFIED =
+      VerificationTier._(
+          0, _omitEnumNames ? '' : 'VERIFICATION_TIER_UNSPECIFIED');
+  static const VerificationTier VERIFICATION_TIER_UNVERIFIED =
+      VerificationTier._(
+          1, _omitEnumNames ? '' : 'VERIFICATION_TIER_UNVERIFIED');
+  static const VerificationTier VERIFICATION_TIER_EMAIL_VERIFIED =
+      VerificationTier._(
+          2, _omitEnumNames ? '' : 'VERIFICATION_TIER_EMAIL_VERIFIED');
+  static const VerificationTier VERIFICATION_TIER_PHONE_VERIFIED =
+      VerificationTier._(
+          3, _omitEnumNames ? '' : 'VERIFICATION_TIER_PHONE_VERIFIED');
+
+  static const $core.List<VerificationTier> values = <VerificationTier>[
+    VERIFICATION_TIER_UNSPECIFIED,
+    VERIFICATION_TIER_UNVERIFIED,
+    VERIFICATION_TIER_EMAIL_VERIFIED,
+    VERIFICATION_TIER_PHONE_VERIFIED,
+  ];
+
+  static final $core.List<VerificationTier?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static VerificationTier? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const VerificationTier._(super.value, super.name);
+}
+
 /// What a pinned Home tab shows. A new kind is additive: a client that does not know a kind hides that tab.
 class HomeTabKind extends $pb.ProtobufEnum {
   static const HomeTabKind HOME_TAB_KIND_UNSPECIFIED =

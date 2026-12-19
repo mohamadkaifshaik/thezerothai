@@ -78,11 +78,13 @@ func (s *Server) SchedulePost(ctx context.Context, req *connect.Request[postsv1.
 		ReplyPolicy:     int32(m.GetReplyPolicy()),
 		PaidPartnership: m.GetPaidPartnership(),
 		MadeWithAI:      m.GetMadeWithAi(),
+		ContentLabel:    int32(m.GetContentLabel()),
 		PublishAt:       publishAt,
 
 		MediaEnabled:         s.mediaEnabled(uid),
 		ReplyAudienceEnabled: s.replyAudienceEnabled(uid),
 		DisclosureEnabled:    s.disclosureEnabled(uid),
+		ContentLabelsEnabled: s.contentLabelsEnabled(uid),
 	})
 	if err != nil {
 		return nil, err
@@ -206,6 +208,7 @@ func ScheduledToProto(p *ScheduledPost) *postsv1.ScheduledPost {
 		out.ReplyPolicy = policyToProto(d.ReplyPolicy)
 		out.PaidPartnership = d.PaidPartnership
 		out.MadeWithAi = d.MadeWithAI
+		out.ContentLabel = contentLabelToProto(d.ContentLabel)
 	}
 	return out
 }

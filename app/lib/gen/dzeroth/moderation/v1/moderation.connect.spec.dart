@@ -168,4 +168,13 @@ abstract final class ModerationAdminService {
     dzerothmoderationv1moderation.ResolveAppealRequest.new,
     dzerothmoderationv1moderation.ResolveAppealResponse.new,
   );
+
+  /// Place or lift content lockdown on a high-risk post (FEATURE_REPORT_INTEGRITY). While locked,
+  /// new replies enter PENDING_APPROVAL (capped at 50) and reports are held for operator review.
+  static const setContentLockdown = connect.Spec(
+    '/$name/SetContentLockdown',
+    connect.StreamType.unary,
+    dzerothmoderationv1moderation.SetContentLockdownRequest.new,
+    dzerothmoderationv1moderation.SetContentLockdownResponse.new,
+  );
 }

@@ -29,6 +29,7 @@ type prefsDoc struct {
 	QuietEnd    int       `firestore:"quietEnd,omitempty"`
 	QuietZone   string    `firestore:"quietZone,omitempty"`
 	PausedUntil time.Time `firestore:"pausedUntil,omitempty"`
+	DigestMode  string    `firestore:"digestMode,omitempty"`
 }
 
 func (d prefsDoc) prefs() Prefs {
@@ -37,6 +38,12 @@ func (d prefsDoc) prefs() Prefs {
 		p.Quiet = QuietHours{Enabled: true, StartMinute: d.QuietStart, EndMinute: d.QuietEnd, Zone: d.QuietZone}
 	}
 	p.PausedUntil = utcMicros(d.PausedUntil)
+	switch DigestMode(d.DigestMode) {
+	case DigestDaily, DigestWeekly:
+		p.Digest = DigestMode(d.DigestMode)
+	default:
+		p.Digest = DigestOff
+	}
 	return p
 }
 
@@ -87,7 +94,7 @@ func (r *FirestoreRepo) SetPrefs(ctx context.Context, uid string, p Prefs, now t
 	if off == nil {
 		off = []string{}
 	}
-	doc := prefsDoc{PushOff: off, UpdatedAt: now.UTC(), PausedUntil: p.PausedUntil}
+	doc := prefsDoc{PushOff: off, UpdatedAt: now.UTC(), PausedUntil: p.PausedUntil, DigestMode: string(p.Digest)}
 	if p.Quiet.Enabled {
 		doc.QuietOn, doc.QuietStart, doc.QuietEnd, doc.QuietZone = true, p.Quiet.StartMinute, p.Quiet.EndMinute, p.Quiet.Zone
 	}

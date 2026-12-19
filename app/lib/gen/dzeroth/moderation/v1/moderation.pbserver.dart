@@ -80,6 +80,8 @@ abstract class ModerationAdminServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.ListAppealsRequest request);
   $async.Future<$1.ResolveAppealResponse> resolveAppeal(
       $pb.ServerContext ctx, $1.ResolveAppealRequest request);
+  $async.Future<$1.SetContentLockdownResponse> setContentLockdown(
+      $pb.ServerContext ctx, $1.SetContentLockdownRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -101,6 +103,8 @@ abstract class ModerationAdminServiceBase extends $pb.GeneratedService {
         return $1.ListAppealsRequest();
       case 'ResolveAppeal':
         return $1.ResolveAppealRequest();
+      case 'SetContentLockdown':
+        return $1.SetContentLockdownRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -127,6 +131,8 @@ abstract class ModerationAdminServiceBase extends $pb.GeneratedService {
         return listAppeals(ctx, request as $1.ListAppealsRequest);
       case 'ResolveAppeal':
         return resolveAppeal(ctx, request as $1.ResolveAppealRequest);
+      case 'SetContentLockdown':
+        return setContentLockdown(ctx, request as $1.SetContentLockdownRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

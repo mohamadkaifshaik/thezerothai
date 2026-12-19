@@ -112,6 +112,8 @@ type Beacon struct {
 	// Area is the plan's optional catalogue area (Location P2): the organiser-chosen area of the meeting point. A zero
 	// value (AreaID "") is no area.
 	Area AreaFields
+	// Recurrence is an optional weekly/biweekly schedule for community beacons (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
+	Recurrence *Recurrence
 }
 
 // AreaFields is the stored plan area: areaId, cityId and nearAreaIds (the area and its catalogue neighbours, at most

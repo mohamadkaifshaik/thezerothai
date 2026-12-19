@@ -142,6 +142,8 @@ message UploadItem {
   repeated string full_part_md5s = 10;
   // Base64 of the big-endian CRC32C (Castagnoli) of the whole full file. Required with full_part_md5s, otherwise empty.
   string full_crc32c = 11;
+  // Uploader-disclosed AI-generated media flag (FEATURE_CONTENT_DISCLOSURE). For videos, synced with bit 8 of video_labels.
+  bool is_ai_generated = 12;
 }
 
 message SignedUpload {

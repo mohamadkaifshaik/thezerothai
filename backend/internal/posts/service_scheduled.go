@@ -69,9 +69,11 @@ type ScheduleInput struct {
 	MediaIDs       []string
 	MediaAltTexts  []string
 	// ReplyPolicy is the raw postsv1.ReplyPolicy number; the service validates it (validateReplyPolicy).
-	ReplyPolicy     int32
-	PaidPartnership bool
-	MadeWithAI      bool
+	ReplyPolicy          int32
+	PaidPartnership      bool
+	MadeWithAI           bool
+	ContentLabel         int32
+	ContentLabelsEnabled bool
 	// PublishAt is the requested time; the zero value means the request carried none (or an invalid timestamp).
 	PublishAt time.Time
 
@@ -131,6 +133,13 @@ func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_
 	if (in.PaidPartnership || in.MadeWithAI) && !in.DisclosureEnabled {
 		return nil, featureDisabled("content_disclosure")
 	}
+	if in.ContentLabel != 0 && !in.ContentLabelsEnabled {
+		return nil, featureDisabled(ContentLabelsFlagName)
+	}
+	contentLabel, ok := parseContentLabel(in.ContentLabel)
+	if !ok {
+		return nil, apierr.Validation("content_label", "invalid content_label")
+	}
 
 	// 2. Shape, no reads. A root post only: SchedulePostRequest has no reply, quote or poll field.
 	if !idempotency.KeyFormatValid(in.IdempotencyKey) {
@@ -164,6 +173,9 @@ func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_
 		return nil, logger.ScrubErr(fmt.Errorf("posts: schedule id: %w", err), uid)
 	}
 	hash := scheduledRequestHash(parsed.Text, in.MediaIDs, in.MediaAltTexts, policy, in.PaidPartnership, in.MadeWithAI, publishAt)
+	if contentLabel != ContentLabelUnspecified {
+		hash = idempotency.HashRequest(hash + "|label=" + string(contentLabel))
+	}
 
 	// 4. The replay lookup: the stored item answers a repeat of the key whatever the clock or the caps say.
 	stored, err := s.scheduled.GetScheduled(ctx, uid, id)
@@ -216,7 +228,7 @@ func (s *service) Schedule(ctx context.Context, uid string, in ScheduleInput) (_
 	// count (the exact window cap), media (at most 4 images), then Create.
 	created, err := s.scheduled.CreateScheduled(ctx, ScheduledCreateParams{
 		UID: uid, ID: id, PublishAt: publishAt, RequestHash: hash, Now: now, WindowCap: s.schedule.WindowCap,
-		Draft:    ScheduledDraft{Text: parsed.Text, ReplyPolicy: policy, PaidPartnership: in.PaidPartnership, MadeWithAI: in.MadeWithAI},
+		Draft:    ScheduledDraft{Text: parsed.Text, ReplyPolicy: policy, PaidPartnership: in.PaidPartnership, MadeWithAI: in.MadeWithAI, ContentLabel: contentLabel},
 		MediaIDs: in.MediaIDs, MediaAlts: in.MediaAltTexts,
 	})
 	switch {

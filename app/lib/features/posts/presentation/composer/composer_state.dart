@@ -73,6 +73,7 @@ class ComposerState {
     this.uploadFailed = false,
     this.replyAudience = ReplyAudience.everyone,
     this.replyPolicyNotApplied = false,
+    this.contentLabel = PostContentLabel.none,
     this.scheduledAt,
     this.scheduledNotice,
     this.poll,
@@ -118,6 +119,9 @@ class ComposerState {
   /// not carry the audience that was sent: the screen tells
   /// the user once and nothing else changes.
   final bool replyPolicyNotApplied;
+
+  /// Author-chosen content classification (FEATURE_CONTENT_LABELS).
+  final PostContentLabel contentLabel;
 
   /// The time the post is to be sent: a UTC instant at
   /// minute precision, or null for "post now". Set only while
@@ -204,6 +208,7 @@ class ComposerState {
     bool? uploadFailed,
     ReplyAudience? replyAudience,
     bool? replyPolicyNotApplied,
+    PostContentLabel? contentLabel,
     DateTime? scheduledAt,
     DraftPoll? poll,
     bool? pollDurationClamped,
@@ -233,6 +238,7 @@ class ComposerState {
     uploadFailed: clearError ? false : (uploadFailed ?? this.uploadFailed),
     replyAudience: replyAudience ?? this.replyAudience,
     replyPolicyNotApplied: replyPolicyNotApplied ?? this.replyPolicyNotApplied,
+    contentLabel: contentLabel ?? this.contentLabel,
     scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
     scheduledNotice: clearScheduledNotice ? null : scheduledNotice,
     poll: clearPoll ? null : (poll ?? this.poll),

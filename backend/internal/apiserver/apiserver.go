@@ -62,6 +62,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpublish"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpush"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/riskhash"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/snowflake"
 )
 
@@ -584,13 +585,16 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		NewAccountWindow:        cfg.Quota.NewAccountWindow,
 		AllowAnonymous:          cfg.AuthEmulator,
 	})
-	moderationServer := moderation.NewServer(moderationSvc, featureFlags).WithEnforcements(moderationRepo, nil)
+	moderationServer := moderation.NewServer(moderationSvc, featureFlags).
+		WithEnforcements(moderationRepo, nil).
+		WithRiskHasher(riskhash.New(cfg.CursorHMACKey, "dzeroth/moderation/cluster/v1", cfg.TrustedProxyHops))
 	// The moderation console: every RPC checks the caller's staff role (staffRoles/{uid}) server-side.
 	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
 		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
 		Enforcements: moderationRepo,
 		ReauthMaxAge: cfg.StaffReauthMaxAge,
 	})
+	challengeServer := moderation.NewChallengeServer(moderationRepo, postsSvc, featureFlags)
 	// post_delete (media, engagement): one message, one composite handler.
 	postDeleteJob := postDeleteChain{
 		media: mediaMod.jobs,
@@ -864,6 +868,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return moderationv1connect.NewModerationAdminServiceHandler(moderationAdmin, o...)
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
+		return moderationv1connect.NewChallengeServiceHandler(challengeServer, o...)
+	})
+	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return notificationsv1connect.NewNotificationServiceHandler(notifServer, o...)
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
@@ -873,7 +880,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	registerInternalRoutes(routes, cfg, log, internalRouteDeps{
 		lifecycle: lifecycle, messagingRepo: messagingRepo, engagementRepo: engagementRepo, trendsRefresher: trendsRefresher,
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
-		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifFanout: notifFanout, realtimeHub: realtimeHub,
+		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,
+		beaconsRepo: beaconsRepo, realtimeHub: realtimeHub,
 	})
 
 	registerWebPreview(routes, cfg, log, webPreviewDeps{

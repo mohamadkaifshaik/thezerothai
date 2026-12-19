@@ -32,6 +32,7 @@ class ReportContentRequest extends $pb.GeneratedMessage {
     ReportReason? reason,
     $core.String? note,
     $core.List<$core.int>? messagePayload,
+    $core.String? deviceToken,
   }) {
     final result = ReportContentRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -40,6 +41,7 @@ class ReportContentRequest extends $pb.GeneratedMessage {
     if (reason != null) result.reason = reason;
     if (note != null) result.note = note;
     if (messagePayload != null) result.messagePayload = messagePayload;
+    if (deviceToken != null) result.deviceToken = deviceToken;
     return result;
   }
 
@@ -66,6 +68,7 @@ class ReportContentRequest extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'note')
     ..a<$core.List<$core.int>>(
         6, _omitFieldNames ? '' : 'messagePayload', $pb.PbFieldType.OY)
+    ..aOS(7, _omitFieldNames ? '' : 'deviceToken')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -162,6 +165,17 @@ class ReportContentRequest extends $pb.GeneratedMessage {
   $core.bool hasMessagePayload() => $_has(5);
   @$pb.TagNumber(6)
   void clearMessagePayload() => $_clearField(6);
+
+  /// Optional client install token (<= 128 printable chars), hashed server-side via keyed HMAC for
+  /// anti-brigading cluster detection (FEATURE_REPORT_INTEGRITY). Never stored raw.
+  @$pb.TagNumber(7)
+  $core.String get deviceToken => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set deviceToken($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasDeviceToken() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearDeviceToken() => $_clearField(7);
 }
 
 class ReportContentResponse extends $pb.GeneratedMessage {
@@ -330,6 +344,7 @@ class ModerationCase extends $pb.GeneratedMessage {
     $0.Timestamp? resolvedAt,
     $core.bool? preservationHold,
     $core.Iterable<$core.String>? linkFlags,
+    ReportClusterSummary? cluster,
   }) {
     final result = ModerationCase._();
     if (caseId != null) result.caseId = caseId;
@@ -352,6 +367,7 @@ class ModerationCase extends $pb.GeneratedMessage {
     if (resolvedAt != null) result.resolvedAt = resolvedAt;
     if (preservationHold != null) result.preservationHold = preservationHold;
     if (linkFlags != null) result.linkFlags.addAll(linkFlags);
+    if (cluster != null) result.cluster = cluster;
     return result;
   }
 
@@ -398,6 +414,8 @@ class ModerationCase extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOB(19, _omitFieldNames ? '' : 'preservationHold')
     ..pPS(20, _omitFieldNames ? '' : 'linkFlags')
+    ..aOM<ReportClusterSummary>(21, _omitFieldNames ? '' : 'cluster',
+        subBuilder: ReportClusterSummary.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -605,6 +623,140 @@ class ModerationCase extends $pb.GeneratedMessage {
   /// USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
   @$pb.TagNumber(20)
   $pb.PbList<$core.String> get linkFlags => $_getList(19);
+
+  /// Anti-brigading cluster summary computed from reports on this target (FEATURE_REPORT_INTEGRITY).
+  @$pb.TagNumber(21)
+  ReportClusterSummary get cluster => $_getN(20);
+  @$pb.TagNumber(21)
+  set cluster(ReportClusterSummary value) => $_setField(21, value);
+  @$pb.TagNumber(21)
+  $core.bool hasCluster() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearCluster() => $_clearField(21);
+  @$pb.TagNumber(21)
+  ReportClusterSummary ensureCluster() => $_ensure(20);
+}
+
+class ReportClusterSummary extends $pb.GeneratedMessage {
+  factory ReportClusterSummary({
+    $core.int? uniqueDevices,
+    $core.int? uniqueSubnets,
+    $core.int? burstCount5m,
+    $core.int? youngAccountCount,
+    $0.Timestamp? lastBurstAt,
+    $core.bool? lockedDown,
+  }) {
+    final result = ReportClusterSummary._();
+    if (uniqueDevices != null) result.uniqueDevices = uniqueDevices;
+    if (uniqueSubnets != null) result.uniqueSubnets = uniqueSubnets;
+    if (burstCount5m != null) result.burstCount5m = burstCount5m;
+    if (youngAccountCount != null) result.youngAccountCount = youngAccountCount;
+    if (lastBurstAt != null) result.lastBurstAt = lastBurstAt;
+    if (lockedDown != null) result.lockedDown = lockedDown;
+    return result;
+  }
+
+  ReportClusterSummary._();
+
+  factory ReportClusterSummary.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportClusterSummary()..mergeFromBuffer(data, registry);
+  factory ReportClusterSummary.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReportClusterSummary()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ReportClusterSummary',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: ReportClusterSummary.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'uniqueDevices')
+    ..aI(2, _omitFieldNames ? '' : 'uniqueSubnets')
+    ..aI(3, _omitFieldNames ? '' : 'burstCount5m', protoName: 'burst_count_5m')
+    ..aI(4, _omitFieldNames ? '' : 'youngAccountCount')
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'lastBurstAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOB(6, _omitFieldNames ? '' : 'lockedDown')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportClusterSummary clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReportClusterSummary copyWith(void Function(ReportClusterSummary) updates) =>
+      super.copyWith((message) => updates(message as ReportClusterSummary))
+          as ReportClusterSummary;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ReportClusterSummary() / ReportClusterSummary.new instead')
+  static ReportClusterSummary create() => ReportClusterSummary._();
+  static $pb.GeneratedMessage $_createMessage() => ReportClusterSummary._();
+  @$core.override
+  ReportClusterSummary createEmptyInstance() => ReportClusterSummary._();
+  @$core.pragma('dart2js:noInline')
+  static ReportClusterSummary getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReportClusterSummary>(
+          ReportClusterSummary.$_createMessage);
+  static ReportClusterSummary? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get uniqueDevices => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set uniqueDevices($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasUniqueDevices() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearUniqueDevices() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get uniqueSubnets => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set uniqueSubnets($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUniqueSubnets() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUniqueSubnets() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get burstCount5m => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set burstCount5m($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBurstCount5m() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBurstCount5m() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get youngAccountCount => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set youngAccountCount($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasYoungAccountCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearYoungAccountCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $0.Timestamp get lastBurstAt => $_getN(4);
+  @$pb.TagNumber(5)
+  set lastBurstAt($0.Timestamp value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasLastBurstAt() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearLastBurstAt() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $0.Timestamp ensureLastBurstAt() => $_ensure(4);
+
+  @$pb.TagNumber(6)
+  $core.bool get lockedDown => $_getBF(5);
+  @$pb.TagNumber(6)
+  set lockedDown($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasLockedDown() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearLockedDown() => $_clearField(6);
 }
 
 class CaseReport extends $pb.GeneratedMessage {
@@ -2979,6 +3131,195 @@ class ResolveAppealResponse extends $pb.GeneratedMessage {
   StaffEnforcement ensureEnforcement() => $_ensure(0);
 }
 
+class SetContentLockdownRequest extends $pb.GeneratedMessage {
+  factory SetContentLockdownRequest({
+    $core.String? idempotencyKey,
+    $core.String? postId,
+    $core.bool? locked,
+    $core.String? reason,
+    $core.int? durationHours,
+  }) {
+    final result = SetContentLockdownRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (postId != null) result.postId = postId;
+    if (locked != null) result.locked = locked;
+    if (reason != null) result.reason = reason;
+    if (durationHours != null) result.durationHours = durationHours;
+    return result;
+  }
+
+  SetContentLockdownRequest._();
+
+  factory SetContentLockdownRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetContentLockdownRequest()..mergeFromBuffer(data, registry);
+  factory SetContentLockdownRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetContentLockdownRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetContentLockdownRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: SetContentLockdownRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'postId')
+    ..aOB(3, _omitFieldNames ? '' : 'locked')
+    ..aOS(4, _omitFieldNames ? '' : 'reason')
+    ..aI(5, _omitFieldNames ? '' : 'durationHours')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetContentLockdownRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetContentLockdownRequest copyWith(
+          void Function(SetContentLockdownRequest) updates) =>
+      super.copyWith((message) => updates(message as SetContentLockdownRequest))
+          as SetContentLockdownRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetContentLockdownRequest() / SetContentLockdownRequest.new instead')
+  static SetContentLockdownRequest create() => SetContentLockdownRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetContentLockdownRequest._();
+  @$core.override
+  SetContentLockdownRequest createEmptyInstance() =>
+      SetContentLockdownRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetContentLockdownRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetContentLockdownRequest>(
+          SetContentLockdownRequest.$_createMessage);
+  static SetContentLockdownRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get postId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set postId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPostId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get locked => $_getBF(2);
+  @$pb.TagNumber(3)
+  set locked($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLocked() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLocked() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get reason => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set reason($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReason() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReason() => $_clearField(4);
+
+  /// Optional duration in hours (default 24, max 72). Ignored when locked = false.
+  @$pb.TagNumber(5)
+  $core.int get durationHours => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set durationHours($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDurationHours() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDurationHours() => $_clearField(5);
+}
+
+class SetContentLockdownResponse extends $pb.GeneratedMessage {
+  factory SetContentLockdownResponse({
+    $core.bool? locked,
+    $0.Timestamp? expiresAt,
+  }) {
+    final result = SetContentLockdownResponse._();
+    if (locked != null) result.locked = locked;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    return result;
+  }
+
+  SetContentLockdownResponse._();
+
+  factory SetContentLockdownResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetContentLockdownResponse()..mergeFromBuffer(data, registry);
+  factory SetContentLockdownResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetContentLockdownResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetContentLockdownResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.moderation.v1'),
+      createEmptyInstance: SetContentLockdownResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'locked')
+    ..aOM<$0.Timestamp>(2, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetContentLockdownResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetContentLockdownResponse copyWith(
+          void Function(SetContentLockdownResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetContentLockdownResponse))
+          as SetContentLockdownResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetContentLockdownResponse() / SetContentLockdownResponse.new instead')
+  static SetContentLockdownResponse create() => SetContentLockdownResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetContentLockdownResponse._();
+  @$core.override
+  SetContentLockdownResponse createEmptyInstance() =>
+      SetContentLockdownResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetContentLockdownResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetContentLockdownResponse>(
+          SetContentLockdownResponse.$_createMessage);
+  static SetContentLockdownResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get locked => $_getBF(0);
+  @$pb.TagNumber(1)
+  set locked($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLocked() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLocked() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $0.Timestamp get expiresAt => $_getN(1);
+  @$pb.TagNumber(2)
+  set expiresAt($0.Timestamp value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpiresAt() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpiresAt() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $0.Timestamp ensureExpiresAt() => $_ensure(1);
+}
+
 class ModerationServiceApi {
   final $pb.RpcClient _client;
 
@@ -3116,6 +3457,13 @@ class ModerationAdminServiceApi {
           $pb.ClientContext? ctx, ResolveAppealRequest request) =>
       _client.invoke<ResolveAppealResponse>(ctx, 'ModerationAdminService',
           'ResolveAppeal', request, ResolveAppealResponse());
+
+  /// Place or lift content lockdown on a high-risk post (FEATURE_REPORT_INTEGRITY). While locked,
+  /// new replies enter PENDING_APPROVAL (capped at 50) and reports are held for operator review.
+  $async.Future<SetContentLockdownResponse> setContentLockdown(
+          $pb.ClientContext? ctx, SetContentLockdownRequest request) =>
+      _client.invoke<SetContentLockdownResponse>(ctx, 'ModerationAdminService',
+          'SetContentLockdown', request, SetContentLockdownResponse());
 }
 
 const $core.bool _omitFieldNames =

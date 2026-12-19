@@ -181,7 +181,7 @@ func (a webPreviewPostAdapter) GetPublicPost(ctx context.Context, postID string)
 			AltText:     m.AltText,
 			ContentType: m.ContentType,
 			Sensitive:   (m.VideoLabels & 0x7) != 0,
-			AIGenerated: (m.VideoLabels & 0x8) != 0,
+			AIGenerated: m.IsAIGenerated || (m.VideoLabels&0x8) != 0,
 		})
 	}
 

@@ -123,6 +123,7 @@ type exportedDraft struct {
 	ReplyPolicy     string               `json:"replyPolicy,omitempty"`
 	PaidPartnership bool                 `json:"paidPartnership,omitempty"`
 	MadeWithAI      bool                 `json:"madeWithAi,omitempty"`
+	ContentLabel    string               `json:"contentLabel,omitempty"`
 }
 
 type exportedDraftMedia struct {
@@ -183,7 +184,7 @@ func toExportedScheduled(p *ScheduledPost) exportedScheduled {
 		CreatedAt: p.CreatedAt.UTC(), UpdatedAt: p.UpdatedAt.UTC(),
 	}
 	if d := p.Draft; d != nil {
-		e.Draft = &exportedDraft{Text: d.Text, ReplyPolicy: string(d.ReplyPolicy), PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI}
+		e.Draft = &exportedDraft{Text: d.Text, ReplyPolicy: string(d.ReplyPolicy), PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ContentLabel: string(d.ContentLabel)}
 		for _, m := range d.Media {
 			e.Draft.Media = append(e.Draft.Media, exportedDraftMedia{MediaID: m.ID, AltText: m.AltText})
 		}

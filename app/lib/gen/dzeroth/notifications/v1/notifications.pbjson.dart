@@ -88,6 +88,22 @@ final $typed_data.Uint8List devicePlatformDescriptor = $convert.base64Decode(
     'ZJQ0VfUExBVEZPUk1fSU9TEAESGwoXREVWSUNFX1BMQVRGT1JNX0FORFJPSUQQAhIXChNERVZJ'
     'Q0VfUExBVEZPUk1fV0VCEAM=');
 
+@$core.Deprecated('Use digestModeDescriptor instead')
+const DigestMode$json = {
+  '1': 'DigestMode',
+  '2': [
+    {'1': 'DIGEST_MODE_UNSPECIFIED', '2': 0},
+    {'1': 'DIGEST_MODE_OFF', '2': 1},
+    {'1': 'DIGEST_MODE_DAILY', '2': 2},
+    {'1': 'DIGEST_MODE_WEEKLY', '2': 3},
+  ],
+};
+
+/// Descriptor for `DigestMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List digestModeDescriptor = $convert.base64Decode(
+    'CgpEaWdlc3RNb2RlEhsKF0RJR0VTVF9NT0RFX1VOU1BFQ0lGSUVEEAASEwoPRElHRVNUX01PRE'
+    'VfT0ZGEAESFQoRRElHRVNUX01PREVfREFJTFkQAhIWChJESUdFU1RfTU9ERV9XRUVLTFkQAw==');
+
 @$core.Deprecated('Use notificationDescriptor instead')
 const Notification$json = {
   '1': 'Notification',
@@ -332,6 +348,14 @@ const NotificationPrefs$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'pausedUntil'
     },
+    {
+      '1': 'digest_mode',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.notifications.v1.DigestMode',
+      '10': 'digestMode'
+    },
   ],
   '8': [
     {'1': '_communities_push'},
@@ -347,7 +371,8 @@ final $typed_data.Uint8List notificationPrefsDescriptor = $convert.base64Decode(
     'c2gSLgoQY29tbXVuaXRpZXNfcHVzaBgGIAEoCEgAUg9jb21tdW5pdGllc1B1c2iIAQESRQoLcX'
     'VpZXRfaG91cnMYByABKAsyJC5kemVyb3RoLm5vdGlmaWNhdGlvbnMudjEuUXVpZXRIb3Vyc1IK'
     'cXVpZXRIb3VycxI9CgxwYXVzZWRfdW50aWwYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZX'
-    'N0YW1wUgtwYXVzZWRVbnRpbEITChFfY29tbXVuaXRpZXNfcHVzaA==');
+    'N0YW1wUgtwYXVzZWRVbnRpbBJFCgtkaWdlc3RfbW9kZRgJIAEoDjIkLmR6ZXJvdGgubm90aWZp'
+    'Y2F0aW9ucy52MS5EaWdlc3RNb2RlUgpkaWdlc3RNb2RlQhMKEV9jb21tdW5pdGllc19wdXNo');
 
 @$core.Deprecated('Use quietHoursDescriptor instead')
 const QuietHours$json = {

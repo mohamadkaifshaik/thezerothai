@@ -179,7 +179,11 @@ type reportDoc struct {
 	CaseID      string `firestore:"caseId,omitempty"`
 	ReporterAge string `firestore:"reporterAge,omitempty"`
 	// LinkFlags are the server-computed link signals of the evidence (linkrisk.go).
-	LinkFlags []string `firestore:"linkFlags,omitempty"`
+	LinkFlags      []string `firestore:"linkFlags,omitempty"`
+	DeviceHash     string   `firestore:"deviceHash,omitempty"`
+	SubnetHash     string   `firestore:"subnetHash,omitempty"`
+	ReporterWeight float64  `firestore:"reporterWeight,omitempty"`
+	HeldByLockdown bool     `firestore:"heldByLockdown,omitempty"`
 }
 
 func flagStrings(fs []LinkFlag) []string {
@@ -209,6 +213,7 @@ func toDoc(r Report) reportDoc {
 		ReporterID: r.ReporterID, TargetType: string(r.TargetType), TargetID: r.TargetID, TargetOwnerID: r.TargetOwnerID,
 		Reason: string(r.Reason), Note: r.Note, Status: string(r.Status), CreatedAt: r.CreatedAt,
 		CaseID: r.CaseID, ReporterAge: string(r.ReporterAge), LinkFlags: flagStrings(r.LinkFlags),
+		DeviceHash: r.DeviceHash, SubnetHash: r.SubnetHash, ReporterWeight: r.ReporterWeight, HeldByLockdown: r.HeldByLockdown,
 	}
 	if r.Evidence != nil {
 		ids := r.Evidence.MediaIDs
@@ -236,6 +241,7 @@ func (d reportDoc) toReport(id string) Report {
 		TargetOwnerID: d.TargetOwnerID, Reason: Reason(d.Reason), Note: d.Note, Status: Status(d.Status),
 		CreatedAt: d.CreatedAt.UTC(), Resolution: Resolution(d.Resolution), ResolutionNote: d.ResolutionNote,
 		CaseID: d.CaseID, ReporterAge: ReporterAge(d.ReporterAge), LinkFlags: flagsOf(d.LinkFlags),
+		DeviceHash: d.DeviceHash, SubnetHash: d.SubnetHash, ReporterWeight: d.ReporterWeight, HeldByLockdown: d.HeldByLockdown,
 	}
 	if d.Evidence != nil {
 		r.Evidence = &Evidence{Text: d.Evidence.Text, AuthorHandle: d.Evidence.AuthorHandle,

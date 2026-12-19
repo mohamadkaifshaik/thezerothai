@@ -53,6 +53,16 @@ message AuthorSnapshot {
   string public_id = 7 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_PUBLIC_ID];
   // Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
   bool subscription_verified = 8;
+  // Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+  VerificationTier verification_tier = 9;
+}
+
+// Account verification tier (Phase 3, FEATURE_ACCOUNT_RISK).
+enum VerificationTier {
+  VERIFICATION_TIER_UNSPECIFIED = 0;
+  VERIFICATION_TIER_UNVERIFIED = 1;
+  VERIFICATION_TIER_EMAIL_VERIFIED = 2;
+  VERIFICATION_TIER_PHONE_VERIFIED = 3;
 }
 
 // A moderated, publicly readable image. URLs are immutable and cacheable forever.
@@ -79,6 +89,9 @@ message MediaRef {
   // Bit 16 enables the in-app download action. Zero carries no uploader
   // labels or download opt-in. These labels do not replace screening.
   uint32 video_labels = 9;
+  // Uploader-disclosed AI-generated media flag (FEATURE_CONTENT_DISCLOSURE).
+  // For videos, kept in sync with bit 8 of video_labels. Clients fall back to Post.made_with_ai when unset.
+  bool is_ai_generated = 10;
 }
 
 // One pinned Home tab (founder decision F5). Home always starts with the fixed "Following" tab, which is

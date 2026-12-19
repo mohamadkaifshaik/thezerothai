@@ -23,6 +23,8 @@ import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/post/card/post_card.dart'
     show PostLinkPreview, launchPostLink;
+import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
+    show ReplyLimitsNotice;
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/domain/graph_list_extra.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';
@@ -33,6 +35,7 @@ import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
+import '../../../../shared/widgets/user/verification_tier_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
@@ -426,6 +429,14 @@ class _ProfileHeaderBody extends StatelessWidget {
                         if (profile.bio.isNotEmpty) ...[
                           Text(profile.bio, style: theme.textTheme.bodyLarge),
                           const SizedBox(height: AppSpacing.md),
+                        ],
+                        if (profile.limitsReplies) ...[
+                          const ReplyLimitsNotice(),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        if (profile.hasVerificationTier()) ...[
+                          VerificationTierBadge(tier: profile.verificationTier),
+                          const SizedBox(height: AppSpacing.sm),
                         ],
                         if (location.isNotEmpty ||
                             website != null ||

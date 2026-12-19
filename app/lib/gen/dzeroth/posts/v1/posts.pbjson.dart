@@ -152,6 +152,44 @@ final $typed_data.Uint8List scheduledPostFailureDescriptor = $convert.base64Deco
     'USIwofU0NIRURVTEVEX1BPU1RfRkFJTFVSRV9JTlRFUk5BTBAGEiYKIlNDSEVEVUxFRF9QT1NU'
     'X0ZBSUxVUkVfVU5TVVBQT1JURUQQBw==');
 
+@$core.Deprecated('Use contentLabelDescriptor instead')
+const ContentLabel$json = {
+  '1': 'ContentLabel',
+  '2': [
+    {'1': 'CONTENT_LABEL_UNSPECIFIED', '2': 0},
+    {'1': 'CONTENT_LABEL_FACT', '2': 1},
+    {'1': 'CONTENT_LABEL_OPINION', '2': 2},
+    {'1': 'CONTENT_LABEL_RUMOR', '2': 3},
+    {'1': 'CONTENT_LABEL_HUMOR', '2': 4},
+    {'1': 'CONTENT_LABEL_QUESTION', '2': 5},
+  ],
+};
+
+/// Descriptor for `ContentLabel`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List contentLabelDescriptor = $convert.base64Decode(
+    'CgxDb250ZW50TGFiZWwSHQoZQ09OVEVOVF9MQUJFTF9VTlNQRUNJRklFRBAAEhYKEkNPTlRFTl'
+    'RfTEFCRUxfRkFDVBABEhkKFUNPTlRFTlRfTEFCRUxfT1BJTklPThACEhcKE0NPTlRFTlRfTEFC'
+    'RUxfUlVNT1IQAxIXChNDT05URU5UX0xBQkVMX0hVTU9SEAQSGgoWQ09OVEVOVF9MQUJFTF9RVU'
+    'VTVElPThAF');
+
+@$core.Deprecated('Use feedReasonDescriptor instead')
+const FeedReason$json = {
+  '1': 'FeedReason',
+  '2': [
+    {'1': 'FEED_REASON_UNSPECIFIED', '2': 0},
+    {'1': 'FEED_REASON_FOLLOWED', '2': 1},
+    {'1': 'FEED_REASON_COMMUNITY', '2': 2},
+    {'1': 'FEED_REASON_TRENDING', '2': 3},
+    {'1': 'FEED_REASON_LIST', '2': 4},
+  ],
+};
+
+/// Descriptor for `FeedReason`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List feedReasonDescriptor = $convert.base64Decode(
+    'CgpGZWVkUmVhc29uEhsKF0ZFRURfUkVBU09OX1VOU1BFQ0lGSUVEEAASGAoURkVFRF9SRUFTT0'
+    '5fRk9MTE9XRUQQARIZChVGRUVEX1JFQVNPTl9DT01NVU5JVFkQAhIYChRGRUVEX1JFQVNPTl9U'
+    'UkVORElORxADEhQKEEZFRURfUkVBU09OX0xJU1QQBA==');
+
 @$core.Deprecated('Use communityPostStateDescriptor instead')
 const CommunityPostState$json = {
   '1': 'CommunityPostState',
@@ -325,6 +363,14 @@ const EmbeddedPost$json = {
       '6': '.dzeroth.stories.v1.StorySummary',
       '10': 'story'
     },
+    {
+      '1': 'content_label',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ContentLabel',
+      '10': 'contentLabel'
+    },
   ],
 };
 
@@ -340,7 +386,8 @@ final $typed_data.Uint8List embeddedPostDescriptor = $convert.base64Decode(
     'xpY3lSC3JlcGx5UG9saWN5EioKBHBvbGwYCiABKAsyFi5kemVyb3RoLnBvc3RzLnYxLlBvbGxS'
     'BHBvbGwSOgoHYXJ0aWNsZRgLIAEoCzIgLmR6ZXJvdGgucG9zdHMudjEuQXJ0aWNsZVByZXZpZX'
     'dSB2FydGljbGUSNgoFc3RvcnkYDCABKAsyIC5kemVyb3RoLnN0b3JpZXMudjEuU3RvcnlTdW1t'
-    'YXJ5UgVzdG9yeQ==');
+    'YXJ5UgVzdG9yeRJDCg1jb250ZW50X2xhYmVsGA0gASgOMh4uZHplcm90aC5wb3N0cy52MS5Db2'
+    '50ZW50TGFiZWxSDGNvbnRlbnRMYWJlbA==');
 
 @$core.Deprecated('Use postDescriptor instead')
 const Post$json = {
@@ -491,6 +538,14 @@ const Post$json = {
       '6': '.dzeroth.posts.v1.CommunityPostState',
       '10': 'communityPostState'
     },
+    {
+      '1': 'content_label',
+      '3': 34,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ContentLabel',
+      '10': 'contentLabel'
+    },
   ],
   '8': [
     {'1': '_view_count'},
@@ -526,7 +581,8 @@ final $typed_data.Uint8List postDescriptor = $convert.base64Decode(
     'b3RoLnN0b3JpZXMudjEuU3RvcnlTdW1tYXJ5UgVzdG9yeRI0ChZjb21tdW5pdHlfbWVtYmVyc1'
     '9vbmx5GCAgASgIUhRjb21tdW5pdHlNZW1iZXJzT25seRJWChRjb21tdW5pdHlfcG9zdF9zdGF0'
     'ZRghIAEoDjIkLmR6ZXJvdGgucG9zdHMudjEuQ29tbXVuaXR5UG9zdFN0YXRlUhJjb21tdW5pdH'
-    'lQb3N0U3RhdGVCDQoLX3ZpZXdfY291bnQ=');
+    'lQb3N0U3RhdGUSQwoNY29udGVudF9sYWJlbBgiIAEoDjIeLmR6ZXJvdGgucG9zdHMudjEuQ29u'
+    'dGVudExhYmVsUgxjb250ZW50TGFiZWxCDQoLX3ZpZXdfY291bnQ=');
 
 @$core.Deprecated('Use articlePreviewDescriptor instead')
 const ArticlePreview$json = {
@@ -663,6 +719,15 @@ const PostView$json = {
       '5': 8,
       '10': 'viewerPollVoteBlocked'
     },
+    {
+      '1': 'feed_reason',
+      '3': 10,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.FeedReason',
+      '10': 'feedReason'
+    },
+    {'1': 'hidden_by_author', '3': 11, '4': 1, '5': 8, '10': 'hiddenByAuthor'},
   ],
 };
 
@@ -676,7 +741,9 @@ final $typed_data.Uint8List postViewDescriptor = $convert.base64Decode(
     'EuRW1iZWRWaWV3ZXJTdGF0ZVIQZW1iZWRWaWV3ZXJTdGF0ZRIwChRib29rbWFya2VkX2J5X3Zp'
     'ZXdlchgGIAEoCFISYm9va21hcmtlZEJ5Vmlld2VyEhoKCHdpdGhoZWxkGAcgASgIUgh3aXRoaG'
     'VsZBIsChJ2aWV3ZXJfcG9sbF9jaG9pY2UYCCABKAVSEHZpZXdlclBvbGxDaG9pY2USNwoYdmll'
-    'd2VyX3BvbGxfdm90ZV9ibG9ja2VkGAkgASgIUhV2aWV3ZXJQb2xsVm90ZUJsb2NrZWQ=');
+    'd2VyX3BvbGxfdm90ZV9ibG9ja2VkGAkgASgIUhV2aWV3ZXJQb2xsVm90ZUJsb2NrZWQSPQoLZm'
+    'VlZF9yZWFzb24YCiABKA4yHC5kemVyb3RoLnBvc3RzLnYxLkZlZWRSZWFzb25SCmZlZWRSZWFz'
+    'b24SKAoQaGlkZGVuX2J5X2F1dGhvchgLIAEoCFIOaGlkZGVuQnlBdXRob3I=');
 
 @$core.Deprecated('Use createPostRequestDescriptor instead')
 const CreatePostRequest$json = {
@@ -708,6 +775,14 @@ const CreatePostRequest$json = {
     },
     {'1': 'community_id', '3': 11, '4': 1, '5': 9, '10': 'communityId'},
     {'1': 'beacon_id', '3': 12, '4': 1, '5': 9, '10': 'beaconId'},
+    {
+      '1': 'content_label',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ContentLabel',
+      '10': 'contentLabel'
+    },
   ],
 };
 
@@ -721,7 +796,9 @@ final $typed_data.Uint8List createPostRequestDescriptor = $convert.base64Decode(
     'lQb2xpY3lSC3JlcGx5UG9saWN5EikKEHBhaWRfcGFydG5lcnNoaXAYCCABKAhSD3BhaWRQYXJ0'
     'bmVyc2hpcBIgCgxtYWRlX3dpdGhfYWkYCSABKAhSCm1hZGVXaXRoQWkSLwoEcG9sbBgKIAEoCz'
     'IbLmR6ZXJvdGgucG9zdHMudjEuUG9sbERyYWZ0UgRwb2xsEiEKDGNvbW11bml0eV9pZBgLIAEo'
-    'CVILY29tbXVuaXR5SWQSGwoJYmVhY29uX2lkGAwgASgJUghiZWFjb25JZA==');
+    'CVILY29tbXVuaXR5SWQSGwoJYmVhY29uX2lkGAwgASgJUghiZWFjb25JZBJDCg1jb250ZW50X2'
+    'xhYmVsGA0gASgOMh4uZHplcm90aC5wb3N0cy52MS5Db250ZW50TGFiZWxSDGNvbnRlbnRMYWJl'
+    'bA==');
 
 @$core.Deprecated('Use createPostResponseDescriptor instead')
 const CreatePostResponse$json = {
@@ -813,6 +890,18 @@ const GetThreadRequest$json = {
       '6': '.dzeroth.posts.v1.ReplySort',
       '10': 'sort'
     },
+    {
+      '1': 'include_hidden_by_author',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '9': 0,
+      '10': 'includeHiddenByAuthor',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_include_hidden_by_author'},
   ],
 };
 
@@ -820,7 +909,9 @@ const GetThreadRequest$json = {
 final $typed_data.Uint8List getThreadRequestDescriptor = $convert.base64Decode(
     'ChBHZXRUaHJlYWRSZXF1ZXN0EhcKB3Bvc3RfaWQYASABKAlSBnBvc3RJZBIbCglwYWdlX3Npem'
     'UYAiABKAVSCHBhZ2VTaXplEh0KCnBhZ2VfdG9rZW4YAyABKAlSCXBhZ2VUb2tlbhIvCgRzb3J0'
-    'GAQgASgOMhsuZHplcm90aC5wb3N0cy52MS5SZXBseVNvcnRSBHNvcnQ=');
+    'GAQgASgOMhsuZHplcm90aC5wb3N0cy52MS5SZXBseVNvcnRSBHNvcnQSPAoYaW5jbHVkZV9oaW'
+    'RkZW5fYnlfYXV0aG9yGAUgASgISABSFWluY2x1ZGVIaWRkZW5CeUF1dGhvcogBAUIbChlfaW5j'
+    'bHVkZV9oaWRkZW5fYnlfYXV0aG9y');
 
 @$core.Deprecated('Use getThreadResponseDescriptor instead')
 const GetThreadResponse$json = {
@@ -985,6 +1076,14 @@ const ScheduledPost$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'createdAt'
     },
+    {
+      '1': 'content_label',
+      '3': 12,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ContentLabel',
+      '10': 'contentLabel'
+    },
   ],
 };
 
@@ -999,7 +1098,8 @@ final $typed_data.Uint8List scheduledPostDescriptor = $convert.base64Decode(
     'GAggASgOMiUuZHplcm90aC5wb3N0cy52MS5TY2hlZHVsZWRQb3N0U3RhdHVzUgZzdGF0dXMSFw'
     'oHcG9zdF9pZBgJIAEoCVIGcG9zdElkEkAKB2ZhaWx1cmUYCiABKA4yJi5kemVyb3RoLnBvc3Rz'
     'LnYxLlNjaGVkdWxlZFBvc3RGYWlsdXJlUgdmYWlsdXJlEjkKCmNyZWF0ZWRfYXQYCyABKAsyGi'
-    '5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQ=');
+    '5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQSQwoNY29udGVudF9sYWJlbBgM'
+    'IAEoDjIeLmR6ZXJvdGgucG9zdHMudjEuQ29udGVudExhYmVsUgxjb250ZW50TGFiZWw=');
 
 @$core.Deprecated('Use schedulePostRequestDescriptor instead')
 const SchedulePostRequest$json = {
@@ -1027,6 +1127,14 @@ const SchedulePostRequest$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'publishAt'
     },
+    {
+      '1': 'content_label',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.posts.v1.ContentLabel',
+      '10': 'contentLabel'
+    },
   ],
 };
 
@@ -1038,7 +1146,8 @@ final $typed_data.Uint8List schedulePostRequestDescriptor = $convert.base64Decod
     'kYBSABKA4yHS5kemVyb3RoLnBvc3RzLnYxLlJlcGx5UG9saWN5UgtyZXBseVBvbGljeRIpChBw'
     'YWlkX3BhcnRuZXJzaGlwGAYgASgIUg9wYWlkUGFydG5lcnNoaXASIAoMbWFkZV93aXRoX2FpGA'
     'cgASgIUgptYWRlV2l0aEFpEjkKCnB1Ymxpc2hfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYu'
-    'VGltZXN0YW1wUglwdWJsaXNoQXQ=');
+    'VGltZXN0YW1wUglwdWJsaXNoQXQSQwoNY29udGVudF9sYWJlbBgJIAEoDjIeLmR6ZXJvdGgucG'
+    '9zdHMudjEuQ29udGVudExhYmVsUgxjb250ZW50TGFiZWw=');
 
 @$core.Deprecated('Use schedulePostResponseDescriptor instead')
 const SchedulePostResponse$json = {
@@ -1288,6 +1397,36 @@ final $typed_data.Uint8List getPostCountersResponseDescriptor =
         'ChdHZXRQb3N0Q291bnRlcnNSZXNwb25zZRI6Cghjb3VudGVycxgBIAMoCzIeLmR6ZXJvdGgucG'
         '9zdHMudjEuUG9zdENvdW50ZXJzUghjb3VudGVycw==');
 
+@$core.Deprecated('Use setReplyHiddenRequestDescriptor instead')
+const SetReplyHiddenRequest$json = {
+  '1': 'SetReplyHiddenRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'reply_post_id', '3': 2, '4': 1, '5': 9, '10': 'replyPostId'},
+    {'1': 'hidden', '3': 3, '4': 1, '5': 8, '10': 'hidden'},
+  ],
+};
+
+/// Descriptor for `SetReplyHiddenRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setReplyHiddenRequestDescriptor = $convert.base64Decode(
+    'ChVTZXRSZXBseUhpZGRlblJlcXVlc3QSJwoPaWRlbXBvdGVuY3lfa2V5GAEgASgJUg5pZGVtcG'
+    '90ZW5jeUtleRIiCg1yZXBseV9wb3N0X2lkGAIgASgJUgtyZXBseVBvc3RJZBIWCgZoaWRkZW4Y'
+    'AyABKAhSBmhpZGRlbg==');
+
+@$core.Deprecated('Use setReplyHiddenResponseDescriptor instead')
+const SetReplyHiddenResponse$json = {
+  '1': 'SetReplyHiddenResponse',
+  '2': [
+    {'1': 'hidden_by_author', '3': 1, '4': 1, '5': 8, '10': 'hiddenByAuthor'},
+  ],
+};
+
+/// Descriptor for `SetReplyHiddenResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setReplyHiddenResponseDescriptor =
+    $convert.base64Decode(
+        'ChZTZXRSZXBseUhpZGRlblJlc3BvbnNlEigKEGhpZGRlbl9ieV9hdXRob3IYASABKAhSDmhpZG'
+        'RlbkJ5QXV0aG9y');
+
 const $core.Map<$core.String, $core.dynamic> PostServiceBase$json = {
   '1': 'PostService',
   '2': [
@@ -1351,6 +1490,11 @@ const $core.Map<$core.String, $core.dynamic> PostServiceBase$json = {
       '3': '.dzeroth.posts.v1.GetPostCountersResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'SetReplyHidden',
+      '2': '.dzeroth.posts.v1.SetReplyHiddenRequest',
+      '3': '.dzeroth.posts.v1.SetReplyHiddenResponse'
+    },
   ],
 };
 
@@ -1402,6 +1546,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.posts.v1.GetPostCountersRequest': GetPostCountersRequest$json,
   '.dzeroth.posts.v1.GetPostCountersResponse': GetPostCountersResponse$json,
   '.dzeroth.posts.v1.PostCounters': PostCounters$json,
+  '.dzeroth.posts.v1.SetReplyHiddenRequest': SetReplyHiddenRequest$json,
+  '.dzeroth.posts.v1.SetReplyHiddenResponse': SetReplyHiddenResponse$json,
 };
 
 /// Descriptor for `PostService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1426,4 +1572,6 @@ final $typed_data.Uint8List postServiceDescriptor = $convert.base64Decode(
     'VkdWxlZFBvc3QSLC5kemVyb3RoLnBvc3RzLnYxLlVwZGF0ZVNjaGVkdWxlZFBvc3RSZXF1ZXN0'
     'Gi0uZHplcm90aC5wb3N0cy52MS5VcGRhdGVTY2hlZHVsZWRQb3N0UmVzcG9uc2USawoPR2V0UG'
     '9zdENvdW50ZXJzEiguZHplcm90aC5wb3N0cy52MS5HZXRQb3N0Q291bnRlcnNSZXF1ZXN0Giku'
-    'ZHplcm90aC5wb3N0cy52MS5HZXRQb3N0Q291bnRlcnNSZXNwb25zZSIDkAIB');
+    'ZHplcm90aC5wb3N0cy52MS5HZXRQb3N0Q291bnRlcnNSZXNwb25zZSIDkAIBEmMKDlNldFJlcG'
+    'x5SGlkZGVuEicuZHplcm90aC5wb3N0cy52MS5TZXRSZXBseUhpZGRlblJlcXVlc3QaKC5kemVy'
+    'b3RoLnBvc3RzLnYxLlNldFJlcGx5SGlkZGVuUmVzcG9uc2U=');

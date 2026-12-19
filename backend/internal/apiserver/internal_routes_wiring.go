@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
@@ -38,7 +39,9 @@ type internalRouteDeps struct {
 	postsCache      *posts.Cache
 	postsSvc        posts.Service
 	billingMod      billingModule
+	notifRepo       *notifications.FirestoreRepo
 	notifFanout     *notifications.Fanout
+	beaconsRepo     *beacons.FirestoreRepo
 	realtimeHub     *realtime.Hub
 }
 
@@ -66,6 +69,20 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 		trendsRefresher,
 		mediaOrphanSweepStep{sweeper: mediaMod.orphans, mode: cfg.MediaOrphanSweep, limit: media.OrphanSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
 		ciphertextStep,
+		notifications.DigestSweep{
+			Lister:      d.notifRepo,
+			GloballyOff: func() bool { return featureFlags.GloballyOff(notifications.EthicalEngagementFlagName) },
+			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
+			Log:         log,
+			Now:         time.Now,
+		},
+		beacons.RecurringSweep{
+			Store:       d.beaconsRepo,
+			GloballyOff: func() bool { return featureFlags.GloballyOff(beacons.EthicalEngagementFlagName) },
+			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
+			Log:         log,
+			Now:         time.Now,
+		},
 	}, log, cfg.ProjectID, time.Now))
 	// The daily rankings rollup rides the same hourly tick last, at most once a day from 02:30 IST (rankings_wiring.go).
 	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}

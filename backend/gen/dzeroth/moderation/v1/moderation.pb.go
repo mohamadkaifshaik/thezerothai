@@ -690,8 +690,11 @@ type ReportContentRequest struct {
 	// reported encrypted message is readable by the operator; report_key is never stored. This is the only place the
 	// server reads message content of an encrypted conversation, and only what the reporter discloses.
 	MessagePayload []byte `protobuf:"bytes,6,opt,name=message_payload,json=messagePayload,proto3" json:"message_payload,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Optional client install token (<= 128 printable chars), hashed server-side via keyed HMAC for
+	// anti-brigading cluster detection (FEATURE_REPORT_INTEGRITY). Never stored raw.
+	DeviceToken   string `protobuf:"bytes,7,opt,name=device_token,json=deviceToken,proto3" json:"device_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReportContentRequest) Reset() {
@@ -764,6 +767,13 @@ func (x *ReportContentRequest) GetMessagePayload() []byte {
 		return x.MessagePayload
 	}
 	return nil
+}
+
+func (x *ReportContentRequest) GetDeviceToken() string {
+	if x != nil {
+		return x.DeviceToken
+	}
+	return ""
 }
 
 type ReportContentResponse struct {
@@ -900,7 +910,9 @@ type ModerationCase struct {
 	PreservationHold bool `protobuf:"varint,19,opt,name=preservation_hold,json=preservationHold,proto3" json:"preservation_hold,omitempty"`
 	// Server-computed phishing/spam signals of the links in the reported snapshots (SHORTENER, IP_HOST, PUNYCODE,
 	// USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
-	LinkFlags     []string `protobuf:"bytes,20,rep,name=link_flags,json=linkFlags,proto3" json:"link_flags,omitempty"`
+	LinkFlags []string `protobuf:"bytes,20,rep,name=link_flags,json=linkFlags,proto3" json:"link_flags,omitempty"`
+	// Anti-brigading cluster summary computed from reports on this target (FEATURE_REPORT_INTEGRITY).
+	Cluster       *ReportClusterSummary `protobuf:"bytes,21,opt,name=cluster,proto3" json:"cluster,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1075,6 +1087,97 @@ func (x *ModerationCase) GetLinkFlags() []string {
 	return nil
 }
 
+func (x *ModerationCase) GetCluster() *ReportClusterSummary {
+	if x != nil {
+		return x.Cluster
+	}
+	return nil
+}
+
+type ReportClusterSummary struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	UniqueDevices     int32                  `protobuf:"varint,1,opt,name=unique_devices,json=uniqueDevices,proto3" json:"unique_devices,omitempty"`
+	UniqueSubnets     int32                  `protobuf:"varint,2,opt,name=unique_subnets,json=uniqueSubnets,proto3" json:"unique_subnets,omitempty"`
+	BurstCount_5M     int32                  `protobuf:"varint,3,opt,name=burst_count_5m,json=burstCount5m,proto3" json:"burst_count_5m,omitempty"`
+	YoungAccountCount int32                  `protobuf:"varint,4,opt,name=young_account_count,json=youngAccountCount,proto3" json:"young_account_count,omitempty"`
+	LastBurstAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_burst_at,json=lastBurstAt,proto3" json:"last_burst_at,omitempty"`
+	LockedDown        bool                   `protobuf:"varint,6,opt,name=locked_down,json=lockedDown,proto3" json:"locked_down,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ReportClusterSummary) Reset() {
+	*x = ReportClusterSummary{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportClusterSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportClusterSummary) ProtoMessage() {}
+
+func (x *ReportClusterSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportClusterSummary.ProtoReflect.Descriptor instead.
+func (*ReportClusterSummary) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ReportClusterSummary) GetUniqueDevices() int32 {
+	if x != nil {
+		return x.UniqueDevices
+	}
+	return 0
+}
+
+func (x *ReportClusterSummary) GetUniqueSubnets() int32 {
+	if x != nil {
+		return x.UniqueSubnets
+	}
+	return 0
+}
+
+func (x *ReportClusterSummary) GetBurstCount_5M() int32 {
+	if x != nil {
+		return x.BurstCount_5M
+	}
+	return 0
+}
+
+func (x *ReportClusterSummary) GetYoungAccountCount() int32 {
+	if x != nil {
+		return x.YoungAccountCount
+	}
+	return 0
+}
+
+func (x *ReportClusterSummary) GetLastBurstAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastBurstAt
+	}
+	return nil
+}
+
+func (x *ReportClusterSummary) GetLockedDown() bool {
+	if x != nil {
+		return x.LockedDown
+	}
+	return false
+}
+
 type CaseReport struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	ReportId    string                 `protobuf:"bytes,1,opt,name=report_id,json=reportId,proto3" json:"report_id,omitempty"`
@@ -1091,7 +1194,7 @@ type CaseReport struct {
 
 func (x *CaseReport) Reset() {
 	*x = CaseReport{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[4]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1103,7 +1206,7 @@ func (x *CaseReport) String() string {
 func (*CaseReport) ProtoMessage() {}
 
 func (x *CaseReport) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[4]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1116,7 +1219,7 @@ func (x *CaseReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseReport.ProtoReflect.Descriptor instead.
 func (*CaseReport) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CaseReport) GetReportId() string {
@@ -1186,7 +1289,7 @@ type CaseEvidence struct {
 
 func (x *CaseEvidence) Reset() {
 	*x = CaseEvidence{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[5]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1198,7 +1301,7 @@ func (x *CaseEvidence) String() string {
 func (*CaseEvidence) ProtoMessage() {}
 
 func (x *CaseEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[5]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1211,7 +1314,7 @@ func (x *CaseEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseEvidence.ProtoReflect.Descriptor instead.
 func (*CaseEvidence) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CaseEvidence) GetFields() []*EvidenceField {
@@ -1259,7 +1362,7 @@ type EvidenceField struct {
 
 func (x *EvidenceField) Reset() {
 	*x = EvidenceField{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[6]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1271,7 +1374,7 @@ func (x *EvidenceField) String() string {
 func (*EvidenceField) ProtoMessage() {}
 
 func (x *EvidenceField) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[6]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1284,7 +1387,7 @@ func (x *EvidenceField) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EvidenceField.ProtoReflect.Descriptor instead.
 func (*EvidenceField) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EvidenceField) GetLabel() string {
@@ -1318,7 +1421,7 @@ type AuditTrailEntry struct {
 
 func (x *AuditTrailEntry) Reset() {
 	*x = AuditTrailEntry{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[7]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1330,7 +1433,7 @@ func (x *AuditTrailEntry) String() string {
 func (*AuditTrailEntry) ProtoMessage() {}
 
 func (x *AuditTrailEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[7]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1343,7 +1446,7 @@ func (x *AuditTrailEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditTrailEntry.ProtoReflect.Descriptor instead.
 func (*AuditTrailEntry) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AuditTrailEntry) GetAction() string {
@@ -1410,7 +1513,7 @@ type GetStaffRoleRequest struct {
 
 func (x *GetStaffRoleRequest) Reset() {
 	*x = GetStaffRoleRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[8]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1525,7 @@ func (x *GetStaffRoleRequest) String() string {
 func (*GetStaffRoleRequest) ProtoMessage() {}
 
 func (x *GetStaffRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[8]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +1538,7 @@ func (x *GetStaffRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStaffRoleRequest.ProtoReflect.Descriptor instead.
 func (*GetStaffRoleRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{9}
 }
 
 type GetStaffRoleResponse struct {
@@ -1447,7 +1550,7 @@ type GetStaffRoleResponse struct {
 
 func (x *GetStaffRoleResponse) Reset() {
 	*x = GetStaffRoleResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[9]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1459,7 +1562,7 @@ func (x *GetStaffRoleResponse) String() string {
 func (*GetStaffRoleResponse) ProtoMessage() {}
 
 func (x *GetStaffRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[9]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1472,7 +1575,7 @@ func (x *GetStaffRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStaffRoleResponse.ProtoReflect.Descriptor instead.
 func (*GetStaffRoleResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetStaffRoleResponse) GetRole() StaffRole {
@@ -1495,7 +1598,7 @@ type ListCasesRequest struct {
 
 func (x *ListCasesRequest) Reset() {
 	*x = ListCasesRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[10]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +1610,7 @@ func (x *ListCasesRequest) String() string {
 func (*ListCasesRequest) ProtoMessage() {}
 
 func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[10]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +1623,7 @@ func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCasesRequest.ProtoReflect.Descriptor instead.
 func (*ListCasesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListCasesRequest) GetState() CaseState {
@@ -1568,7 +1671,7 @@ type ListCasesResponse struct {
 
 func (x *ListCasesResponse) Reset() {
 	*x = ListCasesResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[11]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1580,7 +1683,7 @@ func (x *ListCasesResponse) String() string {
 func (*ListCasesResponse) ProtoMessage() {}
 
 func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[11]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1593,7 +1696,7 @@ func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCasesResponse.ProtoReflect.Descriptor instead.
 func (*ListCasesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListCasesResponse) GetCases() []*ModerationCase {
@@ -1619,7 +1722,7 @@ type GetCaseRequest struct {
 
 func (x *GetCaseRequest) Reset() {
 	*x = GetCaseRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[12]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +1734,7 @@ func (x *GetCaseRequest) String() string {
 func (*GetCaseRequest) ProtoMessage() {}
 
 func (x *GetCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[12]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +1747,7 @@ func (x *GetCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaseRequest.ProtoReflect.Descriptor instead.
 func (*GetCaseRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetCaseRequest) GetCaseId() string {
@@ -1666,7 +1769,7 @@ type GetCaseResponse struct {
 
 func (x *GetCaseResponse) Reset() {
 	*x = GetCaseResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[13]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1678,7 +1781,7 @@ func (x *GetCaseResponse) String() string {
 func (*GetCaseResponse) ProtoMessage() {}
 
 func (x *GetCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[13]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1691,7 +1794,7 @@ func (x *GetCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaseResponse.ProtoReflect.Descriptor instead.
 func (*GetCaseResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetCaseResponse) GetCase() *ModerationCase {
@@ -1732,7 +1835,7 @@ type ClaimCaseRequest struct {
 
 func (x *ClaimCaseRequest) Reset() {
 	*x = ClaimCaseRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[14]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1744,7 +1847,7 @@ func (x *ClaimCaseRequest) String() string {
 func (*ClaimCaseRequest) ProtoMessage() {}
 
 func (x *ClaimCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[14]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1757,7 +1860,7 @@ func (x *ClaimCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimCaseRequest.ProtoReflect.Descriptor instead.
 func (*ClaimCaseRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ClaimCaseRequest) GetCaseId() string {
@@ -1783,7 +1886,7 @@ type ClaimCaseResponse struct {
 
 func (x *ClaimCaseResponse) Reset() {
 	*x = ClaimCaseResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[15]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +1898,7 @@ func (x *ClaimCaseResponse) String() string {
 func (*ClaimCaseResponse) ProtoMessage() {}
 
 func (x *ClaimCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[15]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +1911,7 @@ func (x *ClaimCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimCaseResponse.ProtoReflect.Descriptor instead.
 func (*ClaimCaseResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{15}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ClaimCaseResponse) GetCase() *ModerationCase {
@@ -1828,7 +1931,7 @@ type ReleaseCaseRequest struct {
 
 func (x *ReleaseCaseRequest) Reset() {
 	*x = ReleaseCaseRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[16]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1840,7 +1943,7 @@ func (x *ReleaseCaseRequest) String() string {
 func (*ReleaseCaseRequest) ProtoMessage() {}
 
 func (x *ReleaseCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[16]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1853,7 +1956,7 @@ func (x *ReleaseCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseCaseRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseCaseRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{16}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReleaseCaseRequest) GetCaseId() string {
@@ -1879,7 +1982,7 @@ type ReleaseCaseResponse struct {
 
 func (x *ReleaseCaseResponse) Reset() {
 	*x = ReleaseCaseResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[17]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1891,7 +1994,7 @@ func (x *ReleaseCaseResponse) String() string {
 func (*ReleaseCaseResponse) ProtoMessage() {}
 
 func (x *ReleaseCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[17]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1904,7 +2007,7 @@ func (x *ReleaseCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseCaseResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseCaseResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{17}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReleaseCaseResponse) GetCase() *ModerationCase {
@@ -1929,7 +2032,7 @@ type ResolveCaseRequest struct {
 
 func (x *ResolveCaseRequest) Reset() {
 	*x = ResolveCaseRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[18]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1941,7 +2044,7 @@ func (x *ResolveCaseRequest) String() string {
 func (*ResolveCaseRequest) ProtoMessage() {}
 
 func (x *ResolveCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[18]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1954,7 +2057,7 @@ func (x *ResolveCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveCaseRequest.ProtoReflect.Descriptor instead.
 func (*ResolveCaseRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{18}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ResolveCaseRequest) GetCaseId() string {
@@ -2010,7 +2113,7 @@ type ResolveCaseResponse struct {
 
 func (x *ResolveCaseResponse) Reset() {
 	*x = ResolveCaseResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[19]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2022,7 +2125,7 @@ func (x *ResolveCaseResponse) String() string {
 func (*ResolveCaseResponse) ProtoMessage() {}
 
 func (x *ResolveCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[19]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2035,7 +2138,7 @@ func (x *ResolveCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveCaseResponse.ProtoReflect.Descriptor instead.
 func (*ResolveCaseResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{19}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ResolveCaseResponse) GetCase() *ModerationCase {
@@ -2076,7 +2179,7 @@ type Enforcement struct {
 
 func (x *Enforcement) Reset() {
 	*x = Enforcement{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[20]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2088,7 +2191,7 @@ func (x *Enforcement) String() string {
 func (*Enforcement) ProtoMessage() {}
 
 func (x *Enforcement) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[20]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2101,7 +2204,7 @@ func (x *Enforcement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Enforcement.ProtoReflect.Descriptor instead.
 func (*Enforcement) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{20}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Enforcement) GetEnforcementId() string {
@@ -2191,7 +2294,7 @@ type StaffEnforcement struct {
 
 func (x *StaffEnforcement) Reset() {
 	*x = StaffEnforcement{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[21]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2203,7 +2306,7 @@ func (x *StaffEnforcement) String() string {
 func (*StaffEnforcement) ProtoMessage() {}
 
 func (x *StaffEnforcement) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[21]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2216,7 +2319,7 @@ func (x *StaffEnforcement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StaffEnforcement.ProtoReflect.Descriptor instead.
 func (*StaffEnforcement) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{21}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *StaffEnforcement) GetEnforcement() *Enforcement {
@@ -2276,7 +2379,7 @@ type GetMyEnforcementsRequest struct {
 
 func (x *GetMyEnforcementsRequest) Reset() {
 	*x = GetMyEnforcementsRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[22]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2288,7 +2391,7 @@ func (x *GetMyEnforcementsRequest) String() string {
 func (*GetMyEnforcementsRequest) ProtoMessage() {}
 
 func (x *GetMyEnforcementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[22]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2301,7 +2404,7 @@ func (x *GetMyEnforcementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyEnforcementsRequest.ProtoReflect.Descriptor instead.
 func (*GetMyEnforcementsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{22}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{23}
 }
 
 type GetMyEnforcementsResponse struct {
@@ -2313,7 +2416,7 @@ type GetMyEnforcementsResponse struct {
 
 func (x *GetMyEnforcementsResponse) Reset() {
 	*x = GetMyEnforcementsResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[23]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2325,7 +2428,7 @@ func (x *GetMyEnforcementsResponse) String() string {
 func (*GetMyEnforcementsResponse) ProtoMessage() {}
 
 func (x *GetMyEnforcementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[23]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2338,7 +2441,7 @@ func (x *GetMyEnforcementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMyEnforcementsResponse.ProtoReflect.Descriptor instead.
 func (*GetMyEnforcementsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{23}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetMyEnforcementsResponse) GetEnforcements() []*Enforcement {
@@ -2359,7 +2462,7 @@ type SubmitAppealRequest struct {
 
 func (x *SubmitAppealRequest) Reset() {
 	*x = SubmitAppealRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[24]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2371,7 +2474,7 @@ func (x *SubmitAppealRequest) String() string {
 func (*SubmitAppealRequest) ProtoMessage() {}
 
 func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[24]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2384,7 +2487,7 @@ func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealRequest.ProtoReflect.Descriptor instead.
 func (*SubmitAppealRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{24}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SubmitAppealRequest) GetEnforcementId() string {
@@ -2417,7 +2520,7 @@ type SubmitAppealResponse struct {
 
 func (x *SubmitAppealResponse) Reset() {
 	*x = SubmitAppealResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[25]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2429,7 +2532,7 @@ func (x *SubmitAppealResponse) String() string {
 func (*SubmitAppealResponse) ProtoMessage() {}
 
 func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[25]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2442,7 +2545,7 @@ func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitAppealResponse.ProtoReflect.Descriptor instead.
 func (*SubmitAppealResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{25}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SubmitAppealResponse) GetEnforcement() *Enforcement {
@@ -2467,7 +2570,7 @@ type EnforceAccountRequest struct {
 
 func (x *EnforceAccountRequest) Reset() {
 	*x = EnforceAccountRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[26]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2479,7 +2582,7 @@ func (x *EnforceAccountRequest) String() string {
 func (*EnforceAccountRequest) ProtoMessage() {}
 
 func (x *EnforceAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[26]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2492,7 +2595,7 @@ func (x *EnforceAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnforceAccountRequest.ProtoReflect.Descriptor instead.
 func (*EnforceAccountRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{26}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *EnforceAccountRequest) GetCaseId() string {
@@ -2546,7 +2649,7 @@ type EnforceAccountResponse struct {
 
 func (x *EnforceAccountResponse) Reset() {
 	*x = EnforceAccountResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[27]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2558,7 +2661,7 @@ func (x *EnforceAccountResponse) String() string {
 func (*EnforceAccountResponse) ProtoMessage() {}
 
 func (x *EnforceAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[27]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2571,7 +2674,7 @@ func (x *EnforceAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnforceAccountResponse.ProtoReflect.Descriptor instead.
 func (*EnforceAccountResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{27}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *EnforceAccountResponse) GetEnforcement() *StaffEnforcement {
@@ -2591,7 +2694,7 @@ type ListAppealsRequest struct {
 
 func (x *ListAppealsRequest) Reset() {
 	*x = ListAppealsRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[28]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2603,7 +2706,7 @@ func (x *ListAppealsRequest) String() string {
 func (*ListAppealsRequest) ProtoMessage() {}
 
 func (x *ListAppealsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[28]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2616,7 +2719,7 @@ func (x *ListAppealsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppealsRequest.ProtoReflect.Descriptor instead.
 func (*ListAppealsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{28}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListAppealsRequest) GetPageSize() int32 {
@@ -2643,7 +2746,7 @@ type ListAppealsResponse struct {
 
 func (x *ListAppealsResponse) Reset() {
 	*x = ListAppealsResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[29]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2655,7 +2758,7 @@ func (x *ListAppealsResponse) String() string {
 func (*ListAppealsResponse) ProtoMessage() {}
 
 func (x *ListAppealsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[29]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2668,7 +2771,7 @@ func (x *ListAppealsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppealsResponse.ProtoReflect.Descriptor instead.
 func (*ListAppealsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{29}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListAppealsResponse) GetAppeals() []*StaffEnforcement {
@@ -2697,7 +2800,7 @@ type ResolveAppealRequest struct {
 
 func (x *ResolveAppealRequest) Reset() {
 	*x = ResolveAppealRequest{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[30]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2709,7 +2812,7 @@ func (x *ResolveAppealRequest) String() string {
 func (*ResolveAppealRequest) ProtoMessage() {}
 
 func (x *ResolveAppealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[30]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2722,7 +2825,7 @@ func (x *ResolveAppealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveAppealRequest.ProtoReflect.Descriptor instead.
 func (*ResolveAppealRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{30}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ResolveAppealRequest) GetEnforcementId() string {
@@ -2755,7 +2858,7 @@ type ResolveAppealResponse struct {
 
 func (x *ResolveAppealResponse) Reset() {
 	*x = ResolveAppealResponse{}
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[31]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2767,7 +2870,7 @@ func (x *ResolveAppealResponse) String() string {
 func (*ResolveAppealResponse) ProtoMessage() {}
 
 func (x *ResolveAppealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[31]
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2780,7 +2883,7 @@ func (x *ResolveAppealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveAppealResponse.ProtoReflect.Descriptor instead.
 func (*ResolveAppealResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{31}
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ResolveAppealResponse) GetEnforcement() *StaffEnforcement {
@@ -2790,11 +2893,140 @@ func (x *ResolveAppealResponse) GetEnforcement() *StaffEnforcement {
 	return nil
 }
 
+type SetContentLockdownRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	PostId         string                 `protobuf:"bytes,2,opt,name=post_id,json=postId,proto3" json:"post_id,omitempty"`
+	Locked         bool                   `protobuf:"varint,3,opt,name=locked,proto3" json:"locked,omitempty"`
+	Reason         string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Optional duration in hours (default 24, max 72). Ignored when locked = false.
+	DurationHours int32 `protobuf:"varint,5,opt,name=duration_hours,json=durationHours,proto3" json:"duration_hours,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetContentLockdownRequest) Reset() {
+	*x = SetContentLockdownRequest{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetContentLockdownRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetContentLockdownRequest) ProtoMessage() {}
+
+func (x *SetContentLockdownRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetContentLockdownRequest.ProtoReflect.Descriptor instead.
+func (*SetContentLockdownRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SetContentLockdownRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *SetContentLockdownRequest) GetPostId() string {
+	if x != nil {
+		return x.PostId
+	}
+	return ""
+}
+
+func (x *SetContentLockdownRequest) GetLocked() bool {
+	if x != nil {
+		return x.Locked
+	}
+	return false
+}
+
+func (x *SetContentLockdownRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SetContentLockdownRequest) GetDurationHours() int32 {
+	if x != nil {
+		return x.DurationHours
+	}
+	return 0
+}
+
+type SetContentLockdownResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Locked        bool                   `protobuf:"varint,1,opt,name=locked,proto3" json:"locked,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetContentLockdownResponse) Reset() {
+	*x = SetContentLockdownResponse{}
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetContentLockdownResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetContentLockdownResponse) ProtoMessage() {}
+
+func (x *SetContentLockdownResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_moderation_v1_moderation_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetContentLockdownResponse.ProtoReflect.Descriptor instead.
+func (*SetContentLockdownResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *SetContentLockdownResponse) GetLocked() bool {
+	if x != nil {
+		return x.Locked
+	}
+	return false
+}
+
+func (x *SetContentLockdownResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 var File_dzeroth_moderation_v1_moderation_proto protoreflect.FileDescriptor
 
 const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\n" +
-	"&dzeroth/moderation/v1/moderation.proto\x12\x15dzeroth.moderation.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x02\n" +
+	"&dzeroth/moderation/v1/moderation.proto\x12\x15dzeroth.moderation.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc9\x02\n" +
 	"\x14ReportContentRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12H\n" +
 	"\vtarget_type\x18\x02 \x01(\x0e2'.dzeroth.moderation.v1.ReportTargetTypeR\n" +
@@ -2802,13 +3034,14 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\ttarget_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x02R\btargetId\x12;\n" +
 	"\x06reason\x18\x04 \x01(\x0e2#.dzeroth.moderation.v1.ReportReasonR\x06reason\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x12'\n" +
-	"\x0fmessage_payload\x18\x06 \x01(\fR\x0emessagePayload\"_\n" +
+	"\x0fmessage_payload\x18\x06 \x01(\fR\x0emessagePayload\x12!\n" +
+	"\fdevice_token\x18\a \x01(\tR\vdeviceToken\"_\n" +
 	"\x15ReportContentResponse\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12)\n" +
 	"\x10already_reported\x18\x02 \x01(\bR\x0falreadyReported\"`\n" +
 	"\vReasonCount\x12;\n" +
 	"\x06reason\x18\x01 \x01(\x0e2#.dzeroth.moderation.v1.ReportReasonR\x06reason\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x05R\x05count\"\xe9\a\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\xb0\b\n" +
 	"\x0eModerationCase\x12\x17\n" +
 	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12H\n" +
 	"\vtarget_type\x18\x02 \x01(\x0e2'.dzeroth.moderation.v1.ReportTargetTypeR\n" +
@@ -2836,7 +3069,16 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"resolvedAt\x12+\n" +
 	"\x11preservation_hold\x18\x13 \x01(\bR\x10preservationHold\x12\x1d\n" +
 	"\n" +
-	"link_flags\x18\x14 \x03(\tR\tlinkFlags\"\xb7\x02\n" +
+	"link_flags\x18\x14 \x03(\tR\tlinkFlags\x12E\n" +
+	"\acluster\x18\x15 \x01(\v2+.dzeroth.moderation.v1.ReportClusterSummaryR\acluster\"\x9b\x02\n" +
+	"\x14ReportClusterSummary\x12%\n" +
+	"\x0eunique_devices\x18\x01 \x01(\x05R\runiqueDevices\x12%\n" +
+	"\x0eunique_subnets\x18\x02 \x01(\x05R\runiqueSubnets\x12$\n" +
+	"\x0eburst_count_5m\x18\x03 \x01(\x05R\fburstCount5m\x12.\n" +
+	"\x13young_account_count\x18\x04 \x01(\x05R\x11youngAccountCount\x12>\n" +
+	"\rlast_burst_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vlastBurstAt\x12\x1f\n" +
+	"\vlocked_down\x18\x06 \x01(\bR\n" +
+	"lockedDown\"\xb7\x02\n" +
 	"\n" +
 	"CaseReport\x12\x1b\n" +
 	"\treport_id\x18\x01 \x01(\tR\breportId\x12;\n" +
@@ -2966,7 +3208,17 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\bdecision\x18\x02 \x01(\x0e2%.dzeroth.moderation.v1.AppealDecisionR\bdecision\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\"b\n" +
 	"\x15ResolveAppealResponse\x12I\n" +
-	"\venforcement\x18\x01 \x01(\v2'.dzeroth.moderation.v1.StaffEnforcementR\venforcement*\x97\x02\n" +
+	"\venforcement\x18\x01 \x01(\v2'.dzeroth.moderation.v1.StaffEnforcementR\venforcement\"\xb4\x01\n" +
+	"\x19SetContentLockdownRequest\x12'\n" +
+	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x17\n" +
+	"\apost_id\x18\x02 \x01(\tR\x06postId\x12\x16\n" +
+	"\x06locked\x18\x03 \x01(\bR\x06locked\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12%\n" +
+	"\x0eduration_hours\x18\x05 \x01(\x05R\rdurationHours\"o\n" +
+	"\x1aSetContentLockdownResponse\x12\x16\n" +
+	"\x06locked\x18\x01 \x01(\bR\x06locked\x129\n" +
+	"\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt*\x97\x02\n" +
 	"\x10ReportTargetType\x12\"\n" +
 	"\x1eREPORT_TARGET_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REPORT_TARGET_TYPE_POST\x10\x01\x12\x1e\n" +
@@ -3041,7 +3293,7 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\x11ModerationService\x12j\n" +
 	"\rReportContent\x12+.dzeroth.moderation.v1.ReportContentRequest\x1a,.dzeroth.moderation.v1.ReportContentResponse\x12{\n" +
 	"\x11GetMyEnforcements\x12/.dzeroth.moderation.v1.GetMyEnforcementsRequest\x1a0.dzeroth.moderation.v1.GetMyEnforcementsResponse\"\x03\x90\x02\x01\x12g\n" +
-	"\fSubmitAppeal\x12*.dzeroth.moderation.v1.SubmitAppealRequest\x1a+.dzeroth.moderation.v1.SubmitAppealResponse2\xbc\a\n" +
+	"\fSubmitAppeal\x12*.dzeroth.moderation.v1.SubmitAppealRequest\x1a+.dzeroth.moderation.v1.SubmitAppealResponse2\xb7\b\n" +
 	"\x16ModerationAdminService\x12l\n" +
 	"\fGetStaffRole\x12*.dzeroth.moderation.v1.GetStaffRoleRequest\x1a+.dzeroth.moderation.v1.GetStaffRoleResponse\"\x03\x90\x02\x01\x12c\n" +
 	"\tListCases\x12'.dzeroth.moderation.v1.ListCasesRequest\x1a(.dzeroth.moderation.v1.ListCasesResponse\"\x03\x90\x02\x01\x12]\n" +
@@ -3051,7 +3303,8 @@ const file_dzeroth_moderation_v1_moderation_proto_rawDesc = "" +
 	"\vResolveCase\x12).dzeroth.moderation.v1.ResolveCaseRequest\x1a*.dzeroth.moderation.v1.ResolveCaseResponse\x12m\n" +
 	"\x0eEnforceAccount\x12,.dzeroth.moderation.v1.EnforceAccountRequest\x1a-.dzeroth.moderation.v1.EnforceAccountResponse\x12i\n" +
 	"\vListAppeals\x12).dzeroth.moderation.v1.ListAppealsRequest\x1a*.dzeroth.moderation.v1.ListAppealsResponse\"\x03\x90\x02\x01\x12j\n" +
-	"\rResolveAppeal\x12+.dzeroth.moderation.v1.ResolveAppealRequest\x1a,.dzeroth.moderation.v1.ResolveAppealResponseBKZIgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1b\x06proto3"
+	"\rResolveAppeal\x12+.dzeroth.moderation.v1.ResolveAppealRequest\x1a,.dzeroth.moderation.v1.ResolveAppealResponse\x12y\n" +
+	"\x12SetContentLockdown\x120.dzeroth.moderation.v1.SetContentLockdownRequest\x1a1.dzeroth.moderation.v1.SetContentLockdownResponseBKZIgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1b\x06proto3"
 
 var (
 	file_dzeroth_moderation_v1_moderation_proto_rawDescOnce sync.Once
@@ -3066,51 +3319,54 @@ func file_dzeroth_moderation_v1_moderation_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_moderation_v1_moderation_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
-var file_dzeroth_moderation_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_dzeroth_moderation_v1_moderation_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_dzeroth_moderation_v1_moderation_proto_goTypes = []any{
-	(ReportTargetType)(0),             // 0: dzeroth.moderation.v1.ReportTargetType
-	(ReportReason)(0),                 // 1: dzeroth.moderation.v1.ReportReason
-	(StaffRole)(0),                    // 2: dzeroth.moderation.v1.StaffRole
-	(CaseState)(0),                    // 3: dzeroth.moderation.v1.CaseState
-	(CaseSeverity)(0),                 // 4: dzeroth.moderation.v1.CaseSeverity
-	(CaseAction)(0),                   // 5: dzeroth.moderation.v1.CaseAction
-	(ReporterAge)(0),                  // 6: dzeroth.moderation.v1.ReporterAge
-	(EnforcementKind)(0),              // 7: dzeroth.moderation.v1.EnforcementKind
-	(AppealState)(0),                  // 8: dzeroth.moderation.v1.AppealState
-	(AppealDecision)(0),               // 9: dzeroth.moderation.v1.AppealDecision
-	(*ReportContentRequest)(nil),      // 10: dzeroth.moderation.v1.ReportContentRequest
-	(*ReportContentResponse)(nil),     // 11: dzeroth.moderation.v1.ReportContentResponse
-	(*ReasonCount)(nil),               // 12: dzeroth.moderation.v1.ReasonCount
-	(*ModerationCase)(nil),            // 13: dzeroth.moderation.v1.ModerationCase
-	(*CaseReport)(nil),                // 14: dzeroth.moderation.v1.CaseReport
-	(*CaseEvidence)(nil),              // 15: dzeroth.moderation.v1.CaseEvidence
-	(*EvidenceField)(nil),             // 16: dzeroth.moderation.v1.EvidenceField
-	(*AuditTrailEntry)(nil),           // 17: dzeroth.moderation.v1.AuditTrailEntry
-	(*GetStaffRoleRequest)(nil),       // 18: dzeroth.moderation.v1.GetStaffRoleRequest
-	(*GetStaffRoleResponse)(nil),      // 19: dzeroth.moderation.v1.GetStaffRoleResponse
-	(*ListCasesRequest)(nil),          // 20: dzeroth.moderation.v1.ListCasesRequest
-	(*ListCasesResponse)(nil),         // 21: dzeroth.moderation.v1.ListCasesResponse
-	(*GetCaseRequest)(nil),            // 22: dzeroth.moderation.v1.GetCaseRequest
-	(*GetCaseResponse)(nil),           // 23: dzeroth.moderation.v1.GetCaseResponse
-	(*ClaimCaseRequest)(nil),          // 24: dzeroth.moderation.v1.ClaimCaseRequest
-	(*ClaimCaseResponse)(nil),         // 25: dzeroth.moderation.v1.ClaimCaseResponse
-	(*ReleaseCaseRequest)(nil),        // 26: dzeroth.moderation.v1.ReleaseCaseRequest
-	(*ReleaseCaseResponse)(nil),       // 27: dzeroth.moderation.v1.ReleaseCaseResponse
-	(*ResolveCaseRequest)(nil),        // 28: dzeroth.moderation.v1.ResolveCaseRequest
-	(*ResolveCaseResponse)(nil),       // 29: dzeroth.moderation.v1.ResolveCaseResponse
-	(*Enforcement)(nil),               // 30: dzeroth.moderation.v1.Enforcement
-	(*StaffEnforcement)(nil),          // 31: dzeroth.moderation.v1.StaffEnforcement
-	(*GetMyEnforcementsRequest)(nil),  // 32: dzeroth.moderation.v1.GetMyEnforcementsRequest
-	(*GetMyEnforcementsResponse)(nil), // 33: dzeroth.moderation.v1.GetMyEnforcementsResponse
-	(*SubmitAppealRequest)(nil),       // 34: dzeroth.moderation.v1.SubmitAppealRequest
-	(*SubmitAppealResponse)(nil),      // 35: dzeroth.moderation.v1.SubmitAppealResponse
-	(*EnforceAccountRequest)(nil),     // 36: dzeroth.moderation.v1.EnforceAccountRequest
-	(*EnforceAccountResponse)(nil),    // 37: dzeroth.moderation.v1.EnforceAccountResponse
-	(*ListAppealsRequest)(nil),        // 38: dzeroth.moderation.v1.ListAppealsRequest
-	(*ListAppealsResponse)(nil),       // 39: dzeroth.moderation.v1.ListAppealsResponse
-	(*ResolveAppealRequest)(nil),      // 40: dzeroth.moderation.v1.ResolveAppealRequest
-	(*ResolveAppealResponse)(nil),     // 41: dzeroth.moderation.v1.ResolveAppealResponse
-	(*timestamppb.Timestamp)(nil),     // 42: google.protobuf.Timestamp
+	(ReportTargetType)(0),              // 0: dzeroth.moderation.v1.ReportTargetType
+	(ReportReason)(0),                  // 1: dzeroth.moderation.v1.ReportReason
+	(StaffRole)(0),                     // 2: dzeroth.moderation.v1.StaffRole
+	(CaseState)(0),                     // 3: dzeroth.moderation.v1.CaseState
+	(CaseSeverity)(0),                  // 4: dzeroth.moderation.v1.CaseSeverity
+	(CaseAction)(0),                    // 5: dzeroth.moderation.v1.CaseAction
+	(ReporterAge)(0),                   // 6: dzeroth.moderation.v1.ReporterAge
+	(EnforcementKind)(0),               // 7: dzeroth.moderation.v1.EnforcementKind
+	(AppealState)(0),                   // 8: dzeroth.moderation.v1.AppealState
+	(AppealDecision)(0),                // 9: dzeroth.moderation.v1.AppealDecision
+	(*ReportContentRequest)(nil),       // 10: dzeroth.moderation.v1.ReportContentRequest
+	(*ReportContentResponse)(nil),      // 11: dzeroth.moderation.v1.ReportContentResponse
+	(*ReasonCount)(nil),                // 12: dzeroth.moderation.v1.ReasonCount
+	(*ModerationCase)(nil),             // 13: dzeroth.moderation.v1.ModerationCase
+	(*ReportClusterSummary)(nil),       // 14: dzeroth.moderation.v1.ReportClusterSummary
+	(*CaseReport)(nil),                 // 15: dzeroth.moderation.v1.CaseReport
+	(*CaseEvidence)(nil),               // 16: dzeroth.moderation.v1.CaseEvidence
+	(*EvidenceField)(nil),              // 17: dzeroth.moderation.v1.EvidenceField
+	(*AuditTrailEntry)(nil),            // 18: dzeroth.moderation.v1.AuditTrailEntry
+	(*GetStaffRoleRequest)(nil),        // 19: dzeroth.moderation.v1.GetStaffRoleRequest
+	(*GetStaffRoleResponse)(nil),       // 20: dzeroth.moderation.v1.GetStaffRoleResponse
+	(*ListCasesRequest)(nil),           // 21: dzeroth.moderation.v1.ListCasesRequest
+	(*ListCasesResponse)(nil),          // 22: dzeroth.moderation.v1.ListCasesResponse
+	(*GetCaseRequest)(nil),             // 23: dzeroth.moderation.v1.GetCaseRequest
+	(*GetCaseResponse)(nil),            // 24: dzeroth.moderation.v1.GetCaseResponse
+	(*ClaimCaseRequest)(nil),           // 25: dzeroth.moderation.v1.ClaimCaseRequest
+	(*ClaimCaseResponse)(nil),          // 26: dzeroth.moderation.v1.ClaimCaseResponse
+	(*ReleaseCaseRequest)(nil),         // 27: dzeroth.moderation.v1.ReleaseCaseRequest
+	(*ReleaseCaseResponse)(nil),        // 28: dzeroth.moderation.v1.ReleaseCaseResponse
+	(*ResolveCaseRequest)(nil),         // 29: dzeroth.moderation.v1.ResolveCaseRequest
+	(*ResolveCaseResponse)(nil),        // 30: dzeroth.moderation.v1.ResolveCaseResponse
+	(*Enforcement)(nil),                // 31: dzeroth.moderation.v1.Enforcement
+	(*StaffEnforcement)(nil),           // 32: dzeroth.moderation.v1.StaffEnforcement
+	(*GetMyEnforcementsRequest)(nil),   // 33: dzeroth.moderation.v1.GetMyEnforcementsRequest
+	(*GetMyEnforcementsResponse)(nil),  // 34: dzeroth.moderation.v1.GetMyEnforcementsResponse
+	(*SubmitAppealRequest)(nil),        // 35: dzeroth.moderation.v1.SubmitAppealRequest
+	(*SubmitAppealResponse)(nil),       // 36: dzeroth.moderation.v1.SubmitAppealResponse
+	(*EnforceAccountRequest)(nil),      // 37: dzeroth.moderation.v1.EnforceAccountRequest
+	(*EnforceAccountResponse)(nil),     // 38: dzeroth.moderation.v1.EnforceAccountResponse
+	(*ListAppealsRequest)(nil),         // 39: dzeroth.moderation.v1.ListAppealsRequest
+	(*ListAppealsResponse)(nil),        // 40: dzeroth.moderation.v1.ListAppealsResponse
+	(*ResolveAppealRequest)(nil),       // 41: dzeroth.moderation.v1.ResolveAppealRequest
+	(*ResolveAppealResponse)(nil),      // 42: dzeroth.moderation.v1.ResolveAppealResponse
+	(*SetContentLockdownRequest)(nil),  // 43: dzeroth.moderation.v1.SetContentLockdownRequest
+	(*SetContentLockdownResponse)(nil), // 44: dzeroth.moderation.v1.SetContentLockdownResponse
+	(*timestamppb.Timestamp)(nil),      // 45: google.protobuf.Timestamp
 }
 var file_dzeroth_moderation_v1_moderation_proto_depIdxs = []int32{
 	0,  // 0: dzeroth.moderation.v1.ReportContentRequest.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
@@ -3120,74 +3376,79 @@ var file_dzeroth_moderation_v1_moderation_proto_depIdxs = []int32{
 	3,  // 4: dzeroth.moderation.v1.ModerationCase.state:type_name -> dzeroth.moderation.v1.CaseState
 	4,  // 5: dzeroth.moderation.v1.ModerationCase.severity:type_name -> dzeroth.moderation.v1.CaseSeverity
 	12, // 6: dzeroth.moderation.v1.ModerationCase.reasons:type_name -> dzeroth.moderation.v1.ReasonCount
-	42, // 7: dzeroth.moderation.v1.ModerationCase.first_reported_at:type_name -> google.protobuf.Timestamp
-	42, // 8: dzeroth.moderation.v1.ModerationCase.last_reported_at:type_name -> google.protobuf.Timestamp
-	42, // 9: dzeroth.moderation.v1.ModerationCase.claim_expires_at:type_name -> google.protobuf.Timestamp
+	45, // 7: dzeroth.moderation.v1.ModerationCase.first_reported_at:type_name -> google.protobuf.Timestamp
+	45, // 8: dzeroth.moderation.v1.ModerationCase.last_reported_at:type_name -> google.protobuf.Timestamp
+	45, // 9: dzeroth.moderation.v1.ModerationCase.claim_expires_at:type_name -> google.protobuf.Timestamp
 	5,  // 10: dzeroth.moderation.v1.ModerationCase.resolution:type_name -> dzeroth.moderation.v1.CaseAction
-	42, // 11: dzeroth.moderation.v1.ModerationCase.resolved_at:type_name -> google.protobuf.Timestamp
-	1,  // 12: dzeroth.moderation.v1.CaseReport.reason:type_name -> dzeroth.moderation.v1.ReportReason
-	42, // 13: dzeroth.moderation.v1.CaseReport.created_at:type_name -> google.protobuf.Timestamp
-	6,  // 14: dzeroth.moderation.v1.CaseReport.reporter_age:type_name -> dzeroth.moderation.v1.ReporterAge
-	16, // 15: dzeroth.moderation.v1.CaseEvidence.fields:type_name -> dzeroth.moderation.v1.EvidenceField
-	2,  // 16: dzeroth.moderation.v1.AuditTrailEntry.actor_role:type_name -> dzeroth.moderation.v1.StaffRole
-	42, // 17: dzeroth.moderation.v1.AuditTrailEntry.at:type_name -> google.protobuf.Timestamp
-	2,  // 18: dzeroth.moderation.v1.GetStaffRoleResponse.role:type_name -> dzeroth.moderation.v1.StaffRole
-	3,  // 19: dzeroth.moderation.v1.ListCasesRequest.state:type_name -> dzeroth.moderation.v1.CaseState
-	0,  // 20: dzeroth.moderation.v1.ListCasesRequest.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
-	4,  // 21: dzeroth.moderation.v1.ListCasesRequest.severity:type_name -> dzeroth.moderation.v1.CaseSeverity
-	13, // 22: dzeroth.moderation.v1.ListCasesResponse.cases:type_name -> dzeroth.moderation.v1.ModerationCase
-	13, // 23: dzeroth.moderation.v1.GetCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
-	14, // 24: dzeroth.moderation.v1.GetCaseResponse.reports:type_name -> dzeroth.moderation.v1.CaseReport
-	15, // 25: dzeroth.moderation.v1.GetCaseResponse.evidence:type_name -> dzeroth.moderation.v1.CaseEvidence
-	17, // 26: dzeroth.moderation.v1.GetCaseResponse.audit:type_name -> dzeroth.moderation.v1.AuditTrailEntry
-	13, // 27: dzeroth.moderation.v1.ClaimCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
-	13, // 28: dzeroth.moderation.v1.ReleaseCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
-	5,  // 29: dzeroth.moderation.v1.ResolveCaseRequest.action:type_name -> dzeroth.moderation.v1.CaseAction
-	13, // 30: dzeroth.moderation.v1.ResolveCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
-	7,  // 31: dzeroth.moderation.v1.Enforcement.kind:type_name -> dzeroth.moderation.v1.EnforcementKind
-	42, // 32: dzeroth.moderation.v1.Enforcement.created_at:type_name -> google.protobuf.Timestamp
-	42, // 33: dzeroth.moderation.v1.Enforcement.expires_at:type_name -> google.protobuf.Timestamp
-	8,  // 34: dzeroth.moderation.v1.Enforcement.appeal_state:type_name -> dzeroth.moderation.v1.AppealState
-	0,  // 35: dzeroth.moderation.v1.Enforcement.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
-	42, // 36: dzeroth.moderation.v1.Enforcement.appeal_decided_at:type_name -> google.protobuf.Timestamp
-	30, // 37: dzeroth.moderation.v1.StaffEnforcement.enforcement:type_name -> dzeroth.moderation.v1.Enforcement
-	42, // 38: dzeroth.moderation.v1.StaffEnforcement.appealed_at:type_name -> google.protobuf.Timestamp
-	30, // 39: dzeroth.moderation.v1.GetMyEnforcementsResponse.enforcements:type_name -> dzeroth.moderation.v1.Enforcement
-	30, // 40: dzeroth.moderation.v1.SubmitAppealResponse.enforcement:type_name -> dzeroth.moderation.v1.Enforcement
-	7,  // 41: dzeroth.moderation.v1.EnforceAccountRequest.kind:type_name -> dzeroth.moderation.v1.EnforcementKind
-	31, // 42: dzeroth.moderation.v1.EnforceAccountResponse.enforcement:type_name -> dzeroth.moderation.v1.StaffEnforcement
-	31, // 43: dzeroth.moderation.v1.ListAppealsResponse.appeals:type_name -> dzeroth.moderation.v1.StaffEnforcement
-	9,  // 44: dzeroth.moderation.v1.ResolveAppealRequest.decision:type_name -> dzeroth.moderation.v1.AppealDecision
-	31, // 45: dzeroth.moderation.v1.ResolveAppealResponse.enforcement:type_name -> dzeroth.moderation.v1.StaffEnforcement
-	10, // 46: dzeroth.moderation.v1.ModerationService.ReportContent:input_type -> dzeroth.moderation.v1.ReportContentRequest
-	32, // 47: dzeroth.moderation.v1.ModerationService.GetMyEnforcements:input_type -> dzeroth.moderation.v1.GetMyEnforcementsRequest
-	34, // 48: dzeroth.moderation.v1.ModerationService.SubmitAppeal:input_type -> dzeroth.moderation.v1.SubmitAppealRequest
-	18, // 49: dzeroth.moderation.v1.ModerationAdminService.GetStaffRole:input_type -> dzeroth.moderation.v1.GetStaffRoleRequest
-	20, // 50: dzeroth.moderation.v1.ModerationAdminService.ListCases:input_type -> dzeroth.moderation.v1.ListCasesRequest
-	22, // 51: dzeroth.moderation.v1.ModerationAdminService.GetCase:input_type -> dzeroth.moderation.v1.GetCaseRequest
-	24, // 52: dzeroth.moderation.v1.ModerationAdminService.ClaimCase:input_type -> dzeroth.moderation.v1.ClaimCaseRequest
-	26, // 53: dzeroth.moderation.v1.ModerationAdminService.ReleaseCase:input_type -> dzeroth.moderation.v1.ReleaseCaseRequest
-	28, // 54: dzeroth.moderation.v1.ModerationAdminService.ResolveCase:input_type -> dzeroth.moderation.v1.ResolveCaseRequest
-	36, // 55: dzeroth.moderation.v1.ModerationAdminService.EnforceAccount:input_type -> dzeroth.moderation.v1.EnforceAccountRequest
-	38, // 56: dzeroth.moderation.v1.ModerationAdminService.ListAppeals:input_type -> dzeroth.moderation.v1.ListAppealsRequest
-	40, // 57: dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal:input_type -> dzeroth.moderation.v1.ResolveAppealRequest
-	11, // 58: dzeroth.moderation.v1.ModerationService.ReportContent:output_type -> dzeroth.moderation.v1.ReportContentResponse
-	33, // 59: dzeroth.moderation.v1.ModerationService.GetMyEnforcements:output_type -> dzeroth.moderation.v1.GetMyEnforcementsResponse
-	35, // 60: dzeroth.moderation.v1.ModerationService.SubmitAppeal:output_type -> dzeroth.moderation.v1.SubmitAppealResponse
-	19, // 61: dzeroth.moderation.v1.ModerationAdminService.GetStaffRole:output_type -> dzeroth.moderation.v1.GetStaffRoleResponse
-	21, // 62: dzeroth.moderation.v1.ModerationAdminService.ListCases:output_type -> dzeroth.moderation.v1.ListCasesResponse
-	23, // 63: dzeroth.moderation.v1.ModerationAdminService.GetCase:output_type -> dzeroth.moderation.v1.GetCaseResponse
-	25, // 64: dzeroth.moderation.v1.ModerationAdminService.ClaimCase:output_type -> dzeroth.moderation.v1.ClaimCaseResponse
-	27, // 65: dzeroth.moderation.v1.ModerationAdminService.ReleaseCase:output_type -> dzeroth.moderation.v1.ReleaseCaseResponse
-	29, // 66: dzeroth.moderation.v1.ModerationAdminService.ResolveCase:output_type -> dzeroth.moderation.v1.ResolveCaseResponse
-	37, // 67: dzeroth.moderation.v1.ModerationAdminService.EnforceAccount:output_type -> dzeroth.moderation.v1.EnforceAccountResponse
-	39, // 68: dzeroth.moderation.v1.ModerationAdminService.ListAppeals:output_type -> dzeroth.moderation.v1.ListAppealsResponse
-	41, // 69: dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal:output_type -> dzeroth.moderation.v1.ResolveAppealResponse
-	58, // [58:70] is the sub-list for method output_type
-	46, // [46:58] is the sub-list for method input_type
-	46, // [46:46] is the sub-list for extension type_name
-	46, // [46:46] is the sub-list for extension extendee
-	0,  // [0:46] is the sub-list for field type_name
+	45, // 11: dzeroth.moderation.v1.ModerationCase.resolved_at:type_name -> google.protobuf.Timestamp
+	14, // 12: dzeroth.moderation.v1.ModerationCase.cluster:type_name -> dzeroth.moderation.v1.ReportClusterSummary
+	45, // 13: dzeroth.moderation.v1.ReportClusterSummary.last_burst_at:type_name -> google.protobuf.Timestamp
+	1,  // 14: dzeroth.moderation.v1.CaseReport.reason:type_name -> dzeroth.moderation.v1.ReportReason
+	45, // 15: dzeroth.moderation.v1.CaseReport.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 16: dzeroth.moderation.v1.CaseReport.reporter_age:type_name -> dzeroth.moderation.v1.ReporterAge
+	17, // 17: dzeroth.moderation.v1.CaseEvidence.fields:type_name -> dzeroth.moderation.v1.EvidenceField
+	2,  // 18: dzeroth.moderation.v1.AuditTrailEntry.actor_role:type_name -> dzeroth.moderation.v1.StaffRole
+	45, // 19: dzeroth.moderation.v1.AuditTrailEntry.at:type_name -> google.protobuf.Timestamp
+	2,  // 20: dzeroth.moderation.v1.GetStaffRoleResponse.role:type_name -> dzeroth.moderation.v1.StaffRole
+	3,  // 21: dzeroth.moderation.v1.ListCasesRequest.state:type_name -> dzeroth.moderation.v1.CaseState
+	0,  // 22: dzeroth.moderation.v1.ListCasesRequest.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
+	4,  // 23: dzeroth.moderation.v1.ListCasesRequest.severity:type_name -> dzeroth.moderation.v1.CaseSeverity
+	13, // 24: dzeroth.moderation.v1.ListCasesResponse.cases:type_name -> dzeroth.moderation.v1.ModerationCase
+	13, // 25: dzeroth.moderation.v1.GetCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	15, // 26: dzeroth.moderation.v1.GetCaseResponse.reports:type_name -> dzeroth.moderation.v1.CaseReport
+	16, // 27: dzeroth.moderation.v1.GetCaseResponse.evidence:type_name -> dzeroth.moderation.v1.CaseEvidence
+	18, // 28: dzeroth.moderation.v1.GetCaseResponse.audit:type_name -> dzeroth.moderation.v1.AuditTrailEntry
+	13, // 29: dzeroth.moderation.v1.ClaimCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	13, // 30: dzeroth.moderation.v1.ReleaseCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	5,  // 31: dzeroth.moderation.v1.ResolveCaseRequest.action:type_name -> dzeroth.moderation.v1.CaseAction
+	13, // 32: dzeroth.moderation.v1.ResolveCaseResponse.case:type_name -> dzeroth.moderation.v1.ModerationCase
+	7,  // 33: dzeroth.moderation.v1.Enforcement.kind:type_name -> dzeroth.moderation.v1.EnforcementKind
+	45, // 34: dzeroth.moderation.v1.Enforcement.created_at:type_name -> google.protobuf.Timestamp
+	45, // 35: dzeroth.moderation.v1.Enforcement.expires_at:type_name -> google.protobuf.Timestamp
+	8,  // 36: dzeroth.moderation.v1.Enforcement.appeal_state:type_name -> dzeroth.moderation.v1.AppealState
+	0,  // 37: dzeroth.moderation.v1.Enforcement.target_type:type_name -> dzeroth.moderation.v1.ReportTargetType
+	45, // 38: dzeroth.moderation.v1.Enforcement.appeal_decided_at:type_name -> google.protobuf.Timestamp
+	31, // 39: dzeroth.moderation.v1.StaffEnforcement.enforcement:type_name -> dzeroth.moderation.v1.Enforcement
+	45, // 40: dzeroth.moderation.v1.StaffEnforcement.appealed_at:type_name -> google.protobuf.Timestamp
+	31, // 41: dzeroth.moderation.v1.GetMyEnforcementsResponse.enforcements:type_name -> dzeroth.moderation.v1.Enforcement
+	31, // 42: dzeroth.moderation.v1.SubmitAppealResponse.enforcement:type_name -> dzeroth.moderation.v1.Enforcement
+	7,  // 43: dzeroth.moderation.v1.EnforceAccountRequest.kind:type_name -> dzeroth.moderation.v1.EnforcementKind
+	32, // 44: dzeroth.moderation.v1.EnforceAccountResponse.enforcement:type_name -> dzeroth.moderation.v1.StaffEnforcement
+	32, // 45: dzeroth.moderation.v1.ListAppealsResponse.appeals:type_name -> dzeroth.moderation.v1.StaffEnforcement
+	9,  // 46: dzeroth.moderation.v1.ResolveAppealRequest.decision:type_name -> dzeroth.moderation.v1.AppealDecision
+	32, // 47: dzeroth.moderation.v1.ResolveAppealResponse.enforcement:type_name -> dzeroth.moderation.v1.StaffEnforcement
+	45, // 48: dzeroth.moderation.v1.SetContentLockdownResponse.expires_at:type_name -> google.protobuf.Timestamp
+	10, // 49: dzeroth.moderation.v1.ModerationService.ReportContent:input_type -> dzeroth.moderation.v1.ReportContentRequest
+	33, // 50: dzeroth.moderation.v1.ModerationService.GetMyEnforcements:input_type -> dzeroth.moderation.v1.GetMyEnforcementsRequest
+	35, // 51: dzeroth.moderation.v1.ModerationService.SubmitAppeal:input_type -> dzeroth.moderation.v1.SubmitAppealRequest
+	19, // 52: dzeroth.moderation.v1.ModerationAdminService.GetStaffRole:input_type -> dzeroth.moderation.v1.GetStaffRoleRequest
+	21, // 53: dzeroth.moderation.v1.ModerationAdminService.ListCases:input_type -> dzeroth.moderation.v1.ListCasesRequest
+	23, // 54: dzeroth.moderation.v1.ModerationAdminService.GetCase:input_type -> dzeroth.moderation.v1.GetCaseRequest
+	25, // 55: dzeroth.moderation.v1.ModerationAdminService.ClaimCase:input_type -> dzeroth.moderation.v1.ClaimCaseRequest
+	27, // 56: dzeroth.moderation.v1.ModerationAdminService.ReleaseCase:input_type -> dzeroth.moderation.v1.ReleaseCaseRequest
+	29, // 57: dzeroth.moderation.v1.ModerationAdminService.ResolveCase:input_type -> dzeroth.moderation.v1.ResolveCaseRequest
+	37, // 58: dzeroth.moderation.v1.ModerationAdminService.EnforceAccount:input_type -> dzeroth.moderation.v1.EnforceAccountRequest
+	39, // 59: dzeroth.moderation.v1.ModerationAdminService.ListAppeals:input_type -> dzeroth.moderation.v1.ListAppealsRequest
+	41, // 60: dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal:input_type -> dzeroth.moderation.v1.ResolveAppealRequest
+	43, // 61: dzeroth.moderation.v1.ModerationAdminService.SetContentLockdown:input_type -> dzeroth.moderation.v1.SetContentLockdownRequest
+	11, // 62: dzeroth.moderation.v1.ModerationService.ReportContent:output_type -> dzeroth.moderation.v1.ReportContentResponse
+	34, // 63: dzeroth.moderation.v1.ModerationService.GetMyEnforcements:output_type -> dzeroth.moderation.v1.GetMyEnforcementsResponse
+	36, // 64: dzeroth.moderation.v1.ModerationService.SubmitAppeal:output_type -> dzeroth.moderation.v1.SubmitAppealResponse
+	20, // 65: dzeroth.moderation.v1.ModerationAdminService.GetStaffRole:output_type -> dzeroth.moderation.v1.GetStaffRoleResponse
+	22, // 66: dzeroth.moderation.v1.ModerationAdminService.ListCases:output_type -> dzeroth.moderation.v1.ListCasesResponse
+	24, // 67: dzeroth.moderation.v1.ModerationAdminService.GetCase:output_type -> dzeroth.moderation.v1.GetCaseResponse
+	26, // 68: dzeroth.moderation.v1.ModerationAdminService.ClaimCase:output_type -> dzeroth.moderation.v1.ClaimCaseResponse
+	28, // 69: dzeroth.moderation.v1.ModerationAdminService.ReleaseCase:output_type -> dzeroth.moderation.v1.ReleaseCaseResponse
+	30, // 70: dzeroth.moderation.v1.ModerationAdminService.ResolveCase:output_type -> dzeroth.moderation.v1.ResolveCaseResponse
+	38, // 71: dzeroth.moderation.v1.ModerationAdminService.EnforceAccount:output_type -> dzeroth.moderation.v1.EnforceAccountResponse
+	40, // 72: dzeroth.moderation.v1.ModerationAdminService.ListAppeals:output_type -> dzeroth.moderation.v1.ListAppealsResponse
+	42, // 73: dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal:output_type -> dzeroth.moderation.v1.ResolveAppealResponse
+	44, // 74: dzeroth.moderation.v1.ModerationAdminService.SetContentLockdown:output_type -> dzeroth.moderation.v1.SetContentLockdownResponse
+	62, // [62:75] is the sub-list for method output_type
+	49, // [49:62] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_moderation_v1_moderation_proto_init() }
@@ -3201,7 +3462,7 @@ func file_dzeroth_moderation_v1_moderation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_moderation_v1_moderation_proto_rawDesc), len(file_dzeroth_moderation_v1_moderation_proto_rawDesc)),
 			NumEnums:      10,
-			NumMessages:   32,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -41,6 +41,11 @@ type PostTakedown interface {
 	Takedown(ctx context.Context, postID string, now time.Time) (posts.ModerationResult, error)
 }
 
+// PostLockdown is an optional seam (implemented by posts.FirestoreRepo) to place or lift content lockdown.
+type PostLockdown interface {
+	SetPostLockdown(ctx context.Context, postID string, locked bool, reason string, expiresAt time.Time) error
+}
+
 // PostCopyCleanup is posts.Cleanup: after a takedown, other users' reposts of the post are removed and quote embeds
 // tombstoned (both idempotent, paged).
 type PostCopyCleanup interface {
@@ -368,7 +373,60 @@ func (s *AdminServer) ResolveCase(ctx context.Context, req *connect.Request[mode
 	slog.InfoContext(ctx, "moderation_case_resolved", "action", string(action), "severity", string(res.Case.Severity),
 		"target", string(res.Case.TargetType), "reports", res.ReportsResolved, "replay", res.Replay,
 		"latency_s", int64(now.Sub(res.Case.FirstReportedAt).Seconds()))
+	if !res.Replay {
+		if updater, ok := s.d.Cases.(interface {
+			UpdateReporterOutcome(context.Context, string, bool, time.Time) error
+		}); ok {
+			upheld := action == CaseActionTakedown
+			for _, rep := range d.Reports {
+				if rep.ReporterID != "" {
+					_ = updater.UpdateReporterOutcome(ctx, rep.ReporterID, upheld, now)
+				}
+			}
+		}
+	}
 	return connect.NewResponse(&moderationv1.ResolveCaseResponse{Case: caseToProto(res.Case, now), ReportsResolved: i32(res.ReportsResolved)}), nil
+}
+
+// SetContentLockdown places or lifts content lockdown on a high-risk post.
+func (s *AdminServer) SetContentLockdown(ctx context.Context, req *connect.Request[moderationv1.SetContentLockdownRequest]) (*connect.Response[moderationv1.SetContentLockdownResponse], error) {
+	a, err := s.staffDecision(ctx, PermEnforceContent)
+	if err != nil {
+		return nil, err
+	}
+	m := req.Msg
+	if !idempotency.KeyFormatValid(m.GetIdempotencyKey()) {
+		return nil, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 characters of [A-Za-z0-9_-]")
+	}
+	if !postIDPattern.MatchString(m.GetPostId()) {
+		return nil, apierr.Validation("post_id", "post_id must be a 19-digit post id")
+	}
+	locker, ok := s.d.Posts.(PostLockdown)
+	if !ok {
+		return s.UnimplementedModerationAdminServiceHandler.SetContentLockdown(ctx, req)
+	}
+	ctx, cancel := context.WithTimeout(ctx, adminDeadline)
+	defer cancel()
+	now := s.d.Now().UTC()
+	var expiresAt time.Time
+	if m.GetLocked() {
+		expiresAt = now.Add(posts.ClampLockdownDuration(m.GetDurationHours()))
+	}
+	if err := locker.SetPostLockdown(ctx, m.GetPostId(), m.GetLocked(), m.GetReason(), expiresAt); err != nil {
+		return nil, err
+	}
+	if s.d.Audit != nil {
+		_, _ = s.d.Audit.AppendAudit(context.WithoutCancel(ctx), AuditEntry{
+			Actor: a, Action: AuditEnforcement, TargetType: TargetPost, TargetID: m.GetPostId(),
+			Command: "SetContentLockdown", Note: m.GetReason(), Outcome: AuditOutcomeOK, At: now,
+			IdempotencyKey: "lockdown|" + m.GetIdempotencyKey(),
+		})
+	}
+	resp := &moderationv1.SetContentLockdownResponse{Locked: m.GetLocked()}
+	if !expiresAt.IsZero() {
+		resp.ExpiresAt = timestamppb.New(expiresAt)
+	}
+	return connect.NewResponse(resp), nil
 }
 
 // --- conversions ---
@@ -386,7 +444,7 @@ func caseToProto(c Case, now time.Time) *moderationv1.ModerationCase {
 		State: caseStateToProto(c.State), Severity: severityToProto(c.Severity), Priority: c.Priority, ReporterCount: i32(c.ReporterCount),
 		WeightedReporters: c.Weighted, FirstReportedAt: ts(c.FirstReportedAt), LastReportedAt: ts(c.LastReportedAt), Version: c.Version,
 		Resolution: caseActionToProto(c.Resolution), RuleCode: c.RuleCode, ResolvedAt: ts(c.ResolvedAt),
-		PreservationHold: c.Hold, LinkFlags: flagStrings(c.LinkFlags),
+		PreservationHold: c.Hold, LinkFlags: flagStrings(c.LinkFlags), Cluster: c.Cluster.toProto(),
 	}
 	if c.ClaimLive(now) {
 		out.ClaimedBy, out.ClaimExpiresAt = c.ClaimedBy, ts(c.ClaimExpiresAt)

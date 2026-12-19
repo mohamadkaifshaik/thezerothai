@@ -204,7 +204,13 @@ mixin _ComposerSubmit on _ComposerHost {
     // The same for a plan: removing it and sending the same text is another
     // request, so it must not reuse the key.
     final beaconId = state.beaconId;
-    final intent = beaconId.isEmpty ? withQuote : 'b:$beaconId\u0001$withQuote';
+    final contentLabel = _contentLabelToSend;
+    final withBeacon = beaconId.isEmpty
+        ? withQuote
+        : 'b:$beaconId\u0001$withQuote';
+    final intent = contentLabel == pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED
+        ? withBeacon
+        : 'l:${contentLabel.value}\u0001$withBeacon';
     // The last check before anything leaves: no await from here to the
     // repository reading the session as createPost starts, and no optimistic
     // row of the old account.
@@ -233,6 +239,7 @@ mixin _ComposerSubmit on _ComposerHost {
         mediaIds: mediaIds,
         mediaAltTexts: altTexts,
         replyPolicy: policy,
+        contentLabel: contentLabel,
         poll: poll == null
             ? null
             : DraftPoll(
@@ -343,6 +350,7 @@ mixin _ComposerSubmit on _ComposerHost {
           text: text,
           author: _author!,
           policy: _policyToSend,
+          contentLabel: _contentLabelToSend,
           replyAudience: state.replyAudience,
           poll: poll,
           communityId: _communityToSend,
@@ -413,9 +421,13 @@ mixin _ComposerSubmit on _ComposerHost {
     if (uploaded == null) return _releaseClaim();
     final media = _mediaKind(uploaded.mediaIds);
     final policy = _policyToSend;
-    final intent =
+    final contentLabel = _contentLabelToSend;
+    final baseIntent =
         's:${publishAt.millisecondsSinceEpoch}\u0001'
         '${_bodyKey(text, uploaded.mediaIds, uploaded.altTexts, policy)}';
+    final intent = contentLabel == pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED
+        ? baseIntent
+        : 'l:${contentLabel.value}\u0001$baseIntent';
     if (!_mayStillSend()) return;
     final key = claim.key ?? _keyFor(intent);
     try {
@@ -426,6 +438,7 @@ mixin _ComposerSubmit on _ComposerHost {
         mediaIds: uploaded.mediaIds,
         mediaAltTexts: uploaded.altTexts,
         replyPolicy: policy,
+        contentLabel: contentLabel,
       );
       _usage.log(
         PostCreated(

@@ -737,3 +737,32 @@ func TestFeatureRegistry_IncludesKeysSignedWrites(t *testing.T) {
 		t.Fatal("keys_signed_writes allowlist did not reach the registry")
 	}
 }
+
+func TestFeatureRegistry_IncludesPhase1TrustFlags(t *testing.T) {
+	for _, tc := range []struct{ env, wire string }{
+		{"CONTENT_LABELS", "content_labels"},
+		{"FEED_EXPLAINER", "feed_explainer"},
+		{"TRANSPARENT_REPLIES", "transparent_replies"},
+	} {
+		t.Run(tc.wire, func(t *testing.T) {
+			t.Setenv("FEATURE_"+tc.env, "")
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			if reg := featureRegistry(cfg); reg.Enabled("uid-a", tc.wire) || !reg.GloballyOff(tc.wire) {
+				t.Fatalf("%s must default off", tc.wire)
+			}
+			t.Setenv("FEATURE_"+tc.env, "allowlist")
+			t.Setenv("FEATURE_"+tc.env+"_ALLOWLIST", "uid-a")
+			cfg, err = config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			reg := featureRegistry(cfg)
+			if !reg.Enabled("uid-a", tc.wire) || reg.Enabled("uid-z", tc.wire) {
+				t.Fatalf("%s allowlist did not reach featureRegistry", tc.wire)
+			}
+		})
+	}
+}

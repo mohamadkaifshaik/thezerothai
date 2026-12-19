@@ -802,6 +802,7 @@ class NotificationPrefs extends $pb.GeneratedMessage {
     $core.bool? communitiesPush,
     QuietHours? quietHours,
     $1.Timestamp? pausedUntil,
+    DigestMode? digestMode,
   }) {
     final result = NotificationPrefs._();
     if (plansPush != null) result.plansPush = plansPush;
@@ -813,6 +814,7 @@ class NotificationPrefs extends $pb.GeneratedMessage {
     if (communitiesPush != null) result.communitiesPush = communitiesPush;
     if (quietHours != null) result.quietHours = quietHours;
     if (pausedUntil != null) result.pausedUntil = pausedUntil;
+    if (digestMode != null) result.digestMode = digestMode;
     return result;
   }
 
@@ -840,6 +842,8 @@ class NotificationPrefs extends $pb.GeneratedMessage {
         subBuilder: QuietHours.$_createMessage)
     ..aOM<$1.Timestamp>(8, _omitFieldNames ? '' : 'pausedUntil',
         subBuilder: $1.Timestamp.$_createMessage)
+    ..aE<DigestMode>(9, _omitFieldNames ? '' : 'digestMode',
+        enumValues: DigestMode.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -951,6 +955,17 @@ class NotificationPrefs extends $pb.GeneratedMessage {
   void clearPausedUntil() => $_clearField(8);
   @$pb.TagNumber(8)
   $1.Timestamp ensurePausedUntil() => $_ensure(7);
+
+  /// Opt-in calm digest preference (Phase 5, FEATURE_ETHICAL_ENGAGEMENT). Defaults to OFF; unset in an update keeps the
+  /// stored value. Never sends trending or outrage alerts.
+  @$pb.TagNumber(9)
+  DigestMode get digestMode => $_getN(8);
+  @$pb.TagNumber(9)
+  set digestMode(DigestMode value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasDigestMode() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearDigestMode() => $_clearField(9);
 }
 
 /// No visible push from start_minute (inclusive) to end_minute (exclusive), every day, in time_zone. end < start crosses

@@ -38,6 +38,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
     $core.bool? isPrivate,
     $core.String? publicId,
     $core.bool? subscriptionVerified,
+    VerificationTier? verificationTier,
   }) {
     final result = AuthorSnapshot._();
     if (userId != null) result.userId = userId;
@@ -49,6 +50,7 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
     if (publicId != null) result.publicId = publicId;
     if (subscriptionVerified != null)
       result.subscriptionVerified = subscriptionVerified;
+    if (verificationTier != null) result.verificationTier = verificationTier;
     return result;
   }
 
@@ -74,6 +76,8 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'isPrivate')
     ..aOS(7, _omitFieldNames ? '' : 'publicId')
     ..aOB(8, _omitFieldNames ? '' : 'subscriptionVerified')
+    ..aE<VerificationTier>(9, _omitFieldNames ? '' : 'verificationTier',
+        enumValues: VerificationTier.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -188,6 +192,16 @@ class AuthorSnapshot extends $pb.GeneratedMessage {
   $core.bool hasSubscriptionVerified() => $_has(7);
   @$pb.TagNumber(8)
   void clearSubscriptionVerified() => $_clearField(8);
+
+  /// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+  @$pb.TagNumber(9)
+  VerificationTier get verificationTier => $_getN(8);
+  @$pb.TagNumber(9)
+  set verificationTier(VerificationTier value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasVerificationTier() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearVerificationTier() => $_clearField(9);
 }
 
 /// A moderated, publicly readable image. URLs are immutable and cacheable forever.
@@ -202,6 +216,7 @@ class MediaRef extends $pb.GeneratedMessage {
     $core.String? altText,
     $core.String? contentType,
     $core.int? videoLabels,
+    $core.bool? isAiGenerated,
   }) {
     final result = MediaRef._();
     if (mediaId != null) result.mediaId = mediaId;
@@ -213,6 +228,7 @@ class MediaRef extends $pb.GeneratedMessage {
     if (altText != null) result.altText = altText;
     if (contentType != null) result.contentType = contentType;
     if (videoLabels != null) result.videoLabels = videoLabels;
+    if (isAiGenerated != null) result.isAiGenerated = isAiGenerated;
     return result;
   }
 
@@ -240,6 +256,7 @@ class MediaRef extends $pb.GeneratedMessage {
     ..aOS(8, _omitFieldNames ? '' : 'contentType')
     ..aI(9, _omitFieldNames ? '' : 'videoLabels',
         fieldType: $pb.PbFieldType.OU3)
+    ..aOB(10, _omitFieldNames ? '' : 'isAiGenerated')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -355,6 +372,17 @@ class MediaRef extends $pb.GeneratedMessage {
   $core.bool hasVideoLabels() => $_has(8);
   @$pb.TagNumber(9)
   void clearVideoLabels() => $_clearField(9);
+
+  /// Uploader-disclosed AI-generated media flag (FEATURE_CONTENT_DISCLOSURE).
+  /// For videos, kept in sync with bit 8 of video_labels. Clients fall back to Post.made_with_ai when unset.
+  @$pb.TagNumber(10)
+  $core.bool get isAiGenerated => $_getBF(9);
+  @$pb.TagNumber(10)
+  set isAiGenerated($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasIsAiGenerated() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearIsAiGenerated() => $_clearField(10);
 }
 
 /// One pinned Home tab (founder decision F5). Home always starts with the fixed "Following" tab, which is

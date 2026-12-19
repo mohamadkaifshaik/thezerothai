@@ -204,6 +204,12 @@ type Report struct {
 	ReporterAge ReporterAge
 	// LinkFlags are the link signals found in Evidence at report time (linkrisk.go); server-computed, never from a client.
 	LinkFlags []LinkFlag
+	// Phase 2 report integrity fields (FEATURE_REPORT_INTEGRITY): keyed HMAC digests, reliability-adjusted weight,
+	// and whether the report was filed against a locked-down post.
+	DeviceHash     string
+	SubnetHash     string
+	ReporterWeight float64
+	HeldByLockdown bool
 }
 
 // ReportInput is the ReportContent request at the domain layer (server.go converts from the proto).
@@ -216,6 +222,10 @@ type ReportInput struct {
 	// MessagePayload is ReportContentRequest.message_payload: a MESSAGE report of an encrypted message only. Private
 	// content: never logged, never stored as such (only the parsed text and shared post id reach the evidence).
 	MessagePayload []byte
+	// Phase 2 report integrity inputs computed at the handler boundary when FEATURE_REPORT_INTEGRITY is on.
+	DeviceHash       string
+	SubnetHash       string
+	IntegrityEnabled bool
 }
 
 // ReportResult is the ReportContent outcome.

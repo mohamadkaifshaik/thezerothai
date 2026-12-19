@@ -331,7 +331,9 @@ type UploadItem struct {
 	// UploadTarget.full_parts instead of UploadTarget.full. Empty = one PUT of the whole file, as before.
 	FullPartMd5S []string `protobuf:"bytes,10,rep,name=full_part_md5s,json=fullPartMd5s,proto3" json:"full_part_md5s,omitempty"`
 	// Base64 of the big-endian CRC32C (Castagnoli) of the whole full file. Required with full_part_md5s, otherwise empty.
-	FullCrc32C    string `protobuf:"bytes,11,opt,name=full_crc32c,json=fullCrc32c,proto3" json:"full_crc32c,omitempty"`
+	FullCrc32C string `protobuf:"bytes,11,opt,name=full_crc32c,json=fullCrc32c,proto3" json:"full_crc32c,omitempty"`
+	// Uploader-disclosed AI-generated media flag (FEATURE_CONTENT_DISCLOSURE). For videos, synced with bit 8 of video_labels.
+	IsAiGenerated bool `protobuf:"varint,12,opt,name=is_ai_generated,json=isAiGenerated,proto3" json:"is_ai_generated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -441,6 +443,13 @@ func (x *UploadItem) GetFullCrc32C() string {
 		return x.FullCrc32C
 	}
 	return ""
+}
+
+func (x *UploadItem) GetIsAiGenerated() bool {
+	if x != nil {
+		return x.IsAiGenerated
+	}
+	return false
 }
 
 type SignedUpload struct {
@@ -921,7 +930,7 @@ const file_dzeroth_media_v1_media_proto_rawDesc = "" +
 	"\x06end_ms\x18\x02 \x01(\x05R\x05endMs\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\"U\n" +
 	"\x1cTranscribeVideoAudioResponse\x125\n" +
-	"\x04cues\x18\x01 \x03(\v2!.dzeroth.media.v1.VideoCaptionCueR\x04cues\"\xff\x02\n" +
+	"\x04cues\x18\x01 \x03(\v2!.dzeroth.media.v1.VideoCaptionCueR\x04cues\"\xa7\x03\n" +
 	"\n" +
 	"UploadItem\x12!\n" +
 	"\fcontent_type\x18\x01 \x01(\tR\vcontentType\x12&\n" +
@@ -936,7 +945,8 @@ const file_dzeroth_media_v1_media_proto_rawDesc = "" +
 	"\x0efull_part_md5s\x18\n" +
 	" \x03(\tR\ffullPartMd5s\x12\x1f\n" +
 	"\vfull_crc32c\x18\v \x01(\tR\n" +
-	"fullCrc32c\"\xf6\x01\n" +
+	"fullCrc32c\x12&\n" +
+	"\x0fis_ai_generated\x18\f \x01(\bR\risAiGenerated\"\xf6\x01\n" +
 	"\fSignedUpload\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12E\n" +

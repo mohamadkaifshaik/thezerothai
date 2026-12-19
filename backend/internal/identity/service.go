@@ -556,6 +556,12 @@ func (s *service) present(p Profile) Profile {
 	if s.extras == nil || s.extras.GloballyOff(DMPolicyFlag) {
 		p.DMPolicy = DMPolicyEveryoneRequests
 	}
+	if s.extras == nil || s.extras.GloballyOff(TransparentRepliesFlag) {
+		p.DefaultReplyPolicy = DefaultReplyPolicyEveryone
+	}
+	if s.extras == nil || s.extras.GloballyOff(AccountRiskFlag) {
+		p.VerificationTier = VerificationTierUnspecified
+	}
 	return p
 }
 
@@ -602,6 +608,17 @@ func (s *service) dmPolicyDisabled(ctx context.Context, uid string) error {
 	}
 	if flags.Guard(ctx, enabled, uid, DMPolicyFlag) != nil {
 		return flags.DisabledError().WithMeta("feature", DMPolicyFlag)
+	}
+	return nil
+}
+
+func (s *service) transparentRepliesDisabled(ctx context.Context, uid string) error {
+	var enabled func(uid, name string) bool
+	if s.extras != nil {
+		enabled = s.extras.Enabled
+	}
+	if flags.Guard(ctx, enabled, uid, TransparentRepliesFlag) != nil {
+		return flags.DisabledError().WithMeta("feature", TransparentRepliesFlag)
 	}
 	return nil
 }
@@ -683,6 +700,11 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 	// F9: only FOLLOWING_ONLY is gated (EVERYONE_REQUESTS is the undo and never is), before any read.
 	if params.DMPolicy != nil && *params.DMPolicy == DMPolicyFollowingOnly {
 		if err := s.dmPolicyDisabled(ctx, uid); err != nil {
+			return Profile{}, err
+		}
+	}
+	if params.DefaultReplyPolicy != nil && params.DefaultReplyPolicy.Restricted() {
+		if err := s.transparentRepliesDisabled(ctx, uid); err != nil {
 			return Profile{}, err
 		}
 	}
@@ -807,6 +829,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if params.DMPolicy != nil {
 			note("dm_policy", *params.DMPolicy != p.DMPolicy)
 			p.DMPolicy = *params.DMPolicy
+		}
+		if params.DefaultReplyPolicy != nil {
+			note("default_reply_policy", *params.DefaultReplyPolicy != p.DefaultReplyPolicy)
+			p.DefaultReplyPolicy = *params.DefaultReplyPolicy
 		}
 		if *p != orig {
 			p.UpdatedAt = now

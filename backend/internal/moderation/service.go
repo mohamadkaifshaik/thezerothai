@@ -23,6 +23,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
 // FlagName is the wire name ModerationService RPCs check (FEATURE_REPORTS <-> "reports").
@@ -71,6 +72,8 @@ type service struct {
 	// exhausted remembers, per instance, the uids whose reports quota was found spent, so a client that keeps
 	// retrying an over-quota report costs only the replay lookup until the IST day rolls over.
 	exhausted *cache.LRU[string, exhaustion]
+	// velocity caps short bursts per reporter UID when FEATURE_REPORT_INTEGRITY is on.
+	velocity *ratelimit.Limiter
 }
 
 // exhaustion is one "reports quota spent" observation.
@@ -90,7 +93,11 @@ func New(d Deps) Service {
 	if d.Now == nil {
 		d.Now = time.Now
 	}
-	return &service{d: d, exhausted: cache.New[string, exhaustion](exhaustedCapacity, 24*time.Hour)}
+	return &service{
+		d:         d,
+		exhausted: cache.New[string, exhaustion](exhaustedCapacity, 24*time.Hour),
+		velocity:  ratelimit.NewLimiterWindow(DefaultReportVelocityMax, DefaultReportVelocityWindow, 2*DefaultReportVelocityWindow),
+	}
 }
 
 var _ Service = (*service)(nil)
@@ -280,8 +287,33 @@ func (s *service) Report(ctx context.Context, uid string, in ReportInput) (res R
 		rep.Evidence = &Evidence{AuthorHandle: b.OrganiserHandle, BeaconTitle: b.Title, BeaconDetails: b.Details, BeaconVenue: b.Venue, PostCreatedAt: b.CreatedAt}
 	}
 
+	if in.IntegrityEnabled && s.velocity != nil {
+		if ok, retry := s.velocity.Allow(uid); !ok {
+			// Check if this is an already-open replay before refusing on velocity (replays are free).
+			id := ReportID(uid, in.TargetType, in.TargetID)
+			if open, err := s.d.Repo.IsOpen(ctx, id); err == nil && open {
+				logger.SetRequestField(ctx, fieldOutcome, "duplicate")
+				return ReportResult{ReportID: id, AlreadyReported: true}, nil
+			}
+			return ReportResult{}, apierr.New(connect.CodeResourceExhausted, commonv1.ErrorReason_ERROR_REASON_RATE_LIMITED,
+				"you are reporting too quickly; try again shortly").WithRetryAfter(retry).WithMeta("limit", "reports_velocity")
+		}
+	}
 	// The link signals come from the snapshot just copied (never from the request), so a reporter cannot raise them.
 	rep.LinkFlags = LinkFlags(evidenceTexts(rep.Evidence)...)
+	if in.IntegrityEnabled {
+		rep.DeviceHash = in.DeviceHash
+		rep.SubnetHash = in.SubnetHash
+		rel := defaultReliability
+		if statsRepo, ok := s.d.Repo.(interface {
+			GetReporterStats(context.Context, string) (ReporterStats, error)
+		}); ok {
+			if st, err := statsRepo.GetReporterStats(ctx, uid); err == nil {
+				rel = st.ReliabilityWeight
+			}
+		}
+		rep.ReporterWeight = EffectiveReporterWeight(rep.ReporterAge, rel)
+	}
 	limit := s.d.ReportsPerDay
 	var windowEnds time.Time
 	if !me.CreatedAt.IsZero() && s.d.Now().Sub(me.CreatedAt) < s.d.NewAccountWindow {

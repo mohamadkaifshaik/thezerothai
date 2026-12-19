@@ -129,6 +129,8 @@ type backends struct {
 	beaconRestamp beacons.AreaRestamper
 	// stories is the Full Story operator lever (`opsctl story ...`).
 	stories storyOperator
+	// challenges is the content challenge operator lever (`opsctl challenges list|resolve`).
+	challenges challengeOperator
 	// communities serves `community suspend|restore|archive` and removals is the recentRemovals append of takedown-post and suspend-user.
 	communities communities.Platform
 	removals    communities.PlatformRemovals
@@ -275,6 +277,7 @@ func openFirestore(ctx context.Context, project string) (*backends, error) {
 		beaconTTL:                beaconRepo,
 		beaconRestamp:            beaconRepo,
 		stories:                  stories.NewOperator(client).WithLinks(postsRepo),
+		challenges:               moderationRepo,
 		communities:              communitiesRepo,
 		removals:                 communitiesRepo,
 		hidden:                   communitiesRepo,
@@ -326,7 +329,7 @@ const usage = `usage:
                           shell's PROFILE_MEDIA_RETIRE is not read; --dry-run computes one page and writes nothing)
   opsctl count-unscreened-media --project P   (read-only; one count query: media still READY_UNSCREENED, which nothing
                           produces any more; the read paths that accept it can go once this is 0 in every project)
-` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + staffUsage
+` + backfillPublicIDsUsage + publicIDUsage + recountSharesUsage + recountEngagementUsage + recountListFollowsUsage + recountChildrenUsage + recountChildrenBulkUsage + nameKeysUsage + modUsage + challengesUsage + trendsUsage + listsUsage + beaconUsage + storyUsage + communityUsage + communityHiddenUsage + identitySessionsUsage + identityAuthBaselineUsage + identityBrandUsage + waitlistUsage + staffUsage
 
 // run returns the process exit code: 0 ok, 1 runtime failure, 2 usage error, 3 (exitFound) a read-only check that ran
 // to the end and found something (messages request-pending-check).
@@ -353,6 +356,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		// `opsctl story <queue|counts|review|scam|clear-scam|misleading|title|unlink|mute-voter> ...`: its own flags,
 		// validated before anything is opened.
 		return storyCommand(ctx, rest, in, out, errOut, open, now)
+	}
+	if cmd == "challenges" {
+		// `opsctl challenges <list|resolve> ...`: its own flags, validated before anything is opened.
+		return challengesCommand(ctx, rest, in, out, errOut, open, now)
 	}
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(errOut)
@@ -790,6 +797,10 @@ func run(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer
 		err = takedownPost(ctx, b, ma, out, now)
 	case "restore-post":
 		err = restorePost(ctx, b, ma, out, now)
+	case "lockdown-post":
+		err = setPostLockdown(ctx, b, ma, true, out, now)
+	case "unlock-post":
+		err = setPostLockdown(ctx, b, ma, false, out, now)
 	case "recount-shares":
 		err = recountShares(ctx, b, ma.post, *write, out)
 	case "recount-likes", "recount-reposts":

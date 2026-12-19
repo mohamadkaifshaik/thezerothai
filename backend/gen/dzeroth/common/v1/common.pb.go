@@ -35,6 +35,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Account verification tier (Phase 3, FEATURE_ACCOUNT_RISK).
+type VerificationTier int32
+
+const (
+	VerificationTier_VERIFICATION_TIER_UNSPECIFIED    VerificationTier = 0
+	VerificationTier_VERIFICATION_TIER_UNVERIFIED     VerificationTier = 1
+	VerificationTier_VERIFICATION_TIER_EMAIL_VERIFIED VerificationTier = 2
+	VerificationTier_VERIFICATION_TIER_PHONE_VERIFIED VerificationTier = 3
+)
+
+// Enum value maps for VerificationTier.
+var (
+	VerificationTier_name = map[int32]string{
+		0: "VERIFICATION_TIER_UNSPECIFIED",
+		1: "VERIFICATION_TIER_UNVERIFIED",
+		2: "VERIFICATION_TIER_EMAIL_VERIFIED",
+		3: "VERIFICATION_TIER_PHONE_VERIFIED",
+	}
+	VerificationTier_value = map[string]int32{
+		"VERIFICATION_TIER_UNSPECIFIED":    0,
+		"VERIFICATION_TIER_UNVERIFIED":     1,
+		"VERIFICATION_TIER_EMAIL_VERIFIED": 2,
+		"VERIFICATION_TIER_PHONE_VERIFIED": 3,
+	}
+)
+
+func (x VerificationTier) Enum() *VerificationTier {
+	p := new(VerificationTier)
+	*p = x
+	return p
+}
+
+func (x VerificationTier) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VerificationTier) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_common_v1_common_proto_enumTypes[0].Descriptor()
+}
+
+func (VerificationTier) Type() protoreflect.EnumType {
+	return &file_dzeroth_common_v1_common_proto_enumTypes[0]
+}
+
+func (x VerificationTier) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VerificationTier.Descriptor instead.
+func (VerificationTier) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_common_v1_common_proto_rawDescGZIP(), []int{0}
+}
+
 // What a pinned Home tab shows. A new kind is additive: a client that does not know a kind hides that tab.
 type HomeTabKind int32
 
@@ -75,11 +128,11 @@ func (x HomeTabKind) String() string {
 }
 
 func (HomeTabKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_common_v1_common_proto_enumTypes[0].Descriptor()
+	return file_dzeroth_common_v1_common_proto_enumTypes[1].Descriptor()
 }
 
 func (HomeTabKind) Type() protoreflect.EnumType {
-	return &file_dzeroth_common_v1_common_proto_enumTypes[0]
+	return &file_dzeroth_common_v1_common_proto_enumTypes[1]
 }
 
 func (x HomeTabKind) Number() protoreflect.EnumNumber {
@@ -88,7 +141,7 @@ func (x HomeTabKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HomeTabKind.Descriptor instead.
 func (HomeTabKind) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_common_v1_common_proto_rawDescGZIP(), []int{0}
+	return file_dzeroth_common_v1_common_proto_rawDescGZIP(), []int{1}
 }
 
 type ErrorReason int32
@@ -312,11 +365,11 @@ func (x ErrorReason) String() string {
 }
 
 func (ErrorReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_common_v1_common_proto_enumTypes[1].Descriptor()
+	return file_dzeroth_common_v1_common_proto_enumTypes[2].Descriptor()
 }
 
 func (ErrorReason) Type() protoreflect.EnumType {
-	return &file_dzeroth_common_v1_common_proto_enumTypes[1]
+	return &file_dzeroth_common_v1_common_proto_enumTypes[2]
 }
 
 func (x ErrorReason) Number() protoreflect.EnumNumber {
@@ -325,7 +378,7 @@ func (x ErrorReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ErrorReason.Descriptor instead.
 func (ErrorReason) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_common_v1_common_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_common_v1_common_proto_rawDescGZIP(), []int{2}
 }
 
 // A user's display data. Two kinds of copy share this message:
@@ -363,8 +416,10 @@ type AuthorSnapshot struct {
 	PublicId string `protobuf:"bytes,7,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
 	// Blue tick: an active paid subscription. Set by the server at read time (FEATURE_VERIFIED_TICKS); false when verified (brand) is true. Never in a frozen copy's stored data.
 	SubscriptionVerified bool `protobuf:"varint,8,opt,name=subscription_verified,json=subscriptionVerified,proto3" json:"subscription_verified,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+	VerificationTier VerificationTier `protobuf:"varint,9,opt,name=verification_tier,json=verificationTier,proto3,enum=dzeroth.common.v1.VerificationTier" json:"verification_tier,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AuthorSnapshot) Reset() {
@@ -453,6 +508,13 @@ func (x *AuthorSnapshot) GetSubscriptionVerified() bool {
 	return false
 }
 
+func (x *AuthorSnapshot) GetVerificationTier() VerificationTier {
+	if x != nil {
+		return x.VerificationTier
+	}
+	return VerificationTier_VERIFICATION_TIER_UNSPECIFIED
+}
+
 // A moderated, publicly readable image. URLs are immutable and cacheable forever.
 type MediaRef struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -477,7 +539,10 @@ type MediaRef struct {
 	// violence, and other sensitive content. Bit 8 discloses AI-generated media.
 	// Bit 16 enables the in-app download action. Zero carries no uploader
 	// labels or download opt-in. These labels do not replace screening.
-	VideoLabels   uint32 `protobuf:"varint,9,opt,name=video_labels,json=videoLabels,proto3" json:"video_labels,omitempty"`
+	VideoLabels uint32 `protobuf:"varint,9,opt,name=video_labels,json=videoLabels,proto3" json:"video_labels,omitempty"`
+	// Uploader-disclosed AI-generated media flag (FEATURE_CONTENT_DISCLOSURE).
+	// For videos, kept in sync with bit 8 of video_labels. Clients fall back to Post.made_with_ai when unset.
+	IsAiGenerated bool `protobuf:"varint,10,opt,name=is_ai_generated,json=isAiGenerated,proto3" json:"is_ai_generated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -573,6 +638,13 @@ func (x *MediaRef) GetVideoLabels() uint32 {
 		return x.VideoLabels
 	}
 	return 0
+}
+
+func (x *MediaRef) GetIsAiGenerated() bool {
+	if x != nil {
+		return x.IsAiGenerated
+	}
+	return false
 }
 
 // One pinned Home tab (founder decision F5). Home always starts with the fixed "Following" tab, which is
@@ -723,7 +795,7 @@ var File_dzeroth_common_v1_common_proto protoreflect.FileDescriptor
 
 const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x1edzeroth/common/v1/common.proto\x12\x11dzeroth.common.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1egoogle/protobuf/duration.proto\"\x9c\x02\n" +
+	"\x1edzeroth/common/v1/common.proto\x12\x11dzeroth.common.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1egoogle/protobuf/duration.proto\"\xee\x02\n" +
 	"\x0eAuthorSnapshot\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -734,7 +806,8 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\n" +
 	"is_private\x18\x06 \x01(\bR\tisPrivate\x12!\n" +
 	"\tpublic_id\x18\a \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicId\x123\n" +
-	"\x15subscription_verified\x18\b \x01(\bR\x14subscriptionVerified\"\xff\x01\n" +
+	"\x15subscription_verified\x18\b \x01(\bR\x14subscriptionVerified\x12P\n" +
+	"\x11verification_tier\x18\t \x01(\x0e2#.dzeroth.common.v1.VerificationTierR\x10verificationTier\"\xa7\x02\n" +
 	"\bMediaRef\x12\x19\n" +
 	"\bmedia_id\x18\x01 \x01(\tR\amediaId\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x1b\n" +
@@ -744,7 +817,9 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\bblurhash\x18\x06 \x01(\tR\bblurhash\x12\x19\n" +
 	"\balt_text\x18\a \x01(\tR\aaltText\x12!\n" +
 	"\fcontent_type\x18\b \x01(\tR\vcontentType\x12!\n" +
-	"\fvideo_labels\x18\t \x01(\rR\vvideoLabels\"c\n" +
+	"\fvideo_labels\x18\t \x01(\rR\vvideoLabels\x12&\n" +
+	"\x0fis_ai_generated\x18\n" +
+	" \x01(\bR\risAiGenerated\"c\n" +
 	"\aHomeTab\x122\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1e.dzeroth.common.v1.HomeTabKindR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
@@ -757,7 +832,12 @@ const file_dzeroth_common_v1_common_proto_rawDesc = "" +
 	"\bmetadata\x18\x04 \x03(\v2,.dzeroth.common.v1.ErrorDetail.MetadataEntryR\bmetadata\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*a\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xa3\x01\n" +
+	"\x10VerificationTier\x12!\n" +
+	"\x1dVERIFICATION_TIER_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cVERIFICATION_TIER_UNVERIFIED\x10\x01\x12$\n" +
+	" VERIFICATION_TIER_EMAIL_VERIFIED\x10\x02\x12$\n" +
+	" VERIFICATION_TIER_PHONE_VERIFIED\x10\x03*a\n" +
 	"\vHomeTabKind\x12\x1d\n" +
 	"\x19HOME_TAB_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12HOME_TAB_KIND_LIST\x10\x01\x12\x1b\n" +
@@ -807,28 +887,30 @@ func file_dzeroth_common_v1_common_proto_rawDescGZIP() []byte {
 	return file_dzeroth_common_v1_common_proto_rawDescData
 }
 
-var file_dzeroth_common_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_dzeroth_common_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_dzeroth_common_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_dzeroth_common_v1_common_proto_goTypes = []any{
-	(HomeTabKind)(0),            // 0: dzeroth.common.v1.HomeTabKind
-	(ErrorReason)(0),            // 1: dzeroth.common.v1.ErrorReason
-	(*AuthorSnapshot)(nil),      // 2: dzeroth.common.v1.AuthorSnapshot
-	(*MediaRef)(nil),            // 3: dzeroth.common.v1.MediaRef
-	(*HomeTab)(nil),             // 4: dzeroth.common.v1.HomeTab
-	(*ErrorDetail)(nil),         // 5: dzeroth.common.v1.ErrorDetail
-	nil,                         // 6: dzeroth.common.v1.ErrorDetail.MetadataEntry
-	(*durationpb.Duration)(nil), // 7: google.protobuf.Duration
+	(VerificationTier)(0),       // 0: dzeroth.common.v1.VerificationTier
+	(HomeTabKind)(0),            // 1: dzeroth.common.v1.HomeTabKind
+	(ErrorReason)(0),            // 2: dzeroth.common.v1.ErrorReason
+	(*AuthorSnapshot)(nil),      // 3: dzeroth.common.v1.AuthorSnapshot
+	(*MediaRef)(nil),            // 4: dzeroth.common.v1.MediaRef
+	(*HomeTab)(nil),             // 5: dzeroth.common.v1.HomeTab
+	(*ErrorDetail)(nil),         // 6: dzeroth.common.v1.ErrorDetail
+	nil,                         // 7: dzeroth.common.v1.ErrorDetail.MetadataEntry
+	(*durationpb.Duration)(nil), // 8: google.protobuf.Duration
 }
 var file_dzeroth_common_v1_common_proto_depIdxs = []int32{
-	0, // 0: dzeroth.common.v1.HomeTab.kind:type_name -> dzeroth.common.v1.HomeTabKind
-	1, // 1: dzeroth.common.v1.ErrorDetail.reason:type_name -> dzeroth.common.v1.ErrorReason
-	7, // 2: dzeroth.common.v1.ErrorDetail.retry_after:type_name -> google.protobuf.Duration
-	6, // 3: dzeroth.common.v1.ErrorDetail.metadata:type_name -> dzeroth.common.v1.ErrorDetail.MetadataEntry
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	0, // 0: dzeroth.common.v1.AuthorSnapshot.verification_tier:type_name -> dzeroth.common.v1.VerificationTier
+	1, // 1: dzeroth.common.v1.HomeTab.kind:type_name -> dzeroth.common.v1.HomeTabKind
+	2, // 2: dzeroth.common.v1.ErrorDetail.reason:type_name -> dzeroth.common.v1.ErrorReason
+	8, // 3: dzeroth.common.v1.ErrorDetail.retry_after:type_name -> google.protobuf.Duration
+	7, // 4: dzeroth.common.v1.ErrorDetail.metadata:type_name -> dzeroth.common.v1.ErrorDetail.MetadataEntry
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_common_v1_common_proto_init() }
@@ -842,7 +924,7 @@ func file_dzeroth_common_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_common_v1_common_proto_rawDesc), len(file_dzeroth_common_v1_common_proto_rawDesc)),
-			NumEnums:      2,
+			NumEnums:      3,
 			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,

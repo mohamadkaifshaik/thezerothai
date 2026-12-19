@@ -74,12 +74,16 @@ func (s *Server) CreateUpload(ctx context.Context, req *connect.Request[mediav1.
 	if err := s.guardGIF(ctx, uid, m.GetItems()); err != nil {
 		return nil, err
 	}
+	if err := s.guardContentDisclosure(ctx, uid, m.GetItems()); err != nil {
+		return nil, err
+	}
 	for _, it := range m.GetItems() {
 		in.Items = append(in.Items, UploadItem{
 			ContentType: it.GetContentType(), FullBytes: it.GetFullSizeBytes(), ThumbBytes: it.GetThumbSizeBytes(),
 			Width: int(it.GetWidth()), Height: int(it.GetHeight()), FullMD5: it.GetFullMd5(), ThumbMD5: it.GetThumbMd5(),
 			ThumbContentType: it.GetThumbContentType(),
 			VideoLabels:      it.GetVideoLabels(),
+			IsAIGenerated:    it.GetIsAiGenerated(),
 			PartMD5s:         it.GetFullPartMd5S(),
 			FullCRC32C:       it.GetFullCrc32C(),
 		})
@@ -138,8 +142,26 @@ func RefToProto(r Ref) *commonv1.MediaRef {
 	return &commonv1.MediaRef{
 		MediaId: r.ID, Url: r.URL, ThumbUrl: r.ThumbURL,
 		Width: int32(r.Width), Height: int32(r.Height), Blurhash: r.Blurhash, ContentType: r.ContentType, //nolint:gosec // validated <= MaxDimension (4096) at CreateUpload
-		VideoLabels: r.VideoLabels,
+		VideoLabels:   r.VideoLabels,
+		IsAiGenerated: r.IsAIGenerated || (r.VideoLabels&VideoLabelAIGenerated) != 0,
 	}
+}
+
+func (s *Server) guardContentDisclosure(ctx context.Context, uid string, items []*mediav1.UploadItem) error {
+	for _, it := range items {
+		if !it.GetIsAiGenerated() {
+			continue
+		}
+		var enabled func(uid, name string) bool
+		if s.flags != nil {
+			enabled = s.flags.Enabled
+		}
+		if flags.Guard(ctx, enabled, uid, ContentDisclosureFlagName) != nil {
+			return flags.DisabledError().WithMeta("feature", ContentDisclosureFlagName)
+		}
+		return nil
+	}
+	return nil
 }
 
 func signedToProto(p SignedPut) *mediav1.SignedUpload {

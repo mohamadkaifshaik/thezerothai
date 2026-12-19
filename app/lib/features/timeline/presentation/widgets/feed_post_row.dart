@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import '../../../../shared/widgets/post/card/post_card.dart';
+import '../../../../shared/widgets/post/card/post_trust_widgets.dart';
 import '../../../../shared/widgets/post/menus/post_moderation_control.dart';
 import '../../../../shared/widgets/post/menus/post_pin_control.dart';
 import '../../../../shared/widgets/post/gates/protected_post_box.dart';
@@ -113,9 +114,25 @@ class FeedPostRow extends StatelessWidget {
         children: [_card(), divider],
       );
     }
+    final reasonBanner =
+        view.feedReason != pb.FeedReason.FEED_REASON_UNSPECIFIED
+        ? Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.md,
+                AppSpacing.xs,
+                AppSpacing.md,
+                0,
+              ),
+              child: FeedReasonChip(reason: view.feedReason),
+            ),
+          )
+        : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        ?reasonBanner,
         InkWell(
           onTap: () => context.push(AppRouter.postPath(view.post.postId)),
           child: _card(),

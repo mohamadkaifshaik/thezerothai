@@ -32,6 +32,7 @@ import '../../../../shared/widgets/post/card/conversation_row.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../shared/widgets/post/pending/pending_post_row.dart';
 import '../../../../shared/widgets/post/card/post_card.dart';
+import '../../../../shared/widgets/post/card/post_trust_widgets.dart';
 import '../../../../shared/widgets/post/menus/post_moderation_control.dart';
 import '../../../../shared/widgets/post/card/post_list_skeleton.dart';
 import '../../../../shared/widgets/post/gates/unavailable_post_box.dart';

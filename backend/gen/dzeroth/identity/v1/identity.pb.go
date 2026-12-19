@@ -85,6 +85,59 @@ func (AccountStatus) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{0}
 }
 
+// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
+type DefaultReplyPolicy int32
+
+const (
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED    DefaultReplyPolicy = 0
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_EVERYONE       DefaultReplyPolicy = 1
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_FOLLOWING      DefaultReplyPolicy = 2
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_MENTIONED_ONLY DefaultReplyPolicy = 3
+)
+
+// Enum value maps for DefaultReplyPolicy.
+var (
+	DefaultReplyPolicy_name = map[int32]string{
+		0: "DEFAULT_REPLY_POLICY_UNSPECIFIED",
+		1: "DEFAULT_REPLY_POLICY_EVERYONE",
+		2: "DEFAULT_REPLY_POLICY_FOLLOWING",
+		3: "DEFAULT_REPLY_POLICY_MENTIONED_ONLY",
+	}
+	DefaultReplyPolicy_value = map[string]int32{
+		"DEFAULT_REPLY_POLICY_UNSPECIFIED":    0,
+		"DEFAULT_REPLY_POLICY_EVERYONE":       1,
+		"DEFAULT_REPLY_POLICY_FOLLOWING":      2,
+		"DEFAULT_REPLY_POLICY_MENTIONED_ONLY": 3,
+	}
+)
+
+func (x DefaultReplyPolicy) Enum() *DefaultReplyPolicy {
+	p := new(DefaultReplyPolicy)
+	*p = x
+	return p
+}
+
+func (x DefaultReplyPolicy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DefaultReplyPolicy) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[1].Descriptor()
+}
+
+func (DefaultReplyPolicy) Type() protoreflect.EnumType {
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[1]
+}
+
+func (x DefaultReplyPolicy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DefaultReplyPolicy.Descriptor instead.
+func (DefaultReplyPolicy) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{1}
+}
+
 // Who may start a direct message with an account. Existing accepted conversations always keep working.
 type DmPolicy int32
 
@@ -122,11 +175,11 @@ func (x DmPolicy) String() string {
 }
 
 func (DmPolicy) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[1].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[2].Descriptor()
 }
 
 func (DmPolicy) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[1]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[2]
 }
 
 func (x DmPolicy) Number() protoreflect.EnumNumber {
@@ -135,7 +188,7 @@ func (x DmPolicy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DmPolicy.Descriptor instead.
 func (DmPolicy) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{2}
 }
 
 type ExportStatus int32
@@ -174,11 +227,11 @@ func (x ExportStatus) String() string {
 }
 
 func (ExportStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[2].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[3].Descriptor()
 }
 
 func (ExportStatus) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[2]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[3]
 }
 
 func (x ExportStatus) Number() protoreflect.EnumNumber {
@@ -187,7 +240,7 @@ func (x ExportStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExportStatus.Descriptor instead.
 func (ExportStatus) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{3}
 }
 
 // The archive an export is delivered as. UNSPECIFIED and JSON are the single JSON object (the default). ZIP is a ZIP
@@ -226,11 +279,11 @@ func (x ExportFormat) String() string {
 }
 
 func (ExportFormat) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[3].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[4].Descriptor()
 }
 
 func (ExportFormat) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[3]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[4]
 }
 
 func (x ExportFormat) Number() protoreflect.EnumNumber {
@@ -239,7 +292,7 @@ func (x ExportFormat) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExportFormat.Descriptor instead.
 func (ExportFormat) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{4}
 }
 
 type SignInMethodState int32
@@ -277,11 +330,11 @@ func (x SignInMethodState) String() string {
 }
 
 func (SignInMethodState) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[4].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[5].Descriptor()
 }
 
 func (SignInMethodState) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[4]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[5]
 }
 
 func (x SignInMethodState) Number() protoreflect.EnumNumber {
@@ -290,7 +343,7 @@ func (x SignInMethodState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SignInMethodState.Descriptor instead.
 func (SignInMethodState) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 // Why the app asks to end the account's other sessions; only logged.
@@ -329,11 +382,11 @@ func (x EndSessionsReason) String() string {
 }
 
 func (EndSessionsReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[5].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[6].Descriptor()
 }
 
 func (EndSessionsReason) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[5]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[6]
 }
 
 func (x EndSessionsReason) Number() protoreflect.EnumNumber {
@@ -342,7 +395,7 @@ func (x EndSessionsReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EndSessionsReason.Descriptor instead.
 func (EndSessionsReason) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{6}
 }
 
 type Profile struct {
@@ -404,8 +457,16 @@ type Profile struct {
 	PublicId string `protobuf:"bytes,21,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
 	// Optional public status shown under the display name. Empty when unset.
 	ProfileStatus string `protobuf:"bytes,22,opt,name=profile_status,json=profileStatus,proto3" json:"profile_status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// True when default_reply_policy restricts replies (FOLLOWING or MENTIONED_ONLY). Derived on read from
+	// users/{uid}.defaultReplyPolicy with 0 extra reads. Omitted (false) while FEATURE_TRANSPARENT_REPLIES is globally off.
+	LimitsReplies bool `protobuf:"varint,23,opt,name=limits_replies,json=limitsReplies,proto3" json:"limits_replies,omitempty"`
+	// Account's default reply policy for new posts. UNSPECIFIED == EVERYONE. Omitted while FEATURE_TRANSPARENT_REPLIES is globally off.
+	DefaultReplyPolicy DefaultReplyPolicy `protobuf:"varint,24,opt,name=default_reply_policy,json=defaultReplyPolicy,proto3,enum=dzeroth.identity.v1.DefaultReplyPolicy" json:"default_reply_policy,omitempty"`
+	// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+	// Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
+	VerificationTier v1.VerificationTier `protobuf:"varint,25,opt,name=verification_tier,json=verificationTier,proto3,enum=dzeroth.common.v1.VerificationTier" json:"verification_tier,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Profile) Reset() {
@@ -576,6 +637,27 @@ func (x *Profile) GetProfileStatus() string {
 		return x.ProfileStatus
 	}
 	return ""
+}
+
+func (x *Profile) GetLimitsReplies() bool {
+	if x != nil {
+		return x.LimitsReplies
+	}
+	return false
+}
+
+func (x *Profile) GetDefaultReplyPolicy() DefaultReplyPolicy {
+	if x != nil {
+		return x.DefaultReplyPolicy
+	}
+	return DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED
+}
+
+func (x *Profile) GetVerificationTier() v1.VerificationTier {
+	if x != nil {
+		return x.VerificationTier
+	}
+	return v1.VerificationTier(0)
 }
 
 type CreateProfileRequest struct {
@@ -1233,8 +1315,11 @@ type UpdateProfileRequest struct {
 	DmPolicy *DmPolicy `protobuf:"varint,10,opt,name=dm_policy,json=dmPolicy,proto3,enum=dzeroth.identity.v1.DmPolicy,oneof" json:"dm_policy,omitempty"`
 	// At most 30 code points after trim and NFC, on one line. "" clears it.
 	ProfileStatus *string `protobuf:"bytes,12,opt,name=profile_status,json=profileStatus,proto3,oneof" json:"profile_status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
+	// the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
+	DefaultReplyPolicy *DefaultReplyPolicy `protobuf:"varint,13,opt,name=default_reply_policy,json=defaultReplyPolicy,proto3,enum=dzeroth.identity.v1.DefaultReplyPolicy,oneof" json:"default_reply_policy,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *UpdateProfileRequest) Reset() {
@@ -1342,6 +1427,13 @@ func (x *UpdateProfileRequest) GetProfileStatus() string {
 		return *x.ProfileStatus
 	}
 	return ""
+}
+
+func (x *UpdateProfileRequest) GetDefaultReplyPolicy() DefaultReplyPolicy {
+	if x != nil && x.DefaultReplyPolicy != nil {
+		return *x.DefaultReplyPolicy
+	}
+	return DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED
 }
 
 type UpdateProfileResponse struct {
@@ -2696,7 +2788,7 @@ var File_dzeroth_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x06\n" +
+	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe1\a\n" +
 	"\aProfile\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -2722,7 +2814,10 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\rread_receipts\x18\x14 \x01(\bR\freadReceipts\x12:\n" +
 	"\tdm_policy\x18\x13 \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyR\bdmPolicy\x12!\n" +
 	"\tpublic_id\x18\x15 \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicId\x12%\n" +
-	"\x0eprofile_status\x18\x16 \x01(\tR\rprofileStatusJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
+	"\x0eprofile_status\x18\x16 \x01(\tR\rprofileStatus\x12%\n" +
+	"\x0elimits_replies\x18\x17 \x01(\bR\rlimitsReplies\x12Y\n" +
+	"\x14default_reply_policy\x18\x18 \x01(\x0e2'.dzeroth.identity.v1.DefaultReplyPolicyR\x12defaultReplyPolicy\x12P\n" +
+	"\x11verification_tier\x18\x19 \x01(\x0e2#.dzeroth.common.v1.VerificationTierR\x10verificationTierJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
 	"banner_urlR\x10banner_thumb_url\"z\n" +
 	"\x14CreateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x16\n" +
@@ -2758,7 +2853,7 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\tpublic_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x03H\x00R\bpublicIdB\b\n" +
 	"\x06target\"L\n" +
 	"\x12GetProfileResponse\x126\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\x83\x05\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\xfc\x05\n" +
 	"\x14UpdateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12\x15\n" +
@@ -2772,7 +2867,9 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\rread_receipts\x18\v \x01(\bH\aR\freadReceipts\x88\x01\x01\x12?\n" +
 	"\tdm_policy\x18\n" +
 	" \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyH\bR\bdmPolicy\x88\x01\x01\x12*\n" +
-	"\x0eprofile_status\x18\f \x01(\tH\tR\rprofileStatus\x88\x01\x01B\x0f\n" +
+	"\x0eprofile_status\x18\f \x01(\tH\tR\rprofileStatus\x88\x01\x01\x12^\n" +
+	"\x14default_reply_policy\x18\r \x01(\x0e2'.dzeroth.identity.v1.DefaultReplyPolicyH\n" +
+	"R\x12defaultReplyPolicy\x88\x01\x01B\x0f\n" +
 	"\r_display_nameB\x06\n" +
 	"\x04_bioB\x12\n" +
 	"\x10_avatar_media_idB\r\n" +
@@ -2784,7 +2881,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x0e_read_receiptsB\f\n" +
 	"\n" +
 	"_dm_policyB\x11\n" +
-	"\x0f_profile_statusJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
+	"\x0f_profile_statusB\x17\n" +
+	"\x15_default_reply_policyJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
 	"\x15UpdateProfileResponse\x126\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"]\n" +
 	"\x13ChangeHandleRequest\x12'\n" +
@@ -2889,7 +2987,12 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x1aACCOUNT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_STATUS_ACTIVE\x10\x01\x12\x1c\n" +
 	"\x18ACCOUNT_STATUS_SUSPENDED\x10\x02\x12\x1b\n" +
-	"\x17ACCOUNT_STATUS_DELETING\x10\x03*d\n" +
+	"\x17ACCOUNT_STATUS_DELETING\x10\x03*\xaa\x01\n" +
+	"\x12DefaultReplyPolicy\x12$\n" +
+	" DEFAULT_REPLY_POLICY_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dDEFAULT_REPLY_POLICY_EVERYONE\x10\x01\x12\"\n" +
+	"\x1eDEFAULT_REPLY_POLICY_FOLLOWING\x10\x02\x12'\n" +
+	"#DEFAULT_REPLY_POLICY_MENTIONED_ONLY\x10\x03*d\n" +
 	"\bDmPolicy\x12\x19\n" +
 	"\x15DM_POLICY_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bDM_POLICY_EVERYONE_REQUESTS\x10\x01\x12\x1c\n" +
@@ -2941,118 +3044,123 @@ func file_dzeroth_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_dzeroth_identity_v1_identity_proto_rawDescData
 }
 
-var file_dzeroth_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_dzeroth_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_dzeroth_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_dzeroth_identity_v1_identity_proto_goTypes = []any{
 	(AccountStatus)(0),                      // 0: dzeroth.identity.v1.AccountStatus
-	(DmPolicy)(0),                           // 1: dzeroth.identity.v1.DmPolicy
-	(ExportStatus)(0),                       // 2: dzeroth.identity.v1.ExportStatus
-	(ExportFormat)(0),                       // 3: dzeroth.identity.v1.ExportFormat
-	(SignInMethodState)(0),                  // 4: dzeroth.identity.v1.SignInMethodState
-	(EndSessionsReason)(0),                  // 5: dzeroth.identity.v1.EndSessionsReason
-	(*Profile)(nil),                         // 6: dzeroth.identity.v1.Profile
-	(*CreateProfileRequest)(nil),            // 7: dzeroth.identity.v1.CreateProfileRequest
-	(*CreateProfileResponse)(nil),           // 8: dzeroth.identity.v1.CreateProfileResponse
-	(*CheckHandleAvailabilityRequest)(nil),  // 9: dzeroth.identity.v1.CheckHandleAvailabilityRequest
-	(*CheckHandleAvailabilityResponse)(nil), // 10: dzeroth.identity.v1.CheckHandleAvailabilityResponse
-	(*SuggestHandlesRequest)(nil),           // 11: dzeroth.identity.v1.SuggestHandlesRequest
-	(*SuggestHandlesResponse)(nil),          // 12: dzeroth.identity.v1.SuggestHandlesResponse
-	(*GetMeRequest)(nil),                    // 13: dzeroth.identity.v1.GetMeRequest
-	(*GetMeResponse)(nil),                   // 14: dzeroth.identity.v1.GetMeResponse
-	(*GetProfileRequest)(nil),               // 15: dzeroth.identity.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),              // 16: dzeroth.identity.v1.GetProfileResponse
-	(*UpdateProfileRequest)(nil),            // 17: dzeroth.identity.v1.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),           // 18: dzeroth.identity.v1.UpdateProfileResponse
-	(*ChangeHandleRequest)(nil),             // 19: dzeroth.identity.v1.ChangeHandleRequest
-	(*ChangeHandleResponse)(nil),            // 20: dzeroth.identity.v1.ChangeHandleResponse
-	(*DeleteAccountRequest)(nil),            // 21: dzeroth.identity.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),           // 22: dzeroth.identity.v1.DeleteAccountResponse
-	(*RequestAccountExportRequest)(nil),     // 23: dzeroth.identity.v1.RequestAccountExportRequest
-	(*RequestAccountExportResponse)(nil),    // 24: dzeroth.identity.v1.RequestAccountExportResponse
-	(*GetAccountExportRequest)(nil),         // 25: dzeroth.identity.v1.GetAccountExportRequest
-	(*GetAccountExportResponse)(nil),        // 26: dzeroth.identity.v1.GetAccountExportResponse
-	(*GetCreatorInsightsRequest)(nil),       // 27: dzeroth.identity.v1.GetCreatorInsightsRequest
-	(*CreatorInsightsTotals)(nil),           // 28: dzeroth.identity.v1.CreatorInsightsTotals
-	(*CreatorInsightsDay)(nil),              // 29: dzeroth.identity.v1.CreatorInsightsDay
-	(*CreatorTopPost)(nil),                  // 30: dzeroth.identity.v1.CreatorTopPost
-	(*GetCreatorInsightsResponse)(nil),      // 31: dzeroth.identity.v1.GetCreatorInsightsResponse
-	(*SignInMethod)(nil),                    // 32: dzeroth.identity.v1.SignInMethod
-	(*ListSignInMethodsRequest)(nil),        // 33: dzeroth.identity.v1.ListSignInMethodsRequest
-	(*ListSignInMethodsResponse)(nil),       // 34: dzeroth.identity.v1.ListSignInMethodsResponse
-	(*ConfirmSignInMethodsRequest)(nil),     // 35: dzeroth.identity.v1.ConfirmSignInMethodsRequest
-	(*ConfirmSignInMethodsResponse)(nil),    // 36: dzeroth.identity.v1.ConfirmSignInMethodsResponse
-	(*RemoveSignInMethodRequest)(nil),       // 37: dzeroth.identity.v1.RemoveSignInMethodRequest
-	(*EndOtherSessionsRequest)(nil),         // 38: dzeroth.identity.v1.EndOtherSessionsRequest
-	(*EndOtherSessionsResponse)(nil),        // 39: dzeroth.identity.v1.EndOtherSessionsResponse
-	(*RemoveSignInMethodResponse)(nil),      // 40: dzeroth.identity.v1.RemoveSignInMethodResponse
-	(*timestamppb.Timestamp)(nil),           // 41: google.protobuf.Timestamp
-	(*v1.HomeTab)(nil),                      // 42: dzeroth.common.v1.HomeTab
+	(DefaultReplyPolicy)(0),                 // 1: dzeroth.identity.v1.DefaultReplyPolicy
+	(DmPolicy)(0),                           // 2: dzeroth.identity.v1.DmPolicy
+	(ExportStatus)(0),                       // 3: dzeroth.identity.v1.ExportStatus
+	(ExportFormat)(0),                       // 4: dzeroth.identity.v1.ExportFormat
+	(SignInMethodState)(0),                  // 5: dzeroth.identity.v1.SignInMethodState
+	(EndSessionsReason)(0),                  // 6: dzeroth.identity.v1.EndSessionsReason
+	(*Profile)(nil),                         // 7: dzeroth.identity.v1.Profile
+	(*CreateProfileRequest)(nil),            // 8: dzeroth.identity.v1.CreateProfileRequest
+	(*CreateProfileResponse)(nil),           // 9: dzeroth.identity.v1.CreateProfileResponse
+	(*CheckHandleAvailabilityRequest)(nil),  // 10: dzeroth.identity.v1.CheckHandleAvailabilityRequest
+	(*CheckHandleAvailabilityResponse)(nil), // 11: dzeroth.identity.v1.CheckHandleAvailabilityResponse
+	(*SuggestHandlesRequest)(nil),           // 12: dzeroth.identity.v1.SuggestHandlesRequest
+	(*SuggestHandlesResponse)(nil),          // 13: dzeroth.identity.v1.SuggestHandlesResponse
+	(*GetMeRequest)(nil),                    // 14: dzeroth.identity.v1.GetMeRequest
+	(*GetMeResponse)(nil),                   // 15: dzeroth.identity.v1.GetMeResponse
+	(*GetProfileRequest)(nil),               // 16: dzeroth.identity.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),              // 17: dzeroth.identity.v1.GetProfileResponse
+	(*UpdateProfileRequest)(nil),            // 18: dzeroth.identity.v1.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),           // 19: dzeroth.identity.v1.UpdateProfileResponse
+	(*ChangeHandleRequest)(nil),             // 20: dzeroth.identity.v1.ChangeHandleRequest
+	(*ChangeHandleResponse)(nil),            // 21: dzeroth.identity.v1.ChangeHandleResponse
+	(*DeleteAccountRequest)(nil),            // 22: dzeroth.identity.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),           // 23: dzeroth.identity.v1.DeleteAccountResponse
+	(*RequestAccountExportRequest)(nil),     // 24: dzeroth.identity.v1.RequestAccountExportRequest
+	(*RequestAccountExportResponse)(nil),    // 25: dzeroth.identity.v1.RequestAccountExportResponse
+	(*GetAccountExportRequest)(nil),         // 26: dzeroth.identity.v1.GetAccountExportRequest
+	(*GetAccountExportResponse)(nil),        // 27: dzeroth.identity.v1.GetAccountExportResponse
+	(*GetCreatorInsightsRequest)(nil),       // 28: dzeroth.identity.v1.GetCreatorInsightsRequest
+	(*CreatorInsightsTotals)(nil),           // 29: dzeroth.identity.v1.CreatorInsightsTotals
+	(*CreatorInsightsDay)(nil),              // 30: dzeroth.identity.v1.CreatorInsightsDay
+	(*CreatorTopPost)(nil),                  // 31: dzeroth.identity.v1.CreatorTopPost
+	(*GetCreatorInsightsResponse)(nil),      // 32: dzeroth.identity.v1.GetCreatorInsightsResponse
+	(*SignInMethod)(nil),                    // 33: dzeroth.identity.v1.SignInMethod
+	(*ListSignInMethodsRequest)(nil),        // 34: dzeroth.identity.v1.ListSignInMethodsRequest
+	(*ListSignInMethodsResponse)(nil),       // 35: dzeroth.identity.v1.ListSignInMethodsResponse
+	(*ConfirmSignInMethodsRequest)(nil),     // 36: dzeroth.identity.v1.ConfirmSignInMethodsRequest
+	(*ConfirmSignInMethodsResponse)(nil),    // 37: dzeroth.identity.v1.ConfirmSignInMethodsResponse
+	(*RemoveSignInMethodRequest)(nil),       // 38: dzeroth.identity.v1.RemoveSignInMethodRequest
+	(*EndOtherSessionsRequest)(nil),         // 39: dzeroth.identity.v1.EndOtherSessionsRequest
+	(*EndOtherSessionsResponse)(nil),        // 40: dzeroth.identity.v1.EndOtherSessionsResponse
+	(*RemoveSignInMethodResponse)(nil),      // 41: dzeroth.identity.v1.RemoveSignInMethodResponse
+	(*timestamppb.Timestamp)(nil),           // 42: google.protobuf.Timestamp
+	(v1.VerificationTier)(0),                // 43: dzeroth.common.v1.VerificationTier
+	(*v1.HomeTab)(nil),                      // 44: dzeroth.common.v1.HomeTab
 }
 var file_dzeroth_identity_v1_identity_proto_depIdxs = []int32{
-	41, // 0: dzeroth.identity.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 1: dzeroth.identity.v1.Profile.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
-	6,  // 2: dzeroth.identity.v1.CreateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	6,  // 3: dzeroth.identity.v1.GetMeResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	0,  // 4: dzeroth.identity.v1.GetMeResponse.status:type_name -> dzeroth.identity.v1.AccountStatus
-	42, // 5: dzeroth.identity.v1.GetMeResponse.home_tabs:type_name -> dzeroth.common.v1.HomeTab
-	6,  // 6: dzeroth.identity.v1.GetProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	1,  // 7: dzeroth.identity.v1.UpdateProfileRequest.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
-	6,  // 8: dzeroth.identity.v1.UpdateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	6,  // 9: dzeroth.identity.v1.ChangeHandleResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	41, // 10: dzeroth.identity.v1.DeleteAccountResponse.deletion_requested_at:type_name -> google.protobuf.Timestamp
-	3,  // 11: dzeroth.identity.v1.RequestAccountExportRequest.format:type_name -> dzeroth.identity.v1.ExportFormat
-	2,  // 12: dzeroth.identity.v1.RequestAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
-	3,  // 13: dzeroth.identity.v1.RequestAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
-	2,  // 14: dzeroth.identity.v1.GetAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
-	41, // 15: dzeroth.identity.v1.GetAccountExportResponse.download_url_expires_at:type_name -> google.protobuf.Timestamp
-	41, // 16: dzeroth.identity.v1.GetAccountExportResponse.expires_at:type_name -> google.protobuf.Timestamp
-	3,  // 17: dzeroth.identity.v1.GetAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
-	41, // 18: dzeroth.identity.v1.CreatorTopPost.created_at:type_name -> google.protobuf.Timestamp
-	28, // 19: dzeroth.identity.v1.GetCreatorInsightsResponse.current:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
-	28, // 20: dzeroth.identity.v1.GetCreatorInsightsResponse.previous:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
-	29, // 21: dzeroth.identity.v1.GetCreatorInsightsResponse.days:type_name -> dzeroth.identity.v1.CreatorInsightsDay
-	30, // 22: dzeroth.identity.v1.GetCreatorInsightsResponse.top_posts:type_name -> dzeroth.identity.v1.CreatorTopPost
-	4,  // 23: dzeroth.identity.v1.SignInMethod.state:type_name -> dzeroth.identity.v1.SignInMethodState
-	32, // 24: dzeroth.identity.v1.ListSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
-	32, // 25: dzeroth.identity.v1.ConfirmSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
-	5,  // 26: dzeroth.identity.v1.EndOtherSessionsRequest.reason:type_name -> dzeroth.identity.v1.EndSessionsReason
-	41, // 27: dzeroth.identity.v1.EndOtherSessionsResponse.sessions_valid_after:type_name -> google.protobuf.Timestamp
-	32, // 28: dzeroth.identity.v1.RemoveSignInMethodResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
-	7,  // 29: dzeroth.identity.v1.IdentityService.CreateProfile:input_type -> dzeroth.identity.v1.CreateProfileRequest
-	9,  // 30: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:input_type -> dzeroth.identity.v1.CheckHandleAvailabilityRequest
-	11, // 31: dzeroth.identity.v1.IdentityService.SuggestHandles:input_type -> dzeroth.identity.v1.SuggestHandlesRequest
-	13, // 32: dzeroth.identity.v1.IdentityService.GetMe:input_type -> dzeroth.identity.v1.GetMeRequest
-	15, // 33: dzeroth.identity.v1.IdentityService.GetProfile:input_type -> dzeroth.identity.v1.GetProfileRequest
-	17, // 34: dzeroth.identity.v1.IdentityService.UpdateProfile:input_type -> dzeroth.identity.v1.UpdateProfileRequest
-	19, // 35: dzeroth.identity.v1.IdentityService.ChangeHandle:input_type -> dzeroth.identity.v1.ChangeHandleRequest
-	21, // 36: dzeroth.identity.v1.IdentityService.DeleteAccount:input_type -> dzeroth.identity.v1.DeleteAccountRequest
-	23, // 37: dzeroth.identity.v1.IdentityService.RequestAccountExport:input_type -> dzeroth.identity.v1.RequestAccountExportRequest
-	25, // 38: dzeroth.identity.v1.IdentityService.GetAccountExport:input_type -> dzeroth.identity.v1.GetAccountExportRequest
-	27, // 39: dzeroth.identity.v1.IdentityService.GetCreatorInsights:input_type -> dzeroth.identity.v1.GetCreatorInsightsRequest
-	33, // 40: dzeroth.identity.v1.IdentityService.ListSignInMethods:input_type -> dzeroth.identity.v1.ListSignInMethodsRequest
-	35, // 41: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:input_type -> dzeroth.identity.v1.ConfirmSignInMethodsRequest
-	37, // 42: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:input_type -> dzeroth.identity.v1.RemoveSignInMethodRequest
-	38, // 43: dzeroth.identity.v1.IdentityService.EndOtherSessions:input_type -> dzeroth.identity.v1.EndOtherSessionsRequest
-	8,  // 44: dzeroth.identity.v1.IdentityService.CreateProfile:output_type -> dzeroth.identity.v1.CreateProfileResponse
-	10, // 45: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:output_type -> dzeroth.identity.v1.CheckHandleAvailabilityResponse
-	12, // 46: dzeroth.identity.v1.IdentityService.SuggestHandles:output_type -> dzeroth.identity.v1.SuggestHandlesResponse
-	14, // 47: dzeroth.identity.v1.IdentityService.GetMe:output_type -> dzeroth.identity.v1.GetMeResponse
-	16, // 48: dzeroth.identity.v1.IdentityService.GetProfile:output_type -> dzeroth.identity.v1.GetProfileResponse
-	18, // 49: dzeroth.identity.v1.IdentityService.UpdateProfile:output_type -> dzeroth.identity.v1.UpdateProfileResponse
-	20, // 50: dzeroth.identity.v1.IdentityService.ChangeHandle:output_type -> dzeroth.identity.v1.ChangeHandleResponse
-	22, // 51: dzeroth.identity.v1.IdentityService.DeleteAccount:output_type -> dzeroth.identity.v1.DeleteAccountResponse
-	24, // 52: dzeroth.identity.v1.IdentityService.RequestAccountExport:output_type -> dzeroth.identity.v1.RequestAccountExportResponse
-	26, // 53: dzeroth.identity.v1.IdentityService.GetAccountExport:output_type -> dzeroth.identity.v1.GetAccountExportResponse
-	31, // 54: dzeroth.identity.v1.IdentityService.GetCreatorInsights:output_type -> dzeroth.identity.v1.GetCreatorInsightsResponse
-	34, // 55: dzeroth.identity.v1.IdentityService.ListSignInMethods:output_type -> dzeroth.identity.v1.ListSignInMethodsResponse
-	36, // 56: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:output_type -> dzeroth.identity.v1.ConfirmSignInMethodsResponse
-	40, // 57: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:output_type -> dzeroth.identity.v1.RemoveSignInMethodResponse
-	39, // 58: dzeroth.identity.v1.IdentityService.EndOtherSessions:output_type -> dzeroth.identity.v1.EndOtherSessionsResponse
-	44, // [44:59] is the sub-list for method output_type
-	29, // [29:44] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	42, // 0: dzeroth.identity.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 1: dzeroth.identity.v1.Profile.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
+	1,  // 2: dzeroth.identity.v1.Profile.default_reply_policy:type_name -> dzeroth.identity.v1.DefaultReplyPolicy
+	43, // 3: dzeroth.identity.v1.Profile.verification_tier:type_name -> dzeroth.common.v1.VerificationTier
+	7,  // 4: dzeroth.identity.v1.CreateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	7,  // 5: dzeroth.identity.v1.GetMeResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	0,  // 6: dzeroth.identity.v1.GetMeResponse.status:type_name -> dzeroth.identity.v1.AccountStatus
+	44, // 7: dzeroth.identity.v1.GetMeResponse.home_tabs:type_name -> dzeroth.common.v1.HomeTab
+	7,  // 8: dzeroth.identity.v1.GetProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	2,  // 9: dzeroth.identity.v1.UpdateProfileRequest.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
+	1,  // 10: dzeroth.identity.v1.UpdateProfileRequest.default_reply_policy:type_name -> dzeroth.identity.v1.DefaultReplyPolicy
+	7,  // 11: dzeroth.identity.v1.UpdateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	7,  // 12: dzeroth.identity.v1.ChangeHandleResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	42, // 13: dzeroth.identity.v1.DeleteAccountResponse.deletion_requested_at:type_name -> google.protobuf.Timestamp
+	4,  // 14: dzeroth.identity.v1.RequestAccountExportRequest.format:type_name -> dzeroth.identity.v1.ExportFormat
+	3,  // 15: dzeroth.identity.v1.RequestAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
+	4,  // 16: dzeroth.identity.v1.RequestAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
+	3,  // 17: dzeroth.identity.v1.GetAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
+	42, // 18: dzeroth.identity.v1.GetAccountExportResponse.download_url_expires_at:type_name -> google.protobuf.Timestamp
+	42, // 19: dzeroth.identity.v1.GetAccountExportResponse.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 20: dzeroth.identity.v1.GetAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
+	42, // 21: dzeroth.identity.v1.CreatorTopPost.created_at:type_name -> google.protobuf.Timestamp
+	29, // 22: dzeroth.identity.v1.GetCreatorInsightsResponse.current:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
+	29, // 23: dzeroth.identity.v1.GetCreatorInsightsResponse.previous:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
+	30, // 24: dzeroth.identity.v1.GetCreatorInsightsResponse.days:type_name -> dzeroth.identity.v1.CreatorInsightsDay
+	31, // 25: dzeroth.identity.v1.GetCreatorInsightsResponse.top_posts:type_name -> dzeroth.identity.v1.CreatorTopPost
+	5,  // 26: dzeroth.identity.v1.SignInMethod.state:type_name -> dzeroth.identity.v1.SignInMethodState
+	33, // 27: dzeroth.identity.v1.ListSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
+	33, // 28: dzeroth.identity.v1.ConfirmSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
+	6,  // 29: dzeroth.identity.v1.EndOtherSessionsRequest.reason:type_name -> dzeroth.identity.v1.EndSessionsReason
+	42, // 30: dzeroth.identity.v1.EndOtherSessionsResponse.sessions_valid_after:type_name -> google.protobuf.Timestamp
+	33, // 31: dzeroth.identity.v1.RemoveSignInMethodResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
+	8,  // 32: dzeroth.identity.v1.IdentityService.CreateProfile:input_type -> dzeroth.identity.v1.CreateProfileRequest
+	10, // 33: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:input_type -> dzeroth.identity.v1.CheckHandleAvailabilityRequest
+	12, // 34: dzeroth.identity.v1.IdentityService.SuggestHandles:input_type -> dzeroth.identity.v1.SuggestHandlesRequest
+	14, // 35: dzeroth.identity.v1.IdentityService.GetMe:input_type -> dzeroth.identity.v1.GetMeRequest
+	16, // 36: dzeroth.identity.v1.IdentityService.GetProfile:input_type -> dzeroth.identity.v1.GetProfileRequest
+	18, // 37: dzeroth.identity.v1.IdentityService.UpdateProfile:input_type -> dzeroth.identity.v1.UpdateProfileRequest
+	20, // 38: dzeroth.identity.v1.IdentityService.ChangeHandle:input_type -> dzeroth.identity.v1.ChangeHandleRequest
+	22, // 39: dzeroth.identity.v1.IdentityService.DeleteAccount:input_type -> dzeroth.identity.v1.DeleteAccountRequest
+	24, // 40: dzeroth.identity.v1.IdentityService.RequestAccountExport:input_type -> dzeroth.identity.v1.RequestAccountExportRequest
+	26, // 41: dzeroth.identity.v1.IdentityService.GetAccountExport:input_type -> dzeroth.identity.v1.GetAccountExportRequest
+	28, // 42: dzeroth.identity.v1.IdentityService.GetCreatorInsights:input_type -> dzeroth.identity.v1.GetCreatorInsightsRequest
+	34, // 43: dzeroth.identity.v1.IdentityService.ListSignInMethods:input_type -> dzeroth.identity.v1.ListSignInMethodsRequest
+	36, // 44: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:input_type -> dzeroth.identity.v1.ConfirmSignInMethodsRequest
+	38, // 45: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:input_type -> dzeroth.identity.v1.RemoveSignInMethodRequest
+	39, // 46: dzeroth.identity.v1.IdentityService.EndOtherSessions:input_type -> dzeroth.identity.v1.EndOtherSessionsRequest
+	9,  // 47: dzeroth.identity.v1.IdentityService.CreateProfile:output_type -> dzeroth.identity.v1.CreateProfileResponse
+	11, // 48: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:output_type -> dzeroth.identity.v1.CheckHandleAvailabilityResponse
+	13, // 49: dzeroth.identity.v1.IdentityService.SuggestHandles:output_type -> dzeroth.identity.v1.SuggestHandlesResponse
+	15, // 50: dzeroth.identity.v1.IdentityService.GetMe:output_type -> dzeroth.identity.v1.GetMeResponse
+	17, // 51: dzeroth.identity.v1.IdentityService.GetProfile:output_type -> dzeroth.identity.v1.GetProfileResponse
+	19, // 52: dzeroth.identity.v1.IdentityService.UpdateProfile:output_type -> dzeroth.identity.v1.UpdateProfileResponse
+	21, // 53: dzeroth.identity.v1.IdentityService.ChangeHandle:output_type -> dzeroth.identity.v1.ChangeHandleResponse
+	23, // 54: dzeroth.identity.v1.IdentityService.DeleteAccount:output_type -> dzeroth.identity.v1.DeleteAccountResponse
+	25, // 55: dzeroth.identity.v1.IdentityService.RequestAccountExport:output_type -> dzeroth.identity.v1.RequestAccountExportResponse
+	27, // 56: dzeroth.identity.v1.IdentityService.GetAccountExport:output_type -> dzeroth.identity.v1.GetAccountExportResponse
+	32, // 57: dzeroth.identity.v1.IdentityService.GetCreatorInsights:output_type -> dzeroth.identity.v1.GetCreatorInsightsResponse
+	35, // 58: dzeroth.identity.v1.IdentityService.ListSignInMethods:output_type -> dzeroth.identity.v1.ListSignInMethodsResponse
+	37, // 59: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:output_type -> dzeroth.identity.v1.ConfirmSignInMethodsResponse
+	41, // 60: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:output_type -> dzeroth.identity.v1.RemoveSignInMethodResponse
+	40, // 61: dzeroth.identity.v1.IdentityService.EndOtherSessions:output_type -> dzeroth.identity.v1.EndOtherSessionsResponse
+	47, // [47:62] is the sub-list for method output_type
+	32, // [32:47] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_identity_v1_identity_proto_init() }
@@ -3072,7 +3180,7 @@ func file_dzeroth_identity_v1_identity_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_identity_v1_identity_proto_rawDesc), len(file_dzeroth_identity_v1_identity_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,

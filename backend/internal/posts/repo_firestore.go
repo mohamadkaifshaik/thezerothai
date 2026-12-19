@@ -155,8 +155,14 @@ type postDoc struct {
 	ModeratedAt *time.Time `firestore:"moderatedAt,omitempty"`
 	CreatedAt   time.Time  `firestore:"createdAt"`
 	// Disclosure labels; absent (omitempty) = false, no backfill.
-	PaidPartnership bool `firestore:"paidPartnership,omitempty"`
-	MadeWithAI      bool `firestore:"madeWithAi,omitempty"`
+	PaidPartnership      bool       `firestore:"paidPartnership,omitempty"`
+	MadeWithAI           bool       `firestore:"madeWithAi,omitempty"`
+	ContentLabel         string     `firestore:"contentLabel,omitempty"`
+	HiddenByAuthor       bool       `firestore:"hiddenByAuthor,omitempty"`
+	Lockdown             bool       `firestore:"lockdown,omitempty"`
+	LockdownReason       string     `firestore:"lockdownReason,omitempty"`
+	LockdownExpiresAt    *time.Time `firestore:"lockdownExpiresAt,omitempty"`
+	ReplyModerationState string     `firestore:"replyModerationState,omitempty"`
 	// The conversation's effective reply policy (FOLLOWING | MENTIONED_ONLY); absent = EVERYONE, no
 	// backfill. Replies store the value inherited from the parent, never a user id. Exempt from indexing.
 	ReplyPolicy string `firestore:"replyPolicy,omitempty"`
@@ -252,8 +258,14 @@ type embeddedDoc struct {
 	CreatedAt   *time.Time      `firestore:"createdAt,omitempty"`
 	Unavailable bool            `firestore:"unavailable,omitempty"`
 	// The embedded post's labels, copied by snapshotOf; absent = false.
-	PaidPartnership bool `firestore:"paidPartnership,omitempty"`
-	MadeWithAI      bool `firestore:"madeWithAi,omitempty"`
+	PaidPartnership      bool       `firestore:"paidPartnership,omitempty"`
+	MadeWithAI           bool       `firestore:"madeWithAi,omitempty"`
+	ContentLabel         string     `firestore:"contentLabel,omitempty"`
+	HiddenByAuthor       bool       `firestore:"hiddenByAuthor,omitempty"`
+	Lockdown             bool       `firestore:"lockdown,omitempty"`
+	LockdownReason       string     `firestore:"lockdownReason,omitempty"`
+	LockdownExpiresAt    *time.Time `firestore:"lockdownExpiresAt,omitempty"`
+	ReplyModerationState string     `firestore:"replyModerationState,omitempty"`
 	// The embedded post's effective reply policy, copied by snapshotOf; absent = EVERYONE.
 	ReplyPolicy string `firestore:"replyPolicy,omitempty"`
 	// The embedded post's poll definition, copied by snapshotOf; absent = none.
@@ -291,15 +303,16 @@ type mentionDoc struct {
 
 // mediaDoc is one stored image (data model: url/thumbUrl/width/height/blurhash copied from media/{id}).
 type mediaDoc struct {
-	MediaID     string `firestore:"mediaId"`
-	URL         string `firestore:"url"`
-	ThumbURL    string `firestore:"thumbUrl"`
-	Width       int    `firestore:"width"`
-	Height      int    `firestore:"height"`
-	Blurhash    string `firestore:"blurhash,omitempty"`
-	AltText     string `firestore:"altText,omitempty"`
-	ContentType string `firestore:"contentType,omitempty"`
-	VideoLabels uint32 `firestore:"videoLabels,omitempty"`
+	MediaID       string `firestore:"mediaId"`
+	URL           string `firestore:"url"`
+	ThumbURL      string `firestore:"thumbUrl"`
+	Width         int    `firestore:"width"`
+	Height        int    `firestore:"height"`
+	Blurhash      string `firestore:"blurhash,omitempty"`
+	AltText       string `firestore:"altText,omitempty"`
+	ContentType   string `firestore:"contentType,omitempty"`
+	VideoLabels   uint32 `firestore:"videoLabels,omitempty"`
+	IsAIGenerated bool   `firestore:"isAiGenerated,omitempty"`
 }
 
 // toDoc converts a domain Post to its stored shape (used by writers, and by integration-test seeding).
@@ -321,6 +334,8 @@ func toDoc(p *Post) postDoc {
 		Visibility: string(p.Visibility), SnapshotVersion: p.SnapshotVersion, CreatedAt: p.CreatedAt,
 		Moderation:      string(p.Moderation),
 		PaidPartnership: p.PaidPartnership, MadeWithAI: p.MadeWithAI,
+		ContentLabel: string(p.ContentLabel), HiddenByAuthor: p.HiddenByAuthor,
+		Lockdown: p.Lockdown, LockdownReason: p.LockdownReason, ReplyModerationState: p.ReplyModerationState,
 		ReplyPolicy: string(p.ReplyPolicy),
 		HasMedia:    HasMediaFor(p.Kind, len(p.Media)),
 		Poll:        pollToDoc(p.Poll),
@@ -328,6 +343,10 @@ func toDoc(p *Post) postDoc {
 		PrivateCommunityID: p.PrivateCommunityID, PendingCommunityID: p.PendingCommunityID, CommunityDeclined: p.CommunityDeclined,
 		IsAuthorThread: p.IsAuthorThread, ThreadIndex: p.ThreadIndex, ThreadLength: p.ThreadLength,
 		RootAuthorID: p.RootAuthorID, TopReplyID: p.TopReplyID,
+	}
+	if !p.LockdownExpiresAt.IsZero() {
+		t := p.LockdownExpiresAt.UTC()
+		d.LockdownExpiresAt = &t
 	}
 	if p.Community != nil {
 		d.Community = &communityDoc{ID: p.Community.ID, Name: p.Community.Name}
@@ -337,6 +356,7 @@ func toDoc(p *Post) postDoc {
 		if !e.Unavailable {
 			ed.Article = cloneArticle(e.Article)
 			ed.PaidPartnership, ed.MadeWithAI = e.PaidPartnership, e.MadeWithAI
+			ed.ContentLabel = string(e.ContentLabel)
 			ed.ReplyPolicy = string(e.ReplyPolicy)
 			ed.StoryID = e.StoryID
 			if e.Poll != nil {
@@ -347,7 +367,7 @@ func toDoc(p *Post) postDoc {
 			t := e.CreatedAt
 			ed.CreatedAt = &t
 			for _, m := range e.Media {
-				ed.Media = append(ed.Media, mediaDoc{MediaID: m.ID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels})
+				ed.Media = append(ed.Media, mediaDoc{MediaID: m.ID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels, IsAIGenerated: m.IsAIGenerated})
 			}
 		}
 		d.Embedded = ed
@@ -363,7 +383,7 @@ func toDoc(p *Post) postDoc {
 		d.Media = make([]mediaDoc, 0, len(p.Media))
 	}
 	for _, m := range p.Media {
-		d.Media = append(d.Media, mediaDoc{MediaID: m.ID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels})
+		d.Media = append(d.Media, mediaDoc{MediaID: m.ID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels, IsAIGenerated: m.IsAIGenerated})
 	}
 	return d
 }
@@ -385,6 +405,8 @@ func (d postDoc) toPost(id string) *Post {
 		Visibility: Visibility(d.Visibility), SnapshotVersion: d.SnapshotVersion, CreatedAt: d.CreatedAt.UTC(),
 		Moderation:      Moderation(d.Moderation),
 		PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI,
+		ContentLabel: ContentLabel(d.ContentLabel), HiddenByAuthor: d.HiddenByAuthor,
+		Lockdown: d.Lockdown, LockdownReason: d.LockdownReason, ReplyModerationState: d.ReplyModerationState,
 		ReplyPolicy:    ReplyPolicy(d.ReplyPolicy),
 		HasMedia:       d.HasMedia,
 		Poll:           d.Poll.toPoll(),
@@ -393,12 +415,15 @@ func (d postDoc) toPost(id string) *Post {
 		CommunityID: d.CommunityID, ConversationCommunityID: d.ConversationCommunityID, CommunityHidden: d.CommunityHidden,
 		PrivateCommunityID: d.PrivateCommunityID, PendingCommunityID: d.PendingCommunityID, CommunityDeclined: d.CommunityDeclined,
 	}
+	if d.LockdownExpiresAt != nil {
+		p.LockdownExpiresAt = d.LockdownExpiresAt.UTC()
+	}
 	if d.Community != nil {
 		p.Community = &CommunityLabel{ID: d.Community.ID, Name: d.Community.Name}
 	}
 	if e := d.Embedded; e != nil {
 		pe := &Embedded{PostID: e.PostID, Text: e.Text, Unavailable: e.Unavailable,
-			PaidPartnership: e.PaidPartnership, MadeWithAI: e.MadeWithAI, ReplyPolicy: ReplyPolicy(e.ReplyPolicy)}
+			PaidPartnership: e.PaidPartnership, MadeWithAI: e.MadeWithAI, ContentLabel: ContentLabel(e.ContentLabel), ReplyPolicy: ReplyPolicy(e.ReplyPolicy)}
 		if !e.Unavailable {
 			pe.Article = cloneArticle(e.Article)
 			pe.StoryID = e.StoryID
@@ -413,7 +438,7 @@ func (d postDoc) toPost(id string) *Post {
 			pe.Poll = &EmbeddedPoll{Options: e.Poll.Options, ClosesAt: e.Poll.ClosesAt.UTC()}
 		}
 		for _, m := range e.Media {
-			pe.Media = append(pe.Media, MediaRef{ID: m.MediaID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels})
+			pe.Media = append(pe.Media, MediaRef{ID: m.MediaID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels, IsAIGenerated: m.IsAIGenerated})
 		}
 		p.Embedded = pe
 	}
@@ -426,7 +451,7 @@ func (d postDoc) toPost(id string) *Post {
 	if len(d.Media) > 0 {
 		p.Media = make([]MediaRef, len(d.Media))
 		for i, m := range d.Media {
-			p.Media[i] = MediaRef{ID: m.MediaID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels}
+			p.Media[i] = MediaRef{ID: m.MediaID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels, IsAIGenerated: m.IsAIGenerated}
 		}
 	}
 	return p
@@ -434,6 +459,16 @@ func (d postDoc) toPost(id string) *Post {
 
 func (r *FirestoreRepo) ref(id string) *firestore.DocumentRef {
 	return r.client.Collection(postsCollection).Doc(id)
+}
+
+// SetReplyHidden toggles posts/{postID}.hiddenByAuthor (FEATURE_TRANSPARENT_REPLIES).
+func (r *FirestoreRepo) SetReplyHidden(ctx context.Context, postID string, hidden bool) error {
+	var val any = true
+	if !hidden {
+		val = firestore.Delete
+	}
+	_, err := r.ref(postID).Update(ctx, []firestore.Update{{Path: "hiddenByAuthor", Value: val}})
+	return err
 }
 
 // GetAll implements Repo.
