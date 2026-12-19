@@ -402,8 +402,7 @@ class AppRouter {
   // between. Only ever a value [deepLinkTarget] returned.
   String? _pendingTarget;
   String? _pendingForUid;
-  // The pending target a hop just redirected to; arriving there spends it.
-  String? _spendOnArrival;
+  bool _spendScheduled = false;
 
   /// The auth page (`/sign-in` or `/sign-up`) a cold open asked for while the
   /// session was still unknown; cleared once any auth page or a session is
@@ -515,27 +514,39 @@ class AppRouter {
       } else {
         _pendingTarget = target;
       }
-    } else if (hop) {
-      // A hop sending the visitor on to the target: arriving there next, in a
-      // settled session, spends it, so a link lands once and a later welcome
-      // or sign-in hop goes Home. The target stays pending until that arrival
-      // so the onboarding steps still see a link on its way.
-      if (result != null && result == _pendingTarget) _spendOnArrival = result;
-    } else {
+    } else if (!hop) {
       final settled = _settled(auth);
       if (auth == AuthStatus.authenticated) {
         _lastPrivatePath = from;
         if (settled) _landed = true;
       }
-      // Reaching the target without a hop (a push stacked over a hop, which
-      // go_router re-evaluates under it) keeps it for the hop below.
-      if (from != _pendingTarget || (settled && from == _spendOnArrival)) {
+      if (from != _pendingTarget) {
         _pendingTarget = null;
+      } else if (settled) {
+        _spendAfterFrame(from);
       }
     }
-    if (_pendingTarget == null) _spendOnArrival = null;
     _pendingForUid = _pendingTarget == null ? null : uid;
     return result;
+  }
+
+  /// Arriving on the target in a settled session spends it, so a link lands
+  /// once and a later welcome or sign-in hop goes Home. Not at once: go_router
+  /// can run the redirect again for the same hop before the frame reports the
+  /// new location (an auth change and an onboarding change each refresh it),
+  /// and that second run must still lead to the target.
+  void _spendAfterFrame(String target) {
+    if (_spendScheduled) return;
+    _spendScheduled = true;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      _spendScheduled = false;
+      if (_pendingTarget == target) {
+        _pendingTarget = null;
+        _pendingForUid = null;
+      }
+    });
+    binding.ensureVisualUpdate();
   }
 
   /// Only a settled, ready session counts: while GetMe is loading the visitor
