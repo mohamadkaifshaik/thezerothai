@@ -96,7 +96,11 @@ void main() {
       expect(b.state.photoStepPending, isTrue);
       // Right after the create the router reaches the area step by itself.
       expect(b.state.areaStepPending, isFalse);
-      expect(store.steps['uid-1'], {OnboardingStep.photo, OnboardingStep.area});
+      expect(store.steps['uid-1'], {
+        OnboardingStep.photo,
+        OnboardingStep.area,
+        OnboardingStep.communities,
+      });
     },
   );
 

@@ -76,7 +76,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         children: [
           if (state.showsSessionEndNotice) SessionEndedNotice.of(state),
           Text(
-            'Share what you want to do. Someone nearby wants that too.',
+            'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
             style: theme.textTheme.bodyLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -153,6 +153,17 @@ class _WelcomeActions extends StatelessWidget {
         ),
         // The reserved error line doubles as the gap before the note.
         AuthFormError(message: error),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            _WelcomeTrustPill(label: 'No ads', onDark: onDark),
+            _WelcomeTrustPill(label: 'Your own tabs', onDark: onDark),
+            _WelcomeTrustPill(label: 'E2EE DMs', onDark: onDark),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
         MergeSemantics(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -170,6 +181,40 @@ class _WelcomeActions extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _WelcomeTrustPill extends StatelessWidget {
+  const _WelcomeTrustPill({required this.label, required this.onDark});
+
+  final String label;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: onDark
+            ? AppPalette.white.withValues(alpha: 0.08)
+            : colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(
+          color: onDark
+              ? AppPalette.white.withValues(alpha: 0.14)
+              : colors.outlineVariant,
+        ),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: onDark ? AppPalette.welcomeBody : colors.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
@@ -275,7 +320,7 @@ class _PhoneWelcome extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Share what you want to do. Someone nearby wants that too.',
+                                'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
                                 style: darkTheme.textTheme.bodyLarge?.copyWith(
                                   color: _muted,
                                   fontSize: 16,
@@ -443,7 +488,7 @@ class _PlanCard extends StatelessWidget {
                 child: Text(
                   coffee
                       ? 'Coffee \u00b7 Today 5:30 PM'
-                      : 'Badminton \u00b7 Sat 7 AM',
+                      : 'Coworking \u00b7 Sat 10 AM',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: coffee ? FontWeight.w400 : FontWeight.w600,
@@ -457,7 +502,7 @@ class _PlanCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            coffee ? 'Filter coffee & sketching' : 'Doubles, all levels',
+            coffee ? 'Founder coffee & teardown' : 'Weekend build sprint',
             style: TextStyle(
               color: coffee ? AppPalette.white : _navy,
               fontSize: 16,

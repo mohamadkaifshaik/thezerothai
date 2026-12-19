@@ -6,11 +6,34 @@ void main() {
     test('before the flags are known, every step counts', () {
       expect(
         onboardingStepPosition(OnboardingStep.profile),
-        (position: 1, total: 3),
+        (position: 1, total: 4),
       );
       expect(
         onboardingStepPosition(OnboardingStep.area),
-        (position: 3, total: 3),
+        (position: 3, total: 4),
+      );
+      expect(
+        onboardingStepPosition(OnboardingStep.communities),
+        (position: 4, total: 4),
+      );
+    });
+
+    test('with media, location and communities on, there are four steps', () {
+      const flags = {'media', 'location', 'communities'};
+      expect(
+        onboardingStepPosition(OnboardingStep.photo, enabledFeatures: flags),
+        (position: 2, total: 4),
+      );
+      expect(
+        onboardingStepPosition(OnboardingStep.area, enabledFeatures: flags),
+        (position: 3, total: 4),
+      );
+      expect(
+        onboardingStepPosition(
+          OnboardingStep.communities,
+          enabledFeatures: flags,
+        ),
+        (position: 4, total: 4),
       );
     });
 

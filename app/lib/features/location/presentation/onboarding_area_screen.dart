@@ -163,7 +163,9 @@ class _AreaStepState extends State<_AreaStep> {
                                   child: Container(
                                     height: 5,
                                     decoration: BoxDecoration(
-                                      color: AppPalette.teal,
+                                      color: i < step.position
+                                          ? AppPalette.teal
+                                          : colors.outlineVariant,
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                   ),

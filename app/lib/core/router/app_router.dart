@@ -87,6 +87,10 @@ class AppRouter {
   /// CreateProfile (`media` on); see [OnboardingState.photoStepPending].
   static const onboardingPhotoPath = '/onboarding/photo';
 
+  /// The optional "Make Home yours" step after photo/area (`communities` on);
+  /// see [OnboardingState.communitiesStepPending].
+  static const onboardingCommunitiesPath = '/onboarding/communities';
+
   /// Full-screen recoverable error for a session whose `GetMe` failed with
   /// nothing usable to show (`OnboardingStatus.error`). Outside the shell, so
   /// no navigation chrome renders with an empty flag set.
@@ -475,6 +479,7 @@ class AppRouter {
       path == onboardingPath ||
       path == onboardingAreaPath ||
       path == onboardingPhotoPath ||
+      path == onboardingCommunitiesPath ||
       path == sessionErrorPath;
 
   String get _landingPath => _pendingTarget ?? homePath;
@@ -581,6 +586,20 @@ class AppRouter {
             _onboardingBloc.state.enabledFeatures.contains(kFeatureLocation)) {
           return onboardingAreaPath;
         }
+        // Optional starter communities step: shown right after photo/area (or
+        // resumed after a restart) while `communities` is on, unless a shared
+        // link is on its way or the visitor already settled on a page.
+        if (_onboardingBloc.state.communitiesStepPending &&
+            !_landed &&
+            _pendingTarget == null &&
+            _onboardingBloc.state.enabledFeatures.contains(
+              kFeatureCommunities,
+            )) {
+          return loc == onboardingCommunitiesPath
+              ? null
+              : onboardingCommunitiesPath;
+        }
+        if (loc == onboardingCommunitiesPath) return _landingPath;
         if (loc == onboardingPhotoPath) return _landingPath;
         if (loc == onboardingPath || loc == sessionErrorPath) {
           return _landingPath;
@@ -950,6 +969,7 @@ class _OnboardingRedirectKey {
     required this.status,
     required this.photoStepPending,
     required this.areaStepPending,
+    required this.communitiesStepPending,
     required this.flagsPending,
     required this.myUserId,
     required this.isPrivate,
@@ -962,6 +982,7 @@ class _OnboardingRedirectKey {
         status: state.status,
         photoStepPending: state.photoStepPending,
         areaStepPending: state.areaStepPending,
+        communitiesStepPending: state.communitiesStepPending,
         flagsPending: state.flagsPending,
         myUserId: state.myUserId,
         isPrivate: state.profile?.isPrivate ?? false,
@@ -972,6 +993,7 @@ class _OnboardingRedirectKey {
   final OnboardingStatus status;
   final bool photoStepPending;
   final bool areaStepPending;
+  final bool communitiesStepPending;
   final bool flagsPending;
   final String? myUserId;
   final bool isPrivate;
@@ -984,6 +1006,7 @@ class _OnboardingRedirectKey {
       status == other.status &&
       photoStepPending == other.photoStepPending &&
       areaStepPending == other.areaStepPending &&
+      communitiesStepPending == other.communitiesStepPending &&
       flagsPending == other.flagsPending &&
       myUserId == other.myUserId &&
       isPrivate == other.isPrivate &&
@@ -995,6 +1018,7 @@ class _OnboardingRedirectKey {
     status,
     photoStepPending,
     areaStepPending,
+    communitiesStepPending,
     flagsPending,
     myUserId,
     isPrivate,

@@ -143,7 +143,7 @@ void main() {
 
     expect(find.text('Home post 2'), findsOneWidget);
     expect(find.text('Home post 1'), findsOneWidget);
-    expect(find.text('Your timeline is empty'), findsNothing);
+    expect(find.text('Your calm feed starts here'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -157,7 +157,7 @@ void main() {
 
     await open(tester);
 
-    expect(find.text('Your timeline is empty'), findsOneWidget);
+    expect(find.text('Your calm feed starts here'), findsOneWidget);
     verifyNever(() => timeline.loadOlder(any()));
   });
 

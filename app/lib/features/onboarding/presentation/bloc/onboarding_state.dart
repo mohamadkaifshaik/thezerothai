@@ -99,6 +99,11 @@ abstract class OnboardingState with _$OnboardingState {
     // router reaches the area step on its own, so this stays false then.
     // Cleared by finishing or skipping the step and by sign-out.
     @Default(false) bool areaStepPending,
+    // This session's CreateProfile just succeeded and `communities` is on, or
+    // the app restarted before the communities step was finished or skipped
+    // (`OnboardingStepStore`): the optional "Make Home yours" step shows
+    // before Home. Cleared by finishing or skipping the step and by sign-out.
+    @Default(false) bool communitiesStepPending,
     // `OnboardingBloc.flagsGeneration` at the last successful GetMe this
     // state carries (0: none since sign-out). Part of equality on purpose: a
     // GetMe that answers exactly what the state already holds must still

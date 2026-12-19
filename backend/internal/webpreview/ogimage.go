@@ -28,7 +28,7 @@ var (
 func RenderBrandCard() ([]byte, error) {
 	img := newCardCanvas("DZEROTH")
 	drawWrappedText(img, 76, 210, 1040, "Your plans deserve company.", 6, colWhite, 2)
-	drawWrappedText(img, 76, 360, 1040, "Turn posts into real-world plans, explore regional creator rankings, and message privately.", 3, colMuted, 3)
+	drawWrappedText(img, 76, 360, 1040, "Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, and E2EE chat.", 3, colMuted, 3)
 	drawFooter(img, "dzeroth.com")
 	return encodePNG(img)
 }
