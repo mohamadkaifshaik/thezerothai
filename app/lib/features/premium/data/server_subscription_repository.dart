@@ -5,7 +5,10 @@ import 'subscription_sources.dart';
 
 /// Composes server authority with a serialized, account-bound purchase SDK.
 class ServerSubscriptionRepository
-    implements SubscriptionRepository, HostedSubscriptionRepository {
+    implements
+        SubscriptionRepository,
+        HostedSubscriptionRepository,
+        StoreSyncingSubscriptionRepository {
   ServerSubscriptionRepository({
     required SubscriptionStatusSource source,
     required SubscriptionPurchaseGateway? gateway,
@@ -133,7 +136,14 @@ class ServerSubscriptionRepository
     // Retain uncertainty on SDK errors: a timeout may follow a real charge.
     _awaitingVerification = true;
     _offerings = const [];
-    final result = await _gateway!.purchase(offering);
+    final SubscriptionPurchaseResult result;
+    try {
+      result = await _gateway!.purchase(offering);
+    } on PurchaseNotStartedException {
+      // The store refused before any charge: buying again is safe.
+      _awaitingVerification = false;
+      rethrow;
+    }
     check();
     if (result.disposition == PurchaseDisposition.canceled) {
       _awaitingVerification = false;
@@ -160,6 +170,21 @@ class ServerSubscriptionRepository
     return result;
   });
 
+  /// Identifies the store SDK for [uid] without a purchase, in the same queue
+  /// as purchases, so the SDK can finish an interrupted or pending purchase.
+  /// No-op without a store gateway (web, or a build with no SDK key).
+  @override
+  Future<void> syncStore(String uid) => _run(uid, (check) async {
+    if (_gateway == null) return;
+    await _identify(check);
+  });
+
+  @override
+  Stream<void> get storeChanges => switch (_gateway) {
+    final SubscriptionStoreObserver observer => observer.customerChanges,
+    _ => const Stream<void>.empty(),
+  };
+
   @override
   bool get hasStoreUi => _gateway is SubscriptionHostedUiGateway;
 
@@ -175,8 +200,14 @@ class ServerSubscriptionRepository
         await _identify(check);
         _awaitingVerification = true;
         _offerings = const [];
-        final result = await (gateway as SubscriptionHostedUiGateway)
-            .presentPaywall();
+        final SubscriptionPurchaseResult result;
+        try {
+          result = await (gateway as SubscriptionHostedUiGateway)
+              .presentPaywall();
+        } on PurchaseNotStartedException {
+          _awaitingVerification = false;
+          rethrow;
+        }
         check();
         if (result.disposition == PurchaseDisposition.canceled) {
           _awaitingVerification = false;

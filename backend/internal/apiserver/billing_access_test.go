@@ -94,3 +94,54 @@ func TestStorePublishingRequiresFreshMatchingEnvironmentAndOwner(t *testing.T) {
 		})
 	}
 }
+
+type billingSnapshotProbe struct {
+	b billing.Binding
+	s billing.Snapshot
+}
+
+func (p billingSnapshotProbe) LookupBinding(context.Context, string) (billing.Binding, error) {
+	return p.b, nil
+}
+func (p billingSnapshotProbe) LookupVerification(context.Context, string) (billing.Binding, billing.Snapshot, error) {
+	return p.b, p.s, nil
+}
+
+// Premium audit P2-1: a long post or an article by a subscriber verified in the last few minutes needs no provider
+// call; an older snapshot is read back as before.
+func TestPaidChecksReuseAFreshCommittedSnapshot(t *testing.T) {
+	now := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	b := billing.Binding{UID: "owner", CustomerID: "dzb_" + strings.Repeat("A", 43), Environment: billing.Production, CreatedAt: now.Add(-time.Hour)}
+	for _, tc := range []struct {
+		name       string
+		age        time.Duration
+		wantReread bool
+	}{
+		{"fresh", time.Minute, false},
+		{"older than FreshFor", billing.FreshFor + time.Minute, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rereads := 0
+			stored := billing.Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-tc.age),
+				Grants: []billing.Grant{{Entitlement: billing.PlusEntitlement, AccessUntil: now.Add(time.Hour)}}}
+			access := verifiedBillingAccess{
+				environment: billing.Production,
+				now:         func() time.Time { return now },
+				bindings:    billingSnapshotProbe{b: b, s: stored},
+				verifier: billingVerificationProbe(func(context.Context, string) (billing.Snapshot, error) {
+					rereads++
+					fresh := stored
+					fresh.VerifiedAt = now
+					return fresh, nil
+				}),
+			}
+			limit, err := access.postTextLimit(context.Background(), "owner")
+			if err != nil || limit != 15000 {
+				t.Fatalf("limit=%d err=%v", limit, err)
+			}
+			if (rereads > 0) != tc.wantReread {
+				t.Fatalf("provider rereads = %d", rereads)
+			}
+		})
+	}
+}

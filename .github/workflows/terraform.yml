@@ -231,6 +231,22 @@ jobs:
             jq -r '.resource_changes[] | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | "\(.change.actions | join("+"))  \(.address)"' plan.json
             echo '```'
           } | tee plan_summary.md >> "$GITHUB_STEP_SUMMARY"
+          # Premium audit P1-1: billing env comes from the deploy (scripts/promotion/billing), and the api module
+          # carries it through (preserve_deployed_billing_env). Fail a plan that would still remove any of it. Names
+          # only, never values.
+          jq -r '
+            .resource_changes[]
+            | select(.type == "google_cloud_run_v2_service")
+            | (((.change.before.template // [])[0].containers // [])[0].env // [] | map(.name)) as $before
+            | (((.change.after.template // [])[0].containers // [])[0].env // [] | map(.name)) as $after
+            | ($before - $after)[]
+            | select(test("^(BILLING_|REVENUECAT_)"))
+          ' plan.json > billing_env_removed.txt
+          if [ -s billing_env_removed.txt ]; then
+            echo "::error::This plan removes billing settings from Cloud Run: $(tr '\n' ' ' < billing_env_removed.txt). Billing would stop working; see preserve_deployed_billing_env in modules/cloud-run-api."
+            rm -f plan.json
+            exit 1
+          fi
           rm -f plan.json
 
       - name: Comment plan summary on PR

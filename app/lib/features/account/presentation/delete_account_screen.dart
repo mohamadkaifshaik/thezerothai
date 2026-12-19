@@ -22,12 +22,24 @@ import '../../auth/presentation/bloc/auth_event.dart';
 import '../../auth/presentation/bloc/auth_state.dart';
 import '../../notifications/data/push_opt_in_store.dart';
 import '../../posts/data/drafts_repository.dart';
+import '../../premium/presentation/bloc/subscription_cubit.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../../app/session_wiring.dart' show UnexpectedErrorReporter;
 import '../data/account_repository.dart';
 import 'bloc/account_cubit.dart';
 import 'widgets/delete_account_phone.dart';
+
+const _retainedBase =
+    "What remains: mentions of you in other people's posts, "
+    'and backups, which expire within 14 days.';
+
+/// Shown on Delete account in builds that sell Plus: deleting the account does
+/// not cancel a store subscription (terms section 6).
+const kDeleteKeepsSubscriptionNote =
+    'Deleting your account does not cancel a Plus subscription. If you have '
+    'one, cancel it in Google Play or the App Store first, or it keeps '
+    'renewing.';
 
 /// Friendly text for a failed DeleteAccount (never the raw server message).
 String deleteAccountErrorMessage(AppException error) {
@@ -273,9 +285,15 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
             state: state,
             hideAuthFailure: wrongPassword,
           );
-          const retained =
-              "What remains: mentions of you in other people's posts, "
-              'and backups, which expire within 14 days.';
+          // Premium audit P1-4: a store subscription outlives the account
+          // (App Store and Google Play deletion guidance), so builds that sell
+          // Plus say so before the user deletes.
+          final billing = context.select<SubscriptionCubit?, bool>(
+            (cubit) => cubit != null,
+          );
+          final retained = billing
+              ? '$_retainedBase $kDeleteKeepsSubscriptionNote'
+              : _retainedBase;
           if (phone) {
             return DeleteAccountPhone(
               onCancel: cancel,
@@ -316,7 +334,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 'profile, your posts and media, and your follows, blocks and '
                 'mutes.',
               ),
-              const Text(retained),
+              Text(retained),
               if (hasProfile)
                 AppSurface(
                   padding: EdgeInsets.zero,

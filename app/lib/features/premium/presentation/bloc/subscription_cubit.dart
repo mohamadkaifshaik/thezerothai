@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/storage/session_epoch.dart';
@@ -54,6 +56,13 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   Future<void>? _inFlight;
   Future<void>? _offeringsInFlight;
   bool _offeringsRequested = false;
+  bool _storeSyncStarted = false;
+  StreamSubscription<void>? _storeChanges;
+
+  /// How recent a status must be for an SDK customer change to skip a re-read.
+  /// The SDK also reports a change right after it is identified at sign-in,
+  /// when the status was just read.
+  static const storeChangeMaxAge = Duration(seconds: 30);
 
   bool get isLoadingOfferings => _offeringsInFlight != null;
   bool get offeringsRequested => _offeringsRequested;
@@ -67,13 +76,31 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     _fetchedAt = null;
     _offeringsInFlight = null;
     _offeringsRequested = false;
+    _storeSyncStarted = false;
     _repository.clearSession();
     if (uid == null || uid.isEmpty) {
       emit(const SubscriptionState());
       return;
     }
+    _listenToStore();
     emit(SubscriptionState(phase: SubscriptionPhase.loading, uid: uid));
     await refresh();
+  }
+
+  /// SDK customer changes (a pending payment that cleared, a renewal) re-read
+  /// server status. The SDK reports nothing until it is identified, by the
+  /// sign-in attach below or by a purchase, so listening early costs nothing.
+  void _listenToStore() {
+    final repository = _repository;
+    if (_storeChanges != null ||
+        repository is! StoreSyncingSubscriptionRepository) {
+      return;
+    }
+    _storeChanges = (repository as StoreSyncingSubscriptionRepository)
+        .storeChanges
+        .listen((_) {
+          if (!isClosed) unawaited(refreshIfStale(maxAge: storeChangeMaxAge));
+        });
   }
 
   bool _current(String uid, int generation, int epoch) =>
@@ -94,6 +121,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     try {
       final access = await _repository.getAccess(uid);
       if (!_current(uid, generation, epoch)) return;
+      if (access.uid == uid) _startStoreSync(uid, access);
       if (access.uid != uid || access.effectiveTier(_now()) == null) {
         emit(SubscriptionState(phase: SubscriptionPhase.unavailable, uid: uid));
         return;
@@ -104,9 +132,9 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       if (tier == SubscriptionTier.plus || tier == SubscriptionTier.premium) {
         _awaitingPurchase = null;
       }
-      // Defer store SDK initialization (RevenueCat configure + offerings fetch)
-      // until the user opens the Plus/upsell UI, unless offerings were already
-      // requested for this session.
+      // Defer the offerings fetch until the user opens the Plus/upsell UI,
+      // unless offerings were already requested for this session. (An account
+      // with a billing identity has its SDK attached above, without offerings.)
       final shouldLoadOfferings =
           (loadOfferings || _offeringsRequested) &&
           access.purchasesAvailable &&
@@ -130,6 +158,33 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         emit(SubscriptionState(phase: SubscriptionPhase.unavailable, uid: uid));
       }
     }
+  }
+
+  /// Attaches the store SDK to an account that has a billing identity, once
+  /// per account, so a purchase that completed while the app was closed or a
+  /// pending payment that cleared is confirmed with the store (which otherwise
+  /// refunds it after three days) without the user opening the Plus page.
+  /// An account with no subscription record has never bought anything, so it
+  /// keeps the lazy setup. An unavailable status may hide a record, so it
+  /// attaches too.
+  void _startStoreSync(String uid, SubscriptionAccess access) {
+    final repository = _repository;
+    if (_storeSyncStarted ||
+        repository is! StoreSyncingSubscriptionRepository ||
+        access.verification == SubscriptionVerification.noSubscription) {
+      return;
+    }
+    _storeSyncStarted = true;
+    unawaited(
+      (repository as StoreSyncingSubscriptionRepository)
+          .syncStore(uid).then<void>(
+        (_) {},
+        onError: (Object _, StackTrace _) {
+          // The next status load tries again; the Plus page also identifies.
+          if (!isClosed && state.uid == uid) _storeSyncStarted = false;
+        },
+      ),
+    );
   }
 
   /// Lazily loads store offerings (initializing the native billing SDK on
@@ -258,14 +313,13 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     }, startsPurchase: false);
   }
 
-  /// Restore remains available even when new sales are off or status refresh
-  /// failed. A pending or verified purchase is never a client-side grant.
+  /// Restore remains available even when new sales are off, status refresh
+  /// failed or a payment is pending: it never buys, and a pending payment
+  /// stays pending until the server verifies it (Premium audit P2-6). A
+  /// pending or verified purchase is never a client-side grant.
   Future<void> restore() async {
     final uid = state.uid;
-    if (isClosed ||
-        uid == null ||
-        state.phase == SubscriptionPhase.purchasing ||
-        state.phase == SubscriptionPhase.pending) {
+    if (isClosed || uid == null || state.phase == SubscriptionPhase.purchasing) {
       return;
     }
     await _transact(uid, () => _repository.restore(uid));
@@ -308,6 +362,8 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   @override
   Future<void> close() {
     _generation++;
+    unawaited(_storeChanges?.cancel());
+    _storeChanges = null;
     _repository.clearSession();
     return super.close();
   }

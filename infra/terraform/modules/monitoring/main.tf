@@ -1559,3 +1559,58 @@ resource "google_monitoring_alert_policy" "beacons_nearby_index_not_ready" { # c
     auto_close = "3600s"
   }
 }
+
+// 19. RevenueCat webhooks that fail, and webhook recovery that cannot finish (Premium audit P1-2, 2026-12-19). The api
+// writes one `billing_webhook` line per delivery (outcome accepted | unauthorized | rejected | too_large |
+// method_not_allowed | unavailable | other; no IDs) and one `billing_webhook_recovery` line per cron sweep. A rotated
+// secret, a wrong app ID or a Firestore/RevenueCat outage used to leave nothing to notice while RevenueCat retried for
+// about 80 minutes and then dropped the event. Free label-free log-based metric in both envs; the alert is part of the
+// prod ops alerts (enable_ops_alerts). Method-not-allowed and oversized requests (crawlers) are left out.
+resource "google_logging_metric" "billing_webhook_failed" { # cost-approved: KK 2026-12-19 (Premium audit Phase A) (free log-based metric)
+  project     = var.project_id
+  name        = "billing_webhook_failed"
+  description = "RevenueCat webhook deliveries refused or not stored (billing_webhook outcome unauthorized, rejected, unavailable or other) and webhook recovery sweeps left with pending work (billing_webhook_recovery retry_pending or panic)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND ((jsonPayload.message=\"billing_webhook\" AND jsonPayload.outcome=(\"unauthorized\" OR \"rejected\" OR \"unavailable\" OR \"other\")) OR (jsonPayload.message=\"billing_webhook_recovery\" AND jsonPayload.outcome=(\"retry_pending\" OR \"panic\")))"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+// More than 3 in 30 minutes opens an incident: RevenueCat retries each failed event about 5 times, so a broken secret
+// or an outage crosses it quickly, while one stray unauthenticated request does not. Auto-closes an hour after the last.
+resource "google_monitoring_alert_policy" "billing_webhook_failed" { # cost-approved: KK 2026-12-19 (Premium audit Phase A) (~$0.20/month, prod only)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "RevenueCat webhooks failing (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "billing_webhook_failed, 30 min sum > 3"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.billing_webhook_failed.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 3
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "1800s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "RevenueCat webhook deliveries are failing, so subscription changes (refunds, renewals, cancellations) reach Dzeroth only when each user next opens the app. Logs Explorer: jsonPayload.message=\"billing_webhook\" shows the outcome. unauthorized: the Authorization value or HMAC signing secret no longer matches the RevenueCat dashboard (check the pinned Secret Manager versions). rejected: the event's app ID or environment is not in REVENUECAT_WEBHOOK_APP_IDS / REVENUECAT_PURCHASE_ENVIRONMENT. unavailable, or billing_webhook_recovery retry_pending: Firestore or the RevenueCat API is failing; work is kept and the 5-minute cron retries it. Runbook: docs/runbooks/GOOGLE_PLAY_BILLING_SETUP.md."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}

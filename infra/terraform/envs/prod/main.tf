@@ -136,6 +136,8 @@ locals {
     { name = "RATE_LIMIT_CHECK_HANDLE_PER_MIN", value = "20" },
     # Accounts audit P2-7: CreateProfile + ChangeHandle bucket. Must match the config.go default; config.Load rejects a value <= 0.
     { name = "RATE_LIMIT_HANDLE_WRITE_PER_MIN", value = "5" },
+    # Premium audit P2-3: BillingService bucket. Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "RATE_LIMIT_BILLING_PER_MIN", value = "12" },
   ]
 }
 
@@ -555,6 +557,7 @@ module "cloud_run_api" {
   internal_oidc_audience            = local.api_url
   internal_oidc_allowed_emails      = [module.iam.pubsub_push_service_account_email]
   labels                            = merge(local.labels, { module = "cloud-run-api" })
+  preserve_deployed_billing_env     = true # billing env comes from the deploy (Premium audit P1-1)
 
   secret_env_vars = [
     { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"] },

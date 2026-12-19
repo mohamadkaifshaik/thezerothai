@@ -55,6 +55,7 @@ import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../../posts/domain/posts_feature_flag.dart';
 import '../../posts/presentation/drafts/unsent_posts_cubit.dart';
+import '../../premium/presentation/bloc/subscription_cubit.dart';
 import '../../profile/domain/profile_edit_feature_flag.dart';
 import '../domain/private_accounts_feature_flag.dart';
 import '../domain/message_privacy.dart';

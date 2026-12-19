@@ -77,7 +77,7 @@ void main() {
 
             if (width < 600) {
               // Phone (screen 27): one Plus card under the Free-plan line.
-              expect(find.text('More plans.\nLess noise.'), findsOneWidget);
+              expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
               expect(find.text('DZEROTH PLUS'), findsOneWidget);
               expect(find.textContaining('₹99 / month'), findsOneWidget);
               expect(find.text('Compare plans'), findsNothing);

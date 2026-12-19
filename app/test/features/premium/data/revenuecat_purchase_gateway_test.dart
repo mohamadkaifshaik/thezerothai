@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' as rc;
 import 'package:dzeroth/features/premium/data/revenuecat_purchase_gateway.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 
@@ -50,7 +51,9 @@ void main() {
               'identifier': product,
               'description': 'fixture description',
               'title': 'fixture title',
-              'price': product == 'old:monthly' ? 235.0 : 99.0,
+              // The store's price is the price (Premium audit P2-7): a Play
+              // price change must not turn checkout off.
+              'price': product == 'plus:monthly' ? 129.0 : 235.0,
               'priceString': 'fixture store price',
               'currencyCode': 'INR',
               'subscriptionPeriod': product.endsWith('monthly') ? 'P1M' : 'P1Y',
@@ -71,7 +74,6 @@ void main() {
         publicApiKey: 'fixture-public-key',
         monthlyProducts: const {
           'plus:monthly': SubscriptionTier.plus,
-          'old:monthly': SubscriptionTier.plus,
           'plus:yearly': SubscriptionTier.plus,
         },
       );
@@ -106,4 +108,26 @@ void main() {
       expect(calls, hasLength(1));
     },
   );
+
+  test('only refusals before any charge allow a retry (Premium audit P2-6)', () {
+    for (final code in [
+      rc.PurchasesErrorCode.purchaseNotAllowedError,
+      rc.PurchasesErrorCode.purchaseInvalidError,
+      rc.PurchasesErrorCode.productNotAvailableForPurchaseError,
+      rc.PurchasesErrorCode.ineligibleError,
+      rc.PurchasesErrorCode.insufficientPermissionsError,
+      rc.PurchasesErrorCode.configurationError,
+    ]) {
+      expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isTrue);
+    }
+    for (final code in [
+      rc.PurchasesErrorCode.networkError,
+      rc.PurchasesErrorCode.unknownError,
+      rc.PurchasesErrorCode.storeProblemError,
+      rc.PurchasesErrorCode.productAlreadyPurchasedError,
+      rc.PurchasesErrorCode.operationAlreadyInProgressError,
+    ]) {
+      expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isFalse);
+    }
+  });
 }

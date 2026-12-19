@@ -167,9 +167,13 @@ class _PhoneBody extends StatelessWidget {
             child: Semantics(
               header: true,
               child: const Text(
-                'More plans.\nLess noise.',
+                'Write more.\nPublish articles.',
                 key: PremiumDialog.titleKey,
                 style: TextStyle(
+                  fontFamily: AppFonts.display,
+                  fontVariations: [
+                    FontVariation('opsz', AppTypeTokens.opszDisplay),
+                  ],
                   fontSize: AppPremiumPhone.titleSize,
                   height: AppPremiumPhone.titleHeight,
                   fontWeight: FontWeight.w800,
@@ -224,6 +228,10 @@ class _PhoneBody extends StatelessWidget {
                             _ => 'Plus',
                           },
                           style: const TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontVariations: [
+                              FontVariation('opsz', AppTypeTokens.opszDisplay),
+                            ],
                             fontSize: AppPremiumPhone.priceSize,
                             fontWeight: FontWeight.w800,
                             color: AppPremiumPhone.ink,
@@ -324,9 +332,7 @@ class _Footer extends StatelessWidget {
       if (state.uid != null)
         _Link(
           view.hasStoreUi ? 'Restore purchases' : 'Recover subscription status',
-          busy || state.phase == SubscriptionPhase.pending
-              ? null
-              : cubit.restore,
+          busy ? null : cubit.restore,
         ),
       if (view.canBuy) ...[
         _Link('Terms', () => launchTerms(context)),

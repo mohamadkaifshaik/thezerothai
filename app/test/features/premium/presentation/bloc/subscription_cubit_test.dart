@@ -88,6 +88,31 @@ class _Repository
   }
 }
 
+class _SyncingRepository extends _Repository
+    implements StoreSyncingSubscriptionRepository {
+  final List<String> syncs = [];
+  final StreamController<void> changes = StreamController<void>.broadcast();
+  Object? syncError;
+
+  @override
+  Future<void> syncStore(String uid) async {
+    syncs.add(uid);
+    if (syncError case final error?) throw error;
+  }
+
+  @override
+  Stream<void> get storeChanges => changes.stream;
+}
+
+SubscriptionAccess _verified(String uid, SubscriptionTier tier) =>
+    SubscriptionAccess(
+      uid: uid,
+      tier: tier,
+      verification: SubscriptionVerification.verified,
+      verifiedAt: _now,
+      validUntil: _now.add(const Duration(minutes: 10)),
+    );
+
 void main() {
   late _Repository repo;
   late SessionEpoch epoch;
@@ -288,6 +313,25 @@ void main() {
     await cubit.ensureOfferingsLoaded();
     await cubit.purchase(_offering);
     await cubit.refresh();
+    expect(cubit.state.phase, SubscriptionPhase.pending);
+    await cubit.purchase(_offering);
+    expect(repo.purchases, 1);
+  });
+
+  test('restore stays available while a payment is pending', () async {
+    repo.access = (uid) async => _free(uid, sales: true);
+    repo.transaction = () async =>
+        const SubscriptionPurchaseResult(PurchaseDisposition.pending);
+    await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
+    await cubit.purchase(_offering);
+    expect(cubit.state.phase, SubscriptionPhase.pending);
+    repo.transaction = () async =>
+        const SubscriptionPurchaseResult(PurchaseDisposition.refreshed);
+    await cubit.restore();
+    expect(repo.restores, 1);
+    // Nothing verified yet: the payment is still pending and Plus is not
+    // offered a second time.
     expect(cubit.state.phase, SubscriptionPhase.pending);
     await cubit.purchase(_offering);
     expect(repo.purchases, 1);
@@ -509,6 +553,114 @@ void main() {
     test('refreshIfStale does nothing while signed out', () async {
       await timed.refreshIfStale();
       expect(repo.accessLoads, 0);
+    });
+  });
+
+  group('store sync at sign-in (Premium audit P0-1)', () {
+    late _SyncingRepository syncing;
+    late DateTime clock;
+    late SubscriptionCubit synced;
+    setUp(() {
+      syncing = _SyncingRepository();
+      clock = _now;
+      synced = SubscriptionCubit(
+        repository: syncing,
+        sessionEpoch: epoch,
+        now: () => clock,
+      );
+    });
+    tearDown(() async {
+      await synced.close();
+      await syncing.changes.close();
+    });
+
+    test('an account with a billing identity attaches the store once', () async {
+      syncing.access = (uid) async => _verified(uid, SubscriptionTier.free);
+      await synced.setAccount('a');
+      await synced.refresh();
+      await pumpEventQueue();
+      expect(syncing.syncs, ['a']);
+      expect(syncing.offeringLoads, 0);
+    });
+
+    test('an account with no subscription record keeps the lazy setup', () async {
+      await synced.setAccount('a');
+      await pumpEventQueue();
+      expect(syncing.syncs, isEmpty);
+    });
+
+    test('an unavailable status still attaches the store', () async {
+      syncing.access = (uid) async => SubscriptionAccess(
+        uid: uid,
+        tier: SubscriptionTier.unknown,
+        verification: SubscriptionVerification.unavailable,
+      );
+      await synced.setAccount('a');
+      await pumpEventQueue();
+      expect(syncing.syncs, ['a']);
+    });
+
+    test('an account switch attaches the next account', () async {
+      syncing.access = (uid) async => _verified(uid, SubscriptionTier.plus);
+      await synced.setAccount('a');
+      await synced.setAccount('b');
+      await pumpEventQueue();
+      expect(syncing.syncs, ['a', 'b']);
+    });
+
+    test('a failed attach is tried again on the next status load', () async {
+      syncing.access = (uid) async => _verified(uid, SubscriptionTier.free);
+      syncing.syncError = StateError('offline');
+      await synced.setAccount('a');
+      await pumpEventQueue();
+      syncing.syncError = null;
+      await synced.refresh();
+      await pumpEventQueue();
+      expect(syncing.syncs, ['a', 'a']);
+    });
+
+    test('a store change re-reads status unless it is fresh', () async {
+      syncing.access = (uid) async => _verified(uid, SubscriptionTier.free);
+      await synced.setAccount('a');
+      await pumpEventQueue();
+      final loads = syncing.accessLoads;
+      syncing.changes.add(null);
+      await pumpEventQueue();
+      expect(syncing.accessLoads, loads);
+      clock = _now.add(const Duration(minutes: 1));
+      syncing.access = (uid) async => SubscriptionAccess(
+        uid: uid,
+        tier: SubscriptionTier.plus,
+        verification: SubscriptionVerification.verified,
+        verifiedAt: clock,
+        validUntil: clock.add(const Duration(minutes: 10)),
+      );
+      syncing.changes.add(null);
+      await pumpEventQueue();
+      expect(syncing.accessLoads, loads + 1);
+      expect(synced.state.access?.tier, SubscriptionTier.plus);
+    });
+
+    test('a pending payment that clears leaves the pending state', () async {
+      syncing.access = (uid) async => _free(uid, sales: true);
+      syncing.transaction = () async =>
+          const SubscriptionPurchaseResult(PurchaseDisposition.pending);
+      await synced.setAccount('a');
+      await synced.ensureOfferingsLoaded();
+      await synced.purchase(_offering);
+      expect(synced.state.phase, SubscriptionPhase.pending);
+      clock = _now.add(const Duration(minutes: 1));
+      syncing.access = (uid) async => SubscriptionAccess(
+        uid: uid,
+        tier: SubscriptionTier.plus,
+        verification: SubscriptionVerification.verified,
+        verifiedAt: clock,
+        validUntil: clock.add(const Duration(minutes: 10)),
+      );
+      syncing.changes.add(null);
+      await pumpEventQueue();
+      expect(synced.state.phase, SubscriptionPhase.ready);
+      expect(synced.state.access?.tier, SubscriptionTier.plus);
     });
   });
 }

@@ -16,6 +16,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import '../../../../support/fakes/free_upsell_repository.dart';
 
 class _MemoryThemeStore implements ThemeModeStore {
   @override
@@ -105,9 +108,11 @@ void main() {
     );
   });
 
-  Widget wrap({bool? floatingBar}) {
+  Widget wrap({bool? floatingBar, SubscriptionCubit? subscription}) {
     return MultiBlocProvider(
       providers: [
+        if (subscription != null)
+          BlocProvider<SubscriptionCubit>.value(value: subscription),
         BlocProvider<AuthBloc>.value(value: authBloc),
         BlocProvider<ThemeModeCubit>(
           create: (_) => ThemeModeCubit(_MemoryThemeStore()),
@@ -159,6 +164,39 @@ void main() {
     await tester.pump();
 
     verify(() => authBloc.add(const AuthSignOutRequested())).called(1);
+  });
+
+  // Premium audit P1-3: Restore and Manage stay reachable whatever `shells`
+  // says, but only in builds that have billing.
+  testWidgets('builds with billing show the Subscription row', (tester) async {
+    whenListen(
+      authBloc,
+      Stream<AuthState>.empty(),
+      initialState: const AuthState(),
+    );
+    final subscription = SubscriptionCubit(
+      repository: FreeUpsellRepository(),
+      sessionEpoch: SessionEpoch(),
+    );
+    addTearDown(subscription.close);
+
+    await tester.pumpWidget(wrap(subscription: subscription));
+
+    expect(find.text(kSubscriptionRowTitle), findsOneWidget);
+  });
+
+  testWidgets('builds without billing have no Subscription row', (
+    tester,
+  ) async {
+    whenListen(
+      authBloc,
+      Stream<AuthState>.empty(),
+      initialState: const AuthState(),
+    );
+
+    await tester.pumpWidget(wrap());
+
+    expect(find.text(kSubscriptionRowTitle), findsNothing);
   });
 
   testWidgets('shows a "Privacy Policy" list tile', (tester) async {
