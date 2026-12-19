@@ -134,13 +134,13 @@ void main() {
     );
   });
 
-  testWidgets('the white headers use the theme teal', (tester) async {
+  testWidgets('the white headers use the bright brand teal too', (tester) async {
     for (final look in ['header', 'phone header']) {
       final (style, size) = looks[look]!;
       await pump(tester, style: style, size: size, brand: true);
       expect(
         tester.widget<Icon>(find.byIcon(Icons.verified)).color,
-        AppPalette.tealText,
+        AppPalette.tealElectric,
         reason: look,
       );
     }

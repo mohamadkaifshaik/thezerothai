@@ -41,10 +41,11 @@ VerifiedKind? verifiedKindOf({required bool brand, required bool subscriber}) =>
     : null;
 
 /// The verified tick after a name: blue ([AppPhotoPanel.verified]) for a
-/// subscriber, the theme's teal with a soft [AppShadows.primaryGlowColor]
-/// glow for a brand. It keeps the glyph's [size] in layout (so name rows
-/// stay at their numbers) while taps land within [minTapTarget] of it, and
-/// a tap opens a sheet that says what the tick means.
+/// subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
+/// [AppShadows.primaryGlowColor] glow for a brand in both light and dark
+/// themes. It keeps the glyph's [size] in layout (so name rows stay at their
+/// numbers) while taps land within [minTapTarget] of it, and a tap opens a
+/// sheet that says what the tick means.
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({
     super.key,
@@ -61,9 +62,8 @@ class VerifiedBadge extends StatelessWidget {
   /// The glyph's size (and the badge's size in layout).
   final double size;
 
-  /// The badge sits on a band that is dark in every theme (the profile
-  /// hero's navy): the brand tick takes the dark theme's teal
-  /// ([AppPalette.tealElectric]) instead of the light theme's deep one.
+  /// Kept for callers marking badges on dark bands; brand ticks now use
+  /// [AppPalette.tealElectric] in both themes.
   final bool onDark;
 
   @override
@@ -99,11 +99,7 @@ class _Tick extends StatelessWidget {
     return Icon(
       Icons.verified,
       size: size,
-      color: !brand
-          ? AppPhotoPanel.verified
-          : onDark
-          ? AppPalette.tealElectric
-          : Theme.of(context).colorScheme.primary,
+      color: brand ? AppPalette.tealElectric : AppPhotoPanel.verified,
       shadows: brand
           ? [Shadow(color: AppShadows.primaryGlowColor, blurRadius: size / 2)]
           : null,

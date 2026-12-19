@@ -39,6 +39,38 @@ class AccountStatus extends $pb.ProtobufEnum {
   const AccountStatus._(super.value, super.name);
 }
 
+/// Supported social platforms for structured profile links.
+class SocialPlatform extends $pb.ProtobufEnum {
+  static const SocialPlatform SOCIAL_PLATFORM_UNSPECIFIED =
+      SocialPlatform._(0, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_UNSPECIFIED');
+  static const SocialPlatform SOCIAL_PLATFORM_X =
+      SocialPlatform._(1, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_X');
+  static const SocialPlatform SOCIAL_PLATFORM_INSTAGRAM =
+      SocialPlatform._(2, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_INSTAGRAM');
+  static const SocialPlatform SOCIAL_PLATFORM_FACEBOOK =
+      SocialPlatform._(3, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_FACEBOOK');
+  static const SocialPlatform SOCIAL_PLATFORM_YOUTUBE =
+      SocialPlatform._(4, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_YOUTUBE');
+  static const SocialPlatform SOCIAL_PLATFORM_LINKEDIN =
+      SocialPlatform._(5, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_LINKEDIN');
+
+  static const $core.List<SocialPlatform> values = <SocialPlatform>[
+    SOCIAL_PLATFORM_UNSPECIFIED,
+    SOCIAL_PLATFORM_X,
+    SOCIAL_PLATFORM_INSTAGRAM,
+    SOCIAL_PLATFORM_FACEBOOK,
+    SOCIAL_PLATFORM_YOUTUBE,
+    SOCIAL_PLATFORM_LINKEDIN,
+  ];
+
+  static final $core.List<SocialPlatform?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static SocialPlatform? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SocialPlatform._(super.value, super.name);
+}
+
 /// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
 class DefaultReplyPolicy extends $pb.ProtobufEnum {
   static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_UNSPECIFIED =

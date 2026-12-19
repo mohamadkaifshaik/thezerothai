@@ -56,9 +56,10 @@ type Profile struct {
 	UpdatedAt            time.Time
 	// Profile extras: all absent = none. Never part of the author snapshot. PinnedPostID is omitted from the
 	// RPC responses while profile_extras is globally off.
-	Location     string
-	Website      string
-	PinnedPostID string
+	Location       string
+	Website        string
+	SocialLinksEnc string
+	PinnedPostID   string
 	// ReadReceipts is the owner's "Read receipts" setting (F3), stored default false. Messaging reads it through the 60 s
 	// profile cache. Shown only to the owner and omitted (false) while FEATURE_READ_RECEIPTS is globally off.
 	ReadReceipts bool
@@ -256,9 +257,11 @@ type UpdateProfileParams struct {
 	//
 	// Location: <= 30 code points after NFC and trim, single line. Website: http(s) URL, <= 100 characters, no userinfo.
 	// PinnedPostID: "" unpins; non-empty must be the caller's own visible POST, QUOTE or REPLY (WithPinChecker).
-	Location     *string
-	Website      *string
-	PinnedPostID *string
+	Location          *string
+	Website           *string
+	SocialLinks       []SocialLink
+	UpdateSocialLinks bool
+	PinnedPostID      *string
 	IsPrivate    *bool
 	// ReadReceipts (F3): nil = unchanged. true needs FEATURE_READ_RECEIPTS on for the caller (FEATURE_DISABLED
 	// feature=read_receipts, before any read); false never does.

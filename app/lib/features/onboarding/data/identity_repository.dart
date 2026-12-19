@@ -27,6 +27,8 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   String? avatarMediaId,
   String? location,
   String? website,
+  List<identity.SocialLink>? socialLinks,
+  bool updateSocialLinks = false,
   String? pinnedPostId,
   bool? isPrivate,
   bool? readReceipts,
@@ -39,6 +41,10 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   if (profileStatus != null) request.profileStatus = profileStatus;
   if (location != null) request.location = location;
   if (website != null) request.website = website;
+  if (updateSocialLinks) {
+    request.updateSocialLinks = true;
+    if (socialLinks != null) request.socialLinks.addAll(socialLinks);
+  }
   if (pinnedPostId != null) request.pinnedPostId = pinnedPostId;
   if (isPrivate != null) request.isPrivate = isPrivate;
   if (readReceipts != null) request.readReceipts = readReceipts;
@@ -275,6 +281,8 @@ class IdentityRepository {
     String? avatarMediaId,
     String? location,
     String? website,
+    List<identity.SocialLink>? socialLinks,
+    bool updateSocialLinks = false,
     String? pinnedPostId,
     bool? isPrivate,
     bool? readReceipts,
@@ -290,6 +298,8 @@ class IdentityRepository {
         avatarMediaId: avatarMediaId,
         location: location,
         website: website,
+        socialLinks: socialLinks,
+        updateSocialLinks: updateSocialLinks,
         pinnedPostId: pinnedPostId,
         isPrivate: isPrivate,
         readReceipts: readReceipts,

@@ -202,11 +202,16 @@ class _ProfilePhoneHeader extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             const ReplyLimitsNotice(),
           ],
-          if (links.isNotEmpty)
+          if (hero.website != null ||
+              profile.socialLinks.isNotEmpty ||
+              links.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: ProfileSocialLinksRow(
-                uris: links.keys.toList(),
+                websiteUri: hero.website?.uri,
+                websiteLabel: hero.website?.host,
+                socialLinks: profile.socialLinks,
+                uris: postLinks(profile.bio),
                 interactive: hero.interactive,
                 onOpen: (uri) =>
                     _openWebsite(context, uri, hero.onOpenWebsite),

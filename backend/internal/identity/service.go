@@ -547,6 +547,7 @@ func (s *service) present(p Profile) Profile {
 	if s.extras == nil || s.extras.GloballyOff(ProfileExtrasFlag) {
 		p.PinnedPostID = ""
 		p.Website = ""
+		p.SocialLinksEnc = ""
 	}
 	// The same kill switch for the read-receipts setting (F3); the stored value comes back with the flag.
 	if s.extras == nil || s.extras.GloballyOff(ReadReceiptsFlag) {
@@ -692,7 +693,7 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 	// caller outside the cohort learns nothing about the fields and costs nothing. Only a SET is gated: the exact
 	// string "" is a clear and always passes. The test is on the raw value, before normalisation, so "   " (which
 	// would normalise to a clear) is still a set here.
-	if setsExtra(params.Location) || setsExtra(params.Website) || setsExtra(params.PinnedPostID) {
+	if setsExtra(params.Location) || setsExtra(params.Website) || setsExtra(params.PinnedPostID) || (params.UpdateSocialLinks && len(params.SocialLinks) > 0) {
 		if err := s.extrasDisabled(ctx, uid); err != nil {
 			return Profile{}, err
 		}
@@ -708,7 +709,7 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 			return Profile{}, err
 		}
 	}
-	var location, website string
+	var location, website, socialLinksEnc string
 	if params.Location != nil {
 		location = normalizeLocation(*params.Location)
 		if locationIssue(location) {
@@ -720,6 +721,13 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if website, ok = normalizeWebsite(*params.Website); !ok {
 			return Profile{}, apierr.Validation("website", "website must be an http or https address of at most 100 characters")
 		}
+	}
+	if params.UpdateSocialLinks {
+		normalizedLinks, err := validateAndNormalizeSocialLinks(params.SocialLinks)
+		if err != nil {
+			return Profile{}, err
+		}
+		socialLinksEnc = encodeSocialLinks(normalizedLinks)
 	}
 	if params.PinnedPostID != nil && *params.PinnedPostID != "" && !ids.ValidPostID(*params.PinnedPostID) {
 		return Profile{}, pinRejected(ctx)
@@ -814,6 +822,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if params.Website != nil {
 			note("website", website != p.Website)
 			p.Website = website
+		}
+		if params.UpdateSocialLinks {
+			note("social_links", socialLinksEnc != p.SocialLinksEnc)
+			p.SocialLinksEnc = socialLinksEnc
 		}
 		if params.PinnedPostID != nil {
 			note("pinned_post", *params.PinnedPostID != p.PinnedPostID)

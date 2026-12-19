@@ -79,7 +79,8 @@ const (
 	StoryStatus_STORY_STATUS_UNSPECIFIED StoryStatus = 0
 	// Context exists but the outcome is not known yet (amber).
 	StoryStatus_STORY_STATUS_DEVELOPING StoryStatus = 1
-	// A published AFTER node says how it ended (teal).
+	// A published AFTER node says how it ended (teal). Community-rated, not checked by the platform: clients label it
+	// "Outcome added", never as a verification.
 	StoryStatus_STORY_STATUS_VERIFIED StoryStatus = 2
 	// A published node was frozen by reports.
 	StoryStatus_STORY_STATUS_DISPUTED StoryStatus = 3

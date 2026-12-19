@@ -1178,8 +1178,10 @@ class ReportStoryNodeResponse extends $pb.GeneratedMessage {
 /// Community review (the state machine, decided in one Firestore transaction per vote or report):
 /// - A new node is PENDING. Any signed-in account may vote on another account's pending or published node: HELPFUL,
 ///   UNHELPFUL or NO_CONTEXT_NEEDED, one vote per account per node (a new vote replaces the old one).
-/// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75 becomes PUBLISHED,
-///   and the story's published_node_count goes up by one.
+/// - Promotion: a PENDING node with helpful_count >= 5 and helpful / (helpful + unhelpful) >= 0.75, its counted helpful
+///   votes from at least 3 networks, becomes PUBLISHED, and the story's published_node_count goes up by one. A node
+///   that reports would already freeze is held as FLAGGED_FOR_REVIEW instead, and a node of a SCAM_WARNING story is never
+///   published by votes.
 /// - Dismissal: a PENDING node with no_context_needed_count >= 3, and no-context votes at least two thirds of the
 ///   helpful and no-context votes together, becomes REJECTED (trolls on harmless posts). REJECTED is final and is never
 ///   returned by GetStory.
@@ -1215,7 +1217,8 @@ class StoryServiceApi {
   /// "post_id"); NOT_FOUND when the post is not visible to the caller or story_id does not exist; FAILED_PRECONDITION with
   /// metadata["reason"] = "account_too_new" (accounts younger than 7 days that are not verified),
   /// "story_mismatch" (the post already belongs to another story), "link_not_allowed" (story_id on a post the caller did
-  /// not write, or a SCAM_WARNING story), "post_kind" (a REPOST row: add context to the
+  /// not write, or a SCAM_WARNING story), "story_locked" (the post's story is a SCAM_WARNING: it takes no community
+  /// context), "post_kind" (a REPOST row: add context to the
   /// original), "already_added" (the caller already has a node in this phase of this story), "story_full" (100 nodes),
   /// "circular_source" (source_url is on the same root domain as a link in the post itself) or "source_too_new" (the
   /// source's root domain was registered less than 90 days ago, by its registry's RDAP record; a failed lookup allows it),

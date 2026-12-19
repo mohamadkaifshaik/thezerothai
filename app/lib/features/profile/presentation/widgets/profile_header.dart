@@ -441,15 +441,17 @@ class _ProfileHeaderBody extends StatelessWidget {
                         ],
                         if (location.isNotEmpty ||
                             website != null ||
+                            profile.socialLinks.isNotEmpty ||
                             postLinks(profile.bio).isNotEmpty ||
                             joined != null) ...[
                           if (website != null ||
+                              profile.socialLinks.isNotEmpty ||
                               postLinks(profile.bio).isNotEmpty) ...[
                             ProfileSocialLinksRow(
-                              uris: [
-                                if (website != null) website.uri,
-                                ...postLinks(profile.bio),
-                              ],
+                              websiteUri: website?.uri,
+                              websiteLabel: website?.host,
+                              socialLinks: profile.socialLinks,
+                              uris: postLinks(profile.bio),
                               interactive: interactive,
                               onOpen: (uri) =>
                                   _openWebsite(context, uri, onOpenWebsite),
