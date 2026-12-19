@@ -334,9 +334,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                       child: InkWell(
                         key: const ValueKey('article-byline'),
                         borderRadius: BorderRadius.circular(AppRadius.tile),
-                        onTap: () => unawaited(
-                          context.push(AppRouter.profilePath(handle)),
-                        ),
+                        onTap: () => context.go(AppRouter.profilePath(handle)),
                         child: padded,
                       ),
                     ),
@@ -710,6 +708,11 @@ TextStyle _readerBlockStyle(
       fontFamily: AppFonts.body,
       fontSize: wide ? 19 : 17,
       height: wide ? 31 / 19 : 27 / 17,
+      fontWeight: FontWeight.w400,
+      fontVariations: const [
+        FontVariation('opsz', 32),
+        FontVariation('wght', 400),
+      ],
       letterSpacing: -.1,
       color: _lightReader(context) ? AppArticleReader.prose : ink,
     ),

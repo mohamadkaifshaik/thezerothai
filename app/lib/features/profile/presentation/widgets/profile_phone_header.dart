@@ -202,14 +202,15 @@ class _ProfilePhoneHeader extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             const ReplyLimitsNotice(),
           ],
-          for (final link in links.entries)
-            _PhoneLink(
-              key: ValueKey(link.key),
-              uri: link.key,
-              label: link.value,
-              onTap: hero.interactive
-                  ? () => _openWebsite(context, link.key, hero.onOpenWebsite)
-                  : null,
+          if (links.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: ProfileSocialLinksRow(
+                uris: links.keys.toList(),
+                interactive: hero.interactive,
+                onOpen: (uri) =>
+                    _openWebsite(context, uri, hero.onOpenWebsite),
+              ),
             ),
           if (location.isNotEmpty || joinedLabel != null) ...[
             const SizedBox(height: AppProfilePhone.metaTop),
@@ -511,72 +512,6 @@ class _PhoneStat extends StatelessWidget {
               ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A link of the bio or the profile's website, in the accent text colour
-/// (w600). Inert (read as text) while [onTap] is null (a preview).
-class _PhoneLink extends StatelessWidget {
-  const _PhoneLink({super.key, required this.uri, this.label, this.onTap});
-
-  final Uri uri;
-
-  /// The spoken label; null reads the host.
-  final String? label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final accent = context.appColors.accentText;
-    final text = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.link, size: 15, color: accent),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            uri.host,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontSize: AppProfilePhone.handleSize,
-              fontWeight: FontWeight.w600,
-              color: accent,
-            ),
-          ),
-        ),
-      ],
-    );
-    final box = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        widthFactor: 1,
-        child: text,
-      ),
-    );
-    final spoken = label ?? uri.host;
-    if (onTap == null) {
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Semantics(label: spoken, excludeSemantics: true, child: box),
-      );
-    }
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Semantics(
-        link: true,
-        label: spoken,
-        onTap: onTap,
-        excludeSemantics: true,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          onTap: onTap,
-          child: box,
         ),
       ),
     );
