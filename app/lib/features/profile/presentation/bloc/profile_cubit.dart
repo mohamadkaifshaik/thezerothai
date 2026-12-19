@@ -79,7 +79,12 @@ class ProfileCubit extends Cubit<ProfileState> {
     await _fetch(refresh: true);
   }
 
+  // A handle lookup may not know its target yet. Retain only changes that
+  // arrive during the read, then match by the resolved user id.
+  _ProfileRead? _duringRead;
+
   Future<void> _fetch({required bool refresh}) async {
+    final read = _duringRead = _ProfileRead();
     // Opened by id, the relationship is asked for alongside the profile (one
     // round trip instead of two). Opened by handle the id is only known once
     // the profile arrives.
@@ -87,7 +92,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         ? _relationshipOf(_userId)
         : null;
     try {
-      final profile = _userId != null
+      var profile = _userId != null
           ? await _identityRepository.getProfile(userId: _userId)
           : await _identityRepository.getProfile(handle: _handle);
       if (isClosed) return;
@@ -101,6 +106,27 @@ class ProfileCubit extends Cubit<ProfileState> {
         if (isClosed) return;
       }
 
+      if (!identical(read, _duringRead)) return;
+      final current = state.profile;
+      final sameProfile = current != null && current.userId == profile.userId;
+      final latest = read.relationships[profile.userId];
+      if (latest != null && _wantsRelationship(profile.userId)) {
+        known = _Relationship(
+          latest,
+          !latest.blocking && sameProfile && state.followedBy,
+        );
+      }
+      // Stream deltas have already been applied to the visible counts.
+      // Keep those fields only, even if the response includes the delta too.
+      if (sameProfile && read.countChanged) {
+        profile = profile.copyWith((p) {
+          if (isOwnProfile) {
+            p.followingCount = current.followingCount;
+          } else {
+            p.followersCount = current.followersCount;
+          }
+        });
+      }
       _onProfileLoaded?.call(profile);
       emit(
         ProfileState(
@@ -158,6 +184,7 @@ class ProfileCubit extends Cubit<ProfileState> {
         ),
       );
     } finally {
+      if (identical(read, _duringRead)) _duringRead = null;
       // An unawaited early relationship must never surface as an error.
       unawaited(early?.then((_) {}, onError: (Object _) {}));
     }
@@ -237,6 +264,10 @@ class ProfileCubit extends Cubit<ProfileState> {
   /// Reflects a relationship change (e.g. after Block/Unblock/Mute) without
   /// a full reload.
   void relationshipChanged(graph.Relationship relationship) {
+    final id = relationship.userId.isEmpty
+        ? state.profile?.userId
+        : relationship.userId;
+    if (id != null) _duringRead?.relationships[id] = relationship;
     // A block removes both follow edges; the viewer's own
     // follow and unfollow never change whether they follow back.
     emit(
@@ -249,11 +280,13 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   void _onRelationshipChange(RelationshipChange change) {
     if (isClosed) return;
+    _duringRead?.relationships[change.userId] = change.relationship;
     final profile = state.profile;
     if (profile == null) return;
     if (change.userId == profile.userId) {
       var updatedProfile = profile;
       if (change.followDelta != 0) {
+        _duringRead?.countChanged = true;
         final nextFollowers =
             profile.followersCount + Int64(change.followDelta);
         updatedProfile = profile.copyWith(
@@ -272,6 +305,7 @@ class ProfileCubit extends Cubit<ProfileState> {
       return;
     }
     if (state.isOwnProfile && change.followDelta != 0) {
+      _duringRead?.countChanged = true;
       final nextFollowing = profile.followingCount + Int64(change.followDelta);
       emit(
         state.copyWith(
@@ -290,6 +324,11 @@ class ProfileCubit extends Cubit<ProfileState> {
     await _relationshipSub?.cancel();
     return super.close();
   }
+}
+
+class _ProfileRead {
+  final relationships = <String, graph.Relationship>{};
+  bool countChanged = false;
 }
 
 /// [ProfileCubit._relationshipOf]'s answer.

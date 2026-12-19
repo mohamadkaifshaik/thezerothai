@@ -37,6 +37,34 @@ void main() {
 
   tearDown(() => cubit.close());
 
+  test(
+    'successful report survives refused vote and failed repair after recovery',
+    () async {
+      final source = _OffRepo(repo.detail);
+      final c = FullStoryCubit(
+        repository: source,
+        postId: 'post1',
+        storyId: 's1',
+      );
+      addTearDown(c.close);
+      await c.load();
+      expect(c.state.featureOff, isTrue);
+      source.error = null;
+      await c.load();
+      expect(c.state.featureOff, isFalse);
+      source.voteGate = Completer<void>();
+      final vote = c.vote('n1', StoryVote.STORY_VOTE_HELPFUL);
+      await c.report('n1');
+      source.voteError = source.error = const NetworkException('down');
+      source.voteGate!.complete();
+      await vote;
+      await pumpEventQueue();
+      expect(c.state.status, FullStoryStatus.ready);
+      expect(c.state.pending.single.reportedByViewer, isTrue);
+      expect(c.state.pending.single.helpfulCount, 2);
+    },
+  );
+
   test('load splits the acts', () {
     expect(cubit.state.status, FullStoryStatus.ready);
     expect(cubit.state.before.map((n) => n.nodeId), ['p1']);
@@ -136,11 +164,15 @@ void main() {
 }
 
 class _OffRepo extends FakeStoriesRepository {
+  AppException? error = const FeatureDisabledException("off");
   _OffRepo(StoryDetail d) : super(detail: d);
 
   @override
   Future<StoryDetail> getStory({
     required String postId,
     required String storyId,
-  }) async => throw const FeatureDisabledException('off');
+  }) async {
+    if (error != null) throw error!;
+    return detail;
+  }
 }

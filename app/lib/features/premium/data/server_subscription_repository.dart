@@ -8,6 +8,7 @@ class ServerSubscriptionRepository
     implements
         SubscriptionRepository,
         HostedSubscriptionRepository,
+        PurchaseAttemptOwner,
         StoreSyncingSubscriptionRepository {
   ServerSubscriptionRepository({
     required SubscriptionStatusSource source,
@@ -27,22 +28,38 @@ class ServerSubscriptionRepository
   final String? Function() _currentUid;
   final DateTime Function() _now;
   Future<void> _tail = Future<void>.value();
+  Future<void> _sdkTail = Future<void>.value();
   int _generation = 0;
   SubscriptionAccess? _lastAccess;
   List<SubscriptionOffering> _offerings = const [];
-  bool _awaitingVerification = false;
+  @override
+  UnresolvedPurchase? get unresolvedPurchase => _attempt;
+  UnresolvedPurchase? _attempt;
+
+  void _checkoutResult(SubscriptionPurchaseResult result) {
+    _attempt = switch (result.disposition) {
+      PurchaseDisposition.canceled => null,
+      PurchaseDisposition.pending => UnresolvedPurchase.pending,
+      _ => UnresolvedPurchase.verifying,
+    };
+  }
 
   @override
   void clearSession() {
     _generation++;
     _lastAccess = null;
     _offerings = const [];
-    _awaitingVerification = false;
-    // Do not reset the queue: a purchase already in the store must finish
-    // before the SDK can identify another account. Never log out anonymously.
+    _attempt = null;
+    // Account reads can detach. A new SDK identity must still wait for the
+    // previous account's transaction to finish.
+    _tail = Future<void>.value();
   }
 
-  Future<T> _run<T>(String uid, Future<T> Function(void Function()) work) {
+  Future<T> _run<T>(
+    String uid,
+    Future<T> Function(void Function()) work, {
+    bool usesSdk = true,
+  }) {
     final generation = _generation;
     final epoch = _epoch.value;
     void check() {
@@ -54,7 +71,9 @@ class ServerSubscriptionRepository
       }
     }
 
+    final sdkBarrier = _sdkTail;
     final result = _tail.then((_) async {
+      if (usesSdk) await sdkBarrier;
       check();
       final value = await work(check);
       check();
@@ -62,6 +81,7 @@ class ServerSubscriptionRepository
     });
     // An old operation's error must not poison the next account's queue.
     _tail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    if (usesSdk) _sdkTail = _tail;
     return result;
   }
 
@@ -72,7 +92,7 @@ class ServerSubscriptionRepository
     _lastAccess = access;
     final tier = access.effectiveTier(_now());
     if (tier == SubscriptionTier.plus || tier == SubscriptionTier.premium) {
-      _awaitingVerification = false;
+      _attempt = null;
     }
     return access;
   }
@@ -92,11 +112,11 @@ class ServerSubscriptionRepository
   bool _canBuy(SubscriptionAccess access) =>
       access.purchasesAvailable &&
       access.effectiveTier(_now()) == SubscriptionTier.free &&
-      !_awaitingVerification;
+      _attempt == null;
 
   @override
   Future<SubscriptionAccess> getAccess(String uid) =>
-      _run(uid, (check) => _access(uid, check));
+      _run(uid, (check) => _access(uid, check), usesSdk: false);
 
   @override
   Future<List<SubscriptionOffering>> getOfferings(String uid) =>
@@ -134,20 +154,18 @@ class ServerSubscriptionRepository
     }
     await _identify(check);
     // Retain uncertainty on SDK errors: a timeout may follow a real charge.
-    _awaitingVerification = true;
+    _attempt = UnresolvedPurchase.verifying;
     _offerings = const [];
     final SubscriptionPurchaseResult result;
     try {
       result = await _gateway!.purchase(offering);
     } on PurchaseNotStartedException {
       // The store refused before any charge: buying again is safe.
-      _awaitingVerification = false;
+      _attempt = null;
       rethrow;
     }
     check();
-    if (result.disposition == PurchaseDisposition.canceled) {
-      _awaitingVerification = false;
-    }
+    _checkoutResult(result);
     return result;
   });
 
@@ -165,7 +183,7 @@ class ServerSubscriptionRepository
     check();
     // An empty restore starts no purchase. Preserve any earlier pending charge.
     if (result.disposition == PurchaseDisposition.verifying) {
-      _awaitingVerification = true;
+      _attempt ??= UnresolvedPurchase.verifying;
     }
     return result;
   });
@@ -198,20 +216,18 @@ class ServerSubscriptionRepository
           throw StateError('Subscription purchase unavailable');
         }
         await _identify(check);
-        _awaitingVerification = true;
+        _attempt = UnresolvedPurchase.verifying;
         _offerings = const [];
         final SubscriptionPurchaseResult result;
         try {
           result = await (gateway as SubscriptionHostedUiGateway)
               .presentPaywall();
         } on PurchaseNotStartedException {
-          _awaitingVerification = false;
+          _attempt = null;
           rethrow;
         }
         check();
-        if (result.disposition == PurchaseDisposition.canceled) {
-          _awaitingVerification = false;
-        }
+        _checkoutResult(result);
         return result;
       });
 

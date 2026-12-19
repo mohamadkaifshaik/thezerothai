@@ -144,24 +144,26 @@ void main() {
       }
     });
 
-    test('keeps /messages/groups/<32 lower-case hex>; nothing else under it',
-        () {
-      expect(
-        AppRouter.deepLinkTarget(Uri.parse('/messages/groups/$convId')),
-        '/messages/groups/$convId',
-      );
-      for (final bad in <String>[
-        '/messages/groups',
-        '/messages/groups/',
-        '/messages/groups/new',
-        '/messages/groups/$convId/info',
-        '/messages/groups/${'AB12' * 8}',
-        '/messages/groups/$convId?x=1',
-        '/messages/groups/groups/$convId',
-      ]) {
-        expect(AppRouter.deepLinkTarget(Uri.parse(bad)), isNull, reason: bad);
-      }
-    });
+    test(
+      'keeps /messages/groups/<32 lower-case hex>; nothing else under it',
+      () {
+        expect(
+          AppRouter.deepLinkTarget(Uri.parse('/messages/groups/$convId')),
+          '/messages/groups/$convId',
+        );
+        for (final bad in <String>[
+          '/messages/groups',
+          '/messages/groups/',
+          '/messages/groups/new',
+          '/messages/groups/$convId/info',
+          '/messages/groups/${'AB12' * 8}',
+          '/messages/groups/$convId?x=1',
+          '/messages/groups/groups/$convId',
+        ]) {
+          expect(AppRouter.deepLinkTarget(Uri.parse(bad)), isNull, reason: bad);
+        }
+      },
+    );
 
     test('rejects every other /messages shape (the allowlist is exact)', () {
       for (final bad in <String>[
@@ -310,7 +312,10 @@ void main() {
 
         setStates(signedIn, ready);
         expect(await resolve(tester, AppRouter.signUpPath), target);
-        expect(await resolve(tester, AppRouter.welcomePath), target);
+        expect(
+          await resolve(tester, AppRouter.welcomePath),
+          AppRouter.homePath,
+        );
       });
 
       testWidgets('signed in without a profile: onboarding, then the target '
@@ -452,7 +457,7 @@ void main() {
         AppRouter.messageRequestsPath,
         AppRouter.messageNewPath,
       ]) {
-        // A fresh router per link: landing once would hide a stash later.
+        // Isolate the validation of each malformed link.
         appRouter = AppRouter(authBloc: auth, onboardingBloc: onboarding);
         setStates(signedOut, idle);
         expect(await resolve(tester, bad), AppRouter.welcomePath, reason: bad);
@@ -565,6 +570,75 @@ void main() {
       setStates(signedIn, ready);
       expect(await resolve(tester, AppRouter.signInPath), AppRouter.homePath);
     });
+
+    testWidgets('logout ignores the old page, then a fresh link lands once', (
+      tester,
+    ) async {
+      final old = targets.first;
+      final fresh = targets.last;
+      setStates(signedIn, ready);
+      expect(await resolve(tester, old), old);
+      setStates(signedOut, idle);
+      expect(await resolve(tester, old), AppRouter.welcomePath);
+      expect(await resolve(tester, old), AppRouter.welcomePath);
+      expect(await resolve(tester, fresh), AppRouter.welcomePath);
+      setStates(signedIn, ready);
+      expect(await resolve(tester, AppRouter.signInPath), fresh);
+      expect(await resolve(tester, AppRouter.signInPath), AppRouter.homePath);
+      expect(await resolve(tester, '/'), AppRouter.homePath);
+    });
+
+    testWidgets('invalid next cancels a fresh target after logout', (
+      tester,
+    ) async {
+      setStates(signedIn, ready);
+      await resolve(tester, targets.first);
+      setStates(signedOut, idle);
+      await resolve(tester, targets.first);
+      await resolve(tester, targets.last);
+      await resolve(tester, '${AppRouter.welcomePath}?next=%2F%2Fevil.example');
+      setStates(signedIn, ready);
+      expect(await resolve(tester, AppRouter.signInPath), AppRouter.homePath);
+    });
+
+    testWidgets('validated next after logout survives onboarding only once', (
+      tester,
+    ) async {
+      setStates(signedIn, ready);
+      await resolve(tester, targets.first);
+      setStates(signedOut, idle);
+      await resolve(tester, targets.first);
+      final next = Uri.encodeQueryComponent(targets.last);
+      await resolve(tester, '${AppRouter.welcomePath}?next=$next');
+      setStates(signedIn, noProfile);
+      expect(
+        await resolve(tester, AppRouter.signInPath),
+        AppRouter.onboardingPath,
+      );
+      setStates(signedIn, ready);
+      expect(await resolve(tester, AppRouter.onboardingPath), targets.last);
+      expect(await resolve(tester, AppRouter.welcomePath), AppRouter.homePath);
+    });
+
+    testWidgets(
+      'signing out during onboarding drops the previous login intent',
+      (tester) async {
+        setStates(signedOut, idle);
+        await resolve(tester, targets.first);
+        setStates(signedIn, noProfile);
+        expect(
+          await resolve(tester, AppRouter.signInPath),
+          AppRouter.onboardingPath,
+        );
+        setStates(signedOut, idle);
+        expect(
+          await resolve(tester, AppRouter.onboardingPath),
+          AppRouter.welcomePath,
+        );
+        setStates(signedIn, ready);
+        expect(await resolve(tester, AppRouter.signInPath), AppRouter.homePath);
+      },
+    );
 
     testWidgets('while GetMe is still loading the target is not spent', (
       tester,

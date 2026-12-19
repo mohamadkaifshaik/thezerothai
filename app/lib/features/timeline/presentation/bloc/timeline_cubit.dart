@@ -93,10 +93,10 @@ class TimelineCubit extends Cubit<TimelineState> {
       // The viewer asked for this change, so the new author's posts are shown
       // in place rather than held behind the "N new posts" pill.
       if (change.followDelta != 0 && _feed == const FeedKey.home()) {
+        if (_closing) return;
+        _followPending = true;
         _followRefresh?.cancel();
-        _followRefresh = Timer(kFollowRefreshDelay, () {
-          if (!isClosed) unawaited(_refresh(userInitiated: true));
-        });
+        _followRefresh = Timer(kFollowRefreshDelay, _flushFollowRefresh);
       }
     });
   }
@@ -109,6 +109,28 @@ class TimelineCubit extends Cubit<TimelineState> {
   /// are cut back to the feed's own ids.
   static const kMaxTrackedIds = 500;
   Timer? _followRefresh;
+  bool _followPending = false;
+  bool _closing = false;
+
+  void _flushFollowRefresh() {
+    if (_closing ||
+        isClosed ||
+        !_followPending ||
+        (_followRefresh?.isActive ?? false) ||
+        _inFlight != null) {
+      return;
+    }
+    final limit = _timeline.rateLimitedFor();
+    if (limit != null) {
+      final delay = limit.retryAfter ?? kAutoRefreshInterval;
+      _followRefresh = Timer(
+        delay > Duration.zero ? delay : kFollowRefreshDelay,
+        _flushFollowRefresh,
+      );
+      return;
+    }
+    unawaited(_refresh(userInitiated: true));
+  }
 
   final FeedKey _feed;
   final TimelineRepository _timeline;
@@ -329,7 +351,9 @@ class TimelineCubit extends Cubit<TimelineState> {
     _inFlight = run;
     unawaited(
       run.whenComplete(() {
-        if (identical(_inFlight, run)) _inFlight = null;
+        if (!identical(_inFlight, run)) return;
+        _inFlight = null;
+        _flushFollowRefresh();
       }),
     );
     return run;
@@ -343,6 +367,12 @@ class TimelineCubit extends Cubit<TimelineState> {
     if (limited != null) {
       _holdBack(limited);
       return null;
+    }
+    // Any refresh dispatched after the change can satisfy the burst.
+    if (_followPending) {
+      _followPending = false;
+      _followRefresh?.cancel();
+      userInitiated = true;
     }
     final hadPosts = state.hasPosts;
     // Deep in a long list an automatic refresh keeps every stored row: the
@@ -756,10 +786,11 @@ class TimelineCubit extends Cubit<TimelineState> {
 
   @override
   Future<void> close() async {
+    _closing = true;
+    _followRefresh?.cancel();
     await _removedSub.cancel();
     await _engagementSub?.cancel();
     await _relationshipSub?.cancel();
-    _followRefresh?.cancel();
     return super.close();
   }
 }

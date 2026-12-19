@@ -16,6 +16,8 @@ const MaxResultErrors = 10
 type Result struct {
 	// Due is how many items the due query returned (at most BatchSize).
 	Due int
+	// OldestDueSeconds is absent when the query supplied no valid due time.
+	OldestDueSeconds *int64
 	// Done items ran and were removed.
 	Done int
 	// Failed items ran (or panicked) and stay for their next backoff step.
@@ -59,9 +61,29 @@ type ItemError struct {
 
 // LogAttrs are the count fields of a run log line (Errors and StuckItems are logged separately).
 func (r Result) LogAttrs() []any {
-	return []any{
+	attrs := []any{
 		"due", r.Due, "done", r.Done, "failed", r.Failed, "unknown_kind", r.UnknownKind, "contended", r.Contended,
 		"write_failed", r.WriteFailed, "deferred", r.Deferred, "undecodable", r.Undecodable, "stuck", r.Stuck,
+	}
+	if r.OldestDueSeconds != nil {
+		attrs = append(attrs, "oldest_due_seconds", *r.OldestDueSeconds)
+	}
+	return attrs
+}
+
+// Outcome describes delivery, independently of the outer publish HTTP status.
+func (r Result) Outcome() string {
+	switch {
+	case r.Failed+r.UnknownKind+r.WriteFailed+r.Undecodable > 0:
+		return "partial"
+	case r.Due == 0:
+		return "empty"
+	case r.Deferred+r.Contended == r.Due:
+		return "skipped"
+	case r.Done != r.Due:
+		return "partial"
+	default:
+		return "completed"
 	}
 }
 
@@ -102,6 +124,14 @@ func (o *Outbox) Sweep(ctx context.Context) (Result, error) {
 		return res, fmt.Errorf("outbox: due query: %w", err)
 	}
 	res.Due = len(items)
+	for _, it := range items {
+		if !it.NextAttemptAt.IsZero() && !it.NextAttemptAt.After(now) {
+			seconds := int64(now.Sub(it.NextAttemptAt).Seconds())
+			if res.OldestDueSeconds == nil || seconds > *res.OldestDueSeconds {
+				res.OldestDueSeconds = &seconds
+			}
+		}
+	}
 	res.Undecodable = st.undecodable
 	if st.undecodable > 0 {
 		res.noteError("", "undecodable", st.decodeCause)

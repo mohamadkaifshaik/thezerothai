@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -21,6 +22,8 @@ import '../../domain/e2ee/receiver/mls_control_processor.dart'
     show kMaxEditAgeMicros;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import 'group_crypto_ports.dart';
+
+part 'welcome_inbox.dart';
 
 /// The MLS generation of every group (groups are never reset: a device that
 /// lost its state is removed and added again by another member).
@@ -160,7 +163,9 @@ class GroupCrypto {
     DateTime Function() now = DateTime.now,
     Future<List<String>> Function()? ownDeviceIds,
     void Function()? onExpiringStored,
-  }) : _store = store,
+    Future<void> Function(Duration) ackDelay = Future<void>.delayed,
+  }) : _welcomes = _WelcomeInbox(store, engine, api, newKey, ackDelay),
+       _store = store,
        _onExpiringStored = onExpiringStored,
        _ownDeviceIds = ownDeviceIds,
        _engine = engine,
@@ -170,6 +175,7 @@ class GroupCrypto {
        _newKey = newKey,
        _now = now;
 
+  final _WelcomeInbox _welcomes;
   final GroupStateStore _store;
   final CryptoEngine Function() _engine;
   final GroupApi _api;
@@ -193,12 +199,12 @@ class GroupCrypto {
 
   /// Clears in-memory session caches on account switch or sign-out.
   void clearSession() {
+    _welcomes.clearSession();
     _ownDevicesCache = null;
     _ownDevicesAt = null;
   }
 
   static const String _createLock = '\u0000create';
-  static const String _welcomeLock = '\u0000welcomes';
 
   // ---------------------------------------------------------------- create
 
@@ -1547,65 +1553,10 @@ class GroupCrypto {
 
   // -------------------------------------------------------------- welcomes
 
-  /// Joins every group this device was welcomed to and acknowledges the
-  /// welcomes. Returns the groups joined.
-  Future<List<String>> joinFromWelcomes() => _locks.run(_welcomeLock, () async {
-    final device = await _device();
-    final deviceId = utf8.decode(device.id);
-    final resp = await _api.listWelcomes(deviceId);
-    final joined = <String>[];
-    final done = <String>[];
-    for (final w in resp.welcomes) {
-      var shouldAck = false;
-      var didJoin = false;
-      try {
-        await _store.write(() async {
-          // Check inside the write transaction to avoid TOCTOU with concurrent
-          // sync/leave operations.
-          if (await _store.group(w.groupId) != null) {
-            shouldAck = true;
-            return;
-          }
-          final fresh = await _device();
-          final res = await _engine().joinFromWelcome(
-            fresh.state,
-            Uint8List.fromList(w.welcome),
-          );
-          await _store.putDeviceState(res.deviceState);
-          await _store.putGroup(
-            GroupLocal(
-              groupId: w.groupId,
-              epoch: res.epoch,
-              state: res.groupState,
-              afterEpoch: w.mlsEpoch.toInt(),
-            ),
-          );
-          didJoin = true;
-          shouldAck = true;
-        });
-        if (didJoin) joined.add(w.groupId);
-      } on MlsException catch (e) {
-        // Only acknowledge permanently unusable welcomes; keep welcomes on
-        // transient engine failures (deadline, unavailable, internal) so the
-        // next pass can retry.
-        if (_isPermanentWelcomeError(e.code)) {
-          shouldAck = true;
-        }
-      }
-      if (shouldAck) done.add(w.id);
-    }
-    for (var i = 0; i < done.length; i += 50) {
-      final ids = done.sublist(i, i + 50 > done.length ? done.length : i + 50);
-      await _api.ackWelcomes(
-        pb.AckGroupWelcomesRequest(
-          idempotencyKey: await _newKey(),
-          deviceId: deviceId,
-          ids: ids,
-        ),
-      );
-    }
-    return joined;
-  });
+  Future<bool> isJoined(String groupId) async =>
+      await _store.group(groupId) != null;
+
+  Future<List<String>> joinFromWelcomes() => _welcomes.join(_device);
 
   // ---------------------------------------------------------------- checks
 
@@ -1803,20 +1754,6 @@ class GroupCrypto {
       }
     }
   }
-
-  static bool _isPermanentWelcomeError(MlsErrorCode code) => switch (code) {
-    MlsErrorCode.badInput ||
-    MlsErrorCode.corruptState ||
-    MlsErrorCode.wrongEpoch ||
-    MlsErrorCode.evicted ||
-    MlsErrorCode.duplicate => true,
-    MlsErrorCode.pendingCommit ||
-    MlsErrorCode.noPendingCommit ||
-    MlsErrorCode.ownLeaf ||
-    MlsErrorCode.internal ||
-    MlsErrorCode.deadline ||
-    MlsErrorCode.unavailable => false,
-  };
 
   static String _ciphertextDigest(Uint8List ciphertext) =>
       base64Encode(sha256.convert(ciphertext).bytes);

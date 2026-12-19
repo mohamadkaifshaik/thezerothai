@@ -130,8 +130,8 @@ void main() {
         url: 'https://cdn.test/m/a.webp',
         state: const CreateCommunityState(busy: true),
       );
-      await tester.tap(find.text('Change photo'), warnIfMissed: false);
-      await tester.tap(find.text('Remove'), warnIfMissed: false);
+      await tester.tap(find.text('Change photo'));
+      await tester.tap(find.text('Remove'));
       expect(taps, isEmpty);
     });
   });

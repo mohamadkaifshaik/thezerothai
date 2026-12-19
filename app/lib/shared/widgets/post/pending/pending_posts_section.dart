@@ -38,6 +38,9 @@ class PendingPostsSection extends StatelessWidget {
           PendingPostStatusRow(
             key: ValueKey('pending-${p.localId}'),
             post: p,
+            onRetrySaving: sender == null
+                ? null
+                : () => sender.retrySaving(p.localId),
             onRetry: sender == null ? null : () => sender.retry(p.localId),
             // Edit is always there: the composer reopens from the post
             // itself (its unsent-post row when it has one).

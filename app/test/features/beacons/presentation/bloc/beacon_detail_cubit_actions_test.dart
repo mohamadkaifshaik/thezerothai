@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/beacons/data/beacons_repository.dart';
 import 'package:dzeroth/features/beacons/presentation/bloc/beacon_detail_cubit.dart';
@@ -50,6 +52,68 @@ void main() {
 
   List<String> keysOf(void Function() call) =>
       verify(call).captured.cast<String>();
+
+  for (final action in [
+    BeaconAction.request,
+    BeaconAction.withdraw,
+    BeaconAction.leave,
+  ]) {
+    test('acknowledged $action retries only the failed read', () async {
+      final c = BeaconDetailCubit(
+        repository: beacons,
+        beaconId: _bid,
+        initialView: _view(canRequest: true, canWithdraw: true, canLeave: true),
+      );
+      addTearDown(c.close);
+      var writes = 0;
+      when(
+        () => beacons.requestToJoin(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          beaconId: _bid,
+          note: '',
+        ),
+      ).thenAnswer((_) async {
+        writes++;
+        return pb.ViewerState(canWithdraw: true);
+      });
+      when(
+        () => beacons.withdrawJoinRequest(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          beaconId: _bid,
+        ),
+      ).thenAnswer((_) async {
+        writes++;
+      });
+      when(
+        () => beacons.leaveBeacon(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          beaconId: _bid,
+        ),
+      ).thenAnswer((_) async {
+        writes++;
+      });
+      final read = Completer<pb.BeaconView>();
+      var calls = 0;
+      when(() => beacons.getBeacon(_bid))
+          .thenAnswer((_) async => ++calls == 1 ? read.future : _view());
+      Future<bool> act() => switch (action) {
+        BeaconAction.request => c.request(''),
+        BeaconAction.leave => c.leave(),
+        _ => c.withdraw(),
+      };
+      final pending = act();
+      await pumpEventQueue();
+      expect(c.state.busy, action);
+      expect(await act(), isFalse);
+      read.completeError(const NetworkException('down'));
+      expect(await pending, isTrue);
+      expect(c.state.busy, isNull);
+      expect(c.state.view!.viewer.canWithdraw, action == BeaconAction.request);
+      expect(await act(), isTrue);
+      expect(writes, 1);
+      expect(calls, 2);
+    });
+  }
 
   test(
     'request sends the note and key, is busy, then reloads the view',

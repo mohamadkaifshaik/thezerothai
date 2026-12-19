@@ -51,6 +51,7 @@ class LocationRepository {
 
   final _changes = StreamController<LocationSettingsData>.broadcast();
   Future<LocationSettingsData>? _memo;
+  LocationSettingsData? _lastWrite;
   AreaCatalog? _catalog;
   int _seenEpoch;
 
@@ -67,6 +68,7 @@ class LocationRepository {
   void _sync() {
     if (_epoch.value == _seenEpoch) return;
     _seenEpoch = _epoch.value;
+    _lastWrite = null;
     _memo = null;
     _retryKey = null;
     _retryBody = null;
@@ -90,13 +92,30 @@ class LocationRepository {
   Future<LocationSettingsData> getSettings({bool refresh = false}) {
     _sync();
     if (refresh) _memo = null;
-    final started = _memo ??= _read();
+    final started = _memo ??= _readCurrent(_seenEpoch, _lastWrite);
     // A failure is not remembered.
     started.catchError((Object _) {
       if (identical(_memo, started)) _memo = null;
       return const LocationSettingsData();
     });
     return started;
+  }
+
+  // An in-flight reader also observes a later write, even before delivery
+  // of the changes stream. Never forward settings across sessions.
+  Future<LocationSettingsData> _readCurrent(
+    int epoch,
+    LocationSettingsData? before,
+  ) async {
+    try {
+      final data = await _read();
+      if (epoch != _epoch.value) return const LocationSettingsData();
+      return identical(before, _lastWrite) ? data : _lastWrite!;
+    } catch (_) {
+      if (epoch != _epoch.value) return const LocationSettingsData();
+      if (!identical(before, _lastWrite)) return _lastWrite!;
+      rethrow;
+    }
   }
 
   Future<LocationSettingsData> _read() => guardApiCall(() async {
@@ -151,6 +170,7 @@ class LocationRepository {
 
   LocationSettingsData _publish(LocationSettingsData data, int epoch) {
     if (epoch == _epoch.value) {
+      _lastWrite = data;
       _memo = Future.value(data);
       if (!_changes.isClosed) _changes.add(data);
     }

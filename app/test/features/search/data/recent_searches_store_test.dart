@@ -14,6 +14,22 @@ void main() {
   });
   tearDown(() => db.close());
 
+  test(
+    'pending adds and removes cannot overtake clear across stores',
+    () async {
+      final other = DatabaseRecentSearchesStore(db);
+      await Future.wait([
+        store.add('u', 'a'),
+        other.add('u', 'b'),
+        store.remove('u', 'a'),
+        other.clear('u'),
+        store.add('v', 'x'),
+      ]);
+      expect(await DatabaseRecentSearchesStore(db).read('u'), isEmpty);
+      expect(await other.read('v'), ['x']);
+    },
+  );
+
   test('starts empty', () async {
     expect(await store.read('u1'), isEmpty);
   });

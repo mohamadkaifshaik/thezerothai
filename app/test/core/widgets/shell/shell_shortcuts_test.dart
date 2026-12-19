@@ -13,11 +13,13 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     bool newPost = true,
+    bool enabled = true,
     bool searchElsewhere = true,
     Widget body = const SizedBox.expand(),
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: (_, child) => TickerMode(enabled: enabled, child: child!),
         home: Scaffold(
           body: ShellShortcuts(
             onNewPost: newPost ? () => calls.add('new post') : null,
@@ -42,6 +44,21 @@ void main() {
       ),
     );
   }
+
+  testWidgets('hidden routes ignore global keys and forget pending chords', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await pump(tester, enabled: false);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await pump(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    expect(calls, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    expect(calls, ['new post']);
+  });
 
   testWidgets('n opens a new post', (tester) async {
     await pump(tester);

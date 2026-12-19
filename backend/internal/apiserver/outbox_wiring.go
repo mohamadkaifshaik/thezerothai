@@ -90,8 +90,13 @@ type outboxSweepStep struct {
 }
 
 func (s outboxSweepStep) run(ctx context.Context) (err error) {
-	if s.readOnly {
-		s.log.InfoContext(ctx, "outbox_sweep", append([]any{"outcome", "skipped_readonly"}, logger.TraceAttrs(ctx)...)...)
+	if s.readOnly || ctx.Err() != nil {
+		reason := "readonly"
+		if ctx.Err() != nil {
+			reason = "deadline"
+		}
+		attrs := append(outbox.Result{}.LogAttrs(), "outcome", "skipped", "reason", reason)
+		s.log.InfoContext(ctx, "outbox_sweep", append(attrs, logger.TraceAttrs(ctx)...)...)
 		return nil
 	}
 	reporter := s.log.With(logger.TraceAttrs(ctx)...)
@@ -112,7 +117,7 @@ func (s outboxSweepStep) run(ctx context.Context) (err error) {
 		mw.ReportError(ctx, reporter, outboxSweepOp, logger.ScrubErr(err))
 		return err
 	}
-	s.log.InfoContext(ctx, "outbox_sweep", append(append(attrs, "outcome", "ok"), logger.TraceAttrs(ctx)...)...)
+	s.log.InfoContext(ctx, "outbox_sweep", append(append(attrs, "outcome", res.Outcome()), logger.TraceAttrs(ctx)...)...)
 	return nil
 }
 
@@ -151,7 +156,11 @@ func withCronStep(inner http.Handler, b cronStepBudget, run func(context.Context
 
 		ctx := logger.WithTrace(r.Context(), logger.TraceFromRequest(r, projectID))
 		if left := b.cutoff - now().Sub(started); left < b.min {
-			log.Log(ctx, b.skipLevel, b.event, append([]any{"outcome", "skipped_deadline", "left_ms", left.Milliseconds()}, logger.TraceAttrs(ctx)...)...)
+			attrs := []any{"outcome", "skipped_deadline", "left_ms", left.Milliseconds()}
+			if b.event == "outbox_sweep" {
+				attrs = append(outbox.Result{}.LogAttrs(), "outcome", "skipped", "reason", "deadline", "left_ms", left.Milliseconds())
+			}
+			log.Log(ctx, b.skipLevel, b.event, append(attrs, logger.TraceAttrs(ctx)...)...)
 		} else {
 			sctx, cancel := context.WithTimeout(ctx, min(b.max, left))
 			_ = run(sctx) // logged and reported by run; never the route's status

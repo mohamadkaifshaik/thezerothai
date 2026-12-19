@@ -38,18 +38,19 @@ void main() {
   late DateTime now;
   final reported = <Object>[];
 
-  DataExportCubit build({bool tapAfterRefresh = false}) => DataExportCubit(
-    accountCubit: AccountCubit(
-      accountRepository: accounts,
-      authRepository: auth,
-    ),
-    accountRepository: accounts,
-    database: db,
-    uid: 'u1',
-    onUnexpectedError: (e, _) => reported.add(e),
-    clock: () => now,
-    tapAfterRefresh: tapAfterRefresh,
-  );
+  DataExportCubit build({bool tapAfterRefresh = false, String uid = 'u1'}) =>
+      DataExportCubit(
+        accountCubit: AccountCubit(
+          accountRepository: accounts,
+          authRepository: auth,
+        ),
+        accountRepository: accounts,
+        database: db,
+        uid: uid,
+        onUnexpectedError: (e, _) => reported.add(e),
+        clock: () => now,
+        tapAfterRefresh: tapAfterRefresh,
+      );
 
   void stubReauth(Future<ReauthResult> Function(Invocation) answer) {
     when(
@@ -430,6 +431,193 @@ void main() {
     await cubit.close();
   });
 
+  const replacement = AccountExport(
+    exportId: 'exp-2',
+    status: ExportStatus.EXPORT_STATUS_PENDING,
+  );
+
+  void requestReplacement() {
+    when(
+      () =>
+          accounts.requestExport(idempotencyKey: any(named: 'idempotencyKey')),
+    ).thenAnswer((_) async => replacement);
+  }
+
+  for (final result in ['ready', 'expired', 'not found', 'failed', 'network']) {
+    testWidgets('late $result cannot change the next account’s export', (
+      tester,
+    ) async {
+      final gate = Completer<AccountExport>();
+      when(() => accounts.getExport(exportId: 'exp-1'))
+          .thenAnswer((_) => gate.future);
+      final old = build();
+      await old.request(promptPassword: _pw);
+      await elapse(tester, DataExportCubit.firstDelay);
+      db.sessionEpoch.end();
+      requestReplacement();
+      final next = build(uid: 'u2');
+      await next.request(promptPassword: _pw);
+      if (result == 'not found') {
+        gate.completeError(const NotFoundException('gone'));
+      } else if (result == 'network') {
+        gate.completeError(const NetworkException('offline'));
+      } else {
+        gate.complete(
+          AccountExport(
+            exportId: 'exp-1',
+            status: result == 'failed'
+                ? ExportStatus.EXPORT_STATUS_FAILED
+                : ExportStatus.EXPORT_STATUS_READY,
+            expiresAt: now.add(Duration(days: result == 'expired' ? -1 : 2)),
+            downloadUrl: 'https://example/old',
+          ),
+        );
+      }
+      await tester.pump();
+      await next.close();
+      await elapse(tester, const Duration(minutes: 2));
+      verify(() => accounts.getExport(exportId: 'exp-1')).called(1);
+      expect(old.state.phase, DataExportPhase.waiting);
+      expect(old.canResume, isFalse);
+      final saved = await db.select(db.accountExportEntries).getSingle();
+      expect(saved.uid, 'u2');
+      expect(saved.exportId, replacement.exportId);
+      expect(saved.expiresAt, now.add(DataExportCubit.exportLifetime));
+      await old.close();
+    });
+  }
+
+  testWidgets('replacement polls while the old call is still in flight', (
+    tester,
+  ) async {
+    final gate = Completer<AccountExport>();
+    when(() => accounts.getExport(exportId: 'exp-1'))
+        .thenAnswer((_) => gate.future);
+    when(() => accounts.getExport(exportId: 'exp-2')).thenAnswer(
+      (_) async => const AccountExport(
+        exportId: 'exp-2',
+        status: ExportStatus.EXPORT_STATUS_READY,
+      ),
+    );
+    final cubit = build();
+    await cubit.request(promptPassword: _pw);
+    await elapse(tester, DataExportCubit.firstDelay);
+    requestReplacement();
+    await cubit.request(promptPassword: _pw);
+    await elapse(tester, DataExportCubit.firstDelay);
+    gate.completeError(const NotFoundException('gone'));
+    await tester.pump();
+    expect(cubit.state.phase, DataExportPhase.ready);
+    expect(cubit.state.export?.exportId, 'exp-2');
+    expect((await db.savedExport('u1'))?.exportId, 'exp-2');
+    await cubit.close();
+  });
+
+  testWidgets('a timer from an ended session makes no RPC', (tester) async {
+    final cubit = build();
+    await cubit.request(promptPassword: _pw);
+    db.sessionEpoch.end();
+    await elapse(tester, DataExportCubit.firstDelay);
+    verifyNever(() => accounts.getExport(exportId: any(named: 'exportId')));
+    await cubit.close();
+  });
+
+  test('expiry and deletion require every ownership field', () async {
+    final epoch = db.sessionEpoch.value;
+    final expiry = now.add(DataExportCubit.exportLifetime);
+    await db.saveExport(
+      uid: 'u1',
+      exportId: 'exp-1',
+      epoch: epoch,
+      requestedAt: now,
+      expiresAt: expiry,
+    );
+    final generation = db.exportGeneration;
+    for (final job in [
+      (uid: 'u2', epoch: epoch, generation: generation, exportId: 'exp-1'),
+      (uid: 'u1', epoch: epoch, generation: generation, exportId: 'old'),
+      (uid: 'u1', epoch: epoch - 1, generation: generation, exportId: 'exp-1'),
+      (uid: 'u1', epoch: epoch, generation: generation - 1, exportId: 'exp-1'),
+    ]) {
+      expect(await db.updateExportExpiry(job, now), isFalse);
+      expect(await db.clearSavedExport(job), isFalse);
+    }
+    expect((await db.savedExport('u1'))?.expiresAt, expiry);
+  });
+
+  testWidgets(
+    'a resumed poll cannot delete a newly accepted job with the same ID',
+    (tester) async {
+      await db.saveExport(
+        uid: 'u1',
+        exportId: 'exp-1',
+        epoch: db.sessionEpoch.value,
+        requestedAt: now,
+        expiresAt: now.add(DataExportCubit.exportLifetime),
+      );
+      final accepted = Completer<AccountExport>();
+      when(
+        () => accounts.requestExport(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).thenAnswer((_) => accepted.future);
+      final gate = Completer<AccountExport>();
+      when(() => accounts.getExport(exportId: 'exp-1'))
+          .thenAnswer((_) => gate.future);
+      final next = build();
+      final requesting = next.request(promptPassword: _pw);
+      await tester.pump();
+      final old = build();
+      await old.init();
+      await elapse(tester, Duration.zero);
+      verify(() => accounts.getExport(exportId: 'exp-1')).called(1);
+      accepted.complete(_pending);
+      await requesting;
+      gate.completeError(const NotFoundException('gone'));
+      await tester.pump();
+      expect((await db.savedExport('u1'))?.exportId, 'exp-1');
+      expect(next.canResume, isTrue);
+      await old.close();
+      await next.close();
+    },
+  );
+
+  testWidgets('a closed poll cannot clear a saved job on not found', (
+    tester,
+  ) async {
+    final gate = Completer<AccountExport>();
+    when(() => accounts.getExport(exportId: 'exp-1'))
+        .thenAnswer((_) => gate.future);
+    final cubit = build();
+    await cubit.request(promptPassword: _pw);
+    await elapse(tester, DataExportCubit.firstDelay);
+    await cubit.close();
+    gate.completeError(const NotFoundException('gone'));
+    await tester.pump();
+    expect((await db.savedExport('u1'))?.exportId, 'exp-1');
+  });
+
+  testWidgets('a stale download refresh cannot expose an old signed link', (
+    tester,
+  ) async {
+    when(() => accounts.getExport(exportId: 'exp-1'))
+        .thenAnswer((_) async => _ready('https://example/first'));
+    final cubit = await readyCubit(tester);
+    now = now.add(DataExportCubit.urlMaxAge);
+    final gate = Completer<AccountExport>();
+    when(() => accounts.getExport(exportId: 'exp-1'))
+        .thenAnswer((_) => gate.future);
+    final refreshing = cubit.downloadUrl(promptPassword: _pw);
+    await tester.pump();
+    requestReplacement();
+    await cubit.request(promptPassword: _pw);
+    gate.complete(_ready('https://example/stale'));
+    expect(await refreshing, isNull);
+    expect(cubit.state.export?.exportId, 'exp-2');
+    expect(cubit.state.phase, DataExportPhase.waiting);
+    await cubit.close();
+  });
+
   testWidgets('NOT_FOUND while polling clears the saved export', (
     tester,
   ) async {
@@ -561,6 +749,56 @@ void main() {
     await elapse(tester, Duration.zero);
     expect(reported, hasLength(2));
     await cubit.close();
+  });
+
+  testWidgets(
+    'a failed save keeps polling and local retry saves the same job',
+    (tester) async {
+      when(() => accounts.getExport(exportId: 'exp-1'))
+          .thenAnswer((_) async => _ready('https://example/link'));
+      await db.customStatement('PRAGMA query_only = ON');
+      final cubit = build();
+      await cubit.request(promptPassword: _pw);
+      expect(cubit.canResume, isTrue);
+      expect(cubit.state.unsaved, isTrue);
+      await elapse(tester, DataExportCubit.firstDelay);
+      expect(cubit.state.phase, DataExportPhase.ready);
+      expect(cubit.state.unsaved, isTrue);
+      await cubit.retrySaving();
+      expect(cubit.state.unsaved, isTrue);
+      await db.customStatement('PRAGMA query_only = OFF');
+      await cubit.retrySaving();
+      expect(cubit.state.unsaved, isFalse);
+      expect((await db.savedExport('u1'))?.exportId, 'exp-1');
+      verify(
+        () => accounts.requestExport(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      await cubit.close();
+    },
+  );
+
+  testWidgets('an unavailable export table still permits a new export', (
+    tester,
+  ) async {
+    await db.customStatement('DROP TABLE account_export_entries');
+    final cubit = build();
+    await cubit.init();
+    await cubit.request(promptPassword: _pw);
+    expect(cubit.state.phase, DataExportPhase.waiting);
+    expect(cubit.state.unsaved, isTrue);
+    expect(reported, hasLength(2));
+    await cubit.close();
+  });
+
+  testWidgets('closing after a failed save stops polling', (tester) async {
+    await db.customStatement('PRAGMA query_only = ON');
+    final cubit = build();
+    await cubit.request(promptPassword: _pw);
+    await cubit.close();
+    await elapse(tester, DataExportCubit.firstDelay);
+    verifyNever(() => accounts.getExport(exportId: any(named: 'exportId')));
   });
 
   testWidgets('closing the cubit cancels pending polls', (tester) async {

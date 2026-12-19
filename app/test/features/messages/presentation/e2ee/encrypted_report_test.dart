@@ -317,41 +317,44 @@ void main() {
       expect(find.text(kReportUnavailableText), findsOneWidget);
     });
 
-    testWidgets('own, system, undecryptable and removed rows have no Report '
-        'action', (tester) async {
-      final r = await open(
-        tester,
-        entries: [
-          entry(_ownMsg, mine: true, canReport: false),
-          entry(
-            _lostMsg,
-            state: EncryptedMessageState.undecryptable,
-            canReport: false,
-          ),
-          entry(
-            _goneMsg,
-            minutes: 1,
-            state: EncryptedMessageState.removed,
-            canReport: false,
-          ),
-          SystemLineEntry(
-            id: _lineId,
-            at: base.add(const Duration(minutes: 2)),
-            kind: SystemLineKind.deviceAdded,
-          ),
-        ],
-      );
-
-      for (final id in [_ownMsg, _lostMsg, _goneMsg]) {
-        await tester.longPress(bubble(id));
+    // Each long press gets a fresh route. An own-message options menu
+    // must not intercept the next row's gesture.
+    for (final (name, item, row) in [
+      ('own', entry(_ownMsg, mine: true, canReport: false), bubble(_ownMsg)),
+      (
+        'undecryptable',
+        entry(
+          _lostMsg,
+          state: EncryptedMessageState.undecryptable,
+          canReport: false,
+        ),
+        bubble(_lostMsg),
+      ),
+      (
+        'removed',
+        entry(_goneMsg, state: EncryptedMessageState.removed, canReport: false),
+        bubble(_goneMsg),
+      ),
+      (
+        'system',
+        SystemLineEntry(
+          id: _lineId,
+          at: base,
+          kind: SystemLineKind.deviceAdded,
+        ),
+        find.byType(SystemLineRow),
+      ),
+    ]) {
+      testWidgets('$name row has no Report action', (tester) async {
+        final r = await open(tester, entries: [item]);
+        await tester.ensureVisible(row);
         await tester.pumpAndSettle();
-        expect(find.text(kReportMessageLabel), findsNothing, reason: id);
-      }
-      await tester.longPress(find.byType(SystemLineRow));
-      await tester.pumpAndSettle();
-      expect(find.text(kReportMessageLabel), findsNothing);
-      expect(r.port.calls.where((c) => c == 'reportPayload'), isEmpty);
-    });
+        await tester.longPress(row.hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.text(kReportMessageLabel), findsNothing);
+        expect(r.port.calls.where((c) => c == 'reportPayload'), isEmpty);
+      });
+    }
 
     // The strict fake refuses a row with canReport on an own or undecryptable
     // message (its invariant), so the screen guard is pinned at the bubble.

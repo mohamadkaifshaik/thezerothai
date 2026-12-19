@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:dzeroth/features/auth/domain/auth_failure.dart'
     show kAuthUnknownMessage;
 import 'package:dzeroth/features/onboarding/domain/handle_rules.dart'
@@ -36,6 +37,9 @@ void main() {
   setUp(() {
     onboardingBloc = MockOnboardingBloc();
     authBloc = MockAuthBloc();
+    final delivery = VerificationDeliveryCubit();
+    addTearDown(delivery.close);
+    when(() => authBloc.verificationDelivery).thenReturn(delivery);
     whenListen(
       authBloc,
       Stream<AuthState>.empty(),

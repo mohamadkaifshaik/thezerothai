@@ -31,6 +31,7 @@ void main() {
     required bool isOwnProfile,
     required bool graphEnabled,
     required bool reportsEnabled,
+    bool rtl = false,
   }) {
     return MultiRepositoryProvider(
       providers: [
@@ -41,6 +42,16 @@ void main() {
         RepositoryProvider<UnexpectedErrorReporter>.value(value: (e, s) {}),
       ],
       child: MaterialApp(
+        builder: (context, child) => !rtl
+            ? child!
+            : Directionality(
+                textDirection: TextDirection.rtl,
+                child: MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: const TextScaler.linear(2)),
+                  child: child!,
+                ),
+              ),
         home: Scaffold(
           body: ProfileHeader(
             profile: profile,
@@ -55,6 +66,30 @@ void main() {
       ),
     );
   }
+
+  testWidgets('large RTL counts keep their targets and reading order', (
+    tester,
+  ) async {
+    final before = profile.displayName;
+    addTearDown(() => profile.displayName = before);
+    profile.displayName = 'اسم طويل جدا ' * 8;
+    await tester.pumpWidget(
+      wrap(
+        isOwnProfile: false,
+        graphEnabled: true,
+        reportsEnabled: true,
+        rtl: true,
+      ),
+    );
+    final following = find.bySemanticsLabel('0 Following');
+    final followers = find.bySemanticsLabel('0 Followers');
+    expect(tester.getSize(following).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.getCenter(following).dx,
+      greaterThan(tester.getCenter(followers).dx),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   Future<void> openMenu(WidgetTester tester) async {
     await tester.tap(find.byIcon(Icons.more_horiz));

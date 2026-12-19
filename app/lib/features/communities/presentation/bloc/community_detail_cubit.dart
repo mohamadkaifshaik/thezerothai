@@ -41,8 +41,10 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     _communitySub = communityChangesOf(communities)
         ?.where((c) => c.communityId == communityId)
         .listen((updated) {
-          if (isClosed || state.community == null) return;
-          emit(state.copyWith(community: updated));
+          if (isClosed || state.status == CommunityDetailStatus.unavailable) {
+            return;
+          }
+          emit(_membership(updated));
         });
   }
 
@@ -56,6 +58,27 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
   String? _joinKey;
   String? _leaveKey;
   int _generation = 0;
+
+  int _access = 0;
+
+  CommunityDetailState _membership(pb.Community updated) {
+    _generation++;
+    _access++;
+    if (updated.isPrivate && !updated.role.isMember) {
+      return _pins(
+        CommunityDetailState(
+          status: CommunityDetailStatus.ready,
+          community: updated,
+          pinBusy: state.pinBusy,
+          joinBusy: state.joinBusy,
+        ),
+      );
+    }
+    return state.copyWith(
+      status: CommunityDetailStatus.ready,
+      community: updated,
+    );
+  }
 
   CommunityDetailState _pins(CommunityDetailState s) => s.copyWith(
     pinned: _tabs.isPinned(HomeTabKind.community, communityId),
@@ -76,10 +99,19 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
     try {
       final r = await _communities.getCommunity(communityId);
       if (isClosed || generation != _generation) return null;
+      // A fresh detail may include public rules and role holders even when
+      // the viewer has lost access to the private member list.
+      final restricted = r.community.isPrivate && !r.community.role.isMember;
+      final changed =
+          state.community != null &&
+          (state.community!.viewerRole != r.community.viewerRole ||
+              state.community!.visibility != r.community.visibility);
+      if (restricted || changed) _access++;
       emit(
         state.copyWith(
           status: CommunityDetailStatus.ready,
           community: r.community,
+          recentMembers: restricted || changed ? const [] : state.recentMembers,
           rules: r.rules.toList(),
           owner: r.owner,
           moderators: r.moderators.toList(),
@@ -89,7 +121,7 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
       return null;
     } on NotFoundException {
       if (isClosed || generation != _generation) return null;
-      emit(state.copyWith(status: CommunityDetailStatus.unavailable));
+      markUnavailable();
       return null;
     } on AppException catch (error) {
       if (isClosed || generation != _generation) return null;
@@ -105,12 +137,18 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
   /// moderators in the pile and touches nothing else.
   Future<void> loadRecentMembers() async {
     if (isClosed || state.status == CommunityDetailStatus.unavailable) return;
+    if (state.leftOptimistically) return;
+    final access = ++_access;
+    final community = state.community;
+    if (community != null && community.isPrivate && !community.role.isMember) {
+      return;
+    }
     try {
       final page = await _communities.listMembers(
         communityId: communityId,
         pageSize: kCommunityFacepileMembers,
       );
-      if (isClosed) return;
+      if (isClosed || access != _access) return;
       emit(
         state.copyWith(
           recentMembers: [
@@ -127,7 +165,13 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
   /// The timeline said NOT_FOUND: show "unavailable" (one text for every cause).
   void markUnavailable() {
     if (isClosed || state.status == CommunityDetailStatus.unavailable) return;
-    emit(state.copyWith(status: CommunityDetailStatus.unavailable));
+    _generation++;
+    _access++;
+    emit(
+      _pins(
+        const CommunityDetailState(status: CommunityDetailStatus.unavailable),
+      ),
+    );
   }
 
   /// Joins the community. Returns the failure (rolled back) or null.
@@ -153,13 +197,12 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
         communityId: communityId,
       );
       _joinKey = null;
-      if (isClosed) return null;
+      if (isClosed || state.status == CommunityDetailStatus.unavailable) {
+        return null;
+      }
       emit(
-        state.copyWith(
-          community: joined,
-          joinBusy: false,
-          joinedOptimistically: false,
-        ),
+        _membership(joined)
+            .copyWith(joinBusy: false, joinedOptimistically: false),
       );
       return null;
     } on AppException catch (error) {
@@ -190,20 +233,25 @@ class CommunityDetailCubit extends Cubit<CommunityDetailState> {
       return null;
     }
     final key = _leaveKey ??= _uuid.v4();
-    emit(state.copyWith(joinBusy: true, leftOptimistically: true));
+    _access++;
+    emit(
+      state.copyWith(
+        joinBusy: true,
+        leftOptimistically: true,
+        recentMembers: const [],
+      ),
+    );
     try {
       final left = await _communities.leaveCommunity(
         idempotencyKey: key,
         communityId: communityId,
       );
       _leaveKey = null;
-      if (isClosed) return null;
+      if (isClosed || state.status == CommunityDetailStatus.unavailable) {
+        return null;
+      }
       emit(
-        state.copyWith(
-          community: left,
-          joinBusy: false,
-          leftOptimistically: false,
-        ),
+        _membership(left).copyWith(joinBusy: false, leftOptimistically: false),
       );
       return null;
     } on AppException catch (error) {

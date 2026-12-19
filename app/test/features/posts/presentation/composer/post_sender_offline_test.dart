@@ -58,7 +58,7 @@ void main() {
   late bool hang;
   late Completer<void> hangGate;
 
-  void stubCreate() {
+  void stubCreate({Set<String>? acceptedKeys}) {
     when(
       () => posts.createPost(
         idempotencyKey: any(named: 'idempotencyKey'),
@@ -77,7 +77,9 @@ void main() {
       if (hang) await hangGate.future;
       final error = failWith?.call(sent.length + keys.length);
       if (error != null) throw error;
-      sent.add(invocation.namedArguments[#text] as String);
+      if (acceptedKeys == null || acceptedKeys.add(keys.last)) {
+        sent.add(invocation.namedArguments[#text] as String);
+      }
       return postView(1);
     });
   }
@@ -278,7 +280,7 @@ void main() {
         createdAt: DateTime.now(),
         status: PendingPostStatus.waiting,
         waitingForConnection: false,
-        photosNotSaved: true,
+        storage: PendingPostStorage.textOnly,
       );
       expect(
         PendingPostStatusRow.statusText(p),
@@ -292,7 +294,9 @@ void main() {
       );
       // The warning appearing is announced again.
       expect(
-        PendingPostStatusRow.announcement(p.copyWith(photosNotSaved: false)),
+        PendingPostStatusRow.announcement(
+          p.copyWith(storage: PendingPostStorage.full),
+        ),
         isNot(PendingPostStatusRow.announcement(p)),
       );
       // Failed rows carry the warning too.
@@ -399,6 +403,88 @@ void main() {
       await sender.dispose();
       await db.close();
     });
+
+    test('a failed write stays visible until a local retry succeeds', () async {
+      net.setOnline(false);
+      await db.customStatement('PRAGMA query_only = ON');
+      await sender.start(_job(attachments: await photos(1)));
+      await sender.idle;
+      final row = pending.state.single;
+      expect(row.storage, PendingPostStorage.saveFailed);
+      expect(row.photosNotSaved, isFalse);
+      expect(
+        PendingPostStatusRow.announcement(row),
+        contains(kMemoryOnlyWarning),
+      );
+      expect(await store.load('u1'), isEmpty);
+
+      sender.retrySaving(row.localId);
+      await sender.idle;
+      expect(pending.state.single.memoryOnly, isTrue);
+      await db.customStatement('PRAGMA query_only = OFF');
+      sender.retrySaving(row.localId);
+      expect(pending.state.single.memoryOnly, isTrue);
+      await sender.idle;
+      final saved = pending.state.single;
+      expect(saved.status, PendingPostStatus.waiting);
+      expect(saved.storage, PendingPostStorage.full);
+      expect(
+        PendingPostStatusRow.statusText(saved),
+        isNot(contains(kMemoryOnlyWarning)),
+      );
+      final record = (await store.load('u1')).single;
+      expect(record.text, row.text);
+      expect(record.photos, hasLength(1));
+      expect(record.keyUsed, isFalse);
+      expect(keys, isEmpty);
+    });
+
+    test(
+      'saving a failed post while online never retries publishing',
+      () async {
+        failWith = (_) => const EmailNotVerifiedException('verify');
+        await db.customStatement('PRAGMA query_only = ON');
+        await sender.start(_job());
+        await sender.idle;
+        final row = pending.state.single;
+        expect(row.status, PendingPostStatus.failed);
+        expect(row.memoryOnly, isTrue);
+        expect(keys, hasLength(1));
+        await db.customStatement('PRAGMA query_only = OFF');
+        sender.retrySaving(row.localId);
+        await sender.idle;
+        expect(keys, hasLength(1));
+        expect(sent, isEmpty);
+        expect((await store.load('u1')).single.key, keys.single);
+        expect(pending.state.single.status, PendingPostStatus.failed);
+        expect(pending.state.single.storage, PendingPostStorage.full);
+      },
+    );
+
+    for (final sqlite in [true, false]) {
+      test(
+        'temporary storage warns even after a successful write (sqlite=$sqlite)',
+        () async {
+          await sender.dispose();
+          await db.close();
+          db = sqlite
+              ? AppDatabase.inMemory(NativeDatabase.memory())
+              : AppDatabase.keepingNothing();
+          store = UnsentPostsStore(db);
+          sender = make(pending, net);
+          net.setOnline(false);
+          await sender.start(_job());
+          await sender.idle;
+          final row = pending.state.single;
+          expect(row.storage, PendingPostStorage.sessionOnly);
+          expect(
+            PendingPostStatusRow.statusText(row),
+            contains(kMemoryOnlyWarning),
+          );
+          expect((await store.load('u1')).single.text, row.text);
+        },
+      );
+    }
 
     test('a waiting post is stored with its processed photos, sent when '
         'the connection returns, and removed once it is posted', () async {
@@ -728,6 +814,117 @@ void main() {
       await sender2.restore('u1');
       return (pending: pending2, sender: sender2);
     }
+
+    test(
+      'write-ahead: a failed marker blocks CreatePost until a manual retry',
+      () async {
+        net.setOnline(false);
+        await sender.start(_job(text: 'private text'));
+        await sender.idle;
+        final original = (await store.load('u1')).single;
+        expect(original.key, isNotNull);
+
+        await db.customStatement('PRAGMA query_only = ON');
+        net.setOnline(true);
+        await sender.idle;
+        expect(keys, isEmpty);
+        final failed = pending.state.single;
+        expect(failed.status, PendingPostStatus.failed);
+        expect(failed.canRetry, isTrue);
+        expect(failed.error, contains('storage'));
+        final unchanged = (await store.load('u1')).single;
+        expect(unchanged.key, original.key);
+        expect(unchanged.keyUsed, isFalse);
+        expect(unchanged.ambiguous, isFalse);
+        expect(unchanged.keyStartedAt, isNull);
+
+        await db.customStatement('PRAGMA query_only = OFF');
+        net.setOnline(false);
+        net.setOnline(true);
+        await sender.idle;
+        expect(keys, isEmpty);
+        await sender.retry(failed.localId);
+        await sender.idle;
+        expect(keys, [original.key]);
+        expect(sent, ['private text']);
+        expect(await store.load('u1'), isEmpty);
+      },
+    );
+
+    test(
+      'restart after a failed marker keeps the original operation key',
+      () async {
+        net.setOnline(false);
+        await sender.start(_job(text: 'queued'));
+        await sender.idle;
+        final record = (await store.load('u1')).single;
+        await db.customStatement('PRAGMA query_only = ON');
+        net.setOnline(true);
+        await sender.idle;
+        expect(keys, isEmpty);
+        expect(
+          pending.state.single.storage,
+          isNot(PendingPostStorage.saveFailed),
+        );
+        expect(pending.state.single.error, contains('storage'));
+        await sender.dispose();
+        await db.customStatement('PRAGMA query_only = OFF');
+        final restored = PendingPostsCubit();
+        addTearDown(restored.close);
+        final next = make(restored, net);
+        addTearDown(next.dispose);
+        await next.restore('u1');
+        await next.retry(restored.state.single.localId);
+        await next.idle;
+        expect(keys, [record.key]);
+        expect(sent, ['queued']);
+      },
+    );
+
+    test('write-ahead: a missing stored row cannot authorize a send', () async {
+      net.setOnline(false);
+      await sender.start(_job());
+      await sender.idle;
+      final id = pending.state.single.localId;
+      await store.delete('u1', id);
+      net.setOnline(true);
+      await sender.idle;
+      expect(keys, isEmpty);
+      expect(pending.state.single.status, PendingPostStatus.failed);
+      expect(await store.load('u1'), isEmpty);
+    });
+
+    test(
+      'restart after acceptance replays the same key without publishing twice',
+      () async {
+        stubCreate(acceptedKeys: <String>{});
+        net.setOnline(false);
+        await sender.start(_job(text: 'publish once'));
+        await sender.idle;
+        final original = (await store.load('u1')).single;
+        // Keep the on-disk state from just before successful cleanup.
+        await db.customStatement(
+          'CREATE TRIGGER fail_cleanup BEFORE DELETE ON '
+          '${db.unsentPostEntries.actualTableName} '
+          "BEGIN SELECT RAISE(ABORT, 'cleanup unavailable'); END",
+        );
+        net.setOnline(true);
+        await sender.idle;
+        expect(sent, ['publish once']);
+        expect((await store.load('u1')).single.ambiguous, isTrue);
+        await sender.dispose();
+        await db.customStatement('DROP TRIGGER fail_cleanup');
+
+        final again = await relaunch();
+        expect(keys, [original.key]);
+        await again.sender.retry(again.pending.state.single.localId);
+        await again.sender.idle;
+        expect(keys, [original.key, original.key]);
+        expect(sent, ['publish once']);
+        expect(again.pending.state.single.status, PendingPostStatus.posted);
+        expect(await store.load('u1'), isEmpty);
+      },
+    );
 
     test('write-ahead: the key is on disk before CreatePost, so a kill '
         'during the call never loses it', () async {
@@ -1187,6 +1384,7 @@ void main() {
       await webSender.start(_job(attachments: await photos(1)));
       await webSender.idle;
       expect(pending.state.single.photosNotSaved, isTrue);
+      expect(pending.state.single.memoryOnly, isFalse);
       expect(await web.storedBytes('u1'), 0);
     });
   });

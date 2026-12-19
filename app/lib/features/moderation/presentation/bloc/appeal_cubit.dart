@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../data/moderation_repository.dart';
+import '../moderation_submission_intent.dart';
 import '../../domain/enforcement_copy.dart';
 
 @immutable
@@ -44,17 +45,20 @@ class AppealCubit extends Cubit<AppealState> {
   final ModerationRepository _repository;
   final String enforcementId;
   final Uuid _uuid;
-  String? _key;
+  final _intent = ModerationSubmissionIntent();
 
   void textChanged(String text) {
     if (state.submitting || state.sent) return;
-    _key = null;
     emit(AppealState(text: text));
   }
 
   Future<void> submit() async {
     if (!state.canSubmit) return;
-    final key = _key ??= _uuid.v4();
+    final key = _intent.keyFor(
+      _uuid,
+      targetId: enforcementId,
+      text: state.text,
+    );
     final text = state.text;
     emit(AppealState(text: text, submitting: true));
     try {

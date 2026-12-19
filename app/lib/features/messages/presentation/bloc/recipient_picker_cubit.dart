@@ -118,15 +118,18 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
 
   Timer? _timer;
+  int _lookup = 0;
   bool _searchDown = false;
 
   bool get _remote => searchEnabled && _source.searchesRemotely && !_searchDown;
 
   /// The text of "To:" changed.
   void queryChanged(String text) {
+    _lookup++;
     _timer?.cancel();
     final next = state.copyWith(
       query: text,
+      resolving: false,
       remote: null,
       searching: false,
       searchError: null,
@@ -167,10 +170,11 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
   /// (one answer for a missing, suspended or blocking account).
   Future<common.AuthorSnapshot?> resolveHandle(String handle) async {
     if (state.resolving) return null;
+    final lookup = ++_lookup;
     emit(state.copyWith(resolving: true, resolveError: null));
     try {
       final profile = await _identity.getProfile(handle: handle);
-      if (isClosed) return null;
+      if (isClosed || lookup != _lookup) return null;
       if (profile.userId == ownUserId) {
         emit(
           state.copyWith(
@@ -194,7 +198,7 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
       );
     } on AppException catch (error, stack) {
       if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
-      if (!isClosed) {
+      if (!isClosed && lookup == _lookup) {
         emit(state.copyWith(resolving: false, resolveError: error));
       }
       return null;
@@ -203,7 +207,7 @@ class RecipientPickerCubit extends Cubit<RecipientPickerState> {
         StateError('recipientPicker.resolveHandle'),
         stack,
       );
-      if (!isClosed) {
+      if (!isClosed && lookup == _lookup) {
         emit(
           state.copyWith(
             resolving: false,

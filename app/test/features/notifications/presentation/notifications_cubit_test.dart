@@ -38,6 +38,50 @@ void main() {
 
   final seenBefore = kNotifBase.subtract(const Duration(minutes: 10));
 
+  for (final watermark in [null, seenBefore, kNotifBase]) {
+    testWidgets(
+      'mark seen preserves uncovered activity and retries once ($watermark)',
+      (tester) async {
+        final first = Completer<DateTime?>();
+        var calls = 0;
+        when(() => repo.markSeen(any()))
+            .thenAnswer((_) async => ++calls == 1 ? first.future : null);
+        when(() => repo.refresh()).thenAnswer(
+          (_) async => snapshotOfNotifs([notif('a', minutesAgo: 1)]),
+        );
+        await cubit.refresh();
+        badge.increment();
+        await cubit.refresh();
+        first.complete(watermark);
+        await tester.pump();
+        expect(badge.state, watermark == kNotifBase ? 1 : 4);
+        await tester.pump(const Duration(seconds: 9));
+        expect(calls, 1);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(minutes: 1));
+        expect(calls, 2);
+      },
+    );
+  }
+
+  testWidgets('a repeated watermark cannot clear a push arriving during mark', (
+    tester,
+  ) async {
+    final first = Completer<DateTime?>();
+    var calls = 0;
+    when(() => repo.markSeen(any()))
+        .thenAnswer((_) async => ++calls == 1 ? first.future : kNotifBase);
+    when(() => repo.refresh())
+        .thenAnswer((_) async => snapshotOfNotifs([notif('a', minutesAgo: 1)]));
+    await cubit.refresh();
+    badge.increment();
+    first.complete(kNotifBase);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+    expect(calls, 2);
+    expect(badge.state, 1);
+  });
+
   test('load: cache first, then refresh, then mark seen once and clear the '
       'badge while the rows stay highlighted', () async {
     when(() => repo.cached()).thenAnswer(

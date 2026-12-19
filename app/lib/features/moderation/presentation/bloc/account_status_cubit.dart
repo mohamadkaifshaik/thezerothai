@@ -25,7 +25,7 @@ class AccountStatusState {
   bool get hasActive => enforcements.any((e) => e.active);
 }
 
-/// The caller's own enforcements: one read per [load], never cached.
+/// The caller's own enforcements: one read per [load].
 class AccountStatusCubit extends Cubit<AccountStatusState> {
   AccountStatusCubit({required ModerationRepository repository})
     : _repository = repository,
@@ -33,14 +33,46 @@ class AccountStatusCubit extends Cubit<AccountStatusState> {
 
   final ModerationRepository _repository;
 
-  Future<void> load() async {
-    emit(AccountStatusState(loading: true, enforcements: state.enforcements));
+  int _revision = 0;
+  // A lagging replica may still report the row before an appeal or decision.
+  pb.Enforcement _latest(pb.Enforcement row, pb.Enforcement? previous) {
+    if (previous == null) return row;
+    final prior = previous.appealState;
+    final decided =
+        prior == pb.AppealState.APPEAL_STATE_UPHELD ||
+        prior == pb.AppealState.APPEAL_STATE_OVERTURNED;
+    final incoming = row.appealState;
+    if (decided && incoming == pb.AppealState.APPEAL_STATE_PENDING) {
+      return previous;
+    }
+    if ((decided || prior == pb.AppealState.APPEAL_STATE_PENDING) &&
+        (incoming == pb.AppealState.APPEAL_STATE_NONE ||
+            incoming == pb.AppealState.APPEAL_STATE_UNSPECIFIED)) {
+      return previous;
+    }
+    return row;
+  }
+
+  Future<void> load() => _load(state.enforcements);
+
+  Future<void> _load(List<pb.Enforcement> rows) async {
+    if (isClosed) return;
+    final revision = ++_revision;
+    emit(AccountStatusState(loading: true, enforcements: rows));
     try {
       final list = await _repository.myEnforcements();
-      if (isClosed) return;
-      emit(AccountStatusState(loading: false, enforcements: list));
+      if (isClosed || revision != _revision) return;
+      final previous = {for (final row in rows) row.enforcementId: row};
+      emit(
+        AccountStatusState(
+          loading: false,
+          enforcements: [
+            for (final row in list) _latest(row, previous[row.enforcementId]),
+          ],
+        ),
+      );
     } on AppException catch (error) {
-      if (isClosed) return;
+      if (isClosed || revision != _revision) return;
       emit(
         AccountStatusState(
           loading: false,
@@ -52,16 +84,11 @@ class AccountStatusCubit extends Cubit<AccountStatusState> {
   }
 
   /// Puts the server's answer to an appeal in place of its old row.
-  void replaced(pb.Enforcement updated) {
-    emit(
-      AccountStatusState(
-        loading: state.loading,
-        enforcements: [
-          for (final e in state.enforcements)
-            e.enforcementId == updated.enforcementId ? updated : e,
-        ],
-        error: state.error,
-      ),
-    );
+  Future<void> replaced(pb.Enforcement updated) {
+    if (isClosed) return Future.value();
+    return _load([
+      for (final e in state.enforcements)
+        e.enforcementId == updated.enforcementId ? updated : e,
+    ]);
   }
 }

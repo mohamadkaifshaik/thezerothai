@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/app_build.dart';
 import 'package:dzeroth/core/network/auth_token_provider.dart';
 import 'package:dzeroth/core/network/interceptors.dart';
 import 'package:dzeroth/core/network/request_session.dart';
+import 'package:dzeroth/core/network/service_paused_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -16,18 +19,22 @@ String _android() => 'android';
 String _web() => 'web';
 String _ios() => 'ios';
 
-connect.UnaryRequest<String, String> _request() {
+connect.UnaryRequest<String, String> _request({
+  connect.AbortSignal? signal,
+  connect.Idempotency? kind,
+}) {
   return connect.UnaryRequest<String, String>(
     connect.Spec<String, String>(
       '/test.Service/Method',
       connect.StreamType.unary,
       () => '',
       () => '',
+      idempotency: kind,
     ),
     'https://example.test/test.Service/Method',
     connect.Headers(),
     '',
-    connect.CancelableSignal(),
+    signal ?? connect.CancelableSignal(),
   );
 }
 
@@ -42,7 +49,117 @@ connect.UnaryResponse<String, String> _echoResponse(
   );
 }
 
+class _Signal extends Mock implements connect.AbortSignal {}
+
 void main() {
+  testWidgets('elapsed deadline stops dispatch before the signal fires', (
+    tester,
+  ) async {
+    final signal = _Signal();
+    when(() => signal.future)
+        .thenAnswer((_) => Completer<connect.ConnectException>().future);
+    when(
+      () => signal.deadline,
+    ).thenReturn(DateTime.now().toUtc().subtract(const Duration(seconds: 1)));
+    var calls = 0;
+    final send = const RetryInterceptor().call<String, String>((_) async {
+      calls++;
+      throw connect.ConnectException(connect.Code.unavailable, 'offline');
+    });
+    final check = expectLater(
+      send(_request(signal: signal, kind: connect.Idempotency.noSideEffects)),
+      throwsA(
+        isA<connect.ConnectException>().having(
+          (e) => e.code,
+          'code',
+          connect.Code.deadlineExceeded,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await check;
+    expect(calls, 1);
+  });
+  for (final read in [true, false]) {
+    testWidgets(
+      read ? 'cancel releases sleeping retry' : 'writes remain single attempt',
+      (tester) async {
+        final signal = connect.CancelableSignal();
+        var calls = 0;
+        final send = const RetryInterceptor(baseDelay: Duration(minutes: 1))
+            .call<String, String>((_) async {
+              calls++;
+              throw connect.ConnectException(
+                connect.Code.unavailable,
+                'offline',
+              );
+            });
+        final result = expectLater(
+          send(
+            _request(
+              signal: signal,
+              kind: read
+                  ? connect.Idempotency.noSideEffects
+                  : connect.Idempotency.idempotent,
+            ),
+          ),
+          throwsA(
+            isA<connect.ConnectException>().having(
+              (e) => e.code,
+              'code',
+              read ? connect.Code.canceled : connect.Code.unavailable,
+            ),
+          ),
+        );
+        await tester.pump();
+        signal.cancel();
+        await tester.pump();
+        await result;
+        expect(calls, 1);
+      },
+    );
+  }
+  group('ServicePausedInterceptor', () {
+    test('every front-end refusal invalidates an older health check', () async {
+      final answer = Completer<bool>();
+      final cubit = ServicePausedCubit(probe: () => answer.future);
+      addTearDown(cubit.close);
+      final interceptor = ServicePausedInterceptor(cubit.markPaused);
+      final refusal = connect.ConnectException(
+        connect.Code.permissionDenied,
+        'HTTP 403',
+      );
+      final blocked = interceptor.call<String, String>(
+        (_) async => throw refusal,
+      );
+
+      await expectLater(blocked(_request()), throwsA(same(refusal)));
+      expect(cubit.state, ServicePauseStatus.paused);
+      final check = cubit.recheck();
+      await expectLater(blocked(_request()), throwsA(same(refusal)));
+      answer.complete(false);
+      await check;
+      expect(cubit.state, ServicePauseStatus.paused);
+    });
+
+    test('ordinary authorization failures leave the pause unchanged', () async {
+      final cubit = ServicePausedCubit(probe: () async => false);
+      addTearDown(cubit.close);
+      final interceptor = ServicePausedInterceptor(cubit.markPaused);
+      final denied = connect.ConnectException(
+        connect.Code.permissionDenied,
+        'restricted',
+      );
+      final call = interceptor.call<String, String>((_) async => throw denied);
+      await expectLater(call(_request()), throwsA(same(denied)));
+      expect(cubit.state, ServicePauseStatus.running);
+      cubit.markPaused();
+      await expectLater(call(_request()), throwsA(same(denied)));
+      expect(cubit.state, ServicePauseStatus.paused);
+    });
+  });
+
   group('RequestMetadataInterceptor capability header', () {
     Future<connect.Request<String, String>> send(
       RequestMetadataInterceptor interceptor,

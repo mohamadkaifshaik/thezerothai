@@ -975,8 +975,16 @@ void main() {
           textScale: 2,
         );
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Plans'));
+        final plans = find.text('Plans');
+        await tester.ensureVisible(plans);
         await tester.pumpAndSettle();
+        await tester.tap(plans.hitTestable());
+        await tester.pumpAndSettle();
+        final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+        expect(
+          bar.selectedIndex,
+          bar.tabs.indexWhere((tab) => tab.label == 'Plans'),
+        );
         expect(tester.takeException(), isNull);
         expect(find.textContaining('asked to join'), findsOneWidget);
       });

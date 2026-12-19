@@ -60,8 +60,17 @@ class ListDetailCubit extends Cubit<ListDetailState> {
     pinWriteUnavailable: _tabs.writeUnavailable,
   );
 
+  pb.ListInfo? _followBase;
+
   void _onHeader(pb.ListInfo header) {
     if (isClosed || state.status == ListDetailStatus.unavailable) return;
+    if (_followBase != null) {
+      _followBase = header;
+      header = withViewerFollow(
+        header,
+        following: state.header!.followedByViewer,
+      );
+    }
     emit(
       state.copyWith(
         status: ListDetailStatus.ready,
@@ -148,6 +157,7 @@ class ListDetailCubit extends Cubit<ListDetailState> {
   Future<AppException?> toggleFollow() async {
     final before = state.header;
     if (before == null || state.followBusy) return null;
+    _followBase = before;
     final following = !before.followedByViewer;
     emit(
       state.copyWith(
@@ -167,13 +177,14 @@ class ListDetailCubit extends Cubit<ListDetailState> {
       if (!isClosed && saved != null) emit(state.copyWith(header: saved));
       return null;
     } on NotFoundException catch (e) {
-      if (!isClosed) emit(state.copyWith(header: before));
+      if (!isClosed) emit(state.copyWith(header: _followBase));
       markUnavailable();
       return e;
     } on AppException catch (e) {
-      if (!isClosed) emit(state.copyWith(header: before));
+      if (!isClosed) emit(state.copyWith(header: _followBase));
       return e;
     } finally {
+      _followBase = null;
       if (!isClosed) emit(state.copyWith(followBusy: false));
     }
   }

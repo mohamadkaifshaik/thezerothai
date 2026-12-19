@@ -110,6 +110,19 @@ void main() {
           .thenAnswer((_) async => insightsResponse(days: 7));
     });
 
+    test('rollback refreshes the selected window once', () async {
+      final c = cached();
+      addTearDown(c.close);
+      await c.load();
+      await c.selectWindow(7);
+      now = start.subtract(const Duration(minutes: 1));
+      await c.refreshIfStale();
+      await c.refreshIfStale();
+      expect(c.state.windowDays, 7);
+      verify(() => repo.load(windowDays: 7, refresh: any(named: 'refresh')))
+          .called(2);
+    });
+
     blocTest<CreatorInsightsCubit, CreatorInsightsState>(
       'switching back to a fresh window shows its answer without a fetch',
       build: cached,

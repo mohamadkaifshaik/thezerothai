@@ -1614,3 +1614,68 @@ resource "google_monitoring_alert_policy" "billing_webhook_failed" { # cost-appr
     auto_close = "3600s"
   }
 }
+
+
+// Disabled until normal traffic, the billable metric and the alert plan have
+// been reviewed. This signal is independent of exhausted retry attempts.
+variable "enable_outbox_lag_alert" {
+  type    = bool
+  default = false
+}
+
+variable "outbox_tick_minutes" {
+  type    = number
+  default = 5
+  validation {
+    condition     = var.outbox_tick_minutes >= 1 && var.outbox_tick_minutes <= 10 && floor(var.outbox_tick_minutes) == var.outbox_tick_minutes
+    error_message = "Match the publish-scheduled cadence in whole minutes."
+  }
+}
+
+locals {
+  outbox_tick_seconds = 60 * var.outbox_tick_minutes
+  outbox_lag_enabled  = var.enable_ops_alerts && var.enable_outbox_lag_alert
+}
+
+resource "google_logging_metric" "outbox_lag" {
+  count   = local.outbox_lag_enabled ? 1 : 0
+  project = var.project_id
+  name    = "outbox_lag"
+  filter  = <<-EOT
+    resource.type="cloud_run_revision"
+    resource.labels.service_name="api"
+    jsonPayload.message="outbox_sweep"
+    jsonPayload.outcome="partial"
+    jsonPayload.deferred>0
+    jsonPayload.oldest_due_seconds>${2 * local.outbox_tick_seconds}
+  EOT
+}
+
+// One rolling tick must stay positive for two further ticks. Reducing across
+// revisions avoids duplicate incidents during a rollout. Silence clears lag.
+resource "google_monitoring_alert_policy" "outbox_lag" {
+  count        = local.outbox_lag_enabled ? 1 : 0
+  project      = var.project_id
+  display_name = "Outbox deferral with sustained overdue work (${var.env})"
+  combiner     = "OR"
+  conditions {
+    display_name = "Old work deferred for three consecutive sweeps"
+    condition_threshold {
+      filter                  = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.outbox_lag[0].name}\" resource.type=\"cloud_run_revision\""
+      comparison              = "COMPARISON_GT"
+      threshold_value         = 0
+      duration                = "${2 * local.outbox_tick_seconds}s"
+      evaluation_missing_data = "EVALUATION_MISSING_DATA_INACTIVE"
+      aggregations {
+        alignment_period     = "${local.outbox_tick_seconds}s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Check outbox_sweep deferred and oldest_due_seconds, the publish job budget, handler latency and write errors. Confirm the backlog drains before replay."
+  }
+}

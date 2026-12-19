@@ -30,6 +30,8 @@ import 'video_editor/video_settings_sheet.dart';
 import 'video_editor/video_stage.dart';
 import 'video_editor/video_timeline.dart';
 
+part 'video_captions_panel.dart';
+
 /// A cover picture after the photo editor: the flattened [image] and the
 /// [edit] that made it.
 typedef EditedCover = ({Uint8List image, PhotoEdit edit});
@@ -193,16 +195,6 @@ class _VideoEditorViewState extends State<VideoEditorView> {
   String _language = 'en-US';
   ProcessingCancellation? _captionWork;
 
-  static const _languages = [
-    ('en-US', 'English (US)'),
-    ('en-IN', 'English (India)'),
-    ('hi-IN', 'Hindi'),
-    ('te-IN', 'Telugu'),
-    ('ta-IN', 'Tamil'),
-    ('es-ES', 'Spanish'),
-    ('fr-FR', 'French'),
-  ];
-
   Duration get _duration => _player.value.duration;
 
   bool get _tooLong {
@@ -258,7 +250,20 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     }
   }
 
+  bool _enabled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _enabled = TickerMode.valuesOf(context).enabled;
+    if (!_enabled && _player.value.isPlaying) unawaited(_player.pause());
+  }
+
   void _onPlayback() {
+    if (!_enabled && _player.value.isPlaying) {
+      unawaited(_player.pause());
+      return;
+    }
     final range = _project?.range;
     final value = _player.value;
     if (range != null && value.isPlaying && value.position >= range.end) {
@@ -278,7 +283,7 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     if (position < range.start || position >= range.end) {
       await _player.seekTo(range.start);
     }
-    if (mounted) await _player.play();
+    if (mounted && _enabled) await _player.play();
   }
 
   void _toggleMute() {
@@ -555,64 +560,20 @@ class _VideoEditorViewState extends State<VideoEditorView> {
     }, failure: 'Could not import the captions.');
   }
 
-  static String _time(Duration value) =>
-      '${value.inMinutes}:${(value.inSeconds % 60).toString().padLeft(2, '0')}.'
-      '${value.inMilliseconds % 1000 ~/ 100}';
-
   Future<void> _reviewCaptions() async {
     await _player.pause();
-    final captions = _project?.captions ?? const [];
-    if (!mounted || captions.isEmpty) return;
-    final index = await showAppMaterialDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Review captions'),
-        content: SizedBox(
-          width: 440,
-          height: MediaQuery.sizeOf(context).height * .45,
-          child: ListView.builder(
-            itemCount: captions.length,
-            itemBuilder: (context, index) {
-              final cue = captions[index];
-              return ListTile(
-                title: Text(cue.text),
-                subtitle: Text('${_time(cue.start)} – ${_time(cue.end)}'),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => Navigator.pop(context, index),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-    if (!mounted || index == null) return;
+    final captions = _project?.captions;
+    if (!mounted || captions == null || captions.isEmpty) return;
+    final edit = await _editCaption(context, captions);
+    if (!mounted || edit == null) return;
+    final (:index, :text) = edit;
     final cue = captions[index];
-    var edited = cue.text;
-    final text = await showAppMaterialDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit caption'),
-        content: TextFormField(
-          initialValue: edited,
-          autofocus: true,
-          maxLength: 240,
-          maxLines: 4,
-          onChanged: (value) => edited = value,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, edited.trim()),
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
-    );
     final current = _project;
-    if (!mounted || text == null || current == null) return;
+    if (current == null ||
+        index >= current.captions.length ||
+        current.captions[index] != cue) {
+      return;
+    }
     final updated = [...current.captions];
     if (text.isEmpty) {
       updated.removeAt(index);
@@ -923,7 +884,19 @@ class _VideoEditorViewState extends State<VideoEditorView> {
           ],
         ),
       if (tool == _Tool.captions)
-        _captionsPanel(project)
+        _VideoCaptionsPanel(
+          count: project.captions.length,
+          languageCode: _language,
+          onLanguage: (code) => setState(() => _language = code),
+          busy: _busy,
+          progress: _progress == null ? null : _progressLine(_progress!),
+          canGenerate: widget.transcribe != null,
+          onGenerate: _generateCaptions,
+          onImport: _importCaptions,
+          onReview: _reviewCaptions,
+          onRemove: () =>
+              setState(() => _project = project.copyWith(captions: const [])),
+        )
       else if (tool != _Tool.cover)
         _toolRow(tool),
       if (_progress case final progress? when tool != _Tool.captions)
@@ -1025,93 +998,6 @@ class _VideoEditorViewState extends State<VideoEditorView> {
       ],
     ),
   );
-
-  Widget _captionsPanel(VideoProject project) {
-    final transcribe = widget.transcribe;
-    final count = project.captions.length;
-    final language = _languages.firstWhere((l) => l.$1 == _language).$2;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_progress case final progress?)
-            _progressLine(progress)
-          else
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                count == 0
-                    ? (transcribe != null
-                          ? 'Generate captions from what is said, or import a caption file.'
-                          : 'Import a caption file (SRT or WebVTT).')
-                    : count == 1
-                    ? '1 caption'
-                    : '$count captions',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: EditorColors.onButton,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (transcribe != null)
-                PopupMenuButton<String>(
-                  tooltip: 'Spoken language',
-                  enabled: !_busy,
-                  initialValue: _language,
-                  onSelected: (code) => setState(() => _language = code),
-                  itemBuilder: (_) => [
-                    for (final (code, name) in _languages)
-                      PopupMenuItem(value: code, child: Text(name)),
-                  ],
-                  child: _DarkPill(
-                    label: language,
-                    icon: Icons.arrow_drop_down,
-                    trailingIcon: true,
-                  ),
-                ),
-              _DarkPill(
-                label: count == 0 ? 'Import file' : 'Replace',
-                icon: Icons.upload_file_outlined,
-                onPressed: _busy ? null : _importCaptions,
-              ),
-              if (count > 0) ...[
-                _DarkPill(
-                  label: 'Review',
-                  icon: Icons.edit_outlined,
-                  onPressed: _busy ? null : _reviewCaptions,
-                ),
-                _DarkPill(
-                  label: 'Remove',
-                  icon: Icons.delete_outline,
-                  onPressed: _busy
-                      ? null
-                      : () => setState(
-                          () => _project = project.copyWith(captions: const []),
-                        ),
-                ),
-              ],
-            ],
-          ),
-          if (transcribe != null) ...[
-            const SizedBox(height: 12),
-            _WhitePill(
-              label: 'Generate captions',
-              icon: Icons.closed_caption_outlined,
-              onPressed: _busy ? null : _generateCaptions,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 /// A dark grey pill (X's Cancel and the secondary actions).

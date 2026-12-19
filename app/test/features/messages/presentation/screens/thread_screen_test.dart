@@ -436,7 +436,14 @@ void main() {
       await open(tester);
       final before = poller.inputs;
 
-      await tester.tap(find.byType(MessageBubble).first, warnIfMissed: false);
+      final text = find
+          .descendant(
+            of: find.byType(MessageBubble),
+            matching: find.byType(RichText),
+          )
+          .hitTestable()
+          .first;
+      await tester.tap(text);
       await tester.pump();
 
       expect(poller.inputs, greaterThan(before));
@@ -1507,10 +1514,7 @@ void main() {
               .onPressed,
           isNull,
         );
-        await tester.tap(
-          find.byKey(RequestBanner.acceptKey),
-          warnIfMissed: false,
-        );
+        await tester.tap(find.byKey(RequestBanner.acceptKey));
         await tester.pump();
         verifyNever(
           () => repo.acceptMessageRequest(
@@ -1985,7 +1989,7 @@ void main() {
 
       await openMenu(tester);
       expect(find.text('Report'), findsOneWidget);
-      await tester.tap(find.text('Report'), warnIfMissed: false);
+      await tester.tap(find.text('Report'));
       await tester.pumpAndSettle();
 
       expect(find.text('Send report'), findsNothing);

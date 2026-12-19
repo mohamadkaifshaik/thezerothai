@@ -12,11 +12,15 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
+import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
+import 'package:dzeroth/features/timeline/data/timeline_store.dart';
+import 'package:dzeroth/features/timeline/domain/feed_key.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
@@ -51,7 +55,10 @@ class _NoThemeStore implements ThemeModeStore {
 
 /// `/drafts`, the `/scheduled` alias and the composer's way into the list, on
 /// the real [AppRouter].
+class _MockTimeline extends Mock implements TimelineRepository {}
+
 void main() {
+  setUpAll(() => registerFallbackValue(const FeedKey.home()));
   const user = AppUser(
     uid: 'uid-1',
     email: 'a@example.com',
@@ -87,6 +94,15 @@ void main() {
     final auth = _MockAuthBloc();
     final onboarding = _MockOnboardingBloc();
     final posts = _MockPostsRepository();
+    final timeline = _MockTimeline();
+    when(() => posts.removedPosts).thenAnswer((_) => const Stream.empty());
+    when(() => timeline.sinceRefresh(any())).thenReturn(null);
+    when(() => timeline.sinceRefreshAttempt(any())).thenReturn(null);
+    when(() => timeline.rateLimitedFor()).thenReturn(null);
+    when(() => timeline.cached(any()))
+        .thenAnswer((_) async => const TimelineSnapshot());
+    when(() => timeline.refresh(any()))
+        .thenAnswer((_) async => const TimelineSnapshot());
     final pending = PendingPostsCubit();
     addTearDown(pending.close);
     when(() => posts.subFeatureEnabled(any())).thenReturn(true);
@@ -118,6 +134,7 @@ void main() {
     await tester.pumpWidget(
       MultiRepositoryProvider(
         providers: [
+          RepositoryProvider<TimelineRepository>.value(value: timeline),
           RepositoryProvider<PostsRepository>.value(value: posts),
           RepositoryProvider<DraftsRepository>.value(value: drafts),
           RepositoryProvider<UnexpectedErrorReporter>.value(value: (_, _) {}),
@@ -223,12 +240,7 @@ void main() {
     testWidgets("the composer's picker stays full screen over it", (
       tester,
     ) async {
-      final r = await start(
-        tester,
-        flags,
-        over,
-        size: const Size(1024, 768),
-      );
+      final r = await start(tester, flags, over, size: const Size(1024, 768));
       unawaited(r.router.push(AppRouter.composePath));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Drafts'));
@@ -276,12 +288,6 @@ void main() {
     expect(find.byType(ComposerScreen), findsOneWidget);
     expect(find.text('saved earlier'), findsNothing);
   });
-
-  // The real Home page needs providers this harness does not have; a redirect
-  // to Home is asserted by the path and the missing Drafts screen.
-  void drain(WidgetTester tester) {
-    while (tester.takeException() != null) {}
-  }
 
   // The flag gates of the two paths, in every combination.
   for (final entry in {
@@ -357,10 +363,13 @@ void main() {
     );
     unawaited(r.router.push(AppRouter.composePath));
     await tester.pumpAndSettle();
-    await tester.enterText(find.descendant(
+    await tester.enterText(
+      find.descendant(
         of: find.byType(ComposerScreen),
         matching: find.byType(TextField),
-      ), 'in progress');
+      ),
+      'in progress',
+    );
     await tester.pump();
 
     await tester.tap(find.widgetWithText(TextButton, 'Drafts'));
@@ -420,8 +429,6 @@ void main() {
     expect(find.text('my draft'), findsOneWidget);
   });
 
-  // Last on purpose: the real Home page has no providers in this harness and
-  // leaves the test binding unclean for whatever runs after it.
   for (final entry in {
     'drafts off': const {kFeaturePosts},
     'posts off': const {kFeatureDrafts},
@@ -431,13 +438,13 @@ void main() {
       tester,
     ) async {
       final r = await start(tester, entry.value, AppRouter.draftsPath);
-      drain(tester);
-      expect(path(r), isNot(AppRouter.draftsPath));
+      expect(tester.takeException(), isNull);
+      expect(path(r), AppRouter.homePath);
+      expect(find.byType(HomeScreen), findsOneWidget);
       expect(find.byType(DraftsScreen), findsNothing);
       expect(find.text('saved earlier'), findsNothing);
-      // Unmount: the real Home has no providers here and complains once.
       await tester.pumpWidget(const SizedBox());
-      drain(tester);
+      expect(tester.takeException(), isNull);
     });
   }
 }

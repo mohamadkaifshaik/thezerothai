@@ -91,6 +91,7 @@ part 'post_card_menu.dart';
 part 'post_card_repost.dart';
 part 'post_card_story.dart';
 part 'post_rich_text.dart';
+part 'post_impression.dart';
 
 /// One post in any list (Home, profile tabs, detail): author row, relative
 /// time, rich text and an overflow menu.
@@ -1293,16 +1294,6 @@ class PostCard extends StatelessWidget {
     // and its actions' 48 dp rings; the host routes taps there to them.
     final pressable = _PostLongPressMenu(child: AppTapAreaHost(child: padded));
     return _withImpression(pressable, immediate: asFocal);
-  }
-
-  Widget _withImpression(Widget child, {bool immediate = false}) {
-    final countedId = impressionTargetId(view);
-    if (countedId == null) return child;
-    return ImpressionDetector(
-      postId: countedId,
-      immediate: immediate,
-      child: child,
-    );
   }
 }
 

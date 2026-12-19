@@ -3,19 +3,27 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:dzeroth/app/restored_session.dart';
 import 'package:dzeroth/app/session_wiring.dart';
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/storage/cache_database_open.dart';
+import 'package:dzeroth/core/storage/session_memory_executor.dart';
 import 'package:dzeroth/core/telemetry/crash_payload.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/media/domain/processed_image.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
+import 'package:dzeroth/features/posts/data/unsent_posts_store.dart';
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:dzeroth/features/timeline/data/timeline_store.dart';
 import 'package:dzeroth/features/timeline/domain/feed_key.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/timeline/v1/timeline.pb.dart' as tl;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart' show Mock, when;
 
 import '../../support/fakes/fake_transport.dart';
 import '../../support/fixtures/posts_fixtures.dart';
@@ -74,6 +82,28 @@ class _Disk extends QueryInterceptor {
       AppDatabase(NativeDatabase.memory().interceptWith(this));
 }
 
+class _RejectedClaim extends AppDatabase {
+  _RejectedClaim() : super.keepingNothing();
+
+  bool closed = false;
+
+  @override
+  Future<bool> claimCacheFor(String? uid) async {
+    await customStatement(
+      'DELETE FROM app_setting_entries RETURNING setting_key',
+    );
+    return true;
+  }
+
+  @override
+  Future<void> close() {
+    closed = true;
+    return super.close();
+  }
+}
+
+class _Auth extends Mock implements AuthRepository {}
+
 void main() {
   final opened = <AppDatabase>[];
 
@@ -107,6 +137,103 @@ void main() {
     // Bootstrap calls it once; a second call must still not report again.
     result.reportFallback((e, s) => reports.add((e, s)));
     return reports;
+  }
+
+  for (final uid in ['a', 'b', null]) {
+    test(
+      'SDK retry after timeout ($uid) gates the queued post and photo',
+      () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        opened.add(db);
+        await db.claimCacheFor('a');
+        final store = UnsentPostsStore(db, keepsPhotoBytes: true);
+        final bytes = Uint8List.fromList([1, 2, 3]);
+        await store.save(
+          UnsentPostRecord(
+            uid: 'a',
+            postId: 'pending',
+            text: 'queued',
+            author: common.AuthorSnapshot(userId: 'a'),
+            createdAt: DateTime.now(),
+            photos: [
+              StoredPhoto(
+                image: ProcessedImage(
+                  fullBytes: bytes,
+                  thumbBytes: bytes,
+                  width: 1,
+                  height: 1,
+                  fullMd5: 'full',
+                  thumbMd5: 'thumb',
+                  blurhash: 'hash',
+                ),
+              ),
+            ],
+          ),
+          epoch: db.sessionEpoch.value,
+        );
+
+        final auth = _Auth();
+        final events = StreamController<AppUser?>();
+        addTearDown(events.close);
+        final next = StreamController<AppUser?>();
+        addTearDown(next.close);
+        var lookups = 0;
+        when(() => auth.authStateChanges())
+            .thenAnswer((_) => ++lookups == 1 ? events.stream : next.stream);
+        final waiting = Completer<void Function()>();
+        var opens = 0;
+        final pending =
+            readRestoredSession(
+              auth,
+              timeout: Duration.zero,
+              onWaiting: (retry) {
+                if (retry != null) waiting.complete(retry);
+              },
+            ).then(
+              (owner) => openCacheDatabase(
+                restoredUid: owner,
+                openOnDisk: () {
+                  opens++;
+                  return db;
+                },
+              ),
+            );
+        final retry = await waiting.future;
+        expect(events.hasListener, isFalse);
+        events.add(null);
+        expect(opens, 0);
+        expect(await db.readSetting(kCacheOwnerKey), 'a');
+        expect(
+          (await store.loadFull('a', 'pending')).single.image.fullBytes,
+          bytes,
+        );
+
+        retry();
+        next.add(
+          uid == null
+              ? null
+              : AppUser(
+                  uid: uid,
+                  emailVerified: true,
+                  isPasswordProvider: true,
+                ),
+        );
+        expect((await pending).database, same(db));
+        expect(opens, 1);
+        expect(lookups, 2);
+        expect(next.hasListener, isFalse);
+        expect(await db.readSetting(kCacheOwnerKey), uid);
+        final posts = await store.load('a');
+        final photos = await store.loadFull('a', 'pending');
+        if (uid == 'a') {
+          expect(posts.single.text, 'queued');
+          expect(photos.single.image.fullBytes, bytes);
+        } else {
+          expect(posts, isEmpty);
+          expect(photos, isEmpty);
+        }
+      },
+    );
   }
 
   test(
@@ -263,6 +390,23 @@ void main() {
       return result;
     }
 
+    test(
+      'a rejected session claim closes the last fallback and propagates',
+      () async {
+        late _RejectedClaim session;
+        await expectLater(
+          openCacheDatabase(
+            restoredUid: 'a',
+            openOnDisk: () => throw const FileSystemException('unavailable'),
+            inMemoryExecutor: lazyWasmFailure,
+            openSession: () => session = _RejectedClaim(),
+          ),
+          throwsA(isA<UnsupportedCacheStatement>()),
+        );
+        expect(session.closed, isTrue);
+      },
+    );
+
     test('start-up completes on the pure-Dart session cache, reported once '
         'with the type only', () async {
       final result = await openWithoutSqlite('a');
@@ -366,6 +510,39 @@ void main() {
         // Nothing older: no call.
         await timeline.loadOlder(const FeedKey.home());
         expect(transport.calledProcedures, hasLength(1));
+      });
+
+      test('a rejected batch preserves the session draft for retry', () async {
+        final drafts = DraftsRepository(db);
+        addTearDown(drafts.cancelPending);
+        final now = DateTime.now().toUtc();
+        final draft = ComposerDraft(
+          id: 'd1',
+          uid: 'a',
+          text: 'original',
+          createdAt: now,
+          updatedAt: now,
+        );
+        expect(await drafts.upsert(draft), DraftSaveResult.saved);
+        await expectLater(
+          db.batch((batch) {
+            batch.customStatement(
+              "UPDATE composer_draft_entries SET draft_text = 'partial'",
+            );
+            batch.customStatement(
+              'DELETE FROM composer_draft_entries RETURNING draft_id',
+            );
+            batch.customStatement('DELETE FROM composer_draft_entries');
+          }),
+          throwsA(isA<UnsupportedCacheStatement>()),
+        );
+        expect((await drafts.read('a', 'd1'))?.text, 'original');
+        expect(
+          await drafts.upsert(draft.copyWith(text: 'retry')),
+          DraftSaveResult.saved,
+        );
+        expect((await drafts.read('a', 'd1'))?.text, 'retry');
+        expect(await db.readSetting(kCacheOwnerKey), 'a');
       });
 
       test('composer drafts: save, read, list, count and claim', () async {

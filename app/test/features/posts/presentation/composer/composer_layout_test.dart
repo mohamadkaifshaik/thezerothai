@@ -345,7 +345,7 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // A second tap while sending sends nothing.
-      await tester.tap(find.byType(AppPillButton), warnIfMissed: false);
+      await tester.tap(find.byType(AppPillButton));
       await tester.pump();
       verify(
         () => repo.createPost(

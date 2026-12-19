@@ -17,6 +17,8 @@ import '../shared/widgets/post/media/feed_autoplay.dart';
 import '../shared/widgets/post/media/video_dock.dart';
 import '../shared/widgets/post/media/video_dock_overlay.dart';
 import '../shared/widgets/primitives/overlays/mobile_data_warning_sheet.dart';
+import '../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../core/router/app_router.dart';
 import '../core/router/screen_names.dart';
 import '../core/session/account_session_reset.dart';
@@ -41,7 +43,9 @@ import '../core/widgets/states/service_paused_view.dart';
 import '../core/widgets/layout/tablet_modal.dart';
 import '../features/account/data/account_repository.dart';
 import '../features/auth/data/auth_repository.dart';
+import '../features/auth/domain/auth_failure.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
+import '../features/auth/presentation/bloc/auth_event.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
 import '../features/auth/presentation/widgets/signing_out_overlay.dart';
 import '../features/engagement/data/bookmarks_repository.dart';
@@ -132,6 +136,8 @@ import '../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../gen/dzeroth/messaging/v1/messaging.pbenum.dart' show Folder;
 import 'session_wiring.dart';
 
+part 'session_listeners.dart';
+
 /// Root widget: theme + `go_router`. All dependency wiring happens in
 /// `bootstrap.dart`; this widget only assembles what it's given.
 class AppWidget extends StatefulWidget {
@@ -146,6 +152,8 @@ class AppWidget extends StatefulWidget {
     required this.accountRepository,
     required this.authRepository,
     required this.database,
+    this.cacheAccess,
+    this.onUsableRoute,
     required this.postsRepository,
     this.articlesRepository,
     this.subscriptionRepository,
@@ -230,6 +238,8 @@ class AppWidget extends StatefulWidget {
   final AccountRepository accountRepository;
   final AuthRepository authRepository;
   final AppDatabase database;
+  final SessionCacheAccess? cacheAccess;
+  final VoidCallback? onUsableRoute;
   final PostsRepository postsRepository;
   final ArticlesRepository? articlesRepository;
   final SubscriptionRepository? subscriptionRepository;
@@ -388,7 +398,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     usage: widget.usage,
     onUnexpectedError: reportUnexpectedError,
   );
-  StreamSubscription<PendingReply>? _replySub;
 
   /// The background reply's snackbars: "Sending", then "Sent" with View, or
   /// the failure with Retry.
@@ -565,7 +574,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   bool _e2eeFlagOn() =>
       widget.onboardingBloc.state.enabledFeatures.contains(kFeatureE2eeDm);
   Set<String>? _lastEnabledFeatures;
-  StreamSubscription<OnboardingState>? _e2eeFlagSub;
 
   /// The flag set may have changed (the status reads the flag, `mayStart`
   /// and `vaultKnown` as plain getters) and the access with it: refresh the
@@ -631,7 +639,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   final NotificationHiddenActors _hiddenActors = NotificationHiddenActors();
   late final ServicePausedCubit _servicePaused =
       widget.servicePausedCubit ?? ServicePausedCubit();
-  late final StreamSubscription<AuthState> _authSub;
   // The one messenger of the app: sign-out clears its snackbars, so an Undo or
   // Retry of the previous account never lives into the next session
   // (L-5).
@@ -686,20 +693,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   // Unsaved article edits: this device only, wiped on sign-out.
   late final ArticleLocalDrafts _articleLocalDrafts =
       DatabaseArticleLocalDrafts(widget.database);
-  late final StreamSubscription<OnboardingState> _onboardingSub;
-
-  // A purchase, lapse or refund reloads the own profile, so the own tick
-  // follows the plan; set in initState.
-  SubscriptionProfileRefresh? _tickRefresh;
-  StreamSubscription<void>? _publicIdsSub;
-  StreamSubscription<RelationshipChange>? _relationshipChangesSub;
-  StreamSubscription<String>? _repliedPostsSub;
-  StreamSubscription<String>? _deletedReplyParentsSub;
-
-  /// The id of the profile that was showing when the account last changed
-  /// (null once the onboarding state was reset): it is never taken for the new
-  /// account's.
-  String? _previousAccountProfile;
 
   /// A `public_ids` flip wiped the caches: the next profile carries the new
   /// user id for the viewer's own unsent posts.
@@ -714,6 +707,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
 
   /// The uid whose session is on screen, to tell a switch from a refresh.
   String? _accountUid;
+  int _accountGeneration = 0;
 
   /// Every per-account in-memory holder, reset together (see
   /// [AccountSessionReset] for the inventory).
@@ -799,8 +793,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   void _endAccountSession() =>
       _accountReset.run(onError: reportUnexpectedError);
 
-  late final StreamSubscription<int> _planMemorySub;
-
   /// `public_ids` flipped for the signed-in account and the id-bearing caches
   /// were wiped (`PublicIdTransition`): the hoisted state that holds ids of
   /// other users is dropped too, and a screen that was already open (it holds
@@ -825,14 +817,17 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _listeners.listen(_servicePaused.stream, _onPauseChanged);
+    _videoDock.setSuspended(_servicePaused.state != ServicePauseStatus.running);
     _accountUid = widget.authBloc.state.user?.uid;
     _registerAccountState();
-    _replySub = _replySender.changes.listen(_onReplyChange);
+    _listeners.listen(_replySender.changes, _onReplyChange);
     // The create-plan form's remembered choices live in the account-scoped
     // settings; a sign-out or an account switch ends the epoch and forgets
     // them in memory too.
     PlanFormMemory.session.bind(DatabasePlanFormStore(widget.database));
-    _planMemorySub = widget.database.sessionEpoch.ended.listen(
+    _listeners.listen(
+      widget.database.sessionEpoch.ended,
       (_) => PlanFormMemory.session.forget(),
     );
     unawaited(_themeMode.load());
@@ -848,153 +843,57 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         isLive: () => mounted,
       );
     }
-    _authSub = widget.authBloc.stream.listen((state) {
-      unawaited(_pushOptIn.load(state.user?.uid));
-      unawaited(_telemetryConsentCubit?.load(state.user?.uid));
-      if (state.user?.uid != _purgedDraftsUid) {
-        _purgedDraftsUid = state.user?.uid;
-        _purgeExpiredDrafts(_purgedDraftsUid);
-      }
-      // One path for a sign-out and a direct A to B switch (the auth stream
-      // goes A to B with no unauthenticated state in between).
-      final previousUid = _accountUid;
-      _accountUid = state.user?.uid;
-      // Only a real change ends the session. Every other signed-out emit (a
-      // failure shown, then dismissed, on the sign-in/up screen) must not
-      // run the reset: it clears the snackbars and hid the error itself.
-      if (previousUid != null && _accountUid != previousUid) {
-        _previousAccountProfile = widget.onboardingBloc.state.profile?.userId;
-        _endAccountSession();
-      }
-      // The new account's unsent posts come back as "Not sent" rows.
-      if (_accountUid != null && _accountUid != previousUid) {
-        unawaited(_postSender.restore(_accountUid!));
-      }
-    });
-    unawaited(_pushOptIn.load(widget.authBloc.state.user?.uid));
-    unawaited(_telemetryConsentCubit?.load(widget.authBloc.state.user?.uid));
-    _purgedDraftsUid = widget.authBloc.state.user?.uid;
-    _purgeExpiredDrafts(_purgedDraftsUid);
-    if (_purgedDraftsUid != null) {
-      unawaited(_postSender.restore(_purgedDraftsUid!));
-    }
-    _screenViews = ScreenViewTracker(_appRouter.router, widget.usage);
-    widget.pushCubit.onOpen = _openPushLocation;
-    widget.pushCubit.onForeground = _onForegroundPush;
-    widget.pushCubit.onSocialPush = _onSocialPush;
-    widget.pushCubit.onMessagePush = _onMessagePush;
-    widget.pushCubit.onBadgeSync = widget.unreadBadgeCubit.clear;
-    widget.pushCubit.onNotificationActions = notificationActionRunner(
-      encrypted: widget.encryptedMessaging,
-      messaging: widget.messagingRepository,
-    ).run;
-    // A badge cleared here (the list was seen) clears this device's posted
-    // activity notifications too (audit P1-6).
-    _badgeClearSub = widget.unreadBadgeCubit.stream.listen((count) {
-      if (count == 0) unawaited(widget.pushCubit.clearActivityNotifications());
-    });
-    // Cold start from a notification: open it now, not after GetMe (P1-4).
-    unawaited(widget.pushCubit.openLaunch());
-    // Every fresh GetMe (a new flag-set instance) seeds the badge, and
-    // starts push once the notifications flag is on. Never a GetMe of its
-    // own: the badge costs 0 extra reads.
-    _onboardingSub = widget.onboardingBloc.stream.listen(_onOnboarding);
-    // Before the first setAccount (in _onOnboarding below), so the first
-    // answer is seen. The subscription session is the signed-in account's.
-    _tickRefresh = switch (_subscription) {
-      final subscription? => SubscriptionProfileRefresh(
-        states: subscription.stream,
-        refresh: (uid) {
-          if (uid == _accountUid) {
-            widget.onboardingBloc.add(const OnboardingRefreshRequested());
-          }
-        },
-      ),
-      null => null,
-    };
-    _publicIdsSub = widget.publicIdTransition?.wiped.listen(
-      (_) => _onPublicIdsFlipped(),
-    );
-    widget.notificationsRepository.addSessionResetListener(_hiddenActors.clear);
-    _relationshipChangesSub = relationshipChangesOf(widget.graphRepository)
-        ?.listen((change) {
-          final relationship = change.relationship;
-          if (relationship.blocking) {
-            _rankings?.hideUser(change.userId);
-          } else {
-            _rankings?.showUser(change.userId);
-          }
-          _conversations.peerRelationshipChanged(
-            change.userId,
-            blocking: relationship.blocking,
-            muting: relationship.muting,
-          );
-          // The server hides a notification whose shown actor is blocked or
-          // muted; rows already loaded go at once.
-          if (relationship.blocking || relationship.muting) {
-            _hiddenActors.hide(change.userId);
-          } else {
-            _hiddenActors.show(change.userId);
-          }
-          if (relationship.muting || relationship.blocking) {
-            // The open Home hides them in memory; their stored rows must go
-            // too, or a restart shows them again until the next refresh.
-            try {
-              unawaited(widget.timelineRepository.forgetAuthor(change.userId));
-            } on UnimplementedError {
-              // A test fake without a timeline.
-            }
-          }
-          if (change.followDelta != 0) {
-            widget.onboardingBloc.add(
-              OnboardingFollowingCountAdjusted(change.followDelta),
-            );
-            // Home is built from who you follow. Its stored since_token would
-            // only bring posts newer than the last refresh, never the older
-            // posts of someone just followed, so the feed starts again from
-            // page one (as a List does when its members change). The open
-            // Home asks again itself (TimelineCubit), a later one on load.
-            try {
-              unawaited(
-                widget.timelineRepository.forgetFeed(const FeedKey.home()),
-              );
-            } on UnimplementedError {
-              // A test fake without a timeline.
-            }
-          }
-        });
-    try {
-      _repliedPostsSub = widget.postsRepository.repliedPostIds?.listen(
-        (parentPostId) => _engagement.adjustReplyCount(parentPostId, 1),
-      );
-    } on UnimplementedError {
-      _repliedPostsSub = null;
-    }
-    try {
-      _deletedReplyParentsSub = widget.postsRepository.deletedReplyParentIds
-          ?.listen(
-            (parentPostId) => _engagement.adjustReplyCount(parentPostId, -1),
-          );
-    } on UnimplementedError {
-      _deletedReplyParentsSub = null;
-    }
-    _onOnboarding(widget.onboardingBloc.state);
-    // Plan 5b Task 14: only with a device (a tree without the wiring has
-    // nothing to refresh and subscribes to nothing).
-    if (widget.encryptionDevice case final device?) {
-      _lastEnabledFeatures = {...widget.onboardingBloc.state.enabledFeatures};
-      _e2eeFlagSub = widget.onboardingBloc.stream.listen(_onE2eeFlagStream);
-      device.vaultStatus.addListener(_onVaultStatus);
-      widget.e2eeFlagApplied?.addListener(_encryptionAccessMayHaveChanged);
-    }
-    // The probe answering, or messaging turning out to be globally off.
-    widget.messagingRepository.gate.addListener(_onMessagingAccess);
+    _attachSessionListeners();
   }
 
   /// Messages became unavailable (`hidden`): the hoisted folders go. A
   /// read-only caller keeps them (the list still works).
   void _onMessagingAccess() =>
       _conversations.accessChanged(widget.messagingRepository.gate.access);
+
+  // Observe frames already requested by the router and session. Do not
+  // schedule extra frames while waiting for the first usable destination.
+  void _checkFirstRoute(Duration _) {
+    if (!mounted) return;
+    final status = widget.authBloc.state.status;
+    final profile = widget.onboardingBloc.state.status;
+    final location = _appRouter.router.routerDelegate.currentConfiguration.uri;
+    if (_cacheReady &&
+        location.path.isNotEmpty &&
+        location.path != '/' &&
+        status != AuthStatus.unknown &&
+        (status != AuthStatus.authenticated ||
+            (profile != OnboardingStatus.unknown &&
+                profile != OnboardingStatus.loading))) {
+      widget.onUsableRoute?.call();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback(_checkFirstRoute);
+  }
+
+  bool get _cacheReady {
+    final uid = _accountUid;
+    return uid == null || (widget.cacheAccess?.allows(uid) ?? true);
+  }
+
+  void _cacheAccessChanged() {
+    setState(() {});
+    if (_cacheReady && _accountUid != null) _loadAccountCache();
+  }
+
+  void _loadAccountCache() {
+    // Clear old preferences while waiting. No account-scoped lookup until
+    // the bridge has committed the new stamp, including on a manual retry.
+    final uid = _cacheReady ? _accountUid : null;
+    unawaited(_pushOptIn.load(uid));
+    unawaited(_telemetryConsentCubit?.load(uid));
+    if (_purgedDraftsUid == uid) return;
+    _purgedDraftsUid = uid;
+    if (uid != null) {
+      _purgeExpiredDrafts(uid);
+      unawaited(_postSender.restore(uid));
+    }
+  }
 
   /// The user whose expired drafts were last purged.
   String? _purgedDraftsUid;
@@ -1019,8 +918,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     if (current.toString() == location || current.path == location) return;
     _appRouter.router.push(location);
   }
-
-  StreamSubscription<int>? _badgeClearSub;
 
   void _onForegroundPush() {
     final path = _appRouter.router.routeInformationProvider.value.uri.path;
@@ -1133,7 +1030,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     )) {
       return;
     }
-    final accountUid = _accountUid;
+    final generation = _accountGeneration;
     pb.Conversation? cached;
     try {
       cached = await widget.messagingRepository.cachedConversation(
@@ -1143,7 +1040,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       // No usable cache: count it, the next Inbox load or GetMe reconciles.
       cached = null;
     }
-    if (!mounted || _accountUid != accountUid) return;
+    if (!mounted || _accountGeneration != generation) return;
     if (cached != null && cached.folder == Folder.FOLDER_REQUESTS) return;
     _messagesBadge.onMessagePush(
       conversationId,
@@ -1162,7 +1059,19 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   }
 
   void _onOnboarding(OnboardingState state) {
-    if (state.status != OnboardingStatus.ready) return;
+    if (!_cacheReady || state.status != OnboardingStatus.ready) return;
+    // The profile ID can be public and can repeat across logins. Check the
+    // Firebase owner captured at emission. uidOf rejects a prior login of A
+    // even when A is also the current user.
+    final accountUid = _accountUid;
+    final profile = state.profile;
+    final onboarding = widget.onboardingBloc;
+    if (profile != null &&
+        (accountUid == null ||
+            onboarding.currentUid != accountUid ||
+            onboarding.uidOf(state) != accountUid)) {
+      return;
+    }
     // A fresh GetMe changes the flag set or an unread count. Compared by
     // value: the state hands out a new set view on every read, so identity
     // would re-seed (and undo a local mark-seen) on any later emission.
@@ -1182,30 +1091,15 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     }
     // `messaging` off with no read-only answer drops the hoisted folders.
     if (flagsChanged) _onMessagingAccess();
-    // The subscription session is bound to the signed-in Firebase account
-    // (authentication identity: the billing transport and the repository check
-    // it against `currentUser.uid`), never to the server-issued API user id.
-    // It starts as soon as a profile is showing (the cached one on a warm
-    // start, as before), without needing the API id.
-    final accountUid = _accountUid;
     final apiUserId = state.myUserId;
-    final shown = state.profile?.userId;
-    if (shown == null) _previousAccountProfile = null;
-    if (state.profile case final profile?
-        when shown != _previousAccountProfile) {
+    if (profile != null && accountUid != null) {
       _userSummaries.putProfile(profile);
-    }
-    // Onboarding starts only after the session cache/epoch has been claimed.
-    // Defence against the auth notification race: the old check compared the
-    // profile id with the Firebase uid, which only holds with the flag off. In
-    // both flag states the equivalent is that the profile is not the one that
-    // was showing when the account changed (an id of any kind differs between
-    // two accounts); the marker clears once the state is reset.
-    if (shown != null &&
-        shown != _previousAccountProfile &&
-        accountUid != null &&
-        _subscription?.state.uid != accountUid) {
-      unawaited(_subscription?.setAccount(accountUid));
+      // setAccount publishes its UID synchronously and the account reset
+      // clears it. Cached and refreshed profiles share one billing lookup.
+      final subscription = _subscription;
+      if (subscription != null && subscription.state.uid != accountUid) {
+        unawaited(subscription.setAccount(accountUid));
+      }
     }
     // After a `public_ids` flip, the viewer's own unsent posts take the new id.
     if (_restampAuthor && apiUserId != null && accountUid != null) {
@@ -1253,29 +1147,19 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     }
   }
 
+  final _listeners = _SessionListeners();
+
   @override
   void dispose() {
+    _listeners.dispose();
     WidgetsBinding.instance.removeObserver(this);
     widget.impressionTracker?.dispose();
-    unawaited(_planMemorySub.cancel());
     PlanFormMemory.session.unbind();
     _screenViews.dispose();
     _appRouter.dispose();
-    _authSub.cancel();
-    _onboardingSub.cancel();
-    unawaited(_badgeClearSub?.cancel());
-    unawaited(_tickRefresh?.dispose());
-    _publicIdsSub?.cancel();
-    _relationshipChangesSub?.cancel();
-    _repliedPostsSub?.cancel();
-    _deletedReplyParentsSub?.cancel();
-    _e2eeFlagSub?.cancel();
-    widget.encryptionDevice?.vaultStatus.removeListener(_onVaultStatus);
-    widget.e2eeFlagApplied?.removeListener(_encryptionAccessMayHaveChanged);
     unawaited(_encryptionStatus?.close());
     _resetHolder?.dispose();
     unawaited(_postSender.dispose());
-    unawaited(_replySub?.cancel());
     unawaited(_replySender.dispose());
     _pendingPosts.close();
     _engagement.close();
@@ -1287,7 +1171,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     unawaited(_rankings?.close());
     _plans?.dispose();
     _happening?.dispose();
-    widget.messagingRepository.gate.removeListener(_onMessagingAccess);
     _conversations.dispose();
     _hiddenActors.dispose();
     _homeRetap.dispose();
@@ -1309,6 +1192,53 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  ({FocusNode node, ModalRoute<dynamic> route, int generation})? _pausedFocus;
+
+  // The router remains mounted under the recovery screen. Do not pop a
+  // hidden draft when Android dispatches Back to the binding.
+  @override
+  Future<bool> didPopRoute() async =>
+      widget.authBloc.state.isSigningOut ||
+      _servicePaused.state != ServicePauseStatus.running;
+
+  void _onPauseChanged(ServicePauseStatus status) {
+    final paused = status != ServicePauseStatus.running;
+    _videoDock.setSuspended(paused);
+    if (status == ServicePauseStatus.checking) return;
+    if (paused) {
+      // A failed check returns to paused while Retry still owns focus.
+      final node = FocusManager.instance.primaryFocus;
+      final target = node?.context;
+      if (node == null || target == null || !target.mounted) return;
+      final route = ModalRoute.of(target);
+      if (route == null || !route.isCurrent) return;
+      _pausedFocus = (node: node, route: route, generation: _accountGeneration);
+      node.unfocus();
+      return;
+    }
+    final saved = _pausedFocus;
+    _pausedFocus = null;
+    if (saved == null) return;
+    // ExcludeFocus must first release the subtree. A navigator can keep
+    // an old field mounted even after another route or account took over.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _servicePaused.state != ServicePauseStatus.running ||
+          saved.generation != _accountGeneration ||
+          !saved.route.isCurrent ||
+          !saved.node.canRequestFocus) {
+        return;
+      }
+      final target = saved.node.context;
+      if (target != null &&
+          target.mounted &&
+          ModalRoute.of(target) == saved.route &&
+          TickerMode.valuesOf(target).enabled) {
+        saved.node.requestFocus();
+      }
+    });
+  }
+
   /// App or tab resumed: silently refresh `GetMe` (throttled to 60 s) so
   /// notification/message badges and follow-request counts stay fresh even
   /// without foreground push (e.g. web or push-denied devices).
@@ -1323,7 +1253,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       final now = DateTime.now();
       final last = _lastResumeRefresh;
       final delta = last == null ? null : now.difference(last);
-      if (_accountUid != null &&
+      if (_cacheReady &&
+          _accountUid != null &&
           widget.onboardingBloc.state.status == OnboardingStatus.ready &&
           (delta == null ||
               delta.isNegative ||
@@ -1360,6 +1291,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider.value(value: widget.accountRepository),
         RepositoryProvider.value(value: widget.authRepository),
         RepositoryProvider.value(value: widget.database),
+        RepositoryProvider<NetworkTypeService>.value(value: _networkType),
         RepositoryProvider<PushOptInStore>.value(value: _pushOptInStore),
         RepositoryProvider<DraftsRepository>.value(value: _drafts),
         RepositoryProvider<UnsentPostsStore>.value(value: _unsent),
@@ -1502,6 +1434,10 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
               themeMode: mode,
               routerConfig: _appRouter.router,
               builder: (context, child) {
+                // Keep account routes unmounted while ownership is uncertain.
+                if (!_cacheReady) {
+                  return _CacheClaimView(retry: widget.cacheAccess?.retry);
+                }
                 final dark = Theme.of(context).brightness == Brightness.dark;
                 final surface = Theme.of(context).colorScheme.surface;
                 // The web theme colour and the status-bar icons follow the
@@ -1586,6 +1522,35 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   }
 }
 
+class _CacheClaimView extends StatelessWidget {
+  const _CacheClaimView({required this.retry});
+
+  final VoidCallback? retry;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          child: Semantics(
+            liveRegion: true,
+            child: AppEmptyView(
+              centered: true,
+              title: retry == null
+                  ? 'Preparing your account…'
+                  : 'Couldn’t open your local storage',
+              subtitle: retry == null ? null : 'Check that your device has space available, then try again.',
+              action: retry == null
+                  ? null
+                  : AppPillButton(label: 'Retry', onPressed: retry),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Shows [ServicePausedView] over the app while the API is paused.
 /// The app underneath stays mounted (hidden and out of semantics), so the
 /// current screen is exactly where it was when the service comes back.
@@ -1602,7 +1567,13 @@ class _PausedOverlay extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            Offstage(offstage: paused, child: child),
+            Offstage(
+              offstage: paused,
+              child: ExcludeFocus(
+                excluding: paused,
+                child: TickerMode(enabled: !paused, child: child),
+              ),
+            ),
             if (paused)
               ServicePausedView(
                 checking: status == ServicePauseStatus.checking,

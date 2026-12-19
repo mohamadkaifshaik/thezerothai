@@ -217,7 +217,10 @@ class FakeCommunitiesServer extends Mock implements CommunitiesRepository {
   }
 
   @override
-  Future<pb.GetCommunityResponse> getCommunity(String communityId) async {
+  Future<pb.GetCommunityResponse> getCommunity(
+    String communityId, {
+    bool Function()? publishIf,
+  }) async {
     calls.add('get:$communityId');
     await holdGet?.future;
     final error = getError;

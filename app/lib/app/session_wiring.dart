@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, FlutterError, FlutterErrorDetails, VoidCallback;
 
 import '../core/feature_flags/service_feature_gate.dart';
 import '../core/storage/app_database.dart';
@@ -158,6 +159,7 @@ class ResumeFlagsRefresh {
     final delta = _now().difference(_lastAnswer);
     return delta.isNegative || delta > maxAge;
   }
+
   late final StreamSubscription<OnboardingState> _sub;
 
   /// The app came back to the foreground.
@@ -377,6 +379,22 @@ StreamSubscription<OnboardingState> wireE2eeFlag({
   });
 }
 
+/// The auth SDK can switch accounts before the serialized cache work finishes.
+/// Only the session bridge can publish an owner or install a retry.
+class SessionCacheAccess extends ChangeNotifier {
+  String? _owner;
+  VoidCallback? _retry;
+
+  bool allows(String uid) => _owner == uid;
+  VoidCallback? get retry => _retry;
+
+  void _update({String? owner, VoidCallback? retry}) {
+    _owner = owner;
+    _retry = retry;
+    notifyListeners();
+  }
+}
+
 /// Bridges auth state into the session (L-4): OnboardingBloc reacts to
 /// sign-in/sign-out but never talks to AuthBloc directly (the two features stay
 /// decoupled).
@@ -401,7 +419,7 @@ StreamSubscription<OnboardingState> wireE2eeFlag({
 ///   dispatch again.
 /// - Every cache step is chained after the previous one, so a sign-in never
 ///   overtakes the sign-out wipe before it. A failed step is reported and the
-///   chain goes on; a failed claim falls back to a plain wipe.
+///   chain goes on. A failed claim keeps access closed until a retry succeeds.
 ///
 /// - The encrypted vault ([vaultSession], optional) follows the same
 ///   transitions on its own queue, never on the cache chain: a user going
@@ -416,7 +434,8 @@ StreamSubscription<OnboardingState> wireE2eeFlag({
 ///   already has for the user opens at once. The cache steps above are the
 ///   same for every reason.
 ///
-/// [initialUser] is the user the app started with (already claimed at startup).
+/// Recheck [initialUser] because auth may have changed since startup restore.
+/// Only the first live session matching [restoredUid] may warm the graph.
 /// Returns the subscription to [authStates].
 StreamSubscription<AuthState> wireAuthSession({
   required Stream<AuthState> authStates,
@@ -428,6 +447,10 @@ StreamSubscription<AuthState> wireAuthSession({
   NotificationsRepository? notificationsRepository,
   MessagingRepository? messagingRepository,
   AppUser? initialUser,
+  AuthStatus initialStatus = AuthStatus.authenticated,
+  SessionCacheAccess? cacheAccess,
+  String? restoredUid,
+  Future<void> Function()? primeRelationships,
   UnexpectedErrorReporter onUnexpectedError = reportUnexpectedError,
   VaultSession? vaultSession,
   E2eeFlag Function()? readE2eeFlag,
@@ -436,22 +459,93 @@ StreamSubscription<AuthState> wireAuthSession({
   AppUser? lastUser;
   AuthStatus? lastStatus;
 
-  void chain(Future<void> Function() step) {
-    cacheOps = cacheOps.then((_) => step()).catchError((
-      Object error,
-      StackTrace stack,
-    ) {
-      onUnexpectedError(error, stack);
-    });
+  final access = cacheAccess ?? SessionCacheAccess();
+  var warmOwner = initialStatus == AuthStatus.unauthenticated
+      ? null
+      : restoredUid;
+  var generation = 0;
+
+  // The queue recovers from errors. The caller still gets the outcome of
+  // its own step, independently of subsequent work on the queue.
+  Future<bool> chain(Future<void> Function() step) {
+    final result = cacheOps
+        .then((_) => step())
+        .then(
+          (_) => true,
+          onError: (Object error, StackTrace stack) {
+            onUnexpectedError(error, stack);
+            return false;
+          },
+        );
+    cacheOps = result.then<void>((_) {});
+    return result;
   }
 
-  void authenticate(AppUser user) => unawaited(
-    cacheOps.then((_) {
-      if (lastUser?.uid == user.uid && lastStatus == AuthStatus.authenticated) {
-        onboardingBloc.add(OnboardingUserAuthenticated(user));
-      }
-    }),
-  );
+  void authenticateIfReady() {
+    final user = lastUser;
+    if (user != null &&
+        lastStatus == AuthStatus.authenticated &&
+        access.allows(user.uid)) {
+      onboardingBloc.add(OnboardingUserAuthenticated(user));
+    }
+  }
+
+  void claim(String uid, {Future<bool>? inFlight}) {
+    final attempt = ++generation;
+    final warm = uid == warmOwner;
+    warmOwner = null;
+    access._update();
+    // Time out the caller's wait only. Releasing the queue itself could
+    // overlap a wipe with a still-running transaction. Retry reuses it.
+    final pending =
+        inFlight ??
+        chain(() async {
+          await database.claimCacheFor(uid);
+        });
+    var timedOut = false;
+    unawaited(
+      pending
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () {
+              timedOut = true;
+              return false;
+            },
+          )
+          .then((claimed) async {
+            if (generation != attempt || lastUser?.uid != uid) return;
+            if (!claimed) {
+              // A plain wipe would leave an unstamped cache. It could also erase
+              // this user's queued posts if only the stamp read failed.
+              access._update(
+                retry: () {
+                  if (generation == attempt && lastUser?.uid == uid) {
+                    claim(uid, inFlight: timedOut ? pending : null);
+                  }
+                },
+              );
+              return;
+            }
+            // Do not hold the cache queue during this optional read. A newer
+            // session can claim its cache even if the old read hasn't returned.
+            if (warm && primeRelationships != null) {
+              try {
+                // Preserve fast warm hits. A slow read can finish in the
+                // background under GraphRepository's cache epoch guard.
+                await primeRelationships().timeout(
+                  const Duration(seconds: 1),
+                  onTimeout: () {},
+                );
+              } catch (error, stack) {
+                onUnexpectedError(error, stack);
+              }
+              if (generation != attempt || lastUser?.uid != uid) return;
+            }
+            access._update(owner: uid);
+            authenticateIfReady();
+          }),
+    );
+  }
 
   // [switched]: a direct switch from another user. The flag read now is the
   // previous user's (GetMe has not answered for this one), so it is passed
@@ -469,12 +563,27 @@ StreamSubscription<AuthState> wireAuthSession({
 
   if (initialUser != null) {
     lastUser = initialUser;
-    lastStatus = AuthStatus.authenticated;
-    authenticate(initialUser);
+    lastStatus = initialStatus;
+    claim(initialUser.uid);
     vaultSignedIn(initialUser.uid);
   }
-  return authStates.listen((state) {
+  // Cancelling the subscription must also retire already queued claims,
+  // warm-up continuations and retry callbacks.
+  return Stream<AuthState>.multi((controller) {
+    final source = authStates.listen(
+      controller.addSync,
+      onError: controller.addErrorSync,
+      onDone: controller.closeSync,
+    );
+    controller.onPause = source.pause;
+    controller.onResume = source.resume;
+    controller.onCancel = () {
+      generation++;
+      return source.cancel();
+    };
+  }).listen((state) {
     final user = state.user;
+    if (state.status == AuthStatus.unauthenticated) warmOwner = null;
     final previous = lastUser;
     final previousStatus = lastStatus;
     lastUser = user;
@@ -496,28 +605,21 @@ StreamSubscription<AuthState> wireAuthSession({
         notificationsRepository: notificationsRepository,
         messagingRepository: messagingRepository,
       );
-      chain(() => database.clearAll());
+      generation++;
+      if (user == null) access._update();
+      unawaited(chain(database.clearAll));
       onSignedOut?.call();
       onSessionEnd?.call(end);
     }
     if (user != null && user.uid != previous?.uid) {
       final uid = user.uid;
       vaultSignedIn(uid, switched: previous != null);
-      chain(() async {
-        try {
-          await database.claimCacheFor(uid);
-        } catch (_) {
-          await database.clearAll();
-          rethrow;
-        }
-      });
-      if (state.status == AuthStatus.authenticated) authenticate(user);
+      claim(uid);
     } else if (user != null &&
         state.status == AuthStatus.authenticated &&
         previousStatus != AuthStatus.authenticated) {
-      // Same uid, entering authenticated (e.g. the email was just verified):
-      // the cache is already this user's (claimed when the uid arrived).
-      authenticate(user);
+      // If verification overtakes the claim, its completion handles this.
+      authenticateIfReady();
     }
   });
 }

@@ -8,6 +8,7 @@ import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/verify_email_view.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
@@ -56,6 +57,9 @@ void main() {
 
   Future<void> pump(WidgetTester tester, AuthState initial) async {
     auth = _MockAuthBloc();
+    final delivery = VerificationDeliveryCubit();
+    addTearDown(delivery.close);
+    when(() => auth.verificationDelivery).thenReturn(delivery);
     onboarding = _MockOnboardingBloc();
     authStates = StreamController<AuthState>.broadcast();
     onboardingStates = StreamController<OnboardingState>.broadcast();

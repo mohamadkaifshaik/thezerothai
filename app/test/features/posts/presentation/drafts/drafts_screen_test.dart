@@ -16,6 +16,12 @@ import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pb.dart' as pb;
 import 'package:dzeroth/shared/widgets/primitives/layout/app_tab_bar.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:dzeroth/features/posts/presentation/composer/post_sender.dart';
+import 'package:dzeroth/features/posts/presentation/drafts/pending_posts_cubit.dart';
+import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
+import 'package:dzeroth/shared/widgets/post/pending/pending_post_status_row.dart';
+import 'package:dzeroth/shared/widgets/post/pending/pending_posts_section.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +31,8 @@ import '../../../../support/fakes/fake_drafts_repository.dart';
 import '../../../../support/rigs/theme_harness.dart';
 import '../../../../support/fakes/scheduled_flags.dart';
 import '../../../../support/fixtures/scheduled_fixtures.dart';
+
+class _MockSender extends Mock implements PostSender {}
 
 class _MockAuthBloc extends MockBloc<AuthEvent, AuthState>
     implements AuthBloc {}
@@ -164,6 +172,80 @@ void main() {
     ),
     draft('0000000000000003', 'Someone else', uid: 'uid-2'),
   ]);
+
+  testWidgets(
+    'memory-only post announces loss, copies full text by keyboard and retries storage',
+    (tester) async {
+      final pending = PendingPostsCubit();
+      addTearDown(pending.close);
+      final sender = _MockSender();
+      const text = 'First line\nA long second line beyond the preview length.';
+      pending.add(
+        PendingPost(
+          localId: 'local',
+          text: text,
+          author: common.AuthorSnapshot(userId: user.uid),
+          createdAt: now,
+          status: PendingPostStatus.failed,
+          storage: PendingPostStorage.saveFailed,
+        ),
+      );
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RepositoryProvider<PostSender>.value(
+              value: sender,
+              child: BlocProvider.value(
+                value: pending,
+                child: const PendingPostsSection(),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.textContaining(kMemoryOnlyWarning), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(kMemoryOnlyWarning))),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('Retry saving .* on this device')),
+        findsOneWidget,
+      );
+      // Dismiss, then Copy text.
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(copied, text);
+      await tester.tap(find.text('Retry saving'));
+      verify(() => sender.retrySaving('local')).called(1);
+      verifyNever(() => sender.retry('local'));
+      expect(find.textContaining(kMemoryOnlyWarning), findsOneWidget);
+      pending.update(
+        'local',
+        (p) => p.copyWith(storage: PendingPostStorage.full),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining(kMemoryOnlyWarning), findsNothing);
+      expect(find.text('Retry saving'), findsNothing);
+      expect(find.textContaining('Saved on this device.'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    },
+  );
 
   group('Unsent posts tab', () {
     testWidgets('lists this account only, newest edit first, keyed rows', (

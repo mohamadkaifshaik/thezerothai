@@ -610,72 +610,11 @@ const (
 
 // Load reads Config from the environment, applying Stage 0 defaults for anything unset.
 func Load() (Config, error) {
-	env := getenv("ENV", "local")
-
-	// Exact match only: every relaxed branch below keys on env == "local" or env == "prod", so a typo such as
-	// "Prod" or "staging" must not slip through as a third, half-permissive environment.
-	if env != "local" && env != "dev" && env != "prod" {
-		return Config{}, fmt.Errorf("config: invalid ENV %q (want local|dev|prod)", env)
+	deployment, err := loadEnvironment()
+	if err != nil {
+		return Config{}, err
 	}
-
-	// Cloud Run sets K_SERVICE (services) or CLOUD_RUN_JOB (jobs). ENV=local relaxes auth (unauthenticated
-	// /internal/*, AllowAll moderator, hard-coded cursor key, App Check monitor), so a missing ENV there must
-	// fail closed, not default to it.
-	if env == "local" && (os.Getenv("K_SERVICE") != "" || os.Getenv("CLOUD_RUN_JOB") != "") {
-		return Config{}, fmt.Errorf("config: ENV=local (or unset) is refused on Cloud Run (K_SERVICE or CLOUD_RUN_JOB is set); set ENV to dev or prod")
-	}
-
-	// Emulator hosts redirect the client libraries (and, for Auth, accept unsigned tokens), so they are local-only.
-	if env != "local" {
-		for _, k := range []string{"FIREBASE_AUTH_EMULATOR_HOST", "FIRESTORE_EMULATOR_HOST", "PUBSUB_EMULATOR_HOST", "STORAGE_EMULATOR_HOST"} {
-			if os.Getenv(k) != "" {
-				return Config{}, fmt.Errorf("config: %s must not be set in env %q", k, env)
-			}
-		}
-	}
-
-	// FIREBASE_PROJECT_ID is the canonical var (Terraform sets it); GOOGLE_CLOUD_PROJECT, GCP_PROJECT_ID
-	// and GCP_PROJECT are accepted fallbacks so this also runs unmodified under tooling/environments that
-	// only set one of Google's own conventional project-id vars (B2).
-	projectID := firstNonEmpty(
-		os.Getenv("FIREBASE_PROJECT_ID"),
-		os.Getenv("GOOGLE_CLOUD_PROJECT"),
-		os.Getenv("GCP_PROJECT_ID"),
-		os.Getenv("GCP_PROJECT"),
-	)
-	if projectID == "" {
-		if env == "local" {
-			projectID = "demo-dzeroth-local"
-		} else {
-			return Config{}, fmt.Errorf(
-				"config: one of FIREBASE_PROJECT_ID, GOOGLE_CLOUD_PROJECT, GCP_PROJECT_ID or GCP_PROJECT is required in env %q", env)
-		}
-	}
-
-	degraded := DegradedMode(getenv("DEGRADED_MODE", string(DegradedOff)))
-	if !degraded.valid() {
-		return Config{}, fmt.Errorf("config: invalid DEGRADED_MODE %q (want off|readonly|nomedia)", degraded)
-	}
-
-	appCheckDefault := string(AppCheckEnforce)
-	if env == "local" {
-		appCheckDefault = string(AppCheckMonitor)
-	}
-	appCheck := AppCheckMode(getenv("APP_CHECK_MODE", appCheckDefault))
-	if !appCheck.valid() {
-		return Config{}, fmt.Errorf("config: invalid APP_CHECK_MODE %q (want enforce|monitor)", appCheck)
-	}
-
-	cursorKey := os.Getenv("CURSOR_HMAC_KEY")
-	if cursorKey == "" {
-		if env == "local" {
-			cursorKey = "local-dev-only-cursor-hmac-key-not-for-prod"
-		} else {
-			return Config{}, fmt.Errorf(
-				"config: CURSOR_HMAC_KEY is required in env %q (Secret Manager secret %q wired to this env var)", env, "cursor-hmac-key")
-		}
-	}
-
+	env, projectID := deployment.name, deployment.projectID
 	shutdownTimeout, err := getDuration("SHUTDOWN_TIMEOUT", 8*time.Second)
 	if err != nil {
 		return Config{}, err
@@ -1203,28 +1142,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
-	// With the Auth emulator variable set, the Admin SDK accepts unsigned tokens. That must
-	// never be true in a deployed environment, so refuse to start.
-	authEmulator := os.Getenv("FIREBASE_AUTH_EMULATOR_HOST") != ""
-	if authEmulator && env != "local" {
-		return Config{}, fmt.Errorf("config: FIREBASE_AUTH_EMULATOR_HOST must not be set in env %q (the Admin SDK would accept unsigned tokens)", env)
-	}
-
-	allowedEmails := splitCSV(os.Getenv("INTERNAL_OIDC_ALLOWED_EMAILS"))
-	internalOIDCAudience := os.Getenv("INTERNAL_OIDC_AUDIENCE")
-
-	// M8: fail closed outside local. Without both of these, pkg/platform/pubsubpush would leave
-	// /internal/* (Pub/Sub push, Cloud Scheduler) unauthenticated — acceptable only in local dev, where no
-	// real push subscription exists to forge a call from.
-	if env != "local" {
-		switch {
-		case internalOIDCAudience == "" && len(allowedEmails) == 0:
-			return Config{}, fmt.Errorf("config: INTERNAL_OIDC_AUDIENCE and INTERNAL_OIDC_ALLOWED_EMAILS are both required in env %q", env)
-		case internalOIDCAudience == "":
-			return Config{}, fmt.Errorf("config: INTERNAL_OIDC_AUDIENCE is required in env %q", env)
-		case len(allowedEmails) == 0:
-			return Config{}, fmt.Errorf("config: INTERNAL_OIDC_ALLOWED_EMAILS is required in env %q", env)
-		}
+	identity, err := loadDeploymentIdentity(env)
+	if err != nil {
+		return Config{}, err
 	}
 
 	// Rollout plan: off in prod, on in dev and local by default (an operator can always
@@ -1727,9 +1647,9 @@ func Load() (Config, error) {
 		Port:                         getenv("PORT", portDefault),
 		ProjectID:                    projectID,
 		Env:                          env,
-		Degraded:                     degraded,
-		AppCheck:                     appCheck,
-		CursorHMACKey:                []byte(cursorKey),
+		Degraded:                     deployment.degraded,
+		AppCheck:                     deployment.appCheck,
+		CursorHMACKey:                []byte(deployment.cursorKey),
 		RateLimit:                    rl,
 		Quota:                        q,
 		Scheduled:                    scheduled,
@@ -1751,13 +1671,13 @@ func Load() (Config, error) {
 		TimelineTokenTTL:             timelineTokenTTL,
 		TimelineSettleWindow:         timelineSettleWindow,
 		TimelineMaxChunkReads:        timelineMaxChunkReads,
-		InternalOIDCAudience:         internalOIDCAudience,
-		InternalOIDCAllowedEmails:    allowedEmails,
+		InternalOIDCAudience:         identity.audience,
+		InternalOIDCAllowedEmails:    identity.allowedEmails,
 		CORSAllowedOrigins:           corsOrigins,
 		TrustedProxyHops:             trustedProxyHops,
 		FeatureGraph:                 featureGraph,
 		FeaturePosts:                 featurePosts,
-		AuthEmulator:                 authEmulator,
+		AuthEmulator:                 identity.emulator,
 		FeatureAccountLifecycle:      featureAccountLifecycle,
 		FeatureReports:               featureReports,
 		FeatureReportIntegrity:       featureReportIntegrity,

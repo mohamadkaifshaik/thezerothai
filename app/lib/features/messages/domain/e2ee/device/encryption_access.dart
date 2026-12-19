@@ -5,8 +5,7 @@ enum EncryptionAccess {
   /// Nothing new: exactly today's app.
   hidden,
 
-  /// This platform has no vault: no entry points, only the notice in an
-  /// encrypted conversation.
+  /// This platform has no vault. Help is available, enrollment is not.
   unsupported,
 
   /// Flag off or unknown, vault on this device: read, send and manage, but

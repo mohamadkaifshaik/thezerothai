@@ -18,8 +18,7 @@ extension _Send on EncryptedSender {
     if (await _attributionOwed(op.vault, id)) {
       return _stop(id, SendBlock.notSynced);
     }
-    final notBefore = _notBefore[row.localId];
-    if (notBefore != null && _now().isBefore(notBefore)) return _stop(id);
+    if (await _heldForRetry(op, row, run)) return _stop(id);
     final key = row.idempotencyKey;
     // See SecureVault.confirmStored: exact on Android. On the web this
     // checks the row on the same connection; persistence remains a stated limit.
@@ -70,9 +69,13 @@ extension _Send on EncryptedSender {
         if (wait == null) {
           if (tries > 0) continue;
         } else {
-          _notBefore[row.localId] = _now().add(wait);
-          // The one automatic resend, at the server's time.
-          if (tries > 0) run.resendAfter = wait;
+          if (!op.live) return _stop(id, SendBlock.unavailable);
+          _unknown.add(row.localId);
+          final until = _rememberHold(op, row, wait, tries > 0 ? run : null);
+          await _session.runWrite((v) {
+            op.check(v);
+            return v.transaction((tx) => tx.holdOutbox(key, until, wait));
+          });
         }
         _unknown.add(row.localId);
         return _stop(id);

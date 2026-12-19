@@ -96,11 +96,28 @@ class _DataExportScreenState extends State<DataExportScreen> {
       bloc: _export,
       builder: (context, state) {
         final zipOn = isExportZipEnabled(context);
+        final warning = state.unsaved
+            ? Semantics(
+                liveRegion: true,
+                child: Column(
+                  children: [
+                    const Text(
+                      'Your export is still available here. You may lose access if you restart the app.',
+                    ),
+                    TextButton(
+                      onPressed: _export.retrySaving,
+                      child: const Text('Retry saving'),
+                    ),
+                  ],
+                ),
+              )
+            : null;
         if (phone) {
           final request = zipOn ? _requestZip : _request;
           return DataExportPhone(
             state: state,
             zipEnabled: zipOn,
+            warning: warning,
             onBack: () => context.canPop()
                 ? context.pop()
                 : context.go(AppRouter.settingsPath),
@@ -132,6 +149,7 @@ class _DataExportScreenState extends State<DataExportScreen> {
           primary: primary,
           secondary: secondary,
           children: [
+            ?warning,
             Text(
               'A copy of the data we hold about you: your profile, posts, '
               'plans, messages and the accounts you follow, as a JSON file. '

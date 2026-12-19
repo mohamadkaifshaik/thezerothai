@@ -162,6 +162,21 @@ class _FakeRankingsRepository implements RankingsRepository {
 }
 
 void main() {
+  test('a region completion after reset leaves the next board alone', () async {
+    final repo = _FakeRankingsRepository();
+    var uid = 'a';
+    final c = RankingsCubit(repository: repo, uid: () => uid);
+    addTearDown(c.close);
+    final write = c.clearRegion();
+    uid = 'b';
+    c.reset();
+    await c.setScope(RankingScope.state);
+    await write;
+    expect(c.state.scope, RankingScope.state);
+    expect(c.state.submittingRegion, isFalse);
+    expect(repo.getCalls, 1);
+  });
+
   test('RankingsCubit caches per board and switches scopes/windows', () async {
     final repo = _FakeRankingsRepository();
     final cubit = RankingsCubit(repository: repo);
@@ -272,33 +287,34 @@ void main() {
     },
   );
 
-  testWidgets('RankingsScreen desktop layout shows persistent breakdown panel', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
+  testWidgets(
+    'RankingsScreen desktop layout shows persistent breakdown panel',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
 
-    final repo = _FakeRankingsRepository(optedIn: true);
-    final cubit = RankingsCubit(repository: repo);
+      final repo = _FakeRankingsRepository(optedIn: true);
+      final cubit = RankingsCubit(repository: repo);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: appLightTheme,
-        home: BlocProvider<RankingsCubit>.value(
-          value: cubit,
-          child: const RankingsScreen(),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme,
+          home: BlocProvider<RankingsCubit>.value(
+            value: cubit,
+            child: const RankingsScreen(),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Persistent breakdown panel is visible immediately on desktop without tapping.
-    expect(find.text('SCORE BREAKDOWN'), findsOneWidget);
-    expect(find.text('Join Plan'), findsOneWidget);
+      // Persistent breakdown panel is visible immediately on desktop without tapping.
+      expect(find.text('SCORE BREAKDOWN'), findsOneWidget);
+      expect(find.text('Join Plan'), findsOneWidget);
 
-    await cubit.close();
-  });
+      await cubit.close();
+    },
+  );
 
   testWidgets('HomeNotificationsButton shows unread badge', (tester) async {
     final badgeCubit = UnreadBadgeCubit()..seed(5);

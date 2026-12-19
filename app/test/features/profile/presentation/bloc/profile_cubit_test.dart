@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -6,6 +8,7 @@ import 'package:dzeroth/features/profile/presentation/bloc/profile_cubit.dart';
 import 'package:dzeroth/features/profile/presentation/bloc/profile_state.dart';
 import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -31,6 +34,118 @@ void main() {
       ownUserId: ownUserId,
     );
   }
+
+  for (final block in [true, false]) {
+    test(
+      'profile refresh preserves a confirmed ${block ? "block" : "follow"} and its count',
+      () async {
+        final changes = StreamController<RelationshipChange>.broadcast(
+          sync: true,
+        );
+        when(() => graphRepository.relationshipChanges)
+            .thenAnswer((_) => changes.stream);
+        final slow = Completer<identity.Profile>();
+        final original = identity.Profile(
+          userId: 'u',
+          followersCount: Int64(10),
+        );
+        var calls = 0;
+        when(() => identityRepository.getProfile(userId: 'u'))
+            .thenAnswer((_) async => ++calls == 1 ? original : slow.future);
+        when(() => graphRepository.profileRelationshipFor('u')).thenAnswer(
+          (_) async => ProfileRelationship(
+            relationship: graph.Relationship(
+              userId: 'u',
+              followState: block
+                  ? graph.FollowState.FOLLOW_STATE_FOLLOWING
+                  : graph.FollowState.FOLLOW_STATE_NONE,
+            ),
+            followedBy: true,
+          ),
+        );
+        final cubit = ProfileCubit(
+          identityRepository: identityRepository,
+          graphRepository: graphRepository,
+          userId: 'u',
+          graphEnabled: true,
+          ownUserId: 'me',
+        );
+        addTearDown(changes.close);
+        addTearDown(cubit.close);
+        await cubit.load();
+        final pending = cubit.refresh();
+        await pumpEventQueue();
+        final latest = graph.Relationship(
+          userId: 'u',
+          blocking: block,
+          followState: block
+              ? graph.FollowState.FOLLOW_STATE_NONE
+              : graph.FollowState.FOLLOW_STATE_FOLLOWING,
+        );
+        changes.add(
+          RelationshipChange(
+            userId: 'u',
+            relationship: latest,
+            followDelta: block ? -1 : 1,
+          ),
+        );
+        slow.complete(
+          identity.Profile(
+            userId: 'u',
+            handle: 'updated',
+            followersCount: Int64(block ? 10 : 11),
+          ),
+        );
+        await pending;
+        expect(cubit.state.relationship, latest);
+        expect(cubit.state.followedBy, !block);
+        expect(cubit.state.profile!.followersCount, Int64(block ? 9 : 11));
+        expect(cubit.state.profile!.handle, 'updated');
+        expect(cubit.state.refreshing, isFalse);
+      },
+    );
+  }
+
+  test(
+    'own profile retains both deltas when the snapshot lands between follows',
+    () async {
+      final changes = StreamController<RelationshipChange>.broadcast(
+        sync: true,
+      );
+      when(() => graphRepository.relationshipChanges)
+          .thenAnswer((_) => changes.stream);
+      final slow = Completer<identity.Profile>();
+      var calls = 0;
+      when(() => identityRepository.getProfile(handle: 'kaif')).thenAnswer(
+        (_) async => ++calls == 1
+            ? identity.Profile(userId: 'me', followingCount: Int64(8))
+            : slow.future,
+      );
+      final cubit = buildCubit(graphEnabled: true, ownUserId: 'me');
+      addTearDown(changes.close);
+      addTearDown(cubit.close);
+      await cubit.load();
+      final pending = cubit.refresh();
+      for (final delta in [1, -1]) {
+        changes.add(
+          RelationshipChange(
+            userId: 'other',
+            relationship: graph.Relationship(
+              userId: 'other',
+              followState: delta == 1
+                  ? graph.FollowState.FOLLOW_STATE_FOLLOWING
+                  : graph.FollowState.FOLLOW_STATE_NONE,
+            ),
+            followDelta: delta,
+          ),
+        );
+      }
+      slow.complete(identity.Profile(userId: 'me', followingCount: Int64(9)));
+      await pending;
+      expect(cubit.state.profile!.followingCount, Int64(8));
+      expect(cubit.state.relationship, isNull);
+    },
+  );
 
   blocTest<ProfileCubit, ProfileState>(
     'a validation error for a malformed id or handle is shown as not found',

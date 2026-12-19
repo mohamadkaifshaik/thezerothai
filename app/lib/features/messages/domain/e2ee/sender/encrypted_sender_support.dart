@@ -105,7 +105,7 @@ class _Run {
 
   /// The server's retry time of an unknown outcome: one resend is
   /// scheduled when the drain's steps have ended.
-  Duration? resendAfter;
+  ({Duration delay, bool Function() live})? resendAfter;
 }
 
 // One body each, shared with the starter (`pipeline_support.dart`): the

@@ -72,3 +72,11 @@ class SubscriptionPurchaseResult {
 
   final PurchaseDisposition disposition;
 }
+
+/// The SDK can cancel its own active checkout. A restore, a timeout or a
+/// Free account snapshot cannot settle a different, earlier checkout.
+enum UnresolvedPurchase { verifying, pending }
+
+abstract interface class PurchaseAttemptOwner {
+  UnresolvedPurchase? get unresolvedPurchase;
+}
