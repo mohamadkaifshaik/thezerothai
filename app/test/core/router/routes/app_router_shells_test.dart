@@ -163,7 +163,7 @@ void main() {
       expect(find.byType(PremiumDialog), findsOneWidget);
       expect(find.byKey(PremiumDialog.titleKey), findsOneWidget);
       // The phone Plus page (screen 27): headline and the one monthly price.
-      expect(find.text('More plans.\nLess noise.'), findsOneWidget);
+      expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
       expect(find.textContaining('₹99 / month'), findsOneWidget);
       // The page below is still there.
       expect(find.byType(Scaffold, skipOffstage: false), findsWidgets);
