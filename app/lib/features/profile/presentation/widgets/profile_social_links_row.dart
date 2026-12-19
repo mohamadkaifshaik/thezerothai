@@ -209,24 +209,9 @@ class _WebsitePillChip extends StatelessWidget {
                       horizontal: 12,
                       vertical: 8,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.link_rounded, size: 16, color: fgColor),
-                        const SizedBox(width: 6),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppFonts.body,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: fgColor,
-                          ),
-                        ),
-                      ],
-                    ),
+                    // Icon only: a long URL must never take over the row.
+                    // The host stays in the tooltip and semantics label.
+                    child: Icon(Icons.link_rounded, size: 18, color: fgColor),
                   ),
                 ),
               ),
