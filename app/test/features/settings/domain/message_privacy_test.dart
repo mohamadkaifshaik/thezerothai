@@ -123,6 +123,38 @@ void main() {
       }
     });
 
+    test('the fixed-offset zone names the device offset', () {
+      expect(fixedOffsetZone(Duration.zero), 'UTC+00:00');
+      expect(
+        fixedOffsetZone(const Duration(hours: 5, minutes: 30)),
+        'UTC+05:30',
+      );
+      expect(fixedOffsetZone(const Duration(hours: -3)), 'UTC-03:00');
+      expect(
+        fixedOffsetZone(const Duration(hours: 12, minutes: 45)),
+        'UTC+12:45',
+      );
+      expect(
+        fixedOffsetZone(const Duration(hours: -9, minutes: -30)),
+        'UTC-09:30',
+      );
+    });
+
+    test('withGroup keeps quiet hours and the pause', () {
+      final now = DateTime.now().toUtc();
+      final until = now.add(const Duration(days: 1));
+      final prefs = all
+          .withQuietHours(QuietHours.night('UTC+01:00'))
+          .withPausedUntil(until);
+      final next = prefs.withGroup(NotificationPrefsGroup.followers, false);
+      expect(next.quietHours, QuietHours.night('UTC+01:00'));
+      expect(next.pausedUntil, until);
+      expect(next.pausedAt(now), isTrue);
+      expect(next.pausedAt(until), isFalse);
+      expect(next.withPausedUntil(null).pausedUntil, isNull);
+      expect(next.withQuietHours(null).quietHours, isNull);
+    });
+
     test('groups are listed in the Settings order', () {
       expect(
         [for (final g in NotificationPrefsGroup.values) g.label],
@@ -131,6 +163,7 @@ void main() {
           'Mentions and replies',
           'Likes and reposts',
           'Followers',
+          'Communities',
           'Messages',
         ],
       );

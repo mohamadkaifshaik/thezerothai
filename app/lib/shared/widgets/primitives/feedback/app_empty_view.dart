@@ -73,10 +73,19 @@ class AppEmptyView extends StatelessWidget {
           children: [
             if (icon != null) ...[
               ExcludeSemantics(
-                child: Icon(
-                  icon,
-                  size: AppSpacing.xxl,
-                  color: iconColor ?? theme.colorScheme.onSurfaceVariant,
+                child: Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: theme.colorScheme.surfaceContainerHigh,
+                    border: Border.all(color: theme.colorScheme.outlineVariant),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 28,
+                    color: iconColor ?? theme.colorScheme.primary,
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),

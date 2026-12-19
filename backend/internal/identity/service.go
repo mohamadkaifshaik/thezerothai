@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/handle"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -42,6 +44,9 @@ type service struct {
 	// sessionAuth is the H1 refresh-token revoke on a session cut (RevokeSessionsAt), the same authAdmin as signup (one
 	// narrow client, C2). Nil (tests) makes RevokeSessionsAt an error, never a silent success.
 	sessionAuth *authAdmin
+	// authValidityOnce/authValidityCache: the per-instance Auth part of TokenValidity (token_validity.go).
+	authValidityOnce  sync.Once
+	authValidityCache *cache.LRU[string, cachedAuthValidity]
 	// snap is the profile-snapshot-refresh trigger (profile_snapshot.go); nil = never publishes.
 	snap *profileSnapshots
 	// retire hands a replaced or removed avatar to the media module after the commit (media_retire.go
@@ -203,22 +208,31 @@ func (s *service) loadProfile(ctx context.Context, uid string, useNegative bool)
 // one users.get of the token's own uid, only when users/{uid} does not exist, before any create; a deleted or
 // disabled Auth user is PERMISSION_DENIED, an Auth outage UNAVAILABLE (fail closed), nothing written either way.
 // No extra Firestore operation.
+//
+// Request log (onboarding audit, Phase D): account_op "create_profile" and outcome one of created, replay,
+// rejected:validation, rejected:handle_taken, rejected:refused, unavailable or error. No handle, name or uid is logged.
 func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle, displayName string) (Profile, error) {
+	logger.SetRequestField(ctx, "account_op", "create_profile")
+	outcome := func(o string) { logger.SetRequestField(ctx, "outcome", o) }
 	// Backstop that keeps the uid and public id spaces disjoint, whatever FEATURE_PUBLIC_IDS says: the edge
 	// (pkg/platform/publicid) passes an unknown public id and the tombstone to handlers as if they were unknown uids,
 	// which is only safe while no account can have such a uid. A Firebase uid (28 mixed-case characters) never does;
 	// this refuses one that would, before any read, write or Auth call, with the terminal signup refusal (not a
 	// sign-in-again answer the app would loop on).
 	if ValidPublicID(uid) || uid == publicid.Tombstone {
+		outcome("rejected:refused")
 		return Profile{}, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this account cannot be used to sign up")
 	}
 	if idempotencyKeyIssue(idempotencyKey) {
+		outcome("rejected:validation")
 		return Profile{}, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 chars of [A-Za-z0-9_-]")
 	}
 	if reason := handleFormatIssue(handle); reason != "" {
+		outcome("rejected:validation")
 		return Profile{}, apierr.Validation("handle", "handle must be 3-15 characters: letters, numbers, underscore, and not reserved").WithMeta("reason", reason)
 	}
 	if displayNameIssue(displayName) {
+		outcome("rejected:validation")
 		return Profile{}, apierr.Validation("display_name", "display name must be 1-50 characters and contain a visible character")
 	}
 
@@ -230,19 +244,29 @@ func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle
 		}
 	}
 	// While public_ids is not globally off the same transaction also creates the public id (publicIds/{id}, 1 write).
-	profile, err := s.createProfileMinting(ctx, uid, handle, handleLower, normalizeDisplayName(displayName), authorize)
+	profile, replay, err := s.createProfileMinting(ctx, uid, handle, handleLower, normalizeDisplayName(displayName), authorize)
 	if err != nil {
 		switch {
 		case errors.Is(err, errSignupRefused), errors.Is(err, ErrAuthAdminRefused):
+			outcome("rejected:refused")
 			return Profile{}, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "this account cannot be used to sign up")
 		case errors.Is(err, errSignupUnavailable):
+			outcome("unavailable")
 			return Profile{}, apierr.New(connect.CodeUnavailable, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "sign-up is temporarily unavailable, please retry").WithCause(err)
 		}
 		if errors.Is(err, ErrHandleTaken) {
+			outcome("rejected:handle_taken")
 			s.cache.InvalidateHandleFree(handleLower)
 			return Profile{}, apierr.New(connect.CodeAlreadyExists, commonv1.ErrorReason_ERROR_REASON_HANDLE_TAKEN, "handle is taken")
 		}
+		outcome("error")
 		return Profile{}, logger.RedactErr(fmt.Errorf("identity: create profile: %w", err), uid)
+	}
+	// A replay is the app retrying after it lost the first answer; how often that happens is worth seeing.
+	if replay {
+		outcome("replay")
+	} else {
+		outcome("created")
 	}
 	s.cache.SetProfile(profile)
 	return s.present(profile), nil
@@ -250,26 +274,42 @@ func (s *service) CreateProfile(ctx context.Context, uid, idempotencyKey, handle
 
 // CheckHandleAvailability reads once and never writes (a cache hit on the handle map or the 10 s negative handle
 // cache reads nothing). A stale "available" is only a hint; CreateProfile/ChangeHandle stay transactional.
+//
+// Request log (onboarding audit, Phase D): handle_op "check", outcome one of available, taken, held, invalid:<reason>
+// or error, and handle_check_cached true when no read was made. The handle itself is not logged.
 func (s *service) CheckHandleAvailability(ctx context.Context, handle string) (bool, string, error) {
+	logger.SetRequestField(ctx, "handle_op", "check")
+	outcome := func(o string) { logger.SetRequestField(ctx, "outcome", o) }
 	if reason := handleFormatIssue(handle); reason != "" {
+		outcome("invalid:" + reason)
 		return false, reason, nil
 	}
 	lower := strings.ToLower(handle)
 	if _, ok := s.cache.GetHandleUID(lower); ok {
+		logger.SetRequestField(ctx, "handle_check_cached", true)
+		outcome("taken")
 		return false, "", nil
 	}
 	if s.cache.GetHandleFree(lower) {
+		logger.SetRequestField(ctx, "handle_check_cached", true)
+		outcome("available")
 		return true, "", nil
 	}
 	_, err := s.repo.ResolveHandle(ctx, lower)
 	switch {
-	case err == nil, errors.Is(err, ErrHandleHeld):
+	case err == nil:
+		outcome("taken")
+		return false, "", nil
+	case errors.Is(err, ErrHandleHeld):
 		// A handle in its release hold is not available to anyone else (handle_hold.go).
+		outcome("held")
 		return false, "", nil
 	case errors.Is(err, ErrNotFound):
+		outcome("available")
 		s.cache.SetHandleFree(lower)
 		return true, "", nil
 	default:
+		outcome("error")
 		return false, "", fmt.Errorf("identity: check handle availability %q: %w", handle, err)
 	}
 }
@@ -507,6 +547,7 @@ func (s *service) present(p Profile) Profile {
 	if s.extras == nil || s.extras.GloballyOff(ProfileExtrasFlag) {
 		p.PinnedPostID = ""
 		p.Website = ""
+		p.SocialLinksEnc = ""
 	}
 	// The same kill switch for the read-receipts setting (F3); the stored value comes back with the flag.
 	if s.extras == nil || s.extras.GloballyOff(ReadReceiptsFlag) {
@@ -515,6 +556,12 @@ func (s *service) present(p Profile) Profile {
 	// The same kill switch for the "who can message me" setting (F9): the stored value comes back with the flag.
 	if s.extras == nil || s.extras.GloballyOff(DMPolicyFlag) {
 		p.DMPolicy = DMPolicyEveryoneRequests
+	}
+	if s.extras == nil || s.extras.GloballyOff(TransparentRepliesFlag) {
+		p.DefaultReplyPolicy = DefaultReplyPolicyEveryone
+	}
+	if s.extras == nil || s.extras.GloballyOff(AccountRiskFlag) {
+		p.VerificationTier = VerificationTierUnspecified
 	}
 	return p
 }
@@ -562,6 +609,17 @@ func (s *service) dmPolicyDisabled(ctx context.Context, uid string) error {
 	}
 	if flags.Guard(ctx, enabled, uid, DMPolicyFlag) != nil {
 		return flags.DisabledError().WithMeta("feature", DMPolicyFlag)
+	}
+	return nil
+}
+
+func (s *service) transparentRepliesDisabled(ctx context.Context, uid string) error {
+	var enabled func(uid, name string) bool
+	if s.extras != nil {
+		enabled = s.extras.Enabled
+	}
+	if flags.Guard(ctx, enabled, uid, TransparentRepliesFlag) != nil {
+		return flags.DisabledError().WithMeta("feature", TransparentRepliesFlag)
 	}
 	return nil
 }
@@ -635,7 +693,7 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 	// caller outside the cohort learns nothing about the fields and costs nothing. Only a SET is gated: the exact
 	// string "" is a clear and always passes. The test is on the raw value, before normalisation, so "   " (which
 	// would normalise to a clear) is still a set here.
-	if setsExtra(params.Location) || setsExtra(params.Website) || setsExtra(params.PinnedPostID) {
+	if setsExtra(params.Location) || setsExtra(params.Website) || setsExtra(params.PinnedPostID) || (params.UpdateSocialLinks && len(params.SocialLinks) > 0) {
 		if err := s.extrasDisabled(ctx, uid); err != nil {
 			return Profile{}, err
 		}
@@ -646,7 +704,12 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 			return Profile{}, err
 		}
 	}
-	var location, website string
+	if params.DefaultReplyPolicy != nil && params.DefaultReplyPolicy.Restricted() {
+		if err := s.transparentRepliesDisabled(ctx, uid); err != nil {
+			return Profile{}, err
+		}
+	}
+	var location, website, socialLinksEnc string
 	if params.Location != nil {
 		location = normalizeLocation(*params.Location)
 		if locationIssue(location) {
@@ -658,6 +721,13 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if website, ok = normalizeWebsite(*params.Website); !ok {
 			return Profile{}, apierr.Validation("website", "website must be an http or https address of at most 100 characters")
 		}
+	}
+	if params.UpdateSocialLinks {
+		normalizedLinks, err := validateAndNormalizeSocialLinks(params.SocialLinks)
+		if err != nil {
+			return Profile{}, err
+		}
+		socialLinksEnc = encodeSocialLinks(normalizedLinks)
 	}
 	if params.PinnedPostID != nil && *params.PinnedPostID != "" && !ids.ValidPostID(*params.PinnedPostID) {
 		return Profile{}, pinRejected(ctx)
@@ -753,6 +823,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 			note("website", website != p.Website)
 			p.Website = website
 		}
+		if params.UpdateSocialLinks {
+			note("social_links", socialLinksEnc != p.SocialLinksEnc)
+			p.SocialLinksEnc = socialLinksEnc
+		}
 		if params.PinnedPostID != nil {
 			note("pinned_post", *params.PinnedPostID != p.PinnedPostID)
 			p.PinnedPostID = *params.PinnedPostID
@@ -767,6 +841,10 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		if params.DMPolicy != nil {
 			note("dm_policy", *params.DMPolicy != p.DMPolicy)
 			p.DMPolicy = *params.DMPolicy
+		}
+		if params.DefaultReplyPolicy != nil {
+			note("default_reply_policy", *params.DefaultReplyPolicy != p.DefaultReplyPolicy)
+			p.DefaultReplyPolicy = *params.DefaultReplyPolicy
 		}
 		if *p != orig {
 			p.UpdatedAt = now
@@ -849,6 +927,9 @@ func (s *service) ChangeHandle(ctx context.Context, uid, idempotencyKey, newHand
 			return Profile{}, apierr.New(connect.CodeAlreadyExists, commonv1.ErrorReason_ERROR_REASON_HANDLE_TAKEN, "handle is taken")
 		case errors.Is(err, ErrNotFound):
 			return Profile{}, notFoundErr()
+		case errors.Is(err, ErrAccountDeleting):
+			// The same answer the account status gate gives a DELETING caller.
+			return Profile{}, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED, "account is restricted")
 		default:
 			return Profile{}, logger.RedactErr(fmt.Errorf("identity: change handle: %w", err), uid)
 		}
@@ -994,7 +1075,17 @@ func (s *service) ForgetUnread(uids ...string) {
 // AccountStatus backs pkg/platform/authn.AccountStatusProvider; reuses the same 60s cache as every
 // other RPC, so it adds no Firestore read once a user's first request has warmed the cache.
 func (s *service) AccountStatus(ctx context.Context, uid string) (bool, AccountStatus, error) {
-	p, err := s.getProfileCached(ctx, uid)
+	return s.accountStatus(ctx, uid, true)
+}
+
+// AccountStatusFresh: see Service. Same as GetMe's own lookup (loadProfile with useNegative=false), so the GetMe that
+// follows hits the profile this read cached and adds no read.
+func (s *service) AccountStatusFresh(ctx context.Context, uid string) (bool, AccountStatus, error) {
+	return s.accountStatus(ctx, uid, false)
+}
+
+func (s *service) accountStatus(ctx context.Context, uid string, useNegative bool) (bool, AccountStatus, error) {
+	p, err := s.loadProfile(ctx, uid, useNegative)
 	if err != nil {
 		var ae *apierr.Error
 		if errors.As(err, &ae) && ae.Code == connect.CodeNotFound {

@@ -54,6 +54,10 @@ const (
 // section 13): Firestore, unlike the emulator, refuses the tab queries without them.
 const ProfileTabsFlagName = "profile_tabs"
 
+// FeedExplainerFlagName is the wire name of FEATURE_FEED_EXPLAINER (repeated here, like ProfileTabsFlagName, so
+// timeline stays within its posts seam allowlist).
+const FeedExplainerFlagName = "feed_explainer"
+
 // chunkWorkerOp names the per-chunk author queries in Error Reporting.
 const chunkWorkerOp = "timeline/chunk_worker"
 
@@ -120,7 +124,9 @@ func (s *Server) home(ctx context.Context, uid string, req *timelinev1.GetHomeTi
 		return nil, err
 	}
 
-	out := &timelinev1.GetHomeTimelineResponse{Posts: s.toViews(ctx, uid, snap.Following, nil, items, af.embed), RemovedIds: removed}
+	views := s.toViews(ctx, uid, snap.Following, nil, items, af.embed)
+	s.applyFeedReason(uid, views, items, snap.Following, postsv1.FeedReason_FEED_REASON_FOLLOWED)
+	out := &timelinev1.GetHomeTimelineResponse{Posts: views, RemovedIds: removed}
 	it := s.tokensRev(f, md, tok, page, res.entries, start, rev)
 	out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap
 	logger.SetRequestField(ctx, fieldClamped, it.clamped)
@@ -401,6 +407,28 @@ func (s *Server) tokensRev(f feed, md mode, tok request, page Page, entries []ti
 // toViews renders a page with the viewer's state (following: the viewer's followed authors, for the wire-visibility hint; blocked: the viewer's blocked authors, set only by GetUserTimeline for viewer_poll_vote_blocked, nil elsewhere because lists drop such rows): one cached userLikes read per request when FEATURE_ENGAGEMENT or
 // FEATURE_BOOKMARKS is on for uid (0 when the page is empty; posts.HydrateViewer), else every flag false. Without
 // engagement only the bookmarks are hydrated, so no like or repost flag leaks.
+// applyFeedReason sets PostView.FeedReason when FEATURE_FEED_EXPLAINER is on for uid (0 extra reads).
+// Precedence: FOLLOWED > LIST > COMMUNITY > TRENDING. Self-authored rows on Home stay UNSPECIFIED.
+func (s *Server) applyFeedReason(uid string, views []*postsv1.PostView, ps []*posts.Post, following map[string]bool, base postsv1.FeedReason) {
+	if s.deps.Flags == nil || !s.deps.Flags.Enabled(uid, FeedExplainerFlagName) {
+		return
+	}
+	for i, v := range views {
+		if i >= len(ps) || v == nil {
+			continue
+		}
+		p := ps[i]
+		if base == postsv1.FeedReason_FEED_REASON_FOLLOWED && p.AuthorID == uid {
+			continue
+		}
+		if p.AuthorID != uid && following[p.AuthorID] {
+			v.FeedReason = postsv1.FeedReason_FEED_REASON_FOLLOWED
+			continue
+		}
+		v.FeedReason = base
+	}
+}
+
 func (s *Server) toViews(ctx context.Context, uid string, following, blocked map[string]bool, ps []*posts.Post, embed map[string]postsv1.EmbedViewerState) []*postsv1.PostView {
 	var vs posts.ViewerSet
 	if len(ps) > 0 {

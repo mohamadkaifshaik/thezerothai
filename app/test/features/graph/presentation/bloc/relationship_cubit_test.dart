@@ -229,7 +229,7 @@ void main() {
   );
 
   blocTest<RelationshipCubit, RelationshipState>(
-    'a second tap while updating is ignored',
+    'a repeat of the same tap while updating sends nothing new',
     build: () {
       when(
         () => graphRepository.follow(

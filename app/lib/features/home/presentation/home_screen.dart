@@ -12,7 +12,9 @@ import '../../../core/widgets/shell/home_retap_signal.dart';
 import '../../../core/widgets/states/telemetry_consent_card.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_tab_bar.dart';
+import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../communities/data/communities_repository.dart';
+import '../../communities/domain/communities_feature_flag.dart';
 import '../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/widgets/who_to_follow_card.dart';
@@ -123,13 +125,13 @@ class _FollowingFeed extends StatelessWidget {
         GraphRepository? graphRepo;
         try {
           graphRepo = context.read<GraphRepository>();
-        } on Object {
+        } on ProviderNotFoundException {
           graphRepo = null;
         }
         EngagementCubit? engagementCubit;
         try {
           engagementCubit = context.read<EngagementCubit>();
-        } on Object {
+        } on ProviderNotFoundException {
           engagementCubit = null;
         }
         return TimelineCubit(
@@ -215,11 +217,11 @@ class _FollowingFeed extends StatelessWidget {
                     ),
             ),
           ],
-          emptyTitle: 'Your timeline is empty',
+          emptyTitle: 'Your calm feed starts here',
           emptySubtitle:
-              'Follow people to see their posts here, or write your own '
-              'with the New post button.',
-          // The two ways out, as buttons (the text alone was a dead end).
+              'No black-box algorithm, no ads. Follow people, join a '
+              'community, or share your first post.',
+          // Clear, welcoming ways into a live feed.
           emptyAction: const HomeEmptyActions(),
         ),
       ),
@@ -259,22 +261,47 @@ class _HomePlaceholder extends StatelessWidget {
   }
 }
 
-/// Home's empty-feed actions: find people to follow, or write a post.
+/// Home's empty-feed actions: explore communities, nearby plans, find people,
+/// or write a post.
 class HomeEmptyActions extends StatelessWidget {
   const HomeEmptyActions({super.key});
 
   @override
   Widget build(BuildContext context) {
     final canPost = isFeatureEnabled(context, kFeaturePosts);
+    final canCommunities = isFeatureEnabled(context, kFeatureCommunities);
+    final canPlans = isFeatureEnabled(context, kFeatureBeacons);
     return Wrap(
+      alignment: WrapAlignment.center,
       spacing: AppSpacing.sm,
       runSpacing: AppSpacing.sm,
       children: [
-        AppPillButton(
-          label: 'Find people',
-          compact: true,
-          onPressed: () => context.go(AppRouter.explorePath),
-        ),
+        if (canCommunities)
+          AppPillButton(
+            label: 'Explore communities',
+            compact: true,
+            onPressed: () => context.go(AppRouter.communitiesPath),
+          )
+        else
+          AppPillButton(
+            label: 'Find people',
+            compact: true,
+            onPressed: () => context.go(AppRouter.explorePath),
+          ),
+        if (canPlans)
+          AppPillButton(
+            label: 'Nearby plans',
+            compact: true,
+            variant: AppButtonVariant.outline,
+            onPressed: () => context.go(AppRouter.plansPath),
+          ),
+        if (canCommunities)
+          AppPillButton(
+            label: 'Find people',
+            compact: true,
+            variant: AppButtonVariant.outline,
+            onPressed: () => context.go(AppRouter.explorePath),
+          ),
         if (canPost)
           AppPillButton(
             label: 'Write a post',

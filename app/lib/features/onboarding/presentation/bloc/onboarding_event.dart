@@ -23,8 +23,20 @@ final class OnboardingRefreshRequested extends OnboardingEvent {
   const OnboardingRefreshRequested();
 }
 
+/// The handle field changed. Handled at once (onboarding audit P1-2): the
+/// state's handle always matches the field, and Continue stays off until the
+/// check for that exact handle answers. The server check itself is the
+/// debounced [OnboardingHandleCheckRequested].
 final class OnboardingHandleChanged extends OnboardingEvent {
   const OnboardingHandleChanged(this.handle);
+  final String handle;
+}
+
+/// Added by [OnboardingBloc] itself after [OnboardingHandleChanged], never by a
+/// screen: the debounced CheckHandleAvailability for [handle]. Dropped when
+/// the field has moved on by the time it runs.
+final class OnboardingHandleCheckRequested extends OnboardingEvent {
+  const OnboardingHandleCheckRequested(this.handle);
   final String handle;
 }
 
@@ -43,6 +55,17 @@ final class OnboardingProfileUpdated extends OnboardingEvent {
 /// The optional profile photo step was finished or skipped: Home opens.
 final class OnboardingPhotoStepFinished extends OnboardingEvent {
   const OnboardingPhotoStepFinished();
+}
+
+/// The optional area step was finished or skipped: it is not shown again.
+final class OnboardingAreaStepFinished extends OnboardingEvent {
+  const OnboardingAreaStepFinished();
+}
+
+/// The optional communities/starter step was finished or skipped: it is not
+/// shown again.
+final class OnboardingCommunitiesStepFinished extends OnboardingEvent {
+  const OnboardingCommunitiesStepFinished();
 }
 
 final class OnboardingProfileSubmitted extends OnboardingEvent {

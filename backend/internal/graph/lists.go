@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/limits"
@@ -78,16 +79,7 @@ func (s *service) listOwnArray(ctx context.Context, callerUID, kind string, page
 
 	uids, hasMore, lastIdx := pageNewestFirst(arr, cur, limits.ClampPageSize(pageSize))
 	page := Page{}
-	// Own lists: users in caller.blockedBy are hidden, otherwise showing them here while
-	// GetProfile says NOT_FOUND would reveal that they blocked the caller. Filtered before hydration so
-	// they cost no reads. The entry stays in the array and reappears when that user unblocks.
-	visible := uids[:0:0]
-	for _, uid := range uids {
-		if !lists.Snapshot.isBlockedBy(uid) {
-			visible = append(visible, uid)
-		}
-	}
-	if len(visible) == 0 {
+	if len(uids) == 0 {
 		logger.SetRequestField(ctx, fieldConfirmedMissing, 0)
 		logger.SetRequestField(ctx, fieldLazyGone, 0)
 		if hasMore {
@@ -95,19 +87,35 @@ func (s *service) listOwnArray(ctx context.Context, callerUID, kind string, page
 		}
 		return page, nil
 	}
-	profiles, missing, err := s.directory.LookupProfiles(ctx, visible)
+	// Every entry is hydrated, including accounts that also blocked the caller: the lookup is what tells a gone account
+	// (lazy clean-up) from a live one. A live account that blocked the caller is listed as an unavailable row carrying
+	// only its id (H2): it stays unblockable / unmutable, and nothing of its profile is returned (server.go).
+	profiles, missing, err := s.directory.LookupProfiles(ctx, uids)
 	if err != nil {
-		return Page{}, logger.RedactErr(fmt.Errorf("graph: list own array: hydrate: %w", err), append([]string{callerUID}, visible...)...)
+		return Page{}, logger.RedactErr(fmt.Errorf("graph: list own array: hydrate: %w", err), append([]string{callerUID}, uids...)...)
 	}
-	for _, uid := range visible {
+	blockers := map[string]bool{}
+	if lists.Snapshot.BlockedByOverflow {
+		// Past the blockedBy cap the caller's own array cannot rule a blocker out: ask the rows' own graphs (cache
+		// first, batched), and fail closed.
+		if blockers, err = s.BlockersAmong(ctx, callerUID, uids); err != nil {
+			return Page{}, logger.RedactErr(fmt.Errorf("graph: list own array: %w", err), append([]string{callerUID}, uids...)...)
+		}
+	}
+	unavailable := 0
+	for _, uid := range uids {
 		p, ok := profiles[uid]
 		if !ok {
-			// Deleted, or SUSPENDED/DELETING: dropped from the page. Only the confirmed-missing ones are
-			// cleaned up below; a non-ACTIVE user's entry must stay.
+			continue
+		}
+		if lists.Snapshot.isBlockedBy(uid) || blockers[uid] {
+			unavailable++
+			page.Items = append(page.Items, ListItem{User: identity.Profile{UserID: uid}, Relationship: relationshipFor(lists.Snapshot, uid), Unavailable: true})
 			continue
 		}
 		page.Items = append(page.Items, ListItem{User: p, Relationship: relationshipFor(lists.Snapshot, uid)})
 	}
+	logger.SetRequestField(ctx, fieldUnavailableRows, unavailable)
 	s.lazyCleanup(ctx, callerUID, kind, missing)
 	if hasMore {
 		// arr and lastIdx are from before the clean-up. That is safe: removed entries all sit at or above

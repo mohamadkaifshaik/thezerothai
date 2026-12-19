@@ -452,6 +452,23 @@ void main() {
       repo.reportSessionEnded('uid-1');
       expect(seen, ['uid-1']);
     });
+
+    test('reportSignInRefused tells onServerRefusedSignIn only (audit P2-3)',
+        () {
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+      );
+      repo.reportSignInRefused('uid-1');
+      final refused = <String>[];
+      final ended = <String>[];
+      repo
+        ..onServerRefusedSignIn = refused.add
+        ..onServerEndedSession = ended.add;
+      repo.reportSignInRefused('uid-1');
+      expect(refused, ['uid-1']);
+      expect(ended, isEmpty);
+    });
   });
 
   // Fix round ruling 4 (CR M2, SA L5): "straight to the password prompt"
@@ -791,6 +808,45 @@ void main() {
             'message',
             contains('pop-ups'),
           ),
+        ),
+      );
+    });
+
+    test('an unknown Firebase code shows fixed copy and is reported '
+        '(audit P2-2)', () async {
+      final reported = <Object>[];
+      when(() => firebaseAuth.signInWithPopup(any())).thenThrow(
+        fb.FirebaseAuthException(
+          code: 'internal-error',
+          message: 'raw SDK text with internal detail',
+        ),
+      );
+      final failure = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+        isWeb: true,
+        onUnexpectedError: (error, _) => reported.add(error),
+      ).signInWithGoogle();
+
+      await expectLater(
+        failure,
+        throwsA(
+          isA<AuthUnknown>()
+              .having((f) => f.message, 'message', isEmpty)
+              .having(
+                (f) => AuthFailureMessage(f).message,
+                'shown',
+                kAuthUnknownMessage,
+              ),
+        ),
+      );
+      expect(reported, hasLength(1));
+      expect(
+        reported.single,
+        isA<fb.FirebaseAuthException>().having(
+          (e) => e.code,
+          'code',
+          'internal-error',
         ),
       );
     });
@@ -1357,6 +1413,238 @@ void main() {
 
       verify(() => firebaseAuth.revokeTokenWithAuthorizationCode('c'))
           .called(1);
+    });
+  });
+
+  // Auth audit P2-1: sign-in never confirms that a disabled account exists.
+  group('enumeration-neutral sign-in copy', () {
+    test('user-disabled reads exactly like a wrong password', () async {
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+      );
+      Future<AuthFailure> failureFor(String code) async {
+        when(
+          () => firebaseAuth.signInWithEmailAndPassword(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          ),
+        ).thenThrow(fb.FirebaseAuthException(code: code));
+        try {
+          await repo.signInWithEmail(email: 'a@example.com', password: 'pw');
+        } on AuthFailure catch (f) {
+          return f;
+        }
+        fail('no failure for $code');
+      }
+
+      final disabled = await failureFor('user-disabled');
+      final wrong = await failureFor('wrong-password');
+      expect(disabled, const AuthFailure.invalidCredentials());
+      expect(disabled.message, wrong.message);
+      expect(disabled.message.toLowerCase(), isNot(contains('disabled')));
+    });
+  });
+
+  // Auth audit P2-2: account-exists-with-different-credential keeps the
+  // refused credential and links it after the person signs in the way they
+  // did before, for the same email only.
+  group('account linking on a provider conflict', () {
+    late DateTime now;
+    late _MockUser user;
+    final appleCredential = fb.OAuthProvider(
+      'apple.com',
+    ).credential(idToken: 'apple-id-token', rawNonce: 'nonce');
+
+    AuthRepository webRepo() => AuthRepository(
+      firebaseAuth: firebaseAuth,
+      googleSignIn: googleSignIn,
+      isWeb: true,
+      clock: () => now,
+    );
+
+    Future<AuthFailure?> conflict(AuthRepository repo, {String? email}) async {
+      when(() => firebaseAuth.signInWithPopup(any())).thenThrow(
+        fb.FirebaseAuthException(
+          code: 'account-exists-with-different-credential',
+          message: 'raw sdk text',
+          email: email ?? 'Person@Example.com',
+          credential: appleCredential,
+        ),
+      );
+      try {
+        await repo.signInWithGoogle();
+      } on AuthFailure catch (f) {
+        return f;
+      }
+      return null;
+    }
+
+    void signInSucceedsAs(String email) {
+      when(() => user.email).thenReturn(email);
+      when(() => user.uid).thenReturn('uid-1');
+      when(() => firebaseAuth.currentUser).thenReturn(user);
+      when(
+        () => firebaseAuth.signInWithEmailAndPassword(
+          email: any(named: 'email'),
+          password: any(named: 'password'),
+        ),
+      ).thenAnswer((_) async => _MockUserCredential());
+    }
+
+    setUpAll(() => registerFallbackValue(appleCredential));
+
+    setUp(() {
+      now = DateTime.now();
+      user = _MockUser();
+      when(
+        () => user.linkWithCredential(any()),
+      ).thenAnswer((_) async => _MockUserCredential());
+    });
+
+    test('the conflict is a neutral failure that names no method', () async {
+      final repo = webRepo();
+      final failure = await conflict(repo);
+      expect(failure, const AuthFailure.accountExistsWithDifferentMethod());
+      final text = failure!.message.toLowerCase();
+      for (final word in ['password', 'google', 'apple', 'raw sdk']) {
+        expect(text, isNot(contains(word)), reason: word);
+      }
+      expect(repo.hasPendingLink, isTrue);
+    });
+
+    test('signing in with the same email links the refused credential once',
+        () async {
+      final repo = webRepo();
+      await conflict(repo);
+      signInSucceedsAs('person@example.com');
+      await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
+      verify(() => user.linkWithCredential(appleCredential)).called(1);
+      expect(repo.hasPendingLink, isFalse);
+
+      // Consumed: a later sign-in links nothing.
+      await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
+      verifyNever(() => user.linkWithCredential(any()));
+    });
+
+    test('another email is never linked, and the credential is dropped',
+        () async {
+      final repo = webRepo();
+      await conflict(repo);
+      signInSucceedsAs('someone.else@example.com');
+      await repo.signInWithEmail(email: 'x@example.com', password: 'pw');
+      verifyNever(() => user.linkWithCredential(any()));
+      expect(repo.hasPendingLink, isFalse);
+    });
+
+    test('a credential older than the window is not linked', () async {
+      final repo = webRepo();
+      await conflict(repo);
+      now = now.add(
+        AuthRepository.kPendingLinkWindow + const Duration(seconds: 1),
+      );
+      expect(repo.hasPendingLink, isFalse);
+      signInSucceedsAs('person@example.com');
+      await repo.signInWithEmail(email: 'person@example.com', password: 'pw');
+      verifyNever(() => user.linkWithCredential(any()));
+    });
+
+    test('a failed link never fails the sign-in', () async {
+      final reported = <Object>[];
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+        isWeb: true,
+        clock: () => now,
+        onUnexpectedError: (e, _) => reported.add(e),
+      );
+      for (final code in ['credential-already-in-use', 'internal-error']) {
+        await conflict(repo);
+        signInSucceedsAs('person@example.com');
+        when(
+          () => user.linkWithCredential(any()),
+        ).thenThrow(fb.FirebaseAuthException(code: code));
+        await expectLater(
+          repo.signInWithEmail(email: 'person@example.com', password: 'pw'),
+          completes,
+          reason: code,
+        );
+      }
+      // Only the unexpected code reaches the crash reporter.
+      expect(reported, hasLength(1));
+    });
+
+    test('a conflict without a credential leaves nothing pending', () async {
+      final repo = webRepo();
+      when(() => firebaseAuth.signInWithPopup(any())).thenThrow(
+        fb.FirebaseAuthException(
+          code: 'account-exists-with-different-credential',
+        ),
+      );
+      await expectLater(
+        repo.signInWithGoogle(),
+        throwsA(const AuthFailure.accountExistsWithDifferentMethod()),
+      );
+      expect(repo.hasPendingLink, isFalse);
+    });
+  });
+
+  // Auth audit P3-1: the Apple nonce alphabet has all 26 capitals.
+  test('the sign-in nonce uses digits, both letter cases and -._', () {
+    final allowed = RegExp(r'^[0-9A-Za-z\-._]{32}$');
+    final seen = <String>{};
+    for (var i = 0; i < 400; i++) {
+      final nonce = AuthRepository.generateNonce();
+      expect(nonce, matches(allowed));
+      seen.addAll(nonce.split(''));
+    }
+    expect(seen, contains('W'));
+    expect(seen.length, 65);
+  });
+
+  // Auth audit P1-1: updatePassword tells the session-end hook.
+  group('updatePassword', () {
+    late _MockUser user;
+    setUp(() {
+      user = _MockUser();
+      when(() => user.uid).thenReturn('uid-1');
+      when(() => firebaseAuth.currentUser).thenReturn(user);
+    });
+
+    test('a changed password calls onPasswordChanged with the uid', () async {
+      when(() => user.updatePassword(any())).thenAnswer((_) async {});
+      final told = <String>[];
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+      )..onPasswordChanged = (uid) async => told.add(uid);
+      await repo.updatePassword('new-password-1');
+      expect(told, ['uid-1']);
+    });
+
+    test('a refused change never calls the hook', () async {
+      when(
+        () => user.updatePassword(any()),
+      ).thenThrow(fb.FirebaseAuthException(code: 'weak-password'));
+      var told = 0;
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+      )..onPasswordChanged = (_) async => told++;
+      await expectLater(
+        repo.updatePassword('x'),
+        throwsA(const AuthFailure.weakPassword()),
+      );
+      expect(told, 0);
+    });
+
+    test('a failing hook never fails the change', () async {
+      when(() => user.updatePassword(any())).thenAnswer((_) async {});
+      final repo = AuthRepository(
+        firebaseAuth: firebaseAuth,
+        googleSignIn: googleSignIn,
+      )..onPasswordChanged = (_) async => throw StateError('boom');
+      await expectLater(repo.updatePassword('new-password-1'), completes);
     });
   });
 }

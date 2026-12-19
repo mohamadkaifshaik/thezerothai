@@ -40,6 +40,26 @@ func (r ReplyPolicy) Restricted() bool {
 	return r == ReplyPolicyFollowing || r == ReplyPolicyMentionedOnly
 }
 
+// ContentLabel is the author-chosen classification of a post (FEATURE_CONTENT_LABELS).
+// Stored as upper-case string in posts/{id}.contentLabel, omitted when unspecified.
+type ContentLabel string
+
+const (
+	ContentLabelUnspecified ContentLabel = ""
+	ContentLabelFact        ContentLabel = "FACT"
+	ContentLabelOpinion     ContentLabel = "OPINION"
+	ContentLabelRumor       ContentLabel = "RUMOR"
+	ContentLabelHumor       ContentLabel = "HUMOR"
+	ContentLabelQuestion    ContentLabel = "QUESTION"
+)
+
+// Feature flag wire names for Phase 1 trust features.
+const (
+	ContentLabelsFlagName      = "content_labels"
+	FeedExplainerFlagName      = "feed_explainer"
+	TransparentRepliesFlagName = "transparent_replies"
+)
+
 // Kind mirrors postsv1.PostKind as a plain Go type (no proto import at the domain-model layer; server.go
 // converts at the boundary). The Firestore doc stores the upper-case name ("POST", "REPLY", ...).
 type Kind string
@@ -143,6 +163,15 @@ type Post struct {
 	// labels travel in Embedded).
 	PaidPartnership bool
 	MadeWithAI      bool
+	ContentLabel    ContentLabel
+	// HiddenByAuthor is set explicitly by the conversation root's author via SetReplyHidden (FEATURE_TRANSPARENT_REPLIES).
+	// Never derived from block/mute graphs.
+	HiddenByAuthor bool
+	// Content lockdown mode (Phase 2, FEATURE_REPORT_INTEGRITY).
+	Lockdown             bool
+	LockdownReason       string
+	LockdownExpiresAt    time.Time
+	ReplyModerationState string
 	// ReplyPolicy is the conversation's effective reply policy: the author's choice on a root post or
 	// a quote, the value copied from the parent on a reply. Absent = EVERYONE. A REPOST has none of its own (the
 	// original's travels in Embedded). No user id is ever stored with it.
@@ -250,6 +279,7 @@ type Embedded struct {
 	// (review I-6: the embed shows its own labels).
 	PaidPartnership bool
 	MadeWithAI      bool
+	ContentLabel    ContentLabel
 	// ReplyPolicy is the embedded post's effective reply policy, frozen with the snapshot: the viewer hint of a
 	// REPOST row reads it (review I-6).
 	ReplyPolicy ReplyPolicy
@@ -275,8 +305,9 @@ type MediaRef struct {
 	AltText  string
 	// ContentType is the full object's type (common.MediaRef.content_type), copied from the media claim.
 	// Empty on refs stored before W6 (a still JPEG or WebP).
-	ContentType string
-	VideoLabels uint32
+	ContentType   string
+	VideoLabels   uint32
+	IsAIGenerated bool
 }
 
 // Position is a (createdAt, postId) point in the createdAt-descending order every post query uses.
@@ -445,7 +476,10 @@ type CreateInput struct {
 	// Trusted module input; the public CreatePost handler never sets it.
 	ArticlePublication ArticlePublication
 	// Article is trusted internal publication metadata; ordinary PostService requests cannot set it.
-	Article        *ArticlePreview
+	Article *ArticlePreview
+	// ArticleLinks is the published article's body links (trusted, set by articles only): the scam-link check and the
+	// stored link keys cover them with Text, so a scam link in an article body is matched like one in a post.
+	ArticleLinks   []string
 	IdempotencyKey string
 	Text           string
 	MediaIDs       []string
@@ -502,6 +536,15 @@ type CreateInput struct {
 	// FEATURE_DISABLED (metadata feature=post_beacon_embed), checked after polls and before any read.
 	BeaconID           string
 	BeaconEmbedEnabled bool
+	// ContentLabel is the raw postsv1.ContentLabel number of the request; validated by the service.
+	ContentLabel         int32
+	ContentLabelsEnabled bool
+}
+
+// ReplyHider is implemented by the concrete service (reached by type assertion like ReplyHinter):
+// explicitly hides or unhides a reply in a conversation authored by the caller.
+type ReplyHider interface {
+	SetReplyHidden(ctx context.Context, callerUID, idempotencyKey, replyPostID string, hidden bool) (bool, error)
 }
 
 // ArticlePublication loads the frozen draft inside the root post transaction;
@@ -909,6 +952,14 @@ type Eraser interface {
 // Exporter writes one user's posts as the manual data export ("Deletes & privacy"). Implemented.
 type Exporter interface {
 	ExportUser(ctx context.Context, uid string, w io.Writer) error
+}
+
+// PagedExporter is an Exporter that can stop between pages, so an account export too large for one delivery resumes
+// inside the posts section (audit P1-4). Calling ExportUserPage from the zero cursor until done writes exactly what
+// ExportUser writes. *FirestoreRepo implements it.
+type PagedExporter interface {
+	Exporter
+	ExportUserPage(ctx context.Context, uid string, cur ExportCursor, w io.Writer) (next ExportCursor, done bool, err error)
 }
 
 // ModerationCheckpoint resumes Moderator.HideAuthor across calls. The zero value starts from the newest post.

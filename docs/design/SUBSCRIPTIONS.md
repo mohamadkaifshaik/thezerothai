@@ -4,6 +4,90 @@ The current launch plan is Free plus a single ₹99/month Plus subscription. See
 [the launch plan and billing flow](../runbooks/REVENUECAT_FLUTTER_SETUP.md). The entries below
 record earlier implementation stages and former pricing.
 
+## Premium audit Phase D: production test suite (2026-12-19)
+
+- **Client rules:** `backend/e2e/client_rules_test.go` now seeds `billingCustomers` and `billingCustomerOwners`
+  documents and checks that a signed-in client cannot read, write, query or create them, or write its own
+  `users/{uid}.plusUntil`.
+- **Lifecycle table:** `TestPlusPlayLifecycleStates` walks the Play states (active, canceled in period, grace, account
+  hold, paused, expired, refunded, entitlement ahead of its subscription, no expiry) through the real readback.
+- **App:** the Plus page at 320 dp with 200% text in both themes keeps price, renewal terms, Terms, Privacy Policy,
+  Restore and Get Plus reachable; subscribers see Manage and no Get Plus.
+- **Sandbox plan:** [docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md](../runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
+
+## Premium audit Phase C: UX and store compliance (2026-12-19)
+
+- **Subscription row in Settings** (in "Your account", and in the Account
+  category on wide layouts) in every build that has billing, whatever the
+  `shells` flag says. It pushes the Subscriptions dialog with the in-app extra,
+  so subscribers can always restore, manage or cancel.
+- **Delete account says a store subscription keeps renewing** in builds with
+  billing (App Store and Google Play deletion guidance; terms section 6).
+- **Honest headline:** the Plus page says "Write more. Publish articles."; it
+  used to promise "More plans", which Plus does not change.
+- **The store's price is the price:** the app no longer requires an INR product
+  to cost exactly the ₹99 preview, so a Play Console price change does not turn
+  checkout off. The product and monthly-period checks stay.
+- **Privacy policy** names RevenueCat and the stores as processors for paid
+  subscriptions (draft note 4a lists what legal review must still settle).
+- **Brand tokens:** the Plus page's headline and price use Inter Display (opsz
+  32) and its light text is Pearl.
+- Still open for the founder: the operator's legal name, address and grievance
+  contact in `terms.html`; whether RevenueCat's customer record is deleted with
+  the account; and how a subscriber who deleted their account gets support.
+
+## Premium audit Phase B: lifecycle and cost (2026-12-19)
+
+- **Status and paid checks reuse a fresh verification.** `GetMySubscription`,
+  long posts, scheduled long posts and article publishing read the binding and
+  its last committed snapshot in one read-only transaction
+  (`FirestoreBindings.LookupVerification`). A snapshot under `billing.FreshFor`
+  (5 minutes) answers without a RevenueCat call or any write; an older one is
+  read back as before. A webhook deletes the stored snapshot first, so a reused
+  answer has seen every notification. A hit costs 3 reads instead of 9 reads,
+  3 writes and an HTTP call.
+- **Concurrent verifications no longer fail each other.** The verification that
+  loses the generation race answers with the winner's committed snapshot when
+  it is fresh, instead of "unavailable".
+- **Billing RPCs have their own rate bucket** (`RATE_LIMIT_BILLING_PER_MIN`,
+  default 12 per user per minute per instance) instead of the 60/min default.
+- **The app reads status on the device clock.** `deviceAnchoredWindow` keeps
+  the server's validity length but starts it when the answer arrived, so a
+  phone set more than 15 minutes off no longer shows a verified Plus as
+  unknown and drops the composer to 280 characters.
+- **Refusals before any charge can be retried.** Store refusals such as "not
+  available for purchase" raise `PurchaseNotStartedException`, which clears the
+  no-second-purchase guard; other SDK errors keep it, since they can follow a
+  real charge. Restore stays available while a payment is pending.
+- Not in this phase: returning capabilities from `GetMySubscription` (P2-8) and
+  a distinct "needs Plus" failure for scheduled posts after a lapse (P2-9) both
+  change protobufs and need `make proto` in a working toolchain. A daily
+  `plusUntil` sweep (P2-12) waits on the Phase A webhook alert showing whether
+  refunds are missed in practice.
+
+## Premium audit Phase A: billing integrity (2026-12-19)
+
+- **Store purchases are confirmed without opening Premium.** An account with a
+  billing identity now attaches the RevenueCat SDK when its status loads after
+  sign-in (`SubscriptionCubit._startStoreSync`, `ServerSubscriptionRepository.syncStore`),
+  in the same queue as purchases. A purchase that completed while the app was
+  closed, or a UPI or other pending payment that cleared later, is posted to
+  RevenueCat and acknowledged; Google Play refunds purchases left unacknowledged
+  for three days. Accounts with no subscription record keep the lazy setup. SDK
+  customer updates only re-read server status (at most once per 30 seconds).
+- **Terraform keeps the deploy's billing settings.** `modules/cloud-run-api`
+  reads the serving service (`preserve_deployed_billing_env`, on in dev and prod)
+  and carries every `BILLING_*` / `REVENUECAT_*` variable and secret reference it
+  does not manage itself. The Terraform CI plan fails if a plan would still
+  remove one. Set the variable to false only for the apply that first creates a
+  service.
+- **Billing is observable.** One `billing_webhook` line per delivery (outcome and
+  status only) and one `billing_access_changed` line per committed tier change
+  (from, to, environment, uid hash; stored as `billingCustomers/{uid}.accessTier`,
+  erased with the binding). The `billing_webhook_failed` log metric counts refused
+  or unstored deliveries and stuck recovery; prod alerts on more than 3 in 30
+  minutes.
+
 ## Security audit fixes (2026-11-12)
 
 New article publication now fails closed when its server-injected subscription

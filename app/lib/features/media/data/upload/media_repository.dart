@@ -149,6 +149,7 @@ class MediaRepository {
                 // for a GIF. The signed thumbnail URL pins it.
                 thumbContentType: image.thumbContentType,
                 videoLabels: image.videoLabels,
+                isAiGenerated: image.isAiGenerated,
               ),
           ],
         ),

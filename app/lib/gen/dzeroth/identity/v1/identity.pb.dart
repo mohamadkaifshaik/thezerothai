@@ -47,6 +47,10 @@ class Profile extends $pb.GeneratedMessage {
     $core.bool? readReceipts,
     $core.String? publicId,
     $core.String? profileStatus,
+    $core.bool? limitsReplies,
+    DefaultReplyPolicy? defaultReplyPolicy,
+    $1.VerificationTier? verificationTier,
+    $core.Iterable<SocialLink>? socialLinks,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -70,6 +74,11 @@ class Profile extends $pb.GeneratedMessage {
     if (readReceipts != null) result.readReceipts = readReceipts;
     if (publicId != null) result.publicId = publicId;
     if (profileStatus != null) result.profileStatus = profileStatus;
+    if (limitsReplies != null) result.limitsReplies = limitsReplies;
+    if (defaultReplyPolicy != null)
+      result.defaultReplyPolicy = defaultReplyPolicy;
+    if (verificationTier != null) result.verificationTier = verificationTier;
+    if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     return result;
   }
 
@@ -109,6 +118,13 @@ class Profile extends $pb.GeneratedMessage {
     ..aOB(20, _omitFieldNames ? '' : 'readReceipts')
     ..aOS(21, _omitFieldNames ? '' : 'publicId')
     ..aOS(22, _omitFieldNames ? '' : 'profileStatus')
+    ..aOB(23, _omitFieldNames ? '' : 'limitsReplies')
+    ..aE<DefaultReplyPolicy>(24, _omitFieldNames ? '' : 'defaultReplyPolicy',
+        enumValues: DefaultReplyPolicy.values)
+    ..aE<$1.VerificationTier>(25, _omitFieldNames ? '' : 'verificationTier',
+        enumValues: $1.VerificationTier.values)
+    ..pPM<SocialLink>(26, _omitFieldNames ? '' : 'socialLinks',
+        subBuilder: SocialLink.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -349,6 +365,114 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasProfileStatus() => $_has(19);
   @$pb.TagNumber(22)
   void clearProfileStatus() => $_clearField(22);
+
+  /// True when default_reply_policy restricts replies (FOLLOWING or MENTIONED_ONLY). Derived on read from
+  /// users/{uid}.defaultReplyPolicy with 0 extra reads. Omitted (false) while FEATURE_TRANSPARENT_REPLIES is globally off.
+  @$pb.TagNumber(23)
+  $core.bool get limitsReplies => $_getBF(20);
+  @$pb.TagNumber(23)
+  set limitsReplies($core.bool value) => $_setBool(20, value);
+  @$pb.TagNumber(23)
+  $core.bool hasLimitsReplies() => $_has(20);
+  @$pb.TagNumber(23)
+  void clearLimitsReplies() => $_clearField(23);
+
+  /// Account's default reply policy for new posts. UNSPECIFIED == EVERYONE. Omitted while FEATURE_TRANSPARENT_REPLIES is globally off.
+  @$pb.TagNumber(24)
+  DefaultReplyPolicy get defaultReplyPolicy => $_getN(21);
+  @$pb.TagNumber(24)
+  set defaultReplyPolicy(DefaultReplyPolicy value) => $_setField(24, value);
+  @$pb.TagNumber(24)
+  $core.bool hasDefaultReplyPolicy() => $_has(21);
+  @$pb.TagNumber(24)
+  void clearDefaultReplyPolicy() => $_clearField(24);
+
+  /// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+  /// Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
+  @$pb.TagNumber(25)
+  $1.VerificationTier get verificationTier => $_getN(22);
+  @$pb.TagNumber(25)
+  set verificationTier($1.VerificationTier value) => $_setField(25, value);
+  @$pb.TagNumber(25)
+  $core.bool hasVerificationTier() => $_has(22);
+  @$pb.TagNumber(25)
+  void clearVerificationTier() => $_clearField(25);
+
+  /// Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn): at most 5 entries,
+  /// at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
+  @$pb.TagNumber(26)
+  $pb.PbList<SocialLink> get socialLinks => $_getList(23);
+}
+
+/// A single structured social profile link on a user's profile.
+class SocialLink extends $pb.GeneratedMessage {
+  factory SocialLink({
+    SocialPlatform? platform,
+    $core.String? url,
+  }) {
+    final result = SocialLink._();
+    if (platform != null) result.platform = platform;
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  SocialLink._();
+
+  factory SocialLink.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SocialLink()..mergeFromBuffer(data, registry);
+  factory SocialLink.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SocialLink()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SocialLink',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: SocialLink.$_createMessage)
+    ..aE<SocialPlatform>(1, _omitFieldNames ? '' : 'platform',
+        enumValues: SocialPlatform.values)
+    ..aOS(2, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SocialLink clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SocialLink copyWith(void Function(SocialLink) updates) =>
+      super.copyWith((message) => updates(message as SocialLink)) as SocialLink;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SocialLink() / SocialLink.new instead')
+  static SocialLink create() => SocialLink._();
+  static $pb.GeneratedMessage $_createMessage() => SocialLink._();
+  @$core.override
+  SocialLink createEmptyInstance() => SocialLink._();
+  @$core.pragma('dart2js:noInline')
+  static SocialLink getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SocialLink>(SocialLink.$_createMessage);
+  static SocialLink? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SocialPlatform get platform => $_getN(0);
+  @$pb.TagNumber(1)
+  set platform(SocialPlatform value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPlatform() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPlatform() => $_clearField(1);
+
+  /// Canonical HTTPS URL, e.g. "https://x.com/handle". Max 200 characters.
+  @$pb.TagNumber(2)
+  $core.String get url => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set url($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUrl() => $_clearField(2);
 }
 
 class CreateProfileRequest extends $pb.GeneratedMessage {
@@ -1162,6 +1286,9 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     DmPolicy? dmPolicy,
     $core.bool? readReceipts,
     $core.String? profileStatus,
+    DefaultReplyPolicy? defaultReplyPolicy,
+    $core.Iterable<SocialLink>? socialLinks,
+    $core.bool? updateSocialLinks,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1175,6 +1302,10 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (dmPolicy != null) result.dmPolicy = dmPolicy;
     if (readReceipts != null) result.readReceipts = readReceipts;
     if (profileStatus != null) result.profileStatus = profileStatus;
+    if (defaultReplyPolicy != null)
+      result.defaultReplyPolicy = defaultReplyPolicy;
+    if (socialLinks != null) result.socialLinks.addAll(socialLinks);
+    if (updateSocialLinks != null) result.updateSocialLinks = updateSocialLinks;
     return result;
   }
 
@@ -1204,6 +1335,11 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
         enumValues: DmPolicy.values)
     ..aOB(11, _omitFieldNames ? '' : 'readReceipts')
     ..aOS(12, _omitFieldNames ? '' : 'profileStatus')
+    ..aE<DefaultReplyPolicy>(13, _omitFieldNames ? '' : 'defaultReplyPolicy',
+        enumValues: DefaultReplyPolicy.values)
+    ..pPM<SocialLink>(14, _omitFieldNames ? '' : 'socialLinks',
+        subBuilder: SocialLink.$_createMessage)
+    ..aOB(15, _omitFieldNames ? '' : 'updateSocialLinks')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1352,6 +1488,34 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasProfileStatus() => $_has(10);
   @$pb.TagNumber(12)
   void clearProfileStatus() => $_clearField(12);
+
+  /// Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
+  /// the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
+  @$pb.TagNumber(13)
+  DefaultReplyPolicy get defaultReplyPolicy => $_getN(11);
+  @$pb.TagNumber(13)
+  set defaultReplyPolicy(DefaultReplyPolicy value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasDefaultReplyPolicy() => $_has(11);
+  @$pb.TagNumber(13)
+  void clearDefaultReplyPolicy() => $_clearField(13);
+
+  /// Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn). Applied only when
+  /// update_social_links is true so partial updates that do not touch links never wipe stored entries.
+  /// At most 5 entries, at most 1 per platform, https:// only, max 200 characters, host must match platform.
+  /// Setting a non-empty list needs FEATURE_PROFILE_EXTRAS on; sending an empty list with update_social_links=true clears them.
+  @$pb.TagNumber(14)
+  $pb.PbList<SocialLink> get socialLinks => $_getList(12);
+
+  /// Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
+  @$pb.TagNumber(15)
+  $core.bool get updateSocialLinks => $_getBF(13);
+  @$pb.TagNumber(15)
+  set updateSocialLinks($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(15)
+  $core.bool hasUpdateSocialLinks() => $_has(13);
+  @$pb.TagNumber(15)
+  void clearUpdateSocialLinks() => $_clearField(15);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {
@@ -3054,6 +3218,133 @@ class RemoveSignInMethodRequest extends $pb.GeneratedMessage {
   void clearMethodRef() => $_clearField(2);
 }
 
+class EndOtherSessionsRequest extends $pb.GeneratedMessage {
+  factory EndOtherSessionsRequest({
+    EndSessionsReason? reason,
+  }) {
+    final result = EndOtherSessionsRequest._();
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  EndOtherSessionsRequest._();
+
+  factory EndOtherSessionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsRequest()..mergeFromBuffer(data, registry);
+  factory EndOtherSessionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EndOtherSessionsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: EndOtherSessionsRequest.$_createMessage)
+    ..aE<EndSessionsReason>(1, _omitFieldNames ? '' : 'reason',
+        enumValues: EndSessionsReason.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsRequest copyWith(
+          void Function(EndOtherSessionsRequest) updates) =>
+      super.copyWith((message) => updates(message as EndOtherSessionsRequest))
+          as EndOtherSessionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EndOtherSessionsRequest() / EndOtherSessionsRequest.new instead')
+  static EndOtherSessionsRequest create() => EndOtherSessionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => EndOtherSessionsRequest._();
+  @$core.override
+  EndOtherSessionsRequest createEmptyInstance() => EndOtherSessionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static EndOtherSessionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EndOtherSessionsRequest>(
+          EndOtherSessionsRequest.$_createMessage);
+  static EndOtherSessionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  EndSessionsReason get reason => $_getN(0);
+  @$pb.TagNumber(1)
+  set reason(EndSessionsReason value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasReason() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearReason() => $_clearField(1);
+}
+
+class EndOtherSessionsResponse extends $pb.GeneratedMessage {
+  factory EndOtherSessionsResponse({
+    $0.Timestamp? sessionsValidAfter,
+  }) {
+    final result = EndOtherSessionsResponse._();
+    if (sessionsValidAfter != null)
+      result.sessionsValidAfter = sessionsValidAfter;
+    return result;
+  }
+
+  EndOtherSessionsResponse._();
+
+  factory EndOtherSessionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsResponse()..mergeFromBuffer(data, registry);
+  factory EndOtherSessionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EndOtherSessionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EndOtherSessionsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: EndOtherSessionsResponse.$_createMessage)
+    ..aOM<$0.Timestamp>(1, _omitFieldNames ? '' : 'sessionsValidAfter',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EndOtherSessionsResponse copyWith(
+          void Function(EndOtherSessionsResponse) updates) =>
+      super.copyWith((message) => updates(message as EndOtherSessionsResponse))
+          as EndOtherSessionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use EndOtherSessionsResponse() / EndOtherSessionsResponse.new instead')
+  static EndOtherSessionsResponse create() => EndOtherSessionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => EndOtherSessionsResponse._();
+  @$core.override
+  EndOtherSessionsResponse createEmptyInstance() =>
+      EndOtherSessionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static EndOtherSessionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<EndOtherSessionsResponse>(
+          EndOtherSessionsResponse.$_createMessage);
+  static EndOtherSessionsResponse? _defaultInstance;
+
+  /// The account's session cut after the call: every session that signed in before it is refused.
+  @$pb.TagNumber(1)
+  $0.Timestamp get sessionsValidAfter => $_getN(0);
+  @$pb.TagNumber(1)
+  set sessionsValidAfter($0.Timestamp value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionsValidAfter() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionsValidAfter() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $0.Timestamp ensureSessionsValidAfter() => $_ensure(0);
+}
+
 class RemoveSignInMethodResponse extends $pb.GeneratedMessage {
   factory RemoveSignInMethodResponse({
     $core.Iterable<SignInMethod>? methods,
@@ -3337,6 +3628,20 @@ class IdentityServiceApi {
           $pb.ClientContext? ctx, RemoveSignInMethodRequest request) =>
       _client.invoke<RemoveSignInMethodResponse>(ctx, 'IdentityService',
           'RemoveSignInMethod', request, RemoveSignInMethodResponse());
+
+  /// EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+  /// users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+  /// SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+  /// This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+  /// which already revoked every other session's refresh token, and only the API's own cut was missing.
+  /// Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+  /// that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+  /// cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+  /// Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+  $async.Future<EndOtherSessionsResponse> endOtherSessions(
+          $pb.ClientContext? ctx, EndOtherSessionsRequest request) =>
+      _client.invoke<EndOtherSessionsResponse>(ctx, 'IdentityService',
+          'EndOtherSessions', request, EndOtherSessionsResponse());
 }
 
 const $core.bool _omitFieldNames =

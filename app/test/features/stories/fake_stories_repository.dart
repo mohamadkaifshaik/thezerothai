@@ -47,6 +47,12 @@ class FakeStoriesRepository implements StoriesRepository {
   AppException? reportError;
   AppException? addError;
   Completer<void>? voteGate;
+
+  /// Holds getStory until it completes (the sheet shows its loading state).
+  Completer<void>? loadGate;
+
+  /// Fails getStory while set (a lost connection).
+  AppException? loadError;
   final votes = <(String, StoryVote)>[];
   final reports = <String>[];
   final adds = <Map<String, Object>>[];
@@ -62,6 +68,9 @@ class FakeStoriesRepository implements StoriesRepository {
   }) async {
     postIds.add(postId);
     gets++;
+    await loadGate?.future;
+    final err = loadError;
+    if (err != null) throw err;
     return detail;
   }
 

@@ -108,9 +108,9 @@ func TestListMutedUsers_Integration_RelationshipFilled(t *testing.T) {
 	}
 }
 
-// A blocks B and B blocks A -> A's own ListBlockedUsers hides B (showing B would reveal that
-// B blocked A, while GetProfile(B) says NOT_FOUND).
-func TestListBlockedUsers_Integration_HidesUsersWhoBlockedCaller(t *testing.T) {
+// A blocks B and B blocks A -> A's own ListBlockedUsers keeps B as an unavailable row (id only, no profile) so A can
+// still unblock B (Graph audit H2); C, blocked one way, is a normal row.
+func TestListBlockedUsers_Integration_RedactsUsersWhoBlockedCaller(t *testing.T) {
 	w := newWired(t)
 	mustCreateProfile(t, w.identity, "uid-a", "usera")
 	mustCreateProfile(t, w.identity, "uid-b", "userb")
@@ -128,7 +128,19 @@ func TestListBlockedUsers_Integration_HidesUsersWhoBlockedCaller(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Items) != 1 || page.Items[0].User.UserID != "uid-c" {
-		t.Errorf("rows = %+v, want only uid-c", page.Items)
+	if len(page.Items) != 2 {
+		t.Fatalf("rows = %d, want uid-c and the unavailable uid-b", len(page.Items))
+	}
+	for _, it := range page.Items {
+		switch it.User.UserID {
+		case "uid-b":
+			if !it.Unavailable || it.User.Handle != "" || it.User.DisplayName != "" {
+				t.Errorf("uid-b row = %+v, want unavailable with no profile", it)
+			}
+		case "uid-c":
+			if it.Unavailable || it.User.Handle != "userc" {
+				t.Errorf("uid-c row = %+v, want a normal row", it)
+			}
+		}
 	}
 }

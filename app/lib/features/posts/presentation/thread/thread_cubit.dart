@@ -482,6 +482,7 @@ class ThreadCubit extends Cubit<ThreadState> {
         : state.sort;
     final generation = _generation;
     final request = ++_silentRequest;
+    final requestedAt = DateTime.now();
     try {
       final response = await _repository.getThread(_postId, sort: rpcSort);
       if (isClosed ||
@@ -503,7 +504,7 @@ class ThreadCubit extends Cubit<ThreadState> {
           if (!incomingIds.contains(r.post.postId)) r,
       ];
       _localReplies.removeWhere(incomingIds.contains);
-      _publishCounters(response);
+      _publishCounters(response, requestedAt);
       emit(
         _fromResponse(
           response,
@@ -534,6 +535,7 @@ class ThreadCubit extends Cubit<ThreadState> {
   }) async {
     final generation = ++_generation;
     _pendingSort = displaySort ?? sort;
+    final requestedAt = DateTime.now();
     if (state.loadingMore || state.loadingSubReplies.isNotEmpty) {
       emit(state.copyWith(loadingMore: false, loadingSubReplies: const {}));
     }
@@ -563,7 +565,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       for (final reply in state.replies) {
         if (_localReplies.contains(reply.post.postId)) replies.add(reply);
       }
-      _publishCounters(response);
+      _publishCounters(response, requestedAt);
       emit(
         _fromResponse(
           response,
@@ -710,7 +712,10 @@ class ThreadCubit extends Cubit<ThreadState> {
     }
   }
 
-  void _publishCounters(pb.GetThreadResponse r) {
+  /// Shares the thread's counters with every card; [requestedAt] is when
+  /// the thread was asked for (an older answer never overrides a newer
+  /// action or reply of the viewer's).
+  void _publishCounters(pb.GetThreadResponse r, DateTime requestedAt) {
     final engagement = _engagement;
     if (engagement == null) return;
     final counters = <pb.PostCounters>[];
@@ -739,7 +744,9 @@ class ThreadCubit extends Cubit<ThreadState> {
     for (final p in r.replies) {
       add(p);
     }
-    if (counters.isNotEmpty) engagement.applyLiveCounters(counters);
+    if (counters.isNotEmpty) {
+      engagement.applyLiveCounters(counters, requestedAt: requestedAt);
+    }
   }
 
   void _onRemoved(String postId) {

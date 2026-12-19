@@ -40,6 +40,9 @@ import '../../../core/widgets/layout/tablet_layout.dart';
 import '../../../gen/dzeroth/media/v1/media.pbenum.dart';
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
+import '../../stories/domain/stories_feature_flag.dart';
+import '../../stories/presentation/widgets/story_guards.dart'
+    show confirmScamLink;
 import '../../engagement/domain/engagement_feature_flag.dart';
 import '../../engagement/presentation/bloc/engagement_cubit.dart';
 import '../../engagement/presentation/widgets/post_engagement_bar.dart';

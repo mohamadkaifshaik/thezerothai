@@ -202,7 +202,7 @@ void main() {
       expect(node.flagsCollection.isButton, isFalse);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
       final website = tester.getSemantics(
-        _inPreview(find.bySemanticsLabel('Website: example.com')),
+        _inPreview(find.bySemanticsLabel('Website · example.com')),
       );
       expect(website.flagsCollection.isLink, isFalse);
       expect(

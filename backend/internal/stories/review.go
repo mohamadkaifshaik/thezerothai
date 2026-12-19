@@ -49,6 +49,9 @@ func applyReview(n *nodeDoc, s *storyDoc, r Review, now time.Time) (bool, error)
 			s.Status = statusAfterPublish(s)
 		}
 	}
+	if was == nodeRejected && r != ReviewReject {
+		s.RejectedCount = max(s.RejectedCount-1, 0) // back in play: it takes a live slot again
+	}
 	switch r {
 	case ReviewPublish:
 		if was == nodePublished {
@@ -68,6 +71,7 @@ func applyReview(n *nodeDoc, s *storyDoc, r Review, now time.Time) (bool, error)
 		unpublish()
 		unfreeze(n, s)
 		n.Status = nodeRejected
+		s.RejectedCount++
 	case ReviewPending:
 		if was == nodePending && len(n.RecentHelpfulAt) == 0 && !wasFrozen {
 			return false, nil

@@ -126,39 +126,47 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('website: the host only, a link icon, opens on tap', (
+    testWidgets('website: icon button in horizontal row, opens on tap', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       final opened = await open(
         tester,
         profile: profileOf(website: 'https://www.example.com/me?ref=x#top'),
       );
 
-      expect(find.text('www.example.com'), findsOneWidget);
+      expect(find.bySemanticsLabel('Website · www.example.com'), findsOneWidget);
       expect(find.textContaining('/me'), findsNothing);
-      expect(find.byIcon(Icons.link), findsOneWidget);
+      expect(find.byIcon(Icons.link_rounded), findsOneWidget);
 
-      await tester.tap(find.text('www.example.com'));
+      await tester.tap(find.byIcon(Icons.link_rounded));
       expect(opened, [Uri.parse('https://www.example.com/me?ref=x#top')]);
+      handle.dispose();
     });
 
     testWidgets('website: a non-ASCII host is shown and opened as punycode', (
       tester,
     ) async {
+      final handle = tester.ensureSemantics();
       final opened = await open(
         tester,
         profile: profileOf(website: 'https://bücher.example/straße'),
       );
 
-      expect(find.text('xn--bcher-kva.example'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Website · xn--bcher-kva.example'),
+        findsOneWidget,
+      );
       expect(find.textContaining('bücher'), findsNothing);
 
-      await tester.tap(find.text('xn--bcher-kva.example'));
+      await tester.tap(find.byIcon(Icons.link_rounded));
       expect(opened.single.host, 'xn--bcher-kva.example');
+      handle.dispose();
     });
 
-    testWidgets('website: accent text, a link for assistive technology, a '
-        '48dp target', (tester) async {
+    testWidgets('website: a link for assistive technology, a 48dp target', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await open(
         tester,
@@ -166,28 +174,17 @@ void main() {
         theme: appLightTheme,
       );
 
-      final text = tester.widget<Text>(find.text('example.com'));
-      expect(
-        text.style?.color,
-        appLightTheme.extension<AppColors>()!.accentText,
+      final target = find.ancestor(
+        of: find.byIcon(Icons.link_rounded),
+        matching: find.byType(InkWell),
       );
-      expect(text.maxLines, 1);
-      expect(
-        tester
-            .getSize(
-              find.ancestor(
-                of: find.text('example.com'),
-                matching: find.byType(InkWell),
-              ),
-            )
-            .height,
-        greaterThanOrEqualTo(48),
-      );
+      expect(tester.getSize(target).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(target).width, greaterThanOrEqualTo(48));
       final node = tester.getSemantics(
-        find.bySemanticsLabel('Website: example.com'),
+        find.bySemanticsLabel('Website · example.com'),
       );
       expect(node.flagsCollection.isLink, isTrue);
-      expect(find.byIcon(Icons.link), findsOneWidget);
+      expect(find.byIcon(Icons.link_rounded), findsOneWidget);
       handle.dispose();
     });
 
@@ -201,7 +198,7 @@ void main() {
         'example.com',
       ]) {
         await open(tester, profile: profileOf(website: bad));
-        expect(find.byIcon(Icons.link), findsNothing, reason: bad);
+        expect(find.byIcon(Icons.link_rounded), findsNothing, reason: bad);
       }
     });
 
@@ -209,11 +206,11 @@ void main() {
       await open(tester);
 
       expect(find.byIcon(Icons.location_on_outlined), findsNothing);
-      expect(find.byIcon(Icons.link), findsNothing);
+      expect(find.byIcon(Icons.link_rounded), findsNothing);
       expect(find.byIcon(Icons.calendar_month_outlined), findsNothing);
     });
 
-    testWidgets('location, website, then Joined, in one wrapping row', (
+    testWidgets('website row sits above location and Joined', (
       tester,
     ) async {
       await open(
@@ -226,13 +223,12 @@ void main() {
         size: const Size(800, 844),
       );
 
+      final website = tester.getRect(find.byIcon(Icons.link_rounded));
       final location = tester.getRect(find.text('Pune'));
-      final website = tester.getRect(find.text('example.com'));
       final joined = tester.getRect(find.text('Joined March 2026'));
-      expect(location.right, lessThan(website.left));
-      expect(website.right, lessThan(joined.left));
-      expect(location.center.dy, closeTo(website.center.dy, 0.5));
-      expect(website.center.dy, closeTo(joined.center.dy, 0.5));
+      expect(website.bottom, lessThanOrEqualTo(location.top));
+      expect(location.right, lessThan(joined.left));
+      expect(location.center.dy, closeTo(joined.center.dy, 0.5));
     });
 
     testWidgets('it sits between the bio and the counts', (tester) async {
@@ -271,7 +267,7 @@ void main() {
         expect(tester.takeException(), isNull);
         for (final rect in [
           tester.getRect(find.textContaining('A very long place')),
-          tester.getRect(find.textContaining('an-extremely-long')),
+          tester.getRect(find.byIcon(Icons.link_rounded)),
           tester.getRect(find.text('Joined March 2026')),
         ]) {
           expect(rect.right, lessThanOrEqualTo(320.5));

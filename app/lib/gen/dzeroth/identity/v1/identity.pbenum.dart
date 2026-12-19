@@ -39,6 +39,68 @@ class AccountStatus extends $pb.ProtobufEnum {
   const AccountStatus._(super.value, super.name);
 }
 
+/// Supported social platforms for structured profile links.
+class SocialPlatform extends $pb.ProtobufEnum {
+  static const SocialPlatform SOCIAL_PLATFORM_UNSPECIFIED =
+      SocialPlatform._(0, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_UNSPECIFIED');
+  static const SocialPlatform SOCIAL_PLATFORM_X =
+      SocialPlatform._(1, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_X');
+  static const SocialPlatform SOCIAL_PLATFORM_INSTAGRAM =
+      SocialPlatform._(2, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_INSTAGRAM');
+  static const SocialPlatform SOCIAL_PLATFORM_FACEBOOK =
+      SocialPlatform._(3, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_FACEBOOK');
+  static const SocialPlatform SOCIAL_PLATFORM_YOUTUBE =
+      SocialPlatform._(4, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_YOUTUBE');
+  static const SocialPlatform SOCIAL_PLATFORM_LINKEDIN =
+      SocialPlatform._(5, _omitEnumNames ? '' : 'SOCIAL_PLATFORM_LINKEDIN');
+
+  static const $core.List<SocialPlatform> values = <SocialPlatform>[
+    SOCIAL_PLATFORM_UNSPECIFIED,
+    SOCIAL_PLATFORM_X,
+    SOCIAL_PLATFORM_INSTAGRAM,
+    SOCIAL_PLATFORM_FACEBOOK,
+    SOCIAL_PLATFORM_YOUTUBE,
+    SOCIAL_PLATFORM_LINKEDIN,
+  ];
+
+  static final $core.List<SocialPlatform?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static SocialPlatform? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const SocialPlatform._(super.value, super.name);
+}
+
+/// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
+class DefaultReplyPolicy extends $pb.ProtobufEnum {
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_UNSPECIFIED =
+      DefaultReplyPolicy._(
+          0, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_UNSPECIFIED');
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_EVERYONE =
+      DefaultReplyPolicy._(
+          1, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_EVERYONE');
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_FOLLOWING =
+      DefaultReplyPolicy._(
+          2, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_FOLLOWING');
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_MENTIONED_ONLY =
+      DefaultReplyPolicy._(
+          3, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_MENTIONED_ONLY');
+
+  static const $core.List<DefaultReplyPolicy> values = <DefaultReplyPolicy>[
+    DEFAULT_REPLY_POLICY_UNSPECIFIED,
+    DEFAULT_REPLY_POLICY_EVERYONE,
+    DEFAULT_REPLY_POLICY_FOLLOWING,
+    DEFAULT_REPLY_POLICY_MENTIONED_ONLY,
+  ];
+
+  static final $core.List<DefaultReplyPolicy?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static DefaultReplyPolicy? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DefaultReplyPolicy._(super.value, super.name);
+}
+
 /// Who may start a direct message with an account. Existing accepted conversations always keep working.
 class DmPolicy extends $pb.ProtobufEnum {
   /// Same as EVERYONE_REQUESTS. Every account created before the setting existed has it.
@@ -144,6 +206,36 @@ class SignInMethodState extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const SignInMethodState._(super.value, super.name);
+}
+
+/// Why the app asks to end the account's other sessions; only logged.
+class EndSessionsReason extends $pb.ProtobufEnum {
+  static const EndSessionsReason END_SESSIONS_REASON_UNSPECIFIED =
+      EndSessionsReason._(
+          0, _omitEnumNames ? '' : 'END_SESSIONS_REASON_UNSPECIFIED');
+
+  /// The user just changed their password in the app.
+  static const EndSessionsReason END_SESSIONS_REASON_PASSWORD_CHANGED =
+      EndSessionsReason._(
+          1, _omitEnumNames ? '' : 'END_SESSIONS_REASON_PASSWORD_CHANGED');
+
+  /// The user asked to sign out every other device.
+  static const EndSessionsReason END_SESSIONS_REASON_USER_REQUESTED =
+      EndSessionsReason._(
+          2, _omitEnumNames ? '' : 'END_SESSIONS_REASON_USER_REQUESTED');
+
+  static const $core.List<EndSessionsReason> values = <EndSessionsReason>[
+    END_SESSIONS_REASON_UNSPECIFIED,
+    END_SESSIONS_REASON_PASSWORD_CHANGED,
+    END_SESSIONS_REASON_USER_REQUESTED,
+  ];
+
+  static final $core.List<EndSessionsReason?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static EndSessionsReason? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const EndSessionsReason._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

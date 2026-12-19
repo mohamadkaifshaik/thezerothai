@@ -1449,4 +1449,186 @@ void main() {
       },
     );
   });
+
+  group('submit follows the field, not the debounce (audit P1-2)', () {
+    const form = OnboardingState(
+      status: OnboardingStatus.profileRequired,
+      handle: 'kaif',
+      displayName: 'Kaif',
+      handleCheckStatus: HandleCheckStatus.available,
+    );
+
+    blocTest<OnboardingBloc, OnboardingState>(
+      'Continue right after an edit never sends the previous handle; it '
+      'sends the new one once its check answers',
+      setUp: () {
+        when(() => identityRepository.checkHandleAvailability('kaifx'))
+            .thenAnswer(
+              (_) async =>
+                  identity.CheckHandleAvailabilityResponse(available: true),
+            );
+        when(
+          () => identityRepository.createProfile(
+            handle: any(named: 'handle'),
+            displayName: any(named: 'displayName'),
+            idempotencyKey: any(named: 'idempotencyKey'),
+          ),
+        ).thenAnswer(
+          (i) async => identity.Profile(
+            userId: 'uid-1',
+            handle: i.namedArguments[#handle] as String,
+          ),
+        );
+        when(() => identityRepository.getMe()).thenAnswer(
+          (_) async => identity.GetMeResponse(
+            profile: identity.Profile(userId: 'uid-1', handle: 'kaifx'),
+          ),
+        );
+      },
+      build: () => OnboardingBloc(identityRepository: identityRepository),
+      seed: () => form,
+      act: (bloc) async {
+        bloc
+          ..add(const OnboardingHandleChanged('kaifx'))
+          ..add(const OnboardingProfileSubmitted());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        // The field's text is the state's handle at once, and Continue is
+        // off until that handle has an answer.
+        expect(bloc.state.handle, 'kaifx');
+        expect(bloc.state.handleCheckStatus, HandleCheckStatus.checking);
+        expect(bloc.state.canSubmit, isFalse);
+        expect(bloc.state.isSubmitting, isFalse);
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        expect(bloc.state.handleCheckStatus, HandleCheckStatus.available);
+        bloc.add(const OnboardingProfileSubmitted());
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      },
+      verify: (bloc) {
+        verifyNever(
+          () => identityRepository.createProfile(
+            handle: 'kaif',
+            displayName: any(named: 'displayName'),
+            idempotencyKey: any(named: 'idempotencyKey'),
+          ),
+        );
+        verify(
+          () => identityRepository.createProfile(
+            handle: 'kaifx',
+            displayName: 'Kaif',
+            idempotencyKey: any(named: 'idempotencyKey'),
+          ),
+        ).called(1);
+        expect(bloc.state.status, OnboardingStatus.ready);
+      },
+    );
+
+    blocTest<OnboardingBloc, OnboardingState>(
+      'a check that answers after the field moved on is dropped, and the '
+      'stale one sends no request',
+      setUp: () {
+        when(() => identityRepository.checkHandleAvailability(any()))
+            .thenAnswer(
+              (_) async =>
+                  identity.CheckHandleAvailabilityResponse(available: true),
+            );
+      },
+      build: () => OnboardingBloc(identityRepository: identityRepository),
+      seed: () => form,
+      act: (bloc) async {
+        bloc.add(const OnboardingHandleChanged('kaifa'));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        bloc.add(const OnboardingHandleChanged('kaifab'));
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      },
+      verify: (bloc) {
+        verifyNever(() => identityRepository.checkHandleAvailability('kaifa'));
+        verify(
+          () => identityRepository.checkHandleAvailability('kaifab'),
+        ).called(1);
+        expect(bloc.state.handle, 'kaifab');
+        expect(bloc.state.handleCheckStatus, HandleCheckStatus.available);
+      },
+    );
+  });
+
+  group('a create whose answer was lost (onboarding audit P2-1)', () {
+    const form = OnboardingState(
+      status: OnboardingStatus.profileRequired,
+      handle: 'kaif',
+      displayName: 'Kaif',
+      handleCheckStatus: HandleCheckStatus.available,
+    );
+
+    void createFails() => when(
+      () => identityRepository.createProfile(
+        handle: 'kaif',
+        displayName: 'Kaif',
+        idempotencyKey: any(named: 'idempotencyKey'),
+      ),
+    ).thenThrow(const NetworkException('offline'));
+
+    blocTest<OnboardingBloc, OnboardingState>(
+      'carries on as created when GetMe shows the profile, never back to '
+      'the form',
+      setUp: () {
+        createFails();
+        when(() => identityRepository.getMe()).thenAnswer(
+          (_) async => identity.GetMeResponse(
+            profile: identity.Profile(userId: 'uid-1', handle: 'kaif'),
+          ),
+        );
+      },
+      build: () => OnboardingBloc(identityRepository: identityRepository),
+      seed: () => form,
+      act: (bloc) => bloc.add(const OnboardingProfileSubmitted()),
+      expect: () => [
+        isA<OnboardingState>().having((s) => s.isSubmitting, 'sub', isTrue),
+        isA<OnboardingState>()
+            .having((s) => s.status, 'status', OnboardingStatus.ready)
+            .having((s) => s.isSubmitting, 'isSubmitting', false)
+            .having((s) => s.profile?.handle, 'handle', 'kaif')
+            .having((s) => s.error, 'error', isNull),
+      ],
+    );
+
+    blocTest<OnboardingBloc, OnboardingState>(
+      'shows the create error on the form when GetMe says there is no profile',
+      setUp: () {
+        createFails();
+        when(() => identityRepository.getMe())
+            .thenThrow(const ProfileRequiredException('create a profile'));
+      },
+      build: () => OnboardingBloc(identityRepository: identityRepository),
+      seed: () => form,
+      act: (bloc) => bloc.add(const OnboardingProfileSubmitted()),
+      expect: () => [
+        isA<OnboardingState>().having((s) => s.isSubmitting, 'sub', isTrue),
+        isA<OnboardingState>()
+            .having((s) => s.status, 'status', OnboardingStatus.profileRequired)
+            .having((s) => s.isSubmitting, 'isSubmitting', false)
+            .having((s) => s.error, 'error', isA<NetworkException>()),
+      ],
+    );
+
+    blocTest<OnboardingBloc, OnboardingState>(
+      'a definite refusal never asks GetMe',
+      setUp: () {
+        when(
+          () => identityRepository.createProfile(
+            handle: 'kaif',
+            displayName: 'Kaif',
+            idempotencyKey: any(named: 'idempotencyKey'),
+          ),
+        ).thenThrow(const ValidationException('bad name'));
+      },
+      build: () => OnboardingBloc(identityRepository: identityRepository),
+      seed: () => form,
+      act: (bloc) => bloc.add(const OnboardingProfileSubmitted()),
+      verify: (bloc) {
+        verifyNever(() => identityRepository.getMe());
+        expect(bloc.state.error, isA<ValidationException>());
+        expect(bloc.state.isSubmitting, isFalse);
+      },
+    );
+  });
 }

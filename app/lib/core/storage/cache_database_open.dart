@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart'
     show WasmStorageImplementation;
@@ -69,31 +71,42 @@ class OpenedCacheDatabase {
 /// is closed the same way and the app starts on [AppDatabase.keepingNothing]:
 /// a pure-Dart cache that holds rows in memory for this run only, so fetched
 /// pages still render. Still one report, of the first failure.
+/// How long start-up waits for the on-disk cache to open and be claimed
+/// before falling back to an in-memory cache (web workers / OPFS locks can
+/// stall indefinitely and leave the app stuck on the launch splash screen).
+const Duration kCacheOpenTimeout = Duration(seconds: 6);
+
+/// How long start-up waits for the in-memory sqlite fallback before dropping
+/// to the pure-Dart session cache.
+const Duration kInMemoryCacheOpenTimeout = Duration(seconds: 4);
+
 Future<OpenedCacheDatabase> openCacheDatabase({
   required String? restoredUid,
   AppDatabase Function() openOnDisk = AppDatabase.new,
   QueryExecutor Function() inMemoryExecutor = inMemoryCacheExecutor,
   AppDatabase Function() openSession = AppDatabase.keepingNothing,
+  Duration onDiskTimeout = kCacheOpenTimeout,
+  Duration inMemoryTimeout = kInMemoryCacheOpenTimeout,
 }) async {
   AppDatabase? onDisk;
   try {
     final database = onDisk = openOnDisk();
-    await database.claimCacheFor(restoredUid);
+    await database.claimCacheFor(restoredUid).timeout(onDiskTimeout);
     return OpenedCacheDatabase(database);
   } catch (error, stack) {
     final failure = CacheDatabaseUnavailable(error.runtimeType.toString());
-    await _closeFailed(onDisk);
+    unawaited(_closeFailed(onDisk));
     AppDatabase? inMemory;
     try {
       final database = inMemory = AppDatabase.inMemory(inMemoryExecutor());
-      await database.claimCacheFor(restoredUid);
+      await database.claimCacheFor(restoredUid).timeout(inMemoryTimeout);
       return OpenedCacheDatabase(
         database,
         failure: failure,
         failureStack: stack,
       );
     } catch (_) {
-      await _closeFailed(inMemory);
+      unawaited(_closeFailed(inMemory));
     }
     final session = openSession();
     try {

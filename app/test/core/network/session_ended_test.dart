@@ -297,15 +297,60 @@ void main() {
     expect(auth.ended, isEmpty);
   });
 
-  test('UNAUTHENTICATED without SESSION_ENDED is neither retried nor '
-      'reported', () async {
-    auth.answer(idTokenFor(_a));
+  // Audit P2-3: a plain refusal of the ID token (no reason) used to fail
+  // again and again with nothing to recover it.
+  test('a plain UNAUTHENTICATED: one forced refresh and one retry with the '
+      'new token, nothing reported', () async {
+    auth
+      ..answer(idTokenFor(_a, iat: 1))
+      ..answer(idTokenFor(_a, iat: 2));
     script([() => connectError(401, 'unauthenticated')]);
 
-    expect(await getMe(client()), isA<UnauthenticatedException>());
+    expect(await getMe(client()), isNull);
+    expect(http.sent, hasLength(2));
+    expect(auth.refreshes, 1);
+    expect(http.sentBearers, [
+      'Bearer ${idTokenFor(_a, iat: 1)}',
+      'Bearer ${idTokenFor(_a, iat: 2)}',
+    ]);
+    expect(auth.ended, isEmpty);
+    expect(auth.refused, isEmpty);
+  });
+
+  test('a plain UNAUTHENTICATED refused again after the refresh is reported '
+      'once as a refused sign-in, never as a device removal', () async {
+    for (var i = 0; i < 4; i++) {
+      auth.answer(idTokenFor(_a, iat: i));
+    }
+    final api = client();
+    http.respond = (_) => connectError(401, 'unauthenticated');
+
+    expect(await getMe(api), isA<UnauthenticatedException>());
+    expect(http.sent, hasLength(2));
+    expect(auth.refreshes, 1);
+    expect(auth.refused, [_a]);
+    expect(auth.ended, isEmpty);
+
+    // A later refusal in the same burst is not refreshed or retried, but
+    // reports again, so a failed sign-out gets another try.
+    expect(await getMe(api), isA<UnauthenticatedException>());
+    expect(http.sent, hasLength(3));
+    expect(auth.refreshes, 1);
+    expect(auth.refused, [_a, _a]);
+  });
+
+  test('an App Check refusal is neither retried nor reported: a new ID '
+      'token cannot fix it', () async {
+    auth.answer(idTokenFor(_a));
+    script([
+      () => connectErrorWithReason(401, 'unauthenticated', reasonNumber: 5),
+    ]);
+
+    expect(await getMe(client()), isA<AppCheckRequiredException>());
     expect(http.sent, hasLength(1));
     expect(auth.refreshes, 0);
     expect(auth.ended, isEmpty);
+    expect(auth.refused, isEmpty);
   });
 
   test('a call with no session bound is not retried and reports '

@@ -451,7 +451,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       case _VideoMore.autoAdvance:
         setState(() => _autoAdvance = !_autoAdvance);
       case _VideoMore.viewPost:
-        unawaited(context.push(AppRouter.postPath(view.post.postId)));
+        context.go(AppRouter.postPath(view.post.postId));
       case _VideoMore.save:
         await _save(media!.url);
       case _VideoMore.report:

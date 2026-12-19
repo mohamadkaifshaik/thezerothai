@@ -92,6 +92,22 @@ extension _RootBindings on _AppWidgetState {
         message: _onMessagePush,
       ),
     );
+    widget.pushCubit.onBadgeSync = widget.unreadBadgeCubit.clear;
+    widget.pushCubit.onNotificationActions = notificationActionRunner(
+      encrypted: widget.encryptedMessaging,
+      messaging: widget.messagingRepository,
+    ).run;
+    _listeners.own(() {
+      widget.pushCubit.onBadgeSync = null;
+      widget.pushCubit.onNotificationActions = null;
+    });
+    // A badge cleared here (the list was seen) clears this device's posted
+    // activity notifications too (audit P1-6).
+    _listeners.listen(widget.unreadBadgeCubit.stream, (count) {
+      if (count == 0) unawaited(widget.pushCubit.clearActivityNotifications());
+    });
+    // Cold start from a notification: open it now, not after GetMe (P1-4).
+    unawaited(widget.pushCubit.openLaunch());
     // Every fresh GetMe (a new flag-set instance) seeds the badge, and
     // starts push once the notifications flag is on. Never a GetMe of its
     // own: the badge costs 0 extra reads.
@@ -116,8 +132,26 @@ extension _RootBindings on _AppWidgetState {
       widget.publicIdTransition?.wiped,
       (_) => _onPublicIdsFlipped(),
     );
+    widget.notificationsRepository.addSessionResetListener(_hiddenActors.clear);
     _listeners.listen(relationshipChangesOf(widget.graphRepository), (change) {
       final relationship = change.relationship;
+      if (relationship.blocking) {
+        _rankings?.hideUser(change.userId);
+      } else {
+        _rankings?.showUser(change.userId);
+      }
+      _conversations.peerRelationshipChanged(
+        change.userId,
+        blocking: relationship.blocking,
+        muting: relationship.muting,
+      );
+      // The server hides a notification whose shown actor is blocked or
+      // muted; rows already loaded go at once.
+      if (relationship.blocking || relationship.muting) {
+        _hiddenActors.hide(change.userId);
+      } else {
+        _hiddenActors.show(change.userId);
+      }
       if (relationship.muting || relationship.blocking) {
         // The open Home hides them in memory; their stored rows must go
         // too, or a restart shows them again until the next refresh.

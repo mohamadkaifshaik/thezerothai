@@ -5,6 +5,7 @@ import 'package:dzeroth/features/auth/data/auth_repository.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
+import 'package:dzeroth/features/notifications/data/local_message_notifier.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/data/push_messaging.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -82,6 +83,43 @@ class _DelayedCancellation extends FakePushMessaging {
     listening = true;
     return first.stream;
   }
+}
+
+/// The Android notification channel, scripted.
+class _FakeNotifier implements LocalMessageNotifier {
+  String? opened;
+  List<PendingNotificationAction> pending = [];
+  final cancelled = <String>[];
+  int socialCancels = 0;
+
+  @override
+  Future<void> showMessage({
+    required String conversationId,
+    required String senderName,
+    required String preview,
+    int? timestampMs,
+  }) async {}
+
+  @override
+  Future<void> cancelConversation(String conversationId) async =>
+      cancelled.add(conversationId);
+
+  @override
+  Future<List<PendingNotificationAction>> takePendingActions() async {
+    final out = pending;
+    pending = [];
+    return out;
+  }
+
+  @override
+  Future<String?> takeOpenedConversation() async {
+    final id = opened;
+    opened = null;
+    return id;
+  }
+
+  @override
+  Future<void> cancelSocial() async => socialCancels++;
 }
 
 void main() {
@@ -1244,6 +1282,154 @@ void main() {
       expect(other.state.registered, isTrue);
       await other.stop();
       expect(other.state.registered, isFalse);
+    });
+  });
+
+  group('Phase 3: launch, resume and badge sync', () {
+    const conv = '0123456789abcdef0123456789abcdef';
+    late _FakeNotifier notifier;
+    late List<List<PendingNotificationAction>> ran;
+    late int badgeSyncs;
+
+    setUp(() {
+      notifier = _FakeNotifier();
+      ran = [];
+      badgeSyncs = 0;
+    });
+
+    PushCubit buildWithNotifier() =>
+        PushCubit(
+            messaging: messaging,
+            repository: repo,
+            onOpen: opened.add,
+            onForeground: () => foreground++,
+            onUnexpectedError: (e, _) => unexpected.add(e),
+            notifier: notifier,
+          )
+          ..onBadgeSync = (() => badgeSyncs++)
+          ..onNotificationActions = ((actions) async => ran.add(actions));
+
+    test('openLaunch opens the launch push before start, and start never '
+        'opens it again', () async {
+      enabled = false; // GetMe not answered: the flag is not known yet
+      messaging.launch = const PushMessage(postId: '77');
+      final cubit = buildWithNotifier();
+      addTearDown(cubit.close);
+      await cubit.openLaunch();
+      expect(opened, ['/post/77']);
+      enabled = true;
+      await cubit.start();
+      await cubit.openLaunch();
+      expect(opened, ['/post/77']);
+    });
+
+    test(
+      'openLaunch opens a tapped message notification and cancels it',
+      () async {
+        notifier.opened = conv;
+        final cubit = buildWithNotifier();
+        addTearDown(cubit.close);
+        await cubit.openLaunch();
+        expect(opened, ['/messages/$conv']);
+        expect(notifier.cancelled, [conv]);
+      },
+    );
+
+    test(
+      'resume opens a tapped conversation and runs queued actions',
+      () async {
+        messaging.currentPermission = PushPermission.granted;
+        final cubit = buildWithNotifier();
+        addTearDown(cubit.close);
+        await cubit.start();
+        notifier.opened = conv;
+        notifier.pending = [
+          const PendingNotificationAction(
+            kind: NotificationActionKind.markRead,
+            conversationId: conv,
+          ),
+        ];
+        await cubit.resume();
+        expect(opened, ['/messages/$conv']);
+        expect(ran.single.single.kind, NotificationActionKind.markRead);
+        await cubit.resume();
+        expect(ran, hasLength(1), reason: 'actions are taken once');
+      },
+    );
+
+    test('resume before start does nothing', () async {
+      notifier.pending = [
+        const PendingNotificationAction(
+          kind: NotificationActionKind.markRead,
+          conversationId: conv,
+        ),
+      ];
+      final cubit = buildWithNotifier();
+      addTearDown(cubit.close);
+      await cubit.resume();
+      expect(ran, isEmpty);
+      expect(notifier.pending, hasLength(1));
+    });
+
+    test('a permission revoked in system settings unregisters the device; '
+        'granted again, it registers', () async {
+      messaging.currentPermission = PushPermission.granted;
+      final cubit = buildWithNotifier();
+      addTearDown(cubit.close);
+      await cubit.start();
+      expect(cubit.state.registered, isTrue);
+      verifyRegistered(1);
+
+      messaging.currentPermission = PushPermission.denied;
+      await cubit.resume();
+      expect(cubit.state.registered, isFalse);
+      expect(cubit.state.permission, PushPermission.denied);
+      verify(
+        () => repo.unregisterDevice(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          deviceId: 'device-1',
+        ),
+      ).called(1);
+      expect(messaging.tokenDeletes, 0, reason: 'the token is kept');
+
+      messaging.currentPermission = PushPermission.granted;
+      await cubit.resume();
+      expect(cubit.state.registered, isTrue);
+      verifyRegistered(1);
+    });
+
+    test(
+      'an unchanged permission does not re-register on every resume',
+      () async {
+        messaging.currentPermission = PushPermission.granted;
+        final cubit = buildWithNotifier();
+        addTearDown(cubit.close);
+        await cubit.start();
+        verifyRegistered(1);
+        await cubit.resume();
+        await cubit.resume();
+        verifyNever(
+          () => repo.registerDevice(
+            idempotencyKey: any(named: 'idempotencyKey'),
+            deviceId: any(named: 'deviceId'),
+            fcmToken: any(named: 'fcmToken'),
+            platform: any(named: 'platform'),
+          ),
+        );
+      },
+    );
+
+    test('badge_sync clears activity notifications and the badge, and is '
+        'not a new notification', () async {
+      final cubit = buildWithNotifier();
+      addTearDown(cubit.close);
+      await cubit.start();
+      messaging.foreground.add(const PushMessage(type: 'badge_sync'));
+      await pumpEventQueue();
+      expect(notifier.socialCancels, 1);
+      expect(badgeSyncs, 1);
+      expect(foreground, 0);
+      expect(cubit.state.received, 0);
     });
   });
 }

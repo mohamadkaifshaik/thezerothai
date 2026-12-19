@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
+	"log/slog"
 	"time"
 
 	"cloud.google.com/go/firestore"
@@ -15,7 +17,17 @@ import (
 
 // FirestoreBindings stores private binding pairs and their verification metadata.
 // Identity operations use point reads; webhook recovery uses a bounded query.
-type FirestoreBindings struct{ client *firestore.Client }
+type FirestoreBindings struct {
+	client *firestore.Client
+	log    *slog.Logger
+}
+
+// WithLogger makes committed tier changes write one billing_access_changed line
+// (from and to tier, environment, uid_hash; never a billing ID). Nil logs nothing.
+func (r *FirestoreBindings) WithLogger(log *slog.Logger) *FirestoreBindings {
+	r.log = log
+	return r
+}
 
 func NewFirestoreBindings(client *firestore.Client) *FirestoreBindings {
 	return &FirestoreBindings{client: client}
@@ -144,6 +156,9 @@ func (r *FirestoreBindings) Run(ctx context.Context, uid string, _ []byte) ([]by
 		}
 		return tx.Delete(ref)
 	})
+	if errors.Is(err, ErrOwnership) {
+		return nil, false, permanentStepError{ErrOwnership}
+	}
 	if err != nil {
 		return nil, false, ErrUnavailable
 	}

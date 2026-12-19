@@ -462,6 +462,7 @@ func TestAccountLifecycle_ExportWhileDeleting(t *testing.T) {
 	if _, err := e.identity.DeleteAccount(ctx, authed(a.token, &identityv1.DeleteAccountRequest{IdempotencyKey: "while-deleting-delete-001"})); err != nil {
 		t.Fatal(err)
 	}
+	e.restoreAuthSession(t, a.uid) // keep a's token usable, as it is in production (see the helper)
 	deleteMsgs := e.pull(t)
 
 	for _, m := range exportMsgs {

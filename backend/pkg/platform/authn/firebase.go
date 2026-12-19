@@ -42,7 +42,7 @@ func NewIDTokenVerifier(ctx context.Context, projectID string, opts ...option.Cl
 func (v *firebaseIDTokenVerifier) VerifyIDToken(ctx context.Context, idToken string) (Claims, error) {
 	tok, err := v.client.VerifyIDToken(ctx, idToken)
 	if err != nil {
-		return Claims{}, fmt.Errorf("authn: verify id token: %w", err)
+		return Claims{}, &TokenFailure{Reason: classifyFirebaseTokenError(err), Err: err}
 	}
 	return claimsFromToken(tok), nil
 }
@@ -61,6 +61,9 @@ func claimsFromToken(tok *fbauth.Token) Claims {
 	claims.Identities = normalizeIdentities(tok.Firebase.Identities)
 	if authTime, ok := tok.Claims["auth_time"].(float64); ok {
 		claims.AuthTime = time.Unix(int64(authTime), 0)
+	}
+	if tok.IssuedAt > 0 {
+		claims.IssuedAt = time.Unix(tok.IssuedAt, 0)
 	}
 	return claims
 }

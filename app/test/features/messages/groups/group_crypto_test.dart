@@ -650,7 +650,7 @@ void main() {
   });
 
   test('a member without devices cannot be added', () async {
-    world.keys.devices['erin'] = [];
+    world.keys.byUser['erin'] = [];
     final a1 = world.crypto('a1');
     await expectLater(
       a1.createGroup(name: 'x', memberIds: ['bob', 'erin']),
@@ -659,6 +659,126 @@ void main() {
       ),
     );
     expect(server.groups, isEmpty);
+    // Every member is checked before any claim: Bob lost no key package.
+    expect(world.keys.claims, isEmpty);
+    expect(world.keyDevice('b1').packages, hasLength(5));
+  });
+
+  // Audit K-1: a group claim is checked as a one-to-one claim is.
+  group('group claims are checked against the directory', () {
+    Matcher noDeviceFor(String uid) => throwsA(
+      isA<GroupCryptoException>()
+          .having(
+            (e) => e.failure,
+            'failure',
+            GroupCryptoFailure.memberHasNoDevice,
+          )
+          .having((e) => e.userId, 'userId', uid),
+    );
+
+    test('a package with another key under a member\'s device id is never '
+        'added', () async {
+      final b1 = world.keyDevice('b1');
+      b1.packages
+        ..clear()
+        ..addAll(await world.forgedPackages('b1'));
+      await expectLater(
+        world.crypto('a1').createGroup(name: 'x', memberIds: ['bob']),
+        noDeviceFor('bob'),
+      );
+      expect(server.groups, isEmpty);
+    });
+
+    test('a claim answered with a key the directory does not list is '
+        'skipped', () async {
+      final b1 = world.keyDevice('b1');
+      b1.claimKey = Uint8List.fromList(List.filled(32, 7));
+      b1.packages
+        ..clear()
+        ..addAll(await world.forgedPackages('b1'));
+      await expectLater(
+        world.crypto('a1').createGroup(name: 'x', memberIds: ['bob']),
+        noDeviceFor('bob'),
+      );
+      expect(server.groups, isEmpty);
+    });
+
+    test('a claimed device the directory does not list is skipped', () async {
+      // Carol's package handed out under Bob's id: the credential names
+      // another device.
+      final c1 = world.keyDevice('c1');
+      final b1 = world.keyDevice('b1');
+      b1.packages
+        ..clear()
+        ..add(c1.packages.removeAt(0));
+      await expectLater(
+        world.crypto('a1').createGroup(name: 'x', memberIds: ['bob']),
+        noDeviceFor('bob'),
+      );
+    });
+
+    test('a forged package for an added member is refused too', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      final d1 = world.keyDevice('d1');
+      d1.packages
+        ..clear()
+        ..addAll(await world.forgedPackages('d1'));
+      await expectLater(a1.addMembers(g.id, ['dan']), noDeviceFor('dan'));
+      expect(server.groups[g.id]!.devices['dan'] ?? const [], isEmpty);
+    });
+
+    test('an inactive member device is not added', () async {
+      await world.addDevice('bob', 'b2');
+      world.keyDevice('b2').inactive = true;
+      await world.crypto('a1').createGroup(name: 'x', memberIds: ['bob']);
+      expect(server.welcomes.keys, contains(_dev('b1')));
+      expect(server.welcomes.keys, isNot(contains(_dev('b2'))));
+    });
+
+    test('a held own device is not added until it is approved', () async {
+      world.keyDevice('a2').heldUntil = world.clock.add(
+        const Duration(hours: 24),
+      );
+      await world.crypto('a1').createGroup(name: 'x', memberIds: ['bob']);
+      expect(server.welcomes.keys, contains(_dev('b1')));
+      expect(server.welcomes.keys, isNot(contains(_dev('a2'))));
+    });
+
+    test('a member whose only device is inactive cannot be added, and costs '
+        'no one a package', () async {
+      world.keyDevice('c1').inactive = true;
+      await expectLater(
+        world
+            .crypto('a1')
+            .createGroup(name: 'x', memberIds: ['bob', 'carol']),
+        noDeviceFor('carol'),
+      );
+      expect(world.keys.claims, isEmpty);
+      expect(world.keyDevice('b1').packages, hasLength(5));
+    });
+
+    test('create and add read the directory without a group id; a rejoin '
+        'claims and reads with it', () async {
+      final a1 = world.crypto('a1');
+      final g = await a1.createGroup(name: 'Trip', memberIds: ['bob']);
+      expect(world.keys.claims.map((c) => c.$2), everyElement(isEmpty));
+      expect(world.keys.lookups.map((l) => l.$2), everyElement(isEmpty));
+
+      final b1 = world.crypto('b1');
+      await b1.sync(g.id);
+      await world.store('b1').write(() => world.store('b1').deleteGroup(g.id));
+      await b1.sync(g.id);
+      world.keys.claims.clear();
+      world.keys.lookups.clear();
+      expect(
+        await a1.addRejoinDevices(g.id, server.groupFor(g.id, 'alice')),
+        1,
+      );
+      expect(world.keys.claims, [('bob', g.id)]);
+      expect(world.keys.lookups, hasLength(1));
+      expect(world.keys.lookups.single.$2, g.id);
+    });
   });
 }
 
@@ -693,10 +813,29 @@ class _World {
     );
     _owner[name] = user;
     server.deviceOwner[id] = user;
-    keys.devices
+    keys.byUser
         .putIfAbsent(user, () => [])
-        .add(_KeyDevice(id, [...pkgs.keyPackages]));
+        .add(_KeyDevice(id, created.signaturePublicKey, [...pkgs.keyPackages]));
   }
+
+  /// Key packages whose credential names [name]'s device id but carry
+  /// another key (a malicious server or a stolen session's upload, audit
+  /// K-1/K-2).
+  Future<List<Uint8List>> forgedPackages(String name) async {
+    final forger = _engine.createDeviceWithKey(
+      Uint8List.fromList(utf8.encode(_dev(name))),
+      Uint8List.fromList(List.filled(32, 7)),
+    );
+    final pkgs = await _engine.generateKeyPackages(
+      forger.deviceState,
+      count: 3,
+      lastResort: false,
+    );
+    return pkgs.keyPackages;
+  }
+
+  _KeyDevice keyDevice(String name) => keys.byUser[_owner[name]!]!
+      .firstWhere((d) => d.id == _dev(name));
 
   _Store store(String name) => _stores[name]!;
 
@@ -716,7 +855,7 @@ class _World {
       ackDelay: (delay) async => server.delays.add(delay),
       ownDeviceIds: () async {
         listCalls++;
-        return [for (final d in keys.devices[_owner[name]!]!) d.id];
+        return [for (final d in keys.byUser[_owner[name]!]!) d.id];
       },
     ),
   );
@@ -732,14 +871,33 @@ class _World {
 }
 
 class _KeyDevice {
-  _KeyDevice(this.id, this.packages);
+  _KeyDevice(this.id, this.key, this.packages);
 
   final String id;
+
+  /// The signature key the directory lists for the device.
+  final Uint8List key;
   final List<Uint8List> packages;
+
+  /// Listed with `inactive` (unseen for 30 days).
+  bool inactive = false;
+
+  /// Listed with `held_until` (the new-device hold).
+  DateTime? heldUntil;
+
+  /// A server that answers a claim with another key than the directory's.
+  Uint8List? claimKey;
 }
 
 class _Keys implements GroupKeyClaims {
-  final Map<String, List<_KeyDevice>> devices = {};
+  /// Each user's key devices.
+  final Map<String, List<_KeyDevice>> byUser = {};
+
+  /// The user claimed for and the group id of every claim, in order.
+  final List<(String, String)> claims = [];
+
+  /// The users and group id of every `GetKeyDevices`, in order.
+  final List<(List<String>, String)> lookups = [];
 
   @override
   Future<kpb.ClaimKeyPackagesResponse> claim({
@@ -748,8 +906,9 @@ class _Keys implements GroupKeyClaims {
     required String idempotencyKey,
     String groupId = '',
   }) async {
+    claims.add((userId, groupId));
     final out = kpb.ClaimKeyPackagesResponse();
-    for (final d in devices[userId] ?? const <_KeyDevice>[]) {
+    for (final d in byUser[userId] ?? const <_KeyDevice>[]) {
       if (d.id == excludeDeviceId) continue;
       if (d.packages.isEmpty) {
         out.keyPackages.add(
@@ -760,12 +919,40 @@ class _Keys implements GroupKeyClaims {
       out.keyPackages.add(
         kpb.ClaimedKeyPackage(
           deviceId: d.id,
+          signaturePublicKey: d.claimKey ?? d.key,
           keyPackage: d.packages.removeAt(0),
           hasKeyPackage_4: true,
         ),
       );
     }
     return out;
+  }
+
+  @override
+  Future<kpb.GetKeyDevicesResponse> devices({
+    required List<String> userIds,
+    String groupId = '',
+  }) async {
+    lookups.add((List.of(userIds), groupId));
+    return kpb.GetKeyDevicesResponse(
+      users: [
+        for (final uid in userIds)
+          kpb.UserKeyDevices(
+            userId: uid,
+            devices: [
+              for (final d in byUser[uid] ?? const <_KeyDevice>[])
+                kpb.KeyDevice(
+                  deviceId: d.id,
+                  signaturePublicKey: d.key,
+                  inactive: d.inactive,
+                  heldUntil: d.heldUntil == null
+                      ? null
+                      : tpb.Timestamp.fromDateTime(d.heldUntil!),
+                ),
+            ],
+          ),
+      ],
+    );
   }
 }
 

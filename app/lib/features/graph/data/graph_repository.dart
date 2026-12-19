@@ -488,8 +488,31 @@ class GraphRepository {
     );
   }
 
-  /// The caller's own blocked accounts, newest first. Never includes users
-  /// who blocked the caller back (showing them would leak the block to the caller before the caller's block is undone).
+  /// Accounts [userId] has as followers that the caller follows ("followed
+  /// by people you follow"), in the caller's following order. Same
+  /// visibility rules as [listFollowers]; never the caller's own uid. A page
+  /// may be short or empty while more exist (the server walks the caller's
+  /// following in bounded chunks).
+  Future<GraphPage> listMutuals({
+    required String userId,
+    required int pageSize,
+    required String pageToken,
+  }) {
+    return _listUsers(
+      () => _apiClient.graph.listMutuals(
+        graph.ListMutualsRequest(
+          userId: userId,
+          pageSize: pageSize,
+          pageToken: pageToken,
+        ),
+      ),
+      (response) => (response.users, response.nextPageToken),
+    );
+  }
+
+  /// The caller's own blocked accounts, newest first. A user who also
+  /// blocked the caller comes back as an `unavailable` row (only `user_id`
+  /// set): it can still be unblocked, but shows no profile.
   Future<GraphPage> listBlockedUsers({
     required int pageSize,
     required String pageToken,
@@ -502,7 +525,8 @@ class GraphRepository {
     );
   }
 
-  /// The caller's own muted accounts, newest first.
+  /// The caller's own muted accounts, newest first. A user who blocked the
+  /// caller comes back as an `unavailable` row, as in [listBlockedUsers].
   Future<GraphPage> listMutedUsers({
     required int pageSize,
     required String pageToken,

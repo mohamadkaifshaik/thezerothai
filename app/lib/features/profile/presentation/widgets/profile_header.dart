@@ -22,7 +22,9 @@ import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/layout/app_surface.dart';
 import '../../../../shared/widgets/user/follow_button.dart';
 import '../../../../shared/widgets/post/card/post_card.dart'
-    show PostLinkPreview, launchPostLink;
+    show launchPostLink;
+import '../../../../shared/widgets/post/card/post_trust_widgets.dart'
+    show ReplyLimitsNotice;
 import '../../../graph/data/graph_repository.dart';
 import '../../../graph/domain/graph_list_extra.dart';
 import '../../../graph/presentation/bloc/relationship_cubit.dart';
@@ -33,6 +35,7 @@ import '../../../lists/presentation/widgets/add_to_lists_sheet.dart';
 import '../../../moderation/presentation/report_sheet.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../../../shared/widgets/user/protected_badge.dart';
+import '../../../../shared/widgets/user/verification_tier_badge.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../core/share/share_links.dart';
 import '../../../../shared/widgets/post/menus/post_share_menu.dart';
@@ -40,6 +43,7 @@ import '../../../../shared/widgets/primitives/display/app_chip.dart';
 import '../../../../shared/widgets/primitives/display/app_rings.dart';
 import 'block_confirmation_dialog.dart';
 import 'profile_cover_band.dart';
+import 'profile_social_links_row.dart';
 
 part 'profile_hero.dart';
 part 'profile_phone_header.dart';
@@ -429,40 +433,51 @@ class _ProfileHeaderBody extends StatelessWidget {
                           Text(profile.bio, style: theme.textTheme.bodyLarge),
                           const SizedBox(height: AppSpacing.md),
                         ],
+                        if (profile.limitsReplies) ...[
+                          const ReplyLimitsNotice(),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
+                        if (profile.hasVerificationTier()) ...[
+                          VerificationTierBadge(tier: profile.verificationTier),
+                          const SizedBox(height: AppSpacing.sm),
+                        ],
                         if (location.isNotEmpty ||
                             website != null ||
+                            profile.socialLinks.isNotEmpty ||
+                            postLinks(profile.bio).isNotEmpty ||
                             joined != null) ...[
-                          Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: AppSpacing.md,
-                            children: [
-                              if (location.isNotEmpty)
-                                _MetaRow(
-                                  icon: Icons.location_on_outlined,
-                                  text: location,
-                                  semanticLabel: 'Location: $location',
-                                ),
-                              if (website != null)
-                                _MetaRow(
-                                  icon: Icons.link,
-                                  text: website.host,
-                                  semanticLabel: 'Website: ${website.host}',
-                                  onTap: interactive
-                                      ? () => _openWebsite(
-                                          context,
-                                          website.uri,
-                                          onOpenWebsite,
-                                        )
-                                      : null,
-                                  looksLikeLink: true,
-                                ),
-                              if (joined != null)
-                                _MetaRow(
-                                  icon: Icons.calendar_month_outlined,
-                                  text: joined,
-                                ),
-                            ],
-                          ),
+                          if (website != null ||
+                              profile.socialLinks.isNotEmpty ||
+                              postLinks(profile.bio).isNotEmpty) ...[
+                            ProfileSocialLinksRow(
+                              websiteUri: website?.uri,
+                              websiteLabel: website?.host,
+                              socialLinks: profile.socialLinks,
+                              uris: postLinks(profile.bio),
+                              interactive: interactive,
+                              onOpen: (uri) =>
+                                  _openWebsite(context, uri, onOpenWebsite),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                          ],
+                          if (location.isNotEmpty || joined != null)
+                            Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: AppSpacing.md,
+                              children: [
+                                if (location.isNotEmpty)
+                                  _MetaRow(
+                                    icon: Icons.location_on_outlined,
+                                    text: location,
+                                    semanticLabel: 'Location: $location',
+                                  ),
+                                if (joined != null)
+                                  _MetaRow(
+                                    icon: Icons.calendar_month_outlined,
+                                    text: joined,
+                                  ),
+                              ],
+                            ),
                           const SizedBox(height: AppSpacing.sm),
                         ],
                         if (isBlocking)
@@ -947,3 +962,4 @@ class _OverflowMenu extends StatelessWidget {
     );
   }
 }
+

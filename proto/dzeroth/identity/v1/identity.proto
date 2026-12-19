@@ -192,6 +192,17 @@ service IdentityService {
   // in with and the account's last method that can sign in (FAILED_PRECONDITION). A retry is safe: a method that is
   // already gone is skipped, and the cut and revoke run again.
   rpc RemoveSignInMethod(RemoveSignInMethodRequest) returns (RemoveSignInMethodResponse);
+
+  // EndOtherSessions ends every session of the caller's account that signed in before this one: it advances
+  // users/{uid}.sessionsValidAfter to max(stored, this token's auth_time), so those sessions get UNAUTHENTICATED +
+  // SESSION_ENDED on every RPC until they sign in again (another server instance may accept them for up to 60 s).
+  // This session is kept. It does not revoke refresh tokens: the app calls it right after a Firebase password change,
+  // which already revoked every other session's refresh token, and only the API's own cut was missing.
+  // Needs a recent sign-in (ACCOUNT_DELETE_REAUTH_MAX_AGE, else FAILED_PRECONDITION + REAUTH_REQUIRED) and a token
+  // that Firebase has not revoked since it was minted (checked against Firebase Auth on every call). Idempotent: the
+  // cut only moves forward, so a retry writes nothing. 1 Auth read, 1 Firestore transaction (1 read, at most 1 write).
+  // Writes one PII-safe auth_event=sessions_ended audit line with the reason.
+  rpc EndOtherSessions(EndOtherSessionsRequest) returns (EndOtherSessionsResponse);
 }
 
 enum AccountStatus {
@@ -265,6 +276,42 @@ message Profile {
   string public_id = 21 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_PUBLIC_ID];
   // Optional public status shown under the display name. Empty when unset.
   string profile_status = 22;
+  // True when default_reply_policy restricts replies (FOLLOWING or MENTIONED_ONLY). Derived on read from
+  // users/{uid}.defaultReplyPolicy with 0 extra reads. Omitted (false) while FEATURE_TRANSPARENT_REPLIES is globally off.
+  bool limits_replies = 23;
+  // Account's default reply policy for new posts. UNSPECIFIED == EVERYONE. Omitted while FEATURE_TRANSPARENT_REPLIES is globally off.
+  DefaultReplyPolicy default_reply_policy = 24;
+  // Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+  // Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
+  dzeroth.common.v1.VerificationTier verification_tier = 25;
+  // Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn): at most 5 entries,
+  // at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
+  repeated SocialLink social_links = 26;
+}
+
+// Supported social platforms for structured profile links.
+enum SocialPlatform {
+  SOCIAL_PLATFORM_UNSPECIFIED = 0;
+  SOCIAL_PLATFORM_X = 1;
+  SOCIAL_PLATFORM_INSTAGRAM = 2;
+  SOCIAL_PLATFORM_FACEBOOK = 3;
+  SOCIAL_PLATFORM_YOUTUBE = 4;
+  SOCIAL_PLATFORM_LINKEDIN = 5;
+}
+
+// A single structured social profile link on a user's profile.
+message SocialLink {
+  SocialPlatform platform = 1;
+  // Canonical HTTPS URL, e.g. "https://x.com/handle". Max 200 characters.
+  string url = 2;
+}
+
+// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
+enum DefaultReplyPolicy {
+  DEFAULT_REPLY_POLICY_UNSPECIFIED = 0;
+  DEFAULT_REPLY_POLICY_EVERYONE = 1;
+  DEFAULT_REPLY_POLICY_FOLLOWING = 2;
+  DEFAULT_REPLY_POLICY_MENTIONED_ONLY = 3;
 }
 
 // Who may start a direct message with an account. Existing accepted conversations always keep working.
@@ -407,6 +454,16 @@ message UpdateProfileRequest {
   optional DmPolicy dm_policy = 10;
   // At most 30 code points after trim and NFC, on one line. "" clears it.
   optional string profile_status = 12;
+  // Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
+  // the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
+  optional DefaultReplyPolicy default_reply_policy = 13;
+  // Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn). Applied only when
+  // update_social_links is true so partial updates that do not touch links never wipe stored entries.
+  // At most 5 entries, at most 1 per platform, https:// only, max 200 characters, host must match platform.
+  // Setting a non-empty list needs FEATURE_PROFILE_EXTRAS on; sending an empty list with update_social_links=true clears them.
+  repeated SocialLink social_links = 14;
+  // Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
+  optional bool update_social_links = 15;
 }
 
 message UpdateProfileResponse {
@@ -578,6 +635,24 @@ message ConfirmSignInMethodsResponse {
 message RemoveSignInMethodRequest {
   string idempotency_key = 1;
   string method_ref = 2;
+}
+
+// Why the app asks to end the account's other sessions; only logged.
+enum EndSessionsReason {
+  END_SESSIONS_REASON_UNSPECIFIED = 0;
+  // The user just changed their password in the app.
+  END_SESSIONS_REASON_PASSWORD_CHANGED = 1;
+  // The user asked to sign out every other device.
+  END_SESSIONS_REASON_USER_REQUESTED = 2;
+}
+
+message EndOtherSessionsRequest {
+  EndSessionsReason reason = 1;
+}
+
+message EndOtherSessionsResponse {
+  // The account's session cut after the call: every session that signed in before it is refused.
+  google.protobuf.Timestamp sessions_valid_after = 1;
 }
 
 message RemoveSignInMethodResponse {

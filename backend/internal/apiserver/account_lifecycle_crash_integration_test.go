@@ -505,10 +505,16 @@ func (e *lifecycleEnv) digest(t *testing.T, r richAccount) string {
 func (e *lifecycleEnv) requireRichErased(t *testing.T, r richAccount) {
 	t.Helper()
 	ctx := context.Background()
-	for _, path := range []string{"users/" + r.a.uid, "graph/" + r.a.uid, "quotas/" + r.a.uid, "handles/" + strings.ToLower(r.handle), "exports/" + r.exportID} {
+	for _, path := range []string{"users/" + r.a.uid, "graph/" + r.a.uid, "quotas/" + r.a.uid, "exports/" + r.exportID} {
 		if fsDocExists(t, e.fs, path) {
 			t.Errorf("%s survived", path)
 		}
+	}
+	// The handle stays as a hold that names nobody (identity.DeletedHandleHold), so nobody can claim it at once.
+	if snap, err := e.fs.Doc("handles/" + strings.ToLower(r.handle)).Get(ctx); err != nil {
+		t.Errorf("handles/%s: %v, want a held document", strings.ToLower(r.handle), err)
+	} else if uid, _ := snap.DataAt("uid"); uid != "" {
+		t.Errorf("handles/%s still names uid %v", strings.ToLower(r.handle), uid)
 	}
 	if present, _ := e.authUser(t, r.a.uid); present {
 		t.Error("the Firebase Auth user survived")

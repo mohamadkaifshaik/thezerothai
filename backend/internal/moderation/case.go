@@ -166,6 +166,8 @@ type Case struct {
 	HoldReason string
 	// LinkFlags is the union of the link signals of every report folded in (sorted).
 	LinkFlags []LinkFlag
+	// Cluster is the bounded anti-brigading signal summary (FEATURE_REPORT_INTEGRITY).
+	Cluster ClusterSummary
 }
 
 // Hold reasons.
@@ -186,7 +188,14 @@ func (c Case) ClaimLive(now time.Time) bool {
 //
 // A CHILD_SAFETY report places the preservation hold; addReport returns true when this report placed it.
 func (c *Case) addReport(reason Reason, age ReporterAge, newReporter bool, at time.Time, flags []LinkFlag) (newHold bool) {
-	w := age.Weight()
+	return c.addReportWithWeight(reason, age, age.Weight(), newReporter, at, flags)
+}
+
+func (c *Case) addReportWithWeight(reason Reason, age ReporterAge, weight float64, newReporter bool, at time.Time, flags []LinkFlag) (newHold bool) {
+	w := weight
+	if w <= 0 {
+		w = age.Weight()
+	}
 	if newReporter {
 		c.ReporterCount++
 		c.Weighted += w

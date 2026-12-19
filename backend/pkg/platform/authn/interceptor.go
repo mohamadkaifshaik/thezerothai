@@ -72,6 +72,7 @@ func IDTokenInterceptor(verifier IDTokenVerifier) connect.UnaryInterceptorFunc {
 			authz := req.Header().Get("Authorization")
 			const prefix = "Bearer "
 			if !strings.HasPrefix(authz, prefix) || len(authz) <= len(prefix) {
+				logger.SetRequestField(ctx, fieldAuthFail, authFailMissing)
 				return nil, apierr.ToConnect(apierr.New(
 					connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
 					"missing bearer token",
@@ -79,6 +80,7 @@ func IDTokenInterceptor(verifier IDTokenVerifier) connect.UnaryInterceptorFunc {
 			}
 			claims, err := verifier.VerifyIDToken(ctx, strings.TrimPrefix(authz, prefix))
 			if err != nil {
+				logger.SetRequestField(ctx, fieldAuthFail, tokenFailReason(err))
 				return nil, apierr.ToConnect(apierr.New(
 					connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
 					"invalid or expired sign-in, please sign in again",
@@ -88,6 +90,7 @@ func IDTokenInterceptor(verifier IDTokenVerifier) connect.UnaryInterceptorFunc {
 			// separator) never reaches a module. Rejected before any Firestore read.
 			if !ids.ValidUID(claims.UID) {
 				slog.Default().Warn("uid_format_rejected", "uid_hash", logger.HashUID(claims.UID))
+				logger.SetRequestField(ctx, fieldAuthFail, authFailUIDFormat)
 				return nil, apierr.ToConnect(apierr.New(
 					connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
 					"invalid or expired sign-in, please sign in again",
@@ -175,11 +178,32 @@ func ProfileExemptProcedures(procedures ...string) map[string]struct{} {
 	return set
 }
 
+// FreshAccountStatusProvider is an optional AccountStatusProvider extension: the same lookup without any short-lived
+// "no profile yet" cache, so a profile created through another instance is seen at once. Only the procedures named by
+// RecheckWhenMissing use it, and only after the cached lookup said "no profile".
+type FreshAccountStatusProvider interface {
+	FreshAccountStatus(ctx context.Context, uid string) (exists bool, status AccountStatus, err error)
+}
+
 // AccountStatusOption configures AccountStatusInterceptor.
 type AccountStatusOption func(*accountStatusConfig)
 
 type accountStatusConfig struct {
 	allowRestricted map[string]struct{}
+	recheckMissing  map[string]struct{}
+}
+
+// RecheckWhenMissing makes these procedures look again, with the provider's FreshAccountStatusProvider lookup, when the
+// cached lookup says the caller has no profile (onboarding audit P1-1). GetMe is the call the app makes right after
+// CreateProfile, which may have committed through another instance whose write this instance's negative cache never saw;
+// answering it PROFILE_REQUIRED from that cache shows a just-signed-up user an error screen. A provider without the fresh
+// lookup keeps the cached answer.
+func RecheckWhenMissing(procedures ...string) AccountStatusOption {
+	return func(c *accountStatusConfig) {
+		for _, p := range procedures {
+			c.recheckMissing[p] = struct{}{}
+		}
+	}
 }
 
 // AllowRestricted lets a SUSPENDED or DELETING caller through to exactly these procedures, and no others
@@ -198,7 +222,8 @@ func AllowRestricted(procedures ...string) AccountStatusOption {
 // procedure not in exempt, except the procedures named by AllowRestricted. Must run after
 // IDTokenInterceptor.
 func AccountStatusInterceptor(provider AccountStatusProvider, exempt map[string]struct{}, opts ...AccountStatusOption) connect.UnaryInterceptorFunc {
-	cfg := accountStatusConfig{allowRestricted: map[string]struct{}{}}
+	cfg := accountStatusConfig{allowRestricted: map[string]struct{}{}, recheckMissing: map[string]struct{}{}}
+	fresh, _ := provider.(FreshAccountStatusProvider)
 	for _, o := range opts {
 		o(&cfg)
 	}
@@ -212,6 +237,11 @@ func AccountStatusInterceptor(provider AccountStatusProvider, exempt map[string]
 				return nil, apierr.ToConnect(apierr.New(connect.CodeUnauthenticated, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "unauthenticated"))
 			}
 			exists, status, err := provider.AccountStatus(ctx, uid)
+			if err == nil && !exists && fresh != nil {
+				if _, ok := cfg.recheckMissing[req.Spec().Procedure]; ok {
+					exists, status, err = fresh.FreshAccountStatus(ctx, uid)
+				}
+			}
 			if err != nil {
 				// M3: return the raw *apierr.Error (cause attached), not apierr.ToConnect(...) — this
 				// interceptor runs before mw.ErrorMapping in the chain and never calls next() on this path,

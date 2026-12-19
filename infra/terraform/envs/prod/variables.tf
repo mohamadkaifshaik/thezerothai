@@ -93,13 +93,13 @@ variable "ios_key_uid" {
 }
 
 variable "app_check_mode" {
-  description = "APP_CHECK_MODE for prod Cloud Run API: off | monitor | enforce. Flip to enforce in prod.tfvars only after Play Integrity / App Attest release attestation is verified."
+  description = "APP_CHECK_MODE for prod Cloud Run API: monitor | enforce (the server refuses to start with anything else). Flip to enforce in prod.tfvars only after Play Integrity / App Attest release attestation is verified."
   type        = string
   default     = "monitor"
 
   validation {
-    condition     = contains(["off", "monitor", "enforce"], var.app_check_mode)
-    error_message = "app_check_mode must be one of: off, monitor, enforce."
+    condition     = contains(["monitor", "enforce"], var.app_check_mode)
+    error_message = "app_check_mode must be one of: monitor, enforce. The server accepts no other value (backend/pkg/platform/config/modes.go)."
   }
 }
 
@@ -1875,6 +1875,34 @@ variable "feature_bookmark_history_percent" {
   }
 }
 
+variable "feature_full_story" {
+  description = "FEATURE_FULL_STORY rollout mode for Full Story (story timelines, community notes, scam link warnings): off | allowlist | percent | on. Default off in every environment; ramp deliberately."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_full_story)
+    error_message = "feature_full_story must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_full_story_allowlist" {
+  description = "FEATURE_FULL_STORY_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_full_story_percent" {
+  description = "FEATURE_FULL_STORY_PERCENT: integer 0-100, the share of users enabled in percent mode."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_full_story_percent >= 0 && var.feature_full_story_percent <= 100 && floor(var.feature_full_story_percent) == var.feature_full_story_percent
+    error_message = "feature_full_story_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_article_images" {
   description = "FEATURE_ARTICLE_IMAGES rollout mode for image blocks inside articles: off | allowlist | percent | on. Default off in every environment; ramp deliberately."
   type        = string
@@ -2234,7 +2262,7 @@ variable "feature_chat_media_percent" {
 }
 
 variable "feature_device_hold" {
-  description = "FEATURE_DEVICE_HOLD rollout mode for the new-device hold (a new encryption device of a user who already has one gets no new messages for 24 h or until another device approves it; ApproveKeyDevice): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  description = "FEATURE_DEVICE_HOLD rollout mode for the new-device hold (a new encryption device of a user who already has one gets no new messages for 24 h or until another device approves it; ApproveKeyDevice): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: on in dev (allowlist of at most 6) and in prod (allowlist of at most 6, percent up to 100; Keys audit K-5), with a rollback floor at #1314."
   type        = string
   default     = "off"
 
@@ -2258,5 +2286,33 @@ variable "feature_device_hold_percent" {
   validation {
     condition     = var.feature_device_hold_percent >= 0 && var.feature_device_hold_percent <= 100 && floor(var.feature_device_hold_percent) == var.feature_device_hold_percent
     error_message = "feature_device_hold_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_keys_signed_writes" {
+  description = "FEATURE_KEYS_SIGNED_WRITES rollout mode for device-signed key writes (Keys audit K-2: UploadKeyPackages and a SIGN_OUT RemoveKeyDevice need a proof signed by one of the user's devices, X-Dz-Device-Proof): off | allowlist | percent | on. Default off. Turn on only for users whose app builds sign. Ceiling in scripts/promotion/flag-ceiling.json: dev allowlist of at most 6, no prod raise."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_keys_signed_writes)
+    error_message = "feature_keys_signed_writes must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_keys_signed_writes_allowlist" {
+  description = "FEATURE_KEYS_SIGNED_WRITES_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_keys_signed_writes_percent" {
+  description = "FEATURE_KEYS_SIGNED_WRITES_PERCENT: 0-100, only meaningful when feature_keys_signed_writes = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_keys_signed_writes_percent >= 0 && var.feature_keys_signed_writes_percent <= 100 && floor(var.feature_keys_signed_writes_percent) == var.feature_keys_signed_writes_percent
+    error_message = "feature_keys_signed_writes_percent must be an integer 0-100."
   }
 }

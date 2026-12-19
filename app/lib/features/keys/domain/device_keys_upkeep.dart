@@ -111,11 +111,19 @@ extension _Upkeep on DeviceKeysService {
     Future<pb.UploadKeyPackagesResponse> upload() => _publish(
       local.id,
       epoch,
-      () => _repo.uploadKeyPackages(
+      // Keys audit K-2: signed by this device over exactly these packages.
+      () async => _repo.uploadKeyPackages(
         deviceId: local.id,
         keyPackages: batch.oneTime,
         lastResortKeyPackage: batch.lastResort,
         idempotencyKey: key,
+        proof: await _signWrite(
+          vault,
+          DeviceWriteOp.upload,
+          local.id,
+          keyPackages: batch.oneTime,
+          lastResort: batch.lastResort,
+        ),
       ),
     );
     try {
@@ -155,8 +163,16 @@ extension _Upkeep on DeviceKeysService {
         rethrow;
       }
       check();
+      // Keys audit (Phase E): a blind retry could publish again packages
+      // that landed and were claimed meanwhile. The pool count tells which:
+      // unchanged, the batch did not land and is sent again (same key, same
+      // bytes); grown by exactly the batch, it landed; anything else is left
+      // to the next run, which clears a batch whose count changed.
+      final landed = await _uploadLanded(local.id, batch);
+      check();
+      if (landed == null) rethrow;
       // A refusal on this retry cannot resolve the first attempt.
-      await upload();
+      if (!landed) await upload();
     }
     check();
     await _persist(vault, uid, (tx) async {
@@ -179,6 +195,30 @@ extension _Upkeep on DeviceKeysService {
     });
     // A last-resort-only batch sent at the cap: the pool is still capped.
     if (cap != null) throw cap;
+  }
+
+  /// Whether [batch], whose upload's outcome is unknown, is in the pool:
+  /// false when the pool count is still the one it was generated for, true
+  /// when it grew by exactly its one-time packages (and the last-resort
+  /// package it carried is held), null when the list fails or shows
+  /// anything else.
+  Future<bool?> _uploadLanded(String deviceId, PendingUpload batch) async {
+    try {
+      final list = await _deadline(_repo.listMine());
+      for (final d in list.devices) {
+        if (d.deviceId != deviceId) continue;
+        final count = _poolCount(d.keyPackageCount);
+        if (count == batch.countBefore) return false;
+        if (count == batch.countBefore + batch.oneTime.length &&
+            (batch.lastResort == null || d.hasLastResort)) {
+          return true;
+        }
+        return null;
+      }
+      return null;
+    } on Exception {
+      return null;
+    }
   }
 
   Future<_Local> _loadOrCreate(SecureVault v) async {

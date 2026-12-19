@@ -13,6 +13,7 @@ import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/data/keys_repository.dart';
+import 'package:dzeroth/features/keys/domain/device_write_proof.dart';
 import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/commit_runner.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/conversation/conversation_context.dart';
@@ -1923,6 +1924,7 @@ class RigKeys implements KeysRepository {
     required String deviceId,
     required String idempotencyKey,
     required kpb.RemoveReason reason,
+    DeviceWriteProof? proof,
   }) async {
     removeCalls.add((deviceId: deviceId, key: idempotencyKey, reason: reason));
     final error = removeError;

@@ -67,6 +67,9 @@ const (
 	// PostServiceGetPostCountersProcedure is the fully-qualified name of the PostService's
 	// GetPostCounters RPC.
 	PostServiceGetPostCountersProcedure = "/dzeroth.posts.v1.PostService/GetPostCounters"
+	// PostServiceSetReplyHiddenProcedure is the fully-qualified name of the PostService's
+	// SetReplyHidden RPC.
+	PostServiceSetReplyHiddenProcedure = "/dzeroth.posts.v1.PostService/SetReplyHidden"
 )
 
 // PostServiceClient is a client for the dzeroth.posts.v1.PostService service.
@@ -310,6 +313,10 @@ type PostServiceClient interface {
 	// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
 	// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
 	GetPostCounters(context.Context, *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error)
+	// Hide or unhide a reply in a conversation authored by the caller (conversation root's author only).
+	// Behind FEATURE_TRANSPARENT_REPLIES (on for the caller). Sets posts/{reply_post_id}.hiddenByAuthor
+	// (0 extra reads on GetThread). Never touches or reveals the caller's block/mute graph.
+	SetReplyHidden(context.Context, *connect.Request[v1.SetReplyHiddenRequest]) (*connect.Response[v1.SetReplyHiddenResponse], error)
 }
 
 // NewPostServiceClient constructs a client for the dzeroth.posts.v1.PostService service. By
@@ -394,6 +401,12 @@ func NewPostServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		setReplyHidden: connect.NewClient[v1.SetReplyHiddenRequest, v1.SetReplyHiddenResponse](
+			httpClient,
+			baseURL+PostServiceSetReplyHiddenProcedure,
+			connect.WithSchema(postServiceMethods.ByName("SetReplyHidden")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -410,6 +423,7 @@ type postServiceClient struct {
 	publishScheduledPostNow *connect.Client[v1.PublishScheduledPostNowRequest, v1.PublishScheduledPostNowResponse]
 	updateScheduledPost     *connect.Client[v1.UpdateScheduledPostRequest, v1.UpdateScheduledPostResponse]
 	getPostCounters         *connect.Client[v1.GetPostCountersRequest, v1.GetPostCountersResponse]
+	setReplyHidden          *connect.Client[v1.SetReplyHiddenRequest, v1.SetReplyHiddenResponse]
 }
 
 // CreatePost calls dzeroth.posts.v1.PostService.CreatePost.
@@ -465,6 +479,11 @@ func (c *postServiceClient) UpdateScheduledPost(ctx context.Context, req *connec
 // GetPostCounters calls dzeroth.posts.v1.PostService.GetPostCounters.
 func (c *postServiceClient) GetPostCounters(ctx context.Context, req *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error) {
 	return c.getPostCounters.CallUnary(ctx, req)
+}
+
+// SetReplyHidden calls dzeroth.posts.v1.PostService.SetReplyHidden.
+func (c *postServiceClient) SetReplyHidden(ctx context.Context, req *connect.Request[v1.SetReplyHiddenRequest]) (*connect.Response[v1.SetReplyHiddenResponse], error) {
+	return c.setReplyHidden.CallUnary(ctx, req)
 }
 
 // PostServiceHandler is an implementation of the dzeroth.posts.v1.PostService service.
@@ -708,6 +727,10 @@ type PostServiceHandler interface {
 	// Missing, deleted, hidden, blocked, protected-inaccessible, or repost ids are silently omitted.
 	// No media URL signing or author hydration runs; served from the 60 s in-memory posts cache on hit.
 	GetPostCounters(context.Context, *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error)
+	// Hide or unhide a reply in a conversation authored by the caller (conversation root's author only).
+	// Behind FEATURE_TRANSPARENT_REPLIES (on for the caller). Sets posts/{reply_post_id}.hiddenByAuthor
+	// (0 extra reads on GetThread). Never touches or reveals the caller's block/mute graph.
+	SetReplyHidden(context.Context, *connect.Request[v1.SetReplyHiddenRequest]) (*connect.Response[v1.SetReplyHiddenResponse], error)
 }
 
 // NewPostServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -788,6 +811,12 @@ func NewPostServiceHandler(svc PostServiceHandler, opts ...connect.HandlerOption
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	postServiceSetReplyHiddenHandler := connect.NewUnaryHandler(
+		PostServiceSetReplyHiddenProcedure,
+		svc.SetReplyHidden,
+		connect.WithSchema(postServiceMethods.ByName("SetReplyHidden")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.posts.v1.PostService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PostServiceCreatePostProcedure:
@@ -812,6 +841,8 @@ func NewPostServiceHandler(svc PostServiceHandler, opts ...connect.HandlerOption
 			postServiceUpdateScheduledPostHandler.ServeHTTP(w, r)
 		case PostServiceGetPostCountersProcedure:
 			postServiceGetPostCountersHandler.ServeHTTP(w, r)
+		case PostServiceSetReplyHiddenProcedure:
+			postServiceSetReplyHiddenHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -863,4 +894,8 @@ func (UnimplementedPostServiceHandler) UpdateScheduledPost(context.Context, *con
 
 func (UnimplementedPostServiceHandler) GetPostCounters(context.Context, *connect.Request[v1.GetPostCountersRequest]) (*connect.Response[v1.GetPostCountersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.posts.v1.PostService.GetPostCounters is not implemented"))
+}
+
+func (UnimplementedPostServiceHandler) SetReplyHidden(context.Context, *connect.Request[v1.SetReplyHiddenRequest]) (*connect.Response[v1.SetReplyHiddenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.posts.v1.PostService.SetReplyHidden is not implemented"))
 }

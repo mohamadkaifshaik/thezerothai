@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -14,11 +15,15 @@ import (
 // publishTimeout bounds the producer-side publish so a slow Pub/Sub can never stall a follow or a post.
 const publishTimeout = 3 * time.Second
 
-// prepare applies the producer-side filters: drop self-actions and recipients the flag is off
-// for. ok=false means there is nothing to send (0 cost).
-func prepare(e Event, fl FlagChecker, now time.Time) (Event, bool) {
-	out := e
-	out.RecipientIDs = make([]string, 0, len(e.RecipientIDs))
+// prepare applies the producer-side filters: drop self-actions and recipients the flag is off for, then split what is
+// left into events of at most MaxRecipientsPerEvent recipients each (the fan-out's per-delivery bound), in order. A
+// list longer than MaxRecipientsPerEmit is cut there first and truncated reports it. An empty result means there is
+// nothing to send (0 cost); a chunk that fails validateEvent is left out.
+//
+// Splitting replaced a silent cut at MaxRecipientsPerEvent that dropped every recipient past the 10th: a group sync
+// nudge to a 32-member group reached only 10 members, and a join request only 10 of a community's 11 moderators.
+func prepare(e Event, fl FlagChecker, now time.Time) (chunks []Event, truncated bool) {
+	recipients := make([]string, 0, len(e.RecipientIDs))
 	seen := map[string]bool{}
 	for _, r := range e.RecipientIDs {
 		if r == "" || (r == e.ActorID && !e.Type.allowsSelfRecipient()) || seen[r] {
@@ -28,15 +33,24 @@ func prepare(e Event, fl FlagChecker, now time.Time) (Event, bool) {
 		if !recipientFlagsOn(fl, r, e.Type) {
 			continue
 		}
-		out.RecipientIDs = append(out.RecipientIDs, r)
+		recipients = append(recipients, r)
 	}
-	if len(out.RecipientIDs) > MaxRecipientsPerEvent {
-		out.RecipientIDs = out.RecipientIDs[:MaxRecipientsPerEvent]
+	if len(recipients) > MaxRecipientsPerEmit {
+		recipients, truncated = recipients[:MaxRecipientsPerEmit], true
 	}
-	if out.At.IsZero() {
-		out.At = now
+	at := e.At
+	if at.IsZero() {
+		at = now
 	}
-	return out, len(out.RecipientIDs) > 0 && validateEvent(out) == ""
+	for start := 0; start < len(recipients); start += MaxRecipientsPerEvent {
+		c := e
+		c.RecipientIDs = recipients[start:min(start+MaxRecipientsPerEvent, len(recipients))]
+		c.At = at
+		if validateEvent(c) == "" {
+			chunks = append(chunks, c)
+		}
+	}
+	return chunks, truncated
 }
 
 // recipientFlagsOn reports whether uid may receive an event of type t: `notifications` for every type, and also
@@ -48,7 +62,7 @@ func recipientFlagsOn(fl FlagChecker, uid string, t Type) bool {
 	if !fl.Enabled(uid, FlagName) {
 		return false
 	}
-	return !t.pushOnly() || fl.Enabled(uid, MessagingFlagName)
+	return !t.messaging() || fl.Enabled(uid, MessagingFlagName)
 }
 
 // RecipientCap is the per-actor daily cap on notification recipients (security audit N-1). Every
@@ -95,8 +109,14 @@ func (c *RecipientCap) Admit(actor string, n int) (ok bool, limit int64, newAcco
 // dropped whole chunks for an organiser with less than a chunk of budget left. TypeBeaconUpdated (F28) for the same
 // reasons: the same bounded audience, and a dropped "the time changed" notice leaves people at the wrong time; its
 // volume is bounded by the beacons write rate limit (RATE_LIMIT_BEACONS_WRITE_PER_MIN) and the edit-before-start rule.
+//
+// The push-only messaging types (message, group_message, message_sync, message_read, group_sync) are exempt too (P0-3):
+// they are one-to-one or group-bounded deliveries, not social reach, and charging them let 50 recipient-pushes a day
+// (a new account's tier; a couple of messages in a large group) silently stop every later DM push, read receipt and MLS
+// commit or welcome nudge until midnight. Their volume is bounded by the messaging send limits and, per recipient, by
+// MESSAGES_PUSHES_PER_RECIPIENT_PER_HOUR in the fan-out.
 func capExempt(t Type) bool {
-	return t == TypeBeaconCancelled || t == TypeBeaconUpdated
+	return t == TypeBeaconCancelled || t == TypeBeaconUpdated || t.pushOnly()
 }
 
 // admit applies the cap to an event that survived prepare and logs a drop with its own message so an abuse spike
@@ -143,10 +163,22 @@ var _ Emitter = (*PubSubEmitter)(nil)
 // and the actor is under the daily recipient cap (N-1; an over-cap event is dropped and logged, nothing published).
 // A failed publish is logged and returned, never fatal to the producer.
 func (e *PubSubEmitter) Emit(ctx context.Context, ev Event) error {
-	ev, ok := prepare(ev, e.flags, e.now())
-	if !ok || !admit(ctx, e.log, e.recipCap, ev) {
-		return nil
+	chunks, truncated := prepare(ev, e.flags, e.now())
+	logTruncated(ctx, e.log, ev, truncated)
+	var errs []error
+	for _, c := range chunks {
+		if !admit(ctx, e.log, e.recipCap, c) {
+			continue
+		}
+		if err := e.publish(ctx, c); err != nil {
+			errs = append(errs, err)
+		}
 	}
+	return errors.Join(errs...)
+}
+
+// publish encodes and publishes one chunk. Every chunk is attempted even when an earlier one failed.
+func (e *PubSubEmitter) publish(ctx context.Context, ev Event) error {
 	data, err := encodeEvent(ev)
 	if err != nil {
 		return fmt.Errorf("notifications: encode event: %w", err)
@@ -158,6 +190,14 @@ func (e *PubSubEmitter) Emit(ctx context.Context, ev Event) error {
 		return fmt.Errorf("notifications: publish: %w", err)
 	}
 	return nil
+}
+
+// logTruncated logs an event whose recipient list was cut at MaxRecipientsPerEmit (no producer sends that many today).
+func logTruncated(ctx context.Context, log *slog.Logger, ev Event, truncated bool) {
+	if truncated {
+		log.WarnContext(ctx, "notification_recipients_truncated", "type", string(ev.Type), "actor_hash", logger.HashUID(ev.ActorID),
+			"recipients", len(ev.RecipientIDs), "limit", MaxRecipientsPerEmit)
+	}
 }
 
 // maxInlineDeliveries bounds the goroutines InlineEmitter runs at once; further events are dropped (local dev only).
@@ -197,15 +237,23 @@ var _ Emitter = (*InlineEmitter)(nil)
 
 // Emit implements Emitter.
 func (e *InlineEmitter) Emit(ctx context.Context, ev Event) error {
-	ev, ok := prepare(ev, e.flags, e.now())
-	if !ok || !admit(ctx, e.log, e.recipCap, ev) {
-		return nil
+	chunks, truncated := prepare(ev, e.flags, e.now())
+	logTruncated(ctx, e.log, ev, truncated)
+	for _, c := range chunks {
+		if admit(ctx, e.log, e.recipCap, c) {
+			e.deliver(ctx, c)
+		}
 	}
+	return nil
+}
+
+// deliver runs one chunk on a bounded goroutine (dropped and logged when the emitter is busy).
+func (e *InlineEmitter) deliver(ctx context.Context, ev Event) {
 	select {
 	case e.sem <- struct{}{}:
 	default:
 		e.log.WarnContext(ctx, "notification_inline_dropped", "type", string(ev.Type), "reason", "busy")
-		return nil
+		return
 	}
 	// The delivery is its own unit of work (a push request in production), so the producer's cancellation must not end it.
 	bg := context.WithoutCancel(ctx)
@@ -219,7 +267,6 @@ func (e *InlineEmitter) Emit(ctx context.Context, ev Event) error {
 			e.log.WarnContext(bg, "notification_inline_delivery_failed", "type", string(ev.Type), "err", logger.RedactErr(err, append([]string{ev.ActorID}, ev.RecipientIDs...)...))
 		}
 	}()
-	return nil
 }
 
 // NopEmitter drops every event (flag wiring tests, and the zero value of an unset seam).

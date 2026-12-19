@@ -5,6 +5,8 @@ package identity
 import (
 	"context"
 	"errors"
+	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -47,6 +49,14 @@ func (s *Server) ListSignInMethods(ctx context.Context, _ *connect.Request[ident
 	methods, err := s.signInMethods.ListSignInMethods(ctx, uid)
 	if err != nil {
 		return nil, err
+	}
+	// Linked emails are shown in full only after a recent sign-in (audit P3-4); otherwise they are masked, so a
+	// stolen or long-lived token cannot read which addresses are linked. Confirm and Remove already need a recent
+	// sign-in and return full emails.
+	if !authn.IsRecentSignIn(ctx, s.reauthMaxAge, s.now()) {
+		for i := range methods {
+			methods[i].Email = maskEmail(methods[i].Email)
+		}
 	}
 	return connect.NewResponse(&identityv1.ListSignInMethodsResponse{
 		Methods:    toProtoSignInMethods(methods),
@@ -123,4 +133,18 @@ func toProtoSignInMethodState(s SignInMethodState) identityv1.SignInMethodState 
 	default:
 		return identityv1.SignInMethodState_SIGN_IN_METHOD_STATE_UNSPECIFIED
 	}
+}
+
+// maskEmail keeps the first character of the local part and the whole domain: "alice@gmail.com" becomes
+// "a***@gmail.com". An address without an "@" becomes "***"; an empty one stays empty.
+func maskEmail(email string) string {
+	if email == "" {
+		return ""
+	}
+	at := strings.LastIndex(email, "@")
+	if at <= 0 {
+		return "***"
+	}
+	first, _ := utf8.DecodeRuneInString(email)
+	return string(first) + "***" + email[at:]
 }

@@ -421,6 +421,9 @@ func requestHash(purpose Purpose, items []UploadItem) string {
 		if it.VideoLabels != 0 {
 			fmt.Fprintf(&sb, ",vl=%d", it.VideoLabels)
 		}
+		if it.IsAIGenerated {
+			sb.WriteString(",ai=1")
+		}
 		if len(it.PartMD5s) > 0 { // only for an upload in parts, so every other request hashes as before
 			fmt.Fprintf(&sb, ",parts=%s,crc=%s", strings.Join(it.PartMD5s, ";"), it.FullCRC32C)
 		}
@@ -460,6 +463,16 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 			return nil, err
 		}
 	}
+	// Keep video bit 8 (VideoLabelAIGenerated) and IsAIGenerated in sync on write.
+	for i := range in.Items {
+		if in.Items[i].ContentType == ContentTypeMP4 {
+			if in.Items[i].IsAIGenerated {
+				in.Items[i].VideoLabels |= VideoLabelAIGenerated
+			} else if (in.Items[i].VideoLabels & VideoLabelAIGenerated) != 0 {
+				in.Items[i].IsAIGenerated = true
+			}
+		}
+	}
 	logger.SetRequestField(ctx, fieldContentType, in.Items[0].ContentType) // validated above: one of three constants
 	logger.SetRequestField(ctx, fieldImages, n)
 
@@ -478,8 +491,8 @@ func (s *service) CreateUpload(ctx context.Context, uid string, in CreateUploadI
 		docs[i] = Doc{
 			ID: id, OwnerID: uid, Purpose: string(in.Purpose), Status: string(StatusPending),
 			ContentType: it.ContentType, ThumbContentType: storedThumbType(it), Bytes: it.FullBytes, ThumbBytes: it.ThumbBytes, Width: it.Width, Height: it.Height,
-			VideoLabels: it.VideoLabels,
-			FullMD5:     it.FullMD5, ThumbMD5: it.ThumbMD5, PartMD5s: it.PartMD5s, FullCRC32C: it.FullCRC32C,
+			VideoLabels: it.VideoLabels, IsAIGenerated: it.IsAIGenerated,
+			FullMD5: it.FullMD5, ThumbMD5: it.ThumbMD5, PartMD5s: it.PartMD5s, FullCRC32C: it.FullCRC32C,
 			UploadPath: uploadObject(uid, id, ext), ThumbUploadPath: uploadThumbObject(uid, id, extension(thumbTypeOf(it))),
 			NameSuffix: suffix,
 			CreatedAt:  now, ExpireAt: &expire,
@@ -554,7 +567,8 @@ func (s *service) refOf(d *Doc) *Ref {
 	return &Ref{
 		ID: d.ID, URL: s.PublicBaseURL + "/" + d.PublicPath, ThumbURL: s.PublicBaseURL + "/" + d.ThumbPath,
 		Width: d.Width, Height: d.Height, Blurhash: d.Blurhash, ContentType: d.ContentType,
-		VideoLabels: d.VideoLabels,
+		VideoLabels:   d.VideoLabels,
+		IsAIGenerated: d.IsAIGenerated || (d.VideoLabels&VideoLabelAIGenerated) != 0,
 	}
 }
 

@@ -248,7 +248,7 @@ void main() {
     ) async {
       beacons.nearby.add(row(1));
       final search = FakeSearchRepository();
-      await open(tester, search: search, tab: null);
+      await open(tester, search: search, tab: ExploreTab.explore);
       expect(feed.calls, 1);
       beacons.calls.clear();
       search.calls.clear();

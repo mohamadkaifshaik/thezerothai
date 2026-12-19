@@ -85,6 +85,118 @@ func (AccountStatus) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{0}
 }
 
+// Supported social platforms for structured profile links.
+type SocialPlatform int32
+
+const (
+	SocialPlatform_SOCIAL_PLATFORM_UNSPECIFIED SocialPlatform = 0
+	SocialPlatform_SOCIAL_PLATFORM_X           SocialPlatform = 1
+	SocialPlatform_SOCIAL_PLATFORM_INSTAGRAM   SocialPlatform = 2
+	SocialPlatform_SOCIAL_PLATFORM_FACEBOOK    SocialPlatform = 3
+	SocialPlatform_SOCIAL_PLATFORM_YOUTUBE     SocialPlatform = 4
+	SocialPlatform_SOCIAL_PLATFORM_LINKEDIN    SocialPlatform = 5
+)
+
+// Enum value maps for SocialPlatform.
+var (
+	SocialPlatform_name = map[int32]string{
+		0: "SOCIAL_PLATFORM_UNSPECIFIED",
+		1: "SOCIAL_PLATFORM_X",
+		2: "SOCIAL_PLATFORM_INSTAGRAM",
+		3: "SOCIAL_PLATFORM_FACEBOOK",
+		4: "SOCIAL_PLATFORM_YOUTUBE",
+		5: "SOCIAL_PLATFORM_LINKEDIN",
+	}
+	SocialPlatform_value = map[string]int32{
+		"SOCIAL_PLATFORM_UNSPECIFIED": 0,
+		"SOCIAL_PLATFORM_X":           1,
+		"SOCIAL_PLATFORM_INSTAGRAM":   2,
+		"SOCIAL_PLATFORM_FACEBOOK":    3,
+		"SOCIAL_PLATFORM_YOUTUBE":     4,
+		"SOCIAL_PLATFORM_LINKEDIN":    5,
+	}
+)
+
+func (x SocialPlatform) Enum() *SocialPlatform {
+	p := new(SocialPlatform)
+	*p = x
+	return p
+}
+
+func (x SocialPlatform) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SocialPlatform) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[1].Descriptor()
+}
+
+func (SocialPlatform) Type() protoreflect.EnumType {
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[1]
+}
+
+func (x SocialPlatform) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SocialPlatform.Descriptor instead.
+func (SocialPlatform) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{1}
+}
+
+// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
+type DefaultReplyPolicy int32
+
+const (
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED    DefaultReplyPolicy = 0
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_EVERYONE       DefaultReplyPolicy = 1
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_FOLLOWING      DefaultReplyPolicy = 2
+	DefaultReplyPolicy_DEFAULT_REPLY_POLICY_MENTIONED_ONLY DefaultReplyPolicy = 3
+)
+
+// Enum value maps for DefaultReplyPolicy.
+var (
+	DefaultReplyPolicy_name = map[int32]string{
+		0: "DEFAULT_REPLY_POLICY_UNSPECIFIED",
+		1: "DEFAULT_REPLY_POLICY_EVERYONE",
+		2: "DEFAULT_REPLY_POLICY_FOLLOWING",
+		3: "DEFAULT_REPLY_POLICY_MENTIONED_ONLY",
+	}
+	DefaultReplyPolicy_value = map[string]int32{
+		"DEFAULT_REPLY_POLICY_UNSPECIFIED":    0,
+		"DEFAULT_REPLY_POLICY_EVERYONE":       1,
+		"DEFAULT_REPLY_POLICY_FOLLOWING":      2,
+		"DEFAULT_REPLY_POLICY_MENTIONED_ONLY": 3,
+	}
+)
+
+func (x DefaultReplyPolicy) Enum() *DefaultReplyPolicy {
+	p := new(DefaultReplyPolicy)
+	*p = x
+	return p
+}
+
+func (x DefaultReplyPolicy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DefaultReplyPolicy) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[2].Descriptor()
+}
+
+func (DefaultReplyPolicy) Type() protoreflect.EnumType {
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[2]
+}
+
+func (x DefaultReplyPolicy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DefaultReplyPolicy.Descriptor instead.
+func (DefaultReplyPolicy) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{2}
+}
+
 // Who may start a direct message with an account. Existing accepted conversations always keep working.
 type DmPolicy int32
 
@@ -122,11 +234,11 @@ func (x DmPolicy) String() string {
 }
 
 func (DmPolicy) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[1].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[3].Descriptor()
 }
 
 func (DmPolicy) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[1]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[3]
 }
 
 func (x DmPolicy) Number() protoreflect.EnumNumber {
@@ -135,7 +247,7 @@ func (x DmPolicy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DmPolicy.Descriptor instead.
 func (DmPolicy) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{3}
 }
 
 type ExportStatus int32
@@ -174,11 +286,11 @@ func (x ExportStatus) String() string {
 }
 
 func (ExportStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[2].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[4].Descriptor()
 }
 
 func (ExportStatus) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[2]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[4]
 }
 
 func (x ExportStatus) Number() protoreflect.EnumNumber {
@@ -187,7 +299,7 @@ func (x ExportStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExportStatus.Descriptor instead.
 func (ExportStatus) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{4}
 }
 
 // The archive an export is delivered as. UNSPECIFIED and JSON are the single JSON object (the default). ZIP is a ZIP
@@ -226,11 +338,11 @@ func (x ExportFormat) String() string {
 }
 
 func (ExportFormat) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[3].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[5].Descriptor()
 }
 
 func (ExportFormat) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[3]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[5]
 }
 
 func (x ExportFormat) Number() protoreflect.EnumNumber {
@@ -239,7 +351,7 @@ func (x ExportFormat) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ExportFormat.Descriptor instead.
 func (ExportFormat) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 type SignInMethodState int32
@@ -277,11 +389,11 @@ func (x SignInMethodState) String() string {
 }
 
 func (SignInMethodState) Descriptor() protoreflect.EnumDescriptor {
-	return file_dzeroth_identity_v1_identity_proto_enumTypes[4].Descriptor()
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[6].Descriptor()
 }
 
 func (SignInMethodState) Type() protoreflect.EnumType {
-	return &file_dzeroth_identity_v1_identity_proto_enumTypes[4]
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[6]
 }
 
 func (x SignInMethodState) Number() protoreflect.EnumNumber {
@@ -290,7 +402,59 @@ func (x SignInMethodState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SignInMethodState.Descriptor instead.
 func (SignInMethodState) EnumDescriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{6}
+}
+
+// Why the app asks to end the account's other sessions; only logged.
+type EndSessionsReason int32
+
+const (
+	EndSessionsReason_END_SESSIONS_REASON_UNSPECIFIED EndSessionsReason = 0
+	// The user just changed their password in the app.
+	EndSessionsReason_END_SESSIONS_REASON_PASSWORD_CHANGED EndSessionsReason = 1
+	// The user asked to sign out every other device.
+	EndSessionsReason_END_SESSIONS_REASON_USER_REQUESTED EndSessionsReason = 2
+)
+
+// Enum value maps for EndSessionsReason.
+var (
+	EndSessionsReason_name = map[int32]string{
+		0: "END_SESSIONS_REASON_UNSPECIFIED",
+		1: "END_SESSIONS_REASON_PASSWORD_CHANGED",
+		2: "END_SESSIONS_REASON_USER_REQUESTED",
+	}
+	EndSessionsReason_value = map[string]int32{
+		"END_SESSIONS_REASON_UNSPECIFIED":      0,
+		"END_SESSIONS_REASON_PASSWORD_CHANGED": 1,
+		"END_SESSIONS_REASON_USER_REQUESTED":   2,
+	}
+)
+
+func (x EndSessionsReason) Enum() *EndSessionsReason {
+	p := new(EndSessionsReason)
+	*p = x
+	return p
+}
+
+func (x EndSessionsReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (EndSessionsReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_identity_v1_identity_proto_enumTypes[7].Descriptor()
+}
+
+func (EndSessionsReason) Type() protoreflect.EnumType {
+	return &file_dzeroth_identity_v1_identity_proto_enumTypes[7]
+}
+
+func (x EndSessionsReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use EndSessionsReason.Descriptor instead.
+func (EndSessionsReason) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 type Profile struct {
@@ -352,6 +516,17 @@ type Profile struct {
 	PublicId string `protobuf:"bytes,21,opt,name=public_id,json=publicId,proto3" json:"public_id,omitempty"`
 	// Optional public status shown under the display name. Empty when unset.
 	ProfileStatus string `protobuf:"bytes,22,opt,name=profile_status,json=profileStatus,proto3" json:"profile_status,omitempty"`
+	// True when default_reply_policy restricts replies (FOLLOWING or MENTIONED_ONLY). Derived on read from
+	// users/{uid}.defaultReplyPolicy with 0 extra reads. Omitted (false) while FEATURE_TRANSPARENT_REPLIES is globally off.
+	LimitsReplies bool `protobuf:"varint,23,opt,name=limits_replies,json=limitsReplies,proto3" json:"limits_replies,omitempty"`
+	// Account's default reply policy for new posts. UNSPECIFIED == EVERYONE. Omitted while FEATURE_TRANSPARENT_REPLIES is globally off.
+	DefaultReplyPolicy DefaultReplyPolicy `protobuf:"varint,24,opt,name=default_reply_policy,json=defaultReplyPolicy,proto3,enum=dzeroth.identity.v1.DefaultReplyPolicy" json:"default_reply_policy,omitempty"`
+	// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+	// Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
+	VerificationTier v1.VerificationTier `protobuf:"varint,25,opt,name=verification_tier,json=verificationTier,proto3,enum=dzeroth.common.v1.VerificationTier" json:"verification_tier,omitempty"`
+	// Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn): at most 5 entries,
+	// at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
+	SocialLinks   []*SocialLink `protobuf:"bytes,26,rep,name=social_links,json=socialLinks,proto3" json:"social_links,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -526,6 +701,88 @@ func (x *Profile) GetProfileStatus() string {
 	return ""
 }
 
+func (x *Profile) GetLimitsReplies() bool {
+	if x != nil {
+		return x.LimitsReplies
+	}
+	return false
+}
+
+func (x *Profile) GetDefaultReplyPolicy() DefaultReplyPolicy {
+	if x != nil {
+		return x.DefaultReplyPolicy
+	}
+	return DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED
+}
+
+func (x *Profile) GetVerificationTier() v1.VerificationTier {
+	if x != nil {
+		return x.VerificationTier
+	}
+	return v1.VerificationTier(0)
+}
+
+func (x *Profile) GetSocialLinks() []*SocialLink {
+	if x != nil {
+		return x.SocialLinks
+	}
+	return nil
+}
+
+// A single structured social profile link on a user's profile.
+type SocialLink struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Platform SocialPlatform         `protobuf:"varint,1,opt,name=platform,proto3,enum=dzeroth.identity.v1.SocialPlatform" json:"platform,omitempty"`
+	// Canonical HTTPS URL, e.g. "https://x.com/handle". Max 200 characters.
+	Url           string `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SocialLink) Reset() {
+	*x = SocialLink{}
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SocialLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SocialLink) ProtoMessage() {}
+
+func (x *SocialLink) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SocialLink.ProtoReflect.Descriptor instead.
+func (*SocialLink) Descriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SocialLink) GetPlatform() SocialPlatform {
+	if x != nil {
+		return x.Platform
+	}
+	return SocialPlatform_SOCIAL_PLATFORM_UNSPECIFIED
+}
+
+func (x *SocialLink) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 type CreateProfileRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	IdempotencyKey string                 `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
@@ -537,7 +794,7 @@ type CreateProfileRequest struct {
 
 func (x *CreateProfileRequest) Reset() {
 	*x = CreateProfileRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[1]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -549,7 +806,7 @@ func (x *CreateProfileRequest) String() string {
 func (*CreateProfileRequest) ProtoMessage() {}
 
 func (x *CreateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[1]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -562,7 +819,7 @@ func (x *CreateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProfileRequest.ProtoReflect.Descriptor instead.
 func (*CreateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CreateProfileRequest) GetIdempotencyKey() string {
@@ -595,7 +852,7 @@ type CreateProfileResponse struct {
 
 func (x *CreateProfileResponse) Reset() {
 	*x = CreateProfileResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[2]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +864,7 @@ func (x *CreateProfileResponse) String() string {
 func (*CreateProfileResponse) ProtoMessage() {}
 
 func (x *CreateProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[2]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +877,7 @@ func (x *CreateProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProfileResponse.ProtoReflect.Descriptor instead.
 func (*CreateProfileResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateProfileResponse) GetProfile() *Profile {
@@ -639,7 +896,7 @@ type CheckHandleAvailabilityRequest struct {
 
 func (x *CheckHandleAvailabilityRequest) Reset() {
 	*x = CheckHandleAvailabilityRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[3]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -651,7 +908,7 @@ func (x *CheckHandleAvailabilityRequest) String() string {
 func (*CheckHandleAvailabilityRequest) ProtoMessage() {}
 
 func (x *CheckHandleAvailabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[3]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,7 +921,7 @@ func (x *CheckHandleAvailabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckHandleAvailabilityRequest.ProtoReflect.Descriptor instead.
 func (*CheckHandleAvailabilityRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CheckHandleAvailabilityRequest) GetHandle() string {
@@ -685,7 +942,7 @@ type CheckHandleAvailabilityResponse struct {
 
 func (x *CheckHandleAvailabilityResponse) Reset() {
 	*x = CheckHandleAvailabilityResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[4]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +954,7 @@ func (x *CheckHandleAvailabilityResponse) String() string {
 func (*CheckHandleAvailabilityResponse) ProtoMessage() {}
 
 func (x *CheckHandleAvailabilityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[4]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +967,7 @@ func (x *CheckHandleAvailabilityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckHandleAvailabilityResponse.ProtoReflect.Descriptor instead.
 func (*CheckHandleAvailabilityResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CheckHandleAvailabilityResponse) GetAvailable() bool {
@@ -737,7 +994,7 @@ type SuggestHandlesRequest struct {
 
 func (x *SuggestHandlesRequest) Reset() {
 	*x = SuggestHandlesRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[5]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -749,7 +1006,7 @@ func (x *SuggestHandlesRequest) String() string {
 func (*SuggestHandlesRequest) ProtoMessage() {}
 
 func (x *SuggestHandlesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[5]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -762,7 +1019,7 @@ func (x *SuggestHandlesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestHandlesRequest.ProtoReflect.Descriptor instead.
 func (*SuggestHandlesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SuggestHandlesRequest) GetHandle() string {
@@ -782,7 +1039,7 @@ type SuggestHandlesResponse struct {
 
 func (x *SuggestHandlesResponse) Reset() {
 	*x = SuggestHandlesResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[6]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +1051,7 @@ func (x *SuggestHandlesResponse) String() string {
 func (*SuggestHandlesResponse) ProtoMessage() {}
 
 func (x *SuggestHandlesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[6]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +1064,7 @@ func (x *SuggestHandlesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestHandlesResponse.ProtoReflect.Descriptor instead.
 func (*SuggestHandlesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SuggestHandlesResponse) GetHandles() []string {
@@ -825,7 +1082,7 @@ type GetMeRequest struct {
 
 func (x *GetMeRequest) Reset() {
 	*x = GetMeRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[7]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -837,7 +1094,7 @@ func (x *GetMeRequest) String() string {
 func (*GetMeRequest) ProtoMessage() {}
 
 func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[7]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -850,7 +1107,7 @@ func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeRequest.ProtoReflect.Descriptor instead.
 func (*GetMeRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{8}
 }
 
 type GetMeResponse struct {
@@ -899,7 +1156,7 @@ type GetMeResponse struct {
 
 func (x *GetMeResponse) Reset() {
 	*x = GetMeResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[8]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -911,7 +1168,7 @@ func (x *GetMeResponse) String() string {
 func (*GetMeResponse) ProtoMessage() {}
 
 func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[8]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -924,7 +1181,7 @@ func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeResponse.ProtoReflect.Descriptor instead.
 func (*GetMeResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetMeResponse) GetProfile() *Profile {
@@ -1011,7 +1268,7 @@ type GetProfileRequest struct {
 
 func (x *GetProfileRequest) Reset() {
 	*x = GetProfileRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1023,7 +1280,7 @@ func (x *GetProfileRequest) String() string {
 func (*GetProfileRequest) ProtoMessage() {}
 
 func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1036,7 +1293,7 @@ func (x *GetProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetProfileRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetProfileRequest) GetTarget() isGetProfileRequest_Target {
@@ -1108,7 +1365,7 @@ type GetProfileResponse struct {
 
 func (x *GetProfileResponse) Reset() {
 	*x = GetProfileResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1377,7 @@ func (x *GetProfileResponse) String() string {
 func (*GetProfileResponse) ProtoMessage() {}
 
 func (x *GetProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1390,7 @@ func (x *GetProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetProfileResponse.ProtoReflect.Descriptor instead.
 func (*GetProfileResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetProfileResponse) GetProfile() *Profile {
@@ -1181,13 +1438,23 @@ type UpdateProfileRequest struct {
 	DmPolicy *DmPolicy `protobuf:"varint,10,opt,name=dm_policy,json=dmPolicy,proto3,enum=dzeroth.identity.v1.DmPolicy,oneof" json:"dm_policy,omitempty"`
 	// At most 30 code points after trim and NFC, on one line. "" clears it.
 	ProfileStatus *string `protobuf:"bytes,12,opt,name=profile_status,json=profileStatus,proto3,oneof" json:"profile_status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
+	// the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
+	DefaultReplyPolicy *DefaultReplyPolicy `protobuf:"varint,13,opt,name=default_reply_policy,json=defaultReplyPolicy,proto3,enum=dzeroth.identity.v1.DefaultReplyPolicy,oneof" json:"default_reply_policy,omitempty"`
+	// Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn). Applied only when
+	// update_social_links is true so partial updates that do not touch links never wipe stored entries.
+	// At most 5 entries, at most 1 per platform, https:// only, max 200 characters, host must match platform.
+	// Setting a non-empty list needs FEATURE_PROFILE_EXTRAS on; sending an empty list with update_social_links=true clears them.
+	SocialLinks []*SocialLink `protobuf:"bytes,14,rep,name=social_links,json=socialLinks,proto3" json:"social_links,omitempty"`
+	// Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
+	UpdateSocialLinks *bool `protobuf:"varint,15,opt,name=update_social_links,json=updateSocialLinks,proto3,oneof" json:"update_social_links,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *UpdateProfileRequest) Reset() {
 	*x = UpdateProfileRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1199,7 +1466,7 @@ func (x *UpdateProfileRequest) String() string {
 func (*UpdateProfileRequest) ProtoMessage() {}
 
 func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1212,7 +1479,7 @@ func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UpdateProfileRequest) GetIdempotencyKey() string {
@@ -1292,6 +1559,27 @@ func (x *UpdateProfileRequest) GetProfileStatus() string {
 	return ""
 }
 
+func (x *UpdateProfileRequest) GetDefaultReplyPolicy() DefaultReplyPolicy {
+	if x != nil && x.DefaultReplyPolicy != nil {
+		return *x.DefaultReplyPolicy
+	}
+	return DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED
+}
+
+func (x *UpdateProfileRequest) GetSocialLinks() []*SocialLink {
+	if x != nil {
+		return x.SocialLinks
+	}
+	return nil
+}
+
+func (x *UpdateProfileRequest) GetUpdateSocialLinks() bool {
+	if x != nil && x.UpdateSocialLinks != nil {
+		return *x.UpdateSocialLinks
+	}
+	return false
+}
+
 type UpdateProfileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Profile       *Profile               `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
@@ -1301,7 +1589,7 @@ type UpdateProfileResponse struct {
 
 func (x *UpdateProfileResponse) Reset() {
 	*x = UpdateProfileResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1313,7 +1601,7 @@ func (x *UpdateProfileResponse) String() string {
 func (*UpdateProfileResponse) ProtoMessage() {}
 
 func (x *UpdateProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1326,7 +1614,7 @@ func (x *UpdateProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProfileResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateProfileResponse) GetProfile() *Profile {
@@ -1346,7 +1634,7 @@ type ChangeHandleRequest struct {
 
 func (x *ChangeHandleRequest) Reset() {
 	*x = ChangeHandleRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1358,7 +1646,7 @@ func (x *ChangeHandleRequest) String() string {
 func (*ChangeHandleRequest) ProtoMessage() {}
 
 func (x *ChangeHandleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1371,7 +1659,7 @@ func (x *ChangeHandleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeHandleRequest.ProtoReflect.Descriptor instead.
 func (*ChangeHandleRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ChangeHandleRequest) GetIdempotencyKey() string {
@@ -1397,7 +1685,7 @@ type ChangeHandleResponse struct {
 
 func (x *ChangeHandleResponse) Reset() {
 	*x = ChangeHandleResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1409,7 +1697,7 @@ func (x *ChangeHandleResponse) String() string {
 func (*ChangeHandleResponse) ProtoMessage() {}
 
 func (x *ChangeHandleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1422,7 +1710,7 @@ func (x *ChangeHandleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeHandleResponse.ProtoReflect.Descriptor instead.
 func (*ChangeHandleResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ChangeHandleResponse) GetProfile() *Profile {
@@ -1441,7 +1729,7 @@ type DeleteAccountRequest struct {
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1453,7 +1741,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1466,7 +1754,7 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteAccountRequest) GetIdempotencyKey() string {
@@ -1485,7 +1773,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[16]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1497,7 +1785,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[16]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1510,7 +1798,7 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{16}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DeleteAccountResponse) GetDeletionRequestedAt() *timestamppb.Timestamp {
@@ -1531,7 +1819,7 @@ type RequestAccountExportRequest struct {
 
 func (x *RequestAccountExportRequest) Reset() {
 	*x = RequestAccountExportRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[17]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1543,7 +1831,7 @@ func (x *RequestAccountExportRequest) String() string {
 func (*RequestAccountExportRequest) ProtoMessage() {}
 
 func (x *RequestAccountExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[17]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +1844,7 @@ func (x *RequestAccountExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestAccountExportRequest.ProtoReflect.Descriptor instead.
 func (*RequestAccountExportRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{17}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RequestAccountExportRequest) GetIdempotencyKey() string {
@@ -1585,7 +1873,7 @@ type RequestAccountExportResponse struct {
 
 func (x *RequestAccountExportResponse) Reset() {
 	*x = RequestAccountExportResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[18]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1597,7 +1885,7 @@ func (x *RequestAccountExportResponse) String() string {
 func (*RequestAccountExportResponse) ProtoMessage() {}
 
 func (x *RequestAccountExportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[18]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1610,7 +1898,7 @@ func (x *RequestAccountExportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestAccountExportResponse.ProtoReflect.Descriptor instead.
 func (*RequestAccountExportResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{18}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RequestAccountExportResponse) GetExportId() string {
@@ -1643,7 +1931,7 @@ type GetAccountExportRequest struct {
 
 func (x *GetAccountExportRequest) Reset() {
 	*x = GetAccountExportRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[19]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1655,7 +1943,7 @@ func (x *GetAccountExportRequest) String() string {
 func (*GetAccountExportRequest) ProtoMessage() {}
 
 func (x *GetAccountExportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[19]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1668,7 +1956,7 @@ func (x *GetAccountExportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountExportRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountExportRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{19}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetAccountExportRequest) GetExportId() string {
@@ -1697,7 +1985,7 @@ type GetAccountExportResponse struct {
 
 func (x *GetAccountExportResponse) Reset() {
 	*x = GetAccountExportResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[20]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1709,7 +1997,7 @@ func (x *GetAccountExportResponse) String() string {
 func (*GetAccountExportResponse) ProtoMessage() {}
 
 func (x *GetAccountExportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[20]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1722,7 +2010,7 @@ func (x *GetAccountExportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountExportResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountExportResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{20}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetAccountExportResponse) GetExportId() string {
@@ -1777,7 +2065,7 @@ type GetCreatorInsightsRequest struct {
 
 func (x *GetCreatorInsightsRequest) Reset() {
 	*x = GetCreatorInsightsRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[21]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1789,7 +2077,7 @@ func (x *GetCreatorInsightsRequest) String() string {
 func (*GetCreatorInsightsRequest) ProtoMessage() {}
 
 func (x *GetCreatorInsightsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[21]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1802,7 +2090,7 @@ func (x *GetCreatorInsightsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCreatorInsightsRequest.ProtoReflect.Descriptor instead.
 func (*GetCreatorInsightsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{21}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetCreatorInsightsRequest) GetWindowDays() int32 {
@@ -1828,7 +2116,7 @@ type CreatorInsightsTotals struct {
 
 func (x *CreatorInsightsTotals) Reset() {
 	*x = CreatorInsightsTotals{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[22]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1840,7 +2128,7 @@ func (x *CreatorInsightsTotals) String() string {
 func (*CreatorInsightsTotals) ProtoMessage() {}
 
 func (x *CreatorInsightsTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[22]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1853,7 +2141,7 @@ func (x *CreatorInsightsTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatorInsightsTotals.ProtoReflect.Descriptor instead.
 func (*CreatorInsightsTotals) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{22}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreatorInsightsTotals) GetImpressions() int64 {
@@ -1899,7 +2187,7 @@ type CreatorInsightsDay struct {
 
 func (x *CreatorInsightsDay) Reset() {
 	*x = CreatorInsightsDay{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[23]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1911,7 +2199,7 @@ func (x *CreatorInsightsDay) String() string {
 func (*CreatorInsightsDay) ProtoMessage() {}
 
 func (x *CreatorInsightsDay) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[23]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1924,7 +2212,7 @@ func (x *CreatorInsightsDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatorInsightsDay.ProtoReflect.Descriptor instead.
 func (*CreatorInsightsDay) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{23}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CreatorInsightsDay) GetDate() string {
@@ -1981,7 +2269,7 @@ type CreatorTopPost struct {
 
 func (x *CreatorTopPost) Reset() {
 	*x = CreatorTopPost{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[24]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2281,7 @@ func (x *CreatorTopPost) String() string {
 func (*CreatorTopPost) ProtoMessage() {}
 
 func (x *CreatorTopPost) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[24]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2294,7 @@ func (x *CreatorTopPost) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatorTopPost.ProtoReflect.Descriptor instead.
 func (*CreatorTopPost) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{24}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CreatorTopPost) GetPostId() string {
@@ -2087,7 +2375,7 @@ type GetCreatorInsightsResponse struct {
 
 func (x *GetCreatorInsightsResponse) Reset() {
 	*x = GetCreatorInsightsResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[25]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +2387,7 @@ func (x *GetCreatorInsightsResponse) String() string {
 func (*GetCreatorInsightsResponse) ProtoMessage() {}
 
 func (x *GetCreatorInsightsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[25]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +2400,7 @@ func (x *GetCreatorInsightsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCreatorInsightsResponse.ProtoReflect.Descriptor instead.
 func (*GetCreatorInsightsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{25}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetCreatorInsightsResponse) GetWindowDays() int32 {
@@ -2183,7 +2471,7 @@ type SignInMethod struct {
 
 func (x *SignInMethod) Reset() {
 	*x = SignInMethod{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[26]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2195,7 +2483,7 @@ func (x *SignInMethod) String() string {
 func (*SignInMethod) ProtoMessage() {}
 
 func (x *SignInMethod) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[26]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2208,7 +2496,7 @@ func (x *SignInMethod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignInMethod.ProtoReflect.Descriptor instead.
 func (*SignInMethod) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{26}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SignInMethod) GetProviderId() string {
@@ -2256,7 +2544,7 @@ type ListSignInMethodsRequest struct {
 
 func (x *ListSignInMethodsRequest) Reset() {
 	*x = ListSignInMethodsRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[27]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2268,7 +2556,7 @@ func (x *ListSignInMethodsRequest) String() string {
 func (*ListSignInMethodsRequest) ProtoMessage() {}
 
 func (x *ListSignInMethodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[27]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2281,7 +2569,7 @@ func (x *ListSignInMethodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSignInMethodsRequest.ProtoReflect.Descriptor instead.
 func (*ListSignInMethodsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{27}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListSignInMethodsRequest) GetLimit() int32 {
@@ -2308,7 +2596,7 @@ type ListSignInMethodsResponse struct {
 
 func (x *ListSignInMethodsResponse) Reset() {
 	*x = ListSignInMethodsResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[28]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2320,7 +2608,7 @@ func (x *ListSignInMethodsResponse) String() string {
 func (*ListSignInMethodsResponse) ProtoMessage() {}
 
 func (x *ListSignInMethodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[28]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2333,7 +2621,7 @@ func (x *ListSignInMethodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSignInMethodsResponse.ProtoReflect.Descriptor instead.
 func (*ListSignInMethodsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{28}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListSignInMethodsResponse) GetMethods() []*SignInMethod {
@@ -2360,7 +2648,7 @@ type ConfirmSignInMethodsRequest struct {
 
 func (x *ConfirmSignInMethodsRequest) Reset() {
 	*x = ConfirmSignInMethodsRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[29]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2372,7 +2660,7 @@ func (x *ConfirmSignInMethodsRequest) String() string {
 func (*ConfirmSignInMethodsRequest) ProtoMessage() {}
 
 func (x *ConfirmSignInMethodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[29]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2385,7 +2673,7 @@ func (x *ConfirmSignInMethodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmSignInMethodsRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmSignInMethodsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{29}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ConfirmSignInMethodsRequest) GetIdempotencyKey() string {
@@ -2411,7 +2699,7 @@ type ConfirmSignInMethodsResponse struct {
 
 func (x *ConfirmSignInMethodsResponse) Reset() {
 	*x = ConfirmSignInMethodsResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[30]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2423,7 +2711,7 @@ func (x *ConfirmSignInMethodsResponse) String() string {
 func (*ConfirmSignInMethodsResponse) ProtoMessage() {}
 
 func (x *ConfirmSignInMethodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[30]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2436,7 +2724,7 @@ func (x *ConfirmSignInMethodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmSignInMethodsResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmSignInMethodsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{30}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ConfirmSignInMethodsResponse) GetMethods() []*SignInMethod {
@@ -2456,7 +2744,7 @@ type RemoveSignInMethodRequest struct {
 
 func (x *RemoveSignInMethodRequest) Reset() {
 	*x = RemoveSignInMethodRequest{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[31]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2756,7 @@ func (x *RemoveSignInMethodRequest) String() string {
 func (*RemoveSignInMethodRequest) ProtoMessage() {}
 
 func (x *RemoveSignInMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[31]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2481,7 +2769,7 @@ func (x *RemoveSignInMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSignInMethodRequest.ProtoReflect.Descriptor instead.
 func (*RemoveSignInMethodRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{31}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RemoveSignInMethodRequest) GetIdempotencyKey() string {
@@ -2498,6 +2786,95 @@ func (x *RemoveSignInMethodRequest) GetMethodRef() string {
 	return ""
 }
 
+type EndOtherSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        EndSessionsReason      `protobuf:"varint,1,opt,name=reason,proto3,enum=dzeroth.identity.v1.EndSessionsReason" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndOtherSessionsRequest) Reset() {
+	*x = EndOtherSessionsRequest{}
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndOtherSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndOtherSessionsRequest) ProtoMessage() {}
+
+func (x *EndOtherSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndOtherSessionsRequest.ProtoReflect.Descriptor instead.
+func (*EndOtherSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *EndOtherSessionsRequest) GetReason() EndSessionsReason {
+	if x != nil {
+		return x.Reason
+	}
+	return EndSessionsReason_END_SESSIONS_REASON_UNSPECIFIED
+}
+
+type EndOtherSessionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The account's session cut after the call: every session that signed in before it is refused.
+	SessionsValidAfter *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=sessions_valid_after,json=sessionsValidAfter,proto3" json:"sessions_valid_after,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *EndOtherSessionsResponse) Reset() {
+	*x = EndOtherSessionsResponse{}
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndOtherSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndOtherSessionsResponse) ProtoMessage() {}
+
+func (x *EndOtherSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndOtherSessionsResponse.ProtoReflect.Descriptor instead.
+func (*EndOtherSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *EndOtherSessionsResponse) GetSessionsValidAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SessionsValidAfter
+	}
+	return nil
+}
+
 type RemoveSignInMethodResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Methods []*SignInMethod        `protobuf:"bytes,1,rep,name=methods,proto3" json:"methods,omitempty"`
@@ -2509,7 +2886,7 @@ type RemoveSignInMethodResponse struct {
 
 func (x *RemoveSignInMethodResponse) Reset() {
 	*x = RemoveSignInMethodResponse{}
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[32]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2521,7 +2898,7 @@ func (x *RemoveSignInMethodResponse) String() string {
 func (*RemoveSignInMethodResponse) ProtoMessage() {}
 
 func (x *RemoveSignInMethodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[32]
+	mi := &file_dzeroth_identity_v1_identity_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2534,7 +2911,7 @@ func (x *RemoveSignInMethodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSignInMethodResponse.ProtoReflect.Descriptor instead.
 func (*RemoveSignInMethodResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{32}
+	return file_dzeroth_identity_v1_identity_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RemoveSignInMethodResponse) GetMethods() []*SignInMethod {
@@ -2555,7 +2932,7 @@ var File_dzeroth_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8d\x06\n" +
+	"\"dzeroth/identity/v1/identity.proto\x12\x13dzeroth.identity.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa5\b\n" +
 	"\aProfile\x12\x1d\n" +
 	"\auser_id\x18\x01 \x01(\tB\x04\xe8\xe0\x18\x01R\x06userId\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -2581,8 +2958,16 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\rread_receipts\x18\x14 \x01(\bR\freadReceipts\x12:\n" +
 	"\tdm_policy\x18\x13 \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyR\bdmPolicy\x12!\n" +
 	"\tpublic_id\x18\x15 \x01(\tB\x04\xe8\xe0\x18\x03R\bpublicId\x12%\n" +
-	"\x0eprofile_status\x18\x16 \x01(\tR\rprofileStatusJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
-	"banner_urlR\x10banner_thumb_url\"z\n" +
+	"\x0eprofile_status\x18\x16 \x01(\tR\rprofileStatus\x12%\n" +
+	"\x0elimits_replies\x18\x17 \x01(\bR\rlimitsReplies\x12Y\n" +
+	"\x14default_reply_policy\x18\x18 \x01(\x0e2'.dzeroth.identity.v1.DefaultReplyPolicyR\x12defaultReplyPolicy\x12P\n" +
+	"\x11verification_tier\x18\x19 \x01(\x0e2#.dzeroth.common.v1.VerificationTierR\x10verificationTier\x12B\n" +
+	"\fsocial_links\x18\x1a \x03(\v2\x1f.dzeroth.identity.v1.SocialLinkR\vsocialLinksJ\x04\b\r\x10\x0eJ\x04\b\x0e\x10\x0fR\n" +
+	"banner_urlR\x10banner_thumb_url\"_\n" +
+	"\n" +
+	"SocialLink\x12?\n" +
+	"\bplatform\x18\x01 \x01(\x0e2#.dzeroth.identity.v1.SocialPlatformR\bplatform\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"z\n" +
 	"\x14CreateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x16\n" +
 	"\x06handle\x18\x02 \x01(\tR\x06handle\x12!\n" +
@@ -2617,7 +3002,7 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\tpublic_id\x18\x03 \x01(\tB\x04\xe8\xe0\x18\x03H\x00R\bpublicIdB\b\n" +
 	"\x06target\"L\n" +
 	"\x12GetProfileResponse\x126\n" +
-	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\x83\x05\n" +
+	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"\x8d\a\n" +
 	"\x14UpdateProfileRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12&\n" +
 	"\fdisplay_name\x18\x02 \x01(\tH\x00R\vdisplayName\x88\x01\x01\x12\x15\n" +
@@ -2631,7 +3016,11 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\rread_receipts\x18\v \x01(\bH\aR\freadReceipts\x88\x01\x01\x12?\n" +
 	"\tdm_policy\x18\n" +
 	" \x01(\x0e2\x1d.dzeroth.identity.v1.DmPolicyH\bR\bdmPolicy\x88\x01\x01\x12*\n" +
-	"\x0eprofile_status\x18\f \x01(\tH\tR\rprofileStatus\x88\x01\x01B\x0f\n" +
+	"\x0eprofile_status\x18\f \x01(\tH\tR\rprofileStatus\x88\x01\x01\x12^\n" +
+	"\x14default_reply_policy\x18\r \x01(\x0e2'.dzeroth.identity.v1.DefaultReplyPolicyH\n" +
+	"R\x12defaultReplyPolicy\x88\x01\x01\x12B\n" +
+	"\fsocial_links\x18\x0e \x03(\v2\x1f.dzeroth.identity.v1.SocialLinkR\vsocialLinks\x123\n" +
+	"\x13update_social_links\x18\x0f \x01(\bH\vR\x11updateSocialLinks\x88\x01\x01B\x0f\n" +
 	"\r_display_nameB\x06\n" +
 	"\x04_bioB\x12\n" +
 	"\x10_avatar_media_idB\r\n" +
@@ -2643,7 +3032,9 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x0e_read_receiptsB\f\n" +
 	"\n" +
 	"_dm_policyB\x11\n" +
-	"\x0f_profile_statusJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
+	"\x0f_profile_statusB\x17\n" +
+	"\x15_default_reply_policyB\x16\n" +
+	"\x14_update_social_linksJ\x04\b\x06\x10\aR\x0fbanner_media_id\"O\n" +
 	"\x15UpdateProfileResponse\x126\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1c.dzeroth.identity.v1.ProfileR\aprofile\"]\n" +
 	"\x13ChangeHandleRequest\x12'\n" +
@@ -2736,7 +3127,11 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x19RemoveSignInMethodRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1d\n" +
 	"\n" +
-	"method_ref\x18\x02 \x01(\tR\tmethodRef\"\x8b\x01\n" +
+	"method_ref\x18\x02 \x01(\tR\tmethodRef\"Y\n" +
+	"\x17EndOtherSessionsRequest\x12>\n" +
+	"\x06reason\x18\x01 \x01(\x0e2&.dzeroth.identity.v1.EndSessionsReasonR\x06reason\"h\n" +
+	"\x18EndOtherSessionsResponse\x12L\n" +
+	"\x14sessions_valid_after\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x12sessionsValidAfter\"\x8b\x01\n" +
 	"\x1aRemoveSignInMethodResponse\x12;\n" +
 	"\amethods\x18\x01 \x03(\v2!.dzeroth.identity.v1.SignInMethodR\amethods\x120\n" +
 	"\x14other_sessions_ended\x18\x02 \x01(\bR\x12otherSessionsEnded*\x85\x01\n" +
@@ -2744,7 +3139,19 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x1aACCOUNT_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ACCOUNT_STATUS_ACTIVE\x10\x01\x12\x1c\n" +
 	"\x18ACCOUNT_STATUS_SUSPENDED\x10\x02\x12\x1b\n" +
-	"\x17ACCOUNT_STATUS_DELETING\x10\x03*d\n" +
+	"\x17ACCOUNT_STATUS_DELETING\x10\x03*\xc0\x01\n" +
+	"\x0eSocialPlatform\x12\x1f\n" +
+	"\x1bSOCIAL_PLATFORM_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11SOCIAL_PLATFORM_X\x10\x01\x12\x1d\n" +
+	"\x19SOCIAL_PLATFORM_INSTAGRAM\x10\x02\x12\x1c\n" +
+	"\x18SOCIAL_PLATFORM_FACEBOOK\x10\x03\x12\x1b\n" +
+	"\x17SOCIAL_PLATFORM_YOUTUBE\x10\x04\x12\x1c\n" +
+	"\x18SOCIAL_PLATFORM_LINKEDIN\x10\x05*\xaa\x01\n" +
+	"\x12DefaultReplyPolicy\x12$\n" +
+	" DEFAULT_REPLY_POLICY_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dDEFAULT_REPLY_POLICY_EVERYONE\x10\x01\x12\"\n" +
+	"\x1eDEFAULT_REPLY_POLICY_FOLLOWING\x10\x02\x12'\n" +
+	"#DEFAULT_REPLY_POLICY_MENTIONED_ONLY\x10\x03*d\n" +
 	"\bDmPolicy\x12\x19\n" +
 	"\x15DM_POLICY_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bDM_POLICY_EVERYONE_REQUESTS\x10\x01\x12\x1c\n" +
@@ -2761,7 +3168,11 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x11SignInMethodState\x12$\n" +
 	" SIGN_IN_METHOD_STATE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSIGN_IN_METHOD_STATE_CONFIRMED\x10\x01\x12$\n" +
-	" SIGN_IN_METHOD_STATE_UNCONFIRMED\x10\x022\xbf\f\n" +
+	" SIGN_IN_METHOD_STATE_UNCONFIRMED\x10\x02*\x8a\x01\n" +
+	"\x11EndSessionsReason\x12#\n" +
+	"\x1fEND_SESSIONS_REASON_UNSPECIFIED\x10\x00\x12(\n" +
+	"$END_SESSIONS_REASON_PASSWORD_CHANGED\x10\x01\x12&\n" +
+	"\"END_SESSIONS_REASON_USER_REQUESTED\x10\x022\xb0\r\n" +
 	"\x0fIdentityService\x12f\n" +
 	"\rCreateProfile\x12).dzeroth.identity.v1.CreateProfileRequest\x1a*.dzeroth.identity.v1.CreateProfileResponse\x12\x89\x01\n" +
 	"\x17CheckHandleAvailability\x123.dzeroth.identity.v1.CheckHandleAvailabilityRequest\x1a4.dzeroth.identity.v1.CheckHandleAvailabilityResponse\"\x03\x90\x02\x01\x12n\n" +
@@ -2777,7 +3188,8 @@ const file_dzeroth_identity_v1_identity_proto_rawDesc = "" +
 	"\x12GetCreatorInsights\x12..dzeroth.identity.v1.GetCreatorInsightsRequest\x1a/.dzeroth.identity.v1.GetCreatorInsightsResponse\"\x03\x90\x02\x01\x12w\n" +
 	"\x11ListSignInMethods\x12-.dzeroth.identity.v1.ListSignInMethodsRequest\x1a..dzeroth.identity.v1.ListSignInMethodsResponse\"\x03\x90\x02\x01\x12{\n" +
 	"\x14ConfirmSignInMethods\x120.dzeroth.identity.v1.ConfirmSignInMethodsRequest\x1a1.dzeroth.identity.v1.ConfirmSignInMethodsResponse\x12u\n" +
-	"\x12RemoveSignInMethod\x12..dzeroth.identity.v1.RemoveSignInMethodRequest\x1a/.dzeroth.identity.v1.RemoveSignInMethodResponseBGZEgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1;identityv1b\x06proto3"
+	"\x12RemoveSignInMethod\x12..dzeroth.identity.v1.RemoveSignInMethodRequest\x1a/.dzeroth.identity.v1.RemoveSignInMethodResponse\x12o\n" +
+	"\x10EndOtherSessions\x12,.dzeroth.identity.v1.EndOtherSessionsRequest\x1a-.dzeroth.identity.v1.EndOtherSessionsResponseBGZEgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_dzeroth_identity_v1_identity_proto_rawDescOnce sync.Once
@@ -2791,111 +3203,128 @@ func file_dzeroth_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_dzeroth_identity_v1_identity_proto_rawDescData
 }
 
-var file_dzeroth_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_dzeroth_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_dzeroth_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_dzeroth_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_dzeroth_identity_v1_identity_proto_goTypes = []any{
 	(AccountStatus)(0),                      // 0: dzeroth.identity.v1.AccountStatus
-	(DmPolicy)(0),                           // 1: dzeroth.identity.v1.DmPolicy
-	(ExportStatus)(0),                       // 2: dzeroth.identity.v1.ExportStatus
-	(ExportFormat)(0),                       // 3: dzeroth.identity.v1.ExportFormat
-	(SignInMethodState)(0),                  // 4: dzeroth.identity.v1.SignInMethodState
-	(*Profile)(nil),                         // 5: dzeroth.identity.v1.Profile
-	(*CreateProfileRequest)(nil),            // 6: dzeroth.identity.v1.CreateProfileRequest
-	(*CreateProfileResponse)(nil),           // 7: dzeroth.identity.v1.CreateProfileResponse
-	(*CheckHandleAvailabilityRequest)(nil),  // 8: dzeroth.identity.v1.CheckHandleAvailabilityRequest
-	(*CheckHandleAvailabilityResponse)(nil), // 9: dzeroth.identity.v1.CheckHandleAvailabilityResponse
-	(*SuggestHandlesRequest)(nil),           // 10: dzeroth.identity.v1.SuggestHandlesRequest
-	(*SuggestHandlesResponse)(nil),          // 11: dzeroth.identity.v1.SuggestHandlesResponse
-	(*GetMeRequest)(nil),                    // 12: dzeroth.identity.v1.GetMeRequest
-	(*GetMeResponse)(nil),                   // 13: dzeroth.identity.v1.GetMeResponse
-	(*GetProfileRequest)(nil),               // 14: dzeroth.identity.v1.GetProfileRequest
-	(*GetProfileResponse)(nil),              // 15: dzeroth.identity.v1.GetProfileResponse
-	(*UpdateProfileRequest)(nil),            // 16: dzeroth.identity.v1.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),           // 17: dzeroth.identity.v1.UpdateProfileResponse
-	(*ChangeHandleRequest)(nil),             // 18: dzeroth.identity.v1.ChangeHandleRequest
-	(*ChangeHandleResponse)(nil),            // 19: dzeroth.identity.v1.ChangeHandleResponse
-	(*DeleteAccountRequest)(nil),            // 20: dzeroth.identity.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),           // 21: dzeroth.identity.v1.DeleteAccountResponse
-	(*RequestAccountExportRequest)(nil),     // 22: dzeroth.identity.v1.RequestAccountExportRequest
-	(*RequestAccountExportResponse)(nil),    // 23: dzeroth.identity.v1.RequestAccountExportResponse
-	(*GetAccountExportRequest)(nil),         // 24: dzeroth.identity.v1.GetAccountExportRequest
-	(*GetAccountExportResponse)(nil),        // 25: dzeroth.identity.v1.GetAccountExportResponse
-	(*GetCreatorInsightsRequest)(nil),       // 26: dzeroth.identity.v1.GetCreatorInsightsRequest
-	(*CreatorInsightsTotals)(nil),           // 27: dzeroth.identity.v1.CreatorInsightsTotals
-	(*CreatorInsightsDay)(nil),              // 28: dzeroth.identity.v1.CreatorInsightsDay
-	(*CreatorTopPost)(nil),                  // 29: dzeroth.identity.v1.CreatorTopPost
-	(*GetCreatorInsightsResponse)(nil),      // 30: dzeroth.identity.v1.GetCreatorInsightsResponse
-	(*SignInMethod)(nil),                    // 31: dzeroth.identity.v1.SignInMethod
-	(*ListSignInMethodsRequest)(nil),        // 32: dzeroth.identity.v1.ListSignInMethodsRequest
-	(*ListSignInMethodsResponse)(nil),       // 33: dzeroth.identity.v1.ListSignInMethodsResponse
-	(*ConfirmSignInMethodsRequest)(nil),     // 34: dzeroth.identity.v1.ConfirmSignInMethodsRequest
-	(*ConfirmSignInMethodsResponse)(nil),    // 35: dzeroth.identity.v1.ConfirmSignInMethodsResponse
-	(*RemoveSignInMethodRequest)(nil),       // 36: dzeroth.identity.v1.RemoveSignInMethodRequest
-	(*RemoveSignInMethodResponse)(nil),      // 37: dzeroth.identity.v1.RemoveSignInMethodResponse
-	(*timestamppb.Timestamp)(nil),           // 38: google.protobuf.Timestamp
-	(*v1.HomeTab)(nil),                      // 39: dzeroth.common.v1.HomeTab
+	(SocialPlatform)(0),                     // 1: dzeroth.identity.v1.SocialPlatform
+	(DefaultReplyPolicy)(0),                 // 2: dzeroth.identity.v1.DefaultReplyPolicy
+	(DmPolicy)(0),                           // 3: dzeroth.identity.v1.DmPolicy
+	(ExportStatus)(0),                       // 4: dzeroth.identity.v1.ExportStatus
+	(ExportFormat)(0),                       // 5: dzeroth.identity.v1.ExportFormat
+	(SignInMethodState)(0),                  // 6: dzeroth.identity.v1.SignInMethodState
+	(EndSessionsReason)(0),                  // 7: dzeroth.identity.v1.EndSessionsReason
+	(*Profile)(nil),                         // 8: dzeroth.identity.v1.Profile
+	(*SocialLink)(nil),                      // 9: dzeroth.identity.v1.SocialLink
+	(*CreateProfileRequest)(nil),            // 10: dzeroth.identity.v1.CreateProfileRequest
+	(*CreateProfileResponse)(nil),           // 11: dzeroth.identity.v1.CreateProfileResponse
+	(*CheckHandleAvailabilityRequest)(nil),  // 12: dzeroth.identity.v1.CheckHandleAvailabilityRequest
+	(*CheckHandleAvailabilityResponse)(nil), // 13: dzeroth.identity.v1.CheckHandleAvailabilityResponse
+	(*SuggestHandlesRequest)(nil),           // 14: dzeroth.identity.v1.SuggestHandlesRequest
+	(*SuggestHandlesResponse)(nil),          // 15: dzeroth.identity.v1.SuggestHandlesResponse
+	(*GetMeRequest)(nil),                    // 16: dzeroth.identity.v1.GetMeRequest
+	(*GetMeResponse)(nil),                   // 17: dzeroth.identity.v1.GetMeResponse
+	(*GetProfileRequest)(nil),               // 18: dzeroth.identity.v1.GetProfileRequest
+	(*GetProfileResponse)(nil),              // 19: dzeroth.identity.v1.GetProfileResponse
+	(*UpdateProfileRequest)(nil),            // 20: dzeroth.identity.v1.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),           // 21: dzeroth.identity.v1.UpdateProfileResponse
+	(*ChangeHandleRequest)(nil),             // 22: dzeroth.identity.v1.ChangeHandleRequest
+	(*ChangeHandleResponse)(nil),            // 23: dzeroth.identity.v1.ChangeHandleResponse
+	(*DeleteAccountRequest)(nil),            // 24: dzeroth.identity.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),           // 25: dzeroth.identity.v1.DeleteAccountResponse
+	(*RequestAccountExportRequest)(nil),     // 26: dzeroth.identity.v1.RequestAccountExportRequest
+	(*RequestAccountExportResponse)(nil),    // 27: dzeroth.identity.v1.RequestAccountExportResponse
+	(*GetAccountExportRequest)(nil),         // 28: dzeroth.identity.v1.GetAccountExportRequest
+	(*GetAccountExportResponse)(nil),        // 29: dzeroth.identity.v1.GetAccountExportResponse
+	(*GetCreatorInsightsRequest)(nil),       // 30: dzeroth.identity.v1.GetCreatorInsightsRequest
+	(*CreatorInsightsTotals)(nil),           // 31: dzeroth.identity.v1.CreatorInsightsTotals
+	(*CreatorInsightsDay)(nil),              // 32: dzeroth.identity.v1.CreatorInsightsDay
+	(*CreatorTopPost)(nil),                  // 33: dzeroth.identity.v1.CreatorTopPost
+	(*GetCreatorInsightsResponse)(nil),      // 34: dzeroth.identity.v1.GetCreatorInsightsResponse
+	(*SignInMethod)(nil),                    // 35: dzeroth.identity.v1.SignInMethod
+	(*ListSignInMethodsRequest)(nil),        // 36: dzeroth.identity.v1.ListSignInMethodsRequest
+	(*ListSignInMethodsResponse)(nil),       // 37: dzeroth.identity.v1.ListSignInMethodsResponse
+	(*ConfirmSignInMethodsRequest)(nil),     // 38: dzeroth.identity.v1.ConfirmSignInMethodsRequest
+	(*ConfirmSignInMethodsResponse)(nil),    // 39: dzeroth.identity.v1.ConfirmSignInMethodsResponse
+	(*RemoveSignInMethodRequest)(nil),       // 40: dzeroth.identity.v1.RemoveSignInMethodRequest
+	(*EndOtherSessionsRequest)(nil),         // 41: dzeroth.identity.v1.EndOtherSessionsRequest
+	(*EndOtherSessionsResponse)(nil),        // 42: dzeroth.identity.v1.EndOtherSessionsResponse
+	(*RemoveSignInMethodResponse)(nil),      // 43: dzeroth.identity.v1.RemoveSignInMethodResponse
+	(*timestamppb.Timestamp)(nil),           // 44: google.protobuf.Timestamp
+	(v1.VerificationTier)(0),                // 45: dzeroth.common.v1.VerificationTier
+	(*v1.HomeTab)(nil),                      // 46: dzeroth.common.v1.HomeTab
 }
 var file_dzeroth_identity_v1_identity_proto_depIdxs = []int32{
-	38, // 0: dzeroth.identity.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 1: dzeroth.identity.v1.Profile.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
-	5,  // 2: dzeroth.identity.v1.CreateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	5,  // 3: dzeroth.identity.v1.GetMeResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	0,  // 4: dzeroth.identity.v1.GetMeResponse.status:type_name -> dzeroth.identity.v1.AccountStatus
-	39, // 5: dzeroth.identity.v1.GetMeResponse.home_tabs:type_name -> dzeroth.common.v1.HomeTab
-	5,  // 6: dzeroth.identity.v1.GetProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	1,  // 7: dzeroth.identity.v1.UpdateProfileRequest.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
-	5,  // 8: dzeroth.identity.v1.UpdateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	5,  // 9: dzeroth.identity.v1.ChangeHandleResponse.profile:type_name -> dzeroth.identity.v1.Profile
-	38, // 10: dzeroth.identity.v1.DeleteAccountResponse.deletion_requested_at:type_name -> google.protobuf.Timestamp
-	3,  // 11: dzeroth.identity.v1.RequestAccountExportRequest.format:type_name -> dzeroth.identity.v1.ExportFormat
-	2,  // 12: dzeroth.identity.v1.RequestAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
-	3,  // 13: dzeroth.identity.v1.RequestAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
-	2,  // 14: dzeroth.identity.v1.GetAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
-	38, // 15: dzeroth.identity.v1.GetAccountExportResponse.download_url_expires_at:type_name -> google.protobuf.Timestamp
-	38, // 16: dzeroth.identity.v1.GetAccountExportResponse.expires_at:type_name -> google.protobuf.Timestamp
-	3,  // 17: dzeroth.identity.v1.GetAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
-	38, // 18: dzeroth.identity.v1.CreatorTopPost.created_at:type_name -> google.protobuf.Timestamp
-	27, // 19: dzeroth.identity.v1.GetCreatorInsightsResponse.current:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
-	27, // 20: dzeroth.identity.v1.GetCreatorInsightsResponse.previous:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
-	28, // 21: dzeroth.identity.v1.GetCreatorInsightsResponse.days:type_name -> dzeroth.identity.v1.CreatorInsightsDay
-	29, // 22: dzeroth.identity.v1.GetCreatorInsightsResponse.top_posts:type_name -> dzeroth.identity.v1.CreatorTopPost
-	4,  // 23: dzeroth.identity.v1.SignInMethod.state:type_name -> dzeroth.identity.v1.SignInMethodState
-	31, // 24: dzeroth.identity.v1.ListSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
-	31, // 25: dzeroth.identity.v1.ConfirmSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
-	31, // 26: dzeroth.identity.v1.RemoveSignInMethodResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
-	6,  // 27: dzeroth.identity.v1.IdentityService.CreateProfile:input_type -> dzeroth.identity.v1.CreateProfileRequest
-	8,  // 28: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:input_type -> dzeroth.identity.v1.CheckHandleAvailabilityRequest
-	10, // 29: dzeroth.identity.v1.IdentityService.SuggestHandles:input_type -> dzeroth.identity.v1.SuggestHandlesRequest
-	12, // 30: dzeroth.identity.v1.IdentityService.GetMe:input_type -> dzeroth.identity.v1.GetMeRequest
-	14, // 31: dzeroth.identity.v1.IdentityService.GetProfile:input_type -> dzeroth.identity.v1.GetProfileRequest
-	16, // 32: dzeroth.identity.v1.IdentityService.UpdateProfile:input_type -> dzeroth.identity.v1.UpdateProfileRequest
-	18, // 33: dzeroth.identity.v1.IdentityService.ChangeHandle:input_type -> dzeroth.identity.v1.ChangeHandleRequest
-	20, // 34: dzeroth.identity.v1.IdentityService.DeleteAccount:input_type -> dzeroth.identity.v1.DeleteAccountRequest
-	22, // 35: dzeroth.identity.v1.IdentityService.RequestAccountExport:input_type -> dzeroth.identity.v1.RequestAccountExportRequest
-	24, // 36: dzeroth.identity.v1.IdentityService.GetAccountExport:input_type -> dzeroth.identity.v1.GetAccountExportRequest
-	26, // 37: dzeroth.identity.v1.IdentityService.GetCreatorInsights:input_type -> dzeroth.identity.v1.GetCreatorInsightsRequest
-	32, // 38: dzeroth.identity.v1.IdentityService.ListSignInMethods:input_type -> dzeroth.identity.v1.ListSignInMethodsRequest
-	34, // 39: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:input_type -> dzeroth.identity.v1.ConfirmSignInMethodsRequest
-	36, // 40: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:input_type -> dzeroth.identity.v1.RemoveSignInMethodRequest
-	7,  // 41: dzeroth.identity.v1.IdentityService.CreateProfile:output_type -> dzeroth.identity.v1.CreateProfileResponse
-	9,  // 42: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:output_type -> dzeroth.identity.v1.CheckHandleAvailabilityResponse
-	11, // 43: dzeroth.identity.v1.IdentityService.SuggestHandles:output_type -> dzeroth.identity.v1.SuggestHandlesResponse
-	13, // 44: dzeroth.identity.v1.IdentityService.GetMe:output_type -> dzeroth.identity.v1.GetMeResponse
-	15, // 45: dzeroth.identity.v1.IdentityService.GetProfile:output_type -> dzeroth.identity.v1.GetProfileResponse
-	17, // 46: dzeroth.identity.v1.IdentityService.UpdateProfile:output_type -> dzeroth.identity.v1.UpdateProfileResponse
-	19, // 47: dzeroth.identity.v1.IdentityService.ChangeHandle:output_type -> dzeroth.identity.v1.ChangeHandleResponse
-	21, // 48: dzeroth.identity.v1.IdentityService.DeleteAccount:output_type -> dzeroth.identity.v1.DeleteAccountResponse
-	23, // 49: dzeroth.identity.v1.IdentityService.RequestAccountExport:output_type -> dzeroth.identity.v1.RequestAccountExportResponse
-	25, // 50: dzeroth.identity.v1.IdentityService.GetAccountExport:output_type -> dzeroth.identity.v1.GetAccountExportResponse
-	30, // 51: dzeroth.identity.v1.IdentityService.GetCreatorInsights:output_type -> dzeroth.identity.v1.GetCreatorInsightsResponse
-	33, // 52: dzeroth.identity.v1.IdentityService.ListSignInMethods:output_type -> dzeroth.identity.v1.ListSignInMethodsResponse
-	35, // 53: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:output_type -> dzeroth.identity.v1.ConfirmSignInMethodsResponse
-	37, // 54: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:output_type -> dzeroth.identity.v1.RemoveSignInMethodResponse
-	41, // [41:55] is the sub-list for method output_type
-	27, // [27:41] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	44, // 0: dzeroth.identity.v1.Profile.created_at:type_name -> google.protobuf.Timestamp
+	3,  // 1: dzeroth.identity.v1.Profile.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
+	2,  // 2: dzeroth.identity.v1.Profile.default_reply_policy:type_name -> dzeroth.identity.v1.DefaultReplyPolicy
+	45, // 3: dzeroth.identity.v1.Profile.verification_tier:type_name -> dzeroth.common.v1.VerificationTier
+	9,  // 4: dzeroth.identity.v1.Profile.social_links:type_name -> dzeroth.identity.v1.SocialLink
+	1,  // 5: dzeroth.identity.v1.SocialLink.platform:type_name -> dzeroth.identity.v1.SocialPlatform
+	8,  // 6: dzeroth.identity.v1.CreateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	8,  // 7: dzeroth.identity.v1.GetMeResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	0,  // 8: dzeroth.identity.v1.GetMeResponse.status:type_name -> dzeroth.identity.v1.AccountStatus
+	46, // 9: dzeroth.identity.v1.GetMeResponse.home_tabs:type_name -> dzeroth.common.v1.HomeTab
+	8,  // 10: dzeroth.identity.v1.GetProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	3,  // 11: dzeroth.identity.v1.UpdateProfileRequest.dm_policy:type_name -> dzeroth.identity.v1.DmPolicy
+	2,  // 12: dzeroth.identity.v1.UpdateProfileRequest.default_reply_policy:type_name -> dzeroth.identity.v1.DefaultReplyPolicy
+	9,  // 13: dzeroth.identity.v1.UpdateProfileRequest.social_links:type_name -> dzeroth.identity.v1.SocialLink
+	8,  // 14: dzeroth.identity.v1.UpdateProfileResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	8,  // 15: dzeroth.identity.v1.ChangeHandleResponse.profile:type_name -> dzeroth.identity.v1.Profile
+	44, // 16: dzeroth.identity.v1.DeleteAccountResponse.deletion_requested_at:type_name -> google.protobuf.Timestamp
+	5,  // 17: dzeroth.identity.v1.RequestAccountExportRequest.format:type_name -> dzeroth.identity.v1.ExportFormat
+	4,  // 18: dzeroth.identity.v1.RequestAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
+	5,  // 19: dzeroth.identity.v1.RequestAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
+	4,  // 20: dzeroth.identity.v1.GetAccountExportResponse.status:type_name -> dzeroth.identity.v1.ExportStatus
+	44, // 21: dzeroth.identity.v1.GetAccountExportResponse.download_url_expires_at:type_name -> google.protobuf.Timestamp
+	44, // 22: dzeroth.identity.v1.GetAccountExportResponse.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 23: dzeroth.identity.v1.GetAccountExportResponse.format:type_name -> dzeroth.identity.v1.ExportFormat
+	44, // 24: dzeroth.identity.v1.CreatorTopPost.created_at:type_name -> google.protobuf.Timestamp
+	31, // 25: dzeroth.identity.v1.GetCreatorInsightsResponse.current:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
+	31, // 26: dzeroth.identity.v1.GetCreatorInsightsResponse.previous:type_name -> dzeroth.identity.v1.CreatorInsightsTotals
+	32, // 27: dzeroth.identity.v1.GetCreatorInsightsResponse.days:type_name -> dzeroth.identity.v1.CreatorInsightsDay
+	33, // 28: dzeroth.identity.v1.GetCreatorInsightsResponse.top_posts:type_name -> dzeroth.identity.v1.CreatorTopPost
+	6,  // 29: dzeroth.identity.v1.SignInMethod.state:type_name -> dzeroth.identity.v1.SignInMethodState
+	35, // 30: dzeroth.identity.v1.ListSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
+	35, // 31: dzeroth.identity.v1.ConfirmSignInMethodsResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
+	7,  // 32: dzeroth.identity.v1.EndOtherSessionsRequest.reason:type_name -> dzeroth.identity.v1.EndSessionsReason
+	44, // 33: dzeroth.identity.v1.EndOtherSessionsResponse.sessions_valid_after:type_name -> google.protobuf.Timestamp
+	35, // 34: dzeroth.identity.v1.RemoveSignInMethodResponse.methods:type_name -> dzeroth.identity.v1.SignInMethod
+	10, // 35: dzeroth.identity.v1.IdentityService.CreateProfile:input_type -> dzeroth.identity.v1.CreateProfileRequest
+	12, // 36: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:input_type -> dzeroth.identity.v1.CheckHandleAvailabilityRequest
+	14, // 37: dzeroth.identity.v1.IdentityService.SuggestHandles:input_type -> dzeroth.identity.v1.SuggestHandlesRequest
+	16, // 38: dzeroth.identity.v1.IdentityService.GetMe:input_type -> dzeroth.identity.v1.GetMeRequest
+	18, // 39: dzeroth.identity.v1.IdentityService.GetProfile:input_type -> dzeroth.identity.v1.GetProfileRequest
+	20, // 40: dzeroth.identity.v1.IdentityService.UpdateProfile:input_type -> dzeroth.identity.v1.UpdateProfileRequest
+	22, // 41: dzeroth.identity.v1.IdentityService.ChangeHandle:input_type -> dzeroth.identity.v1.ChangeHandleRequest
+	24, // 42: dzeroth.identity.v1.IdentityService.DeleteAccount:input_type -> dzeroth.identity.v1.DeleteAccountRequest
+	26, // 43: dzeroth.identity.v1.IdentityService.RequestAccountExport:input_type -> dzeroth.identity.v1.RequestAccountExportRequest
+	28, // 44: dzeroth.identity.v1.IdentityService.GetAccountExport:input_type -> dzeroth.identity.v1.GetAccountExportRequest
+	30, // 45: dzeroth.identity.v1.IdentityService.GetCreatorInsights:input_type -> dzeroth.identity.v1.GetCreatorInsightsRequest
+	36, // 46: dzeroth.identity.v1.IdentityService.ListSignInMethods:input_type -> dzeroth.identity.v1.ListSignInMethodsRequest
+	38, // 47: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:input_type -> dzeroth.identity.v1.ConfirmSignInMethodsRequest
+	40, // 48: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:input_type -> dzeroth.identity.v1.RemoveSignInMethodRequest
+	41, // 49: dzeroth.identity.v1.IdentityService.EndOtherSessions:input_type -> dzeroth.identity.v1.EndOtherSessionsRequest
+	11, // 50: dzeroth.identity.v1.IdentityService.CreateProfile:output_type -> dzeroth.identity.v1.CreateProfileResponse
+	13, // 51: dzeroth.identity.v1.IdentityService.CheckHandleAvailability:output_type -> dzeroth.identity.v1.CheckHandleAvailabilityResponse
+	15, // 52: dzeroth.identity.v1.IdentityService.SuggestHandles:output_type -> dzeroth.identity.v1.SuggestHandlesResponse
+	17, // 53: dzeroth.identity.v1.IdentityService.GetMe:output_type -> dzeroth.identity.v1.GetMeResponse
+	19, // 54: dzeroth.identity.v1.IdentityService.GetProfile:output_type -> dzeroth.identity.v1.GetProfileResponse
+	21, // 55: dzeroth.identity.v1.IdentityService.UpdateProfile:output_type -> dzeroth.identity.v1.UpdateProfileResponse
+	23, // 56: dzeroth.identity.v1.IdentityService.ChangeHandle:output_type -> dzeroth.identity.v1.ChangeHandleResponse
+	25, // 57: dzeroth.identity.v1.IdentityService.DeleteAccount:output_type -> dzeroth.identity.v1.DeleteAccountResponse
+	27, // 58: dzeroth.identity.v1.IdentityService.RequestAccountExport:output_type -> dzeroth.identity.v1.RequestAccountExportResponse
+	29, // 59: dzeroth.identity.v1.IdentityService.GetAccountExport:output_type -> dzeroth.identity.v1.GetAccountExportResponse
+	34, // 60: dzeroth.identity.v1.IdentityService.GetCreatorInsights:output_type -> dzeroth.identity.v1.GetCreatorInsightsResponse
+	37, // 61: dzeroth.identity.v1.IdentityService.ListSignInMethods:output_type -> dzeroth.identity.v1.ListSignInMethodsResponse
+	39, // 62: dzeroth.identity.v1.IdentityService.ConfirmSignInMethods:output_type -> dzeroth.identity.v1.ConfirmSignInMethodsResponse
+	43, // 63: dzeroth.identity.v1.IdentityService.RemoveSignInMethod:output_type -> dzeroth.identity.v1.RemoveSignInMethodResponse
+	42, // 64: dzeroth.identity.v1.IdentityService.EndOtherSessions:output_type -> dzeroth.identity.v1.EndOtherSessionsResponse
+	50, // [50:65] is the sub-list for method output_type
+	35, // [35:50] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_identity_v1_identity_proto_init() }
@@ -2903,20 +3332,20 @@ func file_dzeroth_identity_v1_identity_proto_init() {
 	if File_dzeroth_identity_v1_identity_proto != nil {
 		return
 	}
-	file_dzeroth_identity_v1_identity_proto_msgTypes[9].OneofWrappers = []any{
+	file_dzeroth_identity_v1_identity_proto_msgTypes[10].OneofWrappers = []any{
 		(*GetProfileRequest_UserId)(nil),
 		(*GetProfileRequest_Handle)(nil),
 		(*GetProfileRequest_PublicId)(nil),
 	}
-	file_dzeroth_identity_v1_identity_proto_msgTypes[11].OneofWrappers = []any{}
-	file_dzeroth_identity_v1_identity_proto_msgTypes[25].OneofWrappers = []any{}
+	file_dzeroth_identity_v1_identity_proto_msgTypes[12].OneofWrappers = []any{}
+	file_dzeroth_identity_v1_identity_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_identity_v1_identity_proto_rawDesc), len(file_dzeroth_identity_v1_identity_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   33,
+			NumEnums:      8,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -32,14 +32,22 @@ enum NotificationPrefsStatus {
 /// a new snackbar event; [loadError] explains [NotificationPrefsStatus.failed].
 @freezed
 abstract class NotificationPrefsState with _$NotificationPrefsState {
+  const NotificationPrefsState._();
+
   const factory NotificationPrefsState({
     @Default(NotificationPrefsStatus.loading) NotificationPrefsStatus status,
     NotificationPushPrefs? prefs,
     NotificationPrefsGroup? saving,
+
+    /// Quiet hours or the pause is being saved.
+    @Default(false) bool savingSchedule,
     AppException? loadError,
     AppException? error,
     @Default(0) int serial,
   }) = _NotificationPrefsState;
+
+  /// A save is running: every control is disabled until it answers.
+  bool get busy => saving != null || savingSchedule;
 }
 
 /// Loads and saves the caller's push preferences (F6).
@@ -82,7 +90,7 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
   bool _loading = false;
 
   Future<void> load() async {
-    if (_loading || state.saving != null || !_mine) return;
+    if (_loading || state.busy || !_mine) return;
     _loading = true;
     emit(
       state.copyWith(status: NotificationPrefsStatus.loading, loadError: null),
@@ -121,17 +129,52 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
     NotificationPrefsGroup group, {
     required bool on,
   }) async {
+    final current = _editable;
+    if (current == null || current.isOn(group) == on) return;
+    await _save(current.withGroup(group, on), group: group);
+  }
+
+  /// Sets the quiet hours (null turns them off).
+  Future<void> setQuietHours(QuietHours? quiet) async {
+    final current = _editable;
+    if (current == null || current.quietHours == quiet) return;
+    await _save(current.withQuietHours(quiet));
+  }
+
+  /// Pauses push for [duration] from [now] (null resumes). Capped at the
+  /// server's limit, [kMaxNotificationPause].
+  Future<void> setPause(Duration? duration, {DateTime? now}) async {
+    final current = _editable;
+    if (current == null) return;
+    if (duration == null) {
+      if (current.pausedUntil == null) return;
+      await _save(current.withPausedUntil(null));
+      return;
+    }
+    final capped = duration > kMaxNotificationPause
+        ? kMaxNotificationPause
+        : duration;
+    await _save(current.withPausedUntil((now ?? DateTime.now()).add(capped)));
+  }
+
+  /// The loaded values when a change may start now, else null.
+  NotificationPushPrefs? get _editable {
     final current = state.prefs;
     if (!_mine ||
         state.status != NotificationPrefsStatus.ready ||
         current == null ||
-        state.saving != null ||
-        current.isOn(group) == on) {
-      return;
+        state.busy) {
+      return null;
     }
-    final target = current.withGroup(group, on);
+    return current;
+  }
+
+  Future<void> _save(
+    NotificationPushPrefs target, {
+    NotificationPrefsGroup? group,
+  }) async {
     final key = _keys[target] ??= _uuid.v4();
-    emit(state.copyWith(saving: group));
+    emit(state.copyWith(saving: group, savingSchedule: group == null));
     try {
       final saved = await _repository.updatePushPrefs(
         idempotencyKey: key,
@@ -139,13 +182,14 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
       );
       if (!_mine) return;
       _keys.remove(target);
-      emit(state.copyWith(prefs: saved, saving: null));
+      emit(state.copyWith(prefs: saved, saving: null, savingSchedule: false));
     } on FeatureDisabledException catch (error) {
       if (!_mine) return;
       emit(
         state.copyWith(
           status: NotificationPrefsStatus.unavailable,
           saving: null,
+          savingSchedule: false,
           error: error,
           serial: state.serial + 1,
         ),
@@ -154,13 +198,19 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
     } on AppException catch (error) {
       if (!_mine) return;
       emit(
-        state.copyWith(saving: null, error: error, serial: state.serial + 1),
+        state.copyWith(
+          saving: null,
+          savingSchedule: false,
+          error: error,
+          serial: state.serial + 1,
+        ),
       );
     } catch (_) {
       if (!_mine) return;
       emit(
         state.copyWith(
           saving: null,
+          savingSchedule: false,
           error: const UnknownApiException('Something went wrong.'),
           serial: state.serial + 1,
         ),

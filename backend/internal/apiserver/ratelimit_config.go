@@ -8,6 +8,7 @@ import (
 
 	articlesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
 	beaconsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
+	billingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/billing/v1/billingv1connect"
 	communitiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
@@ -51,6 +52,10 @@ const messagesShareChecksDailyName = "messages_share_checks_daily"
 func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlDefault := ratelimit.NewLimiter(cfg.RateLimit.PerUserPerMinute, idleBucketTTL)
 	rlCheckHandle := ratelimit.NewLimiter(cfg.RateLimit.CheckHandlePerUserPerMinute, idleBucketTTL)
+	// Accounts audit P2-7: the two handle writes (CreateProfile also calls Firebase Auth) get their own small bucket.
+	rlHandleWrite := ratelimit.NewLimiter(cfg.RateLimit.HandleWritePerUserPerMinute, idleBucketTTL)
+	// Premium audit P2-3: the billing RPCs (a status read can call RevenueCat) get their own small bucket.
+	rlBilling := ratelimit.NewLimiter(cfg.RateLimit.BillingPerUserPerMinute, idleBucketTTL)
 	rlIP := ratelimit.NewLimiter(cfg.RateLimit.PerIPPerMinute, idleBucketTTL)
 
 	// Follow/Unfollow 30/min, Block/Unblock/Mute/Unmute 20/min, lists 20/min; GetRelationships
@@ -84,8 +89,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlReport := ratelimit.NewLimiter(cfg.RateLimit.ReportPerMinute, idleBucketTTL)
 
 	// LikePost, UnlikePost, RepostPost and UndoRepost share one per-user bucket
-	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). Likes and reposts have no daily bound (those quotas were
-	// removed): only this per-minute bucket limits them.
+	// (RATE_LIMIT_LIKES_PER_MIN, 30/min). They also share one daily cap, ENGAGEMENT_MUTATIONS_PER_DAY (default 1000;
+	// 0 turns it off, see addEngagementDailyCap; Engagement audit E-07).
 	rlEngagement := ratelimit.NewLimiter(cfg.RateLimit.LikesPerUserPerMinute, idleBucketTTL)
 
 	// VotePoll has its own per-user bucket (RATE_LIMIT_POLL_VOTE_PER_MIN, 30/min per instance). The natural key admits one
@@ -145,6 +150,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// daily call cap, limit_name "profile_update_daily" (PROFILE_UPDATES_PER_DAY, default 100; see
 	// config.RateLimitConfig.ProfileUpdatesPerDay for the math). It counts every call, including a no-op one.
 	profileUpdateDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ProfileUpdatesPerDay)
+	// Accounts audit P2-9: RequestAccountExport per day (each export reads the caller's whole data set).
+	accountExportsDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.AccountExportsPerDay)
 	// M-1: ONE shared daily call cap over AddBookmark + RemoveBookmark (same DailyCap type, one counter per uid): an
 	// already bookmarked Add and a Remove of a missing bookmark reserve no quota but still store an idempotency doc, so the per-minute
 	// bucket alone left them unbounded. See config.RateLimitConfig.BookmarkMutationsPerDay for the default's math. Logged as limit_name "bookmark_mutation_daily". ListBookmarks is a read and has no daily cap.
@@ -153,6 +160,11 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// (rlBookmarks, RATE_LIMIT_BOOKMARKS_PER_MIN, 30/min) and has its own per-uid daily call cap, limit_name
 	// "explore_hidden_daily" (EXPLORE_HIDDEN_PER_DAY, default 300), counting every call, a repeat hide included.
 	exploreHiddenDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.ExploreHiddenPerDay)
+	// Full Story (Full Story audit P2-3): AddStoryNode, VoteStoryNode and ReportStoryNode each have a per-uid daily call
+	// cap on top of their per-minute buckets (an add follows its source link and may look up its domain).
+	storyAddDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.StoryNodesAddedPerDay)
+	storyVoteDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.StoryVotesPerDay)
+	storyReportDailyCap := ratelimit.NewDailyCap(cfg.RateLimit.StoryReportsPerDay)
 	// UpdateNotificationPrefs (a full rewrite of users/{uid}/settings/notifications) keeps the default per-minute bucket and
 	// has its own per-uid daily call cap, limit_name "notification_prefs_update_daily" (NOTIFICATION_PREFS_UPDATES_PER_DAY,
 	// default 100), counting every call. GetNotificationPrefs is a read and has no daily cap.
@@ -233,7 +245,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	// Location: GetLocationSettings and ListAreas share a read bucket (RATE_LIMIT_LOCATION_READ_PER_MIN, 30/min per
 	// instance); SetArea has a write bucket (RATE_LIMIT_LOCATION_WRITE_PER_MIN, 6/min) and ClearArea its own
 	// (RATE_LIMIT_LOCATION_CLEAR_PER_MIN, 30/min), so a burst of SetArea never delays a withdrawal. No in-memory daily
-	// cap: the consent cap (LOCATION_CONSENT_CHANGES_PER_DAY) is persisted and checked inside the SetArea transaction.
+	// cap: the consent cap (LOCATION_CONSENT_CHANGES_PER_DAY) and the area change cap (LOCATION_AREA_CHANGES_PER_DAY) are
+	// persisted and checked inside the SetArea transaction.
 	rlLocationRead := ratelimit.NewLimiter(cfg.RateLimit.LocationReadPerUserPerMinute, idleBucketTTL)
 	rlLocationWrite := ratelimit.NewLimiter(cfg.RateLimit.LocationWritePerUserPerMinute, idleBucketTTL)
 	rlLocationClear := ratelimit.NewLimiter(cfg.RateLimit.LocationClearPerUserPerMinute, idleBucketTTL)
@@ -277,7 +290,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlMediaFinalize := ratelimit.NewLimiter(cfg.RateLimit.MediaFinalizePerMinute, idleBucketTTL)
 	rlVideoCaptions := ratelimit.NewLimiter(8, idleBucketTTL)
 
-	return ratelimit.Config{
+	rlc := ratelimit.Config{
 		Default: rlDefault,
 		PerProcedure: map[string]*ratelimit.Limiter{
 			timelinev1connect.TimelineServiceGetHomeTimelineProcedure:  rlHomeTimeline,
@@ -312,6 +325,11 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			mediav1connect.MediaServiceTranscribeVideoAudioProcedure:                rlVideoCaptions,
 			identityv1connect.IdentityServiceCheckHandleAvailabilityProcedure:       rlCheckHandle,
 			identityv1connect.IdentityServiceSuggestHandlesProcedure:                rlCheckHandle,
+			identityv1connect.IdentityServiceCreateProfileProcedure:                 rlHandleWrite,
+			identityv1connect.IdentityServiceChangeHandleProcedure:                  rlHandleWrite,
+			billingv1connect.BillingServiceGetMySubscriptionProcedure:               rlBilling,
+			billingv1connect.BillingServiceGetAvailablePlansProcedure:               rlBilling,
+			billingv1connect.BillingServiceEnsureBillingIdentityProcedure:           rlBilling,
 			identityv1connect.IdentityServiceGetMeProcedure:                         rlGetMe,
 			identityv1connect.IdentityServiceGetProfileProcedure:                    rlProfileView,
 			identityv1connect.IdentityServiceGetCreatorInsightsProcedure:            rlCreatorInsights,
@@ -323,6 +341,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			graphv1connect.GraphServiceUnmuteProcedure:                              rlGraphBlock,
 			graphv1connect.GraphServiceListFollowersProcedure:                       rlGraphList,
 			graphv1connect.GraphServiceListFollowingProcedure:                       rlGraphList,
+			graphv1connect.GraphServiceListMutualsProcedure:                         rlGraphList,
 			graphv1connect.GraphServiceListBlockedUsersProcedure:                    rlGraphList,
 			graphv1connect.GraphServiceListMutedUsersProcedure:                      rlGraphList,
 			graphv1connect.GraphServiceListFollowRequestsProcedure:                  rlGraphList,
@@ -453,8 +472,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			messagingv1connect.MessagingServiceCommitConversationProcedure:    {Name: messagesCommitsDailyName, Cap: messagesCommitsDailyCap},
 			messagingv1connect.MessagingServiceCheckPostShareProcedure:        {Name: messagesShareChecksDailyName, Cap: messagesShareChecksDailyCap},
 
-			identityv1connect.IdentityServiceUpdateProfileProcedure: {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
-			identityv1connect.IdentityServiceGetProfileProcedure:    {Name: "profile_view_daily", Cap: profileViewDailyCap},
+			identityv1connect.IdentityServiceUpdateProfileProcedure:        {Name: "profile_update_daily", Cap: profileUpdateDailyCap},
+			identityv1connect.IdentityServiceGetProfileProcedure:           {Name: "profile_view_daily", Cap: profileViewDailyCap},
+			identityv1connect.IdentityServiceRequestAccountExportProcedure: {Name: accountExportsDailyName, Cap: accountExportsDailyCap},
 
 			rankingsv1connect.RankingServiceRecordContentSignalProcedure: {Name: "rankings_signals_daily", Cap: rankingsSignalsDailyCap},
 			rankingsv1connect.RankingServiceSetRankingRegionProcedure:    {Name: "rankings_region_daily", Cap: rankingsRegionDailyCap},
@@ -467,10 +487,15 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			searchv1connect.SearchServiceSearchPeopleProcedure:      {Name: "search_people_daily", Cap: searchPeopleDailyCap},
 			searchv1connect.SearchServiceMarkNotInterestedProcedure: {Name: "explore_hidden_daily", Cap: exploreHiddenDailyCap},
 
+			storiesv1connect.StoryServiceAddStoryNodeProcedure:    {Name: "story_add_daily", Cap: storyAddDailyCap},
+			storiesv1connect.StoryServiceVoteStoryNodeProcedure:   {Name: "story_vote_daily", Cap: storyVoteDailyCap},
+			storiesv1connect.StoryServiceReportStoryNodeProcedure: {Name: "story_report_daily", Cap: storyReportDailyCap},
+
 			notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure: {Name: "notification_prefs_update_daily", Cap: notificationPrefsUpdateDailyCap},
 
 			graphv1connect.GraphServiceListFollowersProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
 			graphv1connect.GraphServiceListFollowingProcedure: {Name: "follow_list_daily", Cap: followListDailyCap},
+			graphv1connect.GraphServiceListMutualsProcedure:   {Name: "follow_list_daily", Cap: followListDailyCap},
 
 			beaconsv1connect.BeaconServiceCreateBeaconProcedure: {Name: "beacons_created_daily", Cap: beaconsCreatedDailyCap},
 			beaconsv1connect.BeaconServiceCancelBeaconProcedure: {Name: "beacons_cancelled_daily", Cap: beaconsCancelledDailyCap},
@@ -479,6 +504,35 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 		},
 		IP:               rlIP,
 		TrustedProxyHops: cfg.TrustedProxyHops,
+	}
+	addEngagementDailyCap(rlc.DailyCaps, cfg.RateLimit.EngagementMutationsPerDay)
+	return rlc
+}
+
+// engagementMutationDailyName is the limit_name of the like/repost daily cap.
+const engagementMutationDailyName = "engagement_mutation_daily"
+
+// addEngagementDailyCap puts one daily cap, shared by LikePost, UnlikePost, RepostPost and UndoRepost, into caps when
+// perDay > 0 (default 1000). perDay 0 adds nothing, so likes and reposts keep only the per-minute bucket. The cap is
+// counted per instance (ratelimit.DailyCap), like the other in-memory daily caps; a value of 0 is skipped rather than
+// built because ratelimit.NewDailyCap turns a limit <= 0 into 1 (Engagement audit E-07).
+func addEngagementDailyCap(caps map[string]ratelimit.NamedDailyCap, perDay int64) {
+	if perDay <= 0 {
+		return
+	}
+	dailyCap := ratelimit.NewDailyCap(perDay)
+	for _, proc := range engagementMutationProcedures() {
+		caps[proc] = ratelimit.NamedDailyCap{Name: engagementMutationDailyName, Cap: dailyCap}
+	}
+}
+
+// engagementMutationProcedures are the four like/repost writes that share the per-minute engagement bucket.
+func engagementMutationProcedures() []string {
+	return []string{
+		engagementv1connect.EngagementServiceLikePostProcedure,
+		engagementv1connect.EngagementServiceUnlikePostProcedure,
+		engagementv1connect.EngagementServiceRepostPostProcedure,
+		engagementv1connect.EngagementServiceUndoRepostProcedure,
 	}
 }
 
@@ -543,6 +597,16 @@ func profileExemptProcedures() map[string]struct{} {
 		identityv1connect.IdentityServiceSuggestHandlesProcedure,
 	)
 }
+
+// recheckMissingProcedures look again, past identity's 10 s "no profile yet" cache, before answering PROFILE_REQUIRED
+// (onboarding audit P1-1). GetMe alone: it is the call the app makes right after CreateProfile, which may have committed
+// through another instance. A profile-less GetMe costs at most one extra read, inside rlGetMe's per-minute limit.
+func recheckMissingProcedures() []string {
+	return []string{identityv1connect.IdentityServiceGetMeProcedure}
+}
+
+// accountExportsDailyName is the limit_name of the RequestAccountExport daily cap (accounts audit P2-9).
+const accountExportsDailyName = "account_exports_daily"
 
 // messagesControlDailyName is the limit_name of the control-message cap.
 const messagesControlDailyName = "messages_control_daily"

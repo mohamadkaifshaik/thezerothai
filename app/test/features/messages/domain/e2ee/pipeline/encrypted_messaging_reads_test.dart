@@ -7,6 +7,7 @@ import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
+import 'package:dzeroth/features/keys/domain/device_code.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
@@ -690,6 +691,11 @@ void main() {
       final list = await port.ownDevices();
       final held = list.devices.firstWhere((d) => d.ref == other.idString);
       expect(held.heldUntil, until);
+      // Keys audit K-5: a held device carries the code of its directory key;
+      // a device not held carries none.
+      expect(held.code, isNotNull);
+      expect(held.code, deviceCode(other.key));
+      expect(list.devices.firstWhere((d) => d.ref == me).code, isNull);
       await expectLater(port.approveDevice(me), throwsArgumentError);
       await expectLater(port.approveDevice('f' * 32), throwsArgumentError);
       expect(h.rig.keys.approveCalls, isEmpty);

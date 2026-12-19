@@ -55,6 +55,14 @@ abstract interface class LocalMessageNotifier {
   Future<void> cancelConversation(String conversationId);
 
   Future<List<PendingNotificationAction>> takePendingActions();
+
+  /// The conversation of a tapped message notification (Android), once; null
+  /// when none was tapped since the last call.
+  Future<String?> takeOpenedConversation();
+
+  /// Clears this device's posted activity notifications (the inbox was seen on
+  /// another device, or here). Message notifications are left alone.
+  Future<void> cancelSocial();
 }
 
 /// [LocalMessageNotifier] over the native Android `dzeroth/local_notifications`
@@ -85,7 +93,8 @@ class MethodChannelLocalMessageNotifier implements LocalMessageNotifier {
         'timestampMs': timestampMs ?? DateTime.now().millisecondsSinceEpoch,
       });
     } on MissingPluginException {
-      // Background isolate without MainActivity channel attached.
+      // No channel on this engine (DzerothApplication attaches it to every
+      // engine; this only happens in tests or a misconfigured build).
     } on PlatformException {
       // Best-effort OS notification; never crash the background handler.
     }
@@ -96,6 +105,30 @@ class MethodChannelLocalMessageNotifier implements LocalMessageNotifier {
     if (!_supported) return;
     try {
       await _channel.invokeMethod<void>('cancelConversation', conversationId);
+    } on MissingPluginException {
+      // Ignore when channel is not registered.
+    } on PlatformException {
+      // Best effort.
+    }
+  }
+
+  @override
+  Future<String?> takeOpenedConversation() async {
+    if (!_supported) return null;
+    try {
+      return await _channel.invokeMethod<String>('takeOpenedConversation');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> cancelSocial() async {
+    if (!_supported) return;
+    try {
+      await _channel.invokeMethod<void>('cancelSocial');
     } on MissingPluginException {
       // Ignore when channel is not registered.
     } on PlatformException {

@@ -139,7 +139,7 @@ void main() {
       GraphPage(items: items, nextPageToken: next);
 
   group('layout, per tab', () {
-    for (final tab in GraphListTab.values) {
+    for (final tab in const [GraphListTab.followers, GraphListTab.following]) {
       for (final size in const [Size(390, 844), Size(1440, 900)]) {
         for (final brightness in Brightness.values) {
           for (final textScale in const [1.0, 2.0]) {
@@ -298,7 +298,7 @@ void main() {
     });
   });
 
-  for (final tab in GraphListTab.values) {
+  for (final tab in const [GraphListTab.followers, GraphListTab.following]) {
     final label = tab == GraphListTab.followers ? 'followers' : 'following';
     final empty = tab == GraphListTab.followers
         ? 'No followers yet.'

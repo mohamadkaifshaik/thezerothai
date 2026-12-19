@@ -22,6 +22,7 @@ import '../../domain/compose_audience.dart';
 import '../../domain/composer_attachment_rules.dart';
 import '../../data/drafts_repository.dart';
 import '../../domain/composer_draft.dart';
+import '../../domain/content_label.dart';
 import '../../domain/poll_rules.dart';
 import '../../domain/posts_feature_flag.dart';
 import '../../domain/post_text_rules.dart';
@@ -84,6 +85,7 @@ class ComposerCubit extends Cubit<ComposerState>
     String beaconId = '',
     AttachmentsCubit? attachments,
     this.replyAudienceEnabled = false,
+    this.contentLabelsEnabled = false,
     this.scheduleEnabled = false,
     this.pollsFlag = false,
     this.engagementOn = false,
@@ -190,6 +192,7 @@ class ComposerCubit extends Cubit<ComposerState>
        _uuid = uuid ?? const Uuid(),
        _clock = clock ?? DateTime.now,
        replyAudienceEnabled = false,
+       contentLabelsEnabled = false,
        communitiesEnabled = false,
        _communities = null,
        _pendingCommunityId = '',
@@ -303,6 +306,9 @@ class ComposerCubit extends Cubit<ComposerState>
   /// can reply; otherwise the request always carries UNSPECIFIED.
   final bool replyAudienceEnabled;
 
+  /// `content_labels` is on for this viewer (`FEATURE_CONTENT_LABELS`).
+  final bool contentLabelsEnabled;
+
   /// `communities` is on for this viewer and the caller is not protected (the
   /// screen decides; the server answers PROTECTED_ACCOUNT otherwise).
   @override
@@ -318,6 +324,7 @@ class ComposerCubit extends Cubit<ComposerState>
   /// Also false once the server answered FEATURE_DISABLED for it (the gate
   /// remembers that until the next `GetMe`).
   @override
+  @override
   bool get canChooseReplyAudience =>
       replyAudienceEnabled &&
       replyToPostId.isEmpty &&
@@ -325,6 +332,11 @@ class ComposerCubit extends Cubit<ComposerState>
       // own: the control goes while a community is chosen.
       !state.audience.isCommunity &&
       _repository.subFeatureEnabled(kFeatureReplyAudience);
+
+  @override
+  bool get canChooseContentLabel =>
+      contentLabelsEnabled &&
+      _repository.subFeatureEnabled(kFeatureContentLabels);
 
   /// `posts` and `scheduled_posts` are both on for this viewer
   ///Only then, and only for a new root post, may the user

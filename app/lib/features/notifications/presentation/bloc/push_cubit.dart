@@ -7,8 +7,10 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/notifications/v1/notifications.pbenum.dart'
     show DevicePlatform;
+import '../../data/local_message_notifier.dart';
 import '../../data/notifications_repository.dart';
 import '../../data/push_messaging.dart';
+import '../../domain/notification_location.dart';
 
 /// What the push prompt and the notifications screen render.
 @immutable
@@ -105,6 +107,16 @@ class PushState {
 ///   (`type=message`) is different: it goes to [onMessagePush] and bumps
 ///   [PushState.messagePushes] only, so it never reaches [onForeground] (the
 ///   notifications badge) or [PushState.received] (the notifications list).
+/// - [openLaunch] opens the notification that launched the app as soon as
+///   the router exists, before GetMe answers (audit P1-4); [start] then never
+///   opens it a second time.
+/// - [resume] (app back in the foreground) opens a tapped message
+///   notification, hands queued Mark-as-read and Inline-reply actions to
+///   [onNotificationActions] (audit P0-2), and re-reads the OS permission: a
+///   revoked permission unregisters this device server-side, a granted one
+///   registers it (audit P1-11).
+/// - A `badge_sync` push (the inbox was seen on another device) clears the
+///   posted activity notifications and calls [onBadgeSync] (audit P1-6).
 /// - [unregister] is best effort and never throws: sign-out must not wait on
 ///   it for long.
 /// - Registration failures are never user-facing; push is a convenience
@@ -117,14 +129,19 @@ class PushCubit extends Cubit<PushState> {
     this.onForeground,
     this.onMessagePush,
     this.onUnexpectedError,
+    LocalMessageNotifier? notifier,
     Uuid? uuid,
   }) : _messaging = messaging,
        _repository = repository,
+       _notifier = notifier,
        _uuid = uuid ?? const Uuid(),
        super(PushState(supported: messaging.supported));
 
   final PushMessaging _messaging;
   final NotificationsRepository _repository;
+
+  /// The native message notifications (Android); null where there are none.
+  final LocalMessageNotifier? _notifier;
   final Uuid _uuid;
 
   /// Opens an app location (`/post/:id`, `/u/:id`) for a tapped push. Set by
@@ -177,6 +194,18 @@ class PushCubit extends Cubit<PushState> {
       onMessagePush = null;
     };
   }
+
+  /// The inbox was marked seen on another device: clear the badge. Set by
+  /// `AppWidget`.
+  VoidCallback? onBadgeSync;
+
+  /// Runs queued notification actions (Mark as read, Inline reply) taken while
+  /// the app was not running them. Set by `AppWidget`, which owns messaging.
+  Future<void> Function(List<PendingNotificationAction> actions)?
+  onNotificationActions;
+
+  /// The launch notification was already opened by [openLaunch].
+  bool _launchHandled = false;
 
   /// Any registered platform (Android, iOS, Web): the server pushes each
   /// message at high priority, so a visible thread may poll at the slower hot
@@ -278,16 +307,19 @@ class PushCubit extends Cubit<PushState> {
             if (!stale()) _open(message);
           }),
         );
-      final launch = recovery == null
-          ? await _messaging.initialMessage()
-          : null;
-      if (stale()) return;
-      if (launch != null) _open(launch);
+      if (!_launchHandled && recovery == null) {
+        _launchHandled = true;
+        final launch = await _messaging.initialMessage();
+        if (stale()) return;
+        if (launch != null) _open(launch);
+      }
       if (!stale() &&
           permission == PushPermission.granted &&
           registration == _registration) {
         await _register();
       }
+      if (stale()) return;
+      await _drainNative();
     } catch (error, stack) {
       if (!stale()) onUnexpectedError?.call(error, stack);
     }
@@ -314,7 +346,6 @@ class PushCubit extends Cubit<PushState> {
       final permission = await _messaging.permission();
       if (!eligible() || permission == state.permission) return;
       emit(state.copyWith(permission: permission));
-      if (permission == PushPermission.granted) await _register();
     } catch (error, stack) {
       if (eligible()) onUnexpectedError?.call(error, stack);
     }
@@ -371,6 +402,12 @@ class PushCubit extends Cubit<PushState> {
 
   void _onForegroundMessage(PushMessage message) {
     if (isClosed) return;
+    if (message.isBadgeSync) {
+      // Seen on another device: no list refresh, no badge bump.
+      unawaited(_notifier?.cancelSocial());
+      onBadgeSync?.call();
+      return;
+    }
     if (message.isGroupNudge) {
       // A group push or sync nudge: its own counter. A malformed id names
       // nothing; drop it.
@@ -408,13 +445,117 @@ class PushCubit extends Cubit<PushState> {
 
   void _open(PushMessage message) {
     final location = message.location;
-    if (location != null) onOpen?.call(location);
+    if (location == null) return;
+    if (message.isMessage) {
+      // The conversation is about to show: its notification is done.
+      unawaited(_notifier?.cancelConversation(message.conversationId));
+    }
+    onOpen?.call(location);
+  }
+
+  /// Opens the notification that launched the app (an FCM notification or one
+  /// of the app's own message notifications), once, without waiting for GetMe
+  /// or the notifications flag: the tap is the user's intent and the router
+  /// guards the route. Call once [onOpen] is set. Never throws.
+  Future<void> openLaunch() async {
+    if (_launchHandled || isClosed || !_messaging.supported) return;
+    _launchHandled = true;
+    try {
+      final launch = await _messaging.initialMessage();
+      if (isClosed) return;
+      if (launch != null) {
+        _open(launch);
+        return;
+      }
+      await _openTappedConversation();
+    } catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+    }
+  }
+
+  /// The app is in the foreground again. See the class comment. No-op before
+  /// [start] (flag off or signed out). Never throws.
+  Future<void> resume() async {
+    if (!_started || isClosed) return;
+    final session = _session;
+    bool stale() => isClosed || session != _session;
+    try {
+      final before = state.permission;
+      final permission = await _messaging.permission();
+      if (stale()) return;
+      if (permission != before) {
+        emit(state.copyWith(permission: permission, permissionKnown: true));
+      }
+      if (permission == PushPermission.granted &&
+          !state.registered &&
+          (permission != before || _registerDue())) {
+        await _register();
+      } else if (permission != PushPermission.granted &&
+          before == PushPermission.granted) {
+        await _forgetDevice();
+      }
+      if (stale()) return;
+      await _drainNative();
+    } catch (error, stack) {
+      onUnexpectedError?.call(error, stack);
+    }
+  }
+
+  /// Clears this device's posted activity notifications (the inbox was seen
+  /// here). Best effort.
+  Future<void> clearActivityNotifications() async {
+    await _notifier?.cancelSocial();
+  }
+
+  Future<void> _openTappedConversation() async {
+    final id = await _notifier?.takeOpenedConversation();
+    if (isClosed || id == null) return;
+    _open(PushMessage(type: kNotificationTypeMessage, conversationId: id));
+  }
+
+  /// A tapped message notification, then the queued notification actions.
+  Future<void> _drainNative() async {
+    final notifier = _notifier;
+    if (notifier == null) return;
+    await _openTappedConversation();
+    final run = onNotificationActions;
+    if (run == null || isClosed) return;
+    final actions = await notifier.takePendingActions();
+    if (actions.isNotEmpty && !isClosed) await run(actions);
+  }
+
+  /// The OS permission was revoked: the server stops pushing this device. The
+  /// FCM token is kept, so turning the permission back on registers it again
+  /// on the next [resume].
+  Future<void> _forgetDevice() async {
+    if (!isClosed && state.registered) emit(state.copyWith(registered: false));
+    try {
+      final deviceId = await _repository.existingDeviceId();
+      if (deviceId.isEmpty) return;
+      await _repository.unregisterDevice(
+        idempotencyKey: _uuid.v4(),
+        deviceId: deviceId,
+      );
+    } catch (_) {
+      // Best effort: the server prunes a token FCM stops accepting.
+    }
+  }
+
+  /// When [_register] last ran; [resume] retries a failed registration at
+  /// most every [_registerRetry], so a resume loop never becomes an RPC loop.
+  DateTime? _lastRegister;
+  static const _registerRetry = Duration(minutes: 10);
+
+  bool _registerDue() {
+    final last = _lastRegister;
+    return last == null || DateTime.now().difference(last) >= _registerRetry;
   }
 
   // Newer token refreshes supersede pending reads and older RPC answers.
   int _registration = 0;
 
   Future<void> _register([String? knownToken]) async {
+    _lastRegister = DateTime.now();
     final session = _session;
     final attempt = ++_registration;
     bool stale() =>

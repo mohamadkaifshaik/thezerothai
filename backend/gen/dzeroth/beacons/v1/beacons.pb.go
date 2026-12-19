@@ -800,6 +800,55 @@ func (ParticipantFilter) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{12}
 }
 
+type RecurrenceFrequency int32
+
+const (
+	RecurrenceFrequency_RECURRENCE_FREQUENCY_UNSPECIFIED RecurrenceFrequency = 0
+	RecurrenceFrequency_RECURRENCE_FREQUENCY_WEEKLY      RecurrenceFrequency = 1
+	RecurrenceFrequency_RECURRENCE_FREQUENCY_BIWEEKLY    RecurrenceFrequency = 2
+)
+
+// Enum value maps for RecurrenceFrequency.
+var (
+	RecurrenceFrequency_name = map[int32]string{
+		0: "RECURRENCE_FREQUENCY_UNSPECIFIED",
+		1: "RECURRENCE_FREQUENCY_WEEKLY",
+		2: "RECURRENCE_FREQUENCY_BIWEEKLY",
+	}
+	RecurrenceFrequency_value = map[string]int32{
+		"RECURRENCE_FREQUENCY_UNSPECIFIED": 0,
+		"RECURRENCE_FREQUENCY_WEEKLY":      1,
+		"RECURRENCE_FREQUENCY_BIWEEKLY":    2,
+	}
+)
+
+func (x RecurrenceFrequency) Enum() *RecurrenceFrequency {
+	p := new(RecurrenceFrequency)
+	*p = x
+	return p
+}
+
+func (x RecurrenceFrequency) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RecurrenceFrequency) Descriptor() protoreflect.EnumDescriptor {
+	return file_dzeroth_beacons_v1_beacons_proto_enumTypes[13].Descriptor()
+}
+
+func (RecurrenceFrequency) Type() protoreflect.EnumType {
+	return &file_dzeroth_beacons_v1_beacons_proto_enumTypes[13]
+}
+
+func (x RecurrenceFrequency) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RecurrenceFrequency.Descriptor instead.
+func (RecurrenceFrequency) EnumDescriptor() ([]byte, []int) {
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{13}
+}
+
 type Beacon struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 19-digit Snowflake.
@@ -831,7 +880,9 @@ type Beacon struct {
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// The plan's area (organiser-chosen, a catalogue entry: the area of the meeting point). Unset when the plan has none or
 	// FEATURE_LOCATION is globally off. A retired area still resolves.
-	Area          *v11.AreaSummary `protobuf:"bytes,19,opt,name=area,proto3" json:"area,omitempty"`
+	Area *v11.AreaSummary `protobuf:"bytes,19,opt,name=area,proto3" json:"area,omitempty"`
+	// Optional recurring schedule for community beacons (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
+	Recurrence    *BeaconRecurrence `protobuf:"bytes,20,opt,name=recurrence,proto3" json:"recurrence,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -999,6 +1050,76 @@ func (x *Beacon) GetArea() *v11.AreaSummary {
 	return nil
 }
 
+func (x *Beacon) GetRecurrence() *BeaconRecurrence {
+	if x != nil {
+		return x.Recurrence
+	}
+	return nil
+}
+
+// Recurring schedule for a community beacon, materialized by the existing daily-maintenance job.
+type BeaconRecurrence struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Frequency RecurrenceFrequency    `protobuf:"varint,1,opt,name=frequency,proto3,enum=dzeroth.beacons.v1.RecurrenceFrequency" json:"frequency,omitempty"`
+	// Day of week in UTC: 0 = Sunday .. 6 = Saturday.
+	DayOfWeek int32 `protobuf:"varint,2,opt,name=day_of_week,json=dayOfWeek,proto3" json:"day_of_week,omitempty"`
+	// Start time in UTC as "HH:MM" (24-hour, e.g. "14:30").
+	TimeUtc       string `protobuf:"bytes,3,opt,name=time_utc,json=timeUtc,proto3" json:"time_utc,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BeaconRecurrence) Reset() {
+	*x = BeaconRecurrence{}
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeaconRecurrence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeaconRecurrence) ProtoMessage() {}
+
+func (x *BeaconRecurrence) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeaconRecurrence.ProtoReflect.Descriptor instead.
+func (*BeaconRecurrence) Descriptor() ([]byte, []int) {
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *BeaconRecurrence) GetFrequency() RecurrenceFrequency {
+	if x != nil {
+		return x.Frequency
+	}
+	return RecurrenceFrequency_RECURRENCE_FREQUENCY_UNSPECIFIED
+}
+
+func (x *BeaconRecurrence) GetDayOfWeek() int32 {
+	if x != nil {
+		return x.DayOfWeek
+	}
+	return 0
+}
+
+func (x *BeaconRecurrence) GetTimeUtc() string {
+	if x != nil {
+		return x.TimeUtc
+	}
+	return ""
+}
+
 // The caller's relationship with a beacon, so the client renders the right action without a second call.
 type ViewerState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1025,7 +1146,7 @@ type ViewerState struct {
 
 func (x *ViewerState) Reset() {
 	*x = ViewerState{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[1]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1037,7 +1158,7 @@ func (x *ViewerState) String() string {
 func (*ViewerState) ProtoMessage() {}
 
 func (x *ViewerState) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[1]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1050,7 +1171,7 @@ func (x *ViewerState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ViewerState.ProtoReflect.Descriptor instead.
 func (*ViewerState) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ViewerState) GetRole() ViewerRole {
@@ -1112,7 +1233,7 @@ type BeaconView struct {
 
 func (x *BeaconView) Reset() {
 	*x = BeaconView{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[2]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1124,7 +1245,7 @@ func (x *BeaconView) String() string {
 func (*BeaconView) ProtoMessage() {}
 
 func (x *BeaconView) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[2]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1137,7 +1258,7 @@ func (x *BeaconView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeaconView.ProtoReflect.Descriptor instead.
 func (*BeaconView) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *BeaconView) GetBeacon() *Beacon {
@@ -1169,7 +1290,7 @@ type Participant struct {
 
 func (x *Participant) Reset() {
 	*x = Participant{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[3]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1302,7 @@ func (x *Participant) String() string {
 func (*Participant) ProtoMessage() {}
 
 func (x *Participant) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[3]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1315,7 @@ func (x *Participant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Participant.ProtoReflect.Descriptor instead.
 func (*Participant) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Participant) GetUser() *v1.AuthorSnapshot {
@@ -1245,14 +1366,16 @@ type CreateBeaconRequest struct {
 	// Optional catalogue area_id of the meeting point; "" = none. Non-empty needs FEATURE_LOCATION on for the caller
 	// (FEATURE_DISABLED "location") and a well-formed, non-retired catalogue id (VALIDATION "area_id"), checked before any
 	// lookup. Allowed for either audience; only public plans are listed by ListNearbyBeacons.
-	AreaId        string `protobuf:"bytes,13,opt,name=area_id,json=areaId,proto3" json:"area_id,omitempty"`
+	AreaId string `protobuf:"bytes,13,opt,name=area_id,json=areaId,proto3" json:"area_id,omitempty"`
+	// Optional recurring schedule (community audience only; requires FEATURE_ETHICAL_ENGAGEMENT).
+	Recurrence    *BeaconRecurrence `protobuf:"bytes,14,opt,name=recurrence,proto3" json:"recurrence,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateBeaconRequest) Reset() {
 	*x = CreateBeaconRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[4]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1264,7 +1387,7 @@ func (x *CreateBeaconRequest) String() string {
 func (*CreateBeaconRequest) ProtoMessage() {}
 
 func (x *CreateBeaconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[4]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1277,7 +1400,7 @@ func (x *CreateBeaconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBeaconRequest.ProtoReflect.Descriptor instead.
 func (*CreateBeaconRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateBeaconRequest) GetIdempotencyKey() string {
@@ -1382,6 +1505,13 @@ func (x *CreateBeaconRequest) GetAreaId() string {
 	return ""
 }
 
+func (x *CreateBeaconRequest) GetRecurrence() *BeaconRecurrence {
+	if x != nil {
+		return x.Recurrence
+	}
+	return nil
+}
+
 type isCreateBeaconRequest_Audience interface {
 	isCreateBeaconRequest_Audience()
 }
@@ -1407,7 +1537,7 @@ type CreateBeaconResponse struct {
 
 func (x *CreateBeaconResponse) Reset() {
 	*x = CreateBeaconResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[5]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1549,7 @@ func (x *CreateBeaconResponse) String() string {
 func (*CreateBeaconResponse) ProtoMessage() {}
 
 func (x *CreateBeaconResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[5]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,7 +1562,7 @@ func (x *CreateBeaconResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBeaconResponse.ProtoReflect.Descriptor instead.
 func (*CreateBeaconResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateBeaconResponse) GetView() *BeaconView {
@@ -1478,7 +1608,7 @@ type UpdateBeaconRequest struct {
 
 func (x *UpdateBeaconRequest) Reset() {
 	*x = UpdateBeaconRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[6]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1490,7 +1620,7 @@ func (x *UpdateBeaconRequest) String() string {
 func (*UpdateBeaconRequest) ProtoMessage() {}
 
 func (x *UpdateBeaconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[6]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1503,7 +1633,7 @@ func (x *UpdateBeaconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBeaconRequest.ProtoReflect.Descriptor instead.
 func (*UpdateBeaconRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateBeaconRequest) GetIdempotencyKey() string {
@@ -1626,7 +1756,7 @@ type UpdateBeaconResponse struct {
 
 func (x *UpdateBeaconResponse) Reset() {
 	*x = UpdateBeaconResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[7]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1638,7 +1768,7 @@ func (x *UpdateBeaconResponse) String() string {
 func (*UpdateBeaconResponse) ProtoMessage() {}
 
 func (x *UpdateBeaconResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[7]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1651,7 +1781,7 @@ func (x *UpdateBeaconResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateBeaconResponse.ProtoReflect.Descriptor instead.
 func (*UpdateBeaconResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateBeaconResponse) GetView() *BeaconView {
@@ -1671,7 +1801,7 @@ type CancelBeaconRequest struct {
 
 func (x *CancelBeaconRequest) Reset() {
 	*x = CancelBeaconRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[8]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1683,7 +1813,7 @@ func (x *CancelBeaconRequest) String() string {
 func (*CancelBeaconRequest) ProtoMessage() {}
 
 func (x *CancelBeaconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[8]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1696,7 +1826,7 @@ func (x *CancelBeaconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBeaconRequest.ProtoReflect.Descriptor instead.
 func (*CancelBeaconRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CancelBeaconRequest) GetIdempotencyKey() string {
@@ -1721,7 +1851,7 @@ type CancelBeaconResponse struct {
 
 func (x *CancelBeaconResponse) Reset() {
 	*x = CancelBeaconResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[9]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1733,7 +1863,7 @@ func (x *CancelBeaconResponse) String() string {
 func (*CancelBeaconResponse) ProtoMessage() {}
 
 func (x *CancelBeaconResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[9]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1746,7 +1876,7 @@ func (x *CancelBeaconResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelBeaconResponse.ProtoReflect.Descriptor instead.
 func (*CancelBeaconResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{10}
 }
 
 type GetBeaconRequest struct {
@@ -1758,7 +1888,7 @@ type GetBeaconRequest struct {
 
 func (x *GetBeaconRequest) Reset() {
 	*x = GetBeaconRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[10]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1770,7 +1900,7 @@ func (x *GetBeaconRequest) String() string {
 func (*GetBeaconRequest) ProtoMessage() {}
 
 func (x *GetBeaconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[10]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1783,7 +1913,7 @@ func (x *GetBeaconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBeaconRequest.ProtoReflect.Descriptor instead.
 func (*GetBeaconRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetBeaconRequest) GetBeaconId() string {
@@ -1802,7 +1932,7 @@ type GetBeaconResponse struct {
 
 func (x *GetBeaconResponse) Reset() {
 	*x = GetBeaconResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[11]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1814,7 +1944,7 @@ func (x *GetBeaconResponse) String() string {
 func (*GetBeaconResponse) ProtoMessage() {}
 
 func (x *GetBeaconResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[11]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1827,7 +1957,7 @@ func (x *GetBeaconResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBeaconResponse.ProtoReflect.Descriptor instead.
 func (*GetBeaconResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetBeaconResponse) GetView() *BeaconView {
@@ -1858,7 +1988,7 @@ type ListBeaconsRequest struct {
 
 func (x *ListBeaconsRequest) Reset() {
 	*x = ListBeaconsRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[12]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2000,7 @@ func (x *ListBeaconsRequest) String() string {
 func (*ListBeaconsRequest) ProtoMessage() {}
 
 func (x *ListBeaconsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[12]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +2013,7 @@ func (x *ListBeaconsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBeaconsRequest.ProtoReflect.Descriptor instead.
 func (*ListBeaconsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListBeaconsRequest) GetAudience() isListBeaconsRequest_Audience {
@@ -1965,7 +2095,7 @@ type ListBeaconsResponse struct {
 
 func (x *ListBeaconsResponse) Reset() {
 	*x = ListBeaconsResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[13]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1977,7 +2107,7 @@ func (x *ListBeaconsResponse) String() string {
 func (*ListBeaconsResponse) ProtoMessage() {}
 
 func (x *ListBeaconsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[13]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1990,7 +2120,7 @@ func (x *ListBeaconsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBeaconsResponse.ProtoReflect.Descriptor instead.
 func (*ListBeaconsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListBeaconsResponse) GetViews() []*BeaconView {
@@ -2020,7 +2150,7 @@ type ListMyBeaconsRequest struct {
 
 func (x *ListMyBeaconsRequest) Reset() {
 	*x = ListMyBeaconsRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[14]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2032,7 +2162,7 @@ func (x *ListMyBeaconsRequest) String() string {
 func (*ListMyBeaconsRequest) ProtoMessage() {}
 
 func (x *ListMyBeaconsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[14]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2045,7 +2175,7 @@ func (x *ListMyBeaconsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyBeaconsRequest.ProtoReflect.Descriptor instead.
 func (*ListMyBeaconsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListMyBeaconsRequest) GetRole() MyBeaconsRole {
@@ -2086,7 +2216,7 @@ type ListMyBeaconsResponse struct {
 
 func (x *ListMyBeaconsResponse) Reset() {
 	*x = ListMyBeaconsResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[15]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2098,7 +2228,7 @@ func (x *ListMyBeaconsResponse) String() string {
 func (*ListMyBeaconsResponse) ProtoMessage() {}
 
 func (x *ListMyBeaconsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[15]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2111,7 +2241,7 @@ func (x *ListMyBeaconsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyBeaconsResponse.ProtoReflect.Descriptor instead.
 func (*ListMyBeaconsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{15}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListMyBeaconsResponse) GetViews() []*BeaconView {
@@ -2140,7 +2270,7 @@ type RequestToJoinRequest struct {
 
 func (x *RequestToJoinRequest) Reset() {
 	*x = RequestToJoinRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[16]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2282,7 @@ func (x *RequestToJoinRequest) String() string {
 func (*RequestToJoinRequest) ProtoMessage() {}
 
 func (x *RequestToJoinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[16]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2295,7 @@ func (x *RequestToJoinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestToJoinRequest.ProtoReflect.Descriptor instead.
 func (*RequestToJoinRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{16}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RequestToJoinRequest) GetIdempotencyKey() string {
@@ -2198,7 +2328,7 @@ type RequestToJoinResponse struct {
 
 func (x *RequestToJoinResponse) Reset() {
 	*x = RequestToJoinResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[17]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2210,7 +2340,7 @@ func (x *RequestToJoinResponse) String() string {
 func (*RequestToJoinResponse) ProtoMessage() {}
 
 func (x *RequestToJoinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[17]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2223,7 +2353,7 @@ func (x *RequestToJoinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestToJoinResponse.ProtoReflect.Descriptor instead.
 func (*RequestToJoinResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{17}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RequestToJoinResponse) GetViewer() *ViewerState {
@@ -2243,7 +2373,7 @@ type WithdrawJoinRequestRequest struct {
 
 func (x *WithdrawJoinRequestRequest) Reset() {
 	*x = WithdrawJoinRequestRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[18]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +2385,7 @@ func (x *WithdrawJoinRequestRequest) String() string {
 func (*WithdrawJoinRequestRequest) ProtoMessage() {}
 
 func (x *WithdrawJoinRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[18]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +2398,7 @@ func (x *WithdrawJoinRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawJoinRequestRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawJoinRequestRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{18}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *WithdrawJoinRequestRequest) GetIdempotencyKey() string {
@@ -2293,7 +2423,7 @@ type WithdrawJoinRequestResponse struct {
 
 func (x *WithdrawJoinRequestResponse) Reset() {
 	*x = WithdrawJoinRequestResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[19]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2305,7 +2435,7 @@ func (x *WithdrawJoinRequestResponse) String() string {
 func (*WithdrawJoinRequestResponse) ProtoMessage() {}
 
 func (x *WithdrawJoinRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[19]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2318,7 +2448,7 @@ func (x *WithdrawJoinRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawJoinRequestResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawJoinRequestResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{19}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{20}
 }
 
 type RespondToJoinRequestRequest struct {
@@ -2334,7 +2464,7 @@ type RespondToJoinRequestRequest struct {
 
 func (x *RespondToJoinRequestRequest) Reset() {
 	*x = RespondToJoinRequestRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[20]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2346,7 +2476,7 @@ func (x *RespondToJoinRequestRequest) String() string {
 func (*RespondToJoinRequestRequest) ProtoMessage() {}
 
 func (x *RespondToJoinRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[20]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2359,7 +2489,7 @@ func (x *RespondToJoinRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondToJoinRequestRequest.ProtoReflect.Descriptor instead.
 func (*RespondToJoinRequestRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{20}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RespondToJoinRequestRequest) GetIdempotencyKey() string {
@@ -2399,7 +2529,7 @@ type RespondToJoinRequestResponse struct {
 
 func (x *RespondToJoinRequestResponse) Reset() {
 	*x = RespondToJoinRequestResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[21]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2411,7 +2541,7 @@ func (x *RespondToJoinRequestResponse) String() string {
 func (*RespondToJoinRequestResponse) ProtoMessage() {}
 
 func (x *RespondToJoinRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[21]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2424,7 +2554,7 @@ func (x *RespondToJoinRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondToJoinRequestResponse.ProtoReflect.Descriptor instead.
 func (*RespondToJoinRequestResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{21}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RespondToJoinRequestResponse) GetView() *BeaconView {
@@ -2444,7 +2574,7 @@ type LeaveBeaconRequest struct {
 
 func (x *LeaveBeaconRequest) Reset() {
 	*x = LeaveBeaconRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[22]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2456,7 +2586,7 @@ func (x *LeaveBeaconRequest) String() string {
 func (*LeaveBeaconRequest) ProtoMessage() {}
 
 func (x *LeaveBeaconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[22]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2469,7 +2599,7 @@ func (x *LeaveBeaconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveBeaconRequest.ProtoReflect.Descriptor instead.
 func (*LeaveBeaconRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{22}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LeaveBeaconRequest) GetIdempotencyKey() string {
@@ -2494,7 +2624,7 @@ type LeaveBeaconResponse struct {
 
 func (x *LeaveBeaconResponse) Reset() {
 	*x = LeaveBeaconResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[23]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2506,7 +2636,7 @@ func (x *LeaveBeaconResponse) String() string {
 func (*LeaveBeaconResponse) ProtoMessage() {}
 
 func (x *LeaveBeaconResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[23]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2519,7 +2649,7 @@ func (x *LeaveBeaconResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveBeaconResponse.ProtoReflect.Descriptor instead.
 func (*LeaveBeaconResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{23}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{24}
 }
 
 type RemoveParticipantRequest struct {
@@ -2534,7 +2664,7 @@ type RemoveParticipantRequest struct {
 
 func (x *RemoveParticipantRequest) Reset() {
 	*x = RemoveParticipantRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[24]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2546,7 +2676,7 @@ func (x *RemoveParticipantRequest) String() string {
 func (*RemoveParticipantRequest) ProtoMessage() {}
 
 func (x *RemoveParticipantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[24]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2559,7 +2689,7 @@ func (x *RemoveParticipantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveParticipantRequest.ProtoReflect.Descriptor instead.
 func (*RemoveParticipantRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{24}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RemoveParticipantRequest) GetIdempotencyKey() string {
@@ -2592,7 +2722,7 @@ type RemoveParticipantResponse struct {
 
 func (x *RemoveParticipantResponse) Reset() {
 	*x = RemoveParticipantResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[25]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2604,7 +2734,7 @@ func (x *RemoveParticipantResponse) String() string {
 func (*RemoveParticipantResponse) ProtoMessage() {}
 
 func (x *RemoveParticipantResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[25]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2617,7 +2747,7 @@ func (x *RemoveParticipantResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveParticipantResponse.ProtoReflect.Descriptor instead.
 func (*RemoveParticipantResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{25}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RemoveParticipantResponse) GetView() *BeaconView {
@@ -2640,7 +2770,7 @@ type ListParticipantsRequest struct {
 
 func (x *ListParticipantsRequest) Reset() {
 	*x = ListParticipantsRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[26]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2652,7 +2782,7 @@ func (x *ListParticipantsRequest) String() string {
 func (*ListParticipantsRequest) ProtoMessage() {}
 
 func (x *ListParticipantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[26]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2665,7 +2795,7 @@ func (x *ListParticipantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListParticipantsRequest.ProtoReflect.Descriptor instead.
 func (*ListParticipantsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{26}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListParticipantsRequest) GetBeaconId() string {
@@ -2706,7 +2836,7 @@ type ListParticipantsResponse struct {
 
 func (x *ListParticipantsResponse) Reset() {
 	*x = ListParticipantsResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[27]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2718,7 +2848,7 @@ func (x *ListParticipantsResponse) String() string {
 func (*ListParticipantsResponse) ProtoMessage() {}
 
 func (x *ListParticipantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[27]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2731,7 +2861,7 @@ func (x *ListParticipantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListParticipantsResponse.ProtoReflect.Descriptor instead.
 func (*ListParticipantsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{27}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListParticipantsResponse) GetParticipants() []*Participant {
@@ -2761,7 +2891,7 @@ type ListSharedBeaconsRequest struct {
 
 func (x *ListSharedBeaconsRequest) Reset() {
 	*x = ListSharedBeaconsRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[28]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2773,7 +2903,7 @@ func (x *ListSharedBeaconsRequest) String() string {
 func (*ListSharedBeaconsRequest) ProtoMessage() {}
 
 func (x *ListSharedBeaconsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[28]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2786,7 +2916,7 @@ func (x *ListSharedBeaconsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSharedBeaconsRequest.ProtoReflect.Descriptor instead.
 func (*ListSharedBeaconsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{28}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListSharedBeaconsRequest) GetPeerUserId() string {
@@ -2821,7 +2951,7 @@ type ListSharedBeaconsResponse struct {
 
 func (x *ListSharedBeaconsResponse) Reset() {
 	*x = ListSharedBeaconsResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[29]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2833,7 +2963,7 @@ func (x *ListSharedBeaconsResponse) String() string {
 func (*ListSharedBeaconsResponse) ProtoMessage() {}
 
 func (x *ListSharedBeaconsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[29]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2846,7 +2976,7 @@ func (x *ListSharedBeaconsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSharedBeaconsResponse.ProtoReflect.Descriptor instead.
 func (*ListSharedBeaconsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{29}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListSharedBeaconsResponse) GetViews() []*BeaconView {
@@ -2879,7 +3009,7 @@ type NearbyCount struct {
 
 func (x *NearbyCount) Reset() {
 	*x = NearbyCount{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[30]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2891,7 +3021,7 @@ func (x *NearbyCount) String() string {
 func (*NearbyCount) ProtoMessage() {}
 
 func (x *NearbyCount) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[30]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2904,7 +3034,7 @@ func (x *NearbyCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NearbyCount.ProtoReflect.Descriptor instead.
 func (*NearbyCount) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{30}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *NearbyCount) GetFew() bool {
@@ -2931,7 +3061,7 @@ type NearbyBeacon struct {
 
 func (x *NearbyBeacon) Reset() {
 	*x = NearbyBeacon{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[31]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2943,7 +3073,7 @@ func (x *NearbyBeacon) String() string {
 func (*NearbyBeacon) ProtoMessage() {}
 
 func (x *NearbyBeacon) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[31]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2956,7 +3086,7 @@ func (x *NearbyBeacon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NearbyBeacon.ProtoReflect.Descriptor instead.
 func (*NearbyBeacon) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{31}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *NearbyBeacon) GetView() *BeaconView {
@@ -2987,7 +3117,7 @@ type ListNearbyBeaconsRequest struct {
 
 func (x *ListNearbyBeaconsRequest) Reset() {
 	*x = ListNearbyBeaconsRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[32]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2999,7 +3129,7 @@ func (x *ListNearbyBeaconsRequest) String() string {
 func (*ListNearbyBeaconsRequest) ProtoMessage() {}
 
 func (x *ListNearbyBeaconsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[32]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3012,7 +3142,7 @@ func (x *ListNearbyBeaconsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNearbyBeaconsRequest.ProtoReflect.Descriptor instead.
 func (*ListNearbyBeaconsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{32}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListNearbyBeaconsRequest) GetAreaId() string {
@@ -3057,7 +3187,7 @@ type ListNearbyBeaconsResponse struct {
 
 func (x *ListNearbyBeaconsResponse) Reset() {
 	*x = ListNearbyBeaconsResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[33]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3069,7 +3199,7 @@ func (x *ListNearbyBeaconsResponse) String() string {
 func (*ListNearbyBeaconsResponse) ProtoMessage() {}
 
 func (x *ListNearbyBeaconsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[33]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3082,7 +3212,7 @@ func (x *ListNearbyBeaconsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNearbyBeaconsResponse.ProtoReflect.Descriptor instead.
 func (*ListNearbyBeaconsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{33}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListNearbyBeaconsResponse) GetItems() []*NearbyBeacon {
@@ -3123,7 +3253,7 @@ type CheckInBeaconRequest struct {
 
 func (x *CheckInBeaconRequest) Reset() {
 	*x = CheckInBeaconRequest{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[34]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3135,7 +3265,7 @@ func (x *CheckInBeaconRequest) String() string {
 func (*CheckInBeaconRequest) ProtoMessage() {}
 
 func (x *CheckInBeaconRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[34]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3148,7 +3278,7 @@ func (x *CheckInBeaconRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckInBeaconRequest.ProtoReflect.Descriptor instead.
 func (*CheckInBeaconRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{34}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CheckInBeaconRequest) GetBeaconId() string {
@@ -3175,7 +3305,7 @@ type CheckInBeaconResponse struct {
 
 func (x *CheckInBeaconResponse) Reset() {
 	*x = CheckInBeaconResponse{}
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[35]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3187,7 +3317,7 @@ func (x *CheckInBeaconResponse) String() string {
 func (*CheckInBeaconResponse) ProtoMessage() {}
 
 func (x *CheckInBeaconResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[35]
+	mi := &file_dzeroth_beacons_v1_beacons_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3200,7 +3330,7 @@ func (x *CheckInBeaconResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckInBeaconResponse.ProtoReflect.Descriptor instead.
 func (*CheckInBeaconResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{35}
+	return file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CheckInBeaconResponse) GetCheckedIn() bool {
@@ -3221,7 +3351,7 @@ var File_dzeroth_beacons_v1_beacons_proto protoreflect.FileDescriptor
 
 const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\n" +
-	" dzeroth/beacons/v1/beacons.proto\x12\x12dzeroth.beacons.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\"dzeroth/location/v1/location.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xff\x06\n" +
+	" dzeroth/beacons/v1/beacons.proto\x12\x12dzeroth.beacons.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\"dzeroth/location/v1/location.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\a\n" +
 	"\x06Beacon\x12\x1b\n" +
 	"\tbeacon_id\x18\x01 \x01(\tR\bbeaconId\x12?\n" +
 	"\torganiser\x18\x02 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\torganiser\x12!\n" +
@@ -3245,7 +3375,14 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"created_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x124\n" +
-	"\x04area\x18\x13 \x01(\v2 .dzeroth.location.v1.AreaSummaryR\x04area\"\xc2\x02\n" +
+	"\x04area\x18\x13 \x01(\v2 .dzeroth.location.v1.AreaSummaryR\x04area\x12D\n" +
+	"\n" +
+	"recurrence\x18\x14 \x01(\v2$.dzeroth.beacons.v1.BeaconRecurrenceR\n" +
+	"recurrence\"\x94\x01\n" +
+	"\x10BeaconRecurrence\x12E\n" +
+	"\tfrequency\x18\x01 \x01(\x0e2'.dzeroth.beacons.v1.RecurrenceFrequencyR\tfrequency\x12\x1e\n" +
+	"\vday_of_week\x18\x02 \x01(\x05R\tdayOfWeek\x12\x19\n" +
+	"\btime_utc\x18\x03 \x01(\tR\atimeUtc\"\xc2\x02\n" +
 	"\vViewerState\x122\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x1e.dzeroth.beacons.v1.ViewerRoleR\x04role\x12Q\n" +
 	"\x11participant_state\x18\x02 \x01(\x0e2$.dzeroth.beacons.v1.ParticipantStateR\x10participantState\x12\x1f\n" +
@@ -3264,7 +3401,7 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\x04user\x12:\n" +
 	"\x05state\x18\x02 \x01(\x0e2$.dzeroth.beacons.v1.ParticipantStateR\x05state\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\x120\n" +
-	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xaa\x04\n" +
+	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xf0\x04\n" +
 	"\x13CreateBeaconRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12#\n" +
 	"\fcommunity_id\x18\x02 \x01(\tH\x00R\vcommunityId\x12\x18\n" +
@@ -3280,7 +3417,10 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	" \x01(\x05R\topenSpots\x122\n" +
 	"\x04cost\x18\v \x01(\x0e2\x1e.dzeroth.beacons.v1.BeaconCostR\x04cost\x12K\n" +
 	"\x0fchat_preference\x18\f \x01(\x0e2\".dzeroth.beacons.v1.ChatPreferenceR\x0echatPreference\x12\x17\n" +
-	"\aarea_id\x18\r \x01(\tR\x06areaIdB\n" +
+	"\aarea_id\x18\r \x01(\tR\x06areaId\x12D\n" +
+	"\n" +
+	"recurrence\x18\x0e \x01(\v2$.dzeroth.beacons.v1.BeaconRecurrenceR\n" +
+	"recurrenceB\n" +
 	"\n" +
 	"\baudience\"J\n" +
 	"\x14CreateBeaconResponse\x122\n" +
@@ -3480,7 +3620,11 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\x11ParticipantFilter\x12\"\n" +
 	"\x1ePARTICIPANT_FILTER_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bPARTICIPANT_FILTER_ACCEPTED\x10\x01\x12 \n" +
-	"\x1cPARTICIPANT_FILTER_REQUESTED\x10\x022\xda\f\n" +
+	"\x1cPARTICIPANT_FILTER_REQUESTED\x10\x02*\x7f\n" +
+	"\x13RecurrenceFrequency\x12$\n" +
+	" RECURRENCE_FREQUENCY_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bRECURRENCE_FREQUENCY_WEEKLY\x10\x01\x12!\n" +
+	"\x1dRECURRENCE_FREQUENCY_BIWEEKLY\x10\x022\xda\f\n" +
 	"\rBeaconService\x12a\n" +
 	"\fCreateBeacon\x12'.dzeroth.beacons.v1.CreateBeaconRequest\x1a(.dzeroth.beacons.v1.CreateBeaconResponse\x12a\n" +
 	"\fUpdateBeacon\x12'.dzeroth.beacons.v1.UpdateBeaconRequest\x1a(.dzeroth.beacons.v1.UpdateBeaconResponse\x12a\n" +
@@ -3510,8 +3654,8 @@ func file_dzeroth_beacons_v1_beacons_proto_rawDescGZIP() []byte {
 	return file_dzeroth_beacons_v1_beacons_proto_rawDescData
 }
 
-var file_dzeroth_beacons_v1_beacons_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
-var file_dzeroth_beacons_v1_beacons_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_dzeroth_beacons_v1_beacons_proto_enumTypes = make([]protoimpl.EnumInfo, 14)
+var file_dzeroth_beacons_v1_beacons_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
 var file_dzeroth_beacons_v1_beacons_proto_goTypes = []any{
 	(BeaconActivity)(0),                  // 0: dzeroth.beacons.v1.BeaconActivity
 	(BeaconStatus)(0),                    // 1: dzeroth.beacons.v1.BeaconStatus
@@ -3526,128 +3670,133 @@ var file_dzeroth_beacons_v1_beacons_proto_goTypes = []any{
 	(NearbyScope)(0),                     // 10: dzeroth.beacons.v1.NearbyScope
 	(AreaProximity)(0),                   // 11: dzeroth.beacons.v1.AreaProximity
 	(ParticipantFilter)(0),               // 12: dzeroth.beacons.v1.ParticipantFilter
-	(*Beacon)(nil),                       // 13: dzeroth.beacons.v1.Beacon
-	(*ViewerState)(nil),                  // 14: dzeroth.beacons.v1.ViewerState
-	(*BeaconView)(nil),                   // 15: dzeroth.beacons.v1.BeaconView
-	(*Participant)(nil),                  // 16: dzeroth.beacons.v1.Participant
-	(*CreateBeaconRequest)(nil),          // 17: dzeroth.beacons.v1.CreateBeaconRequest
-	(*CreateBeaconResponse)(nil),         // 18: dzeroth.beacons.v1.CreateBeaconResponse
-	(*UpdateBeaconRequest)(nil),          // 19: dzeroth.beacons.v1.UpdateBeaconRequest
-	(*UpdateBeaconResponse)(nil),         // 20: dzeroth.beacons.v1.UpdateBeaconResponse
-	(*CancelBeaconRequest)(nil),          // 21: dzeroth.beacons.v1.CancelBeaconRequest
-	(*CancelBeaconResponse)(nil),         // 22: dzeroth.beacons.v1.CancelBeaconResponse
-	(*GetBeaconRequest)(nil),             // 23: dzeroth.beacons.v1.GetBeaconRequest
-	(*GetBeaconResponse)(nil),            // 24: dzeroth.beacons.v1.GetBeaconResponse
-	(*ListBeaconsRequest)(nil),           // 25: dzeroth.beacons.v1.ListBeaconsRequest
-	(*ListBeaconsResponse)(nil),          // 26: dzeroth.beacons.v1.ListBeaconsResponse
-	(*ListMyBeaconsRequest)(nil),         // 27: dzeroth.beacons.v1.ListMyBeaconsRequest
-	(*ListMyBeaconsResponse)(nil),        // 28: dzeroth.beacons.v1.ListMyBeaconsResponse
-	(*RequestToJoinRequest)(nil),         // 29: dzeroth.beacons.v1.RequestToJoinRequest
-	(*RequestToJoinResponse)(nil),        // 30: dzeroth.beacons.v1.RequestToJoinResponse
-	(*WithdrawJoinRequestRequest)(nil),   // 31: dzeroth.beacons.v1.WithdrawJoinRequestRequest
-	(*WithdrawJoinRequestResponse)(nil),  // 32: dzeroth.beacons.v1.WithdrawJoinRequestResponse
-	(*RespondToJoinRequestRequest)(nil),  // 33: dzeroth.beacons.v1.RespondToJoinRequestRequest
-	(*RespondToJoinRequestResponse)(nil), // 34: dzeroth.beacons.v1.RespondToJoinRequestResponse
-	(*LeaveBeaconRequest)(nil),           // 35: dzeroth.beacons.v1.LeaveBeaconRequest
-	(*LeaveBeaconResponse)(nil),          // 36: dzeroth.beacons.v1.LeaveBeaconResponse
-	(*RemoveParticipantRequest)(nil),     // 37: dzeroth.beacons.v1.RemoveParticipantRequest
-	(*RemoveParticipantResponse)(nil),    // 38: dzeroth.beacons.v1.RemoveParticipantResponse
-	(*ListParticipantsRequest)(nil),      // 39: dzeroth.beacons.v1.ListParticipantsRequest
-	(*ListParticipantsResponse)(nil),     // 40: dzeroth.beacons.v1.ListParticipantsResponse
-	(*ListSharedBeaconsRequest)(nil),     // 41: dzeroth.beacons.v1.ListSharedBeaconsRequest
-	(*ListSharedBeaconsResponse)(nil),    // 42: dzeroth.beacons.v1.ListSharedBeaconsResponse
-	(*NearbyCount)(nil),                  // 43: dzeroth.beacons.v1.NearbyCount
-	(*NearbyBeacon)(nil),                 // 44: dzeroth.beacons.v1.NearbyBeacon
-	(*ListNearbyBeaconsRequest)(nil),     // 45: dzeroth.beacons.v1.ListNearbyBeaconsRequest
-	(*ListNearbyBeaconsResponse)(nil),    // 46: dzeroth.beacons.v1.ListNearbyBeaconsResponse
-	(*CheckInBeaconRequest)(nil),         // 47: dzeroth.beacons.v1.CheckInBeaconRequest
-	(*CheckInBeaconResponse)(nil),        // 48: dzeroth.beacons.v1.CheckInBeaconResponse
-	(*v1.AuthorSnapshot)(nil),            // 49: dzeroth.common.v1.AuthorSnapshot
-	(*timestamppb.Timestamp)(nil),        // 50: google.protobuf.Timestamp
-	(*v11.AreaSummary)(nil),              // 51: dzeroth.location.v1.AreaSummary
+	(RecurrenceFrequency)(0),             // 13: dzeroth.beacons.v1.RecurrenceFrequency
+	(*Beacon)(nil),                       // 14: dzeroth.beacons.v1.Beacon
+	(*BeaconRecurrence)(nil),             // 15: dzeroth.beacons.v1.BeaconRecurrence
+	(*ViewerState)(nil),                  // 16: dzeroth.beacons.v1.ViewerState
+	(*BeaconView)(nil),                   // 17: dzeroth.beacons.v1.BeaconView
+	(*Participant)(nil),                  // 18: dzeroth.beacons.v1.Participant
+	(*CreateBeaconRequest)(nil),          // 19: dzeroth.beacons.v1.CreateBeaconRequest
+	(*CreateBeaconResponse)(nil),         // 20: dzeroth.beacons.v1.CreateBeaconResponse
+	(*UpdateBeaconRequest)(nil),          // 21: dzeroth.beacons.v1.UpdateBeaconRequest
+	(*UpdateBeaconResponse)(nil),         // 22: dzeroth.beacons.v1.UpdateBeaconResponse
+	(*CancelBeaconRequest)(nil),          // 23: dzeroth.beacons.v1.CancelBeaconRequest
+	(*CancelBeaconResponse)(nil),         // 24: dzeroth.beacons.v1.CancelBeaconResponse
+	(*GetBeaconRequest)(nil),             // 25: dzeroth.beacons.v1.GetBeaconRequest
+	(*GetBeaconResponse)(nil),            // 26: dzeroth.beacons.v1.GetBeaconResponse
+	(*ListBeaconsRequest)(nil),           // 27: dzeroth.beacons.v1.ListBeaconsRequest
+	(*ListBeaconsResponse)(nil),          // 28: dzeroth.beacons.v1.ListBeaconsResponse
+	(*ListMyBeaconsRequest)(nil),         // 29: dzeroth.beacons.v1.ListMyBeaconsRequest
+	(*ListMyBeaconsResponse)(nil),        // 30: dzeroth.beacons.v1.ListMyBeaconsResponse
+	(*RequestToJoinRequest)(nil),         // 31: dzeroth.beacons.v1.RequestToJoinRequest
+	(*RequestToJoinResponse)(nil),        // 32: dzeroth.beacons.v1.RequestToJoinResponse
+	(*WithdrawJoinRequestRequest)(nil),   // 33: dzeroth.beacons.v1.WithdrawJoinRequestRequest
+	(*WithdrawJoinRequestResponse)(nil),  // 34: dzeroth.beacons.v1.WithdrawJoinRequestResponse
+	(*RespondToJoinRequestRequest)(nil),  // 35: dzeroth.beacons.v1.RespondToJoinRequestRequest
+	(*RespondToJoinRequestResponse)(nil), // 36: dzeroth.beacons.v1.RespondToJoinRequestResponse
+	(*LeaveBeaconRequest)(nil),           // 37: dzeroth.beacons.v1.LeaveBeaconRequest
+	(*LeaveBeaconResponse)(nil),          // 38: dzeroth.beacons.v1.LeaveBeaconResponse
+	(*RemoveParticipantRequest)(nil),     // 39: dzeroth.beacons.v1.RemoveParticipantRequest
+	(*RemoveParticipantResponse)(nil),    // 40: dzeroth.beacons.v1.RemoveParticipantResponse
+	(*ListParticipantsRequest)(nil),      // 41: dzeroth.beacons.v1.ListParticipantsRequest
+	(*ListParticipantsResponse)(nil),     // 42: dzeroth.beacons.v1.ListParticipantsResponse
+	(*ListSharedBeaconsRequest)(nil),     // 43: dzeroth.beacons.v1.ListSharedBeaconsRequest
+	(*ListSharedBeaconsResponse)(nil),    // 44: dzeroth.beacons.v1.ListSharedBeaconsResponse
+	(*NearbyCount)(nil),                  // 45: dzeroth.beacons.v1.NearbyCount
+	(*NearbyBeacon)(nil),                 // 46: dzeroth.beacons.v1.NearbyBeacon
+	(*ListNearbyBeaconsRequest)(nil),     // 47: dzeroth.beacons.v1.ListNearbyBeaconsRequest
+	(*ListNearbyBeaconsResponse)(nil),    // 48: dzeroth.beacons.v1.ListNearbyBeaconsResponse
+	(*CheckInBeaconRequest)(nil),         // 49: dzeroth.beacons.v1.CheckInBeaconRequest
+	(*CheckInBeaconResponse)(nil),        // 50: dzeroth.beacons.v1.CheckInBeaconResponse
+	(*v1.AuthorSnapshot)(nil),            // 51: dzeroth.common.v1.AuthorSnapshot
+	(*timestamppb.Timestamp)(nil),        // 52: google.protobuf.Timestamp
+	(*v11.AreaSummary)(nil),              // 53: dzeroth.location.v1.AreaSummary
 }
 var file_dzeroth_beacons_v1_beacons_proto_depIdxs = []int32{
-	49, // 0: dzeroth.beacons.v1.Beacon.organiser:type_name -> dzeroth.common.v1.AuthorSnapshot
+	51, // 0: dzeroth.beacons.v1.Beacon.organiser:type_name -> dzeroth.common.v1.AuthorSnapshot
 	0,  // 1: dzeroth.beacons.v1.Beacon.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	50, // 2: dzeroth.beacons.v1.Beacon.start_at:type_name -> google.protobuf.Timestamp
+	52, // 2: dzeroth.beacons.v1.Beacon.start_at:type_name -> google.protobuf.Timestamp
 	2,  // 3: dzeroth.beacons.v1.Beacon.cost:type_name -> dzeroth.beacons.v1.BeaconCost
 	3,  // 4: dzeroth.beacons.v1.Beacon.chat_preference:type_name -> dzeroth.beacons.v1.ChatPreference
 	4,  // 5: dzeroth.beacons.v1.Beacon.eligibility:type_name -> dzeroth.beacons.v1.BeaconEligibility
 	1,  // 6: dzeroth.beacons.v1.Beacon.status:type_name -> dzeroth.beacons.v1.BeaconStatus
-	50, // 7: dzeroth.beacons.v1.Beacon.created_at:type_name -> google.protobuf.Timestamp
-	50, // 8: dzeroth.beacons.v1.Beacon.updated_at:type_name -> google.protobuf.Timestamp
-	51, // 9: dzeroth.beacons.v1.Beacon.area:type_name -> dzeroth.location.v1.AreaSummary
-	6,  // 10: dzeroth.beacons.v1.ViewerState.role:type_name -> dzeroth.beacons.v1.ViewerRole
-	5,  // 11: dzeroth.beacons.v1.ViewerState.participant_state:type_name -> dzeroth.beacons.v1.ParticipantState
-	13, // 12: dzeroth.beacons.v1.BeaconView.beacon:type_name -> dzeroth.beacons.v1.Beacon
-	14, // 13: dzeroth.beacons.v1.BeaconView.viewer:type_name -> dzeroth.beacons.v1.ViewerState
-	49, // 14: dzeroth.beacons.v1.Participant.user:type_name -> dzeroth.common.v1.AuthorSnapshot
-	5,  // 15: dzeroth.beacons.v1.Participant.state:type_name -> dzeroth.beacons.v1.ParticipantState
-	50, // 16: dzeroth.beacons.v1.Participant.since:type_name -> google.protobuf.Timestamp
-	0,  // 17: dzeroth.beacons.v1.CreateBeaconRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	50, // 18: dzeroth.beacons.v1.CreateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
-	2,  // 19: dzeroth.beacons.v1.CreateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
-	3,  // 20: dzeroth.beacons.v1.CreateBeaconRequest.chat_preference:type_name -> dzeroth.beacons.v1.ChatPreference
-	15, // 21: dzeroth.beacons.v1.CreateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	50, // 22: dzeroth.beacons.v1.UpdateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
-	2,  // 23: dzeroth.beacons.v1.UpdateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
-	15, // 24: dzeroth.beacons.v1.UpdateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	15, // 25: dzeroth.beacons.v1.GetBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	50, // 26: dzeroth.beacons.v1.ListBeaconsRequest.from:type_name -> google.protobuf.Timestamp
-	0,  // 27: dzeroth.beacons.v1.ListBeaconsRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	15, // 28: dzeroth.beacons.v1.ListBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
-	8,  // 29: dzeroth.beacons.v1.ListMyBeaconsRequest.role:type_name -> dzeroth.beacons.v1.MyBeaconsRole
-	9,  // 30: dzeroth.beacons.v1.ListMyBeaconsRequest.window:type_name -> dzeroth.beacons.v1.MyBeaconsWindow
-	15, // 31: dzeroth.beacons.v1.ListMyBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
-	14, // 32: dzeroth.beacons.v1.RequestToJoinResponse.viewer:type_name -> dzeroth.beacons.v1.ViewerState
-	7,  // 33: dzeroth.beacons.v1.RespondToJoinRequestRequest.response:type_name -> dzeroth.beacons.v1.JoinResponse
-	15, // 34: dzeroth.beacons.v1.RespondToJoinRequestResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	15, // 35: dzeroth.beacons.v1.RemoveParticipantResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	12, // 36: dzeroth.beacons.v1.ListParticipantsRequest.filter:type_name -> dzeroth.beacons.v1.ParticipantFilter
-	16, // 37: dzeroth.beacons.v1.ListParticipantsResponse.participants:type_name -> dzeroth.beacons.v1.Participant
-	15, // 38: dzeroth.beacons.v1.ListSharedBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
-	15, // 39: dzeroth.beacons.v1.NearbyBeacon.view:type_name -> dzeroth.beacons.v1.BeaconView
-	11, // 40: dzeroth.beacons.v1.NearbyBeacon.proximity:type_name -> dzeroth.beacons.v1.AreaProximity
-	10, // 41: dzeroth.beacons.v1.ListNearbyBeaconsRequest.scope:type_name -> dzeroth.beacons.v1.NearbyScope
-	44, // 42: dzeroth.beacons.v1.ListNearbyBeaconsResponse.items:type_name -> dzeroth.beacons.v1.NearbyBeacon
-	51, // 43: dzeroth.beacons.v1.ListNearbyBeaconsResponse.area:type_name -> dzeroth.location.v1.AreaSummary
-	43, // 44: dzeroth.beacons.v1.ListNearbyBeaconsResponse.count:type_name -> dzeroth.beacons.v1.NearbyCount
-	50, // 45: dzeroth.beacons.v1.CheckInBeaconResponse.checked_in_at:type_name -> google.protobuf.Timestamp
-	17, // 46: dzeroth.beacons.v1.BeaconService.CreateBeacon:input_type -> dzeroth.beacons.v1.CreateBeaconRequest
-	19, // 47: dzeroth.beacons.v1.BeaconService.UpdateBeacon:input_type -> dzeroth.beacons.v1.UpdateBeaconRequest
-	21, // 48: dzeroth.beacons.v1.BeaconService.CancelBeacon:input_type -> dzeroth.beacons.v1.CancelBeaconRequest
-	23, // 49: dzeroth.beacons.v1.BeaconService.GetBeacon:input_type -> dzeroth.beacons.v1.GetBeaconRequest
-	25, // 50: dzeroth.beacons.v1.BeaconService.ListBeacons:input_type -> dzeroth.beacons.v1.ListBeaconsRequest
-	27, // 51: dzeroth.beacons.v1.BeaconService.ListMyBeacons:input_type -> dzeroth.beacons.v1.ListMyBeaconsRequest
-	29, // 52: dzeroth.beacons.v1.BeaconService.RequestToJoin:input_type -> dzeroth.beacons.v1.RequestToJoinRequest
-	31, // 53: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:input_type -> dzeroth.beacons.v1.WithdrawJoinRequestRequest
-	33, // 54: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:input_type -> dzeroth.beacons.v1.RespondToJoinRequestRequest
-	35, // 55: dzeroth.beacons.v1.BeaconService.LeaveBeacon:input_type -> dzeroth.beacons.v1.LeaveBeaconRequest
-	37, // 56: dzeroth.beacons.v1.BeaconService.RemoveParticipant:input_type -> dzeroth.beacons.v1.RemoveParticipantRequest
-	39, // 57: dzeroth.beacons.v1.BeaconService.ListParticipants:input_type -> dzeroth.beacons.v1.ListParticipantsRequest
-	41, // 58: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:input_type -> dzeroth.beacons.v1.ListSharedBeaconsRequest
-	45, // 59: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:input_type -> dzeroth.beacons.v1.ListNearbyBeaconsRequest
-	47, // 60: dzeroth.beacons.v1.BeaconService.CheckInBeacon:input_type -> dzeroth.beacons.v1.CheckInBeaconRequest
-	18, // 61: dzeroth.beacons.v1.BeaconService.CreateBeacon:output_type -> dzeroth.beacons.v1.CreateBeaconResponse
-	20, // 62: dzeroth.beacons.v1.BeaconService.UpdateBeacon:output_type -> dzeroth.beacons.v1.UpdateBeaconResponse
-	22, // 63: dzeroth.beacons.v1.BeaconService.CancelBeacon:output_type -> dzeroth.beacons.v1.CancelBeaconResponse
-	24, // 64: dzeroth.beacons.v1.BeaconService.GetBeacon:output_type -> dzeroth.beacons.v1.GetBeaconResponse
-	26, // 65: dzeroth.beacons.v1.BeaconService.ListBeacons:output_type -> dzeroth.beacons.v1.ListBeaconsResponse
-	28, // 66: dzeroth.beacons.v1.BeaconService.ListMyBeacons:output_type -> dzeroth.beacons.v1.ListMyBeaconsResponse
-	30, // 67: dzeroth.beacons.v1.BeaconService.RequestToJoin:output_type -> dzeroth.beacons.v1.RequestToJoinResponse
-	32, // 68: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:output_type -> dzeroth.beacons.v1.WithdrawJoinRequestResponse
-	34, // 69: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:output_type -> dzeroth.beacons.v1.RespondToJoinRequestResponse
-	36, // 70: dzeroth.beacons.v1.BeaconService.LeaveBeacon:output_type -> dzeroth.beacons.v1.LeaveBeaconResponse
-	38, // 71: dzeroth.beacons.v1.BeaconService.RemoveParticipant:output_type -> dzeroth.beacons.v1.RemoveParticipantResponse
-	40, // 72: dzeroth.beacons.v1.BeaconService.ListParticipants:output_type -> dzeroth.beacons.v1.ListParticipantsResponse
-	42, // 73: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:output_type -> dzeroth.beacons.v1.ListSharedBeaconsResponse
-	46, // 74: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:output_type -> dzeroth.beacons.v1.ListNearbyBeaconsResponse
-	48, // 75: dzeroth.beacons.v1.BeaconService.CheckInBeacon:output_type -> dzeroth.beacons.v1.CheckInBeaconResponse
-	61, // [61:76] is the sub-list for method output_type
-	46, // [46:61] is the sub-list for method input_type
-	46, // [46:46] is the sub-list for extension type_name
-	46, // [46:46] is the sub-list for extension extendee
-	0,  // [0:46] is the sub-list for field type_name
+	52, // 7: dzeroth.beacons.v1.Beacon.created_at:type_name -> google.protobuf.Timestamp
+	52, // 8: dzeroth.beacons.v1.Beacon.updated_at:type_name -> google.protobuf.Timestamp
+	53, // 9: dzeroth.beacons.v1.Beacon.area:type_name -> dzeroth.location.v1.AreaSummary
+	15, // 10: dzeroth.beacons.v1.Beacon.recurrence:type_name -> dzeroth.beacons.v1.BeaconRecurrence
+	13, // 11: dzeroth.beacons.v1.BeaconRecurrence.frequency:type_name -> dzeroth.beacons.v1.RecurrenceFrequency
+	6,  // 12: dzeroth.beacons.v1.ViewerState.role:type_name -> dzeroth.beacons.v1.ViewerRole
+	5,  // 13: dzeroth.beacons.v1.ViewerState.participant_state:type_name -> dzeroth.beacons.v1.ParticipantState
+	14, // 14: dzeroth.beacons.v1.BeaconView.beacon:type_name -> dzeroth.beacons.v1.Beacon
+	16, // 15: dzeroth.beacons.v1.BeaconView.viewer:type_name -> dzeroth.beacons.v1.ViewerState
+	51, // 16: dzeroth.beacons.v1.Participant.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	5,  // 17: dzeroth.beacons.v1.Participant.state:type_name -> dzeroth.beacons.v1.ParticipantState
+	52, // 18: dzeroth.beacons.v1.Participant.since:type_name -> google.protobuf.Timestamp
+	0,  // 19: dzeroth.beacons.v1.CreateBeaconRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
+	52, // 20: dzeroth.beacons.v1.CreateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
+	2,  // 21: dzeroth.beacons.v1.CreateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
+	3,  // 22: dzeroth.beacons.v1.CreateBeaconRequest.chat_preference:type_name -> dzeroth.beacons.v1.ChatPreference
+	15, // 23: dzeroth.beacons.v1.CreateBeaconRequest.recurrence:type_name -> dzeroth.beacons.v1.BeaconRecurrence
+	17, // 24: dzeroth.beacons.v1.CreateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	52, // 25: dzeroth.beacons.v1.UpdateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
+	2,  // 26: dzeroth.beacons.v1.UpdateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
+	17, // 27: dzeroth.beacons.v1.UpdateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	17, // 28: dzeroth.beacons.v1.GetBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	52, // 29: dzeroth.beacons.v1.ListBeaconsRequest.from:type_name -> google.protobuf.Timestamp
+	0,  // 30: dzeroth.beacons.v1.ListBeaconsRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
+	17, // 31: dzeroth.beacons.v1.ListBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
+	8,  // 32: dzeroth.beacons.v1.ListMyBeaconsRequest.role:type_name -> dzeroth.beacons.v1.MyBeaconsRole
+	9,  // 33: dzeroth.beacons.v1.ListMyBeaconsRequest.window:type_name -> dzeroth.beacons.v1.MyBeaconsWindow
+	17, // 34: dzeroth.beacons.v1.ListMyBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
+	16, // 35: dzeroth.beacons.v1.RequestToJoinResponse.viewer:type_name -> dzeroth.beacons.v1.ViewerState
+	7,  // 36: dzeroth.beacons.v1.RespondToJoinRequestRequest.response:type_name -> dzeroth.beacons.v1.JoinResponse
+	17, // 37: dzeroth.beacons.v1.RespondToJoinRequestResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	17, // 38: dzeroth.beacons.v1.RemoveParticipantResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	12, // 39: dzeroth.beacons.v1.ListParticipantsRequest.filter:type_name -> dzeroth.beacons.v1.ParticipantFilter
+	18, // 40: dzeroth.beacons.v1.ListParticipantsResponse.participants:type_name -> dzeroth.beacons.v1.Participant
+	17, // 41: dzeroth.beacons.v1.ListSharedBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
+	17, // 42: dzeroth.beacons.v1.NearbyBeacon.view:type_name -> dzeroth.beacons.v1.BeaconView
+	11, // 43: dzeroth.beacons.v1.NearbyBeacon.proximity:type_name -> dzeroth.beacons.v1.AreaProximity
+	10, // 44: dzeroth.beacons.v1.ListNearbyBeaconsRequest.scope:type_name -> dzeroth.beacons.v1.NearbyScope
+	46, // 45: dzeroth.beacons.v1.ListNearbyBeaconsResponse.items:type_name -> dzeroth.beacons.v1.NearbyBeacon
+	53, // 46: dzeroth.beacons.v1.ListNearbyBeaconsResponse.area:type_name -> dzeroth.location.v1.AreaSummary
+	45, // 47: dzeroth.beacons.v1.ListNearbyBeaconsResponse.count:type_name -> dzeroth.beacons.v1.NearbyCount
+	52, // 48: dzeroth.beacons.v1.CheckInBeaconResponse.checked_in_at:type_name -> google.protobuf.Timestamp
+	19, // 49: dzeroth.beacons.v1.BeaconService.CreateBeacon:input_type -> dzeroth.beacons.v1.CreateBeaconRequest
+	21, // 50: dzeroth.beacons.v1.BeaconService.UpdateBeacon:input_type -> dzeroth.beacons.v1.UpdateBeaconRequest
+	23, // 51: dzeroth.beacons.v1.BeaconService.CancelBeacon:input_type -> dzeroth.beacons.v1.CancelBeaconRequest
+	25, // 52: dzeroth.beacons.v1.BeaconService.GetBeacon:input_type -> dzeroth.beacons.v1.GetBeaconRequest
+	27, // 53: dzeroth.beacons.v1.BeaconService.ListBeacons:input_type -> dzeroth.beacons.v1.ListBeaconsRequest
+	29, // 54: dzeroth.beacons.v1.BeaconService.ListMyBeacons:input_type -> dzeroth.beacons.v1.ListMyBeaconsRequest
+	31, // 55: dzeroth.beacons.v1.BeaconService.RequestToJoin:input_type -> dzeroth.beacons.v1.RequestToJoinRequest
+	33, // 56: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:input_type -> dzeroth.beacons.v1.WithdrawJoinRequestRequest
+	35, // 57: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:input_type -> dzeroth.beacons.v1.RespondToJoinRequestRequest
+	37, // 58: dzeroth.beacons.v1.BeaconService.LeaveBeacon:input_type -> dzeroth.beacons.v1.LeaveBeaconRequest
+	39, // 59: dzeroth.beacons.v1.BeaconService.RemoveParticipant:input_type -> dzeroth.beacons.v1.RemoveParticipantRequest
+	41, // 60: dzeroth.beacons.v1.BeaconService.ListParticipants:input_type -> dzeroth.beacons.v1.ListParticipantsRequest
+	43, // 61: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:input_type -> dzeroth.beacons.v1.ListSharedBeaconsRequest
+	47, // 62: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:input_type -> dzeroth.beacons.v1.ListNearbyBeaconsRequest
+	49, // 63: dzeroth.beacons.v1.BeaconService.CheckInBeacon:input_type -> dzeroth.beacons.v1.CheckInBeaconRequest
+	20, // 64: dzeroth.beacons.v1.BeaconService.CreateBeacon:output_type -> dzeroth.beacons.v1.CreateBeaconResponse
+	22, // 65: dzeroth.beacons.v1.BeaconService.UpdateBeacon:output_type -> dzeroth.beacons.v1.UpdateBeaconResponse
+	24, // 66: dzeroth.beacons.v1.BeaconService.CancelBeacon:output_type -> dzeroth.beacons.v1.CancelBeaconResponse
+	26, // 67: dzeroth.beacons.v1.BeaconService.GetBeacon:output_type -> dzeroth.beacons.v1.GetBeaconResponse
+	28, // 68: dzeroth.beacons.v1.BeaconService.ListBeacons:output_type -> dzeroth.beacons.v1.ListBeaconsResponse
+	30, // 69: dzeroth.beacons.v1.BeaconService.ListMyBeacons:output_type -> dzeroth.beacons.v1.ListMyBeaconsResponse
+	32, // 70: dzeroth.beacons.v1.BeaconService.RequestToJoin:output_type -> dzeroth.beacons.v1.RequestToJoinResponse
+	34, // 71: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:output_type -> dzeroth.beacons.v1.WithdrawJoinRequestResponse
+	36, // 72: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:output_type -> dzeroth.beacons.v1.RespondToJoinRequestResponse
+	38, // 73: dzeroth.beacons.v1.BeaconService.LeaveBeacon:output_type -> dzeroth.beacons.v1.LeaveBeaconResponse
+	40, // 74: dzeroth.beacons.v1.BeaconService.RemoveParticipant:output_type -> dzeroth.beacons.v1.RemoveParticipantResponse
+	42, // 75: dzeroth.beacons.v1.BeaconService.ListParticipants:output_type -> dzeroth.beacons.v1.ListParticipantsResponse
+	44, // 76: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:output_type -> dzeroth.beacons.v1.ListSharedBeaconsResponse
+	48, // 77: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:output_type -> dzeroth.beacons.v1.ListNearbyBeaconsResponse
+	50, // 78: dzeroth.beacons.v1.BeaconService.CheckInBeacon:output_type -> dzeroth.beacons.v1.CheckInBeaconResponse
+	64, // [64:79] is the sub-list for method output_type
+	49, // [49:64] is the sub-list for method input_type
+	49, // [49:49] is the sub-list for extension type_name
+	49, // [49:49] is the sub-list for extension extendee
+	0,  // [0:49] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_beacons_v1_beacons_proto_init() }
@@ -3655,15 +3804,15 @@ func file_dzeroth_beacons_v1_beacons_proto_init() {
 	if File_dzeroth_beacons_v1_beacons_proto != nil {
 		return
 	}
-	file_dzeroth_beacons_v1_beacons_proto_msgTypes[4].OneofWrappers = []any{
+	file_dzeroth_beacons_v1_beacons_proto_msgTypes[5].OneofWrappers = []any{
 		(*CreateBeaconRequest_CommunityId)(nil),
 		(*CreateBeaconRequest_Public)(nil),
 	}
-	file_dzeroth_beacons_v1_beacons_proto_msgTypes[6].OneofWrappers = []any{
+	file_dzeroth_beacons_v1_beacons_proto_msgTypes[7].OneofWrappers = []any{
 		(*UpdateBeaconRequest_CommunityId)(nil),
 		(*UpdateBeaconRequest_Public)(nil),
 	}
-	file_dzeroth_beacons_v1_beacons_proto_msgTypes[12].OneofWrappers = []any{
+	file_dzeroth_beacons_v1_beacons_proto_msgTypes[13].OneofWrappers = []any{
 		(*ListBeaconsRequest_CommunityId)(nil),
 		(*ListBeaconsRequest_Public)(nil),
 	}
@@ -3672,8 +3821,8 @@ func file_dzeroth_beacons_v1_beacons_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_beacons_v1_beacons_proto_rawDesc), len(file_dzeroth_beacons_v1_beacons_proto_rawDesc)),
-			NumEnums:      13,
-			NumMessages:   36,
+			NumEnums:      14,
+			NumMessages:   37,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

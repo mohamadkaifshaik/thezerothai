@@ -70,7 +70,7 @@ func TestApplyRegionChange(t *testing.T) {
 
 func TestClearRankingRegion_KeepsCooldownAndEmptiesBoards(t *testing.T) {
 	repo := newMemRepo()
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 
 	if _, err := svc.SetRankingRegion(ctx, "u1", "in.hyd", "idem-key-000000000001"); err != nil {
@@ -120,7 +120,7 @@ func TestClearRankingRegion_KeepsCooldownAndEmptiesBoards(t *testing.T) {
 
 func TestRollup_PointsDoNotFollowAMove(t *testing.T) {
 	repo := newMemRepo()
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 	day1 := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	svc.now = func() time.Time { return day1 }

@@ -45,6 +45,7 @@ func toProtoAt(p *Post, vs ViewerSet, viewer string, now time.Time) *postsv1.Pos
 
 		PaidPartnership: p.PaidPartnership,
 		MadeWithAi:      p.MadeWithAI,
+		ContentLabel:    contentLabelToProto(p.ContentLabel),
 		ReplyPolicy:     policyToProto(p.ReplyPolicy),
 		IsAuthorThread:  p.IsAuthorThread,
 		ThreadIndex:     p.ThreadIndex,
@@ -83,6 +84,7 @@ func mediaRefsToProto(refs []MediaRef) []*commonv1.MediaRef {
 		out = append(out, &commonv1.MediaRef{
 			MediaId: m.ID, Url: m.URL, ThumbUrl: m.ThumbURL, Width: int32(m.Width), Height: int32(m.Height), //nolint:gosec // validated <= 4096 at CreateUpload
 			Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels,
+			IsAiGenerated: m.IsAIGenerated || (m.VideoLabels&8) != 0,
 		})
 	}
 	return out
@@ -106,6 +108,7 @@ func embeddedToProto(e *Embedded, now time.Time) *postsv1.EmbeddedPost {
 	out.Text = e.Text
 	out.Article = articleToProto(e.Article)
 	out.PaidPartnership, out.MadeWithAi = e.PaidPartnership, e.MadeWithAI
+	out.ContentLabel = contentLabelToProto(e.ContentLabel)
 	out.ReplyPolicy = policyToProto(e.ReplyPolicy)
 	out.CreatedAt = timestamppb.New(e.CreatedAt)
 	out.Media = mediaRefsToProto(e.Media)
@@ -254,4 +257,40 @@ func communityPostState(p *Post) postsv1.CommunityPostState {
 		return postsv1.CommunityPostState_COMMUNITY_POST_STATE_DECLINED
 	}
 	return postsv1.CommunityPostState_COMMUNITY_POST_STATE_UNSPECIFIED
+}
+
+func contentLabelToProto(l ContentLabel) postsv1.ContentLabel {
+	switch l {
+	case ContentLabelFact:
+		return postsv1.ContentLabel_CONTENT_LABEL_FACT
+	case ContentLabelOpinion:
+		return postsv1.ContentLabel_CONTENT_LABEL_OPINION
+	case ContentLabelRumor:
+		return postsv1.ContentLabel_CONTENT_LABEL_RUMOR
+	case ContentLabelHumor:
+		return postsv1.ContentLabel_CONTENT_LABEL_HUMOR
+	case ContentLabelQuestion:
+		return postsv1.ContentLabel_CONTENT_LABEL_QUESTION
+	default:
+		return postsv1.ContentLabel_CONTENT_LABEL_UNSPECIFIED
+	}
+}
+
+func parseContentLabel(raw int32) (ContentLabel, bool) {
+	switch postsv1.ContentLabel(raw) {
+	case postsv1.ContentLabel_CONTENT_LABEL_UNSPECIFIED:
+		return ContentLabelUnspecified, true
+	case postsv1.ContentLabel_CONTENT_LABEL_FACT:
+		return ContentLabelFact, true
+	case postsv1.ContentLabel_CONTENT_LABEL_OPINION:
+		return ContentLabelOpinion, true
+	case postsv1.ContentLabel_CONTENT_LABEL_RUMOR:
+		return ContentLabelRumor, true
+	case postsv1.ContentLabel_CONTENT_LABEL_HUMOR:
+		return ContentLabelHumor, true
+	case postsv1.ContentLabel_CONTENT_LABEL_QUESTION:
+		return ContentLabelQuestion, true
+	default:
+		return ContentLabelUnspecified, false
+	}
 }

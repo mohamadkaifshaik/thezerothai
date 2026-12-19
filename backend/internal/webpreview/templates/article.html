@@ -1,0 +1,35 @@
+{{define "article_body"}}
+<article class="card">
+  <div class="pill-row">
+    <span class="pill pill-navy">Article</span>
+    {{if gt .ReadTimeMin 0}}<span class="pill pill-teal">{{.ReadTimeMin}} min read</span>{{end}}
+  </div>
+
+  <h1 class="h1">{{.Title}}</h1>
+
+  <div class="author-row" style="margin-top:12px;">
+    {{if .Author.AvatarURL}}
+      <img class="avatar" src="{{.Author.AvatarURL}}" alt="{{.Author.DisplayOrHandle}}">
+    {{else}}
+      <span class="avatar">{{.Author.Initials}}</span>
+    {{end}}
+    <div>
+      <div class="author-name">
+        <span>{{.Author.DisplayOrHandle}}</span>
+        {{if .Author.Verified}}<span class="tick" title="Verified">✓</span>{{else if .Author.SubscriptionVerified}}<span class="tick tick-blue" title="Plus">✓</span>{{end}}
+      </div>
+      <div class="author-handle">@{{.Author.Handle}}{{if not .PublishedAt.IsZero}} · {{formatISTDateShort .PublishedAt}}{{end}}</div>
+    </div>
+  </div>
+
+  {{if .CoverURL}}
+    <div class="media-grid media-grid-1" style="margin-top:16px;">
+      <img class="media-img" src="{{.CoverURL}}" alt="{{.Title}}" loading="lazy">
+    </div>
+  {{end}}
+
+  {{if .Excerpt}}
+    <div class="body-text" style="margin-top:16px;">{{.Excerpt}}</div>
+  {{end}}
+</article>
+{{end}}

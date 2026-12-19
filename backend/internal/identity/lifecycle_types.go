@@ -34,12 +34,16 @@ type JobMessage struct {
 }
 
 // DeletionJob is the deletion state on users/{uid}.deletionJob: Seq dedupes deliveries, Step is the
-// step to resume at ("" = the first), Checkpoint is that step's opaque resume token, ProgressAt the last save.
+// step to resume at ("" = the first), Checkpoint is that step's opaque resume token, ProgressAt the last delivery in
+// which a step call succeeded (the request time until then), and Stalls the number of deliveries in a row in which none
+// did (audit P1-3). A delivery that only timed out moves neither ProgressAt nor the step, so the backstop and the
+// overdue check see a stuck job as stuck.
 type DeletionJob struct {
 	Seq        int64
 	Step       string
 	Checkpoint []byte
 	ProgressAt time.Time
+	Stalls     int
 }
 
 type deletionJobDoc struct {
@@ -47,20 +51,21 @@ type deletionJobDoc struct {
 	Step       string    `firestore:"step"`
 	Checkpoint []byte    `firestore:"checkpoint"`
 	ProgressAt time.Time `firestore:"progressAt"`
+	Stalls     int       `firestore:"stalls,omitempty"`
 }
 
 func (d *deletionJobDoc) toDomain() *DeletionJob {
 	if d == nil {
 		return nil
 	}
-	return &DeletionJob{Seq: d.Seq, Step: d.Step, Checkpoint: d.Checkpoint, ProgressAt: d.ProgressAt}
+	return &DeletionJob{Seq: d.Seq, Step: d.Step, Checkpoint: d.Checkpoint, ProgressAt: d.ProgressAt, Stalls: d.Stalls}
 }
 
 func deletionJobToDoc(j *DeletionJob) *deletionJobDoc {
 	if j == nil {
 		return nil
 	}
-	return &deletionJobDoc{Seq: j.Seq, Step: j.Step, Checkpoint: j.Checkpoint, ProgressAt: j.ProgressAt}
+	return &deletionJobDoc{Seq: j.Seq, Step: j.Step, Checkpoint: j.Checkpoint, ProgressAt: j.ProgressAt, Stalls: j.Stalls}
 }
 
 func ptrTime(t time.Time) *time.Time {
@@ -135,7 +140,29 @@ type ExportDoc struct {
 	// others back off. Zero = never claimed. The status stays PENDING while leased, so every PENDING-based query,
 	// the status mapping and the backstop are unchanged, and a crashed run is simply a PENDING doc with an expired lease.
 	LeaseUntil time.Time
+	// Job is the saved progress of an export too large for one delivery (audit P1-4); nil until the first delivery
+	// runs out of time, which is every export that finishes in one delivery.
+	Job        *ExportJob
 	UpdateTime time.Time
+}
+
+// ExportJob is exports/{id}.job: where a chained export stands (audit P1-4). The export is written item by item (account,
+// profile, then each registered section) into part objects, <objectPath>.parts/<item>/<seq>, and once every item is
+// written one delivery streams the parts, in order, into the export object.
+type ExportJob struct {
+	// GeneratedAt is the export's generatedAt, fixed when the export first chained so every part and the final object
+	// agree on it.
+	GeneratedAt time.Time
+	// Item is the item being written ("" = the first); Checkpoint is that item's resume token from its last page.
+	Item       string
+	Checkpoint []byte
+	// Parts counts the part objects written for each item, in order (<item>/00000 first).
+	Parts map[string]int
+	// Assemble is set once every item is written: what is left is streaming the parts into the export object.
+	Assemble bool
+	// Stalls counts the deliveries in a row that saved nothing (a page or an item that did not finish in time).
+	// After one the next delivery writes a single page; exportStallLimit fails the export as too large.
+	Stalls int
 }
 
 // BackstopCursor is the position of a backstop page: the progress timestamp and document id of the last document
@@ -166,6 +193,15 @@ var (
 // deliveries may run it concurrently (their Erasers use Exists preconditions, so counters are never decremented
 // twice). Implemented by consumer-side adapters in internal/apiserver over graph.Eraser and posts.Eraser, which
 // is why identity does not import those packages.
+// PermanentStepError is the marker an eraser's error carries when no retry can fix it (a data mismatch, not an
+// outage). The deletion then quarantines the step: it reports account_delete_step_quarantined to Error Reporting and
+// moves on to the next step instead of retrying until the job dead-letters (audit P2-10). Matched with errors.As, so
+// a module implements the method on its own error type without importing identity.
+type PermanentStepError interface {
+	error
+	PermanentStepError()
+}
+
 type StepEraser interface {
 	Name() string
 	Run(ctx context.Context, uid string, checkpoint []byte) (next []byte, done bool, err error)
@@ -176,6 +212,16 @@ type StepEraser interface {
 type ExportSection interface {
 	Name() string
 	WriteSection(ctx context.Context, uid string, w io.Writer) error
+}
+
+// PagedExportSection is an ExportSection that can stop between pages, so an export too large for one delivery resumes
+// inside it (audit P1-4). WriteSectionPage writes the next piece of the section's JSON value for uid to w: from the start
+// when checkpoint is nil, otherwise from where the call that returned checkpoint stopped. done reports that the value is
+// complete. Written one after another, the pieces are exactly the bytes WriteSection writes. One call reads a bounded
+// page; the export stops only between calls. A checkpoint is opaque to identity and saved on exports/{id}.
+type PagedExportSection interface {
+	ExportSection
+	WriteSectionPage(ctx context.Context, uid string, checkpoint []byte, w io.Writer) (next []byte, done bool, err error)
 }
 
 // Position constrains where a registered step runs. Only BeforeIdentity is allowed: the identity step, the Auth
@@ -207,6 +253,8 @@ type JobPublisher interface {
 // ObjectStore is the private exports bucket. *objstore.Store implements it.
 type ObjectStore interface {
 	Put(ctx context.Context, object, contentType string, write func(io.Writer) error) error
+	// ReadTo streams the whole object to w (the parts of a chained export). A missing object is objstore.ErrObjectNotFound.
+	ReadTo(ctx context.Context, object string, w io.Writer) (int64, error)
 	Delete(ctx context.Context, object string) error
 	SignedGetURL(ctx context.Context, object, filename string, ttl time.Duration, now time.Time) (string, error)
 }
@@ -295,6 +343,9 @@ type LifecycleRepo interface {
 	// returns the document's new update time, which the claimant uses for its later SetExportStatus. ErrJobConflict
 	// when another delivery claimed or changed the doc since updateTime (a missing doc reports the same).
 	ClaimExport(ctx context.Context, id string, updateTime, leaseUntil time.Time) (time.Time, error)
+	// SaveExportJob writes exports/{id}.job and clears leaseUntil (so the continuation runs at once) with a
+	// LastUpdateTime precondition, status unchanged. ErrJobConflict when the doc changed since updateTime or is gone.
+	SaveExportJob(ctx context.Context, id string, updateTime time.Time, job ExportJob) error
 
 	// Identity-step operations, each idempotent.
 	// ListExports lists the uid's exports docs, Limit(limit).
@@ -323,6 +374,10 @@ type LifecycleRepo interface {
 	// progress first, strictly after cursor (L-6). Accounts without job state are
 	// not returned. Needs the composite index users(status, deletionJob.progressAt).
 	ListDeleting(ctx context.Context, noProgressSince time.Time, after BackstopCursor, limit int) ([]Profile, error)
+	// CountOverdueDeletions counts the accounts whose deletionRequestedAt <= requestedBefore, at most limit (one
+	// aggregation query on the automatic single-field index). Only BeginDeletion writes the field and users/{uid} is
+	// the last thing a deletion removes, so every match is a deletion still in progress (audit P1-3).
+	CountOverdueDeletions(ctx context.Context, requestedBefore time.Time, limit int) (int64, error)
 	// ListPendingExports returns up to limit PENDING exports with createdAt <= createdBefore, oldest first, strictly
 	// after cursor (L-6). A leased (RUNNING in spirit) export is still PENDING, so
 	// a crashed run is included once it is old enough. Needs the composite index exports(status, createdAt).

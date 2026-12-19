@@ -375,31 +375,25 @@ class _ProfileHero extends StatelessWidget {
               ),
             ),
           ],
-          if (interactive)
-            for (final uri in {
-              ...postLinks(profile.bio),
-              if (website case final site?) site.uri,
-            })
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.sm),
-                child: PostLinkPreview(
-                  key: ValueKey(uri),
-                  uri: uri,
-                  compact: true,
-                  semanticLabel: website?.uri == uri
-                      ? 'Website: ${website!.host}'
-                      : null,
-                  onTap: () => _openWebsite(context, uri, onOpenWebsite),
-                ),
-              ),
-          if (!interactive)
-            if (website case final site?)
-              _MetaRow(
-                icon: Icons.link,
-                text: site.host,
-                semanticLabel: 'Website: ${site.host}',
+          if (profile.limitsReplies) ...[
+            SizedBox(height: m.gap),
+            const ReplyLimitsNotice(),
+          ],
+          if (website != null ||
+              profile.socialLinks.isNotEmpty ||
+              postLinks(profile.bio).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: ProfileSocialLinksRow(
+                websiteUri: website?.uri,
+                websiteLabel: website?.host,
+                socialLinks: profile.socialLinks,
+                uris: postLinks(profile.bio),
                 onDark: true,
+                interactive: interactive,
+                onOpen: (uri) => _openWebsite(context, uri, onOpenWebsite),
               ),
+            ),
           if (joined != null) ...[
             const SizedBox(height: AppSpacing.xs),
             _MetaRow(

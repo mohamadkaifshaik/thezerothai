@@ -364,6 +364,17 @@ func TestIdentityStepOps_Integration(t *testing.T) {
 	if out, err := repo.DeleteHandleIfOwned(ctx, "alice", "u1"); err != nil || out != identity.HandleDeleted {
 		t.Errorf("own handle: %v, %v", out, err)
 	}
+	// P1-2: the handle is held for DeletedHandleHold, naming nobody, instead of being free to claim at once.
+	held, err := client.Collection("handles").Doc("alice").Get(ctx)
+	if err != nil {
+		t.Fatalf("handles/alice after deletion: %v, want a held document", err)
+	}
+	if uid, _ := held.DataAt("uid"); uid != "" {
+		t.Errorf("held handles/alice keeps uid %v, want none", uid)
+	}
+	if exp, err := held.DataAt("expireAt"); err != nil || exp == nil {
+		t.Errorf("held handles/alice has no expireAt: %v", err)
+	}
 	if out, err := repo.DeleteHandleIfOwned(ctx, "alice", "u1"); err != nil || out != identity.HandleAbsent {
 		t.Errorf("repeat: %v, %v, want HandleAbsent", out, err)
 	}
@@ -468,6 +479,14 @@ func TestBackstopQueries_Integration(t *testing.T) {
 		t.Errorf("nothing is older than 10 h, got %d", len(got))
 	}
 
+	// The overdue count (audit P1-3): deletionRequestedAt on its automatic single-field index, capped by limit.
+	if n, err := repo.CountOverdueDeletions(ctx, now.Add(-90*time.Minute), 50); err != nil || n != 4 {
+		t.Errorf("CountOverdueDeletions = %d, %v; want 4 (stuck-a, -b, -c, -d)", n, err)
+	}
+	if n, err := repo.CountOverdueDeletions(ctx, now.Add(-90*time.Minute), 2); err != nil || n != 2 {
+		t.Errorf("capped CountOverdueDeletions = %d, %v; want 2", n, err)
+	}
+
 	// Exports: the same shape on exports(status, createdAt). A leased export is still PENDING and is listed.
 	for _, e := range []struct {
 		id  string
@@ -527,5 +546,53 @@ func TestClaimExport_Integration(t *testing.T) {
 	}
 	if err := repo.SetExportStatus(ctx, "x1", identity.ExportReady, ut); err != nil {
 		t.Errorf("READY with the claim's update time: %v", err)
+	}
+}
+
+// TestSaveExportJob_Integration (audit P1-4): the chained export's progress is one conditional write that keeps the
+// status PENDING, clears the lease and reads back as written; a stale or missing doc is ErrJobConflict.
+func TestSaveExportJob_Integration(t *testing.T) {
+	repo, _ := lifecycleRepo(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if _, _, err := repo.CreateExport(ctx, identity.CreateExportParams{ID: "sj1", UID: "u1", ObjectPath: "sj1.json", Now: now, Retention: time.Hour}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := repo.GetExport(ctx, "sj1")
+	if err != nil || doc.Job != nil {
+		t.Fatalf("fresh doc = %+v, %v; want no job", doc, err)
+	}
+	ut, err := repo.ClaimExport(ctx, "sj1", doc.UpdateTime, now.Add(35*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := identity.ExportJob{GeneratedAt: now, Item: "follow_requests", Checkpoint: []byte(`{"afterId":"p9"}`), Parts: map[string]int{"account": 1, "posts": 3}, Stalls: 1}
+	if err := repo.SaveExportJob(ctx, "sj1", ut, job); err != nil {
+		t.Fatalf("SaveExportJob: %v", err)
+	}
+	got, err := repo.GetExport(ctx, "sj1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != identity.ExportPending || !got.LeaseUntil.IsZero() || !got.UpdateTime.After(ut) {
+		t.Errorf("after save = %+v, want PENDING, no lease, a newer update time", got)
+	}
+	if j := got.Job; j == nil || !j.GeneratedAt.Equal(now) || j.Item != job.Item || string(j.Checkpoint) != string(job.Checkpoint) ||
+		j.Parts["account"] != 1 || j.Parts["posts"] != 3 || len(j.Parts) != 2 || j.Assemble || j.Stalls != 1 {
+		t.Errorf("job read back = %+v, want %+v", got.Job, job)
+	}
+	if err := repo.SaveExportJob(ctx, "sj1", ut, job); !errors.Is(err, identity.ErrJobConflict) {
+		t.Errorf("stale save err = %v, want ErrJobConflict", err)
+	}
+	if err := repo.SaveExportJob(ctx, "nope", ut, job); !errors.Is(err, identity.ErrJobConflict) {
+		t.Errorf("save of a missing doc err = %v, want ErrJobConflict", err)
+	}
+	// Done with the next delivery's claim and the READY status, as runExport does.
+	ut2, err := repo.ClaimExport(ctx, "sj1", got.UpdateTime, now.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetExportStatus(ctx, "sj1", identity.ExportReady, ut2); err != nil {
+		t.Errorf("READY after a chain: %v", err)
 	}
 }

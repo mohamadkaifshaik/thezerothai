@@ -546,6 +546,43 @@ class ConversationsCubit extends Cubit<ConversationsState> {
     }
   }
 
+  /// The viewer blocked, muted, unblocked or unmuted [peerId] somewhere in
+  /// the app. Matches what the server answers on the next load, at once:
+  /// Requests drops a blocked or muted peer's request; the Inbox keeps the
+  /// conversation (so it can still be reported) but it can no longer be
+  /// replied to while blocked. Mute does not filter the Inbox.
+  void peerRelationshipChanged(
+    String peerId, {
+    required bool blocking,
+    required bool muting,
+  }) {
+    if (isClosed) return;
+    if (folder == Folder.FOLDER_REQUESTS) {
+      if (!blocking && !muting) return;
+      final kept = [
+        for (final c in state.conversations)
+          if (c.peer.userId != peerId) c,
+      ];
+      if (kept.length != state.conversations.length) {
+        emit(state.copyWith(conversations: kept));
+      }
+      return;
+    }
+    if (!blocking) return;
+    var changed = false;
+    final next = [
+      for (final c in state.conversations)
+        if (c.peer.userId == peerId && c.canReply)
+          () {
+            changed = true;
+            return c.deepCopy()..canReply = false;
+          }()
+        else
+          c,
+    ];
+    if (changed) emit(state.copyWith(conversations: next));
+  }
+
   @override
   Future<void> close() {
     _pendingRefresh?.cancel();

@@ -56,7 +56,12 @@ class PinnedCommunitySummary extends StatelessWidget {
             ? !community.role.isOwner
             : community.status != CommunityStatus.COMMUNITY_STATUS_ARCHIVED;
         return Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          margin: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.smd,
+            AppSpacing.md,
+            0,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             color: light ? AppPalette.white : colors.surfaceContainer,
@@ -90,7 +95,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.smd),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,7 +110,7 @@ class PinnedCommunitySummary extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.smd),
               if (join == CommunityJoinState.banned)
                 CommunityJoinControl(
                   state: join,

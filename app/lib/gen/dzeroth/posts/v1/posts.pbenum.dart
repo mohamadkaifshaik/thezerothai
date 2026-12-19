@@ -298,6 +298,70 @@ class ScheduledPostFailure extends $pb.ProtobufEnum {
   const ScheduledPostFailure._(super.value, super.name);
 }
 
+/// Author-chosen content classification on a post. Setting a non-UNSPECIFIED value on CreatePost or SchedulePost
+/// requires FEATURE_CONTENT_LABELS on for the caller; existing labels keep rendering when the flag is off.
+class ContentLabel extends $pb.ProtobufEnum {
+  static const ContentLabel CONTENT_LABEL_UNSPECIFIED =
+      ContentLabel._(0, _omitEnumNames ? '' : 'CONTENT_LABEL_UNSPECIFIED');
+  static const ContentLabel CONTENT_LABEL_FACT =
+      ContentLabel._(1, _omitEnumNames ? '' : 'CONTENT_LABEL_FACT');
+  static const ContentLabel CONTENT_LABEL_OPINION =
+      ContentLabel._(2, _omitEnumNames ? '' : 'CONTENT_LABEL_OPINION');
+  static const ContentLabel CONTENT_LABEL_RUMOR =
+      ContentLabel._(3, _omitEnumNames ? '' : 'CONTENT_LABEL_RUMOR');
+  static const ContentLabel CONTENT_LABEL_HUMOR =
+      ContentLabel._(4, _omitEnumNames ? '' : 'CONTENT_LABEL_HUMOR');
+  static const ContentLabel CONTENT_LABEL_QUESTION =
+      ContentLabel._(5, _omitEnumNames ? '' : 'CONTENT_LABEL_QUESTION');
+
+  static const $core.List<ContentLabel> values = <ContentLabel>[
+    CONTENT_LABEL_UNSPECIFIED,
+    CONTENT_LABEL_FACT,
+    CONTENT_LABEL_OPINION,
+    CONTENT_LABEL_RUMOR,
+    CONTENT_LABEL_HUMOR,
+    CONTENT_LABEL_QUESTION,
+  ];
+
+  static final $core.List<ContentLabel?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static ContentLabel? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ContentLabel._(super.value, super.name);
+}
+
+/// Why a post appears in a feed (FEATURE_FEED_EXPLAINER).
+/// Precedence when multiple reasons apply: FOLLOWED > LIST > COMMUNITY > TRENDING.
+/// Self-authored posts on Home leave feed_reason UNSPECIFIED.
+class FeedReason extends $pb.ProtobufEnum {
+  static const FeedReason FEED_REASON_UNSPECIFIED =
+      FeedReason._(0, _omitEnumNames ? '' : 'FEED_REASON_UNSPECIFIED');
+  static const FeedReason FEED_REASON_FOLLOWED =
+      FeedReason._(1, _omitEnumNames ? '' : 'FEED_REASON_FOLLOWED');
+  static const FeedReason FEED_REASON_COMMUNITY =
+      FeedReason._(2, _omitEnumNames ? '' : 'FEED_REASON_COMMUNITY');
+  static const FeedReason FEED_REASON_TRENDING =
+      FeedReason._(3, _omitEnumNames ? '' : 'FEED_REASON_TRENDING');
+  static const FeedReason FEED_REASON_LIST =
+      FeedReason._(4, _omitEnumNames ? '' : 'FEED_REASON_LIST');
+
+  static const $core.List<FeedReason> values = <FeedReason>[
+    FEED_REASON_UNSPECIFIED,
+    FEED_REASON_FOLLOWED,
+    FEED_REASON_COMMUNITY,
+    FEED_REASON_TRENDING,
+    FEED_REASON_LIST,
+  ];
+
+  static final $core.List<FeedReason?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static FeedReason? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const FeedReason._(super.value, super.name);
+}
+
 /// Where a community post stands with its community's post approval.
 class CommunityPostState extends $pb.ProtobufEnum {
   /// Listed (or not a community post).

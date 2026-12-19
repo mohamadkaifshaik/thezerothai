@@ -71,7 +71,8 @@ type Config struct {
 	// Beacons holds BEACONS_MAX_OPEN_PER_USER, BEACONS_MAX_PENDING_REQUESTS and BEACONS_MAX_OPEN_SPOTS. The beacon buckets
 	// and the daily create cap live in RateLimit.
 	Beacons BeaconsConfig
-	// Location holds LOCATION_CONSENT_CHANGES_PER_DAY, LOCATION_CONSENT_MIN_COPY_VERSION and LOCATION_NEARBY_K_MIN. The
+	// Location holds LOCATION_CONSENT_CHANGES_PER_DAY, LOCATION_AREA_CHANGES_PER_DAY, LOCATION_CONSENT_MIN_COPY_VERSION and
+	// LOCATION_NEARBY_K_MIN. The
 	// location buckets live in RateLimit.
 	Location LocationConfig
 	// Search holds the cache sizes and trend-refresh values of search and trends. The search buckets and the SearchPeople daily cap
@@ -159,6 +160,22 @@ type Config struct {
 	// FeatureReports is the server flag (wire name `reports`) gating ModerationService.ReportContent.
 	// FEATURE_REPORTS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureReports flags.Spec
+	// FeatureReportIntegrity is the server flag (wire name `report_integrity`) gating Phase 2 anti-brigading:
+	// reporter reliability weights, short-window velocity limits, cluster summaries, and content lockdown mode.
+	// FEATURE_REPORT_INTEGRITY[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureReportIntegrity flags.Spec
+	// FeatureAccountRisk is the server flag (wire name `account_risk`) gating Phase 3 verification tiers,
+	// heuristic risk scoring, device/risk-cluster rate limiting, and high-risk account flagging.
+	// FEATURE_ACCOUNT_RISK[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureAccountRisk flags.Spec
+	// FeatureContentChallenges is the server flag (wire name `content_challenges`) gating Phase 4
+	// classification challenges and the user-visible open moderation log per post.
+	// FEATURE_CONTENT_CHALLENGES[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureContentChallenges flags.Spec
+	// FeatureEthicalEngagement is the server flag (wire name `ethical_engagement`) gating Phase 5
+	// opt-in calm digests, useful-action streaks with grace day/repair, and recurring community beacons.
+	// FEATURE_ETHICAL_ENGAGEMENT[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureEthicalEngagement flags.Spec
 	// FeatureEngagement is the server flag (wire name `engagement`) gating EngagementService, the
 	// quote path of CreatePost and viewer-flag hydration. FEATURE_ENGAGEMENT[_ALLOWLIST|_PERCENT], default off.
 	FeatureEngagement flags.Spec
@@ -170,6 +187,15 @@ type Config struct {
 	// paid_partnership / made_with_ai on CreatePost (either true while off is FEATURE_DISABLED). Existing labels keep
 	// rendering. FEATURE_CONTENT_DISCLOSURE[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureContentDisclosure flags.Spec
+	// FeatureContentLabels is the flag (wire name `content_labels`) gating SETTING ContentLabel on CreatePost and
+	// SchedulePost. Existing labels keep rendering when off. FEATURE_CONTENT_LABELS[_ALLOWLIST|_PERCENT], default off.
+	FeatureContentLabels flags.Spec
+	// FeatureFeedExplainer is the flag (wire name `feed_explainer`) gating PostView.feed_reason on timeline and explore
+	// feeds. FEATURE_FEED_EXPLAINER[_ALLOWLIST|_PERCENT], default off.
+	FeatureFeedExplainer flags.Spec
+	// FeatureTransparentReplies is the flag (wire name `transparent_replies`) gating SetReplyHidden, PostView.hidden_by_author,
+	// and Profile.limits_replies / default_reply_policy. FEATURE_TRANSPARENT_REPLIES[_ALLOWLIST|_PERCENT], default off.
+	FeatureTransparentReplies flags.Spec
 	// FeatureReplyAudience is the flag (wire name `reply_audience`) gating only SETTING a reply_policy
 	// on CreatePost (a non-default value while off is FEATURE_DISABLED). ENFORCEMENT of an already-stored policy is
 	// never flag-gated, so turning it off cannot reopen a restricted conversation. FEATURE_REPLY_AUDIENCE[_ALLOWLIST|
@@ -303,6 +329,8 @@ type Config struct {
 	// SignInQuarantineMode is SIGN_IN_QUARANTINE_MODE (default "monitor"): "monitor" logs WARN and passes, "enforce"
 	// logs WARN and refuses with FAILED_PRECONDITION + ERROR_REASON_SIGN_IN_METHOD_UNCONFIRMED. Invalid values fail startup.
 	SignInQuarantineMode SignInQuarantineMode
+	// AuthRevocationCheck is AUTH_REVOCATION_CHECK (default "sensitive", or "all"); see the type. Invalid values fail startup.
+	AuthRevocationCheck AuthRevocationCheck
 	// FeaturePostViews is the flag (wire name `post_views`) gating F1 post view counts: EngagementService.RecordImpressions
 	// on for the caller, and Post.view_count on every read while it is not globally off (globally off is the kill switch:
 	// no count on any surface, the author's own included). FEATURE_POST_VIEWS[_ALLOWLIST|_PERCENT], default off in every
@@ -404,6 +432,12 @@ type Config struct {
 	// (ApproveKeyDevice). Off stops new holds only; a stored hold still runs out or is approved.
 	// FEATURE_DEVICE_HOLD[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureDeviceHold flags.Spec
+	// FeatureKeysSignedWrites is the flag (wire name `keys_signed_writes`) of device-signed key writes (Keys audit K-2): on
+	// for a user, UploadKeyPackages and a SIGN_OUT RemoveKeyDevice need a proof signed by one of the user's devices
+	// (keys.DeviceProofHeader), so a stolen sign-in alone cannot fill a device's pool, replace its last-resort package or
+	// delete it. Turn it on only for users whose app builds sign. FEATURE_KEYS_SIGNED_WRITES[_ALLOWLIST|_PERCENT], default
+	// off in every environment.
+	FeatureKeysSignedWrites flags.Spec
 	// ChatMediaBucket is CHAT_MEDIA_BUCKET: the private bucket of encrypted chat images (30-day lifecycle). Default
 	// `<project>-chat-media`, the name Terraform gives it.
 	ChatMediaBucket string
@@ -462,6 +496,11 @@ type Config struct {
 	// AccountDeleteReauthMaxAge is ACCOUNT_DELETE_REAUTH_MAX_AGE (default 5m, must be in (0, 10m]): how recent the
 	// ID token's auth_time must be for DeleteAccount and RequestAccountExport (authn.RequireRecentSignIn).
 	AccountDeleteReauthMaxAge time.Duration
+
+	// StaffReauthMaxAge is MODERATION_STAFF_REAUTH_MAX_AGE (default 8h, must be in (0, 24h]): how recent a staff member's
+	// sign-in must be for the moderation console's decisions (ResolveCase, EnforceAccount, ResolveAppeal). Accounts audit
+	// P2-6: before it a stolen staff session could suspend accounts for as long as its refresh token lived.
+	StaffReauthMaxAge time.Duration
 
 	// FeatureProfileSnapshot is the server flag (wire name `profile_snapshot`) gating the
 	// profile-snapshot-refresh job. FEATURE_PROFILE_SNAPSHOT[_ALLOWLIST|_PERCENT],
@@ -524,6 +563,10 @@ type Config struct {
 	VisionScreenThumb bool
 	// VideoCaptions enables Google Cloud Speech-to-Text for user-selected audio.
 	VideoCaptions bool
+	// RestrictedBlocksEngagement is RESTRICTED_BLOCKS_ENGAGEMENT (default true, owner decision 2026-12-16): while an
+	// account's posting restriction is active, LikePost and VotePoll are refused too. false restores the earlier
+	// behavior, where a posting-restricted account can still like and vote (Engagement audit E-08).
+	RestrictedBlocksEngagement bool
 	// RealtimeWS is REALTIME_WS (default false): registers the /ws/messaging WebSocket and its
 	// /internal/pubsub/realtime-fanout push route, and lets CreateRealtimeTicket mint tickets. Off until the realtime
 	// design is redone (no cross-instance delivery, 30 s Cloud Run request timeout, unchecked typing frames; production
@@ -557,6 +600,13 @@ const (
 
 // MaxAccountDeleteReauthMaxAge is the upper bound of ACCOUNT_DELETE_REAUTH_MAX_AGE.
 const MaxAccountDeleteReauthMaxAge = 10 * time.Minute
+
+// DefaultStaffReauthMaxAge and MaxStaffReauthMaxAge bound MODERATION_STAFF_REAUTH_MAX_AGE: a staff member signs in again
+// about once a working day before the console accepts another decision.
+const (
+	DefaultStaffReauthMaxAge = 8 * time.Hour
+	MaxStaffReauthMaxAge     = 24 * time.Hour
+)
 
 // Load reads Config from the environment, applying Stage 0 defaults for anything unset.
 func Load() (Config, error) {
@@ -806,6 +856,16 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: SHARES_RECORDED_PER_DAY must be > 0 (got %d)", sharesRecordedPerDay)
 	}
 	rl.SharesRecordedPerDay = int64(sharesRecordedPerDay)
+	// Like/repost daily call cap (limit_name "engagement_mutation_daily"); see RateLimitConfig.EngagementMutationsPerDay.
+	// Default 1000; 0 means no daily cap.
+	engagementMutationsPerDay, err := getInt("ENGAGEMENT_MUTATIONS_PER_DAY", 1000)
+	if err != nil {
+		return Config{}, err
+	}
+	if engagementMutationsPerDay < 0 {
+		return Config{}, fmt.Errorf("config: ENGAGEMENT_MUTATIONS_PER_DAY must be >= 0 (got %d)", engagementMutationsPerDay)
+	}
+	rl.EngagementMutationsPerDay = int64(engagementMutationsPerDay)
 	// MarkNotInterested daily call cap (limit_name "explore_hidden_daily"); see RateLimitConfig.ExploreHiddenPerDay. A cap
 	// of 0 would lock every user out of the RPC.
 	exploreHiddenPerDay, err := getInt("EXPLORE_HIDDEN_PER_DAY", 300)
@@ -816,6 +876,26 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: EXPLORE_HIDDEN_PER_DAY must be > 0 (got %d)", exploreHiddenPerDay)
 	}
 	rl.ExploreHiddenPerDay = int64(exploreHiddenPerDay)
+	// Full Story daily call caps (limit_names "story_add_daily", "story_vote_daily", "story_report_daily"); see
+	// RateLimitConfig.StoryNodesAddedPerDay. A cap of 0 would lock every user out of the RPC.
+	for _, c := range []struct {
+		env  string
+		def  int
+		dest *int64
+	}{
+		{"STORY_NODES_ADDED_PER_DAY", 20, &rl.StoryNodesAddedPerDay},
+		{"STORY_VOTES_PER_DAY", 300, &rl.StoryVotesPerDay},
+		{"STORY_REPORTS_PER_DAY", 50, &rl.StoryReportsPerDay},
+	} {
+		v, err := getInt(c.env, c.def)
+		if err != nil {
+			return Config{}, err
+		}
+		if v <= 0 {
+			return Config{}, fmt.Errorf("config: %s must be > 0 (got %d)", c.env, v)
+		}
+		*c.dest = int64(v)
+	}
 	// UpdateNotificationPrefs daily call cap (limit_name "notification_prefs_update_daily"); see
 	// RateLimitConfig.NotificationPrefsUpdatesPerDay. A cap of 0 would lock every user out of their push settings.
 	notificationPrefsUpdatesPerDay, err := getInt("NOTIFICATION_PREFS_UPDATES_PER_DAY", 100)
@@ -907,6 +987,30 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: PROFILE_UPDATES_PER_DAY must be > 0 (got %d)", profileUpdatesPerDay)
 	}
 	rl.ProfileUpdatesPerDay = int64(profileUpdatesPerDay)
+	// Accounts audit P2-9: RequestAccountExport daily cap (limit_name "account_exports_daily"). Each export reads the
+	// caller's whole data set, so a loop of them is a cheap way to burn Firestore reads. 0 would lock users out.
+	accountExportsPerDay, err := getInt("ACCOUNT_EXPORTS_PER_DAY", 5)
+	if err != nil {
+		return Config{}, err
+	}
+	if accountExportsPerDay <= 0 {
+		return Config{}, fmt.Errorf("config: ACCOUNT_EXPORTS_PER_DAY must be > 0 (got %d)", accountExportsPerDay)
+	}
+	rl.AccountExportsPerDay = int64(accountExportsPerDay)
+	// Accounts audit P2-7: CreateProfile and ChangeHandle get their own bucket instead of the 60/min default.
+	if rl.HandleWritePerUserPerMinute, err = getInt("RATE_LIMIT_HANDLE_WRITE_PER_MIN", 5); err != nil {
+		return Config{}, err
+	}
+	if rl.HandleWritePerUserPerMinute <= 0 {
+		return Config{}, fmt.Errorf("config: RATE_LIMIT_HANDLE_WRITE_PER_MIN must be > 0 (got %d)", rl.HandleWritePerUserPerMinute)
+	}
+	// Premium audit P2-3: the billing RPCs get their own bucket instead of the 60/min default.
+	if rl.BillingPerUserPerMinute, err = getInt("RATE_LIMIT_BILLING_PER_MIN", 12); err != nil {
+		return Config{}, err
+	}
+	if rl.BillingPerUserPerMinute <= 0 {
+		return Config{}, fmt.Errorf("config: RATE_LIMIT_BILLING_PER_MIN must be > 0 (got %d)", rl.BillingPerUserPerMinute)
+	}
 	notifRecipients, err := getInt("NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY", 200)
 	if err != nil {
 		return Config{}, err
@@ -1126,6 +1230,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config: invalid VIDEO_CAPTIONS (want true|false)")
 	}
+	restrictedBlocksEngagement, err := strconv.ParseBool(getenv("RESTRICTED_BLOCKS_ENGAGEMENT", "true"))
+	if err != nil {
+		return Config{}, fmt.Errorf("config: invalid RESTRICTED_BLOCKS_ENGAGEMENT (want true|false)")
+	}
 	switch v := strings.ToLower(getenv("AUTH_IDENTITY_AUDIT", "false")); v {
 	case "true", "1":
 		authIdentityAudit = true
@@ -1152,6 +1260,22 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureReportIntegrity, err := flags.LoadSpec("REPORT_INTEGRITY", "report_integrity", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureAccountRisk, err := flags.LoadSpec("ACCOUNT_RISK", "account_risk", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureContentChallenges, err := flags.LoadSpec("CONTENT_CHALLENGES", "content_challenges", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureEthicalEngagement, err := flags.LoadSpec("ETHICAL_ENGAGEMENT", "ethical_engagement", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureEngagement, err := flags.LoadSpec("ENGAGEMENT", "engagement", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1161,6 +1285,18 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	featureContentDisclosure, err := flags.LoadSpec("CONTENT_DISCLOSURE", "content_disclosure", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureContentLabels, err := flags.LoadSpec("CONTENT_LABELS", "content_labels", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureFeedExplainer, err := flags.LoadSpec("FEED_EXPLAINER", "feed_explainer", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureTransparentReplies, err := flags.LoadSpec("TRANSPARENT_REPLIES", "transparent_replies", flags.Off)
 	if err != nil {
 		return Config{}, err
 	}
@@ -1279,6 +1415,10 @@ func Load() (Config, error) {
 	signInQuarantineMode := SignInQuarantineMode(getenv("SIGN_IN_QUARANTINE_MODE", string(SignInQuarantineMonitor)))
 	if !signInQuarantineMode.valid() {
 		return Config{}, fmt.Errorf("config: invalid SIGN_IN_QUARANTINE_MODE %q (want monitor|enforce)", signInQuarantineMode)
+	}
+	authRevocationCheck := AuthRevocationCheck(getenv("AUTH_REVOCATION_CHECK", string(AuthRevocationCheckSensitive)))
+	if !authRevocationCheck.valid() {
+		return Config{}, fmt.Errorf("config: invalid AUTH_REVOCATION_CHECK %q (want sensitive|all)", authRevocationCheck)
 	}
 	featureE2EERequired, err := flags.LoadSpec("E2EE_REQUIRED", "e2ee_required", flags.Off)
 	if err != nil {
@@ -1404,6 +1544,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureKeysSignedWrites, err := flags.LoadSpec("KEYS_SIGNED_WRITES", "keys_signed_writes", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1442,6 +1586,13 @@ func Load() (Config, error) {
 	}
 	if reauthMaxAge <= 0 || reauthMaxAge > MaxAccountDeleteReauthMaxAge {
 		return Config{}, fmt.Errorf("config: ACCOUNT_DELETE_REAUTH_MAX_AGE must be > 0 and <= %s (got %s)", MaxAccountDeleteReauthMaxAge, reauthMaxAge)
+	}
+	staffReauthMaxAge, err := getDuration("MODERATION_STAFF_REAUTH_MAX_AGE", DefaultStaffReauthMaxAge)
+	if err != nil {
+		return Config{}, err
+	}
+	if staffReauthMaxAge <= 0 || staffReauthMaxAge > MaxStaffReauthMaxAge {
+		return Config{}, fmt.Errorf("config: MODERATION_STAFF_REAUTH_MAX_AGE must be > 0 and <= %s (got %s)", MaxStaffReauthMaxAge, staffReauthMaxAge)
 	}
 
 	exportURLTTL, err := getDuration("EXPORT_URL_TTL", 15*time.Minute)
@@ -1529,9 +1680,16 @@ func Load() (Config, error) {
 		AuthEmulator:                 identity.emulator,
 		FeatureAccountLifecycle:      featureAccountLifecycle,
 		FeatureReports:               featureReports,
+		FeatureReportIntegrity:       featureReportIntegrity,
+		FeatureAccountRisk:           featureAccountRisk,
+		FeatureContentChallenges:     featureContentChallenges,
+		FeatureEthicalEngagement:     featureEthicalEngagement,
 		FeatureEngagement:            featureEngagement,
 		FeatureQuotes:                featureQuotes,
 		FeatureContentDisclosure:     featureContentDisclosure,
+		FeatureContentLabels:         featureContentLabels,
+		FeatureFeedExplainer:         featureFeedExplainer,
+		FeatureTransparentReplies:    featureTransparentReplies,
 		FeatureReplyAudience:         featureReplyAudience,
 		FeatureScheduledPosts:        featureScheduledPosts,
 		FeatureBookmarks:             featureBookmarks,
@@ -1561,6 +1719,7 @@ func Load() (Config, error) {
 		FeatureSignInMethods:         featureSignInMethods,
 		FeatureSignInQuarantine:      featureSignInQuarantine,
 		SignInQuarantineMode:         signInQuarantineMode,
+		AuthRevocationCheck:          authRevocationCheck,
 		FeatureE2EERequired:          featureE2EERequired,
 		FeatureE2EEClaim:             featureE2EEClaim,
 		FeaturePostViews:             featurePostViews,
@@ -1586,6 +1745,7 @@ func Load() (Config, error) {
 		FeatureGroups:                featureGroups,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
+		FeatureKeysSignedWrites:      featureKeysSignedWrites,
 		ChatMediaBucket:              getenv("CHAT_MEDIA_BUCKET", projectID+"-chat-media"),
 		FeatureFullStory:             featureFullStory,
 		FeaturePublicIDs:             featurePublicIDs,
@@ -1600,6 +1760,7 @@ func Load() (Config, error) {
 		FeatureVerifiedTicks:         featureVerifiedTicks,
 		FeatureReplies:               featureReplies,
 		AccountDeleteReauthMaxAge:    reauthMaxAge,
+		StaffReauthMaxAge:            staffReauthMaxAge,
 		ExportBucket:                 getenv("EXPORT_BUCKET", projectID+"-exports"),
 		ExportURLTTL:                 exportURLTTL,
 		ExportRetention:              exportRetention,
@@ -1615,6 +1776,7 @@ func Load() (Config, error) {
 		MediaPublicBaseURL:           strings.TrimRight(getenv("MEDIA_PUBLIC_BASE_URL", "https://storage.googleapis.com/"+mediaBucket), "/"),
 		VisionScreenThumb:            visionScreenThumb,
 		VideoCaptions:                videoCaptions,
+		RestrictedBlocksEngagement:   restrictedBlocksEngagement,
 		RealtimeWS:                   realtimeWS,
 		ProfileMediaRetire:           profileMediaRetire,
 		MediaOrphanSweep:             mediaOrphanSweep,

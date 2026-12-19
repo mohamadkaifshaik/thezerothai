@@ -44,12 +44,14 @@ import '../core/telemetry/telemetry_device_forget.dart';
 import '../core/telemetry/telemetry_inputs.dart';
 import '../core/telemetry/usage_reporter.dart';
 import '../features/account/data/account_repository.dart';
+import '../features/account/domain/password_change_session_end.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/auth/presentation/bloc/auth_event.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
 import '../features/keys/data/keys_repository.dart';
 import '../features/keys/domain/device_keys_service.dart';
+import '../features/keys/domain/pending_device_removals.dart';
 import '../features/engagement/data/bookmarks_repository.dart';
 import '../features/engagement/data/engagement_repository.dart';
 import '../features/engagement/data/impressions_repository.dart';
@@ -90,6 +92,7 @@ import '../features/search/data/search_repository.dart';
 import '../features/rankings/data/rankings_repository.dart';
 import '../features/stories/data/stories_repository.dart';
 import '../features/notifications/data/background_message_handler.dart';
+import '../features/notifications/data/local_message_notifier.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
@@ -100,6 +103,7 @@ import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../features/onboarding/data/identity_repository.dart';
+import '../features/onboarding/data/onboarding_step_store.dart';
 import '../core/widgets/states/privacy_policy_link.dart' show staticPagesOrigin;
 import '../features/settings/data/own_privacy_store.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -124,6 +128,7 @@ import 'restored_session.dart';
 import 'session_encryption_device.dart';
 import 'session_wiring.dart';
 import 'startup_shell.dart';
+import 'web_auth_domain.dart';
 
 /// Entry point for every flavor/target. Initializes Firebase + App Check,
 /// wires the API client and repositories, bridges `AuthBloc` state into
@@ -169,10 +174,14 @@ Future<Widget> bootstrap(
       options: config.useEmulators
           ? null
           : switch (config.firebaseEnv) {
-              FirebaseEnv.dev =>
+              FirebaseEnv.dev => withWebAuthDomain(
                 dev_firebase.DefaultFirebaseOptions.currentPlatform,
-              FirebaseEnv.prod =>
+                isWeb: kIsWeb,
+              ),
+              FirebaseEnv.prod => withWebAuthDomain(
                 prod_firebase.DefaultFirebaseOptions.currentPlatform,
+                isWeb: kIsWeb,
+              ),
             },
     ),
   );
@@ -209,6 +218,7 @@ Future<Widget> bootstrap(
     },
     appleServiceId: config.appleServiceId,
     appleRedirectUri: config.appleRedirectUri,
+    onUnexpectedError: reportUnexpectedError,
   );
   final restoredUid = await readRestoredSession(
     authRepository,
@@ -392,16 +402,38 @@ Future<Widget> bootstrap(
       );
     },
     unknownTimeout: kAuthUnknownTimeout,
+    onUnexpectedError: reportUnexpectedError,
   )..add(const AuthSubscriptionRequested());
   sessionAuth = authBloc;
+  // Auth audit P1-1: a password change ends the account's other sessions on
+  // the server too; a call that could not go out is retried at the next
+  // start-up or sign-in of that account.
+  final accountRepository = AccountRepository(apiClient: apiClient);
+  final passwordSessionEnd = PasswordChangeSessionEnd(
+    endOtherSessions: accountRepository.endOtherSessions,
+    readSetting: database.readSetting,
+    writeSetting: database.writeSetting,
+    deleteSetting: database.deleteSetting,
+    onUnexpectedError: reportUnexpectedError,
+  );
+  authRepository.onPasswordChanged = passwordSessionEnd.afterPasswordChange;
+  String? sessionEndRetriedFor;
   // The auth SDK has not reported yet while the status is unknown: that is no
   // sign-out, so the bootstrap decision stands.
   authBloc.stream.listen((state) {
     if (state.status != AuthStatus.unknown) {
       telemetry.onAuthChanged(state.user?.uid);
     }
+    final uid = state.isAuthenticated ? state.user?.uid : null;
+    if (uid != sessionEndRetriedFor) {
+      sessionEndRetriedFor = uid;
+      if (uid != null) unawaited(passwordSessionEnd.retryPending(uid));
+    }
   });
-  final onboardingBloc = OnboardingBloc(identityRepository: identityRepository);
+  final onboardingBloc = OnboardingBloc(
+    identityRepository: identityRepository,
+    stepStore: DatabaseOnboardingStepStore(database),
+  );
   // Every fresh GetMe re-applies the decision with its flags (0 extra reads).
   onboardingBloc.stream.listen((state) {
     if (state.status == OnboardingStatus.ready) {
@@ -460,6 +492,13 @@ Future<Widget> bootstrap(
     engine: engine,
     currentUid: () => authBloc.state.user?.uid,
     onUnexpectedError: reportUnexpectedError,
+    // Auth audit P3-5: an unconfirmed sign-out removal is sent again at the
+    // next sign-in of that account on this device.
+    pendingRemovals: PendingDeviceRemovals(
+      readSetting: database.readSetting,
+      writeSetting: database.writeSetting,
+      deleteSetting: database.deleteSetting,
+    ),
   );
   // The device keys come first among the ready hooks; later pipeline starts
   // register after them.
@@ -733,6 +772,9 @@ Future<Widget> bootstrap(
     ),
     repository: notificationsRepository,
     onUnexpectedError: reportUnexpectedError,
+    // Android message notifications: tapped conversations, queued actions and
+    // clearing activity notifications (no-op elsewhere).
+    notifier: const MethodChannelLocalMessageNotifier(),
   );
 
   // Plan 5a Task 13: the E2EE message pipeline (one for the app's
@@ -919,7 +961,7 @@ Future<Widget> bootstrap(
     identityRepository: identityRepository,
     graphRepository: graphRepository,
     suggestionsRepository: suggestionsRepository,
-    accountRepository: AccountRepository(apiClient: apiClient),
+    accountRepository: accountRepository,
     authRepository: authRepository,
     database: database,
     subscriptionRepository:
@@ -983,7 +1025,7 @@ Future<Widget> bootstrap(
     groupChats: groupChats,
     chatImages: chatImages,
   );
-  // Italic and photo editor faces load after the first frame, so the web
+  // Photo editor faces load after the first frame, so the web
   // app does not download them before it can draw.
   WidgetsBinding.instance.addPostFrameCallback((_) => startDeferredFonts());
   return app;

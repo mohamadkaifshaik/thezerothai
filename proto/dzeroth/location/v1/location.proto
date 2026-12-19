@@ -23,6 +23,9 @@ syntax = "proto3";
 //   the server minimum, and no valid consent in the request.
 // - FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "location_consent_changes" (LOCATION_CONSENT_CHANGES_PER_DAY,
 //   10 consent records per user per IST day); ClearArea is never limited by it.
+// - FAILED_PRECONDITION + LIMIT_REACHED, metadata["limit"] = "location_area_changes" (LOCATION_AREA_CHANGES_PER_DAY,
+//   20 area changes per user per IST day under a current consent, counted on the area doc); setting the stored area
+//   again is not a change, and a fresh grant starts a new count.
 // - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_LOCATION_READ_PER_MIN (30: GetLocationSettings, ListAreas),
 //   RATE_LIMIT_LOCATION_WRITE_PER_MIN (6: SetArea), RATE_LIMIT_LOCATION_CLEAR_PER_MIN (30: ClearArea, its own bucket so a
 //   withdrawal is never delayed by SetArea bursts), per uid per instance.
@@ -115,8 +118,8 @@ message ConsentState {
 
 // What the client sends with the first SetArea (and again after a copy version bump).
 message ConsentGrant {
-  // The rationale copy the user saw: between the server minimum (LOCATION_CONSENT_MIN_COPY_VERSION, 1) and the current
-  // copy (LOCATION_CONSENT_COPY_VERSION, 1), both inclusive; LocationSettings carries both.
+  // The rationale copy the user saw: between the server minimum (LOCATION_CONSENT_MIN_COPY_VERSION, default 2) and the current
+  // copy (LOCATION_CONSENT_COPY_VERSION, default 2), both inclusive; LocationSettings carries both.
   int32 copy_version = 1;
   // The user ticked "I am 18 or older". Must be true.
   bool adult_confirmed = 2;

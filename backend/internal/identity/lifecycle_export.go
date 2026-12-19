@@ -3,6 +3,8 @@
 // {"exportVersion":2,"generatedAt":...,"account":...,"profile":...,<registered sections: graph, posts, ...>}.
 // The object path is deterministic, so a retry overwrites the same object; the Writer is aborted on error, so a
 // crash or failure never leaves a truncated object. A DELETING or missing user gets FAILED and no object.
+// An export too large for one delivery chains (audit P1-4): it is written into part objects across deliveries, its
+// progress saved on exports/{id}.job, and the last delivery streams the parts into the same object.
 package identity
 
 import (
@@ -13,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"time"
@@ -20,6 +23,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 )
 
 // defaultExportBudget bounds the composing of one export (the bucket Put) inside the 27 s handlerBudget, which is
@@ -37,7 +41,7 @@ const (
 	exportRepublishAfter = 2 * time.Minute
 )
 
-// countingWriter counts the bytes written through it and the sections composeExport reports.
+// countingWriter counts the bytes written through it and the sections writeExportEnvelope reports.
 type countingWriter struct {
 	w        io.Writer
 	n        int64
@@ -106,10 +110,14 @@ func profileSection(p Profile) exportProfile {
 }
 
 // runExport handles one {account_export} delivery. It reads the exports doc (also the job state), then users, then the
-// sections' own, and writes twice: the lease claim, then the status. A delivery that finds a live lease, or that
-// loses the claim race, writes nothing. Both answer 429, a nack Pub/Sub redelivers after
-// its 60 s backoff, when the lease has expired or the export is done. Only the claimant composes: concurrent or
-// replayed deliveries no longer each stream the whole export (L-4).
+// sections' own, and writes twice: the lease claim, then the status (or, for a chained export, its saved progress). A
+// delivery that finds a live lease, or that loses the claim race, writes nothing. Both answer 429, a nack Pub/Sub
+// redelivers after its 60 s backoff, when the lease has expired or the export is done. Only the claimant composes:
+// concurrent or replayed deliveries no longer each stream the whole export (L-4).
+//
+// An export that fits one delivery is one Put of the export object (the fast path, unchanged). One that does not chains
+// (audit P1-4): the export is written item by item into part objects across deliveries, each saving its progress on
+// exports/{id}.job and publishing the next delivery, and one last delivery streams the parts into the export object.
 func (l *Lifecycle) runExport(ctx context.Context, msg JobMessage, res jobResult) jobResult {
 	doc, err := l.repo.GetExport(ctx, msg.ExportID)
 	switch {
@@ -153,35 +161,211 @@ func (l *Lifecycle) runExport(ctx context.Context, msg JobMessage, res jobResult
 		return retry(res, "error", fmt.Errorf("identity: claim export: %w", err))
 	}
 	doc.UpdateTime = updateTime
+	if doc.Job != nil {
+		return l.continueExport(ctx, res, doc, profile, target)
+	}
 
+	generatedAt := l.stamp()
 	cw := &countingWriter{}
 	cctx, ccancel := context.WithTimeout(ctx, l.exportBudget)
 	defer ccancel()
 	err = l.objects.Put(cctx, doc.ObjectPath, doc.Format.contentType(), func(w io.Writer) error {
 		*cw = countingWriter{w: w} // a retried Put restarts the object
-		if doc.Format == ExportFormatZIP {
-			return l.composeZip(cctx, cw, profile, target)
-		}
-		return l.composeExport(cctx, cw, profile, target)
+		return l.composeExport(cctx, cw, doc.Format, generatedAt, profile, target)
 	})
 	res.sections, res.bytes = cw.sections, cw.n
 	switch {
 	case errors.Is(err, errPermanent):
 		return l.failExport(ctx, res, doc, "permanent")
-	case err != nil && ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || cctx.Err() != nil):
-		// The export outgrew the compose budget. A redelivery would re-read everything it reached in that time (up to
-		// 10 deliveries, and again from the backstop), so this is a permanent failure: FAILED, ERROR for Error
-		// Reporting. ctx (the handler's) still has the reserve to record it.
-		mw.ReportError(ctx, l.log.With(logger.TraceAttrs(ctx)...), "jobs/account_export_too_large",
-			logger.ScrubErr(fmt.Errorf("account_export_too_large: sections=%d bytes=%d: %w", cw.sections, cw.n, err), doc.UID))
-		return l.failExport(ctx, res, doc, "too_large")
+	case errors.Is(err, errChain), err != nil && ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || cctx.Err() != nil):
+		// The export outgrew one delivery. The aborted Put left nothing; the export starts over as a chain, item by
+		// item, each delivery saving what it wrote. ctx (the handler's) still has the reserve to save and publish.
+		return l.chainExport(ctx, res, doc, ExportJob{GeneratedAt: generatedAt, Item: exportItemAccount, Parts: map[string]int{}})
 	case err != nil:
 		// ScrubErr, not RedactErr: hashing the subject first would turn an edge id "<subject>_<other>" into
 		// "<hash>_<other>", which the edge pattern of the ScrubErr in retry no longer matches, leaving <other> raw.
 		return retry(res, "error", logger.ScrubErr(fmt.Errorf("identity: compose export: %w", err), doc.UID))
 	}
+	return l.markExportReady(ctx, res, doc)
+}
+
+// composeExport streams the whole export to w in format (the fast path): every item in order, a paged section page after
+// page. With the ExportPagesPerDelivery test seam it stops with errChain after that many pages.
+func (l *Lifecycle) composeExport(ctx context.Context, w io.Writer, format ExportFormat, generatedAt time.Time, p Profile, t exportTarget) error {
+	pages := 0
+	return writeExportEnvelope(w, format, generatedAt, l.exportItems(), func(it exportItem, w io.Writer) error {
+		var cp []byte
+		for {
+			next, done, err := l.writeItemPage(ctx, it, p, t, cp, w)
+			if err != nil {
+				return err
+			}
+			pages++
+			if l.exportPageCap > 0 && pages >= l.exportPageCap {
+				return errChain
+			}
+			if done {
+				return nil
+			}
+			cp = next
+		}
+	})
+}
+
+// continueExport runs one delivery of a chained export (audit P1-4). It writes the next pages of the current item into
+// a new part object, and goes on item by item until half the compose budget is used (so the part being written has
+// time to finish), then saves the progress and publishes the next delivery. Once every item is written it streams the
+// parts into the export object, in this delivery if it still has time, else in the next one. A delivery that writes
+// nothing (a page or the assembly that does not finish within the budget) is a stall: the next one writes a single page,
+// and exportStallLimit stalls in a row fail the export as too large.
+func (l *Lifecycle) continueExport(ctx context.Context, res jobResult, doc ExportDoc, p Profile, t exportTarget) jobResult {
+	items := l.exportItems()
+	res.sections = len(items)
+	job := doc.Job.clone()
+	idx := 0
+	if job.Item != "" && !job.Assemble {
+		idx = slices.IndexFunc(items, func(it exportItem) bool { return it.name == job.Item })
+		if idx < 0 {
+			// The registered sections changed since the export started (a release in between): it cannot resume.
+			return l.failExport(ctx, res, doc, "permanent")
+		}
+	}
+	start := l.now()
+	cctx, ccancel := context.WithTimeout(ctx, l.exportBudget)
+	defer ccancel()
+	pages, committed, prevStalls := 0, false, job.Stalls
+	stop := func() bool {
+		return pages > 0 && (prevStalls > 0 || (l.exportPageCap > 0 && pages >= l.exportPageCap) ||
+			l.now().Sub(start) >= l.exportBudget/2)
+	}
+	var err error
+	for !job.Assemble {
+		it := items[idx]
+		seq := job.Parts[it.name]
+		cp, done := job.Checkpoint, false
+		cw := &countingWriter{}
+		err = l.objects.Put(cctx, exportPartPath(doc.ObjectPath, it.name, seq), exportPartContentType, func(w io.Writer) error {
+			*cw = countingWriter{w: w}
+			bw := bufio.NewWriter(cw)
+			for {
+				next, d, err := l.writeItemPage(cctx, it, p, t, cp, bw)
+				if err != nil {
+					return err
+				}
+				pages++
+				cp, done = next, d
+				if done || stop() {
+					return bw.Flush()
+				}
+			}
+		})
+		if err != nil {
+			break
+		}
+		res.bytes += cw.n
+		committed = true
+		job.Parts[it.name] = seq + 1
+		job.Stalls = 0
+		if done {
+			idx++
+			job.Checkpoint = nil
+			if idx == len(items) {
+				job.Item, job.Assemble = "", true
+			} else {
+				job.Item = items[idx].name
+			}
+		} else {
+			job.Checkpoint = cp
+		}
+		if stop() {
+			break
+		}
+	}
+	doc.Job = &job // the parts to remove on READY or FAILED include the ones this delivery wrote
+	if err == nil && job.Assemble && (!committed || !stop()) {
+		err = l.assembleExport(cctx, doc, job, items, &res)
+		if err == nil {
+			return l.markExportReady(ctx, res, doc)
+		}
+	}
+	timedOut := err != nil && ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || cctx.Err() != nil)
+	switch {
+	case errors.Is(err, errPermanent):
+		return l.failExport(ctx, res, doc, "permanent")
+	case err != nil && !timedOut:
+		// The parts written so far are overwritten by the redelivery (the same paths), so nothing is saved here.
+		return retry(res, "error", logger.ScrubErr(fmt.Errorf("identity: compose export: %w", err), doc.UID))
+	}
+	if !committed {
+		job.Stalls = prevStalls + 1
+		if job.Stalls >= exportStallLimit {
+			// Even a single page (or the final assembly) does not fit one delivery: a retry cannot fix it. FAILED,
+			// ERROR for Error Reporting.
+			mw.ReportError(ctx, l.log.With(logger.TraceAttrs(ctx)...), "jobs/account_export_too_large",
+				logger.ScrubErr(fmt.Errorf("account_export_too_large: item=%s assemble=%t: %w", job.Item, job.Assemble, err), doc.UID))
+			return l.failExport(ctx, res, doc, "too_large")
+		}
+	}
+	return l.chainExport(ctx, res, doc, job)
+}
+
+// chainExport saves a chained export's progress (preconditioned on the claim, which also clears the lease) and publishes
+// the next delivery. A lost precondition means another delivery moved the export on, or the account deletion erased the
+// doc while this one was writing: then the parts it may have left are removed.
+func (l *Lifecycle) chainExport(ctx context.Context, res jobResult, doc ExportDoc, job ExportJob) jobResult {
+	switch err := l.repo.SaveExportJob(ctx, doc.ID, doc.UpdateTime, job); {
+	case errors.Is(err, ErrJobConflict), isNotFound(err):
+		if _, gerr := l.repo.GetExport(ctx, doc.ID); isNotFound(gerr) {
+			if derr := l.deleteExportParts(ctx, doc.ObjectPath, &job); derr != nil {
+				return retry(res, "error", derr)
+			}
+		} else if gerr != nil {
+			return retry(res, "error", fmt.Errorf("identity: re-read export: %w", gerr))
+		}
+		return ack(res, "duplicate")
+	case err != nil:
+		return retry(res, "error", fmt.Errorf("identity: save export progress: %w", err))
+	}
+	if err := l.publish(ctx, JobMessage{Kind: JobKindAccountExport, ExportID: doc.ID}); err != nil {
+		// The progress is saved and the lease cleared: this delivery's redelivery continues the export.
+		return retry(res, "error", fmt.Errorf("identity: publish export continuation: %w", err))
+	}
+	return ack(res, "progressed")
+}
+
+// assembleExport streams the parts of a chained export, item by item in order, into the export object: the same envelope
+// (or archive) the fast path writes, with the generatedAt fixed when the export chained. A missing part (removed by hand or
+// by the bucket's lifecycle rule) is permanent.
+func (l *Lifecycle) assembleExport(ctx context.Context, doc ExportDoc, job ExportJob, items []exportItem, res *jobResult) error {
+	for _, it := range items {
+		if job.Parts[it.name] == 0 {
+			return fmt.Errorf("%w: export item %s has no parts", errPermanent, it.name)
+		}
+	}
+	cw := &countingWriter{}
+	err := l.objects.Put(ctx, doc.ObjectPath, doc.Format.contentType(), func(w io.Writer) error {
+		*cw = countingWriter{w: w}
+		return writeExportEnvelope(cw, doc.Format, job.GeneratedAt.UTC(), items, func(it exportItem, w io.Writer) error {
+			for seq := range job.Parts[it.name] {
+				if _, err := l.objects.ReadTo(ctx, exportPartPath(doc.ObjectPath, it.name, seq), w); err != nil {
+					if errors.Is(err, objstore.ErrObjectNotFound) {
+						return fmt.Errorf("%w: export part %s/%d is missing", errPermanent, it.name, seq)
+					}
+					return fmt.Errorf("identity: read export part: %w", err)
+				}
+			}
+			return nil
+		})
+	})
+	res.bytes += cw.n
+	return err
+}
+
+// markExportReady sets the export READY (preconditioned on the claim) and then removes a chained export's parts.
+func (l *Lifecycle) markExportReady(ctx context.Context, res jobResult, doc ExportDoc) jobResult {
 	switch err := l.repo.SetExportStatus(ctx, doc.ID, ExportReady, doc.UpdateTime); {
 	case err == nil:
+		l.warnPartsLeft(ctx, doc, l.deleteExportParts(ctx, doc.ObjectPath, doc.Job))
 		return ack(res, "done")
 	case errors.Is(err, ErrJobConflict), isNotFound(err):
 		// Firestore reports a missing doc as a lost precondition too, so read to tell the cases apart: another
@@ -189,6 +373,9 @@ func (l *Lifecycle) runExport(ctx context.Context, msg JobMessage, res jobResult
 		// composing) leaves an object nobody can reach, which is removed.
 		if _, gerr := l.repo.GetExport(ctx, doc.ID); isNotFound(gerr) {
 			if derr := l.objects.Delete(ctx, doc.ObjectPath); derr != nil {
+				return retry(res, "error", derr)
+			}
+			if derr := l.deleteExportParts(ctx, doc.ObjectPath, doc.Job); derr != nil {
 				return retry(res, "error", derr)
 			}
 		} else if gerr != nil {
@@ -208,7 +395,8 @@ func leased(r jobResult) jobResult {
 }
 
 // failExport sets the export FAILED (preconditioned on doc.UpdateTime) before deleting any partial object so a
-// concurrent delivery that already transitioned the export to READY never has its live object deleted.
+// concurrent delivery that already transitioned the export to READY never has its live object deleted. A chained
+// export's parts go too.
 func (l *Lifecycle) failExport(ctx context.Context, res jobResult, doc ExportDoc, why string) jobResult {
 	switch err := l.repo.SetExportStatus(ctx, doc.ID, ExportFailed, doc.UpdateTime); {
 	case err == nil:
@@ -217,6 +405,7 @@ func (l *Lifecycle) failExport(ctx context.Context, res jobResult, doc ExportDoc
 				l.log.WarnContext(ctx, "export_object_delete_failed",
 					append([]any{"error", logger.ScrubErr(derr, doc.UID).Error()}, logger.TraceAttrs(ctx)...)...)
 			}
+			l.warnPartsLeft(ctx, doc, l.deleteExportParts(ctx, doc.ObjectPath, doc.Job))
 		}
 		return ack(res, "failed:"+why)
 	case errors.Is(err, ErrJobConflict), isNotFound(err):
@@ -224,6 +413,222 @@ func (l *Lifecycle) failExport(ctx context.Context, res jobResult, doc ExportDoc
 	default:
 		return retry(res, "error", fmt.Errorf("identity: set export FAILED: %w", err))
 	}
+}
+
+// deleteExportParts removes a chained export's part objects (exportPartPaths). A missing object is success; nil job:
+// nothing to do. The bucket's 7-day lifecycle rule removes whatever a failure here leaves.
+func (l *Lifecycle) deleteExportParts(ctx context.Context, objectPath string, job *ExportJob) error {
+	if l.objects == nil {
+		return nil
+	}
+	var errs []error
+	for _, p := range l.exportPartPaths(objectPath, job) {
+		if err := l.objects.Delete(ctx, p); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if err := errors.Join(errs...); err != nil {
+		return fmt.Errorf("identity: delete export parts: %w", err)
+	}
+	return nil
+}
+
+// exportPartPaths lists the part objects a chained export may have: for every item, each part its job counted and the
+// next sequence too (a part a crashed delivery wrote but never saved). Items come from both the registry and the job, so
+// a section removed since still has its parts listed. nil job (an export that never chained): none.
+func (l *Lifecycle) exportPartPaths(objectPath string, job *ExportJob) []string {
+	if job == nil || objectPath == "" {
+		return nil
+	}
+	names := map[string]bool{}
+	for _, it := range l.exportItems() {
+		names[it.name] = true
+	}
+	for name := range job.Parts {
+		names[name] = true
+	}
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		for seq := 0; seq <= job.Parts[name]; seq++ {
+			out = append(out, exportPartPath(objectPath, name, seq))
+		}
+	}
+	return out
+}
+
+// warnPartsLeft logs a failed best-effort part clean-up (the bucket's lifecycle rule removes the rest).
+func (l *Lifecycle) warnPartsLeft(ctx context.Context, doc ExportDoc, err error) {
+	if err != nil {
+		l.log.WarnContext(ctx, "export_parts_delete_failed",
+			append([]any{"error", logger.ScrubErr(err, doc.UID).Error()}, logger.TraceAttrs(ctx)...)...)
+	}
+}
+
+// Chained exports (audit P1-4).
+const (
+	// exportStallLimit is the number of deliveries in a row that may write nothing before a chained export fails as too
+	// large: the second one already writes a single page, so a repeat means that page alone outgrows a delivery.
+	exportStallLimit = 2
+	// exportPartContentType is the content type of a part object (a piece of a JSON value, never served).
+	exportPartContentType = "application/octet-stream"
+	// exportItemAccount and exportItemProfile are the two built-in items written before the registered sections.
+	exportItemAccount = "account"
+	exportItemProfile = "profile"
+)
+
+// errChain stops the fast path so the export continues as a chain (the ExportPagesPerDelivery test seam).
+var errChain = errors.New("identity: export continues in the next delivery")
+
+// exportPartPath is the object of one part: <objectPath>.parts/<item>/<seq>, seq zero-padded so the names sort in order.
+func exportPartPath(objectPath, item string, seq int) string {
+	return fmt.Sprintf("%s.parts/%s/%05d", objectPath, item, seq)
+}
+
+// clone copies the job, its map and checkpoint included, so a delivery's changes never alias the doc it read.
+func (j *ExportJob) clone() ExportJob {
+	c := *j
+	c.Checkpoint = slices.Clone(j.Checkpoint)
+	c.Parts = make(map[string]int, len(j.Parts))
+	maps.Copy(c.Parts, j.Parts)
+	return c
+}
+
+// exportItem is one top-level value of the export: account, profile, then each registered section in order.
+type exportItem struct {
+	name    string
+	section ExportSection // nil for account and profile
+}
+
+// exportItems lists the export's items in envelope order (it seals the registries, as registered does).
+func (l *Lifecycle) exportItems() []exportItem {
+	_, sections := l.registered()
+	items := []exportItem{{name: exportItemAccount}, {name: exportItemProfile}}
+	for _, s := range sections {
+		items = append(items, exportItem{name: s.Name(), section: s})
+	}
+	return items
+}
+
+// writeItemPage writes the next piece of one item's JSON value: account and profile in one piece, a paged section one page
+// (from checkpoint), any other section whole. done reports the value complete; otherwise next resumes it.
+func (l *Lifecycle) writeItemPage(ctx context.Context, it exportItem, p Profile, t exportTarget, checkpoint []byte, w io.Writer) (next []byte, done bool, err error) {
+	switch {
+	case it.section == nil:
+		var v any
+		if it.name == exportItemAccount {
+			account, err := l.auth.getUserRecord(ctx, t)
+			if err != nil {
+				return nil, false, err
+			}
+			applyExportBaseline(&account, p)
+			v = account
+		} else {
+			v = profileSection(p)
+		}
+		raw, err := json.Marshal(v)
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: encode %s: %w", errPermanent, it.name, err)
+		}
+		if _, err := w.Write(raw); err != nil {
+			return nil, false, fmt.Errorf("identity: write export: %w", err)
+		}
+		return nil, true, nil
+	case len(checkpoint) > 0 || isPaged(it.section):
+		ps, ok := it.section.(PagedExportSection)
+		if !ok {
+			return nil, false, fmt.Errorf("%w: export section %s cannot resume", errPermanent, it.name)
+		}
+		next, done, err := ps.WriteSectionPage(ctx, p.UserID, checkpoint, w)
+		if err != nil {
+			return nil, false, sectionErr(it.name, p.UserID, err)
+		}
+		if !done && len(next) == 0 {
+			return nil, false, fmt.Errorf("%w: export section %s returned no checkpoint", errPermanent, it.name)
+		}
+		return next, done, nil
+	default:
+		if err := it.section.WriteSection(ctx, p.UserID, w); err != nil {
+			return nil, false, sectionErr(it.name, p.UserID, err)
+		}
+		return nil, true, nil
+	}
+}
+
+func isPaged(s ExportSection) bool {
+	_, ok := s.(PagedExportSection)
+	return ok
+}
+
+// writeExportEnvelope streams the export to w in its format, writing each item's value with item: for JSON the envelope
+// {"exportVersion":2,"generatedAt":...,"account":...,"profile":...,<sections>}, for ZIP manifest.json and one
+// <item>.json entry per item (account and profile end with a newline). The fast path's item writes the value; the
+// assembly's copies the item's parts, so both produce the same bytes.
+func writeExportEnvelope(w io.Writer, format ExportFormat, generatedAt time.Time, items []exportItem, item func(exportItem, io.Writer) error) error {
+	if cw, ok := w.(*countingWriter); ok {
+		cw.sections = len(items)
+	}
+	if format == ExportFormatZIP {
+		return writeExportZip(w, generatedAt, items, item)
+	}
+	bw := bufio.NewWriter(w)
+	gen, err := json.Marshal(generatedAt)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errPermanent, err)
+	}
+	fmt.Fprintf(bw, `{"exportVersion":%d,"generatedAt":%s`, exportVersion, gen)
+	for _, it := range items {
+		fmt.Fprintf(bw, `,%q:`, it.name)
+		if err := item(it, bw); err != nil {
+			return err
+		}
+	}
+	if _, err := bw.WriteString("}\n"); err != nil {
+		return fmt.Errorf("identity: write export: %w", err)
+	}
+	if err := bw.Flush(); err != nil {
+		return fmt.Errorf("identity: flush export: %w", err)
+	}
+	return nil
+}
+
+// writeExportZip streams the export as a ZIP archive: manifest.json, then account.json, profile.json and one
+// <section>.json per registered section, each streamed straight into its own deflated entry. Memory is bounded the same
+// way as the JSON envelope (one page at a time); the archive's central directory is the only thing held until Close.
+// Media: the export references the profile's avatar by URL only (profile.json), so no media bytes are written.
+func writeExportZip(w io.Writer, generatedAt time.Time, items []exportItem, item func(exportItem, io.Writer) error) error {
+	files := make([]string, 0, len(items))
+	for _, it := range items {
+		files = append(files, it.name+".json")
+	}
+	zw := zip.NewWriter(w)
+	manifest, err := json.Marshal(exportManifest{ExportVersion: exportVersion, GeneratedAt: generatedAt, Format: "zip", Files: files})
+	if err != nil {
+		return fmt.Errorf("%w: encode manifest: %w", errPermanent, err)
+	}
+	if err := zipEntry(zw, "manifest.json", generatedAt, func(bw io.Writer) error {
+		_, err := bw.Write(append(manifest, '\n'))
+		return err
+	}); err != nil {
+		return err
+	}
+	for _, it := range items {
+		if err := zipEntry(zw, it.name+".json", generatedAt, func(bw io.Writer) error {
+			if err := item(it, bw); err != nil {
+				return err
+			}
+			if it.section == nil { // account.json and profile.json end with a newline
+				_, err := bw.Write([]byte{'\n'})
+				return err
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	if err := zw.Close(); err != nil {
+		return fmt.Errorf("identity: close export archive: %w", err)
+	}
+	return nil
 }
 
 // sectionErr is the error of a failing export section. A section reads other people's documents (the accounts the
@@ -262,48 +667,6 @@ func applyExportBaseline(a *accountRecord, p Profile) {
 	}
 }
 
-// composeExport streams the envelope to w. Sections are written in registration order after account and profile.
-func (l *Lifecycle) composeExport(ctx context.Context, w io.Writer, p Profile, t exportTarget) error {
-	_, sections := l.registered()
-	account, err := l.auth.getUserRecord(ctx, t)
-	if err != nil {
-		return err
-	}
-	applyExportBaseline(&account, p)
-	bw := bufio.NewWriter(w)
-	generatedAt, err := json.Marshal(l.now().UTC())
-	if err != nil {
-		return fmt.Errorf("%w: %w", errPermanent, err)
-	}
-	fmt.Fprintf(bw, `{"exportVersion":%d,"generatedAt":%s`, exportVersion, generatedAt)
-	for _, v := range []struct {
-		name string
-		val  any
-	}{{"account", account}, {"profile", profileSection(p)}} {
-		raw, err := json.Marshal(v.val)
-		if err != nil {
-			return fmt.Errorf("%w: encode %s: %w", errPermanent, v.name, err)
-		}
-		fmt.Fprintf(bw, `,%q:%s`, v.name, raw)
-	}
-	if cw, ok := w.(*countingWriter); ok {
-		cw.sections = 2 + len(sections) // account and profile, then the registered ones
-	}
-	for _, s := range sections {
-		fmt.Fprintf(bw, `,%q:`, s.Name())
-		if err := s.WriteSection(ctx, p.UserID, bw); err != nil {
-			return sectionErr(s.Name(), p.UserID, err)
-		}
-	}
-	if _, err := bw.WriteString("}\n"); err != nil {
-		return fmt.Errorf("identity: write export: %w", err)
-	}
-	if err := bw.Flush(); err != nil {
-		return fmt.Errorf("identity: flush export: %w", err)
-	}
-	return nil
-}
-
 // exportManifest is manifest.json, the first entry of a ZIP export: the envelope's version and time and the list of
 // the JSON files that follow (the same areas the single JSON object holds, one file each).
 type exportManifest struct {
@@ -311,76 +674,6 @@ type exportManifest struct {
 	GeneratedAt   time.Time `json:"generatedAt"`
 	Format        string    `json:"format"`
 	Files         []string  `json:"files"`
-}
-
-// composeZip streams the export as a ZIP archive: manifest.json, then account.json, profile.json and one <section>.json
-// per registered section, each section streamed straight into its own deflated entry. Memory is bounded the same way
-// as composeExport (one page at a time); the archive's central directory is the only thing held until Close.
-// Media: the export references the profile's avatar by URL only (profile.json), so no media bytes are written.
-func (l *Lifecycle) composeZip(ctx context.Context, w io.Writer, p Profile, t exportTarget) error {
-	_, sections := l.registered()
-	account, err := l.auth.getUserRecord(ctx, t)
-	if err != nil {
-		return err
-	}
-	applyExportBaseline(&account, p)
-	now := l.now().UTC()
-	names := []string{"account", "profile"}
-	for _, s := range sections {
-		names = append(names, s.Name())
-	}
-	files := make([]string, 0, len(names))
-	for _, n := range names {
-		files = append(files, n+".json")
-	}
-	if cw, ok := w.(*countingWriter); ok {
-		cw.sections = len(names)
-	}
-	zw := zip.NewWriter(w)
-	manifest, err := json.Marshal(exportManifest{ExportVersion: exportVersion, GeneratedAt: now, Format: "zip", Files: files})
-	if err != nil {
-		return fmt.Errorf("%w: encode manifest: %w", errPermanent, err)
-	}
-	if err := zipEntry(zw, "manifest.json", now, func(bw io.Writer) error {
-		_, err := bw.Write(append(manifest, '\n'))
-		return err
-	}); err != nil {
-		return err
-	}
-	if err := zipEntry(zw, "account.json", now, func(bw io.Writer) error {
-		raw, err := json.Marshal(account)
-		if err != nil {
-			return fmt.Errorf("%w: encode account: %w", errPermanent, err)
-		}
-		_, err = bw.Write(append(raw, '\n'))
-		return err
-	}); err != nil {
-		return err
-	}
-	if err := zipEntry(zw, "profile.json", now, func(bw io.Writer) error {
-		raw, err := json.Marshal(profileSection(p))
-		if err != nil {
-			return fmt.Errorf("%w: encode profile: %w", errPermanent, err)
-		}
-		_, err = bw.Write(append(raw, '\n'))
-		return err
-	}); err != nil {
-		return err
-	}
-	for _, s := range sections {
-		if err := zipEntry(zw, s.Name()+".json", now, func(bw io.Writer) error {
-			if err := s.WriteSection(ctx, p.UserID, bw); err != nil {
-				return sectionErr(s.Name(), p.UserID, err)
-			}
-			return nil
-		}); err != nil {
-			return err
-		}
-	}
-	if err := zw.Close(); err != nil {
-		return fmt.Errorf("identity: close export archive: %w", err)
-	}
-	return nil
 }
 
 // zipEntry writes one deflated entry, streaming what write produces through a buffer and flushing it at the end.

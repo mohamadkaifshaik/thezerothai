@@ -117,3 +117,29 @@ List<AreaGroup> groupByCity(List<AreaEntry> results, List<AreaEntry> all) {
       ),
   ];
 }
+
+/// The cities to suggest before the user searches: active cities that have
+/// active neighbourhoods in [areas], the most neighbourhoods first (ties in
+/// catalogue order), at most [max]. Taken from the catalogue, so no city is
+/// favoured by the app.
+List<AreaEntry> suggestedCities(List<AreaEntry> areas, {int max = 10}) {
+  final counts = <String, int>{};
+  for (final a in areas) {
+    if (a.retired || a.ref.type != AreaType.area) continue;
+    counts.update(a.ref.cityId, (n) => n + 1, ifAbsent: () => 1);
+  }
+  final cities = [
+    for (final a in areas)
+      if (!a.retired &&
+          a.ref.type == AreaType.city &&
+          counts.containsKey(a.ref.id))
+        a,
+  ];
+  final order = {for (final (i, c) in cities.indexed) c.ref.id: i};
+  cities.sort((a, b) {
+    final byCount = counts[b.ref.id]!.compareTo(counts[a.ref.id]!);
+    if (byCount != 0) return byCount;
+    return order[a.ref.id]!.compareTo(order[b.ref.id]!);
+  });
+  return cities.take(max).toList();
+}

@@ -57,14 +57,20 @@ func (a *accountAges) IsNew(uid string) (isNew, known bool) {
 // before ListenAndServe (the same pattern as graph.SetDirectory). An empty slot drops events.
 type emitterSlot struct {
 	em notifications.Emitter
+	// retry stages a row-bearing event whose publish failed in the outbox (audit P1-1); filled once the outbox exists.
+	// Nil keeps the old best effort.
+	retry *notificationEventRetry
 }
 
 func (s *emitterSlot) emit(ctx context.Context, e notifications.Event) {
 	if s.em == nil {
 		return
 	}
-	// Best effort: Emit already logged a failure, and a lost notification must never fail a follow or a post.
-	_ = s.emitErr(ctx, e)
+	// Never fails the producer: Emit already logged a failure, and a lost notification must never fail a follow or a
+	// post. A failed row-bearing event is staged for the outbox sweep instead of being lost.
+	if err := s.emitErr(ctx, e); err != nil {
+		s.retry.stage(ctx, e)
+	}
 }
 
 // emitErr is emit for a producer that retries (the beacon cancellation outbox): it returns Emit's error. An empty slot
@@ -271,6 +277,12 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 		MessagePushLimit: notifications.NewPushLimiter(cfg.Messaging.PushesPerRecipientPerHour),
 		// Rows, not just pushes: one actor can raise at most this many mention rows in one recipient's inbox a day.
 		MentionRowLimit: notifications.NewMentionRowLimiter(notifications.MentionRowsPerActorPerRecipientPerDay),
+		// Folds the likes of one hot row together (E-02). Inline delivery runs inside the like request, so it folds
+		// each like at once instead of holding the request for the window.
+		LikeFoldWindow: likeFoldWindow(cfg.NotificationsDelivery),
+		// P1-6: aps.badge on visible iOS pushes, the same count GetMe shows (one aggregation read per such push when the
+		// recipient hides nobody; see notifications.UnreadBadge for the filtered path).
+		Badge: notifications.NewUnreadBadge(notifRepo, graphSvc, graphSvc),
 	})
 	switch cfg.NotificationsDelivery {
 	case "inline":
@@ -293,7 +305,17 @@ func wireNotifications(cfg config.Config, log *slog.Logger, d notificationsDeps)
 		// (never the 60 s cache) unless device_sign_out is globally off, so a cut thief cannot re-register push inside
 		// the other instances' stale-cache window.
 		SessionCuts: freshSessionCuts{repo: identityRepo}, SessionCutOn: sessionCutEnforced(featureFlags),
+		// P1-6: a seen mark nudges the caller's other devices (badge_sync); notifSlot.em is set just above.
+		Events: notifSlot.em,
 	})
 	notifServer := notifications.NewServer(notifService, featureFlags, notifications.WithPrefs(notifPrefs))
 	return notificationsModule{actorAges: actorAges, isNewActor: isNewActor, fanout: notifFanout, server: notifServer, audience: notifAudience}, nil
+}
+
+// likeFoldWindow is the fan-out's like fold window for a delivery mode: none inline, DefaultLikeFoldWindow on Pub/Sub.
+func likeFoldWindow(delivery string) time.Duration {
+	if delivery == "inline" {
+		return 0
+	}
+	return notifications.DefaultLikeFoldWindow
 }

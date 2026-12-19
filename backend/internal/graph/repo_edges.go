@@ -18,6 +18,8 @@ type Lists struct {
 	// Blocked and Muted are in insertion order (ArrayUnion appends), oldest first.
 	Blocked []string
 	Muted   []string
+	// Following is in follow order (ArrayUnion appends), oldest first: ListMutuals' scan order.
+	Following []string
 }
 
 // GetLists implements Repo.
@@ -26,7 +28,7 @@ func (r *FirestoreRepo) GetLists(ctx context.Context, uid string) (Lists, error)
 	if err != nil {
 		return Lists{}, err
 	}
-	return Lists{Snapshot: d.toSnapshot(), Blocked: d.Blocked, Muted: d.Muted}, nil
+	return Lists{Snapshot: d.toSnapshot(), Blocked: d.Blocked, Muted: d.Muted, Following: d.Following}, nil
 }
 
 // Edge is one follows/{followerId}_{followeeId} document.
@@ -152,4 +154,20 @@ func (r *FirestoreRepo) FollowEdgeExists(ctx context.Context, followerUID, follo
 		return false, nil
 	}
 	return false, fmt.Errorf("graph: get follow edge: %w", err)
+}
+
+// ListEdgesToAmong implements Repo: the follows edges into followeeUID made by any of followerUIDs (1 to 30, the
+// Firestore `in` limit). One query (followeeId == followee AND followerId in [...]); billed as its matches, minimum 1.
+func (r *FirestoreRepo) ListEdgesToAmong(ctx context.Context, followeeUID string, followerUIDs []string) ([]Edge, error) {
+	if len(followerUIDs) == 0 {
+		return nil, nil
+	}
+	if len(followerUIDs) > mutualsChunk {
+		return nil, fmt.Errorf("graph: list edges among: %d followers exceeds %d", len(followerUIDs), mutualsChunk)
+	}
+	query := r.client.Collection(followsCollection).
+		Where("followeeId", "==", followeeUID).
+		Where("followerId", "in", followerUIDs).
+		Limit(len(followerUIDs))
+	return runEdgeQuery(ctx, query, "list edges among")
 }

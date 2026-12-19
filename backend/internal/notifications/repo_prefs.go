@@ -23,6 +23,28 @@ const (
 type prefsDoc struct {
 	PushOff   []string  `firestore:"pushOff"`
 	UpdatedAt time.Time `firestore:"updatedAt"`
+	// Quiet hours and the pause (P1-9): absent on documents written before them, which read as off.
+	QuietOn     bool      `firestore:"quietOn,omitempty"`
+	QuietStart  int       `firestore:"quietStart,omitempty"`
+	QuietEnd    int       `firestore:"quietEnd,omitempty"`
+	QuietZone   string    `firestore:"quietZone,omitempty"`
+	PausedUntil time.Time `firestore:"pausedUntil,omitempty"`
+	DigestMode  string    `firestore:"digestMode,omitempty"`
+}
+
+func (d prefsDoc) prefs() Prefs {
+	p := PrefsFromOff(d.PushOff)
+	if d.QuietOn {
+		p.Quiet = QuietHours{Enabled: true, StartMinute: d.QuietStart, EndMinute: d.QuietEnd, Zone: d.QuietZone}
+	}
+	p.PausedUntil = utcMicros(d.PausedUntil)
+	switch DigestMode(d.DigestMode) {
+	case DigestDaily, DigestWeekly:
+		p.Digest = DigestMode(d.DigestMode)
+	default:
+		p.Digest = DigestOff
+	}
+	return p
 }
 
 var _ PrefsRepo = (*FirestoreRepo)(nil)
@@ -51,7 +73,7 @@ func (r *FirestoreRepo) GetPrefs(ctx context.Context, uid string) (Prefs, error)
 	if err := snap.DataTo(&d); err != nil {
 		return Prefs{}, fmt.Errorf("notifications: decode prefs: %w", err)
 	}
-	return PrefsFromOff(d.PushOff), nil
+	return d.prefs(), nil
 }
 
 // SetPrefs implements PrefsRepo: a full replace, skipped when the stored value is already p.
@@ -72,7 +94,11 @@ func (r *FirestoreRepo) SetPrefs(ctx context.Context, uid string, p Prefs, now t
 	if off == nil {
 		off = []string{}
 	}
-	if _, err := ref.Set(ctx, prefsDoc{PushOff: off, UpdatedAt: now.UTC()}); err != nil {
+	doc := prefsDoc{PushOff: off, UpdatedAt: now.UTC(), PausedUntil: p.PausedUntil, DigestMode: string(p.Digest)}
+	if p.Quiet.Enabled {
+		doc.QuietOn, doc.QuietStart, doc.QuietEnd, doc.QuietZone = true, p.Quiet.StartMinute, p.Quiet.EndMinute, p.Quiet.Zone
+	}
+	if _, err := ref.Set(ctx, doc); err != nil {
 		return false, fmt.Errorf("notifications: set prefs: %w", err)
 	}
 	return true, nil

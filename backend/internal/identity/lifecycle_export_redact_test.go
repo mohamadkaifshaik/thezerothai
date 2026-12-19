@@ -68,10 +68,10 @@ func TestComposeExport_SectionErrorScrubbedAndStillMatches(t *testing.T) {
 	cause := fmt.Errorf("%w: documents/users/%s and follows/%s_%s: %w", errPermanent, other, subject, other, sentinel)
 	composers := map[string]func(*Lifecycle, Profile) error{
 		"json": func(l *Lifecycle, p Profile) error {
-			return l.composeExport(t.Context(), &countingWriter{w: &strings.Builder{}}, p, exportTarget{})
+			return l.composeExport(t.Context(), &countingWriter{w: &strings.Builder{}}, ExportFormatJSON, l.stamp(), p, exportTarget{})
 		},
 		"zip": func(l *Lifecycle, p Profile) error {
-			return l.composeZip(t.Context(), &countingWriter{w: &strings.Builder{}}, p, exportTarget{})
+			return l.composeExport(t.Context(), &countingWriter{w: &strings.Builder{}}, ExportFormatZIP, l.stamp(), p, exportTarget{})
 		},
 	}
 	for name, compose := range composers {

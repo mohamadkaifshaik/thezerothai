@@ -420,4 +420,24 @@ extension type PostServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Hide or unhide a reply in a conversation authored by the caller (conversation root's author only).
+  /// Behind FEATURE_TRANSPARENT_REPLIES (on for the caller). Sets posts/{reply_post_id}.hiddenByAuthor
+  /// (0 extra reads on GetThread). Never touches or reveals the caller's block/mute graph.
+  Future<dzerothpostsv1posts.SetReplyHiddenResponse> setReplyHidden(
+    dzerothpostsv1posts.SetReplyHiddenRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.PostService.setReplyHidden,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

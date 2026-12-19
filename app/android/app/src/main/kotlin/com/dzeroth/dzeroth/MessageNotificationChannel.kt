@@ -24,6 +24,8 @@ import org.json.JSONObject
  *   - showMessageNotification(conversationId, senderName, preview, timestampMs)
  *   - cancelConversation(conversationId)
  *   - takePendingActions() -> List<Map<String, Any>>
+ *   - takeOpenedConversation() -> String? (the conversation of a tapped message notification, once)
+ *   - cancelSocial() (clears posted activity notifications: they were seen on another device)
  */
 class MessageNotificationChannel(
     private val context: Context,
@@ -66,6 +68,13 @@ class MessageNotificationChannel(
             "takePendingActions" -> {
                 result.success(takePendingActions(context))
             }
+            "takeOpenedConversation" -> {
+                result.success(takeOpenedConversation())
+            }
+            "cancelSocial" -> {
+                cancelSocial(context)
+                result.success(null)
+            }
             else -> result.notImplemented()
         }
     }
@@ -83,6 +92,45 @@ class MessageNotificationChannel(
         private const val PREFS_NAME = "dzeroth_notif_actions"
         private const val KEY_ACTIONS_JSON = "pending_actions"
         private const val MAX_STACKED_MESSAGES = 6
+
+        /** Set by MainActivity from a tapped message notification's intent; read once by Dart. */
+        @Volatile
+        private var openedConversation: String? = null
+
+        private val conversationIdPattern = Regex("^[0-9a-f]{32}$")
+
+        /**
+         * Remembers the conversation a tapped message notification names (audit P0-2: the extras were never read).
+         * Only a well-formed id is kept, and only from our own notification's intent (type "message").
+         */
+        fun noteOpenedFromIntent(intent: Intent?) {
+            if (intent?.getStringExtra("type") != "message") return
+            val id = intent.getStringExtra(EXTRA_CONVERSATION_ID) ?: return
+            if (conversationIdPattern.matches(id)) openedConversation = id
+        }
+
+        fun takeOpenedConversation(): String? {
+            val id = openedConversation
+            openedConversation = null
+            return id
+        }
+
+        /** Channels whose notifications are inbox activity (fcm.go), cleared together by a badge_sync. */
+        private val socialChannels = setOf("social", "social_direct")
+
+        /**
+         * Cancels this app's posted activity notifications (audit P1-6: they were marked seen on another device).
+         * Message notifications are left alone: a conversation is read per conversation.
+         */
+        fun cancelSocial(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            for (active in manager.activeNotifications) {
+                if (active.notification.channelId in socialChannels) {
+                    manager.cancel(active.tag, active.id)
+                }
+            }
+        }
 
         fun notificationIdFor(conversationId: String): Int =
             conversationId.hashCode() and 0x7fffffff

@@ -1075,7 +1075,7 @@ class AuthSwitchLine extends StatelessWidget {
           style: TextButton.styleFrom(
             foregroundColor: context.appColors.accentText,
             padding: phoneSignIn ? EdgeInsets.zero : null,
-            minimumSize: phoneSignIn ? const Size(0, 44) : null,
+            minimumSize: phoneSignIn ? const Size(0, 48) : null,
             tapTargetSize: phoneSignIn
                 ? MaterialTapTargetSize.shrinkWrap
                 : null,

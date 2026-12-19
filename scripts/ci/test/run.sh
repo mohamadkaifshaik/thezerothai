@@ -246,10 +246,11 @@ for mode in flutter-files go-run go-names go-packages; do
 	shard "$full" 0/1 >"$tmp/all" || { echo "FAIL repo-$mode: shard.sh $full 0/1 failed"; failed=$((failed + 1)); continue; }
 	[ -s "$tmp/all" ] || { echo "FAIL repo-$mode: no items in this checkout"; failed=$((failed + 1)); continue; }
 	for n in 2 3 4 6 7; do
-		# go-test-costs.tsv packs by time per package, not by number of names: at 2 shards one shard holds most of the (cheap)
-		# names and its -run regex is over go-run's 100000-byte guard, which shard.sh reports ("raise this suite's shard count").
-		# CI runs 6; go-names (the names themselves, no regex) covers every shard count here.
-		if [ "$mode" = go-run ] && [ "$n" = 2 ] && [ "$timings" = real ]; then continue; fi
+		# At 2 shards half the suite's names make a -run regex over go-run's 100000-byte guard, which shard.sh reports ("raise
+		# this suite's shard count"): with go-test-costs.tsv one shard holds most of the (cheap) names, and untimed the suite
+		# itself has grown past twice the guard. CI never runs go-run on 2 shards; go-names (the names themselves, no regex)
+		# covers every shard count here, 2 included.
+		if [ "$mode" = go-run ] && [ "$n" = 2 ]; then continue; fi
 		: >"$tmp/union"
 		for ((i = 0; i < n; i++)); do items_of "$mode" "$i/$n" >>"$tmp/union"; done
 		if [ "$(LC_ALL=C sort "$tmp/union")" = "$(LC_ALL=C sort "$tmp/all")" ]; then
@@ -307,6 +308,8 @@ expect_out groups-e2ee-backend "go_checks=true go_unit=true int=true flutter=fal
 expect_out groups-e2ee-backend-platform "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=true" groups_of backend/pkg/platform/config/config.go
 expect_out groups-e2ee-app-messages "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=true android=false e2ee_smoke=true" groups_of app/lib/features/messages/domain/e2ee/sender/commit_runner.dart
 expect_out groups-e2ee-smoke-test "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=true" groups_of app/test/e2e_emulator/smoke_world.dart
+expect_out groups-e2ee-accounts-data "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=true" groups_of app/lib/features/onboarding/data/identity_repository.dart app/lib/features/account/data/account_repository.dart
+expect_out groups-e2ee-not-accounts-ui "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/lib/features/onboarding/presentation/a.dart app/lib/features/account/presentation/b.dart
 expect_out groups-e2ee-not-other-test "go_checks=true go_unit=false int=false flutter=true promotion=false crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of app/test/features/messages/a_test.dart app/lib/features/feed/a.dart
 expect_out groups-e2ee-not-messagingx "go_checks=true go_unit=true int=true flutter=false promotion=true crypto=false crypto_web=false android=false e2ee_smoke=false" groups_of backend/internal/messagingx/a.go backend/x.go
 expect_out groups-empty-list "$ALL" groups_of

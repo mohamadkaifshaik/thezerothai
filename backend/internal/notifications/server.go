@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
@@ -96,7 +97,7 @@ func (s *Server) GetNotificationPrefs(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&notificationsv1.GetNotificationPrefsResponse{Prefs: PrefsToProto(p)}), nil
+	return connect.NewResponse(&notificationsv1.GetNotificationPrefsResponse{Prefs: PrefsToProto(p, time.Now())}), nil
 }
 
 // UpdateNotificationPrefs implements the RPC (F6).
@@ -117,22 +118,72 @@ func (s *Server) UpdateNotificationPrefs(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&notificationsv1.UpdateNotificationPrefsResponse{Prefs: PrefsToProto(p)}), nil
+	return connect.NewResponse(&notificationsv1.UpdateNotificationPrefsResponse{Prefs: PrefsToProto(p, time.Now())}), nil
 }
 
-// PrefsToProto maps Prefs to its wire form.
-func PrefsToProto(p Prefs) *notificationsv1.NotificationPrefs {
-	return &notificationsv1.NotificationPrefs{
+// PrefsToProto maps Prefs to its wire form at now: communities_push and quiet_hours are always set, paused_until only
+// while the pause is in the future.
+func PrefsToProto(p Prefs, now time.Time) *notificationsv1.NotificationPrefs {
+	m := &notificationsv1.NotificationPrefs{
 		PlansPush: p.Plans, MentionsRepliesPush: p.MentionsReplies, LikesRepostsPush: p.LikesReposts,
-		FollowersPush: p.Followers, MessagesPush: p.Messages,
+		FollowersPush: p.Followers, MessagesPush: p.Messages, CommunitiesPush: proto.Bool(p.Communities),
+		QuietHours: &notificationsv1.QuietHours{
+			Enabled: p.Quiet.Enabled, StartMinute: int32(p.Quiet.StartMinute), EndMinute: int32(p.Quiet.EndMinute), //nolint:gosec // 0-1439
+			TimeZone: p.Quiet.Zone,
+		},
+		DigestMode: digestToProto(p.Digest),
+	}
+	if p.PausedUntil.After(now) {
+		m.PausedUntil = timestamppb.New(p.PausedUntil)
+	}
+	return m
+}
+
+// PrefsFromProto maps the wire form to an update: the five original groups always, the later fields when set.
+func PrefsFromProto(m *notificationsv1.NotificationPrefs) PrefsUpdate {
+	u := PrefsUpdate{Prefs: Prefs{
+		Plans: m.GetPlansPush(), MentionsReplies: m.GetMentionsRepliesPush(), LikesReposts: m.GetLikesRepostsPush(),
+		Followers: m.GetFollowersPush(), Messages: m.GetMessagesPush(), Communities: true,
+	}}
+	if m.CommunitiesPush != nil {
+		u.HasCommunities, u.Communities = true, m.GetCommunitiesPush()
+	}
+	if q := m.GetQuietHours(); q != nil {
+		u.HasQuiet = true
+		u.Quiet = QuietHours{Enabled: q.GetEnabled(), StartMinute: int(q.GetStartMinute()), EndMinute: int(q.GetEndMinute()), Zone: q.GetTimeZone()}
+	}
+	if t := m.GetPausedUntil(); t != nil {
+		u.HasPause = true
+		if t.IsValid() {
+			u.PausedUntil = t.AsTime().UTC()
+		}
+	}
+	if dm := m.GetDigestMode(); dm != notificationsv1.DigestMode_DIGEST_MODE_UNSPECIFIED {
+		u.HasDigest = true
+		u.Digest = digestFromProto(dm)
+	}
+	return u
+}
+
+func digestToProto(d DigestMode) notificationsv1.DigestMode {
+	switch d {
+	case DigestDaily:
+		return notificationsv1.DigestMode_DIGEST_MODE_DAILY
+	case DigestWeekly:
+		return notificationsv1.DigestMode_DIGEST_MODE_WEEKLY
+	default:
+		return notificationsv1.DigestMode_DIGEST_MODE_OFF
 	}
 }
 
-// PrefsFromProto maps the wire form to Prefs.
-func PrefsFromProto(m *notificationsv1.NotificationPrefs) Prefs {
-	return Prefs{
-		Plans: m.GetPlansPush(), MentionsReplies: m.GetMentionsRepliesPush(), LikesReposts: m.GetLikesRepostsPush(),
-		Followers: m.GetFollowersPush(), Messages: m.GetMessagesPush(),
+func digestFromProto(m notificationsv1.DigestMode) DigestMode {
+	switch m {
+	case notificationsv1.DigestMode_DIGEST_MODE_DAILY:
+		return DigestDaily
+	case notificationsv1.DigestMode_DIGEST_MODE_WEEKLY:
+		return DigestWeekly
+	default:
+		return DigestOff
 	}
 }
 

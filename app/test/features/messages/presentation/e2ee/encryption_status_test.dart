@@ -237,6 +237,13 @@ void main() {
     );
     expect(server.kind, EncryptionStatusKind.setupFailed);
     expect(server.offersReset, isFalse);
+    // Keys audit (Phase E): not retried by itself, so the copy says so.
+    expect(server.setupStopped, isTrue);
+    expect(
+      of(deviceKeys: const DeviceKeysStatus.failed(retryable: true))
+          .setupStopped,
+      isFalse,
+    );
     final local = of(
       deviceKeys: const DeviceKeysStatus.failed(retryable: false),
       localRecordUnusable: true,

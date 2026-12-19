@@ -27,6 +27,8 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   String? avatarMediaId,
   String? location,
   String? website,
+  List<identity.SocialLink>? socialLinks,
+  bool updateSocialLinks = false,
   String? pinnedPostId,
   bool? isPrivate,
   bool? readReceipts,
@@ -39,6 +41,10 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   if (profileStatus != null) request.profileStatus = profileStatus;
   if (location != null) request.location = location;
   if (website != null) request.website = website;
+  if (updateSocialLinks) {
+    request.updateSocialLinks = true;
+    if (socialLinks != null) request.socialLinks.addAll(socialLinks);
+  }
   if (pinnedPostId != null) request.pinnedPostId = pinnedPostId;
   if (isPrivate != null) request.isPrivate = isPrivate;
   if (readReceipts != null) request.readReceipts = readReceipts;
@@ -88,6 +94,16 @@ class IdentityRepository {
   /// hidden for the rest of the session, until a fresh [getMe] says what the
   /// flag set is now (the server stays authoritative).
   bool get profileExtrasRefused => _profileExtrasRefused;
+
+  /// Forgets what the server refused for the previous account (audit P3-13).
+  /// Registered with `AccountSessionReset`, so a "Protect your posts" refusal
+  /// never keeps the switch hidden for the next account for up to
+  /// [kPrivateAccountsRefusalBackoff].
+  void clearSession() {
+    _privateAccountsRefusedAt = null;
+    _profileExtrasRefused = false;
+    _suggestGate.reset();
+  }
 
   /// The cached copy of the caller's own profile, if any. Renders instantly
   /// while [getMe] refreshes in the background (cache-first).
@@ -265,6 +281,8 @@ class IdentityRepository {
     String? avatarMediaId,
     String? location,
     String? website,
+    List<identity.SocialLink>? socialLinks,
+    bool updateSocialLinks = false,
     String? pinnedPostId,
     bool? isPrivate,
     bool? readReceipts,
@@ -280,6 +298,8 @@ class IdentityRepository {
         avatarMediaId: avatarMediaId,
         location: location,
         website: website,
+        socialLinks: socialLinks,
+        updateSocialLinks: updateSocialLinks,
         pinnedPostId: pinnedPostId,
         isPrivate: isPrivate,
         readReceipts: readReceipts,

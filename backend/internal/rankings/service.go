@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
@@ -14,7 +15,6 @@ import (
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
-	"github.com/dzeroth/dzeroth/backend/internal/location"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
@@ -25,7 +25,6 @@ import (
 type Deps struct {
 	Repo        Repo
 	Geo         *GeoResolver
-	Location    location.Reader
 	Directory   identity.Directory
 	ActivePlans ActivePlanReader
 	PostMeta    PostMetaReader
@@ -35,6 +34,9 @@ type Deps struct {
 	// Disqualified lists the accounts a moderator disqualified from the leaderboards; the rollup leaves them out.
 	// nil disqualifies nobody.
 	Disqualified Disqualifier
+	// Blocks hides creators the viewer blocks or who block the viewer, on the leaderboard and the creator breakdown
+	// (the graph's block contract). Nil hides nobody (tests and tools only; apiserver always wires it).
+	Blocks BlockFilter
 	// MinCreatorsPerBoard overrides the publish threshold (0 = MinCreatorsPerBoard). Dev only, to see boards with
 	// a handful of test accounts.
 	MinCreatorsPerBoard int
@@ -44,7 +46,6 @@ type Deps struct {
 type Service struct {
 	repo         Repo
 	geo          *GeoResolver
-	location     location.Reader
 	directory    identity.Directory
 	activePlans  ActivePlanReader
 	postMeta     PostMetaReader
@@ -55,6 +56,13 @@ type Service struct {
 	now          func() time.Time
 	minCreators  int
 	disqualified Disqualifier
+	blocks       BlockFilter
+}
+
+// BlockFilter is graph.BlockFilter: which candidates a block in either direction hides from the viewer. An error means
+// the answer is unknown, and the read fails closed.
+type BlockFilter interface {
+	HiddenByBlock(ctx context.Context, viewerUID string, candidateUIDs []string) (map[string]bool, error)
 }
 
 // Disqualifier is moderation's leaderboard disqualification list (moderation.FirestoreRepo.LeaderboardDisqualified).
@@ -79,7 +87,6 @@ func NewService(d Deps) *Service {
 	return &Service{
 		repo:         d.Repo,
 		geo:          d.Geo,
-		location:     d.Location,
 		directory:    d.Directory,
 		activePlans:  d.ActivePlans,
 		postMeta:     d.PostMeta,
@@ -87,6 +94,7 @@ func NewService(d Deps) *Service {
 		cacheTTL:     ttl,
 		snapCache:    cache.New[string, BoardSnapshot](512, ttl),
 		disqualified: d.Disqualified,
+		blocks:       d.Blocks,
 		now:          nowFn,
 		minCreators:  minCreators,
 	}
@@ -118,17 +126,15 @@ type HydratedEntry struct {
 
 // ViewerRankView is the caller's personal rank and opt-in status.
 type ViewerRankView struct {
-	OptedIn           bool
-	GraceUntil        time.Time
-	Rank              int32
-	TotalPoints       int64
-	PointsToTop10     int64
-	GeoCode           string
-	RegionLabel       string
-	SuggestedCityID   string
-	SuggestedCityName string
-	GeoCooldownUntil  time.Time
-	Breakdown         ScoreBreakdown
+	OptedIn          bool
+	GraceUntil       time.Time
+	Rank             int32
+	TotalPoints      int64
+	PointsToTop10    int64
+	GeoCode          string
+	RegionLabel      string
+	GeoCooldownUntil time.Time
+	Breakdown        ScoreBreakdown
 }
 
 // CreatorBreakdownView is the hydrated response of GetCreatorBreakdown.
@@ -161,20 +167,13 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	}
 	prof = s.canonicalProfilePtr(prof)
 
-	// Pre-fill city suggestion from LocationService when viewer has not opted in yet.
-	var suggestedCityID, suggestedCityName string
-	if (prof == nil || !prof.OptedIn) && s.location != nil && s.geo != nil {
-		if areaID, ok, err := s.location.MyArea(ctx, callerUID); err == nil && ok {
-			if h, err := s.geo.ResolveArea(areaID); err == nil {
-				suggestedCityID = h.DistrictCode
-				suggestedCityName = h.DistrictName
-			}
-		}
-	}
-
+	// Rankings never reads the area saved for Happening nearby: that area was consented for plans nearby only
+	// (location.proto), so it is not used to suggest a city or pick a board here. A caller who has not opted in names a
+	// region, or sees the Country board.
+	//
 	// Resolve the target board. An explicit geo_code must name a real region for the scope (no arbitrary board keys);
-	// otherwise the caller's own region, then their suggested city. A caller with no region sees the Country board, and
-	// an empty City/State board (never a guessed default region).
+	// otherwise the caller's own region. A caller with no region sees the Country board, and an empty City/State board
+	// (never a guessed default region).
 	var resolvedGeo string
 	if raw := strings.TrimSpace(geoCode); raw != "" {
 		canon, ok := s.geo.CanonicalGeo(scope, raw)
@@ -185,17 +184,6 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		resolvedGeo = canon
 	} else if prof != nil && prof.OptedIn {
 		resolvedGeo = prof.GeoCodeFor(scope)
-	} else if suggestedCityID != "" && s.geo != nil {
-		if h, err := s.geo.ResolveArea(suggestedCityID); err == nil {
-			switch scope {
-			case ScopeCountry:
-				resolvedGeo = h.CountryCode
-			case ScopeState:
-				resolvedGeo = h.StateCode
-			default:
-				resolvedGeo = h.DistrictCode
-			}
-		}
 	}
 	if resolvedGeo == "" && scope == ScopeCountry {
 		resolvedGeo = DefaultCountryCode
@@ -226,9 +214,18 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	if err != nil {
 		return nil, err
 	}
+	hidden, err := s.hiddenByBlock(ctx, callerUID, uids)
+	if err != nil {
+		return nil, err
+	}
 	for _, e := range snap.Entries {
 		p := profiles[e.UID]
 		if s.directory != nil && (p == nil || p.IsPrivate || p.Status != identity.AccountStatusActive) {
+			continue
+		}
+		if hidden[e.UID] {
+			// A block either way: the creator is not on this viewer's board, exactly as a withdrawn one (no gap, no
+			// placeholder), and neither is their active plan.
 			continue
 		}
 		entries = append(entries, HydratedEntry{SnapshotEntry: e, Profile: p})
@@ -236,10 +233,8 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 
 	// Build caller's own rank summary.
 	viewer := ViewerRankView{
-		GeoCode:           resolvedGeo,
-		RegionLabel:       regionLabel,
-		SuggestedCityID:   suggestedCityID,
-		SuggestedCityName: suggestedCityName,
+		GeoCode:     resolvedGeo,
+		RegionLabel: regionLabel,
 	}
 	if prof != nil && prof.OptedIn {
 		viewer.OptedIn = true
@@ -313,6 +308,14 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 	}
 	p := profiles[creatorUID]
 	if p == nil || p.Status != identity.AccountStatusActive || (p.IsPrivate && creatorUID != callerUID) {
+		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
+	}
+	// A block either way answers exactly as a missing creator: no profile, no score and above all no plan venue.
+	hidden, err := s.hiddenByBlock(ctx, callerUID, []string{creatorUID})
+	if err != nil {
+		return nil, err
+	}
+	if hidden[creatorUID] {
 		return nil, apierr.New(connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED, "creator not found")
 	}
 
@@ -721,4 +724,16 @@ func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingPro
 	if err := s.repo.DeleteUserRanks(ctx, uid); err != nil {
 		slog.WarnContext(ctx, "rankings_withdraw_user_ranks_failed", "err", err)
 	}
+}
+
+// hiddenByBlock is BlockFilter.HiddenByBlock, or nobody hidden when no filter is wired. Fails closed on error.
+func (s *Service) hiddenByBlock(ctx context.Context, viewerUID string, uids []string) (map[string]bool, error) {
+	if s.blocks == nil || len(uids) == 0 {
+		return nil, nil
+	}
+	hidden, err := s.blocks.HiddenByBlock(ctx, viewerUID, uids)
+	if err != nil {
+		return nil, fmt.Errorf("rankings: block filter: %w", err)
+	}
+	return hidden, nil
 }

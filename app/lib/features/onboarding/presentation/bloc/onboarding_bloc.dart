@@ -8,15 +8,25 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../data/identity_repository.dart';
+import '../../data/onboarding_step_store.dart';
+import '../../../communities/domain/communities_feature_flag.dart'
+    show kFeatureCommunities;
+import '../../../location/domain/location_feature_flag.dart'
+    show kFeatureLocation;
 import '../../../media/domain/media_feature_flag.dart' show kFeatureMedia;
 import '../../domain/handle_rules.dart';
+import '../../domain/onboarding_steps.dart';
 import 'onboarding_event.dart';
 import 'onboarding_state.dart';
 
 class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
-  OnboardingBloc({required IdentityRepository identityRepository, Uuid? uuid})
-    : _identityRepository = identityRepository,
-      _uuid = uuid ?? const Uuid(),
+  OnboardingBloc({
+    required IdentityRepository identityRepository,
+    OnboardingStepStore stepStore = const NoOnboardingStepStore(),
+    Uuid? uuid,
+  }) : _identityRepository = identityRepository,
+       _stepStore = stepStore,
+       _uuid = uuid ?? const Uuid(),
       super(const OnboardingState()) {
     on<OnboardingUserAuthenticated>(_onUserAuthenticated);
     on<OnboardingUserSignedOut>((event, emit) {
@@ -26,6 +36,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       _idempotencyKey = null;
       _flagsLoaded = false;
       _profileCreated = false;
+      _resumeSteps = const {};
       pendingAvatar = null;
       emit(const OnboardingState());
     });
@@ -33,8 +44,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // into the one GetMe in flight: events arriving meanwhile are dropped. No
     // cool-down after it settles, so a Retry after a failure always runs.
     on<OnboardingRefreshRequested>(_onUserRefreshRequested);
-    on<OnboardingHandleChanged>(
-      _onHandleChanged,
+    // The field's value lands in state at once, so Submit can never send a
+    // handle the user has already typed past (onboarding audit P1-2); only
+    // the server check waits for typing to pause.
+    on<OnboardingHandleChanged>(_onHandleChanged);
+    on<OnboardingHandleCheckRequested>(
+      _onHandleCheckRequested,
       // Capture ownership before the debounce timer starts.
       transformer: (events, mapper) => events
           .map((event) => (_session, event))
@@ -46,9 +61,20 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       emit(state.copyWith(displayName: event.displayName));
     });
     on<OnboardingProfileSubmitted>(_onProfileSubmitted);
-    on<OnboardingPhotoStepFinished>((event, emit) {
+    on<OnboardingPhotoStepFinished>((event, emit) async {
       pendingAvatar = null;
       if (state.photoStepPending) emit(state.copyWith(photoStepPending: false));
+      await _forgetStep(OnboardingStep.photo);
+    });
+    on<OnboardingAreaStepFinished>((event, emit) async {
+      if (state.areaStepPending) emit(state.copyWith(areaStepPending: false));
+      await _forgetStep(OnboardingStep.area);
+    });
+    on<OnboardingCommunitiesStepFinished>((event, emit) async {
+      if (state.communitiesStepPending) {
+        emit(state.copyWith(communitiesStepPending: false));
+      }
+      await _forgetStep(OnboardingStep.communities);
     });
     // Edit profile / change handle: the server's updated profile replaces
     // the one in state so every screen that reads it sees the new name.
@@ -86,7 +112,13 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   }
 
   final IdentityRepository _identityRepository;
+  final OnboardingStepStore _stepStore;
   final Uuid _uuid;
+
+  /// The optional steps the device remembered for [_uid] at this session's
+  /// start (read before the first GetMe, applied by [_emitMe] once the flags
+  /// say which of them still show).
+  Set<OnboardingStep> _resumeSteps = const {};
   Uint8List? pendingAvatar;
   String? _idempotencyKey;
   String? _uid;
@@ -235,6 +267,13 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       emit(state.copyWith(status: OnboardingStatus.loading, error: null));
     }
 
+    // The first GetMe of a session that did not create the profile: a sign-up
+    // the app was closed in the middle of picks up its optional steps again.
+    if (uid != null && !_flagsLoaded && !_profileCreated) {
+      _resumeSteps = await _stepStore.read(uid);
+      if (stale()) return;
+    }
+
     try {
       final response = await _identityRepository.getMe();
       if (stale()) return;
@@ -253,9 +292,20 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     } on ProfileRequiredException catch (e) {
       if (stale()) return;
       if (_profileCreated) {
-        emit(state.copyWith(status: OnboardingStatus.error, error: e));
+        emit(
+          state.copyWith(
+            status: OnboardingStatus.error,
+            error: e,
+            flagsPending: false,
+          ),
+        );
       } else {
-        emit(state.copyWith(status: OnboardingStatus.profileRequired));
+        emit(
+          state.copyWith(
+            status: OnboardingStatus.profileRequired,
+            flagsPending: false,
+          ),
+        );
       }
     } on EmailNotVerifiedException catch (e) {
       if (stale()) return;
@@ -265,12 +315,19 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         state.copyWith(
           status: OnboardingStatus.emailVerificationRequired,
           error: e,
+          flagsPending: false,
         ),
       );
     } on AppException catch (e) {
       if (stale()) return;
       if (blocking) {
-        emit(state.copyWith(status: OnboardingStatus.error, error: e));
+        emit(
+          state.copyWith(
+            status: OnboardingStatus.error,
+            error: e,
+            flagsPending: false,
+          ),
+        );
       } else {
         // A cached profile keeps the app usable (offline warm start): stay
         // ready with whatever flags this session loaded and let the shell
@@ -296,15 +353,45 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // The first GetMe after this session's CreateProfile (the create flow or
     // the Retry after it): the optional photo step, when media is on.
     final afterCreate = _profileCreated && !_flagsLoaded;
-    if (!response.enabledFeatures.contains(kFeatureMedia)) pendingAvatar = null;
+    final media = response.enabledFeatures.contains(kFeatureMedia);
+    final location = response.enabledFeatures.contains(kFeatureLocation);
+    final communities = response.enabledFeatures.contains(kFeatureCommunities);
+    if (!media) pendingAvatar = null;
+    // Steps remembered from a sign-up the app was closed in: only the ones
+    // whose flag is still on show; the device forgets the others.
+    final resume = afterCreate ? const <OnboardingStep>{} : _resumeSteps;
+    _resumeSteps = const {};
+    final resumePhoto = media && resume.contains(OnboardingStep.photo);
+    final resumeArea = location && resume.contains(OnboardingStep.area);
+    final resumeCommunities =
+        communities && resume.contains(OnboardingStep.communities);
+    final uid = _uid;
+    if (uid != null &&
+        resume.isNotEmpty &&
+        (resumePhoto != resume.contains(OnboardingStep.photo) ||
+            resumeArea != resume.contains(OnboardingStep.area) ||
+            resumeCommunities !=
+                resume.contains(OnboardingStep.communities))) {
+      unawaited(
+        _stepStore.write(uid, {
+          if (resumePhoto) OnboardingStep.photo,
+          if (resumeArea) OnboardingStep.area,
+          if (resumeCommunities) OnboardingStep.communities,
+        }),
+      );
+    }
     _flagsLoaded = true;
     _flagsGeneration++;
     emit(
       state.copyWith(
         status: OnboardingStatus.ready,
         photoStepPending:
-            state.photoStepPending ||
-            (afterCreate && response.enabledFeatures.contains(kFeatureMedia)),
+            state.photoStepPending || (afterCreate && media) || resumePhoto,
+        areaStepPending: state.areaStepPending || resumeArea,
+        communitiesStepPending:
+            state.communitiesStepPending ||
+            (afterCreate && communities) ||
+            resumeCommunities,
         profile: response.profile,
         enabledFeatures: response.enabledFeatures.toSet(),
         featuresNeedingUpdate: response.featuresNeedingUpdate.toSet(),
@@ -326,11 +413,15 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     );
   }
 
-  Future<void> _onHandleChanged(
+  void _onHandleChanged(
     OnboardingHandleChanged event,
     Emitter<OnboardingState> emit,
-  ) async {
+  ) {
     final handle = event.handle.trim().toLowerCase();
+    if (handle == state.handle &&
+        state.handleCheckStatus != HandleCheckStatus.idle) {
+      return; // Same text again (a formatter echo): its check stands.
+    }
     if (handle.isEmpty) {
       emit(
         state.copyWith(
@@ -354,8 +445,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       );
       return;
     }
-    final session = _session;
-    bool stale() => emit.isDone || _session != session;
+    // `checking` turns Continue off until this exact handle has an answer.
     emit(
       state.copyWith(
         handle: handle,
@@ -364,6 +454,21 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         handleSuggestions: const [],
       ),
     );
+    add(OnboardingHandleCheckRequested(handle));
+  }
+
+  Future<void> _onHandleCheckRequested(
+    OnboardingHandleCheckRequested event,
+    Emitter<OnboardingState> emit,
+  ) async {
+    final handle = event.handle;
+    // The field moved on (or a submit already settled it): no RPC.
+    if (state.handle != handle ||
+        state.handleCheckStatus != HandleCheckStatus.checking) {
+      return;
+    }
+    final uid = _uid;
+    bool stale() => emit.isDone || _uid != uid;
     try {
       final response = await _identityRepository.checkHandleAvailability(
         handle,
@@ -437,6 +542,8 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       if (stale()) return;
       _idempotencyKey = null;
       _profileCreated = true;
+      await _rememberSteps(_uid);
+      if (stale()) return;
       await _loadMeAfterCreate(emit, profile, stale);
     } on HandleTakenException catch (e) {
       if (stale()) return;
@@ -465,8 +572,64 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       );
     } on AppException catch (e) {
       if (stale()) return;
+      // A lost answer says nothing about whether the create committed. The
+      // server replays a create by uid and keeps the first handle, so handing
+      // the form back now would let the user edit the handle and silently get
+      // the old one on Retry (onboarding audit P2-1). GetMe settles it first.
+      if (_outcomeUnknown(e) && await _recoverCommittedCreate(emit, stale)) {
+        return;
+      }
+      if (stale()) return;
       emit(state.copyWith(isSubmitting: false, error: e));
     }
+  }
+
+  /// A transport failure or an unrecognised answer: the request may have
+  /// committed. Every other error is a definite refusal.
+  static bool _outcomeUnknown(AppException e) =>
+      e is NetworkException || e is UnknownApiException;
+
+  /// After a CreateProfile whose outcome is unknown: true when GetMe shows the
+  /// profile exists (the create committed; the app carries on as created, the
+  /// photo step included) or the attempt went stale; false when GetMe failed
+  /// too or says there is no profile, so the caller shows the create's error.
+  Future<bool> _recoverCommittedCreate(
+    Emitter<OnboardingState> emit,
+    bool Function() stale,
+  ) async {
+    final identity.GetMeResponse response;
+    try {
+      response = await _identityRepository.getMe();
+    } on AppException {
+      return false;
+    }
+    if (stale()) return true;
+    _idempotencyKey = null;
+    _profileCreated = true;
+    unawaited(_rememberSteps(_uid));
+    _emitMe(emit, response, isSubmitting: false);
+    return true;
+  }
+
+  /// The profile was just created: until the optional steps are finished or
+  /// skipped, a restart shows them again. Which of them apply is settled by
+  /// the flags of the next GetMe that reads them back.
+  Future<void> _rememberSteps(String? uid) async {
+    if (uid == null) return;
+    await _stepStore.write(uid, const {
+      OnboardingStep.photo,
+      OnboardingStep.area,
+      OnboardingStep.communities,
+    });
+  }
+
+  /// [step] was finished or skipped: a restart no longer shows it.
+  Future<void> _forgetStep(OnboardingStep step) async {
+    final uid = _uid;
+    if (uid == null) return;
+    final steps = await _stepStore.read(uid);
+    if (!steps.contains(step) || _uid != uid) return;
+    await _stepStore.write(uid, {...steps}..remove(step));
   }
 
   /// The profile exists now; `GetMe` brings the caller's flags. Until it

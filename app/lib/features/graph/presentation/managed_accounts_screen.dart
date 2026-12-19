@@ -91,11 +91,7 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              _isBlocked
-                  ? 'Unblocked @${removedItem.user.handle}'
-                  : 'Unmuted @${removedItem.user.handle}',
-            ),
+            content: Text(_doneMessage(removedItem)),
             action: SnackBarAction(
               label: 'Undo',
               onPressed: () => _undo(removedItem, index),
@@ -109,6 +105,14 @@ class _ManagedAccountsScreenState extends State<_ManagedAccountsScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(relationshipErrorMessage(e))));
     }
+  }
+
+  /// "Unblocked @handle"; an unavailable row has no handle to name.
+  String _doneMessage(graph.UserListItem item) {
+    final verb = _isBlocked ? 'Unblocked' : 'Unmuted';
+    final handle = item.user.handle;
+    if (item.unavailable || handle.isEmpty) return '$verb the account';
+    return '$verb @$handle';
   }
 
   Future<void> _undo(graph.UserListItem item, int index) async {

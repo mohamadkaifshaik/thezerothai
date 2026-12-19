@@ -42,7 +42,38 @@ class RankingsCubit extends Cubit<RankingsState> {
   String _key(RankingsState s) =>
       '${s.scope.name}|${s.window.name}|${s.category.name}|${s.browseGeoCode}';
 
-  RankingsState _withData(LeaderboardData data, {bool refreshing = false}) {
+  /// People the viewer blocked during this session. The server leaves them
+  /// off every board, but a board cached before the block (memory or device)
+  /// would still show them until it is fetched again.
+  final Set<String> _hidden = {};
+
+  LeaderboardData _visible(LeaderboardData data) {
+    if (_hidden.isEmpty ||
+        !data.entries.any((e) => _hidden.contains(e.userId))) {
+      return data;
+    }
+    return data.copyWith(
+      entries: [
+        for (final e in data.entries)
+          if (!_hidden.contains(e.userId)) e,
+      ],
+    );
+  }
+
+  /// A block of [userId] (from anywhere in the app): their row leaves the
+  /// board on screen and every cached one at once.
+  void hideUser(String userId) {
+    if (!_hidden.add(userId) || isClosed) return;
+    final data = state.data;
+    if (data != null) emit(_withData(data, refreshing: state.refreshing));
+  }
+
+  /// An unblock: the next fetched board may show them again (a cached one
+  /// stays as it is; the server's next answer decides).
+  void showUser(String userId) => _hidden.remove(userId);
+
+  RankingsState _withData(LeaderboardData raw, {bool refreshing = false}) {
+    final data = _visible(raw);
     final keep = state.selectedCreatorId;
     final stillThere =
         keep != null && data.entries.any((e) => e.userId == keep);
@@ -281,6 +312,7 @@ class RankingsCubit extends Cubit<RankingsState> {
     _regionToken++;
     _epoch++;
     _cache.clear();
+    _hidden.clear();
     if (!isClosed) {
       emit(const RankingsState());
     }

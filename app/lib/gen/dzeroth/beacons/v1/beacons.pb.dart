@@ -46,6 +46,7 @@ class Beacon extends $pb.GeneratedMessage {
     $1.Timestamp? createdAt,
     $1.Timestamp? updatedAt,
     $2.AreaSummary? area,
+    BeaconRecurrence? recurrence,
   }) {
     final result = Beacon._();
     if (beaconId != null) result.beaconId = beaconId;
@@ -67,6 +68,7 @@ class Beacon extends $pb.GeneratedMessage {
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (area != null) result.area = area;
+    if (recurrence != null) result.recurrence = recurrence;
     return result;
   }
 
@@ -113,6 +115,8 @@ class Beacon extends $pb.GeneratedMessage {
         subBuilder: $1.Timestamp.$_createMessage)
     ..aOM<$2.AreaSummary>(19, _omitFieldNames ? '' : 'area',
         subBuilder: $2.AreaSummary.$_createMessage)
+    ..aOM<BeaconRecurrence>(20, _omitFieldNames ? '' : 'recurrence',
+        subBuilder: BeaconRecurrence.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -326,6 +330,104 @@ class Beacon extends $pb.GeneratedMessage {
   void clearArea() => $_clearField(19);
   @$pb.TagNumber(19)
   $2.AreaSummary ensureArea() => $_ensure(18);
+
+  /// Optional recurring schedule for community beacons (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
+  @$pb.TagNumber(20)
+  BeaconRecurrence get recurrence => $_getN(19);
+  @$pb.TagNumber(20)
+  set recurrence(BeaconRecurrence value) => $_setField(20, value);
+  @$pb.TagNumber(20)
+  $core.bool hasRecurrence() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearRecurrence() => $_clearField(20);
+  @$pb.TagNumber(20)
+  BeaconRecurrence ensureRecurrence() => $_ensure(19);
+}
+
+/// Recurring schedule for a community beacon, materialized by the existing daily-maintenance job.
+class BeaconRecurrence extends $pb.GeneratedMessage {
+  factory BeaconRecurrence({
+    RecurrenceFrequency? frequency,
+    $core.int? dayOfWeek,
+    $core.String? timeUtc,
+  }) {
+    final result = BeaconRecurrence._();
+    if (frequency != null) result.frequency = frequency;
+    if (dayOfWeek != null) result.dayOfWeek = dayOfWeek;
+    if (timeUtc != null) result.timeUtc = timeUtc;
+    return result;
+  }
+
+  BeaconRecurrence._();
+
+  factory BeaconRecurrence.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BeaconRecurrence()..mergeFromBuffer(data, registry);
+  factory BeaconRecurrence.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      BeaconRecurrence()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'BeaconRecurrence',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.beacons.v1'),
+      createEmptyInstance: BeaconRecurrence.$_createMessage)
+    ..aE<RecurrenceFrequency>(1, _omitFieldNames ? '' : 'frequency',
+        enumValues: RecurrenceFrequency.values)
+    ..aI(2, _omitFieldNames ? '' : 'dayOfWeek')
+    ..aOS(3, _omitFieldNames ? '' : 'timeUtc')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BeaconRecurrence clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  BeaconRecurrence copyWith(void Function(BeaconRecurrence) updates) =>
+      super.copyWith((message) => updates(message as BeaconRecurrence))
+          as BeaconRecurrence;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use BeaconRecurrence() / BeaconRecurrence.new instead')
+  static BeaconRecurrence create() => BeaconRecurrence._();
+  static $pb.GeneratedMessage $_createMessage() => BeaconRecurrence._();
+  @$core.override
+  BeaconRecurrence createEmptyInstance() => BeaconRecurrence._();
+  @$core.pragma('dart2js:noInline')
+  static BeaconRecurrence getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<BeaconRecurrence>(
+          BeaconRecurrence.$_createMessage);
+  static BeaconRecurrence? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  RecurrenceFrequency get frequency => $_getN(0);
+  @$pb.TagNumber(1)
+  set frequency(RecurrenceFrequency value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasFrequency() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearFrequency() => $_clearField(1);
+
+  /// Day of week in UTC: 0 = Sunday .. 6 = Saturday.
+  @$pb.TagNumber(2)
+  $core.int get dayOfWeek => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set dayOfWeek($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDayOfWeek() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDayOfWeek() => $_clearField(2);
+
+  /// Start time in UTC as "HH:MM" (24-hour, e.g. "14:30").
+  @$pb.TagNumber(3)
+  $core.String get timeUtc => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set timeUtc($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTimeUtc() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTimeUtc() => $_clearField(3);
 }
 
 /// The caller's relationship with a beacon, so the client renders the right action without a second call.
@@ -666,6 +768,7 @@ class CreateBeaconRequest extends $pb.GeneratedMessage {
     BeaconCost? cost,
     ChatPreference? chatPreference,
     $core.String? areaId,
+    BeaconRecurrence? recurrence,
   }) {
     final result = CreateBeaconRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -681,6 +784,7 @@ class CreateBeaconRequest extends $pb.GeneratedMessage {
     if (cost != null) result.cost = cost;
     if (chatPreference != null) result.chatPreference = chatPreference;
     if (areaId != null) result.areaId = areaId;
+    if (recurrence != null) result.recurrence = recurrence;
     return result;
   }
 
@@ -722,6 +826,8 @@ class CreateBeaconRequest extends $pb.GeneratedMessage {
     ..aE<ChatPreference>(12, _omitFieldNames ? '' : 'chatPreference',
         enumValues: ChatPreference.values)
     ..aOS(13, _omitFieldNames ? '' : 'areaId')
+    ..aOM<BeaconRecurrence>(14, _omitFieldNames ? '' : 'recurrence',
+        subBuilder: BeaconRecurrence.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -876,6 +982,18 @@ class CreateBeaconRequest extends $pb.GeneratedMessage {
   $core.bool hasAreaId() => $_has(12);
   @$pb.TagNumber(13)
   void clearAreaId() => $_clearField(13);
+
+  /// Optional recurring schedule (community audience only; requires FEATURE_ETHICAL_ENGAGEMENT).
+  @$pb.TagNumber(14)
+  BeaconRecurrence get recurrence => $_getN(13);
+  @$pb.TagNumber(14)
+  set recurrence(BeaconRecurrence value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasRecurrence() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearRecurrence() => $_clearField(14);
+  @$pb.TagNumber(14)
+  BeaconRecurrence ensureRecurrence() => $_ensure(13);
 }
 
 class CreateBeaconResponse extends $pb.GeneratedMessage {
@@ -3516,8 +3634,9 @@ class BeaconServiceApi {
   ///   - NEARBY_SCOPE_CITY: every beacon in the area's city. A CITY-kind area always uses this scope, whatever was sent.
   /// A plan tagged with a city (not a neighbourhood) is in that city's results only, so a neighbourhood sees it under
   /// NEARBY_SCOPE_CITY. Community beacons are never listed (a widened one, F28b, is public and is).
-  /// area_id: empty means the caller's stored area (LocationService; FAILED_PRECONDITION "area_not_set" when none);
-  /// otherwise a catalogue id, retired included (malformed or unknown => VALIDATION "area_id", the value never echoed), so
+  /// area_id: empty means the caller's stored area (LocationService; a retired one follows its successor chain;
+  /// FAILED_PRECONDITION "area_not_set" when none, or when a retired one has no successor); otherwise a catalogue
+  /// id, retired included as is (malformed or unknown => VALIDATION "area_id", the value never echoed), so
   /// a user may browse an area without storing it. A scope outside the enum => VALIDATION "scope".
   /// Blocks and hidden apply as in ListBeacons (dropped rows; a page may be short while next_page_token is set).
   /// Needs FEATURE_BEACONS not globally off and FEATURE_LOCATION on for the caller (FEATURE_DISABLED names the flag),

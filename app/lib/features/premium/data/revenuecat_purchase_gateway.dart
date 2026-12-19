@@ -1,9 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart' as ui;
 
-import '../domain/premium_plans.dart';
 import '../domain/subscription_models.dart';
 import '../domain/subscription_catalog.dart';
 import 'subscription_sources.dart';
@@ -11,7 +12,10 @@ import 'subscription_sources.dart';
 /// One application-scoped instance, serialized by ServerSubscriptionRepository.
 /// CustomerInfo never becomes an authorization decision.
 class RevenueCatPurchaseGateway
-    implements SubscriptionPurchaseGateway, SubscriptionHostedUiGateway {
+    implements
+        SubscriptionPurchaseGateway,
+        SubscriptionHostedUiGateway,
+        SubscriptionStoreObserver {
   static const proEntitlement = 'dzeroth_pro';
 
   /// Public SDK key is selected per build/platform; never use a secret API key.
@@ -38,6 +42,11 @@ class RevenueCatPurchaseGateway
   bool _configured = false;
   String? _customerId;
   final Map<SubscriptionOffering, rc.Package> _packages = {};
+  final StreamController<void> _customerChanges =
+      StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get customerChanges => _customerChanges.stream;
 
   @override
   Future<void> identify(String privateCustomerId) async {
@@ -56,6 +65,12 @@ class RevenueCatPurchaseGateway
         ..appUserID = privateCustomerId;
       await rc.Purchases.configure(configuration);
       _configured = true;
+      // Once configured the SDK finishes store transactions on its own,
+      // including ones that completed while the app was closed. Its customer
+      // updates only prompt a server re-read; they never grant access.
+      rc.Purchases.addCustomerInfoUpdateListener(
+        (_) => _customerChanges.add(null),
+      );
     } else if (_customerId != privateCustomerId) {
       await rc.Purchases.logIn(privateCustomerId);
     }
@@ -81,11 +96,12 @@ class RevenueCatPurchaseGateway
     if (kIsWeb) throw UnsupportedError('Native billing UI unavailable on Web');
   }
 
+  /// A reviewed monthly Plus product. The store's price is the price: it used
+  /// to have to equal the app's ₹99 preview exactly, so a Play Console price
+  /// change turned checkout off until an app release (Premium audit P2-7).
   bool _isMonthlyPlus(rc.StoreProduct product) =>
       _monthlyProducts[product.identifier] == SubscriptionTier.plus &&
-      product.subscriptionPeriod == 'P1M' &&
-      (product.currencyCode != 'INR' ||
-          product.price == kPremiumPlans.single.pricePaise / 100);
+      product.subscriptionPeriod == 'P1M';
 
   @override
   Future<SubscriptionPurchaseResult> presentPaywall() async {
@@ -155,17 +171,36 @@ class RevenueCatPurchaseGateway
       await rc.Purchases.purchase(rc.PurchaseParams.package(package));
       return const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
     } on PlatformException catch (error) {
-      switch (rc.PurchasesErrorHelper.getErrorCode(error)) {
+      final code = rc.PurchasesErrorHelper.getErrorCode(error);
+      switch (code) {
         case rc.PurchasesErrorCode.purchaseCancelledError:
           return const SubscriptionPurchaseResult(PurchaseDisposition.canceled);
         case rc.PurchasesErrorCode.paymentPendingError:
           return const SubscriptionPurchaseResult(PurchaseDisposition.pending);
         default:
+          if (refusedBeforeCharge(code)) {
+            throw PurchaseNotStartedException(code.name);
+          }
           // A timeout can follow a real charge. The repository retains its guard.
           rethrow;
       }
     }
   }
+
+  /// Store refusals that happen before any payment starts, so the user can
+  /// try again at once (Premium audit P2-6). Everything else, a network error
+  /// or an unknown error included, may follow a real charge and keeps the
+  /// repository's no-second-purchase guard.
+  @visibleForTesting
+  static bool refusedBeforeCharge(rc.PurchasesErrorCode code) => switch (code) {
+    rc.PurchasesErrorCode.purchaseNotAllowedError ||
+    rc.PurchasesErrorCode.purchaseInvalidError ||
+    rc.PurchasesErrorCode.productNotAvailableForPurchaseError ||
+    rc.PurchasesErrorCode.ineligibleError ||
+    rc.PurchasesErrorCode.insufficientPermissionsError ||
+    rc.PurchasesErrorCode.configurationError => true,
+    _ => false,
+  };
 
   @override
   Future<SubscriptionPurchaseResult> restore() async {

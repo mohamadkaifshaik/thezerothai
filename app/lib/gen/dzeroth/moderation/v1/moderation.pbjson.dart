@@ -240,6 +240,7 @@ const ReportContentRequest$json = {
     },
     {'1': 'note', '3': 5, '4': 1, '5': 9, '10': 'note'},
     {'1': 'message_payload', '3': 6, '4': 1, '5': 12, '10': 'messagePayload'},
+    {'1': 'device_token', '3': 7, '4': 1, '5': 9, '10': 'deviceToken'},
   ],
 };
 
@@ -250,7 +251,7 @@ final $typed_data.Uint8List reportContentRequestDescriptor = $convert.base64Deco
     'cG9ydFRhcmdldFR5cGVSCnRhcmdldFR5cGUSIQoJdGFyZ2V0X2lkGAMgASgJQgTo4BgCUgh0YX'
     'JnZXRJZBI7CgZyZWFzb24YBCABKA4yIy5kemVyb3RoLm1vZGVyYXRpb24udjEuUmVwb3J0UmVh'
     'c29uUgZyZWFzb24SEgoEbm90ZRgFIAEoCVIEbm90ZRInCg9tZXNzYWdlX3BheWxvYWQYBiABKA'
-    'xSDm1lc3NhZ2VQYXlsb2Fk');
+    'xSDm1lc3NhZ2VQYXlsb2FkEiEKDGRldmljZV90b2tlbhgHIAEoCVILZGV2aWNlVG9rZW4=');
 
 @$core.Deprecated('Use reportContentResponseDescriptor instead')
 const ReportContentResponse$json = {
@@ -393,6 +394,14 @@ const ModerationCase$json = {
       '10': 'preservationHold'
     },
     {'1': 'link_flags', '3': 20, '4': 3, '5': 9, '10': 'linkFlags'},
+    {
+      '1': 'cluster',
+      '3': 21,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.moderation.v1.ReportClusterSummary',
+      '10': 'cluster'
+    },
   ],
 };
 
@@ -416,7 +425,43 @@ final $typed_data.Uint8List moderationCaseDescriptor = $convert.base64Decode(
     'lvbhIbCglydWxlX2NvZGUYESABKAlSCHJ1bGVDb2RlEjsKC3Jlc29sdmVkX2F0GBIgASgLMhou'
     'Z29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKcmVzb2x2ZWRBdBIrChFwcmVzZXJ2YXRpb25faG'
     '9sZBgTIAEoCFIQcHJlc2VydmF0aW9uSG9sZBIdCgpsaW5rX2ZsYWdzGBQgAygJUglsaW5rRmxh'
-    'Z3M=');
+    'Z3MSRQoHY2x1c3RlchgVIAEoCzIrLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5SZXBvcnRDbHVzdG'
+    'VyU3VtbWFyeVIHY2x1c3Rlcg==');
+
+@$core.Deprecated('Use reportClusterSummaryDescriptor instead')
+const ReportClusterSummary$json = {
+  '1': 'ReportClusterSummary',
+  '2': [
+    {'1': 'unique_devices', '3': 1, '4': 1, '5': 5, '10': 'uniqueDevices'},
+    {'1': 'unique_subnets', '3': 2, '4': 1, '5': 5, '10': 'uniqueSubnets'},
+    {'1': 'burst_count_5m', '3': 3, '4': 1, '5': 5, '10': 'burstCount5m'},
+    {
+      '1': 'young_account_count',
+      '3': 4,
+      '4': 1,
+      '5': 5,
+      '10': 'youngAccountCount'
+    },
+    {
+      '1': 'last_burst_at',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'lastBurstAt'
+    },
+    {'1': 'locked_down', '3': 6, '4': 1, '5': 8, '10': 'lockedDown'},
+  ],
+};
+
+/// Descriptor for `ReportClusterSummary`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reportClusterSummaryDescriptor = $convert.base64Decode(
+    'ChRSZXBvcnRDbHVzdGVyU3VtbWFyeRIlCg51bmlxdWVfZGV2aWNlcxgBIAEoBVINdW5pcXVlRG'
+    'V2aWNlcxIlCg51bmlxdWVfc3VibmV0cxgCIAEoBVINdW5pcXVlU3VibmV0cxIkCg5idXJzdF9j'
+    'b3VudF81bRgDIAEoBVIMYnVyc3RDb3VudDVtEi4KE3lvdW5nX2FjY291bnRfY291bnQYBCABKA'
+    'VSEXlvdW5nQWNjb3VudENvdW50Ej4KDWxhc3RfYnVyc3RfYXQYBSABKAsyGi5nb29nbGUucHJv'
+    'dG9idWYuVGltZXN0YW1wUgtsYXN0QnVyc3RBdBIfCgtsb2NrZWRfZG93bhgGIAEoCFIKbG9ja2'
+    'VkRG93bg==');
 
 @$core.Deprecated('Use caseReportDescriptor instead')
 const CaseReport$json = {
@@ -1119,6 +1164,47 @@ final $typed_data.Uint8List resolveAppealResponseDescriptor = $convert.base64Dec
     'ChVSZXNvbHZlQXBwZWFsUmVzcG9uc2USSQoLZW5mb3JjZW1lbnQYASABKAsyJy5kemVyb3RoLm'
     '1vZGVyYXRpb24udjEuU3RhZmZFbmZvcmNlbWVudFILZW5mb3JjZW1lbnQ=');
 
+@$core.Deprecated('Use setContentLockdownRequestDescriptor instead')
+const SetContentLockdownRequest$json = {
+  '1': 'SetContentLockdownRequest',
+  '2': [
+    {'1': 'idempotency_key', '3': 1, '4': 1, '5': 9, '10': 'idempotencyKey'},
+    {'1': 'post_id', '3': 2, '4': 1, '5': 9, '10': 'postId'},
+    {'1': 'locked', '3': 3, '4': 1, '5': 8, '10': 'locked'},
+    {'1': 'reason', '3': 4, '4': 1, '5': 9, '10': 'reason'},
+    {'1': 'duration_hours', '3': 5, '4': 1, '5': 5, '10': 'durationHours'},
+  ],
+};
+
+/// Descriptor for `SetContentLockdownRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setContentLockdownRequestDescriptor = $convert.base64Decode(
+    'ChlTZXRDb250ZW50TG9ja2Rvd25SZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaW'
+    'RlbXBvdGVuY3lLZXkSFwoHcG9zdF9pZBgCIAEoCVIGcG9zdElkEhYKBmxvY2tlZBgDIAEoCFIG'
+    'bG9ja2VkEhYKBnJlYXNvbhgEIAEoCVIGcmVhc29uEiUKDmR1cmF0aW9uX2hvdXJzGAUgASgFUg'
+    '1kdXJhdGlvbkhvdXJz');
+
+@$core.Deprecated('Use setContentLockdownResponseDescriptor instead')
+const SetContentLockdownResponse$json = {
+  '1': 'SetContentLockdownResponse',
+  '2': [
+    {'1': 'locked', '3': 1, '4': 1, '5': 8, '10': 'locked'},
+    {
+      '1': 'expires_at',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+  ],
+};
+
+/// Descriptor for `SetContentLockdownResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setContentLockdownResponseDescriptor =
+    $convert.base64Decode(
+        'ChpTZXRDb250ZW50TG9ja2Rvd25SZXNwb25zZRIWCgZsb2NrZWQYASABKAhSBmxvY2tlZBI5Cg'
+        'pleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJZXhwaXJlc0F0');
+
 const $core.Map<$core.String, $core.dynamic> ModerationServiceBase$json = {
   '1': 'ModerationService',
   '2': [
@@ -1218,6 +1304,11 @@ const $core.Map<$core.String, $core.dynamic> ModerationAdminServiceBase$json = {
       '2': '.dzeroth.moderation.v1.ResolveAppealRequest',
       '3': '.dzeroth.moderation.v1.ResolveAppealResponse'
     },
+    {
+      '1': 'SetContentLockdown',
+      '2': '.dzeroth.moderation.v1.SetContentLockdownRequest',
+      '3': '.dzeroth.moderation.v1.SetContentLockdownResponse'
+    },
   ],
 };
 
@@ -1231,6 +1322,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.moderation.v1.ModerationCase': ModerationCase$json,
   '.dzeroth.moderation.v1.ReasonCount': ReasonCount$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
+  '.dzeroth.moderation.v1.ReportClusterSummary': ReportClusterSummary$json,
   '.dzeroth.moderation.v1.GetCaseRequest': GetCaseRequest$json,
   '.dzeroth.moderation.v1.GetCaseResponse': GetCaseResponse$json,
   '.dzeroth.moderation.v1.CaseReport': CaseReport$json,
@@ -1251,6 +1343,10 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.moderation.v1.ListAppealsResponse': ListAppealsResponse$json,
   '.dzeroth.moderation.v1.ResolveAppealRequest': ResolveAppealRequest$json,
   '.dzeroth.moderation.v1.ResolveAppealResponse': ResolveAppealResponse$json,
+  '.dzeroth.moderation.v1.SetContentLockdownRequest':
+      SetContentLockdownRequest$json,
+  '.dzeroth.moderation.v1.SetContentLockdownResponse':
+      SetContentLockdownResponse$json,
 };
 
 /// Descriptor for `ModerationAdminService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1272,4 +1368,6 @@ final $typed_data.Uint8List moderationAdminServiceDescriptor = $convert.base64De
     'LnYxLkxpc3RBcHBlYWxzUmVxdWVzdBoqLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5MaXN0QXBwZW'
     'Fsc1Jlc3BvbnNlIgOQAgESagoNUmVzb2x2ZUFwcGVhbBIrLmR6ZXJvdGgubW9kZXJhdGlvbi52'
     'MS5SZXNvbHZlQXBwZWFsUmVxdWVzdBosLmR6ZXJvdGgubW9kZXJhdGlvbi52MS5SZXNvbHZlQX'
-    'BwZWFsUmVzcG9uc2U=');
+    'BwZWFsUmVzcG9uc2USeQoSU2V0Q29udGVudExvY2tkb3duEjAuZHplcm90aC5tb2RlcmF0aW9u'
+    'LnYxLlNldENvbnRlbnRMb2NrZG93blJlcXVlc3QaMS5kemVyb3RoLm1vZGVyYXRpb24udjEuU2'
+    'V0Q29udGVudExvY2tkb3duUmVzcG9uc2U=');

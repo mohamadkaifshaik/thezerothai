@@ -8,6 +8,7 @@ import (
 
 	articlesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
 	beaconsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
+	billingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/billing/v1/billingv1connect"
 	communitiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
@@ -18,6 +19,7 @@ import (
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
 	rankingsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
+	storiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1/storiesv1connect"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
@@ -33,6 +35,11 @@ var expectedDailyCaps = map[string][]string{
 	},
 	"bookmark_mutation_daily": {
 		engagementv1connect.EngagementServiceAddBookmarkProcedure, engagementv1connect.EngagementServiceRemoveBookmarkProcedure,
+	},
+	// ENGAGEMENT_MUTATIONS_PER_DAY (Engagement audit E-07): likes and reposts, with their undos, share one counter.
+	"engagement_mutation_daily": {
+		engagementv1connect.EngagementServiceLikePostProcedure, engagementv1connect.EngagementServiceUnlikePostProcedure,
+		engagementv1connect.EngagementServiceRepostPostProcedure, engagementv1connect.EngagementServiceUndoRepostProcedure,
 	},
 	"messages_daily":           {messagingv1connect.MessagingServiceSendMessageProcedure, messagingv1connect.MessagingServiceSendGroupMessageProcedure},
 	"messages_mark_read_daily": {messagingv1connect.MessagingServiceMarkConversationReadProcedure, messagingv1connect.MessagingServiceMarkGroupReadProcedure},
@@ -55,6 +62,8 @@ var expectedDailyCaps = map[string][]string{
 	// CheckPostShare (MESSAGES_SHARE_CHECKS_PER_DAY): the side-effect-free share check, its own counter.
 	"messages_share_checks_daily": {messagingv1connect.MessagingServiceCheckPostShareProcedure},
 	"profile_update_daily":        {identityv1connect.IdentityServiceUpdateProfileProcedure},
+	// RequestAccountExport (ACCOUNT_EXPORTS_PER_DAY, accounts audit P2-9): each export reads the caller's whole data set.
+	"account_exports_daily": {identityv1connect.IdentityServiceRequestAccountExportProcedure},
 	"community_mod_actions_daily": {
 		communitiesv1connect.CommunityServiceHideCommunityPostProcedure, communitiesv1connect.CommunityServiceSetMemberRoleProcedure,
 		communitiesv1connect.CommunityServiceSetCommunityPinProcedure, communitiesv1connect.CommunityServiceDecideCommunityPostProcedure,
@@ -67,6 +76,7 @@ var expectedDailyCaps = map[string][]string{
 	"notification_prefs_update_daily": {notificationsv1connect.NotificationServiceUpdateNotificationPrefsProcedure},
 	"follow_list_daily": {
 		graphv1connect.GraphServiceListFollowersProcedure, graphv1connect.GraphServiceListFollowingProcedure,
+		graphv1connect.GraphServiceListMutualsProcedure,
 	},
 	"beacons_created_daily": {beaconsv1connect.BeaconServiceCreateBeaconProcedure},
 	// CancelBeacon (beacons PR 5 R24, BEACONS_CANCELLED_PER_DAY): bounds the recipient-cap-exempt cancellation notices.
@@ -81,6 +91,10 @@ var expectedDailyCaps = map[string][]string{
 	// ClearRankingRegion has no cap: a withdrawal is never delayed.
 	"rankings_signals_daily": {rankingsv1connect.RankingServiceRecordContentSignalProcedure},
 	"rankings_region_daily":  {rankingsv1connect.RankingServiceSetRankingRegionProcedure},
+	// Full Story (Full Story audit P2-3, STORY_NODES_ADDED_PER_DAY, STORY_VOTES_PER_DAY, STORY_REPORTS_PER_DAY).
+	"story_add_daily":    {storiesv1connect.StoryServiceAddStoryNodeProcedure},
+	"story_vote_daily":   {storiesv1connect.StoryServiceVoteStoryNodeProcedure},
+	"story_report_daily": {storiesv1connect.StoryServiceReportStoryNodeProcedure},
 }
 
 // requiredPerProcedureBuckets are procedures whose own per-minute bucket must stay: they once had a daily cap and the per-minute
@@ -88,10 +102,18 @@ var expectedDailyCaps = map[string][]string{
 var requiredPerProcedureBuckets = []string{
 	graphv1connect.GraphServiceListFollowersProcedure,
 	graphv1connect.GraphServiceListFollowingProcedure,
+	graphv1connect.GraphServiceListMutualsProcedure,
 	graphv1connect.GraphServiceListBlockedUsersProcedure,
 	graphv1connect.GraphServiceListMutedUsersProcedure,
 	graphv1connect.GraphServiceListFollowRequestsProcedure,
 	identityv1connect.IdentityServiceCheckHandleAvailabilityProcedure,
+	// CreateProfile and ChangeHandle (RATE_LIMIT_HANDLE_WRITE_PER_MIN, accounts audit P2-7): their own bucket, not the default.
+	identityv1connect.IdentityServiceCreateProfileProcedure,
+	identityv1connect.IdentityServiceChangeHandleProcedure,
+	// The billing RPCs (RATE_LIMIT_BILLING_PER_MIN, Premium audit P2-3): a status read can call RevenueCat.
+	billingv1connect.BillingServiceGetMySubscriptionProcedure,
+	billingv1connect.BillingServiceGetAvailablePlansProcedure,
+	billingv1connect.BillingServiceEnsureBillingIdentityProcedure,
 }
 
 // dailyCapInventoryViolations compares the config's DailyCaps with expectedDailyCaps exactly (procedure and name, non-nil cap,

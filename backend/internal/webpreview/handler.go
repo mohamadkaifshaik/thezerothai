@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +16,11 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 )
 
+var (
+	validArticleIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+	validHandleRe    = regexp.MustCompile(`^[A-Za-z0-9_]{1,30}$`)
+)
+
 // Deps wires the webpreview Handler.
 type Deps struct {
 	Origin      string
@@ -22,6 +28,8 @@ type Deps struct {
 	Posts       PostReader
 	Communities CommunityReader
 	Rankings    RankingsReader
+	Articles    ArticleReader
+	Profiles    ProfileReader
 	Flags       FlagChecker
 	Log         *slog.Logger
 	CacheTTL    time.Duration
@@ -39,6 +47,8 @@ type Handler struct {
 	posts    PostReader
 	comms    CommunityReader
 	rankings RankingsReader
+	articles ArticleReader
+	profiles ProfileReader
 	flags    FlagChecker
 	log      *slog.Logger
 	ogCache  *cache.LRU[string, []byte]
@@ -64,6 +74,8 @@ func NewHandler(d Deps) *Handler {
 		posts:    d.Posts,
 		comms:    d.Communities,
 		rankings: d.Rankings,
+		articles: d.Articles,
+		profiles: d.Profiles,
 		flags:    d.Flags,
 		log:      log,
 		ogCache:  cache.New[string, []byte](256, ttl),
@@ -128,12 +140,70 @@ func (h *Handler) ServeCommunity(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// ServeArticle handles GET /articles/<article-id>.
+func (h *Handler) ServeArticle(w http.ResponseWriter, r *http.Request) {
+	serveTyped(h, w, r, "/articles/", "webpreview_article_error", h.articles != nil, validArticleIDRe.MatchString,
+		func(ctx context.Context, id string) (*ArticlePreview, error) {
+			return h.articles.GetPublicArticle(ctx, id)
+		},
+		func(a *ArticlePreview) pageData {
+			return pageData{Kind: "article", Meta: buildArticleMeta(h.origin, a), Article: a}
+		},
+	)
+}
+
+// ServeProfile handles GET /profile/<handle>.
+func (h *Handler) ServeProfile(w http.ResponseWriter, r *http.Request) {
+	serveTyped(h, w, r, "/profile/", "webpreview_profile_error", h.profiles != nil, validHandleRe.MatchString,
+		func(ctx context.Context, handle string) (*ProfilePreview, error) {
+			return h.profiles.GetPublicProfile(ctx, handle)
+		},
+		func(p *ProfilePreview) pageData {
+			return pageData{Kind: "profile", Meta: buildProfileMeta(h.origin, p), Profile: p}
+		},
+	)
+}
+
+func serveTyped[T any](
+	h *Handler,
+	w http.ResponseWriter,
+	r *http.Request,
+	prefix, logEvent string,
+	ready bool,
+	valid func(string) bool,
+	get func(context.Context, string) (*T, error),
+	build func(*T) pageData,
+) {
+	h.serveByKey(w, r, prefix, logEvent, ready, valid, func(ctx context.Context, key string) (pageData, error) {
+		v, err := get(ctx, key)
+		if err != nil {
+			return pageData{}, err
+		}
+		if v == nil {
+			return pageData{}, ErrNotFound
+		}
+		return build(v), nil
+	})
+}
+
 func (h *Handler) serveByID(
 	w http.ResponseWriter,
 	r *http.Request,
 	prefix string,
 	logEvent string,
 	ready bool,
+	fetch func(context.Context, string) (pageData, error),
+) {
+	h.serveByKey(w, r, prefix, logEvent, ready, ids.ValidPostID, fetch)
+}
+
+func (h *Handler) serveByKey(
+	w http.ResponseWriter,
+	r *http.Request,
+	prefix string,
+	logEvent string,
+	ready bool,
+	valid func(string) bool,
 	fetch func(context.Context, string) (pageData, error),
 ) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -144,12 +214,12 @@ func (h *Handler) serveByID(
 		h.renderNotFound(w, r)
 		return
 	}
-	id := strings.TrimPrefix(r.URL.Path, prefix)
-	if id == "" || strings.Contains(id, "/") || !ids.ValidPostID(id) {
+	key := strings.TrimPrefix(r.URL.Path, prefix)
+	if key == "" || strings.Contains(key, "/") || !valid(key) {
 		h.renderNotFound(w, r)
 		return
 	}
-	data, err := fetch(r.Context(), id)
+	data, err := fetch(r.Context(), key)
 	if err != nil {
 		if !errors.Is(err, ErrNotFound) {
 			h.log.Warn(logEvent, "err", err)
@@ -294,6 +364,16 @@ func (h *Handler) ServeOGImage(w http.ResponseWriter, r *http.Request) {
 		cr, cErr := h.rankings.GetPublicCreatorRank(r.Context(), parts[1], parts[2])
 		if cErr == nil && cr != nil {
 			pngBytes, err = RenderCreatorRankCard(cr)
+		}
+	case len(parts) == 2 && parts[0] == "article" && validArticleIDRe.MatchString(parts[1]) && h.articles != nil:
+		a, aErr := h.articles.GetPublicArticle(r.Context(), parts[1])
+		if aErr == nil && a != nil {
+			pngBytes, err = RenderArticleCard(a)
+		}
+	case len(parts) == 2 && parts[0] == "profile" && validHandleRe.MatchString(parts[1]) && h.profiles != nil:
+		p, pErr := h.profiles.GetPublicProfile(r.Context(), parts[1])
+		if pErr == nil && p != nil {
+			pngBytes, err = RenderProfileCard(p)
 		}
 	}
 

@@ -56,14 +56,14 @@ extension AuthFailurePatterns on AuthFailure {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AuthInvalidCredentials value)?  invalidCredentials,TResult Function( AuthEmailAlreadyInUse value)?  emailAlreadyInUse,TResult Function( AuthWeakPassword value)?  weakPassword,TResult Function( AuthUserDisabled value)?  userDisabled,TResult Function( AuthTooManyRequests value)?  tooManyRequests,TResult Function( AuthRequiresRecentLogin value)?  requiresRecentLogin,TResult Function( AuthNetworkFailure value)?  network,TResult Function( AuthCancelled value)?  cancelled,TResult Function( AuthUnknown value)?  unknown,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AuthInvalidCredentials value)?  invalidCredentials,TResult Function( AuthEmailAlreadyInUse value)?  emailAlreadyInUse,TResult Function( AuthWeakPassword value)?  weakPassword,TResult Function( AuthAccountExistsWithDifferentMethod value)?  accountExistsWithDifferentMethod,TResult Function( AuthTooManyRequests value)?  tooManyRequests,TResult Function( AuthRequiresRecentLogin value)?  requiresRecentLogin,TResult Function( AuthNetworkFailure value)?  network,TResult Function( AuthCancelled value)?  cancelled,TResult Function( AuthUnknown value)?  unknown,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case AuthInvalidCredentials() when invalidCredentials != null:
 return invalidCredentials(_that);case AuthEmailAlreadyInUse() when emailAlreadyInUse != null:
 return emailAlreadyInUse(_that);case AuthWeakPassword() when weakPassword != null:
-return weakPassword(_that);case AuthUserDisabled() when userDisabled != null:
-return userDisabled(_that);case AuthTooManyRequests() when tooManyRequests != null:
+return weakPassword(_that);case AuthAccountExistsWithDifferentMethod() when accountExistsWithDifferentMethod != null:
+return accountExistsWithDifferentMethod(_that);case AuthTooManyRequests() when tooManyRequests != null:
 return tooManyRequests(_that);case AuthRequiresRecentLogin() when requiresRecentLogin != null:
 return requiresRecentLogin(_that);case AuthNetworkFailure() when network != null:
 return network(_that);case AuthCancelled() when cancelled != null:
@@ -86,14 +86,14 @@ return unknown(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AuthInvalidCredentials value)  invalidCredentials,required TResult Function( AuthEmailAlreadyInUse value)  emailAlreadyInUse,required TResult Function( AuthWeakPassword value)  weakPassword,required TResult Function( AuthUserDisabled value)  userDisabled,required TResult Function( AuthTooManyRequests value)  tooManyRequests,required TResult Function( AuthRequiresRecentLogin value)  requiresRecentLogin,required TResult Function( AuthNetworkFailure value)  network,required TResult Function( AuthCancelled value)  cancelled,required TResult Function( AuthUnknown value)  unknown,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AuthInvalidCredentials value)  invalidCredentials,required TResult Function( AuthEmailAlreadyInUse value)  emailAlreadyInUse,required TResult Function( AuthWeakPassword value)  weakPassword,required TResult Function( AuthAccountExistsWithDifferentMethod value)  accountExistsWithDifferentMethod,required TResult Function( AuthTooManyRequests value)  tooManyRequests,required TResult Function( AuthRequiresRecentLogin value)  requiresRecentLogin,required TResult Function( AuthNetworkFailure value)  network,required TResult Function( AuthCancelled value)  cancelled,required TResult Function( AuthUnknown value)  unknown,}){
 final _that = this;
 switch (_that) {
 case AuthInvalidCredentials():
 return invalidCredentials(_that);case AuthEmailAlreadyInUse():
 return emailAlreadyInUse(_that);case AuthWeakPassword():
-return weakPassword(_that);case AuthUserDisabled():
-return userDisabled(_that);case AuthTooManyRequests():
+return weakPassword(_that);case AuthAccountExistsWithDifferentMethod():
+return accountExistsWithDifferentMethod(_that);case AuthTooManyRequests():
 return tooManyRequests(_that);case AuthRequiresRecentLogin():
 return requiresRecentLogin(_that);case AuthNetworkFailure():
 return network(_that);case AuthCancelled():
@@ -112,14 +112,14 @@ return unknown(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AuthInvalidCredentials value)?  invalidCredentials,TResult? Function( AuthEmailAlreadyInUse value)?  emailAlreadyInUse,TResult? Function( AuthWeakPassword value)?  weakPassword,TResult? Function( AuthUserDisabled value)?  userDisabled,TResult? Function( AuthTooManyRequests value)?  tooManyRequests,TResult? Function( AuthRequiresRecentLogin value)?  requiresRecentLogin,TResult? Function( AuthNetworkFailure value)?  network,TResult? Function( AuthCancelled value)?  cancelled,TResult? Function( AuthUnknown value)?  unknown,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AuthInvalidCredentials value)?  invalidCredentials,TResult? Function( AuthEmailAlreadyInUse value)?  emailAlreadyInUse,TResult? Function( AuthWeakPassword value)?  weakPassword,TResult? Function( AuthAccountExistsWithDifferentMethod value)?  accountExistsWithDifferentMethod,TResult? Function( AuthTooManyRequests value)?  tooManyRequests,TResult? Function( AuthRequiresRecentLogin value)?  requiresRecentLogin,TResult? Function( AuthNetworkFailure value)?  network,TResult? Function( AuthCancelled value)?  cancelled,TResult? Function( AuthUnknown value)?  unknown,}){
 final _that = this;
 switch (_that) {
 case AuthInvalidCredentials() when invalidCredentials != null:
 return invalidCredentials(_that);case AuthEmailAlreadyInUse() when emailAlreadyInUse != null:
 return emailAlreadyInUse(_that);case AuthWeakPassword() when weakPassword != null:
-return weakPassword(_that);case AuthUserDisabled() when userDisabled != null:
-return userDisabled(_that);case AuthTooManyRequests() when tooManyRequests != null:
+return weakPassword(_that);case AuthAccountExistsWithDifferentMethod() when accountExistsWithDifferentMethod != null:
+return accountExistsWithDifferentMethod(_that);case AuthTooManyRequests() when tooManyRequests != null:
 return tooManyRequests(_that);case AuthRequiresRecentLogin() when requiresRecentLogin != null:
 return requiresRecentLogin(_that);case AuthNetworkFailure() when network != null:
 return network(_that);case AuthCancelled() when cancelled != null:
@@ -141,13 +141,13 @@ return unknown(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  invalidCredentials,TResult Function()?  emailAlreadyInUse,TResult Function()?  weakPassword,TResult Function()?  userDisabled,TResult Function()?  tooManyRequests,TResult Function()?  requiresRecentLogin,TResult Function()?  network,TResult Function()?  cancelled,TResult Function( String message)?  unknown,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  invalidCredentials,TResult Function()?  emailAlreadyInUse,TResult Function()?  weakPassword,TResult Function()?  accountExistsWithDifferentMethod,TResult Function()?  tooManyRequests,TResult Function()?  requiresRecentLogin,TResult Function()?  network,TResult Function()?  cancelled,TResult Function( String message)?  unknown,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case AuthInvalidCredentials() when invalidCredentials != null:
 return invalidCredentials();case AuthEmailAlreadyInUse() when emailAlreadyInUse != null:
 return emailAlreadyInUse();case AuthWeakPassword() when weakPassword != null:
-return weakPassword();case AuthUserDisabled() when userDisabled != null:
-return userDisabled();case AuthTooManyRequests() when tooManyRequests != null:
+return weakPassword();case AuthAccountExistsWithDifferentMethod() when accountExistsWithDifferentMethod != null:
+return accountExistsWithDifferentMethod();case AuthTooManyRequests() when tooManyRequests != null:
 return tooManyRequests();case AuthRequiresRecentLogin() when requiresRecentLogin != null:
 return requiresRecentLogin();case AuthNetworkFailure() when network != null:
 return network();case AuthCancelled() when cancelled != null:
@@ -170,13 +170,13 @@ return unknown(_that.message);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  invalidCredentials,required TResult Function()  emailAlreadyInUse,required TResult Function()  weakPassword,required TResult Function()  userDisabled,required TResult Function()  tooManyRequests,required TResult Function()  requiresRecentLogin,required TResult Function()  network,required TResult Function()  cancelled,required TResult Function( String message)  unknown,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  invalidCredentials,required TResult Function()  emailAlreadyInUse,required TResult Function()  weakPassword,required TResult Function()  accountExistsWithDifferentMethod,required TResult Function()  tooManyRequests,required TResult Function()  requiresRecentLogin,required TResult Function()  network,required TResult Function()  cancelled,required TResult Function( String message)  unknown,}) {final _that = this;
 switch (_that) {
 case AuthInvalidCredentials():
 return invalidCredentials();case AuthEmailAlreadyInUse():
 return emailAlreadyInUse();case AuthWeakPassword():
-return weakPassword();case AuthUserDisabled():
-return userDisabled();case AuthTooManyRequests():
+return weakPassword();case AuthAccountExistsWithDifferentMethod():
+return accountExistsWithDifferentMethod();case AuthTooManyRequests():
 return tooManyRequests();case AuthRequiresRecentLogin():
 return requiresRecentLogin();case AuthNetworkFailure():
 return network();case AuthCancelled():
@@ -195,13 +195,13 @@ return unknown(_that.message);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  invalidCredentials,TResult? Function()?  emailAlreadyInUse,TResult? Function()?  weakPassword,TResult? Function()?  userDisabled,TResult? Function()?  tooManyRequests,TResult? Function()?  requiresRecentLogin,TResult? Function()?  network,TResult? Function()?  cancelled,TResult? Function( String message)?  unknown,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  invalidCredentials,TResult? Function()?  emailAlreadyInUse,TResult? Function()?  weakPassword,TResult? Function()?  accountExistsWithDifferentMethod,TResult? Function()?  tooManyRequests,TResult? Function()?  requiresRecentLogin,TResult? Function()?  network,TResult? Function()?  cancelled,TResult? Function( String message)?  unknown,}) {final _that = this;
 switch (_that) {
 case AuthInvalidCredentials() when invalidCredentials != null:
 return invalidCredentials();case AuthEmailAlreadyInUse() when emailAlreadyInUse != null:
 return emailAlreadyInUse();case AuthWeakPassword() when weakPassword != null:
-return weakPassword();case AuthUserDisabled() when userDisabled != null:
-return userDisabled();case AuthTooManyRequests() when tooManyRequests != null:
+return weakPassword();case AuthAccountExistsWithDifferentMethod() when accountExistsWithDifferentMethod != null:
+return accountExistsWithDifferentMethod();case AuthTooManyRequests() when tooManyRequests != null:
 return tooManyRequests();case AuthRequiresRecentLogin() when requiresRecentLogin != null:
 return requiresRecentLogin();case AuthNetworkFailure() when network != null:
 return network();case AuthCancelled() when cancelled != null:
@@ -313,8 +313,8 @@ String toString() {
 /// @nodoc
 
 
-class AuthUserDisabled implements AuthFailure {
-  const AuthUserDisabled();
+class AuthAccountExistsWithDifferentMethod implements AuthFailure {
+  const AuthAccountExistsWithDifferentMethod();
   
 
 
@@ -324,7 +324,7 @@ class AuthUserDisabled implements AuthFailure {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthUserDisabled);
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is AuthAccountExistsWithDifferentMethod);
 }
 
 
@@ -333,7 +333,7 @@ int get hashCode => runtimeType.hashCode;
 
 @override
 String toString() {
-    return 'AuthFailure.userDisabled()';
+    return 'AuthFailure.accountExistsWithDifferentMethod()';
 }
 
 

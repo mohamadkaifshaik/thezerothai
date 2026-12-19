@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,31 +17,138 @@ func TestPrepare(t *testing.T) {
 		name  string
 		ev    Event
 		flags FlagChecker
-		want  []string // recipients; nil = nothing to send
+		want  [][]string // recipients per chunk; nil = nothing to send
 	}{
-		{"plain follow", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b"}}, allFlags{}, []string{"b"}},
+		{"plain follow", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b"}}, allFlags{}, [][]string{{"b"}}},
 		{"self dropped", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"a"}}, allFlags{}, nil},
-		{"duplicates and empties dropped", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b", "", "b"}}, allFlags{}, []string{"b"}},
-		{"flag off for some recipients", Event{Type: TypeMention, ActorID: "a", PostID: postA, RecipientIDs: []string{"b", "c"}}, fakeFlags{"c": true}, []string{"c"}},
+		{"duplicates and empties dropped", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b", "", "b"}}, allFlags{}, [][]string{{"b"}}},
+		{"flag off for some recipients", Event{Type: TypeMention, ActorID: "a", PostID: postA, RecipientIDs: []string{"b", "c"}}, fakeFlags{"c": true}, [][]string{{"c"}}},
 		{"flag off for everyone", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b"}}, fakeFlags{}, nil},
-		{"nil flag checker means on", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b"}}, nil, []string{"b"}},
-		{"capped at 10", Event{Type: TypeMention, ActorID: "a", PostID: postA, RecipientIDs: strings.Split("b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12", ",")}, allFlags{},
-			strings.Split("b1,b2,b3,b4,b5,b6,b7,b8,b9,b10", ",")},
+		{"nil flag checker means on", Event{Type: TypeFollow, ActorID: "a", RecipientIDs: []string{"b"}}, nil, [][]string{{"b"}}},
+		{"split into chunks of 10, in order", Event{Type: TypeMention, ActorID: "a", PostID: postA, RecipientIDs: strings.Split("b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12", ",")}, allFlags{},
+			[][]string{strings.Split("b1,b2,b3,b4,b5,b6,b7,b8,b9,b10", ","), {"b11", "b12"}}},
+		{"exactly 10 is one chunk", Event{Type: TypeMention, ActorID: "a", PostID: postA, RecipientIDs: strings.Split("b1,b2,b3,b4,b5,b6,b7,b8,b9,b10", ",")}, allFlags{},
+			[][]string{strings.Split("b1,b2,b3,b4,b5,b6,b7,b8,b9,b10", ",")}},
 		{"post required for mention", Event{Type: TypeMention, ActorID: "a", RecipientIDs: []string{"b"}}, allFlags{}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := prepare(tt.ev, tt.flags, t0)
-			if ok != (tt.want != nil) {
-				t.Fatalf("ok = %v, want %v", ok, tt.want != nil)
+			got, truncated := prepare(tt.ev, tt.flags, t0)
+			if truncated {
+				t.Error("truncated = true, want false")
 			}
-			if ok && strings.Join(got.RecipientIDs, ",") != strings.Join(tt.want, ",") {
-				t.Errorf("recipients = %v, want %v", got.RecipientIDs, tt.want)
+			if len(got) != len(tt.want) {
+				t.Fatalf("chunks = %d (%v), want %d", len(got), got, len(tt.want))
 			}
-			if ok && !got.At.Equal(t0) && tt.ev.At.IsZero() {
-				t.Errorf("At = %v, want the emitter clock", got.At)
+			for i, c := range got {
+				if strings.Join(c.RecipientIDs, ",") != strings.Join(tt.want[i], ",") {
+					t.Errorf("chunk %d recipients = %v, want %v", i, c.RecipientIDs, tt.want[i])
+				}
+				if tt.ev.At.IsZero() && !c.At.Equal(t0) {
+					t.Errorf("chunk %d At = %v, want the emitter clock", i, c.At)
+				}
+				if c.Type != tt.ev.Type || c.ActorID != tt.ev.ActorID || c.PostID != tt.ev.PostID {
+					t.Errorf("chunk %d = %+v, want the event's other fields", i, c)
+				}
 			}
 		})
+	}
+}
+
+// groupOf returns n distinct valid-looking uids g1..gn.
+func groupOf(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "g" + strconv.Itoa(i+1)
+	}
+	return out
+}
+
+// TestPrepare_CutsAtMaxRecipientsPerEmit: past MaxRecipientsPerEmit the list is cut (reported), never silently at 10.
+func TestPrepare_CutsAtMaxRecipientsPerEmit(t *testing.T) {
+	ev := Event{Type: TypeGroupSync, ActorID: "a", RecipientIDs: groupOf(MaxRecipientsPerEmit + 5), ConversationID: convA}
+	chunks, truncated := prepare(ev, messagingFlags{}, t0)
+	if !truncated {
+		t.Error("truncated = false, want true")
+	}
+	n := 0
+	for _, c := range chunks {
+		n += len(c.RecipientIDs)
+	}
+	if n != MaxRecipientsPerEmit || len(chunks) != MaxRecipientsPerEmit/MaxRecipientsPerEvent {
+		t.Errorf("recipients = %d in %d chunks, want %d", n, len(chunks), MaxRecipientsPerEmit)
+	}
+}
+
+// TestPubSubEmitter_GroupSyncReachesEveryMember (P0-4): a 32-member group's sync nudge used to reach 10 members.
+// Every member now gets one, in chunks of at most MaxRecipientsPerEvent, each one valid for the fan-out.
+func TestPubSubEmitter_GroupSyncReachesEveryMember(t *testing.T) {
+	pub := &fakePublisher{}
+	members := append([]string{"a"}, groupOf(31)...) // the actor's own devices are a recipient of a sync nudge
+	mustNoErr(t, NewPubSubEmitter(pub, messagingFlags{}, nil).Emit(context.Background(),
+		Event{Type: TypeGroupSync, ActorID: "a", RecipientIDs: members, ConversationID: convA, At: t0}))
+	if len(pub.data) != 4 {
+		t.Fatalf("publishes = %d, want 4 (10+10+10+2)", len(pub.data))
+	}
+	got := map[string]bool{}
+	for _, d := range pub.data {
+		var m wireEvent
+		mustNoErr(t, json.Unmarshal(d, &m))
+		if len(m.RecipientIDs) > MaxRecipientsPerEvent || m.Type != TypeGroupSync || m.ConversationID != convA {
+			t.Errorf("chunk = %+v", m)
+		}
+		for _, r := range m.RecipientIDs {
+			if got[r] {
+				t.Errorf("%s in two chunks", r)
+			}
+			got[r] = true
+		}
+	}
+	for _, r := range members {
+		if !got[r] {
+			t.Errorf("member %s got no nudge", r)
+		}
+	}
+}
+
+// TestPubSubEmitter_ChunksPublishIndependently: a failed chunk does not stop the others, and the error is returned.
+func TestPubSubEmitter_ChunksPublishIndependently(t *testing.T) {
+	pub := &fakePublisher{failFirst: 1}
+	err := NewPubSubEmitter(pub, allFlags{}, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil))).Emit(context.Background(),
+		Event{Type: TypeCommunityJoinRequest, ActorID: "a", RecipientIDs: groupOf(11), CommunityID: postA, At: t0})
+	if !errors.Is(err, errBoom) {
+		t.Fatalf("err = %v, want the failed chunk's error", err)
+	}
+	if len(pub.data) != 1 {
+		t.Errorf("published = %d, want the second chunk", len(pub.data))
+	}
+}
+
+// TestPubSubEmitter_LogsTruncation: a list past MaxRecipientsPerEmit is logged (hashed actor), not silently cut.
+func TestPubSubEmitter_LogsTruncation(t *testing.T) {
+	var buf bytes.Buffer
+	pub := &fakePublisher{}
+	mustNoErr(t, NewPubSubEmitter(pub, messagingFlags{}, slog.New(slog.NewJSONHandler(&buf, nil))).Emit(context.Background(),
+		Event{Type: TypeGroupSync, ActorID: "alice", RecipientIDs: groupOf(MaxRecipientsPerEmit + 1), ConversationID: convA, At: t0}))
+	if !strings.Contains(buf.String(), "notification_recipients_truncated") || strings.Contains(buf.String(), `"alice"`) {
+		t.Errorf("log = %s", buf.String())
+	}
+}
+
+// TestInlineEmitter_DeliversEveryChunk: inline delivery splits the same way.
+func TestInlineEmitter_DeliversEveryChunk(t *testing.T) {
+	r := newRig(t, nil)
+	recips := groupOf(12)
+	for _, uid := range recips {
+		r.dir.profiles[uid] = newDirectory(uid).profiles[uid]
+	}
+	em := NewInlineEmitter(r.f, allFlags{}, nil)
+	mustNoErr(t, em.Emit(context.Background(), Event{Type: TypeMention, ActorID: "alice", PostID: postA, RecipientIDs: recips, At: t0}))
+	em.Wait()
+	for _, uid := range recips {
+		if len(r.repo.rows[uid]) != 1 {
+			t.Errorf("%s rows = %v, want one mention row", uid, r.repo.rows[uid])
+		}
 	}
 }
 
@@ -157,15 +265,21 @@ func TestType(t *testing.T) {
 	}
 }
 
-// TestRecipientCap_ExemptsOnlyBeaconCancelled (B07, F28): an over-cap actor's beacon_cancelled and beacon_updated events
-// are published and not charged; every other type, including the other beacon types, is still capped.
-func TestRecipientCap_ExemptsOnlyBeaconCancelled(t *testing.T) {
+// TestRecipientCap_Exemptions (B07, F28, P0-3): an over-cap actor's beacon_cancelled and beacon_updated events and every
+// push-only messaging event are published and not charged; every other type, including the other beacon types, is still
+// capped.
+func TestRecipientCap_Exemptions(t *testing.T) {
 	for _, tt := range []struct {
 		ev   Event
 		want bool
 	}{
 		{Event{Type: TypeBeaconCancelled, ActorID: "alice", RecipientIDs: []string{"bob"}, BeaconID: beaconA}, true},
 		{Event{Type: TypeBeaconUpdated, ActorID: "alice", RecipientIDs: []string{"bob"}, BeaconID: beaconA}, true},
+		{Event{Type: TypeMessage, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA}, true},
+		{Event{Type: TypeGroupMessage, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA}, true},
+		{Event{Type: TypeMessageSync, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA}, true},
+		{Event{Type: TypeMessageRead, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA}, true},
+		{Event{Type: TypeGroupSync, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA}, true},
 		{Event{Type: TypeBeaconRequest, ActorID: "alice", RecipientIDs: []string{"bob"}, BeaconID: beaconA}, false},
 		{Event{Type: TypeBeaconAccepted, ActorID: "alice", RecipientIDs: []string{"bob"}, BeaconID: beaconA}, false},
 		{Event{Type: TypeMention, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: postA}, false},
@@ -177,7 +291,7 @@ func TestRecipientCap_ExemptsOnlyBeaconCancelled(t *testing.T) {
 				t.Fatal("pre-spend refused")
 			}
 			pub := &fakePublisher{}
-			mustNoErr(t, NewPubSubEmitter(pub, allFlags{}, nil).WithRecipientCap(c).Emit(context.Background(), tt.ev))
+			mustNoErr(t, NewPubSubEmitter(pub, messagingFlags{}, nil).WithRecipientCap(c).Emit(context.Background(), tt.ev))
 			if got := len(pub.data) == 1; got != tt.want {
 				t.Errorf("published = %v, want %v", got, tt.want)
 			}

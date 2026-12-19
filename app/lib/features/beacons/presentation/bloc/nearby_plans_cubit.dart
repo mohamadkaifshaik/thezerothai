@@ -5,6 +5,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
+import '../../../graph/data/graph_repository.dart' show RelationshipChange;
 import '../../../location/domain/location_models.dart';
 import '../../data/beacons_repository.dart';
 import '../../domain/page_merge.dart';
@@ -55,9 +56,28 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
   NearbyPlansCubit({
     required BeaconsRepository repository,
     Stream<Object?>? areaChanges,
+    Stream<RelationshipChange>? relationshipChanges,
   }) : _repository = repository,
        super(const NearbyPlansState()) {
     _areaSub = areaChanges?.listen((_) => unawaited(_areaChanged()));
+    _relationshipSub = relationshipChanges?.listen((change) {
+      final r = change.relationship;
+      if (r.blocking || r.muting) hideOrganiser(change.userId);
+    });
+  }
+
+  StreamSubscription<RelationshipChange>? _relationshipSub;
+
+  /// The viewer blocked or muted [userId]: their plans leave the list at once
+  /// (the server leaves them out of every later page). The count stays the
+  /// server's until the next load.
+  void hideOrganiser(String userId) {
+    if (isClosed) return;
+    final kept = [
+      for (final n in state.items)
+        if (n.view.beacon.organiser.userId != userId) n,
+    ];
+    if (kept.length != state.items.length) emit(state.copyWith(items: kept));
   }
 
   StreamSubscription<Object?>? _areaSub;
@@ -122,6 +142,8 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
     // isClosed turns true at once (callers check it right after close()).
     unawaited(_areaSub?.cancel());
     _areaSub = null;
+    unawaited(_relationshipSub?.cancel());
+    _relationshipSub = null;
     return super.close();
   }
 

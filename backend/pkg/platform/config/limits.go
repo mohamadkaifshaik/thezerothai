@@ -210,6 +210,14 @@ type RateLimitConfig struct {
 	// ratelimit.DailyCap), env EXPLORE_HIDDEN_PER_DAY, default 300, logged as limit_name "explore_hidden_daily"; it counts
 	// every call, a repeat hide included. The per-minute limit is the AddBookmark / RemoveBookmark bucket.
 	ExploreHiddenPerDay int64
+	// StoryNodesAddedPerDay, StoryVotesPerDay and StoryReportsPerDay are Full Story's in-memory daily call caps (one
+	// counter per uid per instance, ratelimit.DailyCap) over AddStoryNode, VoteStoryNode and ReportStoryNode, env
+	// STORY_NODES_ADDED_PER_DAY (default 20), STORY_VOTES_PER_DAY (default 300) and STORY_REPORTS_PER_DAY (default 50),
+	// logged as limit_name "story_add_daily", "story_vote_daily" and "story_report_daily". Each add follows its source
+	// link and may look up its domain, so the per-minute CreatePost bucket alone left those outside calls unbounded.
+	StoryNodesAddedPerDay int64
+	StoryVotesPerDay      int64
+	StoryReportsPerDay    int64
 	// NotificationPrefsUpdatesPerDay is UpdateNotificationPrefs's in-memory daily call cap (one counter per uid per
 	// instance, ratelimit.DailyCap), env NOTIFICATION_PREFS_UPDATES_PER_DAY, default 100, logged as limit_name
 	// "notification_prefs_update_daily"; it counts every call, a no-op save included. Before it the RPC had only the
@@ -227,6 +235,12 @@ type RateLimitConfig struct {
 	// distinct posts it can see (shares design §4.7).
 	SharesPerUserPerMinute int
 	SharesRecordedPerDay   int64
+
+	// EngagementMutationsPerDay is an optional in-memory daily call cap (one counter per uid per instance,
+	// ratelimit.DailyCap) that LikePost, UnlikePost, RepostPost and UndoRepost share, env ENGAGEMENT_MUTATIONS_PER_DAY,
+	// logged as limit_name "engagement_mutation_daily"; it counts every call. Default 1000 (owner decision 2026-12-16,
+	// Engagement audit E-07). 0 turns it off, leaving only the shared per-minute engagement bucket.
+	EngagementMutationsPerDay int64
 
 	// ImpressionsPerUserPerMinute is the RecordImpressions bucket, env RATE_LIMIT_IMPRESSIONS_PER_MIN, default 6, per
 	// instance (36 per minute with 6; the client flushes every 30 s and on pause). ImpressionsRecordedPerDay is its
@@ -309,6 +323,21 @@ type RateLimitConfig struct {
 	// pin, plus retries), so 100 is generous. The cap is per instance, so with 6 instances an account
 	// can make at most 600 calls a day, each writing at most once (not at all when nothing changes).
 	ProfileUpdatesPerDay int64
+
+	// AccountExportsPerDay caps RequestAccountExport calls per uid per day (env ACCOUNT_EXPORTS_PER_DAY, default 5,
+	// limit_name "account_exports_daily", accounts audit P2-9): about three exports plus a client's retries, since a replay
+	// with the same idempotency key counts too. Shared across instances when RATE_LIMIT_SHARED_DAILY_CAPS is on.
+	AccountExportsPerDay int64
+
+	// HandleWritePerUserPerMinute is the CreateProfile + ChangeHandle bucket (env RATE_LIMIT_HANDLE_WRITE_PER_MIN, default
+	// 5, per instance; accounts audit P2-7). Both write a handle and CreateProfile makes a Firebase Auth call, so they no
+	// longer share the 60/min default bucket.
+	HandleWritePerUserPerMinute int
+
+	// BillingPerUserPerMinute is the BillingService bucket (env RATE_LIMIT_BILLING_PER_MIN, default 12, per instance;
+	// Premium audit P2-3). A status read can call RevenueCat and commit to Firestore, so the three billing RPCs no longer
+	// share the 60/min default bucket. The app reads status at start, every 10 minutes and around a purchase.
+	BillingPerUserPerMinute int
 
 	// SharedDailyCaps is RATE_LIMIT_SHARED_DAILY_CAPS (default false): the abuse-sensitive daily caps also count on a
 	// Firestore counter (ratelimit.FirestoreCounter, collection sharedDailyCaps) that every instance shares, so they hold

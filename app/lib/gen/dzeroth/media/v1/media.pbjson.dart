@@ -131,6 +131,7 @@ const UploadItem$json = {
     {'1': 'video_labels', '3': 9, '4': 1, '5': 13, '10': 'videoLabels'},
     {'1': 'full_part_md5s', '3': 10, '4': 3, '5': 9, '10': 'fullPartMd5s'},
     {'1': 'full_crc32c', '3': 11, '4': 1, '5': 9, '10': 'fullCrc32c'},
+    {'1': 'is_ai_generated', '3': 12, '4': 1, '5': 8, '10': 'isAiGenerated'},
   ],
 };
 
@@ -142,7 +143,8 @@ final $typed_data.Uint8List uploadItemDescriptor = $convert.base64Decode(
     'VSBmhlaWdodBIZCghmdWxsX21kNRgGIAEoCVIHZnVsbE1kNRIbCgl0aHVtYl9tZDUYByABKAlS'
     'CHRodW1iTWQ1EiwKEnRodW1iX2NvbnRlbnRfdHlwZRgIIAEoCVIQdGh1bWJDb250ZW50VHlwZR'
     'IhCgx2aWRlb19sYWJlbHMYCSABKA1SC3ZpZGVvTGFiZWxzEiQKDmZ1bGxfcGFydF9tZDVzGAog'
-    'AygJUgxmdWxsUGFydE1kNXMSHwoLZnVsbF9jcmMzMmMYCyABKAlSCmZ1bGxDcmMzMmM=');
+    'AygJUgxmdWxsUGFydE1kNXMSHwoLZnVsbF9jcmMzMmMYCyABKAlSCmZ1bGxDcmMzMmMSJgoPaX'
+    'NfYWlfZ2VuZXJhdGVkGAwgASgIUg1pc0FpR2VuZXJhdGVk');
 
 @$core.Deprecated('Use signedUploadDescriptor instead')
 const SignedUpload$json = {

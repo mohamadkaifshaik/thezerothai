@@ -36,6 +36,14 @@ class _RecordingNotifier implements LocalMessageNotifier {
   @override
   Future<List<PendingNotificationAction>> takePendingActions() async =>
       const [];
+
+  @override
+  Future<String?> takeOpenedConversation() async => null;
+
+  int socialCancels = 0;
+
+  @override
+  Future<void> cancelSocial() async => socialCancels++;
 }
 
 void main() {
@@ -154,4 +162,29 @@ void main() {
       expect(reply?.text, 'On my way!');
     },
   );
+
+  test(
+    'a badge_sync clears activity notifications and shows nothing',
+    () async {
+      final notifier = _RecordingNotifier();
+      await handleBackgroundMessageData({
+        'type': 'badge_sync',
+        'badge': '0',
+      }, notifier: notifier);
+      expect(notifier.socialCancels, 1);
+      expect(notifier.shown, isEmpty);
+    },
+  );
+
+  test('other silent nudges clear nothing', () async {
+    final notifier = _RecordingNotifier();
+    for (final type in ['message_sync', 'message_read', 'group_sync']) {
+      await handleBackgroundMessageData({
+        'type': type,
+        'conversationId': convId,
+      }, notifier: notifier);
+    }
+    expect(notifier.socialCancels, 0);
+    expect(notifier.shown, isEmpty);
+  });
 }

@@ -11,6 +11,7 @@ import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/notifications/v1/notifications.pb.dart'
     as pb;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/fixtures/posts_fixtures.dart';
@@ -80,6 +81,118 @@ void main() {
     expect(transport.calledProcedures, [_get]);
   });
 
+  group('P1-9 communities, quiet hours and pause', () {
+    test('an older server without the communities field reads as on', () async {
+      final prefs = await repo.getPushPrefs();
+      expect(prefs.communities, isTrue);
+      expect(prefs.quietHours, isNull);
+      expect(prefs.pausedUntil, isNull);
+    });
+
+    test('get maps communities off, quiet hours and the pause', () async {
+      // Whole seconds, 20 h ahead: survives the Timestamp round trip.
+      final until = DateTime.fromMillisecondsSinceEpoch(
+        (DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20 * 3600) * 1000,
+        isUtc: true,
+      );
+      answer = pb.GetNotificationPrefsResponse(
+        prefs: pb.NotificationPrefs(
+          communitiesPush: false,
+          quietHours: pb.QuietHours(
+            enabled: true,
+            startMinute: 22 * 60,
+            endMinute: 7 * 60,
+            timeZone: 'UTC+05:30',
+          ),
+          pausedUntil: Timestamp.fromDateTime(until),
+        ),
+      );
+      final prefs = await repo.getPushPrefs();
+      expect(prefs.communities, isFalse);
+      expect(
+        prefs.quietHours,
+        const QuietHours(
+          startMinute: 22 * 60,
+          endMinute: 7 * 60,
+          timeZone: 'UTC+05:30',
+        ),
+      );
+      expect(prefs.pausedUntil, until);
+    });
+
+    test('quiet hours present but disabled read as off', () async {
+      answer = pb.GetNotificationPrefsResponse(
+        prefs: pb.NotificationPrefs(
+          quietHours: pb.QuietHours(enabled: false, timeZone: 'UTC'),
+        ),
+      );
+      expect((await repo.getPushPrefs()).quietHours, isNull);
+    });
+
+    test(
+      'a save always sends communities, quiet hours and the pause',
+      () async {
+        // Whole seconds, 20 h ahead: survives the Timestamp round trip.
+        final until = DateTime.fromMillisecondsSinceEpoch(
+          (DateTime.now().millisecondsSinceEpoch ~/ 1000 + 20 * 3600) * 1000,
+          isUtc: true,
+        );
+        final target = const NotificationPushPrefs(
+          plans: true,
+          mentionsReplies: true,
+          likesReposts: true,
+          followers: true,
+          messages: true,
+          communities: false,
+          quietHours: QuietHours(
+            startMinute: 60,
+            endMinute: 360,
+            timeZone: 'Europe/Berlin',
+          ),
+        ).withPausedUntil(until);
+        final saved = await repo.updatePushPrefs(
+          idempotencyKey: 'key-0123456789abcdef',
+          prefs: target,
+        );
+        final sent =
+            (requests.single as pb.UpdateNotificationPrefsRequest).prefs;
+        expect(sent.hasCommunitiesPush(), isTrue);
+        expect(sent.communitiesPush, isFalse);
+        expect(sent.quietHours.enabled, isTrue);
+        expect(sent.quietHours.startMinute, 60);
+        expect(sent.quietHours.endMinute, 360);
+        expect(sent.quietHours.timeZone, 'Europe/Berlin');
+        expect(sent.pausedUntil.toDateTime(), until);
+        expect(saved, target);
+      },
+    );
+
+    test(
+      'off sends quiet hours disabled and a past pause (both clear)',
+      () async {
+        const target = NotificationPushPrefs(
+          plans: true,
+          mentionsReplies: true,
+          likesReposts: true,
+          followers: true,
+          messages: true,
+        );
+        final saved = await repo.updatePushPrefs(
+          idempotencyKey: 'key-0123456789abcdef',
+          prefs: target,
+        );
+        final sent =
+            (requests.single as pb.UpdateNotificationPrefsRequest).prefs;
+        expect(sent.hasQuietHours(), isTrue);
+        expect(sent.quietHours.enabled, isFalse);
+        expect(sent.hasPausedUntil(), isTrue);
+        expect(sent.pausedUntil.seconds.toInt(), 0);
+        // The echoed epoch 0 reads back as no pause.
+        expect(saved, target);
+      },
+    );
+  });
+
   test(
     'update sends every group and the key, returns the server copy',
     () async {
@@ -109,7 +222,7 @@ void main() {
   test(
     'a group this build does not know is sent back unchanged on save',
     () async {
-      // Field 6 stands for a group a newer server added (varint 1 = push on).
+      // Field 15 stands for a group a newer server added (varint 1 = push on).
       final known = pb.NotificationPrefs(
         plansPush: true,
         mentionsRepliesPush: true,
@@ -118,7 +231,7 @@ void main() {
         messagesPush: true,
       ).writeToBuffer();
       answer = pb.GetNotificationPrefsResponse(
-        prefs: pb.NotificationPrefs.fromBuffer([...known, 0x30, 0x01]),
+        prefs: pb.NotificationPrefs.fromBuffer([...known, 0x78, 0x01]),
       );
       final loaded = await repo.getPushPrefs();
       expect(loaded.serverExtras, isNotNull);
@@ -132,8 +245,8 @@ void main() {
       final onWire = pb.NotificationPrefs.fromBuffer(
         sent.prefs.writeToBuffer(),
       );
-      expect(onWire.unknownFields.hasField(6), isTrue);
-      expect(onWire.unknownFields.getField(6)!.varints.single.toInt(), 1);
+      expect(onWire.unknownFields.hasField(15), isTrue);
+      expect(onWire.unknownFields.getField(15)!.varints.single.toInt(), 1);
       expect(onWire.likesRepostsPush, isFalse);
       expect(onWire.plansPush, isTrue);
     },

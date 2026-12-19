@@ -103,11 +103,13 @@ import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../features/moderation/data/moderation_admin_repository.dart';
 import '../features/moderation/data/moderation_repository.dart';
+import '../features/notifications/data/hidden_actors.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/push_messaging.dart' show PushMessage;
 import '../features/notifications/data/push_opt_in_store.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
+import 'notification_actions_wiring.dart';
 import '../features/notifications/presentation/bloc/push_opt_in_cubit.dart';
 import '../features/notifications/presentation/bloc/social_previews_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -493,6 +495,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
           repository: widget.beaconsRepository!,
           communities: widget.communitiesRepository,
           location: widget.locationRepository,
+          relationshipChanges: relationshipChangesOf(widget.graphRepository),
         );
   // The desktop side column's "Happening nearby" count: one Nearby call per
   // 5 minutes, only once a card asks. Null without both repositories (tests).
@@ -631,6 +634,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   // from `GetMe`; its own cubit, a message push never moves the notifications
   // badge. Sign-out resets it.
   final MessagesBadgeCubit _messagesBadge = MessagesBadgeCubit();
+  // Blocked/muted people whose loaded notifications hide at once; cleared
+  // with the notifications session (sign-out, account switch).
+  final NotificationHiddenActors _hiddenActors = NotificationHiddenActors();
   late final ServicePausedCubit _servicePaused =
       widget.servicePausedCubit ?? ServicePausedCubit();
   // The one messenger of the app: sign-out clears its snackbars, so an Undo or
@@ -736,6 +742,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       ..register('graph', widget.graphRepository.clearCache, idBearing: true)
       ..register('likes', widget.likesRepository.clearSession, idBearing: true)
       ..register('posts', () => widget.postsRepository.clearSession())
+      // What the server refused for the previous account (audit P3-13).
+      ..register('identity', () => widget.identityRepository.clearSession())
       ..register('search', () => widget.searchRepository?.clearSession())
       // The Explore grid's served posts, its viral pool (posts of other
       // users) and the sources switched off for the previous account.
@@ -902,6 +910,17 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   /// A push arrived in the foreground: bump the badge, unless the list is
   /// open (it refreshes and marks everything seen itself, so the badge would
   /// only flash and then stick).
+  /// Opens a tapped notification's location: nothing when it is already the
+  /// current route (no duplicate stack), else pushed over the current route, so
+  /// Back returns to where the user was (Home on a cold start).
+  void _openPushLocation(String location) {
+    final current = _appRouter.router.routeInformationProvider.value.uri;
+    if (current.toString() == location || current.path == location) return;
+    _appRouter.router.push(location);
+  }
+
+  StreamSubscription<int>? _badgeClearSub;
+
   void _onForegroundPush() {
     final path = _appRouter.router.routeInformationProvider.value.uri.path;
     if (path == AppRouter.notificationsPath) return;
@@ -1155,6 +1174,7 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _plans?.dispose();
     _happening?.dispose();
     _conversations.dispose();
+    _hiddenActors.dispose();
     _homeRetap.dispose();
     _exploreRetap.dispose();
     _themeMode.close();
@@ -1229,6 +1249,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // A tapped message notification, queued notification actions and the
+      // OS permission (P0-2, P1-11); no-op before push started.
+      unawaited(widget.pushCubit.resume());
       final now = DateTime.now();
       final last = _lastResumeRefresh;
       final delta = last == null ? null : now.difference(last);
@@ -1347,6 +1370,9 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         if (_happening case final happening?)
           RepositoryProvider<HappeningNearbySession>.value(value: happening),
         RepositoryProvider<ConversationsSession>.value(value: _conversations),
+        RepositoryProvider<NotificationHiddenActors>.value(
+          value: _hiddenActors,
+        ),
         // Plan 5b Task 14, above the router so the thread's modal search
         // sheet and the panels see them (they read them once in initState).
         // The port is provided as the NULLABLE type on purpose: every

@@ -13,6 +13,8 @@ class UpdateProfileCall {
     this.avatarMediaId,
     this.location,
     this.website,
+    this.socialLinks,
+    this.updateSocialLinks = false,
     this.pinnedPostId,
   });
 
@@ -23,11 +25,16 @@ class UpdateProfileCall {
   final String? avatarMediaId;
   final String? location;
   final String? website;
+  final List<identity.SocialLink>? socialLinks;
+  final bool updateSocialLinks;
   final String? pinnedPostId;
 
   /// Any of the `profile_extras` fields was sent (even an empty one).
   bool get hasExtras =>
-      location != null || website != null || pinnedPostId != null;
+      location != null ||
+      website != null ||
+      updateSocialLinks ||
+      pinnedPostId != null;
 }
 
 /// An `IdentityRepository` that records every `updateProfile` call exactly and
@@ -61,6 +68,8 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
     String? avatarMediaId,
     String? location,
     String? website,
+    List<identity.SocialLink>? socialLinks,
+    bool updateSocialLinks = false,
     String? pinnedPostId,
     bool? isPrivate,
     bool? readReceipts,
@@ -75,6 +84,8 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
         avatarMediaId: avatarMediaId,
         location: location,
         website: website,
+        socialLinks: socialLinks,
+        updateSocialLinks: updateSocialLinks,
         pinnedPostId: pinnedPostId,
       ),
     );
@@ -89,6 +100,11 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
     if (avatarMediaId != null) next.avatarThumbUrl = 'https://cdn.example/a';
     if (location != null) next.location = location;
     if (website != null) next.website = website;
+    if (updateSocialLinks) {
+      next.socialLinks
+        ..clear()
+        ..addAll(socialLinks ?? const []);
+    }
     if (isPrivate != null) next.isPrivate = isPrivate;
     return profile = next;
   }

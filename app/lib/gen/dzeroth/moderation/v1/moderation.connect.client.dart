@@ -278,4 +278,23 @@ extension type ModerationAdminServiceClient (connect.Transport _transport) {
       onTrailer: onTrailer,
     );
   }
+
+  /// Place or lift content lockdown on a high-risk post (FEATURE_REPORT_INTEGRITY). While locked,
+  /// new replies enter PENDING_APPROVAL (capped at 50) and reports are held for operator review.
+  Future<dzerothmoderationv1moderation.SetContentLockdownResponse> setContentLockdown(
+    dzerothmoderationv1moderation.SetContentLockdownRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.ModerationAdminService.setContentLockdown,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
 }

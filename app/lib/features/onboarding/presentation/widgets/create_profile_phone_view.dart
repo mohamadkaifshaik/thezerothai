@@ -4,8 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
+import '../../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../../account/presentation/widgets/delete_account_link.dart';
+import '../../../profile/domain/profile_extras_rules.dart'
+    show kMaxDisplayNameLength;
 import '../../domain/handle_rules.dart';
+import '../../domain/onboarding_steps.dart';
 import '../bloc/onboarding_state.dart';
 import '../profile_photo_step_screen.dart' show ProfilePhotoCircle;
 
@@ -59,7 +63,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             ? kHandleTakenMessage
             : state.handleCheckMessage,
       HandleCheckStatus.unknown => state.handleCheckMessage,
-      _ => '3–15 letters, numbers or underscores',
+      _ => kHandleFormatHint,
     };
     final messageColor = issue
         ? colors.error
@@ -67,6 +71,9 @@ class CreateProfilePhoneView extends StatelessWidget {
         ? accent
         : muted;
     final pickPhoto = onPickPhoto;
+    // The fields hold what Continue sends: they stay put while it is in
+    // flight (onboarding audit P3), as the photo circle already does.
+    final editable = !state.isSubmitting;
 
     final form = Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -147,6 +154,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             controller: displayNameController,
             action: TextInputAction.next,
             hint: 'Your name',
+            enabled: editable,
             onChanged: onNameChanged,
           ),
           const SizedBox(height: 16),
@@ -156,6 +164,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             action: TextInputAction.done,
             isHandle: true,
             hasError: issue,
+            enabled: editable,
             onChanged: onHandleChanged,
           ),
           const SizedBox(height: 6),
@@ -190,7 +199,7 @@ class CreateProfilePhoneView extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       textStyle: _profileText(14, 17, FontWeight.w600),
                     ),
-                    onPressed: () => onHandleChosen(handle),
+                    onPressed: editable ? () => onHandleChosen(handle) : null,
                     child: Text('@$handle'),
                   ),
               ],
@@ -232,10 +241,14 @@ class CreateProfilePhoneView extends StatelessWidget {
     );
   }
 
+  // No flag set is known before the profile exists, so this counts every
+  // step there can be; the later steps count only the ones this account gets.
+  static final _step = onboardingStepPosition(OnboardingStep.profile);
+
   Widget _progress(ColorScheme colors) => Padding(
     padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
     child: Semantics(
-      label: 'Step 1 of 3',
+      label: 'Step ${_step.position} of ${_step.total}',
       excludeSemantics: true,
       child: Row(
         spacing: 12,
@@ -244,13 +257,13 @@ class CreateProfilePhoneView extends StatelessWidget {
             child: Row(
               spacing: 6,
               children: [
-                for (var step = 0; step < 3; step++)
+                for (var step = 0; step < _step.total; step++)
                   Expanded(
                     child: Container(
                       height: 5,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(3),
-                        color: step == 0
+                        color: step < _step.position
                             ? AppPalette.teal
                             : colors.surfaceContainerHighest,
                       ),
@@ -260,7 +273,7 @@ class CreateProfilePhoneView extends StatelessWidget {
             ),
           ),
           Text(
-            '1 of 3',
+            '${_step.position} of ${_step.total}',
             style: _profileText(
               13,
               16,
@@ -281,12 +294,10 @@ class CreateProfilePhoneView extends StatelessWidget {
       children: [
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: colors.brightness == Brightness.dark
-                ? AppPalette.pearl
-                : AppPalette.navy,
-            foregroundColor: colors.brightness == Brightness.dark
-                ? AppPalette.navy
-                : AppPalette.white,
+            // The theme's inverse pair is navy on light and pearl on dark
+            // (app_theme.dart), the same ink this button always used.
+            backgroundColor: colors.inverseSurface,
+            foregroundColor: colors.onInverseSurface,
             disabledBackgroundColor: colors.surfaceContainerHighest,
             disabledForegroundColor: colors.onSurfaceVariant,
             minimumSize: const Size(0, 54),
@@ -356,6 +367,7 @@ class _ProfileField extends StatelessWidget {
     this.hint,
     this.isHandle = false,
     this.hasError = false,
+    this.enabled = true,
   });
 
   final String label;
@@ -365,6 +377,7 @@ class _ProfileField extends StatelessWidget {
   final String? hint;
   final bool isHandle;
   final bool hasError;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +404,7 @@ class _ProfileField extends StatelessWidget {
           label: label,
           child: TextField(
             controller: controller,
+            enabled: enabled,
             textInputAction: action,
             autocorrect: !isHandle,
             enableSuggestions: !isHandle,
@@ -400,7 +414,10 @@ class _ProfileField extends StatelessWidget {
             textCapitalization: isHandle
                 ? TextCapitalization.none
                 : TextCapitalization.words,
-            inputFormatters: isHandle ? const [LowerCaseTextFormatter()] : null,
+            // The display name stops at the server's limit (audit P3-12).
+            inputFormatters: isHandle
+                ? const [LowerCaseTextFormatter()]
+                : const [MaxRunesTextFormatter(kMaxDisplayNameLength)],
             style: _profileText(16, 20, FontWeight.w400, colors.onSurface),
             decoration: InputDecoration(
               isDense: true,

@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -66,6 +68,7 @@ Future<void> showPostShareMenu(
   final canSend = onSendInMessage != null;
   final canPost = onPostAbout != null;
   final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
+  Animation<double>? sheetAnimation;
   final choice = wide
       ? await _showAnchoredMenu(
           context,
@@ -81,6 +84,7 @@ Future<void> showPostShareMenu(
           canSend: canSend,
           canPost: canPost,
           title: title,
+          onShareViaAnimation: (animation) => sheetAnimation = animation,
         );
   if (choice == null) return;
   switch (choice) {
@@ -98,6 +102,7 @@ Future<void> showPostShareMenu(
       _toast(messenger, 'Copied to clipboard');
       onShared?.call(PostShareChoice.copyLink);
     case PostShareChoice.shareVia:
+      await _waitUntilDismissed(sheetAnimation);
       try {
         final status = await nativeShare.shareUrl(url, anchor: anchor);
         if (status == NativeShareStatus.completed) {
@@ -113,12 +118,29 @@ void _toast(ScaffoldMessengerState messenger, String text) => messenger
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
 
+Future<void> _waitUntilDismissed(Animation<double>? animation) async {
+  if (animation == null || animation.status == AnimationStatus.dismissed) {
+    return;
+  }
+  final done = Completer<void>();
+  void listener(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) {
+      animation.removeStatusListener(listener);
+      if (!done.isCompleted) done.complete();
+    }
+  }
+
+  animation.addStatusListener(listener);
+  await done.future;
+}
+
 Future<PostShareChoice?> _showSheet(
   BuildContext context, {
   required bool canShareVia,
   required bool canSend,
   required bool canPost,
   required String title,
+  ValueChanged<Animation<double>?>? onShareViaAnimation,
 }) {
   return showAppSheet<PostShareChoice>(
     context: context,
@@ -166,7 +188,10 @@ Future<PostShareChoice?> _showSheet(
             SheetOptionRow(
               icon: Icons.ios_share,
               label: 'Share via...',
-              onTap: () => Navigator.of(context).pop(PostShareChoice.shareVia),
+              onTap: () {
+                onShareViaAnimation?.call(ModalRoute.of(context)?.animation);
+                Navigator.of(context).pop(PostShareChoice.shareVia);
+              },
             ),
           const SizedBox(height: AppSpacing.sm),
         ],

@@ -202,5 +202,31 @@ class DevicePlatform extends $pb.ProtobufEnum {
   const DevicePlatform._(super.value, super.name);
 }
 
+/// Opt-in digest cadence for calm summaries (dispatched by the existing daily-maintenance job).
+class DigestMode extends $pb.ProtobufEnum {
+  static const DigestMode DIGEST_MODE_UNSPECIFIED =
+      DigestMode._(0, _omitEnumNames ? '' : 'DIGEST_MODE_UNSPECIFIED');
+  static const DigestMode DIGEST_MODE_OFF =
+      DigestMode._(1, _omitEnumNames ? '' : 'DIGEST_MODE_OFF');
+  static const DigestMode DIGEST_MODE_DAILY =
+      DigestMode._(2, _omitEnumNames ? '' : 'DIGEST_MODE_DAILY');
+  static const DigestMode DIGEST_MODE_WEEKLY =
+      DigestMode._(3, _omitEnumNames ? '' : 'DIGEST_MODE_WEEKLY');
+
+  static const $core.List<DigestMode> values = <DigestMode>[
+    DIGEST_MODE_UNSPECIFIED,
+    DIGEST_MODE_OFF,
+    DIGEST_MODE_DAILY,
+    DIGEST_MODE_WEEKLY,
+  ];
+
+  static final $core.List<DigestMode?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static DigestMode? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DigestMode._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

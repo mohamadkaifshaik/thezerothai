@@ -163,6 +163,8 @@ var uidScanExcluded = map[string]string{
 		"lifecycle tests, and the response carries no user id",
 	identityv1connect.IdentityServiceRemoveSignInMethodProcedure: "destructive: unlinks a sign-in provider and revokes refresh tokens for the scanner; " +
 		"the sign-in methods chain has its own tests, and the response carries no user id",
+	identityv1connect.IdentityServiceEndOtherSessionsProcedure: "destructive: writes a session cut that ends the scanner's other " +
+		"sessions mid-scan; it has its own tests, and the response carries only a timestamp, no user id",
 	billingv1connect.BillingServiceEnsureBillingIdentityProcedure: "creates a customer at the external billing provider (RevenueCat), which the emulator " +
 		"chain does not have; the other two billing RPCs are called",
 }
@@ -386,6 +388,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		}},
 		graphv1connect.GraphServiceListFollowingProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListFollowingRequest{UserId: v.id(w.F), PageSize: 20}
+		}},
+		graphv1connect.GraphServiceListMutualsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &graphv1.ListMutualsRequest{UserId: v.id(w.F), PageSize: 20}
 		}},
 		graphv1connect.GraphServiceListBlockedUsersProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &graphv1.ListBlockedUsersRequest{PageSize: 20}
@@ -731,6 +736,29 @@ func uidScanCaseTable() map[string]uidScanCase {
 				TargetId: v.id(w.C), Reason: moderationv1.ReportReason_REPORT_REASON_SPAM, Note: "scan"}
 		}},
 
+		// ---- content challenges (FEATURE_CONTENT_CHALLENGES is off on the emulator chain; either answer is scanned) ----
+		moderationv1connect.ChallengeServiceCreateChallengeProcedure: {Phase: uidScanWrite, Want: "any", Why: "content_challenges is off on the emulator chain; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.CreateChallengeRequest{IdempotencyKey: uidScanKey("chcreate"), PostId: w.APost,
+					ProposedLabel: postsv1.ContentLabel_CONTENT_LABEL_RUMOR, EvidenceLinks: []string{"https://example.org/scan"}}
+			}},
+		moderationv1connect.ChallengeServiceRespondToChallengeProcedure: {Phase: uidScanWrite, Want: "any", Why: "content_challenges is off on the emulator chain and the world seeds no challenge; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.RespondToChallengeRequest{IdempotencyKey: uidScanKey("chresp"), ChallengeId: "uidscan-challenge", AcceptProposedLabel: false, ResponseNote: "scan"}
+			}},
+		moderationv1connect.ChallengeServiceVoteChallengeProcedure: {Phase: uidScanWrite, Want: "any", Why: "content_challenges is off on the emulator chain and the world seeds no challenge; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.VoteChallengeRequest{IdempotencyKey: uidScanKey("chvote"), ChallengeId: "uidscan-challenge", Vote: moderationv1.ChallengeVoteValue_CHALLENGE_VOTE_VALUE_UPHOLD}
+			}},
+		moderationv1connect.ChallengeServiceGetPostModLogProcedure: {Phase: uidScanRead, Want: "any", Why: "content_challenges is off on the emulator chain; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.GetPostModLogRequest{PostId: w.APost, PageSize: 20}
+			}},
+		moderationv1connect.ChallengeServiceListPendingChallengesProcedure: {Phase: uidScanRead, Want: "any", Why: "content_challenges is off on the emulator chain; either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.ListPendingChallengesRequest{PageSize: 20}
+			}},
+
 		// ---- moderation console (F is an ADMIN; the case is A's report about C's account) ----
 		moderationv1connect.ModerationAdminServiceGetStaffRoleProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &moderationv1.GetStaffRoleRequest{}
@@ -766,6 +794,10 @@ func uidScanCaseTable() map[string]uidScanCase {
 		moderationv1connect.ModerationAdminServiceResolveAppealProcedure: {Phase: uidScanWrite, Want: "error", Why: "no appeal of that id exists: the refusal is scanned",
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &moderationv1.ResolveAppealRequest{EnforcementId: "00000000000000000000000000000000", Decision: moderationv1.AppealDecision_APPEAL_DECISION_UPHOLD}
+			}},
+		moderationv1connect.ModerationAdminServiceSetContentLockdownProcedure: {Phase: uidScanWrite, Want: "any", Why: "staff-gated post lockdown; response carries no user_id",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &moderationv1.SetContentLockdownRequest{IdempotencyKey: uidScanKey("lockpost"), PostId: w.FPost, Locked: true, Reason: "scan"}
 			}},
 		moderationv1connect.ModerationServiceGetMyEnforcementsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &moderationv1.GetMyEnforcementsRequest{}
@@ -812,6 +844,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 		}},
 		postsv1connect.PostServiceGetPostCountersProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &postsv1.GetPostCountersRequest{PostIds: []string{w.AQuote, w.FPost}}
+		}},
+		postsv1connect.PostServiceSetReplyHiddenProcedure: {Phase: uidScanWrite, Want: "any", Why: "flag-gated or non-reply post; response carries only hidden_by_author bool", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &postsv1.SetReplyHiddenRequest{IdempotencyKey: uidScanKey("phide"), ReplyPostId: w.FPost, Hidden: true}
 		}},
 		postsv1connect.PostServiceGetThreadProcedure: {Phase: uidScanRead, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &postsv1.GetThreadRequest{PostId: w.FPost, PageSize: 20}

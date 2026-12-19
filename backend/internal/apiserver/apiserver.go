@@ -62,6 +62,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpublish"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/pubsubpush"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/quota"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/riskhash"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/snowflake"
 )
 
@@ -332,6 +333,16 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	if err := registerAvatarRetirement(ob, identityRepo, mediaMod.jobs, cfg.ProfileMediaRetire); err != nil {
 		return nil, nil, err
 	}
+	// E-03: a like or repost notice whose publish failed is staged in the outbox and re-emitted by the sweep.
+	if err := ob.Handle(engagementNoticeOutboxKind, engagementNoticeOutboxHandler(notifSlot, log)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
+	engagementRetry := newEngagementNoticeRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
+	// P1-1: every other row-bearing notification event whose publish failed is staged the same way.
+	if err := ob.Handle(notificationEventOutboxKind, notificationEventOutboxHandler(notifSlot, log)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
+	notifSlot.retry = newNotificationEventRetry(fsClient, ob, cfg.Degraded == config.DegradedReadonly, log)
 
 	var inlinePostDeleteJobs posts.PostDeleteJobs = mediaMod.jobs
 	if bo.inlinePostDeleteJobs != nil {
@@ -419,7 +430,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	rankPostMeta.viewer = postsSvc
 	engagementMod, err := engagement.New(engagement.Deps{
 		Repo: engagementRepo, Posts: postsSvc.(posts.Engagement), Reader: postsSvc, Directory: engagementDir,
-		Events:   engagementNotifier{slot: notifSlot},
+		Events:   engagementNotifier{slot: notifSlot, retry: engagementRetry},
 		CacheTTL: cfg.CacheTTL, AllowAnonymous: cfg.AuthEmulator,
 		// Bookmarks: the repo is the engagement repo, the cap is config, not a literal.
 		BookmarkRepo: engagementRepo, BookmarksMaxPerUser: cfg.Quota.BookmarksMaxPerUser,
@@ -574,12 +585,16 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		NewAccountWindow:        cfg.Quota.NewAccountWindow,
 		AllowAnonymous:          cfg.AuthEmulator,
 	})
-	moderationServer := moderation.NewServer(moderationSvc, featureFlags).WithEnforcements(moderationRepo, nil)
+	moderationServer := moderation.NewServer(moderationSvc, featureFlags).
+		WithEnforcements(moderationRepo, nil).
+		WithRiskHasher(riskhash.New(cfg.CursorHMACKey, "dzeroth/moderation/cluster/v1", cfg.TrustedProxyHops))
 	// The moderation console: every RPC checks the caller's staff role (staffRoles/{uid}) server-side.
 	moderationAdmin := moderation.NewAdminServer(moderation.AdminDeps{
 		Staff: moderationRepo, Cases: moderationRepo, Audit: moderationRepo, Posts: postsRepo, Cleanup: postsRepo,
 		Enforcements: moderationRepo,
+		ReauthMaxAge: cfg.StaffReauthMaxAge,
 	})
+	challengeServer := moderation.NewChallengeServer(moderationRepo, postsSvc, featureFlags)
 	// post_delete (media, engagement): one message, one composite handler.
 	postDeleteJob := postDeleteChain{
 		media: mediaMod.jobs,
@@ -635,7 +650,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// Every route goes through the route table (routes.go): Connect services always get the interceptor chain above,
 	// /internal/* always gets protectInternal, and only the patterns in publicRoutes are served without auth.
 	routes := newRouteTable(interceptors, protectInternal)
-	billingBindings := billing.NewFirestoreBindings(fsClient)
+	billingBindings := billing.NewFirestoreBindings(fsClient).WithLogger(log)
 	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings); e != nil {
 		return nil, nil, e
 	}
@@ -672,11 +687,13 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return postsv1connect.NewPostServiceHandler(postsServer, o...)
 	})
+	// The article server is kept so Full Story can wire its story summaries and scam-link check below.
+	articlesServer := articles.NewServer(fsClient, postsSvc, featureFlags, func(ctx context.Context, uid, id string) (string, error) {
+		ref, err := mediaMod.library.ResolvePostCover(ctx, uid, id)
+		return ref.URL, err
+	}).WithPublishingAccess(billingMod.publishArticle).WithImages(articleImageResolver{mediaMod.library}, articleImageAttacher{mediaMod.library})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
-		return articlesv1connect.NewArticleServiceHandler(articles.NewServer(fsClient, postsSvc, featureFlags, func(ctx context.Context, uid, id string) (string, error) {
-			ref, err := mediaMod.library.ResolvePostCover(ctx, uid, id)
-			return ref.URL, err
-		}).WithPublishingAccess(billingMod.publishArticle).WithImages(articleImageResolver{mediaMod.library}, articleImageAttacher{mediaMod.library}), o...)
+		return articlesv1connect.NewArticleServiceHandler(articlesServer, o...)
 	})
 
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
@@ -774,10 +791,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	storiesMod, err := registerStories(routes, cfg, storiesDeps{
 		fsClient: fsClient, postsRepo: postsRepo, postsCache: postsCache, postsSvc: postsSvc,
 		directory: identitySvc.(identity.Directory), graph: graphSvc, flags: featureFlags, ids: snowflakeNode,
-	}, postsServer, timelineServer, engagementServer)
+	}, postsServer, timelineServer, engagementServer, articlesServer)
 	if err != nil {
 		return nil, nil, err
 	}
+	// An article update may not add a link on the scam-link list (Full Story audit P1-4).
+	articlesServer.SetScamLinks(storiesMod.scams)
 
 	// Location: the module was built before beacons (the catalogue is parsed there: a bad areas.json fails boot); its
 	// lifecycle step and export section are registered after every other module's (users/{uid}/locationArea and
@@ -811,7 +830,6 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	rankingsSvc := rankings.NewService(rankings.Deps{
 		Repo:        rankingsRepo,
 		Geo:         rankings.NewGeoResolver(locationMod.catalog),
-		Location:    locationMod.svc,
 		Directory:   identitySvc.(identity.Directory),
 		ActivePlans: rankingsActivePlanAdapter{svc: beaconsSvc},
 		PostMeta:    rankingsPostMetaAdapter{viewer: postsSvc},
@@ -819,6 +837,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		CacheTTL:    cfg.CacheTTL,
 		// Moderation's leaderboard disqualifications (enforcements, accountRestrictions/{uid}).
 		Disqualified: moderationRepo,
+		// The graph's block contract on the leaderboard and the creator breakdown (a blocker never shows, nor their plan).
+		Blocks: graphSvc,
 	})
 	rankSlot.w = rankingsSvc
 	rankingsHandler := rankings.NewHandler(rankingsSvc)
@@ -852,6 +872,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return moderationv1connect.NewModerationAdminServiceHandler(moderationAdmin, o...)
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
+		return moderationv1connect.NewChallengeServiceHandler(challengeServer, o...)
+	})
+	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return notificationsv1connect.NewNotificationServiceHandler(notifServer, o...)
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
@@ -861,12 +884,18 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	registerInternalRoutes(routes, cfg, log, internalRouteDeps{
 		lifecycle: lifecycle, messagingRepo: messagingRepo, engagementRepo: engagementRepo, trendsRefresher: trendsRefresher,
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
-		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifFanout: notifFanout, realtimeHub: realtimeHub,
+		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,
+		beaconsRepo: beaconsRepo, realtimeHub: realtimeHub,
 	})
 
 	registerWebPreview(routes, cfg, log, webPreviewDeps{
 		beaconsSvc: beaconsSvc, postsSvc: postsSvc, identitySvc: identitySvc, protectedAuthors: protectedAuthors,
 		featureFlags: featureFlags, rankingsSvc: rankingsSvc, communities: communitiesSvc.(communities.Reader),
+		articles: articles.NewPublicReader(fsClient),
+		resolveArticleCover: func(ctx context.Context, uid, id string) (string, error) {
+			ref, err := mediaMod.library.ResolvePostCover(ctx, uid, id)
+			return ref.URL, err
+		},
 		mediaSign: previewMediaSigner(cfg, mediaMod),
 	})
 
@@ -889,6 +918,17 @@ type accountStatusAdapter struct {
 
 func (a accountStatusAdapter) AccountStatus(ctx context.Context, uid string) (bool, authn.AccountStatus, error) {
 	exists, status, err := a.svc.AccountStatus(ctx, uid)
+	return a.adapt(uid, exists, status, err)
+}
+
+// FreshAccountStatus implements authn.FreshAccountStatusProvider (onboarding audit P1-1): GetMe's recheck that skips
+// the short "no profile yet" cache.
+func (a accountStatusAdapter) FreshAccountStatus(ctx context.Context, uid string) (bool, authn.AccountStatus, error) {
+	exists, status, err := a.svc.AccountStatusFresh(ctx, uid)
+	return a.adapt(uid, exists, status, err)
+}
+
+func (a accountStatusAdapter) adapt(uid string, exists bool, status identity.AccountStatus, err error) (bool, authn.AccountStatus, error) {
 	if err != nil {
 		return false, authn.AccountStatusUnknown, err
 	}

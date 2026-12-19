@@ -189,7 +189,7 @@ class _AuthorRow extends StatelessWidget {
     if (post.author.userId.isEmpty || isUnavailableUserId(post.author.userId)) {
       return;
     }
-    context.push(AppRouter.profileByIdPath(post.author.userId));
+    context.go(AppRouter.profileByIdPath(post.author.userId));
   }
 
   @override
@@ -779,7 +779,7 @@ class _PhonePanelState extends State<_PhonePanel> {
                                         const SizedBox(height: AppSpacing.sm),
                                         _ClampedText(
                                           text: post.text,
-                                          onTap: () => context.push(
+                                          onTap: () => context.go(
                                             AppRouter.postPath(post.postId),
                                           ),
                                         ),
@@ -812,7 +812,7 @@ class _PhonePanelState extends State<_PhonePanel> {
                                         ? const SizedBox.shrink()
                                         : _ClampedText(
                                             text: post.text,
-                                            onTap: () => context.push(
+                                            onTap: () => context.go(
                                               AppRouter.postPath(post.postId),
                                             ),
                                           ),

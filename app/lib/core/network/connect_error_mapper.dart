@@ -5,6 +5,11 @@ import '../crypto/mls_pair.dart';
 import 'app_exception.dart';
 import 'request_session.dart';
 
+/// The text of a [NetworkException] mapped from an error that is not a
+/// [connect.ConnectException].
+const kNetworkFailureMessage =
+    'No connection. Check your network and try again.';
+
 /// Converts a [connect.ConnectException] (or any other error thrown while
 /// making a call) into a typed [AppException] the UI can branch on.
 ///
@@ -19,8 +24,11 @@ AppException mapConnectError(Object error) {
       'Your session expired. Please sign in again.',
     );
   }
+  // Any other error (a web fetch failure, a socket error, a bug) is treated as
+  // a failed connection, and never shows its own text (audit P2-2): the
+  // message is shown as-is by some screens.
   if (error is! connect.ConnectException) {
-    return NetworkException(error.toString());
+    return const NetworkException(kNetworkFailureMessage);
   }
 
   final detail = _findErrorDetail(error);

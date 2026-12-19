@@ -15,7 +15,7 @@ func clearEnv(t *testing.T) {
 		"PORT", "FIREBASE_PROJECT_ID", "GOOGLE_CLOUD_PROJECT", "GCP_PROJECT_ID", "GCP_PROJECT", "ENV", "DEGRADED_MODE",
 		"APP_CHECK_MODE", "CURSOR_HMAC_KEY", "SHUTDOWN_TIMEOUT", "CACHE_TTL", "HANDLE_CHANGE_COOLDOWN",
 		"QUOTA_NEW_ACCOUNT_WINDOW", "RATE_LIMIT_PER_USER_PER_MIN", "RATE_LIMIT_TIMELINE_PER_MIN",
-		"RATE_LIMIT_CHECK_HANDLE_PER_MIN", "RATE_LIMIT_LIKES_PER_MIN", "RATE_LIMIT_PER_IP_PER_MIN", "RATE_LIMIT_PRE_AUTH_IP_PER_MIN",
+		"RATE_LIMIT_CHECK_HANDLE_PER_MIN", "RATE_LIMIT_HANDLE_WRITE_PER_MIN", "RATE_LIMIT_BILLING_PER_MIN", "ACCOUNT_EXPORTS_PER_DAY", "RATE_LIMIT_LIKES_PER_MIN", "RATE_LIMIT_PER_IP_PER_MIN", "RATE_LIMIT_PRE_AUTH_IP_PER_MIN",
 		"QUOTA_POSTS_PER_DAY", "QUOTA_FOLLOWS_PER_DAY", "QUOTA_MEDIA_PER_DAY", "QUOTA_EXPORTS_PER_DAY",
 		"QUOTA_NEW_ACCOUNT_POSTS_PER_DAY", "QUOTA_NEW_ACCOUNT_FOLLOWS_PER_DAY", "QUOTA_NEW_ACCOUNT_MEDIA_PER_DAY",
 		"POSTS_DAILY_CAP", "POSTS_DAILY_CAP_NEW_ACCOUNT",
@@ -23,7 +23,7 @@ func clearEnv(t *testing.T) {
 		"FEATURE_GRAPH", "FEATURE_GRAPH_ALLOWLIST", "FEATURE_GRAPH_PERCENT", "NOTIFICATION_PREFS_UPDATES_PER_DAY",
 		"FEATURE_POSTS", "FEATURE_POSTS_ALLOWLIST", "FEATURE_POSTS_PERCENT",
 		"FEATURE_ACCOUNT_LIFECYCLE", "FEATURE_ACCOUNT_LIFECYCLE_ALLOWLIST", "FEATURE_ACCOUNT_LIFECYCLE_PERCENT",
-		"ACCOUNT_DELETE_REAUTH_MAX_AGE", "EXPORT_BUCKET", "EXPORT_URL_TTL", "EXPORT_RETENTION", "JOBS_TOPIC",
+		"ACCOUNT_DELETE_REAUTH_MAX_AGE", "MODERATION_STAFF_REAUTH_MAX_AGE", "EXPORT_BUCKET", "EXPORT_URL_TTL", "EXPORT_RETENTION", "JOBS_TOPIC",
 		"CACHE_POSTS_ENTRIES", "CACHE_AUTHOR_RECENT_ENTRIES",
 		"RATE_LIMIT_USER_TIMELINE_PER_MIN", "RATE_LIMIT_POST_CREATE_PER_MIN", "RATE_LIMIT_POST_DELETE_PER_MIN",
 		"QUOTA_BLOCKS_PER_DAY", "QUOTA_NEW_ACCOUNT_BLOCKS_PER_DAY",
@@ -94,6 +94,8 @@ func clearEnv(t *testing.T) {
 		"FEATURE_E2EE_REQUIRED", "FEATURE_E2EE_REQUIRED_ALLOWLIST", "FEATURE_E2EE_REQUIRED_PERCENT",
 		"FEATURE_E2EE_CLAIM", "FEATURE_E2EE_CLAIM_ALLOWLIST", "FEATURE_E2EE_CLAIM_PERCENT",
 		"RATE_LIMIT_SHARES_PER_MIN", "SHARES_RECORDED_PER_DAY", "EXPLORE_HIDDEN_PER_DAY",
+		"STORY_NODES_ADDED_PER_DAY", "STORY_VOTES_PER_DAY", "STORY_REPORTS_PER_DAY",
+		"ENGAGEMENT_MUTATIONS_PER_DAY", "RESTRICTED_BLOCKS_ENGAGEMENT",
 		"RATE_LIMIT_RANKINGS_SIGNALS_PER_MIN", "RATE_LIMIT_RANKINGS_REGION_PER_MIN", "RANKINGS_SIGNALS_PER_DAY", "RANKINGS_REGION_CHANGES_PER_DAY",
 		"FEATURE_POST_VIEWS", "FEATURE_POST_VIEWS_ALLOWLIST", "FEATURE_POST_VIEWS_PERCENT", "POST_VIEWS_PUBLIC_THRESHOLD",
 		"FEATURE_CREATOR_INSIGHTS", "FEATURE_CREATOR_INSIGHTS_ALLOWLIST", "FEATURE_CREATOR_INSIGHTS_PERCENT", "RATE_LIMIT_CREATOR_INSIGHTS_PER_MIN", "CREATOR_INSIGHTS_STATS_SINCE",
@@ -101,7 +103,7 @@ func clearEnv(t *testing.T) {
 		"RATE_LIMIT_IMPRESSIONS_PER_MIN", "IMPRESSIONS_RECORDED_PER_DAY",
 		"FEATURE_VERIFIED_TICKS", "FEATURE_VERIFIED_TICKS_ALLOWLIST", "FEATURE_VERIFIED_TICKS_PERCENT",
 		"RATE_LIMIT_BEACONS_WRITE_PER_MIN", "RATE_LIMIT_BEACONS_ACTION_PER_MIN", "RATE_LIMIT_BEACONS_READ_PER_MIN", "BEACONS_CREATED_PER_DAY", "BEACONS_CANCELLED_PER_DAY",
-		"RATE_LIMIT_LOCATION_READ_PER_MIN", "RATE_LIMIT_LOCATION_WRITE_PER_MIN", "RATE_LIMIT_LOCATION_CLEAR_PER_MIN", "LOCATION_CONSENT_CHANGES_PER_DAY", "LOCATION_CONSENT_MIN_COPY_VERSION", "LOCATION_CONSENT_COPY_VERSION", "LOCATION_NEARBY_K_MIN",
+		"RATE_LIMIT_LOCATION_READ_PER_MIN", "RATE_LIMIT_LOCATION_WRITE_PER_MIN", "RATE_LIMIT_LOCATION_CLEAR_PER_MIN", "LOCATION_CONSENT_CHANGES_PER_DAY", "LOCATION_AREA_CHANGES_PER_DAY", "LOCATION_CONSENT_MIN_COPY_VERSION", "LOCATION_CONSENT_COPY_VERSION", "LOCATION_NEARBY_K_MIN",
 		"BEACONS_MAX_OPEN_PER_USER", "BEACONS_MAX_PENDING_REQUESTS", "BEACONS_MAX_OPEN_SPOTS",
 		"RATE_LIMIT_KEYS_WRITE_PER_MIN", "RATE_LIMIT_KEYS_READ_PER_MIN", "RATE_LIMIT_KEYS_CLAIM_PER_MIN", "KEYS_CLAIMS_PER_DAY", "KEYS_CLAIMS_PER_TARGET_PER_DAY",
 		"KEYS_DEVICE_LOOKUPS_PER_DAY", "KEYS_NEW_ACCOUNT_DEVICE_LOOKUPS_PER_DAY", "KEYS_SESSION_REVOKES_PER_DAY",
@@ -790,6 +792,81 @@ func TestLoad_ExploreHiddenPerDay(t *testing.T) {
 			}
 			if cfg.RateLimit.ExploreHiddenPerDay != tc.want {
 				t.Errorf("ExploreHiddenPerDay = %d, want %d", cfg.RateLimit.ExploreHiddenPerDay, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_EngagementMutationsPerDay: the shared like/repost daily cap defaults to 1000, takes an override, 0 turns it
+// off, and a negative or unparsable value is refused (Engagement audit E-07).
+func TestLoad_EngagementMutationsPerDay(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    int64
+		wantErr string
+	}{
+		{name: "default", want: 1000},
+		{name: "override", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "2000"}, want: 2000},
+		{name: "explicit zero", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "0"}, want: 0},
+		{name: "negative", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "-1"}, wantErr: "ENGAGEMENT_MUTATIONS_PER_DAY must be >= 0"},
+		{name: "unparsable", env: map[string]string{"ENGAGEMENT_MUTATIONS_PER_DAY": "lots"}, wantErr: "ENGAGEMENT_MUTATIONS_PER_DAY"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.RateLimit.EngagementMutationsPerDay != tc.want {
+				t.Errorf("EngagementMutationsPerDay = %d, want %d", cfg.RateLimit.EngagementMutationsPerDay, tc.want)
+			}
+		})
+	}
+}
+
+// TestLoad_RestrictedBlocksEngagement: on by default, so posting-restricted accounts cannot like or vote; false turns
+// it off; anything else is refused (Engagement audit E-08).
+func TestLoad_RestrictedBlocksEngagement(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    bool
+		wantErr string
+	}{
+		{name: "default is on", want: true},
+		{name: "on", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "true"}, want: true},
+		{name: "off", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "false"}, want: false},
+		{name: "unparsable", env: map[string]string{"RESTRICTED_BLOCKS_ENGAGEMENT": "sometimes"}, wantErr: "RESTRICTED_BLOCKS_ENGAGEMENT"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
+			cfg, err := Load()
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("Load() error = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Load() error = %v", err)
+			}
+			if cfg.RestrictedBlocksEngagement != tc.want {
+				t.Errorf("RestrictedBlocksEngagement = %v, want %v", cfg.RestrictedBlocksEngagement, tc.want)
 			}
 		})
 	}

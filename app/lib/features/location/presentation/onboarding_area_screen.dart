@@ -4,10 +4,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/network/app_exception.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/states/app_error_view.dart';
+import '../../onboarding/domain/onboarding_steps.dart';
+import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../onboarding/presentation/bloc/onboarding_event.dart';
 import '../data/location_repository.dart';
+import '../domain/area_search.dart';
 import '../domain/location_models.dart';
 import 'bloc/area_picker_cubit.dart';
 import 'bloc/location_settings_cubit.dart';
@@ -35,22 +40,47 @@ class _AreaStep extends StatefulWidget {
 }
 
 class _AreaStepState extends State<_AreaStep> {
-  // The artboard's suggestions are real catalogue entries. Resolve by ID so
-  // the catalogue still controls their labels and availability.
-  static const _suggestedIds = [
-    'in.blr.indiranagar',
-    'in.blr.koramangala',
-    'in.blr.hsr-layout',
-    'in.blr.whitefield',
-    'in.blr.jayanagar',
-  ];
-
+  // Nothing is chosen for the user: the button waits for a tap on a
+  // suggested city or a search result.
   AreaRef? selected;
   bool saving = false;
+
+  /// The step is done (saved or skipped): it is not shown again, even after a
+  /// restart, and then [path] opens. A step resumed after a restart is held by
+  /// the router until the bloc has cleared it, so that is awaited first.
+  Future<void> leave(String path) async {
+    final bloc = context.read<OnboardingBloc?>();
+    if (bloc != null) {
+      final pending = bloc.state.areaStepPending;
+      bloc.add(const OnboardingAreaStepFinished());
+      if (pending) {
+        await bloc.stream
+            .firstWhere((s) => !s.areaStepPending)
+            .timeout(const Duration(seconds: 2), onTimeout: () => bloc.state);
+      }
+    }
+    if (mounted) context.go(path);
+  }
+
+  void showError(AppException? error) {
+    if (error == null) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
+  }
+
   Future<void> save(AreaRef area) async {
     final cubit = context.read<LocationSettingsCubit>();
     setState(() => saving = true);
     try {
+      // Whether a consent is needed, and which copy version it carries, come
+      // from the stored settings: never decide before they have loaded.
+      if (cubit.state.data == null) await cubit.load();
+      if (!mounted) return;
+      if (cubit.state.data == null) {
+        showError(cubit.state.error);
+        return;
+      }
       ConsentGrantData? consent;
       if (!cubit.state.consentValid) {
         consent = await context.push<ConsentGrantData>(
@@ -69,10 +99,9 @@ class _AreaStepState extends State<_AreaStep> {
       }
       if (!mounted) return;
       if (result == SetAreaResult.ok) {
-        context.go(AppRouter.plansPath);
-      } else if (cubit.state.error case final error?) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
+        await leave(AppRouter.plansPath);
+      } else {
+        showError(cubit.state.error);
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -92,22 +121,19 @@ class _AreaStepState extends State<_AreaStep> {
     final fieldFill = colors.surfaceContainerLowest;
     final actionFill = dark ? AppPalette.pearl : AppPalette.navy;
     final actionInk = dark ? AppPalette.navy : AppPalette.white;
+    // The last sign-up step: "N of N", counting only the steps this
+    // account's flags show (no photo step with `media` off).
+    final step = onboardingStepPosition(
+      OnboardingStep.area,
+      enabledFeatures: context.read<OnboardingBloc?>()?.state.enabledFeatures,
+    );
     final matches = state.results;
     final isBrowsing = state.query.trim().isEmpty;
-    final activeById = {for (final entry in matches) entry.ref.id: entry};
-    final suggested = [for (final id in _suggestedIds) ?activeById[id]];
+    final suggested = suggestedCities(state.areas);
     final visible = isBrowsing
         ? (suggested.isEmpty ? matches.take(5) : suggested)
         : matches.take(30);
-    final area =
-        selected ??
-        (isBrowsing
-            ? (visible
-                          .where((entry) => entry.ref.type == AreaType.area)
-                          .firstOrNull ??
-                      visible.firstOrNull)
-                  ?.ref
-            : null);
+    final area = selected;
     final searchBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: outline),
@@ -128,16 +154,18 @@ class _AreaStepState extends State<_AreaStep> {
                     children: [
                       Expanded(
                         child: Semantics(
-                          label: 'Step 3 of 3',
+                          label: 'Step ${step.position} of ${step.total}',
                           child: Row(
                             spacing: 6,
                             children: [
-                              for (var i = 0; i < 3; i++)
+                              for (var i = 0; i < step.total; i++)
                                 Expanded(
                                   child: Container(
                                     height: 5,
                                     decoration: BoxDecoration(
-                                      color: AppPalette.teal,
+                                      color: i < step.position
+                                          ? AppPalette.teal
+                                          : colors.outlineVariant,
                                       borderRadius: BorderRadius.circular(3),
                                     ),
                                   ),
@@ -149,7 +177,7 @@ class _AreaStepState extends State<_AreaStep> {
                       const SizedBox(width: 12),
                       ExcludeSemantics(
                         child: Text(
-                          '3 of 3',
+                          '${step.position} of ${step.total}',
                           style: _areaText(13, 16, FontWeight.w600, muted),
                         ),
                       ),
@@ -174,7 +202,9 @@ class _AreaStepState extends State<_AreaStep> {
                             ],
                           ),
                           style: AppTextStyles.dzHeadlineL(theme).copyWith(
-                            fontVariations: const [FontVariation('opsz', 14)],
+                            fontVariations: const [
+                              FontVariation('opsz', AppTypeTokens.opszText),
+                            ],
                           ),
                         ),
                       ),
@@ -339,7 +369,7 @@ class _AreaStepState extends State<_AreaStep> {
                         ),
                         onPressed: saving
                             ? null
-                            : () => context.go(AppRouter.homePath),
+                            : () => leave(AppRouter.homePath),
                         child: const Text('Skip for now'),
                       ),
                     ],
@@ -361,7 +391,7 @@ TextStyle _areaText(
   Color? color,
 ]) => TextStyle(
   fontFamily: AppFonts.body,
-  fontVariations: const [FontVariation('opsz', 14)],
+  fontVariations: const [FontVariation('opsz', AppTypeTokens.opszText)],
   fontSize: size,
   fontWeight: weight,
   height: line / size,

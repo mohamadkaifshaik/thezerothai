@@ -169,6 +169,9 @@ func (f *fakeRepo) ChangeHandle(_ context.Context, uid, newHandle, newHandleLowe
 	if !ok {
 		return Profile{}, "", ErrNotFound
 	}
+	if p.Status == AccountStatusDeleting {
+		return Profile{}, "", ErrAccountDeleting
+	}
 
 	if p.HandleLower == newHandleLower {
 		if p.Handle == newHandle {
@@ -430,6 +433,36 @@ func TestGetMe_IgnoresNegativeCacheAfterRemoteCreate(t *testing.T) {
 	}
 	if res.Profile.UserID != "uid-remote" {
 		t.Errorf("GetMe().Profile.UserID = %q, want uid-remote", res.Profile.UserID)
+	}
+}
+
+// TestAccountStatusFresh_IgnoresNegativeCacheAfterRemoteCreate (onboarding audit P1-1): AccountStatus keeps its short
+// "no profile yet" answer after a create on another instance, while AccountStatusFresh (the interceptor's GetMe
+// recheck) re-reads and finds the profile; the GetMe after it then costs no read.
+func TestAccountStatusFresh_IgnoresNegativeCacheAfterRemoteCreate(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newTestService(repo)
+	ctx := context.Background()
+
+	if exists, _, err := svc.AccountStatus(ctx, "uid-remote"); err != nil || exists {
+		t.Fatalf("AccountStatus() before create = (%v, %v), want (false, nil)", exists, err)
+	}
+	// Another instance creates the profile; this instance's negative entry is untouched.
+	repo.profiles["uid-remote"] = Profile{UserID: "uid-remote", Handle: "remote", HandleLower: "remote", Status: AccountStatusActive}
+
+	if exists, _, err := svc.AccountStatus(ctx, "uid-remote"); err != nil || exists {
+		t.Fatalf("AccountStatus() after remote create = (%v, %v), want the cached (false, nil)", exists, err)
+	}
+	exists, status, err := svc.AccountStatusFresh(ctx, "uid-remote")
+	if err != nil || !exists || status != AccountStatusActive {
+		t.Fatalf("AccountStatusFresh() = (%v, %v, %v), want (true, ACTIVE, nil)", exists, status, err)
+	}
+	reads := repo.getProfileCalls
+	if _, err := svc.GetMe(ctx, "uid-remote"); err != nil {
+		t.Fatalf("GetMe() after the fresh lookup = %v, want the profile", err)
+	}
+	if repo.getProfileCalls != reads {
+		t.Errorf("GetMe after AccountStatusFresh read %d more times, want 0 (the fresh lookup cached the profile)", repo.getProfileCalls-reads)
 	}
 }
 
@@ -966,6 +999,31 @@ func TestChangeHandle_HandleTaken(t *testing.T) {
 	var ae *apierr.Error
 	if !errors.As(err, &ae) || ae.Reason != commonv1.ErrorReason_ERROR_REASON_HANDLE_TAKEN {
 		t.Fatalf("expected HANDLE_TAKEN, got %v", err)
+	}
+}
+
+// TestChangeHandle_AccountDeleting: a rename that reaches the repo after the account's deletion started is refused
+// with the status gate's own answer, and no handle changes hands.
+func TestChangeHandle_AccountDeleting(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newTestService(repo)
+	if _, err := svc.CreateProfile(context.Background(), "uid-1", validKey, "Alice", "Alice A."); err != nil {
+		t.Fatalf("CreateProfile: %v", err)
+	}
+	p := repo.profiles["uid-1"]
+	p.Status = AccountStatusDeleting
+	repo.profiles["uid-1"] = p
+
+	_, err := svc.ChangeHandle(context.Background(), "uid-1", validKey, "newhandle")
+	var ae *apierr.Error
+	if !errors.As(err, &ae) || ae.Code != connect.CodePermissionDenied || ae.Reason != commonv1.ErrorReason_ERROR_REASON_ACCOUNT_RESTRICTED {
+		t.Fatalf("expected PERMISSION_DENIED ACCOUNT_RESTRICTED, got %v", err)
+	}
+	if got := repo.profiles["uid-1"].HandleLower; got != "alice" {
+		t.Errorf("stored handle = %q, want alice", got)
+	}
+	if _, taken := repo.handles["newhandle"]; taken {
+		t.Error("a refused rename claimed newhandle")
 	}
 }
 

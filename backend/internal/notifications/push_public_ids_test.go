@@ -15,6 +15,8 @@ import (
 // legacyData is the push data map exactly as buildMessage produced it before public ids: the flag-off contract.
 func legacyData(p Push) map[string]string {
 	switch {
+	case p.Type == TypeBadgeSync:
+		return map[string]string{"type": string(p.Type), "badge": "0"} // names nothing
 	case p.Type.pushOnly():
 		return map[string]string{"type": string(p.Type), "conversationId": p.ConversationID}
 	case p.Type.needsBeacon():
@@ -29,6 +31,8 @@ func legacyData(p Push) map[string]string {
 func storedPush(ty Type) Push {
 	p := Push{Type: ty, ActorID: wireActorUID}
 	switch {
+	case ty == TypeBadgeSync:
+		return Push{Type: ty}
 	case ty.pushOnly():
 		return Push{Type: ty, ConversationID: "0123456789abcdef0123456789abcdef"}
 	case ty.needsBeacon():

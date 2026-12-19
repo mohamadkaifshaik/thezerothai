@@ -334,9 +334,7 @@ extension _ArticlesReader on _ArticlesScreenState {
                       child: InkWell(
                         key: const ValueKey('article-byline'),
                         borderRadius: BorderRadius.circular(AppRadius.tile),
-                        onTap: () => unawaited(
-                          context.push(AppRouter.profilePath(handle)),
-                        ),
+                        onTap: () => context.go(AppRouter.profilePath(handle)),
                         child: padded,
                       ),
                     ),
@@ -492,6 +490,23 @@ extension _ArticlesReader on _ArticlesScreenState {
       _snack('This link can’t be opened.');
       return;
     }
+    // An article whose post our team marked as a scam warning gets the same
+    // warning before any web link in it opens as a post's link does.
+    final scam = _record?.scamStory;
+    if (scam != null &&
+        uri.scheme != 'mailto' &&
+        featureEnabledSnapshot(context, kFeatureFullStory)) {
+      final go = await confirmScamLink(
+        context,
+        repository: null,
+        postId: _record?.postId ?? '',
+        summary: scam,
+        uri: uri,
+      );
+      if (!go || !mounted) return;
+      await _launchArticleLink(uri);
+      return;
+    }
     final open = await showAppMaterialDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -529,6 +544,10 @@ extension _ArticlesReader on _ArticlesScreenState {
       ),
     );
     if (open != true || !mounted) return;
+    await _launchArticleLink(uri);
+  }
+
+  Future<void> _launchArticleLink(Uri uri) async {
     var opened = false;
     try {
       opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -689,6 +708,11 @@ TextStyle _readerBlockStyle(
       fontFamily: AppFonts.body,
       fontSize: wide ? 19 : 17,
       height: wide ? 31 / 19 : 27 / 17,
+      fontWeight: FontWeight.w400,
+      fontVariations: const [
+        FontVariation('opsz', 32),
+        FontVariation('wght', 400),
+      ],
       letterSpacing: -.1,
       color: _lightReader(context) ? AppArticleReader.prose : ink,
     ),

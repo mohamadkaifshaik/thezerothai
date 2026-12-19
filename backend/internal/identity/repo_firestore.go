@@ -34,6 +34,11 @@ var (
 	// the lazy mint's create-only write lost), so nothing committed. It wraps ErrCreateConflict. It is the only conflict a
 	// mint retries, with a fresh id (at most maxPublicIDAttempts runs).
 	ErrPublicIDCollision = fmt.Errorf("%w: public id taken", ErrCreateConflict)
+	// ErrAccountDeleting is ChangeHandle's refusal of an account whose deletion has started (users/{uid} read
+	// DELETING inside the rename's own transaction). The API's status gate refuses such a caller first, but it reads
+	// a cache: a rename that slipped past it and committed after the deletion's identity step released the handle
+	// would leave handles/{new} owned by an erased uid with no expiry, a handle nobody could ever claim.
+	ErrAccountDeleting = errors.New("identity: account deletion in progress")
 )
 
 // ErrHandleChangeCooldown is returned by FirestoreRepo.ChangeHandle when uid's HandleChangedAt, read
@@ -71,16 +76,20 @@ type userDoc struct {
 	// omitempty keeps a whole-doc rewrite (ChangeHandle) from adding empty fields to a doc that has none. The removed
 	// banner's bannerUrl and bannerThumbUrl are not decoded (a legacy document still decodes); a whole-doc rewrite drops
 	// them ().
-	Location      string `firestore:"location,omitempty"`
-	Website       string `firestore:"website,omitempty"`
-	ProfileStatus string `firestore:"profileStatus,omitempty"`
-	PinnedPostID  string `firestore:"pinnedPostId,omitempty"`
+	Location      string       `firestore:"location,omitempty"`
+	Website       string       `firestore:"website,omitempty"`
+	SocialLinks   []SocialLink `firestore:"socialLinks,omitempty"`
+	ProfileStatus string       `firestore:"profileStatus,omitempty"`
+	PinnedPostID  string       `firestore:"pinnedPostId,omitempty"`
 	// ReadReceipts (F3): absent = off. omitempty keeps a whole-doc rewrite from adding the field to a doc that does not have it.
 	// Not part of the author snapshot.
 	ReadReceipts bool `firestore:"readReceipts,omitempty"`
 	// DMPolicy (F9): absent = everyone_requests. omitempty keeps a whole-doc rewrite from adding the field to a doc that
 	// does not have it. Not part of the author snapshot.
-	DMPolicy string `firestore:"dmPolicy,omitempty"`
+	DMPolicy           string `firestore:"dmPolicy,omitempty"`
+	DefaultReplyPolicy string `firestore:"defaultReplyPolicy,omitempty"`
+	VerificationTier   string `firestore:"verificationTier,omitempty"`
+	RiskScore          int    `firestore:"riskScore,omitempty"`
 	// HomeTabs: the pinned Home tabs, absent = none. In userDoc so a whole-document rewrite (UpdateProfile, ChangeHandle, the
 	// privacy toggle) cannot drop it; only HomeTabsAdapter changes it, field-level.
 	HomeTabs []HomeTab `firestore:"homeTabs,omitempty"`
@@ -118,10 +127,13 @@ func (d userDoc) toProfile(uid string) Profile {
 		AvatarThumbURL:       d.AvatarThumbURL,
 		Location:             d.Location,
 		Website:              d.Website,
+		SocialLinksEnc:       encodeSocialLinks(d.SocialLinks),
 		ProfileStatus:        d.ProfileStatus,
 		PinnedPostID:         d.PinnedPostID,
 		ReadReceipts:         d.ReadReceipts,
 		DMPolicy:             DMPolicy(d.DMPolicy),
+		DefaultReplyPolicy:   DefaultReplyPolicy(d.DefaultReplyPolicy),
+		VerificationTier:     VerificationTier(d.VerificationTier),
 		HomeTabsEnc:          encodeHomeTabs(d.HomeTabs),
 		AuthBaselineEnc:      encodeAuthBaseline(d.AuthBaseline),
 		IsPrivate:            d.IsPrivate,
@@ -155,10 +167,13 @@ func profileToDoc(p Profile) userDoc {
 		AvatarThumbURL:       p.AvatarThumbURL,
 		Location:             p.Location,
 		Website:              p.Website,
+		SocialLinks:          decodeSocialLinks(p.SocialLinksEnc),
 		ProfileStatus:        p.ProfileStatus,
 		PinnedPostID:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
 		DMPolicy:             string(p.DMPolicy),
+		DefaultReplyPolicy:   string(p.DefaultReplyPolicy),
+		VerificationTier:     string(p.VerificationTier),
 		HomeTabs:             decodeHomeTabs(p.HomeTabsEnc),
 		AuthBaseline:         decodeAuthBaseline(p.AuthBaselineEnc),
 		IsPrivate:            p.IsPrivate,
@@ -388,14 +403,7 @@ func (r *FirestoreRepo) CreateProfile(ctx context.Context, uid, handle, handleLo
 			}
 		}
 
-		var baseline *AuthBaseline
-		if authorize != nil {
-			var aerr error
-			if baseline, aerr = authorize(ctx); aerr != nil {
-				return aerr
-			}
-		}
-
+		// The handle is read before the Auth call (audit P2-7), so a taken handle costs no Auth lookup.
 		handleSnap, herr := tx.Get(r.handleRef(handleLower))
 		// handleOwnedByCaller is the "shouldn't happen" benign race noted below: handles/{h} already
 		// exists and already points at uid, even though users/{uid} itself doesn't exist yet. Previously
@@ -419,6 +427,14 @@ func (r *FirestoreRepo) CreateProfile(ctx context.Context, uid, handle, handleLo
 			}
 		} else if status.Code(herr) != codes.NotFound {
 			return fmt.Errorf("identity: get handle %s: %w", handleLower, herr)
+		}
+
+		var baseline *AuthBaseline
+		if authorize != nil {
+			var aerr error
+			if baseline, aerr = authorize(ctx); aerr != nil {
+				return aerr
+			}
 		}
 
 		doc := userDoc{
@@ -640,6 +656,11 @@ func (r *FirestoreRepo) ChangeHandle(ctx context.Context, uid, newHandle, newHan
 		var d userDoc
 		if err := userSnap.DataTo(&d); err != nil {
 			return fmt.Errorf("identity: decode user: %w", err)
+		}
+		// Checked before anything else, on the document this transaction read: the deletion's BeginDeletion writes
+		// the same document, so the two transactions are ordered and a rename after it always sees DELETING.
+		if statusFromString(d.Status) == AccountStatusDeleting {
+			return ErrAccountDeleting
 		}
 
 		if d.HandleLower == newHandleLower {

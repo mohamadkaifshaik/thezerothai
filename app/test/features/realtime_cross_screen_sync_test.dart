@@ -92,6 +92,7 @@ void main() {
     registerFallbackValue(posts_pb.ReplySort.REPLY_SORT_UNSPECIFIED);
     registerFallbackValue(SearchTab.SEARCH_TAB_LATEST);
     registerFallbackValue(HomeTabKind.community);
+    registerFallbackValue(<String>[]);
   });
 
   test('TimelineCubit.refreshCounters merges live counters into EngagementCubit', () async {
@@ -127,6 +128,76 @@ void main() {
     expect(engagement.state.liveCounters['p1']?.likeCount, Int64(42));
     expect(engagement.state.liveCounters['p1']?.repostCount, Int64(7));
     expect(engagement.state.liveCounters['p1']?.replyCount, Int64(3));
+
+    await cubit.close();
+    await engagement.close();
+    await removed.close();
+  });
+
+  test('TimelineCubit.refreshCounters asks only for the rows on screen', () async {
+    final timeline = _MockTimelineRepo();
+    final posts = _MockPostsRepo();
+    final engagement = EngagementCubit(repository: _MockEngagementRepo());
+    final removed = StreamController<String>.broadcast();
+    when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
+    final snap = TimelineSnapshot(
+      entries: [
+        for (var i = 1; i <= 40; i++)
+          TimelineEntry.post('k$i', '$i', _post('p$i')),
+      ],
+    );
+    when(() => timeline.cached(any())).thenAnswer((_) async => snap);
+    when(() => timeline.sinceRefresh(any())).thenReturn(Duration.zero);
+    when(() => posts.getPostCounters(any())).thenAnswer(
+      (_) async => [
+        for (final id in ['p35', 'p36', 'p37'])
+          posts_pb.PostCounters(postId: id, likeCount: Int64(5)),
+      ],
+    );
+
+    final cubit = TimelineCubit(
+      feed: const FeedKey.home(),
+      timeline: timeline,
+      posts: posts,
+      engagement: engagement,
+    );
+    await cubit.load();
+    // Deep in the feed: rows 35 to 37 are on screen; 99 is out of range.
+    await cubit.refreshCounters(onScreen: [34, 35, 36, 99]);
+
+    final asked =
+        verify(() => posts.getPostCounters(captureAny())).captured.single
+            as List<String>;
+    expect(asked, ['p35', 'p36', 'p37']);
+    expect(engagement.state.liveCounters['p36']?.likeCount, Int64(5));
+
+    await cubit.close();
+    await engagement.close();
+    await removed.close();
+  });
+
+  test('TimelineCubit.refreshCounters with nothing on screen sends no request', () async {
+    final timeline = _MockTimelineRepo();
+    final posts = _MockPostsRepo();
+    final engagement = EngagementCubit(repository: _MockEngagementRepo());
+    final removed = StreamController<String>.broadcast();
+    when(() => posts.removedPosts).thenAnswer((_) => removed.stream);
+    final snap = TimelineSnapshot(
+      entries: [TimelineEntry.post('k1', '1', _post('p1'))],
+    );
+    when(() => timeline.cached(any())).thenAnswer((_) async => snap);
+    when(() => timeline.sinceRefresh(any())).thenReturn(Duration.zero);
+
+    final cubit = TimelineCubit(
+      feed: const FeedKey.home(),
+      timeline: timeline,
+      posts: posts,
+      engagement: engagement,
+    );
+    await cubit.load();
+    await cubit.refreshCounters(onScreen: const []);
+
+    verifyNever(() => posts.getPostCounters(any()));
 
     await cubit.close();
     await engagement.close();

@@ -274,7 +274,7 @@ class _ThreadReplyTile extends StatelessWidget {
             ),
           )
         : null;
-    final card = PostCard(
+    final rawCard = PostCard(
       indentBody: true,
       replyReferenceStyle: true,
       threadReplyStyle: true,
@@ -293,6 +293,9 @@ class _ThreadReplyTile extends StatelessWidget {
       onRelationshipChanged: onRelationship,
       onReply: onReply,
     );
+    final card = view.hiddenByAuthor
+        ? HiddenByAuthorReplyRow(child: rawCard)
+        : rawCard;
     final rail = light
         ? AppThread.nestedRail
         : theme.colorScheme.outlineVariant;

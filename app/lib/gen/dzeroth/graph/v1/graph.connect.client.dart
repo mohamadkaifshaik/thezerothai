@@ -346,8 +346,36 @@ extension type GraphServiceClient (connect.Transport _transport) {
     );
   }
 
+  /// Mutuals of user_id for the caller: accounts that follow user_id AND that the caller follows. On the caller's own
+  /// profile (user_id = caller) these are the caller's mutual follows; on someone else's they are "followed by people
+  /// you follow". Order: the caller's follow order, newest first (stable across pages; a page token names the last
+  /// followee scanned). Visibility, NOT_FOUND and PROTECTED_ACCOUNT rules, row filtering (blocks either way, users who
+  /// are not ACTIVE) and rate limits are ListFollowers' (the follow_list_daily cap is shared).
+  /// Reads: the caller's graph doc (1), then one `followeeId == user_id AND followerId in [<=30 followees]` query per
+  /// chunk of the caller's followees, each billed as its matches (minimum 1), scanning at most 10 chunks (300
+  /// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
+  /// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
+  Future<dzerothgraphv1graph.ListMutualsResponse> listMutuals(
+    dzerothgraphv1graph.ListMutualsRequest input, {
+    connect.Headers? headers,
+    connect.AbortSignal? signal,
+    Function(connect.Headers)? onHeader,
+    Function(connect.Headers)? onTrailer,
+  }) {
+    return connect.Client(_transport).unary(
+      specs.GraphService.listMutuals,
+      input,
+      signal: signal,
+      headers: headers,
+      onHeader: onHeader,
+      onTrailer: onTrailer,
+    );
+  }
+
   /// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-  /// Users who blocked the caller, and missing or inactive users, are omitted.
+  /// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
+  /// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
+  /// without learning anything about that account.
   /// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
   Future<dzerothgraphv1graph.ListBlockedUsersResponse> listBlockedUsers(
     dzerothgraphv1graph.ListBlockedUsersRequest input, {
@@ -367,7 +395,7 @@ extension type GraphServiceClient (connect.Transport _transport) {
   }
 
   /// Caller's muted accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-  /// Users who blocked the caller, and missing or inactive users, are omitted.
+  /// Missing or inactive users are omitted; a user who blocked the caller is an unavailable row (see ListBlockedUsers).
   /// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
   Future<dzerothgraphv1graph.ListMutedUsersResponse> listMutedUsers(
     dzerothgraphv1graph.ListMutedUsersRequest input, {

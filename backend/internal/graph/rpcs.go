@@ -134,6 +134,22 @@ func (s *service) Unfollow(ctx context.Context, callerUID, idempotencyKey, targe
 			logger.SetRequestField(ctx, fieldWithdraw, "none")
 		}
 	}
+	if !changed && !withdrawn {
+		// Nothing to undo by the edge or request docs. If the caller's (cached) graph still lists the target as followed
+		// or requested, the array drifted from its doc (invariant #1 / I-R) and the user would be stuck seeing
+		// FOLLOWING or REQUESTED forever: heal it in a transaction that re-reads both. Costs nothing in the normal case.
+		snap, err := s.Snapshot(ctx, callerUID)
+		if err == nil && (snap.isFollowing(targetUID) || snap.Requested[targetUID]) {
+			healed, err := s.repo.HealOutgoing(ctx, callerUID, targetUID, now)
+			if err != nil {
+				return Relationship{}, s.internalErr("unfollow", err, callerUID, targetUID)
+			}
+			if healed {
+				logger.SetRequestField(ctx, fieldDriftHealed, true)
+				withdrawn = true // the caller's graph changed: invalidate it below
+			}
+		}
+	}
 	setChanged(ctx, changed || withdrawn)
 	// The caller's edge to the target is gone (or never was, on a no-op): drop the target's cached answer for it.
 	s.cache.ForgetEdge(callerUID, targetUID)
@@ -177,6 +193,9 @@ func (s *service) Block(ctx context.Context, callerUID, idempotencyKey, targetUI
 	}
 	setOutcome(ctx, result.Outcome)
 	logger.SetRequestField(ctx, fieldEdgesGone, b2i(result.CallerWasFollowing)+b2i(result.TargetWasFollowing))
+	if result.DriftHealed {
+		logger.SetRequestField(ctx, fieldDriftHealed, true)
+	}
 	logger.SetRequestField(ctx, fieldRequestsGone, result.RequestsGone)
 	// A Block deletes both follow edges: drop the cached answer for each direction.
 	s.cache.ForgetEdge(callerUID, targetUID)

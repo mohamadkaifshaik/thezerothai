@@ -88,11 +88,22 @@ abstract class OnboardingState with _$OnboardingState {
     // keeps the splash instead of drawing the flags-off placeholder.
     // Cleared by any GetMe outcome.
     @Default(false) bool flagsPending,
-    // This session's CreateProfile just succeeded and `media` is on: the
-    // optional "Add a profile photo" step shows before Home. In memory only
-    // (never persisted), so a warm start never shows it; cleared by finishing
-    // or skipping the step and by sign-out.
+    // This session's CreateProfile just succeeded and `media` is on, or the
+    // app restarted before the photo step was finished or skipped
+    // (`OnboardingStepStore`): the optional "Add a profile photo" step shows
+    // before Home. Cleared by finishing or skipping the step and by sign-out.
     @Default(false) bool photoStepPending,
+    // The app restarted before the area step was finished or skipped, and
+    // `location` is on (`OnboardingStepStore`): the router opens the area
+    // step on this start. Right after this session's CreateProfile the
+    // router reaches the area step on its own, so this stays false then.
+    // Cleared by finishing or skipping the step and by sign-out.
+    @Default(false) bool areaStepPending,
+    // This session's CreateProfile just succeeded and `communities` is on, or
+    // the app restarted before the communities step was finished or skipped
+    // (`OnboardingStepStore`): the optional "Make Home yours" step shows
+    // before Home. Cleared by finishing or skipping the step and by sign-out.
+    @Default(false) bool communitiesStepPending,
     // `OnboardingBloc.flagsGeneration` at the last successful GetMe this
     // state carries (0: none since sign-out). Part of equality on purpose: a
     // GetMe that answers exactly what the state already holds must still
@@ -109,9 +120,11 @@ abstract class OnboardingState with _$OnboardingState {
   /// The caller is signed in but the server's flag set is not known yet (no
   /// answer from `GetMe`, cached or otherwise), so no flagged UI may draw.
   bool get featuresPending =>
-      flagsPending ||
-      status == OnboardingStatus.unknown ||
-      status == OnboardingStatus.loading;
+      !accountRestricted &&
+      !signInMethodUnconfirmed &&
+      (flagsPending ||
+          status == OnboardingStatus.unknown ||
+          status == OnboardingStatus.loading);
 
   bool get canSubmit =>
       !isSubmitting &&

@@ -48,7 +48,7 @@ resource "google_cloud_run_v2_service" "api" {
       }
 
       dynamic "env" {
-        for_each = local.env_vars
+        for_each = concat(local.env_vars, local.deployed_billing_plain)
         content {
           name  = env.value.name
           value = env.value.value
@@ -59,7 +59,7 @@ resource "google_cloud_run_v2_service" "api" {
       // runtime service account at container start, never written to state as
       // plaintext, never a Terraform diff when the secret value rotates.
       dynamic "env" {
-        for_each = var.secret_env_vars
+        for_each = concat(var.secret_env_vars, local.deployed_billing_secrets)
         content {
           name = env.value.name
           value_source {
@@ -147,6 +147,43 @@ locals {
     ],
     var.extra_env_vars,
   )
+}
+
+// Billing settings belong to the deploy, not to Terraform (Premium audit P1-1). The promotion scripts add BILLING_* and
+// REVENUECAT_* env vars and secret references to a new revision (scripts/promotion/billing/billing-config.sh), and the
+// env blocks above are not in ignore_changes, so an apply used to plan their removal: billing status, article publishing
+// and the RevenueCat webhook all stopped until the next release. With preserve_deployed_billing_env, the plan reads the
+// serving service and carries every such variable it does not manage itself (dev's BILLING_DEV_PLUS_UIDS stays
+// Terraform's) through unchanged, so an apply neither removes nor rewrites them. To take billing out, release with the
+// billing opt-in off and remove them with gcloud, or set the variable to false for that apply.
+data "google_cloud_run_v2_service" "deployed" {
+  count    = var.preserve_deployed_billing_env ? 1 : 0
+  project  = var.project_id
+  name     = var.service_name
+  location = var.region
+}
+
+locals {
+  managed_env_names = toset(concat([for e in local.env_vars : e.name], [for e in var.secret_env_vars : e.name]))
+
+  deployed_billing_env = [
+    for e in try(data.google_cloud_run_v2_service.deployed[0].template[0].containers[0].env, []) : e
+    if can(regex("^(BILLING_|REVENUECAT_)", e.name)) && !contains(local.managed_env_names, e.name)
+  ]
+
+  deployed_billing_plain = [
+    for e in local.deployed_billing_env : { name = e.name, value = try(e.value, "") }
+    if length(try(e.value_source[0].secret_key_ref, [])) == 0
+  ]
+
+  deployed_billing_secrets = [
+    for e in local.deployed_billing_env : {
+      name    = e.name
+      secret  = e.value_source[0].secret_key_ref[0].secret
+      version = e.value_source[0].secret_key_ref[0].version
+    }
+    if length(try(e.value_source[0].secret_key_ref, [])) > 0
+  ]
 }
 
 // Public invoker — see comment above. Abuse is bounded by App Check +

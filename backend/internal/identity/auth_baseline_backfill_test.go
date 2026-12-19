@@ -452,7 +452,7 @@ func TestExport_AccountSignInMethodsConfirmed(t *testing.T) {
 
 	// JSON export
 	var jsonBuf bytes.Buffer
-	if err := h.l.composeExport(context.Background(), &jsonBuf, p, exportTarget{uid: uid}); err != nil {
+	if err := h.l.composeExport(context.Background(), &jsonBuf, ExportFormatJSON, h.l.stamp(), p, exportTarget{uid: uid}); err != nil {
 		t.Fatalf("composeExport: %v", err)
 	}
 	rawJSON := jsonBuf.String()
@@ -480,8 +480,8 @@ func TestExport_AccountSignInMethodsConfirmed(t *testing.T) {
 
 	// ZIP export
 	var zipBuf bytes.Buffer
-	if err := h.l.composeZip(context.Background(), &zipBuf, p, exportTarget{uid: uid}); err != nil {
-		t.Fatalf("composeZip: %v", err)
+	if err := h.l.composeExport(context.Background(), &zipBuf, ExportFormatZIP, h.l.stamp(), p, exportTarget{uid: uid}); err != nil {
+		t.Fatalf("composeExport zip: %v", err)
 	}
 	zr, err := zip.NewReader(bytes.NewReader(zipBuf.Bytes()), int64(zipBuf.Len()))
 	if err != nil {

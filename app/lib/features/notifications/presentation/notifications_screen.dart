@@ -28,6 +28,7 @@ import '../../beacons/domain/beacons_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
 import '../../graph/presentation/graph_feature_flags.dart';
 import '../../posts/data/posts_repository.dart';
+import '../data/hidden_actors.dart';
 import '../data/notifications_repository.dart';
 import '../data/notifications_store.dart' show NotificationEntry;
 import '../domain/notification_location.dart';
@@ -70,14 +71,20 @@ class NotificationsScreen extends StatelessWidget {
         repository: context.read<NotificationsRepository>(),
         badge: context.read<UnreadBadgeCubit>(),
         onUnexpectedError: context.read<UnexpectedErrorReporter>(),
+        hiddenActors: context.read<NotificationHiddenActors?>(),
       )..load(),
       child: const _NotificationsView(),
     );
   }
 }
 
-/// The tabs of `/notifications`. Plans and Mentions filter the loaded rows; they
-/// ask the server for nothing extra.
+/// A filtered tab with fewer rows than this fetches older pages on its own
+/// (P1-10), at most [kFilteredTabAutoPages] per visit.
+const kFilteredTabMinRows = 10;
+const kFilteredTabAutoPages = 3;
+
+/// The tabs of `/notifications`. Plans and Mentions filter the loaded rows;
+/// a sparse one fetches a few older pages of the same list (P1-10).
 enum NotificationsTab {
   all('All'),
   plans('Plans'),
@@ -221,7 +228,8 @@ class _NotificationsViewState extends State<_NotificationsView>
             key.$2,
             reportError,
             key.$1
-                ? () async => (await beaconsRepo!.getBeacon(key.$2)).beacon.title
+                ? () async =>
+                      (await beaconsRepo!.getBeacon(key.$2)).beacon.title
                 : () async => (await postsRepo!.getPost(key.$2)).post.text,
           ).then((changed) {
             if (changed) updated = true;
@@ -271,6 +279,14 @@ class _NotificationsViewState extends State<_NotificationsView>
   /// when `beacons` turns off) falls back to All.
   NotificationsTab _tab = NotificationsTab.all;
   bool _restoredTab = false;
+
+  /// P1-10: older pages fetched on their own for the filtered tab on show,
+  /// so Plans or Mentions is not near-empty while matching rows sit a page
+  /// or two back. At most [kFilteredTabAutoPages] per visit to a tab (a
+  /// switch of tab starts a new visit); a failed page stops it.
+  int _autoPages = 0;
+  NotificationsTab? _autoPagesTab;
+  bool _autoPageScheduled = false;
 
   /// F14: the relationship to each follow row's actor, one batched
   /// `GetRelationships` per page (made on first use, with `graph` on).
@@ -338,7 +354,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     final next = _tabs[controller.index];
     if (next != _tab) {
       _uiCacheFor(context.read<NotificationsRepository>()).lastTab = next;
-      setState(() => _tab = next);
+      setState(() => _showTab(next));
     }
   }
 
@@ -409,7 +425,7 @@ class _NotificationsViewState extends State<_NotificationsView>
         );
         final next = tabs[index];
         _uiCacheFor(context.read<NotificationsRepository>()).lastTab = next;
-        setState(() => _tab = next);
+        setState(() => _showTab(next));
       },
       tabs: [for (final t in tabs) AppTab(label: t.label)],
     );
@@ -560,6 +576,44 @@ class _NotificationsViewState extends State<_NotificationsView>
     );
   }
 
+  /// Shows [next]: a new visit, with its own [kFilteredTabAutoPages].
+  void _showTab(NotificationsTab next) {
+    _tab = next;
+    _autoPagesTab = null;
+  }
+
+  /// Fetches one more page after this frame when the filtered [tab] shows
+  /// fewer than [kFilteredTabMinRows] rows and its visit has pages left.
+  void _autoPage(
+    NotificationsCubit cubit,
+    NotificationsState state,
+    NotificationsTab tab,
+    int shown,
+  ) {
+    // The pager can build a tab beside the shown one: only the shown counts.
+    if (tab != _tab) return;
+    if (_autoPagesTab != tab) {
+      _autoPagesTab = tab;
+      _autoPages = 0;
+    }
+    if (_autoPageScheduled ||
+        shown >= kFilteredTabMinRows ||
+        _autoPages >= kFilteredTabAutoPages ||
+        !state.hasMore ||
+        state.loadingMore ||
+        state.refreshing ||
+        state.loadMoreFailed) {
+      return;
+    }
+    _autoPageScheduled = true;
+    _autoPages++;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoPageScheduled = false;
+      if (!mounted || _tab != tab) return;
+      unawaited(cubit.loadMore());
+    });
+  }
+
   Widget _inset(double inset, Widget sliver) => SliverPadding(
     padding: EdgeInsets.symmetric(horizontal: inset),
     sliver: sliver,
@@ -590,7 +644,7 @@ class _NotificationsViewState extends State<_NotificationsView>
       return [_inset(inset, SliverToBoxAdapter(child: child))];
     }
     // Plans and Mentions filter the loaded rows (gap markers stay so a gap
-    // can still be filled); they ask the server for nothing extra.
+    // can still be filled); a sparse filter fetches a few older pages.
     final bool Function(NotificationType)? filter = switch (tab) {
       NotificationsTab.all => null,
       NotificationsTab.plans => isPlanType,
@@ -602,6 +656,9 @@ class _NotificationsViewState extends State<_NotificationsView>
             for (final e in state.entries)
               if (e.isGap || filter(e.value!.type)) e,
           ];
+    if (filter != null) {
+      _autoPage(cubit, state, tab, entries.where((e) => !e.isGap).length);
+    }
     if (filter != null && !entries.any((e) => !e.isGap)) {
       final empty = _empty(tab, phone: phone);
       return [

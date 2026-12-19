@@ -1229,6 +1229,393 @@ resource "google_monitoring_alert_policy" "moderation_step_failed" {
   }
 }
 
+// Accounts audit P2-8: sign-in health. The api logs why it refused a token (request field auth_fail: missing, expired,
+// revoked, disabled, invalid, uid_format), when a sensitive action needed a fresh sign-in (reauth_required) and when a
+// session cut refused an older token (session_cut_refused). Three free log-based counters let a dashboard or Logs
+// Explorer chart them; auth_fail carries the reason as its one label (six values).
+resource "google_logging_metric" "auth_token_rejected" { # free log-based metric
+  project     = var.project_id
+  name        = "auth_token_rejected"
+  description = "Requests the api refused at the ID-token check, by reason (request field auth_fail)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.auth_fail:*"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key        = "reason"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    "reason" = "EXTRACT(jsonPayload.auth_fail)"
+  }
+}
+
+resource "google_logging_metric" "reauth_required" { # free log-based metric
+  project     = var.project_id
+  name        = "reauth_required"
+  description = "Sensitive actions refused with REAUTH_REQUIRED because the caller's sign-in was not recent (request field reauth_required)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.reauth_required=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+resource "google_logging_metric" "session_cut_refused" { # free log-based metric
+  project     = var.project_id
+  name        = "session_cut_refused"
+  description = "Requests refused with SESSION_ENDED because the token predates the user's session cut (request field session_cut_refused)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.session_cut_refused=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+// A spike of refused tokens: forged or replayed tokens, or a client bug that sends expired ones. Off by default
+// (var.enable_auth_failure_alert) because alert policies are billable; the counters above cost nothing.
+resource "google_monitoring_alert_policy" "auth_token_rejected_spike" {
+  count        = var.enable_auth_failure_alert ? 1 : 0
+  project      = var.project_id
+  display_name = "Refused sign-in tokens > ${var.auth_token_rejected_per_10min} in 10 min (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "auth_token_rejected, 10 min sum, all reasons"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.auth_token_rejected.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.auth_token_rejected_per_10min
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Many requests were refused at the ID-token check. Logs Explorer: jsonPayload.auth_fail:* shows the reason. Mostly expired: look for a client release that stopped refreshing tokens. Mostly invalid or uid_format: forged or replayed tokens, so check the source IPs and consider tightening RATE_LIMIT_PRE_AUTH_IP_PER_MIN. Many reauth_required or session_cut_refused lines alongside point at a stolen session being refused."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// Auth Phase 4: the two signals the refused-token counters above do not cover.
+//   - revocation_refused: a sensitive procedure (or, with AUTH_REVOCATION_CHECK=all, any procedure) refused a token
+//     that Firebase had revoked (request field revocation_refused, authn/revocation.go). Each one is a token that
+//     outlived a password change, a console revoke or an account disable and was then used for a sensitive action.
+//   - auth_sessions_started: the api's PII-safe sign-in record (auth_event=session_started, authn/session_audit.go),
+//     labelled by provider. At least one line per instance per session, so read it as a trend, not an exact count.
+// Both counters are free. Their alert is off by default with the refused-token alert (var.enable_auth_failure_alert),
+// because alert policies are billable.
+resource "google_logging_metric" "auth_revocation_refused" { # free log-based metric
+  project     = var.project_id
+  name        = "auth_revocation_refused"
+  description = "Requests the api refused with SESSION_ENDED because Firebase had revoked the caller's token (request field revocation_refused)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.revocation_refused=true"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+resource "google_logging_metric" "auth_sessions_started" { # free log-based metric
+  project     = var.project_id
+  name        = "auth_sessions_started"
+  description = "Sign-ins first seen by an api instance (auth_event=session_started), by sign-in provider. No uid, no email."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.auth_event=\"session_started\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key        = "provider"
+      value_type = "STRING"
+    }
+  }
+
+  label_extractors = {
+    "provider" = "EXTRACT(jsonPayload.provider)"
+  }
+}
+
+// A burst of new sessions (credential stuffing that works, a leaked token replayed from many places, a bot sign-up
+// wave) or of revoked tokens still being used. Off by default: billable (two metric references, ~$0.70/month).
+resource "google_monitoring_alert_policy" "auth_session_anomaly" {
+  count        = var.enable_auth_failure_alert ? 1 : 0
+  project      = var.project_id
+  display_name = "Auth session anomaly (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "auth_sessions_started > ${var.auth_sessions_started_per_hour} in 1 h"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.auth_sessions_started.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.auth_sessions_started_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  conditions {
+    display_name = "auth_revocation_refused > ${var.auth_revocation_refused_per_hour} in 1 h"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.auth_revocation_refused.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.auth_revocation_refused_per_hour
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "3600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Unusual sign-in or revoked-token activity. Logs Explorer: jsonPayload.auth_event=\"session_started\" shows new sessions (uid_hash, provider); jsonPayload.revocation_refused=true shows revoked tokens used on sensitive actions. Many sessions from one provider point at a sign-up or stuffing wave: check the Identity Platform usage page and consider ENFORCED App Check. Repeated revocation_refused for one uid_hash is a stolen token still being tried: follow docs/runbooks/auth-production-signoff.md, section Compromised account."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// 11. The notification pipeline (audit P1-12). The api writes one WARN line per lost or degraded delivery step, all named
+// notification_* and carrying hashes and fixed codes only (never a token, a uid or text):
+//   - notification_publish_failed: a Pub/Sub publish failed (a row-bearing event is then staged in the outbox);
+//   - notification_event_stage_failed: that outbox stage failed too, so the event is lost;
+//   - notification_delivery_failed (ERROR): the fan-out handler failed and Pub/Sub will redeliver (DLQ after 5);
+//   - notification_push_failed: an FCM send failed for one device (fcm_code label);
+//   - notification_devices_failed: the recipient's devices could not be read (push retried);
+//   - notification_fanout_capped / notification_recipients_truncated: the per-actor cap or the per-emit cut dropped
+//     recipients (abuse signal or a producer bug).
+// One label-extracting counter keeps it to one metric, free like the others. The alert is behind
+// enable_notification_alerts (default off): it is billable and needs a cost approval before an env sets it.
+resource "google_logging_metric" "notification_pipeline" {
+  project     = var.project_id
+  name        = "notification_pipeline"
+  description = "Notification pipeline failures and drops by event (publish, outbox stage, fan-out handler, FCM send, device read, recipient cap, recipient cut) and FCM code."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND severity>=WARNING AND jsonPayload.message=(\"notification_publish_failed\" OR \"notification_event_stage_failed\" OR \"notification_delivery_failed\" OR \"notification_push_failed\" OR \"notification_devices_failed\" OR \"notification_fanout_capped\" OR \"notification_recipients_truncated\")"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+
+    labels {
+      key         = "event"
+      value_type  = "STRING"
+      description = "The log line (e.g. notification_push_failed)."
+    }
+    labels {
+      key         = "fcm_code"
+      value_type  = "STRING"
+      description = "FCM error code on notification_push_failed (e.g. UNAVAILABLE); empty otherwise."
+    }
+  }
+
+  label_extractors = {
+    "event"    = "EXTRACT(jsonPayload.message)"
+    "fcm_code" = "EXTRACT(jsonPayload.fcm_code)"
+  }
+}
+
+// Two conditions on the one metric: any lost event (outbox stage failed) or failed fan-out in 10 minutes, and a burst of
+// FCM send failures (a credentials, quota or FCM outage problem, not one dead phone).
+resource "google_monitoring_alert_policy" "notification_pipeline" {
+  count        = var.enable_notification_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Notification pipeline failing (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "lost or failed notification events, 10 min sum"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.notification_pipeline.name}\" resource.type=\"cloud_run_revision\" metric.label.event=monitoring.regex.full_match(\"notification_(event_stage|delivery)_failed\")"
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.event"]
+      }
+    }
+  }
+
+  conditions {
+    display_name = "FCM send failures, 10 min sum above ${var.notification_push_failure_threshold}"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.notification_pipeline.name}\" resource.type=\"cloud_run_revision\" metric.label.event=\"notification_push_failed\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.notification_push_failure_threshold
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+        group_by_fields      = ["metric.label.fcm_code"]
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Notifications are failing. Logs Explorer: resource.type=\"cloud_run_revision\" jsonPayload.message=~\"^notification_\" severity>=WARNING. notification_event_stage_failed means an event was lost (its Pub/Sub publish and its outbox stage both failed). notification_delivery_failed means the fan-out handler is failing and Pub/Sub is redelivering; check the notifications-fanout DLQ. A burst of notification_push_failed grouped by fcm_code points at FCM: THIRD_PARTY_AUTH_ERROR or SENDER_ID_MISMATCH is configuration (APNs key, project), QUOTA_EXCEEDED or UNAVAILABLE is FCM-side (pushes retry on the first attempts). Logs carry hashes only."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// 18. Happening nearby without its composite index (location audit P1, 2026-12-18). When Firestore answers
+// FAILED_PRECONDITION for the Nearby query (index missing or still building), the api writes one WARN
+// `beacons_nearby_index_not_ready` line (scope, query=list|count; no uid, no area) and answers an empty page, so users see
+// "no plans nearby" and nothing else notices. Free label-free log-based metric in both envs; the alert is part of the prod
+// ops alerts (enable_ops_alerts), so dev has the metric only.
+resource "google_logging_metric" "beacons_nearby_index_not_ready" { # cost-approved: KK 2026-12-18 (location audit Phase B) (free log-based metric)
+  project     = var.project_id
+  name        = "beacons_nearby_index_not_ready"
+  description = "Happening nearby queries answered empty because Firestore reported a missing or building index (WARN beacons_nearby_index_not_ready from the api)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"beacons_nearby_index_not_ready\""
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+// Any occurrence in 10 minutes opens an incident: every Nearby read is empty until the index is serving. An index that
+// is still building after a deploy also fires once; the incident auto-closes an hour after the last line.
+resource "google_monitoring_alert_policy" "beacons_nearby_index_not_ready" { # cost-approved: KK 2026-12-18 (location audit Phase B) (~$0.20/month, prod only)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Happening nearby index not ready (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "beacons_nearby_index_not_ready, 10 min sum > 0"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.beacons_nearby_index_not_ready.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 0
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "600s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "Happening nearby is answering empty pages because Firestore reports its composite index as missing or still building. Logs Explorer: jsonPayload.message=\"beacons_nearby_index_not_ready\" shows scope and query (list or count). Check the beacons indexes in firebase/firestore.indexes.json against the Firestore console's Indexes page and deploy or wait for the build; nothing else is needed, and reads recover on their own once the index is serving."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+// 19. RevenueCat webhooks that fail, and webhook recovery that cannot finish (Premium audit P1-2, 2026-12-19). The api
+// writes one `billing_webhook` line per delivery (outcome accepted | unauthorized | rejected | too_large |
+// method_not_allowed | unavailable | other; no IDs) and one `billing_webhook_recovery` line per cron sweep. A rotated
+// secret, a wrong app ID or a Firestore/RevenueCat outage used to leave nothing to notice while RevenueCat retried for
+// about 80 minutes and then dropped the event. Free label-free log-based metric in both envs; the alert is part of the
+// prod ops alerts (enable_ops_alerts). Method-not-allowed and oversized requests (crawlers) are left out.
+resource "google_logging_metric" "billing_webhook_failed" { # cost-approved: KK 2026-12-19 (Premium audit Phase A) (free log-based metric)
+  project     = var.project_id
+  name        = "billing_webhook_failed"
+  description = "RevenueCat webhook deliveries refused or not stored (billing_webhook outcome unauthorized, rejected, unavailable or other) and webhook recovery sweeps left with pending work (billing_webhook_recovery retry_pending or panic)."
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND ((jsonPayload.message=\"billing_webhook\" AND jsonPayload.outcome=(\"unauthorized\" OR \"rejected\" OR \"unavailable\" OR \"other\")) OR (jsonPayload.message=\"billing_webhook_recovery\" AND jsonPayload.outcome=(\"retry_pending\" OR \"panic\")))"
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+    unit        = "1"
+  }
+}
+
+// More than 3 in 30 minutes opens an incident: RevenueCat retries each failed event about 5 times, so a broken secret
+// or an outage crosses it quickly, while one stray unauthenticated request does not. Auto-closes an hour after the last.
+resource "google_monitoring_alert_policy" "billing_webhook_failed" { # cost-approved: KK 2026-12-19 (Premium audit Phase A) (~$0.20/month, prod only)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "RevenueCat webhooks failing (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "billing_webhook_failed, 30 min sum > 3"
+    condition_threshold {
+      filter          = "metric.type=\"logging.googleapis.com/user/${google_logging_metric.billing_webhook_failed.name}\" resource.type=\"cloud_run_revision\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = 3
+      duration        = "0s"
+
+      aggregations {
+        alignment_period     = "1800s"
+        per_series_aligner   = "ALIGN_SUM"
+        cross_series_reducer = "REDUCE_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "RevenueCat webhook deliveries are failing, so subscription changes (refunds, renewals, cancellations) reach Dzeroth only when each user next opens the app. Logs Explorer: jsonPayload.message=\"billing_webhook\" shows the outcome. unauthorized: the Authorization value or HMAC signing secret no longer matches the RevenueCat dashboard (check the pinned Secret Manager versions). rejected: the event's app ID or environment is not in REVENUECAT_WEBHOOK_APP_IDS / REVENUECAT_PURCHASE_ENVIRONMENT. unavailable, or billing_webhook_recovery retry_pending: Firestore or the RevenueCat API is failing; work is kept and the 5-minute cron retries it. Runbook: docs/runbooks/GOOGLE_PLAY_BILLING_SETUP.md."
+  }
+
+  alert_strategy {
+    auto_close = "3600s"
+  }
+}
+
+
 // Disabled until normal traffic, the billable metric and the alert plan have
 // been reviewed. This signal is independent of exhausted retry attempts.
 variable "enable_outbox_lag_alert" {

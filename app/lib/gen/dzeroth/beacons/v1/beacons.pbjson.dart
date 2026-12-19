@@ -245,6 +245,22 @@ final $typed_data.Uint8List participantFilterDescriptor = $convert.base64Decode(
     'IfChtQQVJUSUNJUEFOVF9GSUxURVJfQUNDRVBURUQQARIgChxQQVJUSUNJUEFOVF9GSUxURVJf'
     'UkVRVUVTVEVEEAI=');
 
+@$core.Deprecated('Use recurrenceFrequencyDescriptor instead')
+const RecurrenceFrequency$json = {
+  '1': 'RecurrenceFrequency',
+  '2': [
+    {'1': 'RECURRENCE_FREQUENCY_UNSPECIFIED', '2': 0},
+    {'1': 'RECURRENCE_FREQUENCY_WEEKLY', '2': 1},
+    {'1': 'RECURRENCE_FREQUENCY_BIWEEKLY', '2': 2},
+  ],
+};
+
+/// Descriptor for `RecurrenceFrequency`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List recurrenceFrequencyDescriptor = $convert.base64Decode(
+    'ChNSZWN1cnJlbmNlRnJlcXVlbmN5EiQKIFJFQ1VSUkVOQ0VfRlJFUVVFTkNZX1VOU1BFQ0lGSU'
+    'VEEAASHwobUkVDVVJSRU5DRV9GUkVRVUVOQ1lfV0VFS0xZEAESIQodUkVDVVJSRU5DRV9GUkVR'
+    'VUVOQ1lfQklXRUVLTFkQAg==');
+
 @$core.Deprecated('Use beaconDescriptor instead')
 const Beacon$json = {
   '1': 'Beacon',
@@ -338,6 +354,14 @@ const Beacon$json = {
       '6': '.dzeroth.location.v1.AreaSummary',
       '10': 'area'
     },
+    {
+      '1': 'recurrence',
+      '3': 20,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.beacons.v1.BeaconRecurrence',
+      '10': 'recurrence'
+    },
   ],
 };
 
@@ -359,7 +383,31 @@ final $typed_data.Uint8List beaconDescriptor = $convert.base64Decode(
     'VuEjkKCmNyZWF0ZWRfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVh'
     'dGVkQXQSOQoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCX'
     'VwZGF0ZWRBdBI0CgRhcmVhGBMgASgLMiAuZHplcm90aC5sb2NhdGlvbi52MS5BcmVhU3VtbWFy'
-    'eVIEYXJlYQ==');
+    'eVIEYXJlYRJECgpyZWN1cnJlbmNlGBQgASgLMiQuZHplcm90aC5iZWFjb25zLnYxLkJlYWNvbl'
+    'JlY3VycmVuY2VSCnJlY3VycmVuY2U=');
+
+@$core.Deprecated('Use beaconRecurrenceDescriptor instead')
+const BeaconRecurrence$json = {
+  '1': 'BeaconRecurrence',
+  '2': [
+    {
+      '1': 'frequency',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.beacons.v1.RecurrenceFrequency',
+      '10': 'frequency'
+    },
+    {'1': 'day_of_week', '3': 2, '4': 1, '5': 5, '10': 'dayOfWeek'},
+    {'1': 'time_utc', '3': 3, '4': 1, '5': 9, '10': 'timeUtc'},
+  ],
+};
+
+/// Descriptor for `BeaconRecurrence`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List beaconRecurrenceDescriptor = $convert.base64Decode(
+    'ChBCZWFjb25SZWN1cnJlbmNlEkUKCWZyZXF1ZW5jeRgBIAEoDjInLmR6ZXJvdGguYmVhY29ucy'
+    '52MS5SZWN1cnJlbmNlRnJlcXVlbmN5UglmcmVxdWVuY3kSHgoLZGF5X29mX3dlZWsYAiABKAVS'
+    'CWRheU9mV2VlaxIZCgh0aW1lX3V0YxgDIAEoCVIHdGltZVV0Yw==');
 
 @$core.Deprecated('Use viewerStateDescriptor instead')
 const ViewerState$json = {
@@ -517,6 +565,14 @@ const CreateBeaconRequest$json = {
       '10': 'chatPreference'
     },
     {'1': 'area_id', '3': 13, '4': 1, '5': 9, '10': 'areaId'},
+    {
+      '1': 'recurrence',
+      '3': 14,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.beacons.v1.BeaconRecurrence',
+      '10': 'recurrence'
+    },
   ],
   '8': [
     {'1': 'audience'},
@@ -534,7 +590,9 @@ final $typed_data.Uint8List createBeaconRequestDescriptor = $convert.base64Decod
     'cxgJIAEoBVIPZHVyYXRpb25NaW51dGVzEh0KCm9wZW5fc3BvdHMYCiABKAVSCW9wZW5TcG90cx'
     'IyCgRjb3N0GAsgASgOMh4uZHplcm90aC5iZWFjb25zLnYxLkJlYWNvbkNvc3RSBGNvc3QSSwoP'
     'Y2hhdF9wcmVmZXJlbmNlGAwgASgOMiIuZHplcm90aC5iZWFjb25zLnYxLkNoYXRQcmVmZXJlbm'
-    'NlUg5jaGF0UHJlZmVyZW5jZRIXCgdhcmVhX2lkGA0gASgJUgZhcmVhSWRCCgoIYXVkaWVuY2U=');
+    'NlUg5jaGF0UHJlZmVyZW5jZRIXCgdhcmVhX2lkGA0gASgJUgZhcmVhSWQSRAoKcmVjdXJyZW5j'
+    'ZRgOIAEoCzIkLmR6ZXJvdGguYmVhY29ucy52MS5CZWFjb25SZWN1cnJlbmNlUgpyZWN1cnJlbm'
+    'NlQgoKCGF1ZGllbmNl');
 
 @$core.Deprecated('Use createBeaconResponseDescriptor instead')
 const CreateBeaconResponse$json = {
@@ -1321,6 +1379,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
     BeaconServiceBase$messageJson = {
   '.dzeroth.beacons.v1.CreateBeaconRequest': CreateBeaconRequest$json,
   '.google.protobuf.Timestamp': $1.Timestamp$json,
+  '.dzeroth.beacons.v1.BeaconRecurrence': BeaconRecurrence$json,
   '.dzeroth.beacons.v1.CreateBeaconResponse': CreateBeaconResponse$json,
   '.dzeroth.beacons.v1.BeaconView': BeaconView$json,
   '.dzeroth.beacons.v1.Beacon': Beacon$json,

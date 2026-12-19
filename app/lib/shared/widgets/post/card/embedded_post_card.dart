@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'article_preview_card.dart';
+import 'post_content_label_badge.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/posts/domain/post_text_parser.dart';
@@ -159,6 +160,23 @@ class EmbeddedPostCard extends StatelessWidget {
                 if (time.isNotEmpty) Text(' · $time', maxLines: 1, style: meta),
               ],
             ),
+            if (embedded.contentLabel !=
+                    pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED ||
+                (embedded.media.isEmpty && embedded.madeWithAi)) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  PostContentLabelBadge(
+                    label: embedded.contentLabel,
+                    compact: true,
+                  ),
+                  if (embedded.media.isEmpty && embedded.madeWithAi)
+                    const AiGeneratedBadge(),
+                ],
+              ),
+            ],
             if (embedded.text.isNotEmpty &&
                 !(embedded.hasArticle() &&
                     embedded.text == embedded.article.title)) ...[
@@ -187,6 +205,7 @@ class EmbeddedPostCard extends StatelessWidget {
               PostMedia(
                 postId: embedded.postId,
                 media: embedded.media,
+                postMadeWithAi: embedded.madeWithAi,
                 showPageIndicator: PostMedia.hasNoText(embedded.text),
                 // A phone holds a single photo or video to 400 dp, as the
                 // post's own media: a tall clip no longer fills the screen.

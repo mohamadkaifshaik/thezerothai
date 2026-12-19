@@ -37,6 +37,44 @@ final $typed_data.Uint8List accountStatusDescriptor = $convert.base64Decode(
     'VOVF9TVEFUVVNfQUNUSVZFEAESHAoYQUNDT1VOVF9TVEFUVVNfU1VTUEVOREVEEAISGwoXQUND'
     'T1VOVF9TVEFUVVNfREVMRVRJTkcQAw==');
 
+@$core.Deprecated('Use socialPlatformDescriptor instead')
+const SocialPlatform$json = {
+  '1': 'SocialPlatform',
+  '2': [
+    {'1': 'SOCIAL_PLATFORM_UNSPECIFIED', '2': 0},
+    {'1': 'SOCIAL_PLATFORM_X', '2': 1},
+    {'1': 'SOCIAL_PLATFORM_INSTAGRAM', '2': 2},
+    {'1': 'SOCIAL_PLATFORM_FACEBOOK', '2': 3},
+    {'1': 'SOCIAL_PLATFORM_YOUTUBE', '2': 4},
+    {'1': 'SOCIAL_PLATFORM_LINKEDIN', '2': 5},
+  ],
+};
+
+/// Descriptor for `SocialPlatform`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List socialPlatformDescriptor = $convert.base64Decode(
+    'Cg5Tb2NpYWxQbGF0Zm9ybRIfChtTT0NJQUxfUExBVEZPUk1fVU5TUEVDSUZJRUQQABIVChFTT0'
+    'NJQUxfUExBVEZPUk1fWBABEh0KGVNPQ0lBTF9QTEFURk9STV9JTlNUQUdSQU0QAhIcChhTT0NJ'
+    'QUxfUExBVEZPUk1fRkFDRUJPT0sQAxIbChdTT0NJQUxfUExBVEZPUk1fWU9VVFVCRRAEEhwKGF'
+    'NPQ0lBTF9QTEFURk9STV9MSU5LRURJThAF');
+
+@$core.Deprecated('Use defaultReplyPolicyDescriptor instead')
+const DefaultReplyPolicy$json = {
+  '1': 'DefaultReplyPolicy',
+  '2': [
+    {'1': 'DEFAULT_REPLY_POLICY_UNSPECIFIED', '2': 0},
+    {'1': 'DEFAULT_REPLY_POLICY_EVERYONE', '2': 1},
+    {'1': 'DEFAULT_REPLY_POLICY_FOLLOWING', '2': 2},
+    {'1': 'DEFAULT_REPLY_POLICY_MENTIONED_ONLY', '2': 3},
+  ],
+};
+
+/// Descriptor for `DefaultReplyPolicy`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List defaultReplyPolicyDescriptor = $convert.base64Decode(
+    'ChJEZWZhdWx0UmVwbHlQb2xpY3kSJAogREVGQVVMVF9SRVBMWV9QT0xJQ1lfVU5TUEVDSUZJRU'
+    'QQABIhCh1ERUZBVUxUX1JFUExZX1BPTElDWV9FVkVSWU9ORRABEiIKHkRFRkFVTFRfUkVQTFlf'
+    'UE9MSUNZX0ZPTExPV0lORxACEicKI0RFRkFVTFRfUkVQTFlfUE9MSUNZX01FTlRJT05FRF9PTk'
+    'xZEAM=');
+
 @$core.Deprecated('Use dmPolicyDescriptor instead')
 const DmPolicy$json = {
   '1': 'DmPolicy',
@@ -100,6 +138,22 @@ final $typed_data.Uint8List signInMethodStateDescriptor = $convert.base64Decode(
     'AAEiIKHlNJR05fSU5fTUVUSE9EX1NUQVRFX0NPTkZJUk1FRBABEiQKIFNJR05fSU5fTUVUSE9E'
     'X1NUQVRFX1VOQ09ORklSTUVEEAI=');
 
+@$core.Deprecated('Use endSessionsReasonDescriptor instead')
+const EndSessionsReason$json = {
+  '1': 'EndSessionsReason',
+  '2': [
+    {'1': 'END_SESSIONS_REASON_UNSPECIFIED', '2': 0},
+    {'1': 'END_SESSIONS_REASON_PASSWORD_CHANGED', '2': 1},
+    {'1': 'END_SESSIONS_REASON_USER_REQUESTED', '2': 2},
+  ],
+};
+
+/// Descriptor for `EndSessionsReason`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List endSessionsReasonDescriptor = $convert.base64Decode(
+    'ChFFbmRTZXNzaW9uc1JlYXNvbhIjCh9FTkRfU0VTU0lPTlNfUkVBU09OX1VOU1BFQ0lGSUVEEA'
+    'ASKAokRU5EX1NFU1NJT05TX1JFQVNPTl9QQVNTV09SRF9DSEFOR0VEEAESJgoiRU5EX1NFU1NJ'
+    'T05TX1JFQVNPTl9VU0VSX1JFUVVFU1RFRBAC');
+
 @$core.Deprecated('Use profileDescriptor instead')
 const Profile$json = {
   '1': 'Profile',
@@ -144,6 +198,31 @@ const Profile$json = {
     },
     {'1': 'public_id', '3': 21, '4': 1, '5': 9, '8': {}, '10': 'publicId'},
     {'1': 'profile_status', '3': 22, '4': 1, '5': 9, '10': 'profileStatus'},
+    {'1': 'limits_replies', '3': 23, '4': 1, '5': 8, '10': 'limitsReplies'},
+    {
+      '1': 'default_reply_policy',
+      '3': 24,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.DefaultReplyPolicy',
+      '10': 'defaultReplyPolicy'
+    },
+    {
+      '1': 'verification_tier',
+      '3': 25,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.common.v1.VerificationTier',
+      '10': 'verificationTier'
+    },
+    {
+      '1': 'social_links',
+      '3': 26,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.identity.v1.SocialLink',
+      '10': 'socialLinks'
+    },
   ],
   '9': [
     {'1': 13, '2': 14},
@@ -167,8 +246,34 @@ final $typed_data.Uint8List profileDescriptor = $convert.base64Decode(
     'cHRpb25WZXJpZmllZBIjCg1yZWFkX3JlY2VpcHRzGBQgASgIUgxyZWFkUmVjZWlwdHMSOgoJZG'
     '1fcG9saWN5GBMgASgOMh0uZHplcm90aC5pZGVudGl0eS52MS5EbVBvbGljeVIIZG1Qb2xpY3kS'
     'IQoJcHVibGljX2lkGBUgASgJQgTo4BgDUghwdWJsaWNJZBIlCg5wcm9maWxlX3N0YXR1cxgWIA'
-    'EoCVINcHJvZmlsZVN0YXR1c0oECA0QDkoECA4QD1IKYmFubmVyX3VybFIQYmFubmVyX3RodW1i'
-    'X3VybA==');
+    'EoCVINcHJvZmlsZVN0YXR1cxIlCg5saW1pdHNfcmVwbGllcxgXIAEoCFINbGltaXRzUmVwbGll'
+    'cxJZChRkZWZhdWx0X3JlcGx5X3BvbGljeRgYIAEoDjInLmR6ZXJvdGguaWRlbnRpdHkudjEuRG'
+    'VmYXVsdFJlcGx5UG9saWN5UhJkZWZhdWx0UmVwbHlQb2xpY3kSUAoRdmVyaWZpY2F0aW9uX3Rp'
+    'ZXIYGSABKA4yIy5kemVyb3RoLmNvbW1vbi52MS5WZXJpZmljYXRpb25UaWVyUhB2ZXJpZmljYX'
+    'Rpb25UaWVyEkIKDHNvY2lhbF9saW5rcxgaIAMoCzIfLmR6ZXJvdGguaWRlbnRpdHkudjEuU29j'
+    'aWFsTGlua1ILc29jaWFsTGlua3NKBAgNEA5KBAgOEA9SCmJhbm5lcl91cmxSEGJhbm5lcl90aH'
+    'VtYl91cmw=');
+
+@$core.Deprecated('Use socialLinkDescriptor instead')
+const SocialLink$json = {
+  '1': 'SocialLink',
+  '2': [
+    {
+      '1': 'platform',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.SocialPlatform',
+      '10': 'platform'
+    },
+    {'1': 'url', '3': 2, '4': 1, '5': 9, '10': 'url'},
+  ],
+};
+
+/// Descriptor for `SocialLink`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List socialLinkDescriptor = $convert.base64Decode(
+    'CgpTb2NpYWxMaW5rEj8KCHBsYXRmb3JtGAEgASgOMiMuZHplcm90aC5pZGVudGl0eS52MS5Tb2'
+    'NpYWxQbGF0Zm9ybVIIcGxhdGZvcm0SEAoDdXJsGAIgASgJUgN1cmw=');
 
 @$core.Deprecated('Use createProfileRequestDescriptor instead')
 const CreateProfileRequest$json = {
@@ -487,6 +592,33 @@ const UpdateProfileRequest$json = {
       '10': 'profileStatus',
       '17': true
     },
+    {
+      '1': 'default_reply_policy',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.DefaultReplyPolicy',
+      '9': 10,
+      '10': 'defaultReplyPolicy',
+      '17': true
+    },
+    {
+      '1': 'social_links',
+      '3': 14,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.identity.v1.SocialLink',
+      '10': 'socialLinks'
+    },
+    {
+      '1': 'update_social_links',
+      '3': 15,
+      '4': 1,
+      '5': 8,
+      '9': 11,
+      '10': 'updateSocialLinks',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_display_name'},
@@ -499,6 +631,8 @@ const UpdateProfileRequest$json = {
     {'1': '_read_receipts'},
     {'1': '_dm_policy'},
     {'1': '_profile_status'},
+    {'1': '_default_reply_policy'},
+    {'1': '_update_social_links'},
   ],
   '9': [
     {'1': 6, '2': 7},
@@ -516,10 +650,15 @@ final $typed_data.Uint8List updateProfileRequestDescriptor = $convert.base64Deco
     '5uZWRfcG9zdF9pZBgJIAEoCUgGUgxwaW5uZWRQb3N0SWSIAQESKAoNcmVhZF9yZWNlaXB0cxgL'
     'IAEoCEgHUgxyZWFkUmVjZWlwdHOIAQESPwoJZG1fcG9saWN5GAogASgOMh0uZHplcm90aC5pZG'
     'VudGl0eS52MS5EbVBvbGljeUgIUghkbVBvbGljeYgBARIqCg5wcm9maWxlX3N0YXR1cxgMIAEo'
-    'CUgJUg1wcm9maWxlU3RhdHVziAEBQg8KDV9kaXNwbGF5X25hbWVCBgoEX2Jpb0ISChBfYXZhdG'
-    'FyX21lZGlhX2lkQg0KC19pc19wcml2YXRlQgsKCV9sb2NhdGlvbkIKCghfd2Vic2l0ZUIRCg9f'
-    'cGlubmVkX3Bvc3RfaWRCEAoOX3JlYWRfcmVjZWlwdHNCDAoKX2RtX3BvbGljeUIRCg9fcHJvZm'
-    'lsZV9zdGF0dXNKBAgGEAdSD2Jhbm5lcl9tZWRpYV9pZA==');
+    'CUgJUg1wcm9maWxlU3RhdHVziAEBEl4KFGRlZmF1bHRfcmVwbHlfcG9saWN5GA0gASgOMicuZH'
+    'plcm90aC5pZGVudGl0eS52MS5EZWZhdWx0UmVwbHlQb2xpY3lIClISZGVmYXVsdFJlcGx5UG9s'
+    'aWN5iAEBEkIKDHNvY2lhbF9saW5rcxgOIAMoCzIfLmR6ZXJvdGguaWRlbnRpdHkudjEuU29jaW'
+    'FsTGlua1ILc29jaWFsTGlua3MSMwoTdXBkYXRlX3NvY2lhbF9saW5rcxgPIAEoCEgLUhF1cGRh'
+    'dGVTb2NpYWxMaW5rc4gBAUIPCg1fZGlzcGxheV9uYW1lQgYKBF9iaW9CEgoQX2F2YXRhcl9tZW'
+    'RpYV9pZEINCgtfaXNfcHJpdmF0ZUILCglfbG9jYXRpb25CCgoIX3dlYnNpdGVCEQoPX3Bpbm5l'
+    'ZF9wb3N0X2lkQhAKDl9yZWFkX3JlY2VpcHRzQgwKCl9kbV9wb2xpY3lCEQoPX3Byb2ZpbGVfc3'
+    'RhdHVzQhcKFV9kZWZhdWx0X3JlcGx5X3BvbGljeUIWChRfdXBkYXRlX3NvY2lhbF9saW5rc0oE'
+    'CAYQB1IPYmFubmVyX21lZGlhX2lk');
 
 @$core.Deprecated('Use updateProfileResponseDescriptor instead')
 const UpdateProfileResponse$json = {
@@ -997,6 +1136,48 @@ final $typed_data.Uint8List removeSignInMethodRequestDescriptor =
         'ChlSZW1vdmVTaWduSW5NZXRob2RSZXF1ZXN0EicKD2lkZW1wb3RlbmN5X2tleRgBIAEoCVIOaW'
         'RlbXBvdGVuY3lLZXkSHQoKbWV0aG9kX3JlZhgCIAEoCVIJbWV0aG9kUmVm');
 
+@$core.Deprecated('Use endOtherSessionsRequestDescriptor instead')
+const EndOtherSessionsRequest$json = {
+  '1': 'EndOtherSessionsRequest',
+  '2': [
+    {
+      '1': 'reason',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.EndSessionsReason',
+      '10': 'reason'
+    },
+  ],
+};
+
+/// Descriptor for `EndOtherSessionsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List endOtherSessionsRequestDescriptor =
+    $convert.base64Decode(
+        'ChdFbmRPdGhlclNlc3Npb25zUmVxdWVzdBI+CgZyZWFzb24YASABKA4yJi5kemVyb3RoLmlkZW'
+        '50aXR5LnYxLkVuZFNlc3Npb25zUmVhc29uUgZyZWFzb24=');
+
+@$core.Deprecated('Use endOtherSessionsResponseDescriptor instead')
+const EndOtherSessionsResponse$json = {
+  '1': 'EndOtherSessionsResponse',
+  '2': [
+    {
+      '1': 'sessions_valid_after',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'sessionsValidAfter'
+    },
+  ],
+};
+
+/// Descriptor for `EndOtherSessionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List endOtherSessionsResponseDescriptor =
+    $convert.base64Decode(
+        'ChhFbmRPdGhlclNlc3Npb25zUmVzcG9uc2USTAoUc2Vzc2lvbnNfdmFsaWRfYWZ0ZXIYASABKA'
+        'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUhJzZXNzaW9uc1ZhbGlkQWZ0ZXI=');
+
 @$core.Deprecated('Use removeSignInMethodResponseDescriptor instead')
 const RemoveSignInMethodResponse$json = {
   '1': 'RemoveSignInMethodResponse',
@@ -1106,6 +1287,11 @@ const $core.Map<$core.String, $core.dynamic> IdentityServiceBase$json = {
       '2': '.dzeroth.identity.v1.RemoveSignInMethodRequest',
       '3': '.dzeroth.identity.v1.RemoveSignInMethodResponse'
     },
+    {
+      '1': 'EndOtherSessions',
+      '2': '.dzeroth.identity.v1.EndOtherSessionsRequest',
+      '3': '.dzeroth.identity.v1.EndOtherSessionsResponse'
+    },
   ],
 };
 
@@ -1116,6 +1302,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.identity.v1.CreateProfileResponse': CreateProfileResponse$json,
   '.dzeroth.identity.v1.Profile': Profile$json,
   '.google.protobuf.Timestamp': $0.Timestamp$json,
+  '.dzeroth.identity.v1.SocialLink': SocialLink$json,
   '.dzeroth.identity.v1.CheckHandleAvailabilityRequest':
       CheckHandleAvailabilityRequest$json,
   '.dzeroth.identity.v1.CheckHandleAvailabilityResponse':
@@ -1160,6 +1347,9 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
       RemoveSignInMethodRequest$json,
   '.dzeroth.identity.v1.RemoveSignInMethodResponse':
       RemoveSignInMethodResponse$json,
+  '.dzeroth.identity.v1.EndOtherSessionsRequest': EndOtherSessionsRequest$json,
+  '.dzeroth.identity.v1.EndOtherSessionsResponse':
+      EndOtherSessionsResponse$json,
 };
 
 /// Descriptor for `IdentityService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -1192,4 +1382,6 @@ final $typed_data.Uint8List identityServiceDescriptor = $convert.base64Decode(
     'RoLmlkZW50aXR5LnYxLkNvbmZpcm1TaWduSW5NZXRob2RzUmVxdWVzdBoxLmR6ZXJvdGguaWRl'
     'bnRpdHkudjEuQ29uZmlybVNpZ25Jbk1ldGhvZHNSZXNwb25zZRJ1ChJSZW1vdmVTaWduSW5NZX'
     'Rob2QSLi5kemVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlcXVlc3QaLy5k'
-    'emVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlc3BvbnNl');
+    'emVyb3RoLmlkZW50aXR5LnYxLlJlbW92ZVNpZ25Jbk1ldGhvZFJlc3BvbnNlEm8KEEVuZE90aG'
+    'VyU2Vzc2lvbnMSLC5kemVyb3RoLmlkZW50aXR5LnYxLkVuZE90aGVyU2Vzc2lvbnNSZXF1ZXN0'
+    'Gi0uZHplcm90aC5pZGVudGl0eS52MS5FbmRPdGhlclNlc3Npb25zUmVzcG9uc2U=');

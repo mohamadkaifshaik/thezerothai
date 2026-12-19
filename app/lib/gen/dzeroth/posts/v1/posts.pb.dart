@@ -366,6 +366,7 @@ class EmbeddedPost extends $pb.GeneratedMessage {
     Poll? poll,
     ArticlePreview? article,
     $2.StorySummary? story,
+    ContentLabel? contentLabel,
   }) {
     final result = EmbeddedPost._();
     if (postId != null) result.postId = postId;
@@ -380,6 +381,7 @@ class EmbeddedPost extends $pb.GeneratedMessage {
     if (poll != null) result.poll = poll;
     if (article != null) result.article = article;
     if (story != null) result.story = story;
+    if (contentLabel != null) result.contentLabel = contentLabel;
     return result;
   }
 
@@ -416,6 +418,8 @@ class EmbeddedPost extends $pb.GeneratedMessage {
         subBuilder: ArticlePreview.$_createMessage)
     ..aOM<$2.StorySummary>(12, _omitFieldNames ? '' : 'story',
         subBuilder: $2.StorySummary.$_createMessage)
+    ..aE<ContentLabel>(13, _omitFieldNames ? '' : 'contentLabel',
+        enumValues: ContentLabel.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -560,6 +564,16 @@ class EmbeddedPost extends $pb.GeneratedMessage {
   void clearStory() => $_clearField(12);
   @$pb.TagNumber(12)
   $2.StorySummary ensureStory() => $_ensure(11);
+
+  /// The original's author-chosen content label, frozen at write time.
+  @$pb.TagNumber(13)
+  ContentLabel get contentLabel => $_getN(12);
+  @$pb.TagNumber(13)
+  set contentLabel(ContentLabel value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasContentLabel() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearContentLabel() => $_clearField(13);
 }
 
 class Post extends $pb.GeneratedMessage {
@@ -597,6 +611,7 @@ class Post extends $pb.GeneratedMessage {
     $2.StorySummary? story,
     $core.bool? communityMembersOnly,
     CommunityPostState? communityPostState,
+    ContentLabel? contentLabel,
   }) {
     final result = Post._();
     if (postId != null) result.postId = postId;
@@ -634,6 +649,7 @@ class Post extends $pb.GeneratedMessage {
       result.communityMembersOnly = communityMembersOnly;
     if (communityPostState != null)
       result.communityPostState = communityPostState;
+    if (contentLabel != null) result.contentLabel = contentLabel;
     return result;
   }
 
@@ -698,6 +714,8 @@ class Post extends $pb.GeneratedMessage {
     ..aOB(32, _omitFieldNames ? '' : 'communityMembersOnly')
     ..aE<CommunityPostState>(33, _omitFieldNames ? '' : 'communityPostState',
         enumValues: CommunityPostState.values)
+    ..aE<ContentLabel>(34, _omitFieldNames ? '' : 'contentLabel',
+        enumValues: ContentLabel.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1071,6 +1089,16 @@ class Post extends $pb.GeneratedMessage {
   $core.bool hasCommunityPostState() => $_has(32);
   @$pb.TagNumber(33)
   void clearCommunityPostState() => $_clearField(33);
+
+  /// Author-chosen content classification (FEATURE_CONTENT_LABELS).
+  @$pb.TagNumber(34)
+  ContentLabel get contentLabel => $_getN(33);
+  @$pb.TagNumber(34)
+  set contentLabel(ContentLabel value) => $_setField(34, value);
+  @$pb.TagNumber(34)
+  $core.bool hasContentLabel() => $_has(33);
+  @$pb.TagNumber(34)
+  void clearContentLabel() => $_clearField(34);
 }
 
 /// Bounded summary only. The reader fetches the authorized body separately.
@@ -1432,6 +1460,8 @@ class PostView extends $pb.GeneratedMessage {
     $core.bool? withheld,
     $core.int? viewerPollChoice,
     $core.bool? viewerPollVoteBlocked,
+    FeedReason? feedReason,
+    $core.bool? hiddenByAuthor,
   }) {
     final result = PostView._();
     if (post != null) result.post = post;
@@ -1446,6 +1476,8 @@ class PostView extends $pb.GeneratedMessage {
     if (viewerPollChoice != null) result.viewerPollChoice = viewerPollChoice;
     if (viewerPollVoteBlocked != null)
       result.viewerPollVoteBlocked = viewerPollVoteBlocked;
+    if (feedReason != null) result.feedReason = feedReason;
+    if (hiddenByAuthor != null) result.hiddenByAuthor = hiddenByAuthor;
     return result;
   }
 
@@ -1475,6 +1507,9 @@ class PostView extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'withheld')
     ..aI(8, _omitFieldNames ? '' : 'viewerPollChoice')
     ..aOB(9, _omitFieldNames ? '' : 'viewerPollVoteBlocked')
+    ..aE<FeedReason>(10, _omitFieldNames ? '' : 'feedReason',
+        enumValues: FeedReason.values)
+    ..aOB(11, _omitFieldNames ? '' : 'hiddenByAuthor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1611,6 +1646,29 @@ class PostView extends $pb.GeneratedMessage {
   $core.bool hasViewerPollVoteBlocked() => $_has(8);
   @$pb.TagNumber(9)
   void clearViewerPollVoteBlocked() => $_clearField(9);
+
+  /// Why this post appeared in the current feed (FEATURE_FEED_EXPLAINER). Precedence:
+  /// FOLLOWED > LIST > COMMUNITY > TRENDING. Unset on non-feed surfaces and on self-authored Home rows.
+  @$pb.TagNumber(10)
+  FeedReason get feedReason => $_getN(9);
+  @$pb.TagNumber(10)
+  set feedReason(FeedReason value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasFeedReason() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearFeedReason() => $_clearField(10);
+
+  /// True when the conversation root's author explicitly hid this reply via SetReplyHidden
+  /// (FEATURE_TRANSPARENT_REPLIES). Never derived from block/mute graphs (block/mute drops stay silent).
+  /// Clients render collapsed "Hidden by author" with tap-to-reveal.
+  @$pb.TagNumber(11)
+  $core.bool get hiddenByAuthor => $_getBF(10);
+  @$pb.TagNumber(11)
+  set hiddenByAuthor($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasHiddenByAuthor() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearHiddenByAuthor() => $_clearField(11);
 }
 
 class CreatePostRequest extends $pb.GeneratedMessage {
@@ -1627,6 +1685,7 @@ class CreatePostRequest extends $pb.GeneratedMessage {
     PollDraft? poll,
     $core.String? communityId,
     $core.String? beaconId,
+    ContentLabel? contentLabel,
   }) {
     final result = CreatePostRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1641,6 +1700,7 @@ class CreatePostRequest extends $pb.GeneratedMessage {
     if (poll != null) result.poll = poll;
     if (communityId != null) result.communityId = communityId;
     if (beaconId != null) result.beaconId = beaconId;
+    if (contentLabel != null) result.contentLabel = contentLabel;
     return result;
   }
 
@@ -1672,6 +1732,8 @@ class CreatePostRequest extends $pb.GeneratedMessage {
         subBuilder: PollDraft.$_createMessage)
     ..aOS(11, _omitFieldNames ? '' : 'communityId')
     ..aOS(12, _omitFieldNames ? '' : 'beaconId')
+    ..aE<ContentLabel>(13, _omitFieldNames ? '' : 'contentLabel',
+        enumValues: ContentLabel.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1802,6 +1864,16 @@ class CreatePostRequest extends $pb.GeneratedMessage {
   $core.bool hasBeaconId() => $_has(11);
   @$pb.TagNumber(12)
   void clearBeaconId() => $_clearField(12);
+
+  /// Author-chosen content classification; FEATURE_CONTENT_LABELS.
+  @$pb.TagNumber(13)
+  ContentLabel get contentLabel => $_getN(12);
+  @$pb.TagNumber(13)
+  set contentLabel(ContentLabel value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasContentLabel() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearContentLabel() => $_clearField(13);
 }
 
 class CreatePostResponse extends $pb.GeneratedMessage {
@@ -2102,12 +2174,15 @@ class GetThreadRequest extends $pb.GeneratedMessage {
     $core.int? pageSize,
     $core.String? pageToken,
     ReplySort? sort,
+    $core.bool? includeHiddenByAuthor,
   }) {
     final result = GetThreadRequest._();
     if (postId != null) result.postId = postId;
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
     if (sort != null) result.sort = sort;
+    if (includeHiddenByAuthor != null)
+      result.includeHiddenByAuthor = includeHiddenByAuthor;
     return result;
   }
 
@@ -2130,6 +2205,7 @@ class GetThreadRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'pageToken')
     ..aE<ReplySort>(4, _omitFieldNames ? '' : 'sort',
         enumValues: ReplySort.values)
+    ..aOB(5, _omitFieldNames ? '' : 'includeHiddenByAuthor')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2192,6 +2268,19 @@ class GetThreadRequest extends $pb.GeneratedMessage {
   $core.bool hasSort() => $_has(3);
   @$pb.TagNumber(4)
   void clearSort() => $_clearField(4);
+
+  /// Whether to include replies explicitly hidden by the conversation author (PostView.hidden_by_author = true).
+  /// When unset, the server defaults to TRUE while FEATURE_TRANSPARENT_REPLIES is on for the caller so clients
+  /// receive collapsed rows without an extra round-trip (and older clients omitting the field still receive rows
+  /// safely with no privacy leak). Send explicit false to omit author-hidden replies.
+  @$pb.TagNumber(5)
+  $core.bool get includeHiddenByAuthor => $_getBF(4);
+  @$pb.TagNumber(5)
+  set includeHiddenByAuthor($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasIncludeHiddenByAuthor() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearIncludeHiddenByAuthor() => $_clearField(5);
 }
 
 class GetThreadResponse extends $pb.GeneratedMessage {
@@ -2521,6 +2610,7 @@ class ScheduledPost extends $pb.GeneratedMessage {
     $core.String? postId,
     ScheduledPostFailure? failure,
     $0.Timestamp? createdAt,
+    ContentLabel? contentLabel,
   }) {
     final result = ScheduledPost._();
     if (scheduledId != null) result.scheduledId = scheduledId;
@@ -2534,6 +2624,7 @@ class ScheduledPost extends $pb.GeneratedMessage {
     if (postId != null) result.postId = postId;
     if (failure != null) result.failure = failure;
     if (createdAt != null) result.createdAt = createdAt;
+    if (contentLabel != null) result.contentLabel = contentLabel;
     return result;
   }
 
@@ -2568,6 +2659,8 @@ class ScheduledPost extends $pb.GeneratedMessage {
         enumValues: ScheduledPostFailure.values)
     ..aOM<$0.Timestamp>(11, _omitFieldNames ? '' : 'createdAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aE<ContentLabel>(12, _omitFieldNames ? '' : 'contentLabel',
+        enumValues: ContentLabel.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2694,6 +2787,15 @@ class ScheduledPost extends $pb.GeneratedMessage {
   void clearCreatedAt() => $_clearField(11);
   @$pb.TagNumber(11)
   $0.Timestamp ensureCreatedAt() => $_ensure(10);
+
+  @$pb.TagNumber(12)
+  ContentLabel get contentLabel => $_getN(11);
+  @$pb.TagNumber(12)
+  set contentLabel(ContentLabel value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasContentLabel() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearContentLabel() => $_clearField(12);
 }
 
 class SchedulePostRequest extends $pb.GeneratedMessage {
@@ -2706,6 +2808,7 @@ class SchedulePostRequest extends $pb.GeneratedMessage {
     $core.bool? paidPartnership,
     $core.bool? madeWithAi,
     $0.Timestamp? publishAt,
+    ContentLabel? contentLabel,
   }) {
     final result = SchedulePostRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -2716,6 +2819,7 @@ class SchedulePostRequest extends $pb.GeneratedMessage {
     if (paidPartnership != null) result.paidPartnership = paidPartnership;
     if (madeWithAi != null) result.madeWithAi = madeWithAi;
     if (publishAt != null) result.publishAt = publishAt;
+    if (contentLabel != null) result.contentLabel = contentLabel;
     return result;
   }
 
@@ -2743,6 +2847,8 @@ class SchedulePostRequest extends $pb.GeneratedMessage {
     ..aOB(7, _omitFieldNames ? '' : 'madeWithAi')
     ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'publishAt',
         subBuilder: $0.Timestamp.$_createMessage)
+    ..aE<ContentLabel>(9, _omitFieldNames ? '' : 'contentLabel',
+        enumValues: ContentLabel.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2833,6 +2939,16 @@ class SchedulePostRequest extends $pb.GeneratedMessage {
   void clearPublishAt() => $_clearField(8);
   @$pb.TagNumber(8)
   $0.Timestamp ensurePublishAt() => $_ensure(7);
+
+  /// Author-chosen content classification; FEATURE_CONTENT_LABELS.
+  @$pb.TagNumber(9)
+  ContentLabel get contentLabel => $_getN(8);
+  @$pb.TagNumber(9)
+  set contentLabel(ContentLabel value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasContentLabel() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearContentLabel() => $_clearField(9);
 }
 
 class SchedulePostResponse extends $pb.GeneratedMessage {
@@ -3759,6 +3875,152 @@ class GetPostCountersResponse extends $pb.GeneratedMessage {
   $pb.PbList<PostCounters> get counters => $_getList(0);
 }
 
+class SetReplyHiddenRequest extends $pb.GeneratedMessage {
+  factory SetReplyHiddenRequest({
+    $core.String? idempotencyKey,
+    $core.String? replyPostId,
+    $core.bool? hidden,
+  }) {
+    final result = SetReplyHiddenRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (replyPostId != null) result.replyPostId = replyPostId;
+    if (hidden != null) result.hidden = hidden;
+    return result;
+  }
+
+  SetReplyHiddenRequest._();
+
+  factory SetReplyHiddenRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetReplyHiddenRequest()..mergeFromBuffer(data, registry);
+  factory SetReplyHiddenRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetReplyHiddenRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetReplyHiddenRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: SetReplyHiddenRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'replyPostId')
+    ..aOB(3, _omitFieldNames ? '' : 'hidden')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetReplyHiddenRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetReplyHiddenRequest copyWith(
+          void Function(SetReplyHiddenRequest) updates) =>
+      super.copyWith((message) => updates(message as SetReplyHiddenRequest))
+          as SetReplyHiddenRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetReplyHiddenRequest() / SetReplyHiddenRequest.new instead')
+  static SetReplyHiddenRequest create() => SetReplyHiddenRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SetReplyHiddenRequest._();
+  @$core.override
+  SetReplyHiddenRequest createEmptyInstance() => SetReplyHiddenRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetReplyHiddenRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetReplyHiddenRequest>(
+          SetReplyHiddenRequest.$_createMessage);
+  static SetReplyHiddenRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  /// 19-digit Snowflake of the reply post to hide or unhide.
+  @$pb.TagNumber(2)
+  $core.String get replyPostId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set replyPostId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReplyPostId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReplyPostId() => $_clearField(2);
+
+  /// true hides the reply (collapsed "Hidden by author"); false unhides it.
+  @$pb.TagNumber(3)
+  $core.bool get hidden => $_getBF(2);
+  @$pb.TagNumber(3)
+  set hidden($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasHidden() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearHidden() => $_clearField(3);
+}
+
+class SetReplyHiddenResponse extends $pb.GeneratedMessage {
+  factory SetReplyHiddenResponse({
+    $core.bool? hiddenByAuthor,
+  }) {
+    final result = SetReplyHiddenResponse._();
+    if (hiddenByAuthor != null) result.hiddenByAuthor = hiddenByAuthor;
+    return result;
+  }
+
+  SetReplyHiddenResponse._();
+
+  factory SetReplyHiddenResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetReplyHiddenResponse()..mergeFromBuffer(data, registry);
+  factory SetReplyHiddenResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetReplyHiddenResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetReplyHiddenResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.posts.v1'),
+      createEmptyInstance: SetReplyHiddenResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'hiddenByAuthor')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetReplyHiddenResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetReplyHiddenResponse copyWith(
+          void Function(SetReplyHiddenResponse) updates) =>
+      super.copyWith((message) => updates(message as SetReplyHiddenResponse))
+          as SetReplyHiddenResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetReplyHiddenResponse() / SetReplyHiddenResponse.new instead')
+  static SetReplyHiddenResponse create() => SetReplyHiddenResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SetReplyHiddenResponse._();
+  @$core.override
+  SetReplyHiddenResponse createEmptyInstance() => SetReplyHiddenResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SetReplyHiddenResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetReplyHiddenResponse>(
+          SetReplyHiddenResponse.$_createMessage);
+  static SetReplyHiddenResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get hiddenByAuthor => $_getBF(0);
+  @$pb.TagNumber(1)
+  set hiddenByAuthor($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHiddenByAuthor() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHiddenByAuthor() => $_clearField(1);
+}
+
 class PostServiceApi {
   final $pb.RpcClient _client;
 
@@ -4049,6 +4311,14 @@ class PostServiceApi {
           $pb.ClientContext? ctx, GetPostCountersRequest request) =>
       _client.invoke<GetPostCountersResponse>(ctx, 'PostService',
           'GetPostCounters', request, GetPostCountersResponse());
+
+  /// Hide or unhide a reply in a conversation authored by the caller (conversation root's author only).
+  /// Behind FEATURE_TRANSPARENT_REPLIES (on for the caller). Sets posts/{reply_post_id}.hiddenByAuthor
+  /// (0 extra reads on GetThread). Never touches or reveals the caller's block/mute graph.
+  $async.Future<SetReplyHiddenResponse> setReplyHidden(
+          $pb.ClientContext? ctx, SetReplyHiddenRequest request) =>
+      _client.invoke<SetReplyHiddenResponse>(ctx, 'PostService',
+          'SetReplyHidden', request, SetReplyHiddenResponse());
 }
 
 const $core.bool _omitFieldNames =

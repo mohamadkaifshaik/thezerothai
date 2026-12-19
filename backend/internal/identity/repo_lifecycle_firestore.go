@@ -42,10 +42,30 @@ type exportDocFS struct {
 	Format string `firestore:"format,omitempty"`
 	// LeaseUntil is absent until the first claim (L-4).
 	LeaseUntil *time.Time `firestore:"leaseUntil,omitempty"`
+	// Job is absent until an export chains (audit P1-4).
+	Job *exportJobDoc `firestore:"job,omitempty"`
+}
+
+// exportJobDoc is exports/{id}.job (ExportJob).
+type exportJobDoc struct {
+	GeneratedAt time.Time      `firestore:"generatedAt"`
+	Item        string         `firestore:"item"`
+	Checkpoint  []byte         `firestore:"checkpoint"`
+	Parts       map[string]int `firestore:"parts"`
+	Assemble    bool           `firestore:"assemble"`
+	Stalls      int            `firestore:"stalls"`
 }
 
 func (d exportDocFS) toDomain(id string, updateTime time.Time) ExportDoc {
-	return ExportDoc{ID: id, UID: d.UID, Status: ExportStatus(d.Status), ObjectPath: d.ObjectPath, CreatedAt: d.CreatedAt, ExpireAt: d.ExpireAt, Format: ExportFormat(d.Format), LeaseUntil: derefTime(d.LeaseUntil), UpdateTime: updateTime}
+	doc := ExportDoc{ID: id, UID: d.UID, Status: ExportStatus(d.Status), ObjectPath: d.ObjectPath, CreatedAt: d.CreatedAt, ExpireAt: d.ExpireAt, Format: ExportFormat(d.Format), LeaseUntil: derefTime(d.LeaseUntil), UpdateTime: updateTime}
+	if j := d.Job; j != nil {
+		parts := make(map[string]int, len(j.Parts))
+		for k, v := range j.Parts {
+			parts[k] = v
+		}
+		doc.Job = &ExportJob{GeneratedAt: j.GeneratedAt, Item: j.Item, Checkpoint: j.Checkpoint, Parts: parts, Assemble: j.Assemble, Stalls: j.Stalls}
+	}
+	return doc
 }
 
 func (r *FirestoreRepo) exportRef(id string) *firestore.DocumentRef {
@@ -128,6 +148,7 @@ func (r *FirestoreRepo) SaveJobState(ctx context.Context, uid string, updateTime
 		{Path: "deletionJob.step", Value: job.Step},
 		{Path: "deletionJob.checkpoint", Value: job.Checkpoint},
 		{Path: "deletionJob.progressAt", Value: job.ProgressAt},
+		{Path: "deletionJob.stalls", Value: job.Stalls},
 	}, firestore.LastUpdateTime(updateTime))
 	if err != nil {
 		switch status.Code(err) {
@@ -250,6 +271,27 @@ func (r *FirestoreRepo) ClaimExport(ctx context.Context, id string, updateTime, 
 	return res.UpdateTime, nil
 }
 
+// SaveExportJob writes the chained export's progress and clears the lease, under the read's update time.
+func (r *FirestoreRepo) SaveExportJob(ctx context.Context, id string, updateTime time.Time, job ExportJob) error {
+	parts := job.Parts
+	if parts == nil {
+		parts = map[string]int{}
+	}
+	jd := exportJobDoc{GeneratedAt: job.GeneratedAt.UTC(), Item: job.Item, Checkpoint: job.Checkpoint, Parts: parts, Assemble: job.Assemble, Stalls: job.Stalls}
+	_, err := r.exportRef(id).Update(ctx, []firestore.Update{
+		{Path: "job", Value: jd},
+		{Path: "leaseUntil", Value: firestore.Delete},
+	}, firestore.LastUpdateTime(updateTime))
+	if err != nil {
+		switch status.Code(err) {
+		case codes.FailedPrecondition, codes.NotFound:
+			return ErrJobConflict
+		}
+		return fmt.Errorf("identity: save export job: %w", err)
+	}
+	return nil
+}
+
 // ListExports lists the uid's exports. The uid equality uses the automatic single-field index.
 func (r *FirestoreRepo) ListExports(ctx context.Context, uid string, limit int) ([]ExportDoc, error) {
 	snaps, err := r.client.Collection(exportsCollection).Where("uid", "==", uid).Limit(limit).Documents(ctx).GetAll()
@@ -302,12 +344,14 @@ func (r *FirestoreRepo) DeletePrivate(ctx context.Context, uid string, limit int
 	return len(snaps), nil
 }
 
-// DeleteHandleIfOwned reads the handle and deletes it only when it is uid's, in one transaction.
+// DeleteHandleIfOwned reads the handle and, only when it is uid's, replaces it with a hold nobody can reclaim
+// (deletedHandleDoc: DeletedHandleHold), in one transaction. A hold already there is HandleAbsent (a retried step).
 func (r *FirestoreRepo) DeleteHandleIfOwned(ctx context.Context, handleLower, uid string) (HandleOutcome, error) {
 	if handleLower == "" {
 		return HandleAbsent, nil
 	}
-	outcome, err := r.deleteIfOwned(ctx, r.handleRef(handleLower), uid)
+	hold := deletedHandleDoc(r.now().UTC())
+	outcome, err := r.deleteIfOwned(ctx, r.handleRef(handleLower), uid, &hold)
 	if err != nil {
 		return HandleAbsent, fmt.Errorf("identity: delete handle: %w", err)
 	}
@@ -321,7 +365,7 @@ func (r *FirestoreRepo) DeletePublicIDIfOwned(ctx context.Context, publicID, uid
 	if publicID == "" {
 		return HandleAbsent, nil
 	}
-	outcome, err := r.deleteIfOwned(ctx, r.publicIDRef(publicID), uid)
+	outcome, err := r.deleteIfOwned(ctx, r.publicIDRef(publicID), uid, nil)
 	if err != nil {
 		return HandleAbsent, logger.RedactErr(fmt.Errorf("identity: delete public id: %w", err), publicID)
 	}
@@ -330,7 +374,9 @@ func (r *FirestoreRepo) DeletePublicIDIfOwned(ctx context.Context, publicID, uid
 
 // deleteIfOwned is one transaction over a handleDoc-shaped lookup (handles/*, publicIds/*): absent is HandleAbsent,
 // another owner is HandleOwnerMismatch (left alone), uid's own is deleted.
-func (r *FirestoreRepo) deleteIfOwned(ctx context.Context, ref *firestore.DocumentRef, uid string) (HandleOutcome, error) {
+// deleteIfOwned deletes ref when it is uid's, or, with a non-nil replacement, overwrites it with that document. A
+// held document (no uid) is HandleAbsent: nobody owns it, and a retry after the replacement must not read as corrupt.
+func (r *FirestoreRepo) deleteIfOwned(ctx context.Context, ref *firestore.DocumentRef, uid string, replacement *handleDoc) (HandleOutcome, error) {
 	outcome := HandleAbsent
 	_, err := store.RunTransaction(ctx, r.client, func(ctx context.Context, tx *firestore.Transaction) error {
 		outcome = HandleAbsent
@@ -345,12 +391,19 @@ func (r *FirestoreRepo) deleteIfOwned(ctx context.Context, ref *firestore.Docume
 		if err := snap.DataTo(&hd); err != nil {
 			return fmt.Errorf("decode lookup for deletion: %w", err)
 		}
+		if hd.held() {
+			return nil
+		}
 		if hd.UID != uid {
 			outcome = HandleOwnerMismatch
 			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
-		b.Delete(ref)
+		if replacement != nil {
+			b.Set(ref, *replacement)
+		} else {
+			b.Delete(ref)
+		}
 		if b.Err() != nil {
 			return b.Err()
 		}
@@ -429,6 +482,22 @@ func (r *FirestoreRepo) ListDeleting(ctx context.Context, noProgressSince time.T
 		out = append(out, d.toProfile(s.Ref.ID))
 	}
 	return out, nil
+}
+
+// CountOverdueDeletions is one aggregation query on users.deletionRequestedAt (single-field index, no composite).
+func (r *FirestoreRepo) CountOverdueDeletions(ctx context.Context, requestedBefore time.Time, limit int) (int64, error) {
+	q := r.client.Collection(usersCollection).Where("deletionRequestedAt", "<=", requestedBefore).Limit(limit)
+	res, err := q.NewAggregationQuery().WithCount("count").Get(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("identity: count overdue deletions: %w", err)
+	}
+	var out struct {
+		Count int64 `firestore:"count"`
+	}
+	if err := res.DataTo(&out); err != nil {
+		return 0, fmt.Errorf("identity: decode overdue deletion count: %w", err)
+	}
+	return out.Count, nil
 }
 
 // ListPendingExports returns at most limit exports. Ordered by (createdAt, __name__) ascending

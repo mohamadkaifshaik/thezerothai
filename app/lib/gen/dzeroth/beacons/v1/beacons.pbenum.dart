@@ -377,5 +377,30 @@ class ParticipantFilter extends $pb.ProtobufEnum {
   const ParticipantFilter._(super.value, super.name);
 }
 
+class RecurrenceFrequency extends $pb.ProtobufEnum {
+  static const RecurrenceFrequency RECURRENCE_FREQUENCY_UNSPECIFIED =
+      RecurrenceFrequency._(
+          0, _omitEnumNames ? '' : 'RECURRENCE_FREQUENCY_UNSPECIFIED');
+  static const RecurrenceFrequency RECURRENCE_FREQUENCY_WEEKLY =
+      RecurrenceFrequency._(
+          1, _omitEnumNames ? '' : 'RECURRENCE_FREQUENCY_WEEKLY');
+  static const RecurrenceFrequency RECURRENCE_FREQUENCY_BIWEEKLY =
+      RecurrenceFrequency._(
+          2, _omitEnumNames ? '' : 'RECURRENCE_FREQUENCY_BIWEEKLY');
+
+  static const $core.List<RecurrenceFrequency> values = <RecurrenceFrequency>[
+    RECURRENCE_FREQUENCY_UNSPECIFIED,
+    RECURRENCE_FREQUENCY_WEEKLY,
+    RECURRENCE_FREQUENCY_BIWEEKLY,
+  ];
+
+  static final $core.List<RecurrenceFrequency?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static RecurrenceFrequency? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const RecurrenceFrequency._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -41,6 +42,8 @@ var publicRoutes = map[string]string{
 	"/post/":        "read-only SSR web preview and OG tags for public posts and videos (protected, hidden, and inactive authors return 404; never emits UID or PublicID)",
 	"/waitlist":     "POST-only pre-launch signup from the landing page (internal/waitlist): exact-origin check, 2 KB JSON body, honeypot, per-IP and per-instance limits; writes one waitlist doc keyed by an email hash, returns no stored data",
 	"/rankings/":    "read-only SSR web preview and OG tags for opted-in regional Top-10 leaderboards and handle-addressed creator ranks (DPDP fail-closed; never emits UID or PublicID)",
+	"/articles/":    "read-only SSR web preview and OG tags for published public articles (draft, private/protected/inactive author, and hidden/private-community root posts return 404; never emits UID or PublicID)",
+	"/profile/":     "read-only SSR web preview and OG tags for public handle-addressed user profiles (private, protected, and non-ACTIVE accounts return 404; never emits UID or PublicID)",
 }
 
 // routeClass is how a registered route is protected.
@@ -119,7 +122,7 @@ func (t *routeTable) revenuecat(inbox billing.EventInbox, authorization, signing
 	if err != nil {
 		return err
 	}
-	t.add("/webhooks/revenuecat", h, routeBillingWebhook)
+	t.add("/webhooks/revenuecat", withBillingWebhookLog(h, slog.Default()), routeBillingWebhook)
 	return nil
 }
 

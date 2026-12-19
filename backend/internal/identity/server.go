@@ -56,6 +56,7 @@ type Server struct {
 	lifecycle      AccountLifecycle
 	insights       CreatorInsightsService
 	signInMethods  SignInMethodsService
+	sessionEnder   SessionEnder
 	reauthMaxAge   time.Duration
 	now            func() time.Time
 }
@@ -98,6 +99,9 @@ func NewServer(svc Service, opts ...ServerOption) *Server {
 	s := &Server{svc: svc, now: time.Now}
 	if sm, ok := svc.(SignInMethodsService); ok {
 		s.signInMethods = sm
+	}
+	if se, ok := svc.(SessionEnder); ok {
+		s.sessionEnder = se
 	}
 	for _, o := range opts {
 		o(s)
@@ -209,16 +213,24 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 		return nil, err
 	}
 	params := UpdateProfileParams{
-		IdempotencyKey: req.Msg.GetIdempotencyKey(),
-		DisplayName:    req.Msg.DisplayName,
-		Bio:            req.Msg.Bio,
-		AvatarMediaID:  req.Msg.AvatarMediaId,
-		Location:       req.Msg.Location,
-		Website:        req.Msg.Website,
-		ProfileStatus:  req.Msg.ProfileStatus,
-		PinnedPostID:   req.Msg.PinnedPostId,
-		IsPrivate:      req.Msg.IsPrivate,
-		ReadReceipts:   req.Msg.ReadReceipts,
+		IdempotencyKey:    req.Msg.GetIdempotencyKey(),
+		DisplayName:       req.Msg.DisplayName,
+		Bio:               req.Msg.Bio,
+		AvatarMediaID:     req.Msg.AvatarMediaId,
+		Location:          req.Msg.Location,
+		Website:           req.Msg.Website,
+		UpdateSocialLinks: req.Msg.GetUpdateSocialLinks(),
+		ProfileStatus:     req.Msg.ProfileStatus,
+		PinnedPostID:      req.Msg.PinnedPostId,
+		IsPrivate:         req.Msg.IsPrivate,
+		ReadReceipts:      req.Msg.ReadReceipts,
+	}
+	if params.UpdateSocialLinks {
+		links, err := socialLinksFromProto(req.Msg.GetSocialLinks())
+		if err != nil {
+			return nil, err
+		}
+		params.SocialLinks = links
 	}
 	if req.Msg.DmPolicy != nil {
 		pol, ok := dmPolicyFromProto(req.Msg.GetDmPolicy())
@@ -226,6 +238,13 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 			return nil, apierr.Validation("dm_policy", "dm_policy must be EVERYONE_REQUESTS or FOLLOWING_ONLY")
 		}
 		params.DMPolicy = &pol
+	}
+	if req.Msg.DefaultReplyPolicy != nil {
+		pol, ok := defaultReplyPolicyFromProto(req.Msg.GetDefaultReplyPolicy())
+		if !ok {
+			return nil, apierr.Validation("default_reply_policy", "default_reply_policy must be EVERYONE, FOLLOWING or MENTIONED_ONLY")
+		}
+		params.DefaultReplyPolicy = &pol
 	}
 	profile, err := s.svc.UpdateProfile(ctx, uid, params)
 	if err != nil {
@@ -427,6 +446,30 @@ func dmPolicyFromProto(p identityv1.DmPolicy) (DMPolicy, bool) {
 	return "", false
 }
 
+func defaultReplyPolicyToProto(p DefaultReplyPolicy) identityv1.DefaultReplyPolicy {
+	switch p {
+	case DefaultReplyPolicyFollowing:
+		return identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_FOLLOWING
+	case DefaultReplyPolicyMentionedOnly:
+		return identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_MENTIONED_ONLY
+	default:
+		return identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_UNSPECIFIED
+	}
+}
+
+func defaultReplyPolicyFromProto(p identityv1.DefaultReplyPolicy) (DefaultReplyPolicy, bool) {
+	switch p {
+	case identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_EVERYONE:
+		return DefaultReplyPolicyEveryone, true
+	case identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_FOLLOWING:
+		return DefaultReplyPolicyFollowing, true
+	case identityv1.DefaultReplyPolicy_DEFAULT_REPLY_POLICY_MENTIONED_ONLY:
+		return DefaultReplyPolicyMentionedOnly, true
+	default:
+		return "", false
+	}
+}
+
 func toProtoProfile(p Profile) *identityv1.Profile {
 	return &identityv1.Profile{
 		UserId:               p.UserID,
@@ -438,17 +481,23 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		AvatarThumbUrl:       p.AvatarThumbURL,
 		Location:             p.Location,
 		Website:              p.Website,
+		SocialLinks:          socialLinksToProto(p.SocialLinks()),
 		ProfileStatus:        p.ProfileStatus,
 		PinnedPostId:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
 		DmPolicy:             dmPolicyToProto(p.DMPolicy),
+		LimitsReplies:        p.DefaultReplyPolicy.Restricted(),
+		DefaultReplyPolicy:   defaultReplyPolicyToProto(p.DefaultReplyPolicy),
+		VerificationTier:     verificationTierToProto(p.VerificationTier),
 		IsPrivate:            p.IsPrivate,
 		Verified:             p.Verified,
 		SubscriptionVerified: p.SubscriptionVerified,
-		FollowersCount:       p.FollowersCount,
-		FollowingCount:       p.FollowingCount,
-		PostsCount:           p.PostsCount,
-		CreatedAt:            timestamppb.New(p.CreatedAt),
+		// Clamped at 0 on the way out (Graph audit M2): a drifted counter never renders negative; `opsctl graph-verify`
+		// repairs the stored value.
+		FollowersCount: max(p.FollowersCount, 0),
+		FollowingCount: max(p.FollowingCount, 0),
+		PostsCount:     p.PostsCount,
+		CreatedAt:      timestamppb.New(p.CreatedAt),
 	}
 }
 

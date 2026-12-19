@@ -28,8 +28,11 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/notifications/data/push_opt_in_store.dart';
 import 'package:dzeroth/features/posts/data/drafts_repository.dart';
+import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
 
 import '../../../support/fakes/fake_drafts_repository.dart';
+import '../../../support/fakes/free_upsell_repository.dart';
 
 import 'package:dzeroth/features/posts/domain/composer_draft.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -253,6 +256,30 @@ void main() {
     await tester.tap(find.text('Download my data first'));
     await tester.pumpAndSettle();
     expect(find.text('export stub'), findsOneWidget);
+  });
+
+  // Premium audit P1-4: a store subscription outlives the account.
+  testWidgets('builds that sell Plus say deletion does not cancel it', (
+    tester,
+  ) async {
+    final subscription = SubscriptionCubit(
+      repository: FreeUpsellRepository(),
+      sessionEpoch: SessionEpoch(),
+    );
+    addTearDown(subscription.close);
+    await pump(
+      tester,
+      wrapScreen: (screen) => BlocProvider<SubscriptionCubit>.value(
+        value: subscription,
+        child: screen,
+      ),
+    );
+    expect(find.textContaining(kDeleteKeepsSubscriptionNote), findsOneWidget);
+  });
+
+  testWidgets('builds without billing say nothing about Plus', (tester) async {
+    await pump(tester);
+    expect(find.textContaining('Plus subscription'), findsNothing);
   });
 
   testWidgets('the button stays disabled until the handle matches', (

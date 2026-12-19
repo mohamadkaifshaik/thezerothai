@@ -98,7 +98,7 @@ var lifecycleCollections = []collectionRow{
 	{Name: "storyVoteClaims", Disposition: erasedByStep, Step: "stories", ExportNote: "per-node keyed hashes of a device or network that already voted (no raw IP or device id); trust-and-safety state, not exported", Owner: "stories", Cite: "Full Story anti-brigading add-on 2026-12; ADR-0011 Q1 erasure"},
 	{Name: "users", Disposition: erasedByStep, Step: "users_doc", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 7 (users/{uid} last)"},
 	{Name: "private", Sub: true, Disposition: erasedByStep, Step: "identity", ExportNote: "reserved for PII, none at Stage 0 (ADR-0003 row users/{uid}/private)", Owner: "identity", Cite: "ADR-0011 Q1 step 5"},
-	{Name: "handles", Disposition: erasedByStep, Step: "identity", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 5 (only when owned by the uid)"},
+	{Name: "handles", Disposition: erasedByStep, Step: "identity", Section: "profile", Owner: "identity", Cite: "ADR-0011 Q1 step 5 (only when owned by the uid); replaced by an ownerless 14-day hold, removed by TTL on expireAt"},
 	// PublicIds/{publicId} {uid, createdAt}: the lookup of the account's public id (identity/publicid.go). The identity
 	// step deletes it (only when it names the uid) before users/{uid} goes; no tombstone (128 random bits, create-only
 	// mint, never reissued). The id itself is exported in the profile section (profile.publicId).
@@ -267,12 +267,13 @@ var lifecycleCollections = []collectionRow{
 	// no uid to erase and nothing to export.
 	{Name: "trends", Disposition: notPersonal, ExportNote: "tags and counts only (trends/current), folded tag keys (trends/hidden); no uid; not exported", Owner: "search", Cite: "ADR-0028 D6, note 2026-10-31"},
 	// Location (design 2026-11-15). users/{uid}/locationArea/current {areaId, purposes, consentCopyVersion, adultConfirmedAt,
-	// consentedAt, updatedAt} (no TTL: a deliberate choice lives until ClearArea) and users/{uid}/locationConsents/{snowflake}
+	// consentedAt, updatedAt, changesDay, changesToday} (no TTL: a deliberate choice lives until ClearArea; the two counters
+	// are the day's area change count, not history) and users/{uid}/locationConsents/{snowflake}
 	// {purpose, action, copyVersion, adultConfirmed, at} (append-only, no area id). Deleting users/{uid} removes neither; the
 	// `location` step (BeforeIdentity, appended last, after daily_stats) deletes the area doc, then the consent log in pages,
 	// and the `location` section exports both (DPDP: erased and exported with the account).
-	{Name: "locationArea", Sub: true, Disposition: erasedByStep, Step: "location", Section: "location", Owner: "location", Cite: "erasure and export follow the ADR-0011 Q1 pattern; location design 2026-11-15 section 4.2 (owner DPDP line: erased and exported with the account), ADR pending"},
-	{Name: "locationConsents", Sub: true, Disposition: erasedByStep, Step: "location", Section: "location", Owner: "location", Cite: "erasure and export follow the ADR-0011 Q1 pattern; location design 2026-11-15 section 4.2 (owner DPDP line: erased and exported with the account), ADR pending"},
+	{Name: "locationArea", Sub: true, Disposition: erasedByStep, Step: "location", Section: "location", Owner: "location", Cite: "erasure and export follow the ADR-0011 Q1 pattern; location design 2026-11-15 section 4.2 (owner DPDP line: erased and exported with the account); record docs/design/LOCATION.md"},
+	{Name: "locationConsents", Sub: true, Disposition: erasedByStep, Step: "location", Section: "location", Owner: "location", Cite: "erasure and export follow the ADR-0011 Q1 pattern; location design 2026-11-15 section 4.2 (owner DPDP line: erased and exported with the account); record docs/design/LOCATION.md"},
 	// Key directory (E2EE DM design 2026-11-18, 7.9). users/{uid}/keyDevices/{deviceId} {signatureKey, createdAt, lastSeenAt,
 	// lastResort, poolCount} and its keyPackages/{id} pool {data, createdAt}: public key material and opaque packages, no other
 	// user's uid. Deleting users/{uid} removes neither; the `keys` step (BeforeIdentity, appended last, after location) deletes
@@ -295,6 +296,19 @@ var lifecycleCollections = []collectionRow{
 	// time newest first (never the author id), as bookmarks does. So the sweep finds no owner or authorId residue and
 	// needs no allowlist entry.
 	{Name: "exploreHidden", Sub: true, Disposition: erasedByStep, Step: "explore_hidden", Section: "explore_hidden", Owner: "search", Cite: "erasure and export follow the ADR-0011 Q1 pattern (as bookmarks, ADR-0023 D6, D8); Explore feed RPC design, 2026-12-07"},
+	// Anti-manipulation, trust & ethical engagement roadmap (Phases 2-5, all behind off-by-default flags):
+	// - reporterStats/{uid}: internal abuse-triage reliability weights (FEATURE_REPORT_INTEGRITY).
+	// - riskSignals/{hash}: keyed HMAC-SHA256 device/subnet/content counters with 7-day TTL, no raw PII (FEATURE_ACCOUNT_RISK).
+	// - challenges/{id}, challenges/{id}/votes/{uid}, reviewers/{uid}, posts/{id}/modLog/{entryId}: classification
+	//   challenges and sanitized public moderation logs (FEATURE_CONTENT_CHALLENGES).
+	// - users/{uid}/engagement/streaks: useful-action streak counter (FEATURE_ETHICAL_ENGAGEMENT).
+	{Name: "reporterStats", Disposition: notPersonal, ExportNote: "internal anti-brigading reliability weights, not exported", Owner: "moderation", Cite: "ADR-0011 Q10: platform abuse-prevention telemetry (Phase 2, FEATURE_REPORT_INTEGRITY)"},
+	{Name: "riskSignals", Disposition: notPersonal, ExportNote: "keyed HMAC-SHA256 risk counters with 7-day TTL, no raw PII, not exported", Owner: "identity", Cite: "ADR-0011 Q10: ephemeral hashed abuse signals with 7-day TTL (Phase 3, FEATURE_ACCOUNT_RISK)"},
+	{Name: "challenges", Disposition: notPersonal, ExportNote: "classification challenge records behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation records (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
+	{Name: "votes", Sub: true, Disposition: notPersonal, ExportNote: "peer reviewer challenge votes behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation votes (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
+	{Name: "reviewers", Disposition: notPersonal, ExportNote: "high-reliability peer reviewer pool behind FEATURE_CONTENT_CHALLENGES", Owner: "moderation", Cite: "ADR-0011 Q10: platform moderation reviewer pool (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
+	{Name: "modLog", Sub: true, Disposition: notPersonal, ExportNote: "sanitized public moderation timeline under posts/{id}/modLog, holds no UIDs", Owner: "moderation", Cite: "ADR-0011 Q10: sanitized public moderation log with zero UIDs (Phase 4, FEATURE_CONTENT_CHALLENGES)"},
+	{Name: "engagement", Sub: true, Disposition: notPersonal, ExportNote: "useful-action streak counters under users/{uid}/engagement/streaks behind FEATURE_ETHICAL_ENGAGEMENT", Owner: "engagement", Cite: "ADR-0011 Q10: opt-in useful-action streak counters (Phase 5, FEATURE_ETHICAL_ENGAGEMENT)"},
 }
 
 // gcsPrefixRow is one GCS object namespace.
@@ -308,6 +322,10 @@ var lifecycleGCSPrefixes = []gcsPrefixRow{
 	{Bucket: "exports (private)", Prefix: "<exportId>.json", Disposition: erasedByStep, Step: "identity", Cite: "ADR-0011 Q1 step 5 (objects deleted before the exports docs); 7-day lifecycle rule as backstop"},
 	{Bucket: "media (public-read)", Prefix: "m/<mediaId>[_t].<ext>", Disposition: erasedByStep, Step: "media", Cite: "ADR-0005, ADR-0011 Q1 (the media Eraser deletes by owner; the post_delete job deletes per post)"},
 	{Bucket: "media-upload (private, 2-day lifecycle)", Prefix: "u/<uid>/<mediaId>[_t].<ext>", Disposition: erasedByStep, Step: "media", Cite: "ADR-0005 (the media Eraser deletes any leftover; the bucket lifecycle rule is the backstop)"},
+	// Encrypted chat images (FEATURE_CHAT_MEDIA, messaging/chat_media.go): ciphertext the server cannot read, named by
+	// conversation or group and a keyed digest, never by uid, so no step can find one user's objects. The bucket's 30-day
+	// lifecycle rule (chat_media in infra/terraform/modules/media-buckets) removes every object.
+	{Bucket: "chat-media (private, 30-day lifecycle)", Prefix: "chat/{c/<conversationId>|g/<groupId>}/<digest>", Disposition: notPersonal, Cite: "ADR-0027 D8 (end-to-end ciphertext keyed by conversation, not uid; removed by the 30-day bucket lifecycle rule)"},
 }
 
 // residueAllowance is one thing a post-deletion sweep may still find that mentions the deleted uid. Everything else

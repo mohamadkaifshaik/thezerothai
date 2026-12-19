@@ -21,6 +21,8 @@ var sharedInterceptorCaps = map[string]bool{
 	"messages_daily":        true,
 	keysClaimsDailyName:     true,
 	"beacons_created_daily": true,
+	// account_exports_daily: each export reads the caller's whole data set (accounts audit P2-9).
+	accountExportsDailyName: true,
 }
 
 // sharedCapsCounter is the shared daily counter when RATE_LIMIT_SHARED_DAILY_CAPS is on, else nil (every cap stays in

@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
+	"github.com/dzeroth/dzeroth/backend/internal/location"
 	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 )
 
@@ -20,6 +21,7 @@ const beaconUsage = `  opsctl beacon hide    BEACON_ID --project P [--report R] 
   opsctl beacon restore BEACON_ID --project P [--dry-run]
   opsctl beacon clear-area BEACON_ID --project P [--dry-run]   (removes the plan's area: it leaves Explore Nearby from the next request; prints only beacon_hash, never the area)
   opsctl beacon backfill-membership-ttl --project P [--dry-run]   (stamps expireAt on users/*/beaconMemberships rows written before they carried it: the beacon's, or now when the beacon is gone, so the TTL policy removes them; prints counts only; repeatable)
+  opsctl beacon restamp-areas --project P [--dry-run]   (after a catalogue release that edits neighbours or retires an area into a successor: re-derives areaId, cityId and nearAreaIds of every live plan from the catalogue built into this opsctl, so run it from the release's build; plans whose area no longer resolves are left and counted; prints counts only; repeatable)
   opsctl beacon counts  --project P   (read-only; prints aggregate counts only: beacons_open, beacons_full, beacons_cancelled, beacons_hidden, beacons_ended, participants_requested, participants_accepted; open and full include ended plans not yet swept, ended includes cancelled ones, participants count rows on every beacon until their TTL sweep; while the beaconParticipants.state collection-group index is missing or building they read "unavailable" with a warning on stderr)
 `
 
@@ -34,6 +36,12 @@ func parseBeaconArgs(sub, beaconID string, a modArgs) error {
 	if sub == "backfill-membership-ttl" {
 		if a.report != "" || a.note != "" || beaconID != "" {
 			return usageErr("beacon backfill-membership-ttl takes --project and --dry-run only")
+		}
+		return nil
+	}
+	if sub == "restamp-areas" {
+		if a.report != "" || a.note != "" || beaconID != "" {
+			return usageErr("beacon restamp-areas takes --project and --dry-run only")
 		}
 		return nil
 	}
@@ -52,7 +60,7 @@ func parseBeaconArgs(sub, beaconID string, a modArgs) error {
 	if sub == "" || sub == "hide" || sub == "restore" {
 		return parseHideRestoreArgs("beacon", "beacon", sub, beaconID, beacons.ValidateBeaconID, a)
 	}
-	return usageErr("beacon needs a sub-command: hide, restore, clear-area, backfill-membership-ttl or counts")
+	return usageErr("beacon needs a sub-command: hide, restore, clear-area, backfill-membership-ttl, restamp-areas or counts")
 }
 
 // participantsUnavailable is the value printed for a participant count Firestore refused for a missing index.
@@ -267,5 +275,39 @@ func beaconBackfillMembershipTTL(ctx context.Context, bf beacons.MembershipTTLBa
 		fmt.Fprintf(out, "stopped after %d pages; run it again to continue (stamped rows are skipped)\n", pages)
 	}
 	fmt.Fprintf(out, "audit: beacon backfill-membership-ttl project=%s at=%s dry_run=%t scanned=%d stamped=%d dangling=%d\n", project, now().UTC().Format(time.RFC3339), dryRun, scanned, stamped, dangling)
+	return nil
+}
+
+// beaconRestampAreas is `opsctl beacon restamp-areas` (location audit P2): it pages through beacons/ and brings every
+// live plan's stored area in step with cat (beacons.AreaRestamper), so Nearby finds plans for a catalogue release's new
+// neighbours and successors. Output is counts only, never a beacon id or an area. --dry-run reads and counts.
+func beaconRestampAreas(ctx context.Context, rs beacons.AreaRestamper, cat location.Catalog, project string, dryRun bool, out io.Writer, now func() time.Time) error {
+	if rs == nil || cat == nil {
+		return errors.New("beacon restamp-areas: no beacons repo or catalogue configured")
+	}
+	var scanned, withArea, restamped, unresolved int
+	after := ""
+	pages := 0
+	for ; pages < backfillMaxPages; pages++ {
+		cctx, cancel := context.WithTimeout(ctx, callTimeout)
+		p, err := rs.RestampAreas(cctx, cat, after, backfillPageSize, dryRun, now())
+		cancel()
+		if err != nil {
+			return fmt.Errorf("after %d beacons: %w", scanned, err)
+		}
+		scanned, withArea, restamped, unresolved = scanned+p.Scanned, withArea+p.WithArea, restamped+p.Restamped, unresolved+p.Unresolved
+		if after = p.Next; after == "" {
+			break
+		}
+	}
+	verb := "restamped"
+	if dryRun {
+		verb = "would_restamp"
+	}
+	fmt.Fprintf(out, "catalogue_version=%d\nbeacons_scanned=%d\nplans_live_with_area=%d\nplans_%s=%d\nplans_area_unresolved=%d\n", cat.Version(), scanned, withArea, verb, restamped, unresolved)
+	if after != "" {
+		fmt.Fprintf(out, "stopped after %d pages; run it again to continue (plans in step are skipped)\n", pages)
+	}
+	fmt.Fprintf(out, "audit: beacon restamp-areas project=%s at=%s dry_run=%t catalogue_version=%d scanned=%d restamped=%d unresolved=%d\n", project, now().UTC().Format(time.RFC3339), dryRun, cat.Version(), scanned, restamped, unresolved)
 	return nil
 }

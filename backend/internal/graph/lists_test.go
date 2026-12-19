@@ -285,8 +285,9 @@ func cursorAt(pos int64, uid string) cursor.Cursor {
 	return cursor.Cursor{CreatedAt: time.UnixMicro(pos).UTC(), DocID: uid}
 }
 
-// Own lists: users in caller.blockedBy are hidden, never hydrated, and the page still paginates.
-func TestListOwnArray_HidesBlockedByUsers(t *testing.T) {
+// Own lists: users in caller.blockedBy are listed as unavailable rows (id only, relationship kept) so the caller can
+// still unblock them (H2); nothing of their profile is returned, and paging is unchanged.
+func TestListOwnArray_ShowsBlockedByUsersAsUnavailable(t *testing.T) {
 	repo, dir := ownListFixture(6)
 	l := repo.lists["uid-1"]
 	l.Snapshot.BlockedBy = map[string]bool{"u06": true, "u05": true}
@@ -297,12 +298,56 @@ func TestListOwnArray_HidesBlockedByUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p1.Items) != 0 || p1.NextPageToken == "" {
-		t.Fatalf("p1 = %v token=%q, want an empty page that still continues", uidsOf(p1), p1.NextPageToken)
+	if fmt.Sprint(uidsOf(p1)) != "[u06 u05]" || p1.NextPageToken == "" {
+		t.Fatalf("p1 = %v token=%q, want the two unavailable rows and a next page", uidsOf(p1), p1.NextPageToken)
+	}
+	for _, it := range p1.Items {
+		if !it.Unavailable {
+			t.Fatalf("row %s: Unavailable = false", it.User.UserID)
+		}
+		if it.User.Handle != "" || it.User.DisplayName != "" || it.User.AvatarURL != "" || it.User.Bio != "" {
+			t.Fatalf("row %s leaks profile fields: %+v", it.User.UserID, it.User)
+		}
+		if !it.Relationship.Blocking {
+			t.Fatalf("row %s: relationship lost blocking", it.User.UserID)
+		}
+		wire := toProtoListItem(it)
+		if wire.GetUser().GetHandle() != "" || wire.GetUser().GetDisplayName() != "" || wire.GetBio() != "" || !wire.GetUnavailable() {
+			t.Fatalf("wire row leaks or lacks the flag: %v", wire)
+		}
 	}
 	p2, err := svc.ListBlockedUsers(context.Background(), "uid-1", 2, p1.NextPageToken)
 	if err != nil || fmt.Sprint(uidsOf(p2)) != "[u04 u03]" {
 		t.Fatalf("p2 = %v, %v", uidsOf(p2), err)
+	}
+	for _, it := range p2.Items {
+		if it.Unavailable {
+			t.Fatalf("row %s marked unavailable without a block", it.User.UserID)
+		}
+	}
+}
+
+// Past the blockedBy cap the rows' own graphs decide: a blocker missing from the caller's array is still redacted.
+func TestListOwnArray_OverflowedCallerAsksTheRows(t *testing.T) {
+	repo, dir := ownListFixture(2)
+	l := repo.lists["uid-1"]
+	l.Snapshot.BlockedByOverflow = true
+	repo.lists["uid-1"] = l
+	repo.snapshots["uid-1"] = l.Snapshot
+	repo.snapshots["u02"] = Snapshot{Blocked: map[string]bool{"uid-1": true}}
+	svc := newTestServiceWithDirectory(repo, dir, Deps{CursorKey: []byte("k")})
+
+	p, err := svc.ListBlockedUsers(context.Background(), "uid-1", 10, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range p.Items {
+		if it.User.UserID == "u02" && !it.Unavailable {
+			t.Fatal("an overflow-hidden blocker was returned with its profile")
+		}
+		if it.User.UserID == "u01" && it.Unavailable {
+			t.Fatal("a non-blocker was redacted")
+		}
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
@@ -57,6 +58,9 @@ type contentInfo struct {
 	Excerpt  string
 	ImageIDs []string
 	Words    int
+	// Links is the body's distinct link targets, in order, at most posts.MaxScanLinks: the scam-link check of the
+	// article's post scans them with its caption (Full Story audit P1-4).
+	Links []string
 }
 
 // wordsPerMinute is the reading speed behind ArticlePreview.read_minutes.
@@ -93,7 +97,8 @@ func inspectContent(title, body string, publishing bool) (contentInfo, error) {
 		return contentInfo{}, apierr.Validation("body", "invalid trailing article content")
 	}
 	var text strings.Builder
-	var imageIDs []string
+	var imageIDs, links []string
+	linkSeen := map[string]bool{}
 	seen := make(map[string]bool)
 	for _, b := range blocks {
 		switch b.Kind {
@@ -144,6 +149,10 @@ func inspectContent(title, body string, publishing bool) (contentInfo, error) {
 				if e != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
 					return contentInfo{}, apierr.Validation("body", "article links must be HTTP(S)")
 				}
+				if !linkSeen[r.Link] && len(links) < posts.MaxScanLinks {
+					linkSeen[r.Link] = true
+					links = append(links, r.Link)
+				}
 			}
 			text.WriteString(r.Text)
 		}
@@ -159,7 +168,7 @@ func inspectContent(title, body string, publishing bool) (contentInfo, error) {
 	if len(excerpt) > maxPreviewExcerptRunes {
 		excerpt = excerpt[:maxPreviewExcerptRunes]
 	}
-	return contentInfo{Excerpt: string(excerpt), ImageIDs: imageIDs, Words: countWords(words)}, nil
+	return contentInfo{Excerpt: string(excerpt), ImageIDs: imageIDs, Words: countWords(words), Links: links}, nil
 }
 
 // countWords counts the words of the whitespace-separated fields for the reading time. Scripts written without spaces

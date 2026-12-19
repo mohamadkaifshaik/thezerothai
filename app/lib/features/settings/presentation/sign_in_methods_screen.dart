@@ -183,8 +183,9 @@ class _SignInMethodsBody extends StatelessWidget {
   }
 
   /// Change password: the current password first (a fresh sign-in, so
-  /// Firebase accepts the change), then the new one twice. Nothing is sent
-  /// to the API; Firebase ends the account's other sessions.
+  /// Firebase accepts the change), then the new one twice. Firebase revokes
+  /// the other sessions' refresh tokens, and [AuthRepository.updatePassword]
+  /// ends them on the server too (EndOtherSessions).
   Future<void> _changePassword(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final auth = context.read<AuthRepository>();

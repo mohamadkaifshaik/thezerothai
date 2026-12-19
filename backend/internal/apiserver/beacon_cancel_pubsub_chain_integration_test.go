@@ -55,7 +55,9 @@ func TestBeaconCancelOutbox_PubSubPublishFailureKeepsItem(t *testing.T) {
 	}, func(o *buildOpts) { o.outboxNow = clock.now })
 	bc := beaconsv1connect.NewBeaconServiceClient(http.DefaultClient, e.url)
 	org, p1, p2 := e.newUser(t), e.newUser(t), e.newUser(t)
-	id := beaconWithAccepted(t, bc, "bcps", org, p1, p2) // their request/accept notices fail to publish too (best effort)
+	// Their request/accept notices fail to publish too; since audit P1-1 they are staged in the outbox as well and
+	// reach the topic on the sweep below, so the check counts only this beacon's cancellations.
+	id := beaconWithAccepted(t, bc, "bcps", org, p1, p2)
 	itemPath := outbox.Collection + "/" + beacons.CancelOutboxKind + ":" + id
 
 	cancel := func() {
@@ -91,7 +93,7 @@ func TestBeaconCancelOutbox_PubSubPublishFailureKeepsItem(t *testing.T) {
 	var events []map[string]any
 	for i := 0; i < 20 && len(events) == 0; i++ {
 		for _, m := range e.w328bPullSub(t, sub) {
-			if m["beaconId"] == id {
+			if m["beaconId"] == id && m["type"] == "beacon_cancelled" {
 				events = append(events, m)
 			}
 		}

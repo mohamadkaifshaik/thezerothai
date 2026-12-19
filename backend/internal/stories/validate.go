@@ -136,11 +136,39 @@ func DisplayDomain(ascii string) string {
 		return ascii
 	}
 	for _, label := range strings.Split(uni, ".") {
-		if mixedScript(label) {
+		if mixedScript(label) || latinLookalike(label) {
 			return ascii
 		}
 	}
 	return uni
+}
+
+// latinConfusables are the Cyrillic, Greek and Armenian lower-case letters that read as Latin ones in a domain name
+// (Unicode's confusables data, the letters browsers check whole-script look-alikes with).
+var latinConfusables = func() map[rune]bool {
+	m := map[rune]bool{}
+	for _, r := range "асԁеһіјӏорԛѕԝхуүьҽпгѵѡкмтнвъ" + // Cyrillic
+		"αεικνορτυχωβ" + // Greek
+		"օսցհոնազք" { // Armenian
+		m[r] = true
+	}
+	return m
+}()
+
+// latinLookalike reports whether every letter of label is ASCII or a Latin look-alike, with at least one look-alike: a
+// whole-script imitation such as "аррӏе" (all Cyrillic) that mixedScript lets through because it is one script.
+func latinLookalike(label string) bool {
+	lookalike := false
+	for _, r := range label {
+		switch {
+		case r < 0x80 || !unicode.IsLetter(r):
+		case latinConfusables[r]:
+			lookalike = true
+		default:
+			return false
+		}
+	}
+	return lookalike
 }
 
 // mixedScript reports whether the letters of s come from more than one script.

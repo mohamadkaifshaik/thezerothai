@@ -132,7 +132,7 @@ func (s *service) publishParams(it *ScheduledPost) (PublishParams, bool) {
 		ExpectUpdateTime: it.UpdateTime,
 		Draft: Post{
 			Kind: KindPost, Text: parsed.Text, Hashtags: hashtags, Visibility: VisibilityPublic,
-			PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ReplyPolicy: d.ReplyPolicy,
+			PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ContentLabel: d.ContentLabel, ReplyPolicy: d.ReplyPolicy,
 		},
 		MediaIDs: mediaIDs, MediaAlts: alts,
 		Now: s.now(), TerminalTTL: s.sweep.Limits.TerminalTTL,

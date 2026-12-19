@@ -12,6 +12,7 @@ mixin _ComposerForm on _ComposerHost {
         hasAttachments: state.hasAttachments,
         attachmentsReady: state.attachmentsReady,
         replyAudience: state.replyAudience,
+        contentLabel: state.contentLabel,
         scheduledAt: state.scheduledAt,
         poll: state.poll,
         pollDurationClamped: state.pollDurationClamped,
@@ -159,6 +160,13 @@ mixin _ComposerForm on _ComposerHost {
     emit(state.copyWith(replyAudience: audience));
   }
 
+  /// Picks or clears the post's content classification (`FEATURE_CONTENT_LABELS`).
+  void contentLabelChanged(PostContentLabel label) {
+    if (!canChooseContentLabel || state.isSubmitting) return;
+    if (label == state.contentLabel) return;
+    emit(state.copyWith(contentLabel: label));
+  }
+
   /// Whether the audience picker is offered: `communities` is on and
   /// the caller is not protected (both decided by the screen), a new root post
   /// or quote (never a reply), no schedule time set (SchedulePost takes no
@@ -281,7 +289,13 @@ mixin _ComposerForm on _ComposerHost {
   /// The policy the next CreatePost carries: UNSPECIFIED unless a narrower
   /// audience is allowed and chosen (an explicit Everyone is UNSPECIFIED too).
   @override
+  @override
   ReplyPolicy get _policyToSend => canChooseReplyAudience
       ? state.replyAudience.wire
       : ReplyPolicy.REPLY_POLICY_UNSPECIFIED;
+
+  @override
+  pb.ContentLabel get _contentLabelToSend => canChooseContentLabel
+      ? state.contentLabel.wire
+      : pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED;
 }

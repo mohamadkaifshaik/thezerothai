@@ -84,6 +84,9 @@ const (
 	// GraphServiceListFollowingProcedure is the fully-qualified name of the GraphService's
 	// ListFollowing RPC.
 	GraphServiceListFollowingProcedure = "/dzeroth.graph.v1.GraphService/ListFollowing"
+	// GraphServiceListMutualsProcedure is the fully-qualified name of the GraphService's ListMutuals
+	// RPC.
+	GraphServiceListMutualsProcedure = "/dzeroth.graph.v1.GraphService/ListMutuals"
 	// GraphServiceListBlockedUsersProcedure is the fully-qualified name of the GraphService's
 	// ListBlockedUsers RPC.
 	GraphServiceListBlockedUsersProcedure = "/dzeroth.graph.v1.GraphService/ListBlockedUsers"
@@ -224,12 +227,24 @@ type GraphServiceClient interface {
 	// Accounts a user follows, newest first. Same visibility (the PROTECTED_ACCOUNT rule included), row filtering and
 	// paging and rate limits as ListFollowers (the follow_list_daily cap is shared).
 	ListFollowing(context.Context, *connect.Request[v1.ListFollowingRequest]) (*connect.Response[v1.ListFollowingResponse], error)
+	// Mutuals of user_id for the caller: accounts that follow user_id AND that the caller follows. On the caller's own
+	// profile (user_id = caller) these are the caller's mutual follows; on someone else's they are "followed by people
+	// you follow". Order: the caller's follow order, newest first (stable across pages; a page token names the last
+	// followee scanned). Visibility, NOT_FOUND and PROTECTED_ACCOUNT rules, row filtering (blocks either way, users who
+	// are not ACTIVE) and rate limits are ListFollowers' (the follow_list_daily cap is shared).
+	// Reads: the caller's graph doc (1), then one `followeeId == user_id AND followerId in [<=30 followees]` query per
+	// chunk of the caller's followees, each billed as its matches (minimum 1), scanning at most 10 chunks (300
+	// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
+	// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
+	ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error)
 	// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-	// Users who blocked the caller, and missing or inactive users, are omitted.
+	// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
+	// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
+	// without learning anything about that account.
 	// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
 	ListBlockedUsers(context.Context, *connect.Request[v1.ListBlockedUsersRequest]) (*connect.Response[v1.ListBlockedUsersResponse], error)
 	// Caller's muted accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-	// Users who blocked the caller, and missing or inactive users, are omitted.
+	// Missing or inactive users are omitted; a user who blocked the caller is an unavailable row (see ListBlockedUsers).
 	// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
 	ListMutedUsers(context.Context, *connect.Request[v1.ListMutedUsersRequest]) (*connect.Response[v1.ListMutedUsersResponse], error)
 }
@@ -329,6 +344,13 @@ func NewGraphServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		listMutuals: connect.NewClient[v1.ListMutualsRequest, v1.ListMutualsResponse](
+			httpClient,
+			baseURL+GraphServiceListMutualsProcedure,
+			connect.WithSchema(graphServiceMethods.ByName("ListMutuals")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listBlockedUsers: connect.NewClient[v1.ListBlockedUsersRequest, v1.ListBlockedUsersResponse](
 			httpClient,
 			baseURL+GraphServiceListBlockedUsersProcedure,
@@ -361,6 +383,7 @@ type graphServiceClient struct {
 	listSuggestedUsers     *connect.Client[v1.ListSuggestedUsersRequest, v1.ListSuggestedUsersResponse]
 	listFollowers          *connect.Client[v1.ListFollowersRequest, v1.ListFollowersResponse]
 	listFollowing          *connect.Client[v1.ListFollowingRequest, v1.ListFollowingResponse]
+	listMutuals            *connect.Client[v1.ListMutualsRequest, v1.ListMutualsResponse]
 	listBlockedUsers       *connect.Client[v1.ListBlockedUsersRequest, v1.ListBlockedUsersResponse]
 	listMutedUsers         *connect.Client[v1.ListMutedUsersRequest, v1.ListMutedUsersResponse]
 }
@@ -428,6 +451,11 @@ func (c *graphServiceClient) ListFollowers(ctx context.Context, req *connect.Req
 // ListFollowing calls dzeroth.graph.v1.GraphService.ListFollowing.
 func (c *graphServiceClient) ListFollowing(ctx context.Context, req *connect.Request[v1.ListFollowingRequest]) (*connect.Response[v1.ListFollowingResponse], error) {
 	return c.listFollowing.CallUnary(ctx, req)
+}
+
+// ListMutuals calls dzeroth.graph.v1.GraphService.ListMutuals.
+func (c *graphServiceClient) ListMutuals(ctx context.Context, req *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error) {
+	return c.listMutuals.CallUnary(ctx, req)
 }
 
 // ListBlockedUsers calls dzeroth.graph.v1.GraphService.ListBlockedUsers.
@@ -572,12 +600,24 @@ type GraphServiceHandler interface {
 	// Accounts a user follows, newest first. Same visibility (the PROTECTED_ACCOUNT rule included), row filtering and
 	// paging and rate limits as ListFollowers (the follow_list_daily cap is shared).
 	ListFollowing(context.Context, *connect.Request[v1.ListFollowingRequest]) (*connect.Response[v1.ListFollowingResponse], error)
+	// Mutuals of user_id for the caller: accounts that follow user_id AND that the caller follows. On the caller's own
+	// profile (user_id = caller) these are the caller's mutual follows; on someone else's they are "followed by people
+	// you follow". Order: the caller's follow order, newest first (stable across pages; a page token names the last
+	// followee scanned). Visibility, NOT_FOUND and PROTECTED_ACCOUNT rules, row filtering (blocks either way, users who
+	// are not ACTIVE) and rate limits are ListFollowers' (the follow_list_daily cap is shared).
+	// Reads: the caller's graph doc (1), then one `followeeId == user_id AND followerId in [<=30 followees]` query per
+	// chunk of the caller's followees, each billed as its matches (minimum 1), scanning at most 10 chunks (300
+	// followees) per call, so a page may be short or empty with a next_page_token: keep following it. Hydration as
+	// ListFollowers. page_size 0 => 20, clamped to 1..50; page_token as ListFollowers.
+	ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error)
 	// Caller's blocked accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-	// Users who blocked the caller, and missing or inactive users, are omitted.
+	// Missing or inactive users are omitted. A user who also blocked the caller is listed as an unavailable row
+	// (UserListItem.unavailable: user carries only user_id, no profile fields) so the caller can still unblock them,
+	// without learning anything about that account.
 	// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
 	ListBlockedUsers(context.Context, *connect.Request[v1.ListBlockedUsersRequest]) (*connect.Response[v1.ListBlockedUsersResponse], error)
 	// Caller's muted accounts (from graph doc, newest first) hydrated with GetAll users (cached 60 s).
-	// Users who blocked the caller, and missing or inactive users, are omitted.
+	// Missing or inactive users are omitted; a user who blocked the caller is an unavailable row (see ListBlockedUsers).
 	// A page that finds a uid with no users doc removes that stale entry (one ArrayRemove of at most 50 ids).
 	ListMutedUsers(context.Context, *connect.Request[v1.ListMutedUsersRequest]) (*connect.Response[v1.ListMutedUsersResponse], error)
 }
@@ -673,6 +713,13 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	graphServiceListMutualsHandler := connect.NewUnaryHandler(
+		GraphServiceListMutualsProcedure,
+		svc.ListMutuals,
+		connect.WithSchema(graphServiceMethods.ByName("ListMutuals")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	graphServiceListBlockedUsersHandler := connect.NewUnaryHandler(
 		GraphServiceListBlockedUsersProcedure,
 		svc.ListBlockedUsers,
@@ -715,6 +762,8 @@ func NewGraphServiceHandler(svc GraphServiceHandler, opts ...connect.HandlerOpti
 			graphServiceListFollowersHandler.ServeHTTP(w, r)
 		case GraphServiceListFollowingProcedure:
 			graphServiceListFollowingHandler.ServeHTTP(w, r)
+		case GraphServiceListMutualsProcedure:
+			graphServiceListMutualsHandler.ServeHTTP(w, r)
 		case GraphServiceListBlockedUsersProcedure:
 			graphServiceListBlockedUsersHandler.ServeHTTP(w, r)
 		case GraphServiceListMutedUsersProcedure:
@@ -778,6 +827,10 @@ func (UnimplementedGraphServiceHandler) ListFollowers(context.Context, *connect.
 
 func (UnimplementedGraphServiceHandler) ListFollowing(context.Context, *connect.Request[v1.ListFollowingRequest]) (*connect.Response[v1.ListFollowingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.ListFollowing is not implemented"))
+}
+
+func (UnimplementedGraphServiceHandler) ListMutuals(context.Context, *connect.Request[v1.ListMutualsRequest]) (*connect.Response[v1.ListMutualsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.graph.v1.GraphService.ListMutuals is not implemented"))
 }
 
 func (UnimplementedGraphServiceHandler) ListBlockedUsers(context.Context, *connect.Request[v1.ListBlockedUsersRequest]) (*connect.Response[v1.ListBlockedUsersResponse], error) {

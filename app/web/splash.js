@@ -19,5 +19,9 @@
     // In case transitionend never fires (background tab).
     setTimeout(function () { if (el.isConnected) el.remove(); }, 600);
   }
+  if (document.querySelector('flutter-view, flt-glass-pane')) {
+    remove();
+    return;
+  }
   window.addEventListener('flutter-first-frame', remove, { once: true });
 })();

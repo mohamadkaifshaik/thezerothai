@@ -88,7 +88,7 @@ class _ExploreScreenState extends State<ExploreScreen>
   bool _feedMade = false;
   bool _feedStarted = false;
 
-  late ExploreTab _tab = widget.initialTab ?? ExploreTab.explore;
+  late ExploreTab _tab = widget.initialTab ?? ExploreTab.forYou;
 
   /// This visit's seed for which grid clips autoplay: drawn once, kept
   /// across scrolls, refreshes and tab switches.
@@ -118,9 +118,16 @@ class _ExploreScreenState extends State<ExploreScreen>
     } on ProviderNotFoundException {
       areaChanges = null;
     }
+    GraphRepository? graph;
+    try {
+      graph = context.read<GraphRepository>();
+    } on ProviderNotFoundException {
+      graph = null;
+    }
     final cubit = NearbyPlansCubit(
       repository: context.read<BeaconsRepository>(),
       areaChanges: areaChanges,
+      relationshipChanges: graph == null ? null : relationshipChangesOf(graph),
     )..load();
     _nearbySub = cubit.stream.listen((s) {
       if (s.load == NearbyLoad.disabled && mounted && !_nearbyOff) {

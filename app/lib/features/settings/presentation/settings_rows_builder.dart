@@ -121,6 +121,7 @@ class _SettingsRows {
     required this.editProfile,
     required this.changeHandle,
     required this.signInMethods,
+    required this.subscription,
     required this.signInMethodsReviewBanner,
     required this.scheduled,
     required this.appearance,
@@ -152,6 +153,11 @@ class _SettingsRows {
   final Widget? editProfile;
   final Widget? changeHandle;
   final Widget? signInMethods;
+
+  /// Plus status, Restore purchases and Manage subscription: in every build
+  /// that has billing (a [SubscriptionCubit]), whatever the `shells` flag says,
+  /// so a subscriber can always restore or cancel (Premium audit P1-3).
+  final Widget? subscription;
   final Widget? signInMethodsReviewBanner;
   final Widget? scheduled;
 
@@ -198,6 +204,7 @@ class _SettingsRows {
       ?editProfile,
       ?changeHandle,
       ?signInMethods,
+      ?subscription,
       ?export,
       ?unsent,
       ?deleteAccount,
@@ -232,6 +239,7 @@ class _SettingsRows {
       switch (category) {
         SettingsCategory.account => [
           ('Profile', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
+          if (subscription case final row?) ('Subscription', [row]),
           ('Data', [?export, ?unsent, ?deleteAccount]),
         ],
         _ => [(category.label, of(category))],
@@ -243,7 +251,10 @@ class _SettingsRows {
   List<(String?, List<Widget>)> landingGroups({required bool phone}) {
     if (phone) {
       return [
-        ('Your account', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
+        (
+          'Your account',
+          [?editProfile, ?changeHandle, ?email, ?signInMethods, ?subscription],
+        ),
         (
           'Privacy & safety',
           [
@@ -267,7 +278,10 @@ class _SettingsRows {
       ];
     }
     return [
-      ('Your account', [?editProfile, ?changeHandle, ?email, ?signInMethods]),
+      (
+        'Your account',
+        [?editProfile, ?changeHandle, ?email, ?signInMethods, ?subscription],
+      ),
       (
         'Privacy & safety',
         [
@@ -318,6 +332,7 @@ class _SettingsRows {
         if (changeHandle != null) 'handle',
         if (email != null) 'email',
         if (signInMethods != null) 'sign-in methods',
+        if (subscription != null) 'subscription',
         if (export != null || unsent != null || deleteAccount != null)
           'your data',
       ],
@@ -375,6 +390,10 @@ _SettingsRows _rowsFor(
   final lifecycleEnabled = isAccountLifecycleEnabled(context);
   final deleteEnabled = isAccountDeleteEnabled(context);
   final signInMethodsEnabled = isFeatureEnabled(context, kFeatureSignInMethods);
+  // Billing is configured in this build (Premium audit P1-3).
+  final billingConfigured = context.select<SubscriptionCubit?, bool>(
+    (cubit) => cubit != null,
+  );
   final signInMethodsNeedReview = context.select(
     (OnboardingBloc bloc) => bloc.state.signInMethodsNeedReview,
   );
@@ -509,6 +528,19 @@ _SettingsRows _rowsFor(
                 : null,
             selected: isSelected(AppRouter.signInMethodsPath),
             onTap: () => open(AppRouter.signInMethodsPath),
+          )
+        : null,
+    // The Subscriptions dialog: pushed with the in-app extra on every layout
+    // (a `go` would carry none and land Home), so it opens with `shells` off.
+    subscription: billingConfigured
+        ? SettingsRow(
+            icon: Icons.workspace_premium_outlined,
+            title: kSubscriptionRowTitle,
+            subtitle: kSubscriptionRowSubtitle,
+            onTap: () => context.push(
+              AppRouter.premiumPath,
+              extra: kUpsellPushExtra,
+            ),
           )
         : null,
     signInMethodsReviewBanner: signInMethodsEnabled && signInMethodsNeedReview
@@ -688,6 +720,10 @@ _SettingsRows _rowsFor(
 
 /// The theme row's title.
 const kAppearanceTitle = 'Appearance';
+
+/// The Subscription row (builds with billing only).
+const kSubscriptionRowTitle = 'Subscription';
+const kSubscriptionRowSubtitle = 'Plus, restore purchases, manage or cancel';
 
 String _maskedEmail(String email) {
   final separator = email.lastIndexOf('@');

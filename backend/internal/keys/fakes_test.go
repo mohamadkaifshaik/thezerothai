@@ -399,6 +399,8 @@ type fakeFlags struct {
 	off bool
 	// hold is DeviceHoldFlag per uid (off unless set; off globally with off).
 	hold map[string]bool
+	// signed is SignedWritesFlag per uid (off unless set; off globally with off).
+	signed map[string]bool
 }
 
 func (f fakeFlags) Enabled(uid, name string) bool {
@@ -407,6 +409,8 @@ func (f fakeFlags) Enabled(uid, name string) bool {
 		return !f.off && f.on[uid]
 	case DeviceHoldFlag:
 		return !f.off && f.hold[uid]
+	case SignedWritesFlag:
+		return !f.off && f.signed[uid]
 	}
 	return false
 }

@@ -67,6 +67,7 @@ type modArgs struct {
 }
 
 const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED] [--limit N (default 20, max 50)]
+  opsctl reports clusters --project P [--limit N (default 20, max 50)]   (anti-brigading cluster view by target)
   opsctl reports show     --project P --id REPORT
   opsctl reports resolve  --project P --id REPORT --resolution NO_ACTION|DISMISSED [--note TEXT]
                           (TAKEDOWN, SUSPENDED and PROFILE_CLEARED are set by takedown-post / suspend-user / clear-profile-fields --report;
@@ -79,6 +80,8 @@ const modUsage = `  opsctl reports list     --project P [--status OPEN|RESOLVED]
                           and evidence expire again, counted from now. Re-running either one repairs an interrupted run)
   opsctl takedown-post    --project P --post POSTID [--report REPORT] [--note TEXT]
   opsctl restore-post     --project P --post POSTID
+  opsctl lockdown-post    --project P --post POSTID [--note TEXT] [--dry-run]   (24h content lockdown)
+  opsctl unlock-post      --project P --post POSTID [--dry-run]                 (lift content lockdown)
   opsctl suspend-user     --project P --uid U [--report REPORT] [--dry-run]   (hides every post, waits ~75 s, settle pass)
   opsctl unsuspend-user   --project P --uid U [--dry-run]                    (restores only suspension-hidden posts)
   opsctl messages takedown CONVERSATION_ID:MESSAGE_ID --project P [--report REPORT] [--note TEXT] [--dry-run]
@@ -107,6 +110,33 @@ func reportsCommand(ctx context.Context, b *backends, sub string, a modArgs, out
 	cctx, cancel := context.WithTimeout(ctx, callTimeout)
 	defer cancel()
 	switch sub {
+	case "clusters":
+		lister, ok := b.reports.(interface {
+			ListOpenClusters(context.Context, int) ([]moderation.Case, error)
+		})
+		if !ok {
+			return errors.New("opsctl: reports backend does not support cluster listing")
+		}
+		cases, err := lister.ListOpenClusters(cctx, a.limit)
+		if err != nil {
+			return err
+		}
+		if len(cases) == 0 {
+			fmt.Fprintln(out, "no open report clusters")
+			return nil
+		}
+		fmt.Fprintln(out, "CASE_ID\tTARGET\tREPORTERS\tWEIGHTED\tDEVICES\tSUBNETS\tBURST_5M\tYOUNG\tLOCKED\tLAST_BURST")
+		for _, c := range cases {
+			burst := "-"
+			if c.Cluster.LastBurstAt != nil && !c.Cluster.LastBurstAt.IsZero() {
+				burst = c.Cluster.LastBurstAt.UTC().Format(time.RFC3339)
+			}
+			fmt.Fprintf(out, "%s\t%s:%s\t%d\t%.2f\t%d\t%d\t%d\t%d\t%v\t%s\n",
+				c.ID, c.TargetType, c.TargetID, c.ReporterCount, c.Weighted,
+				c.Cluster.UniqueDevices, c.Cluster.UniqueSubnets, c.Cluster.BurstCount5m,
+				c.Cluster.YoungAccountCount, c.Cluster.LockedDown, burst)
+		}
+		return nil
 	case "list":
 		st := moderation.Status(strings.ToUpper(a.status))
 		if st == "" {
@@ -247,6 +277,37 @@ func printEncryptedMessageEvidence(out io.Writer, e *moderation.Evidence) {
 	if e.SharedPostID != "" {
 		fmt.Fprintf(out, "evidence shared post %s\n", e.SharedPostID)
 	}
+}
+
+func setPostLockdown(ctx context.Context, b *backends, a modArgs, locked bool, out io.Writer, now func() time.Time) error {
+	if !postIDRe.MatchString(a.post) {
+		return usageErr("--post must be a 19-digit post id")
+	}
+	locker, ok := b.moderator.(interface {
+		SetPostLockdown(context.Context, string, bool, string, time.Time) error
+	})
+	if !ok {
+		return errors.New("opsctl: posts backend does not support lockdown")
+	}
+	var expiresAt time.Time
+	if locked {
+		expiresAt = now().UTC().Add(posts.DefaultLockdownDuration)
+	}
+	if a.dryRun {
+		fmt.Fprintf(out, "dry-run: lockdown=%v post=%s expires=%s\n", locked, a.post, expiresAt.Format(time.RFC3339))
+		return nil
+	}
+	cctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	if err := locker.SetPostLockdown(cctx, a.post, locked, a.note, expiresAt); err != nil {
+		return err
+	}
+	if locked {
+		fmt.Fprintf(out, "post %s locked down until %s\n", a.post, expiresAt.Format(time.RFC3339))
+	} else {
+		fmt.Fprintf(out, "post %s lockdown lifted\n", a.post)
+	}
+	return nil
 }
 
 func printReport(out io.Writer, r moderation.Report) {

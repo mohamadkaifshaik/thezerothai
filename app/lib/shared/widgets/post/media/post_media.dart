@@ -10,6 +10,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../media/media_cache_key.dart';
 import '../../../media/media_link.dart';
 import '../../../../features/posts/data/posts_repository.dart';
+import '../../../../features/posts/domain/content_label.dart';
+import '../card/post_content_label_badge.dart';
 import '../../../../features/media/domain/media_feature_flag.dart'
     show kMaxPostImages;
 import '../../../../features/media/domain/image_processor.dart'
@@ -97,7 +99,12 @@ class PostMedia extends StatelessWidget {
     this.communityReferenceStyle = false,
     this.maxHeight,
     this.maxRowHeight,
+    this.postMadeWithAi = false,
   });
+
+  /// Legacy fallback from `Post.made_with_ai` when per-media `is_ai_generated`
+  /// is unset.
+  final bool postMadeWithAi;
 
   /// Holds a single frame to this height at every width (a reply in the
   /// thread, the reply composer's preview): the width shrinks with it, so the
@@ -295,6 +302,7 @@ class PostMedia extends StatelessWidget {
           final rawChild = _MediaTile(
             media: items[index],
             useFullImage: useFullImage,
+            postMadeWithAi: postMadeWithAi,
             onOpen: open(index),
             communityReferenceStyle: communityReferenceStyle,
             onExpiredError: onExpiredError,
@@ -773,6 +781,7 @@ class _MediaTile extends StatelessWidget {
   const _MediaTile({
     required this.media,
     required this.useFullImage,
+    this.postMadeWithAi = false,
     this.onOpen,
     this.communityReferenceStyle = false,
     this.onExpiredError,
@@ -782,6 +791,7 @@ class _MediaTile extends StatelessWidget {
 
   final common.MediaRef media;
   final bool useFullImage;
+  final bool postMadeWithAi;
   final FreshLink? freshLink;
 
   final VoidCallback? onOpen;
@@ -817,14 +827,25 @@ class _MediaTile extends StatelessWidget {
                 ),
         ),
         media.altText,
+        aiGenerated: mediaHasAiDisclosure(
+          media,
+          postMadeWithAi: postMadeWithAi,
+        ),
       );
     }
     if (media.contentType == kGifContentType) {
-      return _GifTile(
-        key: ValueKey(media.url),
-        media: media,
-        onExpiredError: onExpiredError,
-        onRetry: onRetry,
+      return _withAltChip(
+        _GifTile(
+          key: ValueKey(media.url),
+          media: media,
+          onExpiredError: onExpiredError,
+          onRetry: onRetry,
+        ),
+        '',
+        aiGenerated: mediaHasAiDisclosure(
+          media,
+          postMadeWithAi: postMadeWithAi,
+        ),
       );
     }
     final colors = Theme.of(context).colorScheme;
@@ -890,19 +911,27 @@ class _MediaTile extends StatelessWidget {
               ],
             ),
       media.altText,
+      aiGenerated: mediaHasAiDisclosure(media, postMadeWithAi: postMadeWithAi),
     );
   }
 }
 
 /// The ALT chip is a sibling of the image's semantics node (which excludes
 /// its subtree), so a screen reader reaches both.
-Widget _withAltChip(Widget image, String alt) {
-  if (alt.isEmpty) return image;
+Widget _withAltChip(Widget image, String alt, {bool aiGenerated = false}) {
+  if (alt.isEmpty && !aiGenerated) return image;
   return Stack(
     fit: StackFit.expand,
     children: [
       image,
-      PositionedDirectional(bottom: 0, start: 0, child: AltTextChip(text: alt)),
+      if (aiGenerated)
+        const PositionedDirectional(
+          top: AppSpacing.xs,
+          start: AppSpacing.xs,
+          child: AiGeneratedBadge(onDarkOverlay: true),
+        ),
+      if (alt.isNotEmpty)
+        PositionedDirectional(bottom: 0, start: 0, child: AltTextChip(text: alt)),
     ],
   );
 }

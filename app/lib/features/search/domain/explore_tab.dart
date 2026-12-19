@@ -16,6 +16,6 @@ ExploreTab? exploreTabOfLink(String? value) => switch (value) {
   _ => null,
 };
 
-/// [selected] when it is still offered, else Explore.
+/// [selected] when it is still offered, else For you.
 ExploreTab resolveExploreTab(ExploreTab selected, List<ExploreTab> tabs) =>
-    tabs.contains(selected) ? selected : ExploreTab.explore;
+    tabs.contains(selected) ? selected : ExploreTab.forYou;

@@ -163,6 +163,68 @@ void main() {
     });
   });
 
+  test('a rate-limited batch is sent again after the wait (E-12)', () {
+    fakeAsync((async) {
+      final tracker = build()..markSeen('a');
+      failWith = const RateLimitedException(
+        'slow down',
+        retryAfter: Duration(seconds: 45),
+      );
+      async.elapse(const Duration(seconds: 30));
+      expect(sent, hasLength(1));
+      expect(tracker.pendingCount, 1, reason: 'the batch waits again');
+
+      // A new id joins the queue behind the batch that waits.
+      tracker.markSeen('b');
+      failWith = null;
+      async.elapse(const Duration(seconds: 44));
+      expect(sent, hasLength(1));
+      async.elapse(const Duration(seconds: 1));
+      expect(sent, [
+        ['a'],
+        ['a', 'b'],
+      ]);
+      expect(tracker.pendingCount, 0);
+    });
+  });
+
+  test('a batch still limited after every retry is dropped', () {
+    fakeAsync((async) {
+      final tracker = build()..markSeen('a');
+      failWith = const RateLimitedException('slow down');
+      async.elapse(const Duration(minutes: 30));
+      expect(sent, hasLength(1 + ImpressionTracker.maxRateLimitRetries));
+      expect(tracker.pendingCount, 0);
+      expect(tracker.active, isTrue);
+    });
+  });
+
+  test('a daily limit drops the batch without a retry', () {
+    fakeAsync((async) {
+      final tracker = build()..markSeen('a');
+      failWith = const RateLimitedException(
+        'daily',
+        limitName: 'impressions_daily',
+      );
+      async.elapse(const Duration(minutes: 10));
+      expect(sent, hasLength(1));
+      expect(tracker.pendingCount, 0);
+    });
+  });
+
+  test('at most maxPending ids wait; the oldest go first', () {
+    fakeAsync((async) {
+      final tracker = build();
+      for (var i = 0; i < ImpressionTracker.maxPending + 20; i++) {
+        tracker.markSeen('p$i');
+      }
+      expect(tracker.pendingCount, ImpressionTracker.maxPending);
+      tracker.flush();
+      async.flushMicrotasks();
+      expect(sent.first.first, 'p20');
+    });
+  });
+
   test('reset (sign-out) drops pending ids unsent', () {
     fakeAsync((async) {
       final tracker = build()..markSeen('a');

@@ -39,6 +39,7 @@ func defaultRateLimitCfg() config.Config {
 	// Share limits (the config.Load defaults).
 	cfg.RateLimit.SharesPerUserPerMinute = 20
 	cfg.RateLimit.SharesRecordedPerDay = 300
+	cfg.RateLimit.EngagementMutationsPerDay = 1000 // LikePost, UnlikePost, RepostPost, UndoRepost
 	// Impression limits (the config.Load defaults).
 	cfg.RateLimit.ImpressionsPerUserPerMinute = 6
 	cfg.RateLimit.ImpressionsRecordedPerDay = 500
@@ -47,6 +48,9 @@ func defaultRateLimitCfg() config.Config {
 	cfg.RateLimit.SearchPostsPerUserPerMinute = 20
 	cfg.RateLimit.SearchDirectoryPerUserPerMinute = 20
 	cfg.RateLimit.ExploreHiddenPerDay = 300            // MarkNotInterested
+	cfg.RateLimit.StoryNodesAddedPerDay = 20           // AddStoryNode
+	cfg.RateLimit.StoryVotesPerDay = 300               // VoteStoryNode
+	cfg.RateLimit.StoryReportsPerDay = 50              // ReportStoryNode
 	cfg.RateLimit.NotificationPrefsUpdatesPerDay = 100 // UpdateNotificationPrefs
 	// Follow request limits (the config.Load default).
 	cfg.RateLimit.FollowRequestsRespondPerUserPerMinute = 60

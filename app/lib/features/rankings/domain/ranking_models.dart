@@ -299,13 +299,16 @@ class LeaderboardData {
       nextRefreshAt != null &&
       now.isBefore(nextRefreshAt!);
 
-  LeaderboardData copyWith({ViewerRank? viewerRank}) => LeaderboardData(
+  LeaderboardData copyWith({
+    ViewerRank? viewerRank,
+    List<LeaderboardEntry>? entries,
+  }) => LeaderboardData(
     scope: scope,
     geoCode: geoCode,
     regionLabel: regionLabel,
     window: window,
     category: category,
-    entries: entries,
+    entries: entries ?? this.entries,
     viewerRank: viewerRank ?? this.viewerRank,
     updatedAt: updatedAt,
     nextRefreshAt: nextRefreshAt,

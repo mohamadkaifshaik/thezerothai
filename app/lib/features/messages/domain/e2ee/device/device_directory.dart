@@ -93,6 +93,35 @@ bool deferralOutlasted({
 
 final RegExp _serverDeviceId = RegExp(r'^[A-Za-z0-9_-]{16,64}$');
 
+/// The wire devices of one directory answer as [DirectoryDevice]s. A
+/// malformed entry (an id or a key the contract does not allow) or a device
+/// id listed twice throws [FormatException]: the whole list then reads as
+/// unreadable rather than shorter. A device the server still holds
+/// (`held_until` after [now], the new-device hold, audit P1-14) reads as
+/// inactive: it is never added (the server refuses it as a welcome target)
+/// and never removed, exactly as an inactive one.
+List<DirectoryDevice> directoryDevicesOf(
+  List<pb.KeyDevice> devices,
+  DateTime now,
+) {
+  final seen = <String>{};
+  return [
+    for (final d in devices)
+      if (_serverDeviceId.hasMatch(d.deviceId) &&
+          d.signaturePublicKey.length == 32 &&
+          seen.add(d.deviceId))
+        DirectoryDevice(
+          deviceId: Uint8List.fromList(utf8.encode(d.deviceId)),
+          signatureKey: Uint8List.fromList(d.signaturePublicKey),
+          inactive:
+              d.inactive ||
+              (d.hasHeldUntil() && d.heldUntil.toDateTime().isAfter(now)),
+        )
+      else
+        throw const FormatException('device'),
+  ];
+}
+
 /// The device lists of the caller (`ListMyKeyDevices`) and of peers
 /// (`GetKeyDevices`), each call counted in [budget]. It decides nothing about
 /// removals: callers do, from the [DeviceList] values and their times.
@@ -424,31 +453,9 @@ class DeviceDirectory {
     }
   }
 
-  /// The wire devices as directory devices; a malformed entry (an id or a key
-  /// the contract does not allow) or a device id listed twice fails the whole
-  /// list, which then reads as unreadable rather than shorter.
-  List<DirectoryDevice> _convert(List<pb.KeyDevice> devices) {
-    final seen = <String>{};
-    return [
-      for (final d in devices)
-        if (_serverDeviceId.hasMatch(d.deviceId) &&
-            d.signaturePublicKey.length == 32 &&
-            seen.add(d.deviceId))
-          DirectoryDevice(
-            deviceId: Uint8List.fromList(utf8.encode(d.deviceId)),
-            signatureKey: Uint8List.fromList(d.signaturePublicKey),
-            // The new-device hold (audit P1-14): an own device the server
-            // still holds is never added (the server refuses it as a welcome
-            // target) and never removed, exactly as an inactive one.
-            inactive: d.inactive || _held(d),
-          )
-        else
-          throw const FormatException('device'),
-    ];
-  }
-
-  bool _held(pb.KeyDevice d) =>
-      d.hasHeldUntil() && d.heldUntil.toDateTime().isAfter(_now());
+  /// The wire devices as directory devices ([directoryDevicesOf]).
+  List<DirectoryDevice> _convert(List<pb.KeyDevice> devices) =>
+      directoryDevicesOf(devices, _now());
 
   Future<T> _deadline<T>(Future<T> call) => call.timeout(kMlsRpcTimeout);
 }

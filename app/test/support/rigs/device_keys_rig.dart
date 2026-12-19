@@ -13,6 +13,7 @@ import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/keys/data/keys_repository.dart';
 import 'package:dzeroth/features/keys/domain/device_keys_service.dart';
+import 'package:dzeroth/features/keys/domain/pending_device_removals.dart';
 
 import '../fakes/fake_crypto_engine.dart';
 import '../fakes/fake_key_server.dart';
@@ -31,6 +32,9 @@ class RecordingKeyEngine implements CryptoEngine {
 
   /// Thrown by the next createDevice when set.
   MlsException? failCreate;
+
+  /// Thrown by every generateKeyPackages while set.
+  MlsException? failGenerate;
 
   @override
   Future<Uint8List> randomBytes(int length) {
@@ -58,6 +62,8 @@ class RecordingKeyEngine implements CryptoEngine {
   }) async {
     log.add('engine.generate:$count:$lastResort');
     generated.add((count, lastResort));
+    final fail = failGenerate;
+    if (fail != null) throw fail;
     final r = await _inner.generateKeyPackages(
       deviceState,
       count: count,
@@ -66,6 +72,19 @@ class RecordingKeyEngine implements CryptoEngine {
     lastGenerated = r;
     return r;
   }
+
+  /// Signs key writes (Keys audit K-2). Not logged, so the engine order the
+  /// tests pin is the same with signing.
+  @override
+  Future<Uint8List> approveDevice(
+    Uint8List deviceState, {
+    required Uint8List approvedDeviceId,
+    required Uint8List approvedSignatureKey,
+  }) => _inner.approveDevice(
+    deviceState,
+    approvedDeviceId: approvedDeviceId,
+    approvedSignatureKey: approvedSignatureKey,
+  );
 
   @override
   Object? noSuchMethod(Invocation invocation) =>
@@ -100,6 +119,11 @@ class DeviceKeysRig {
   /// What the service's foreground check answers.
   bool foreground = true;
 
+  /// The device state sizes the service shrinks and stops generation at
+  /// (Keys audit K-3; set before [launch]).
+  int stateSoftLimit = kDeviceStateSoftLimit;
+  int stateHardLimit = kDeviceStateHardLimit;
+
   /// The service's client deadline on list/register/upload.
   Duration rpcTimeout = kDeviceKeysRpcTimeout;
 
@@ -108,6 +132,20 @@ class DeviceKeysRig {
 
   /// Whether the vault held a device when each register reached the server.
   final List<bool> deviceAtRegister = [];
+
+  /// The device settings behind [pendingRemovals] (they outlive [launch]).
+  final Map<String, String> settings = {};
+
+  /// Auth audit P3-5: set before [launch] to keep unconfirmed sign-out
+  /// removals in [settings]; null (the default) keeps none.
+  PendingDeviceRemovals? pendingRemovals;
+
+  /// A [PendingDeviceRemovals] over [settings].
+  PendingDeviceRemovals settingsRemovals() => PendingDeviceRemovals(
+    readSetting: (k) async => settings[k],
+    writeSetting: (k, v) async => settings[k] = v,
+    deleteSetting: (k) async => settings.remove(k),
+  );
 
   late VaultSession session;
   late DeviceKeysService service;
@@ -169,6 +207,9 @@ class DeviceKeysRig {
       rpcTimeout: rpcTimeout,
       isForeground: () => foreground,
       onUnexpectedError: (error, _) => reported.add(error),
+      pendingRemovals: pendingRemovals,
+      deviceStateSoftLimit: stateSoftLimit,
+      deviceStateHardLimit: stateHardLimit,
     );
     session
       ..addVaultReadyHook(service.onVaultReady)

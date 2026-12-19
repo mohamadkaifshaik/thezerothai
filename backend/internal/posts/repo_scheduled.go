@@ -126,6 +126,7 @@ type scheduledDraftDoc struct {
 	ReplyPolicy     string     `firestore:"replyPolicy,omitempty"`
 	PaidPartnership bool       `firestore:"paidPartnership,omitempty"`
 	MadeWithAI      bool       `firestore:"madeWithAi,omitempty"`
+	ContentLabel    string     `firestore:"contentLabel,omitempty"`
 }
 
 func mediaRefsToDocs(refs []MediaRef) []mediaDoc {
@@ -134,7 +135,7 @@ func mediaRefsToDocs(refs []MediaRef) []mediaDoc {
 	}
 	out := make([]mediaDoc, len(refs))
 	for i, m := range refs {
-		out[i] = mediaDoc{MediaID: m.ID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels}
+		out[i] = mediaDoc{MediaID: m.ID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels, IsAIGenerated: m.IsAIGenerated}
 	}
 	return out
 }
@@ -145,7 +146,7 @@ func mediaDocsToRefs(docs []mediaDoc) []MediaRef {
 	}
 	out := make([]MediaRef, len(docs))
 	for i, m := range docs {
-		out[i] = MediaRef{ID: m.MediaID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels}
+		out[i] = MediaRef{ID: m.MediaID, URL: m.URL, ThumbURL: m.ThumbURL, Width: m.Width, Height: m.Height, Blurhash: m.Blurhash, AltText: m.AltText, ContentType: m.ContentType, VideoLabels: m.VideoLabels, IsAIGenerated: m.IsAIGenerated}
 	}
 	return out
 }
@@ -159,7 +160,7 @@ func toScheduledDoc(p *ScheduledPost) scheduledDoc {
 	if dr := p.Draft; dr != nil {
 		d.Draft = &scheduledDraftDoc{
 			Text: dr.Text, Media: mediaRefsToDocs(dr.Media), ReplyPolicy: string(dr.ReplyPolicy),
-			PaidPartnership: dr.PaidPartnership, MadeWithAI: dr.MadeWithAI,
+			PaidPartnership: dr.PaidPartnership, MadeWithAI: dr.MadeWithAI, ContentLabel: string(dr.ContentLabel),
 		}
 	}
 	return d
@@ -179,7 +180,7 @@ func (d scheduledDoc) toScheduledPost(uid, id string, updateTime time.Time) *Sch
 	if dr := d.Draft; dr != nil {
 		p.Draft = &ScheduledDraft{
 			Text: dr.Text, Media: mediaDocsToRefs(dr.Media), ReplyPolicy: ReplyPolicy(dr.ReplyPolicy),
-			PaidPartnership: dr.PaidPartnership, MadeWithAI: dr.MadeWithAI,
+			PaidPartnership: dr.PaidPartnership, MadeWithAI: dr.MadeWithAI, ContentLabel: ContentLabel(dr.ContentLabel),
 		}
 	}
 	return p

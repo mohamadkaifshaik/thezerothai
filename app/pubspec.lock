@@ -353,6 +353,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.3.1"
+  dzeroth_engine_hook:
+    dependency: "direct main"
+    description:
+      path: "plugins/dzeroth_engine_hook"
+      relative: true
+    source: path
+    version: "0.0.1"
   dzmls_flutter:
     dependency: "direct main"
     description:
@@ -1849,5 +1856,5 @@ packages:
     source: hosted
     version: "2.2.4"
 sdks:
-  dart: ">=3.13.4 <4.0.0"
+  dart: ">=3.14.0 <4.0.0"
   flutter: ">=3.47.0"

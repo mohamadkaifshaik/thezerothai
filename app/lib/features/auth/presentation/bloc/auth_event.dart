@@ -101,6 +101,17 @@ final class AuthSessionEndedByServer extends AuthEvent {
   final String uid;
 }
 
+/// Internal: the server kept refusing [uid]'s ID token after a forced
+/// refresh (UNAUTHENTICATED with no reason; audit P2-3). Dispatched through
+/// `AuthRepository.onServerRefusedSignIn`. Signs [uid] out as
+/// [SessionEnd.sessionLost] (the vault is kept), once per burst, with the
+/// plain lost-session notice; ignored when another account (or nobody) is
+/// signed in, or while a device-removal sign-out of [uid] runs.
+final class AuthSignInRefusedByServer extends AuthEvent {
+  const AuthSignInRefusedByServer(this.uid);
+  final String uid;
+}
+
 /// Internal: THIS device removed another device of [uid]'s account and the
 /// server answered `other_sessions_ended` (H1 revoked every sign-in, this
 /// one included). Dispatched through `AuthRepository.onRemovalSignedOutAll`.
@@ -119,4 +130,10 @@ final class AuthSignedOutAfterOwnRemoval extends AuthEvent {
 /// Clears a transient [AuthState.failure] after the UI has shown it.
 final class AuthFailureDismissed extends AuthEvent {
   const AuthFailureDismissed();
+}
+
+/// The person dismissed the "sign in the way you did before" note: the
+/// refused credential is dropped and nothing is linked.
+final class AuthPendingLinkDismissed extends AuthEvent {
+  const AuthPendingLinkDismissed();
 }

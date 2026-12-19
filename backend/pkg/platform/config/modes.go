@@ -60,6 +60,26 @@ func (m SignInQuarantineMode) valid() bool {
 	}
 }
 
+// AuthRevocationCheck is AUTH_REVOCATION_CHECK: which RPCs authn.RevocationInterceptor checks against Firebase Auth's
+// revocation state (tokensValidAfter, disabled). "sensitive" (default) checks only the sensitive procedures, each with a
+// fresh Auth read, failing closed. "all" also checks every other RPC from a 60 s per-uid cache, failing open on an Auth
+// error, so a password change or reset, or an admin revoke or disable, ends other sessions within about a minute.
+type AuthRevocationCheck string
+
+const (
+	AuthRevocationCheckSensitive AuthRevocationCheck = "sensitive"
+	AuthRevocationCheckAll       AuthRevocationCheck = "all"
+)
+
+func (m AuthRevocationCheck) valid() bool {
+	switch m {
+	case AuthRevocationCheckSensitive, AuthRevocationCheckAll:
+		return true
+	default:
+		return false
+	}
+}
+
 // ProfileMediaRetire is PROFILE_MEDIA_RETIRE: which replaced or removed profile images the
 // retire step deletes after the grace. It is per-project retention config, not a FEATURE_ flag (no cohort, no
 // allowlist), and it defaults to off: nothing is deleted until a project's operator has applied the media bucket's

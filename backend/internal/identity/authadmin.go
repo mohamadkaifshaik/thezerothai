@@ -60,6 +60,8 @@ const (
 	jobSessionCut      = AuditJobSessionCut
 	// jobSignInMethods is the C3 account_job value for ListSignInMethods, ConfirmSignInMethods, and RemoveSignInMethod.
 	jobSignInMethods = "sign_in_methods"
+	// jobRevocationCheck is the C3 job of the revocation check's Auth read (authn.RevocationInterceptor).
+	jobRevocationCheck = "revocation_check"
 	// jobBaselineBackfill and jobBaselineRebaseline are the C3 account_job values for sign-in baseline v2 ops.
 	jobBaselineBackfill   = "baseline_backfill"
 	jobBaselineRebaseline = "baseline_rebaseline"
@@ -84,6 +86,14 @@ const (
 	// signInMethodsAuthTimeout bounds each Auth Admin call in ListSignInMethods, ConfirmSignInMethods, and
 	// RemoveSignInMethod (at most 3 calls x 2 s = 6 s, inside the 8 s RPC deadline).
 	signInMethodsAuthTimeout = 2 * time.Second
+	// deletionAuthCallTimeout bounds each Auth Admin call of the deletion chain (UpdateUser, RevokeRefreshTokens,
+	// DeleteUser), so one hung call cannot eat a whole job slice (audit P1-3).
+	deletionAuthCallTimeout = 5 * time.Second
+	// revocationAuthTimeout bounds the one Auth read of a revocation check (sensitive procedures wait on it).
+	revocationAuthTimeout = 2 * time.Second
+	// deleteRequestAuthTimeout bounds the best-effort disable inside DeleteAccount (both calls together), so the RPC
+	// stays inside its deadline when Auth is slow; the job's gated first delivery repeats the disable anyway.
+	deleteRequestAuthTimeout = 3 * time.Second
 	// baselineAuthTimeout bounds one Auth call in the baseline backfill (batch GetUsers) or operator rebaseline (GetUser).
 	baselineAuthTimeout = 10 * time.Second
 	// maxAuthGetUsersBatch is Firebase Admin SDK's GetUsers per-call limit.
@@ -143,6 +153,16 @@ type unlinkMethodTarget struct {
 	uid        string
 	providerID string
 }
+
+// revocationTarget authorizes tokenValidity (read-only GetUser) for the authenticated caller's own token uid. Only
+// newRevocationTarget builds it.
+type revocationTarget struct {
+	uid string
+}
+
+// newRevocationTarget builds the target for the authenticated caller's own token uid (the revocation interceptor
+// passes claims.UID, never a request field).
+func newRevocationTarget(tokenUID string) revocationTarget { return revocationTarget{uid: tokenUID} }
 
 // newSignInMethodsTarget builds the target for the authenticated caller's own token uid.
 func newSignInMethodsTarget(tokenUID string) signInMethodsTarget {
@@ -268,12 +288,17 @@ func (a *authAdmin) outcomeOf(err error) string {
 }
 
 // disableAndRevoke disables the Firebase Auth user and revokes its refresh tokens (two SDK calls, one audit line).
-// A user that no longer exists counts as done. Idempotent; touches no Firestore.
+// A user that no longer exists counts as done. Idempotent; touches no Firestore. Each SDK call has its own
+// deletionAuthCallTimeout deadline.
 func (a *authAdmin) disableAndRevoke(ctx context.Context, t deletionTarget) error {
 	disabled := true
-	_, err := a.client.UpdateUser(ctx, t.uid, (&fbauth.UserToUpdate{}).Disabled(disabled))
+	cctx, cancel := context.WithTimeout(ctx, deletionAuthCallTimeout)
+	_, err := a.client.UpdateUser(cctx, t.uid, (&fbauth.UserToUpdate{}).Disabled(disabled))
+	cancel()
 	if err == nil {
-		err = a.client.RevokeRefreshTokens(ctx, t.uid)
+		cctx, cancel = context.WithTimeout(ctx, deletionAuthCallTimeout)
+		err = a.client.RevokeRefreshTokens(cctx, t.uid)
+		cancel()
 	}
 	outcome := a.outcomeOf(err)
 	a.audit(ctx, authOpDisableRevoke, outcome, "delete", t.uid, t.seq)
@@ -288,7 +313,9 @@ func (a *authAdmin) disableAndRevoke(ctx context.Context, t deletionTarget) erro
 
 // deleteUser deletes the Firebase Auth user; one that no longer exists counts as done.
 func (a *authAdmin) deleteUser(ctx context.Context, t deletionTarget) error {
-	err := a.client.DeleteUser(ctx, t.uid)
+	cctx, cancel := context.WithTimeout(ctx, deletionAuthCallTimeout)
+	err := a.client.DeleteUser(cctx, t.uid)
+	cancel()
 	outcome := a.outcomeOf(err)
 	a.audit(ctx, authOpDelete, outcome, "delete", t.uid, t.seq)
 	if outcome == authOutcomeNotFound {
@@ -356,6 +383,35 @@ func (a *authAdmin) getUserRecord(ctx context.Context, t exportTarget) (accountR
 		}
 	}
 	return out, nil
+}
+
+// tokenValidity reads the caller's own Auth record for the revocation check (authn.RevocationInterceptor): the
+// account's tokensValidAfter and whether the user is disabled. A user that no longer exists reads as disabled. 1 Auth
+// read (revocationAuthTimeout), 0 Firestore ops, one C3 NOTICE line (op get, job revocation_check, actor caller,
+// outcome ok|not_found|disabled|error). Any other failure is returned; the interceptor decides fail open or closed.
+func (a *authAdmin) tokenValidity(ctx context.Context, t revocationTarget) (validAfter time.Time, disabled bool, err error) {
+	if t.uid == "" {
+		return time.Time{}, false, a.refuseAs(ctx, actorCaller, authOpGet, jobRevocationCheck, "no uid", "", 0)
+	}
+	cctx, cancel := context.WithTimeout(ctx, revocationAuthTimeout)
+	defer cancel()
+	rec, err := a.client.GetUser(cctx, t.uid)
+	outcome := a.outcomeOf(err)
+	if outcome == authOutcomeOK && (rec == nil || rec.Disabled) {
+		outcome = authOutcomeDisabled
+	}
+	a.auditAs(ctx, actorCaller, authOpGet, outcome, jobRevocationCheck, t.uid, 0)
+	switch outcome {
+	case authOutcomeOK:
+		if rec.TokensValidAfterMillis > 0 {
+			validAfter = time.UnixMilli(rec.TokensValidAfterMillis).UTC()
+		}
+		return validAfter, false, nil
+	case authOutcomeNotFound, authOutcomeDisabled:
+		return time.Time{}, true, nil
+	default:
+		return time.Time{}, false, logger.RedactErr(fmt.Errorf("identity: get auth user for revocation check: %w", err), t.uid)
+	}
 }
 
 // checkSignup is the M2 CreateProfile-boundary check : the caller's verified ID token

@@ -10,7 +10,8 @@ import '../../../../core/telemetry/analytics_event.dart';
 import '../../../../core/telemetry/usage_reporter.dart';
 import '../../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
+import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
+    show ContentLabel, ReplyPolicy;
 import '../../../beacons/domain/beacons_feature_flag.dart';
 import '../../../communities/domain/communities_feature_flag.dart';
 import '../../../media/domain/processed_image.dart' show kVideoContentType;
@@ -36,6 +37,7 @@ class PostSendJob {
     required this.text,
     required this.author,
     required this.policy,
+    this.contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
     this.replyAudience = ReplyAudience.everyone,
     this.poll,
     this.communityId = '',
@@ -54,12 +56,14 @@ class PostSendJob {
   final String text;
   final common.AuthorSnapshot author;
   final ReplyPolicy policy;
+  final ContentLabel contentLabel;
 
   /// This job with [author] replaced (everything else the same).
   PostSendJob withAuthor(common.AuthorSnapshot author) => PostSendJob(
     text: text,
     author: author,
     policy: policy,
+    contentLabel: contentLabel,
     replyAudience: replyAudience,
     poll: poll,
     communityId: communityId,
@@ -949,6 +953,7 @@ class PostSender {
         mediaIds: mediaIds,
         mediaAltTexts: altTexts,
         replyPolicy: job.policy,
+        contentLabel: job.contentLabel,
         poll: poll == null
             ? null
             : DraftPoll(

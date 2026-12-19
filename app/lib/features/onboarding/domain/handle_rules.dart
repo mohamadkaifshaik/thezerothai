@@ -32,6 +32,11 @@ const kReservedHandles = {
 
 const kHandleFormatMessage =
     '3-15 characters: lowercase letters, numbers, underscore.';
+
+/// The short format hint under an empty or untouched handle field on the
+/// phone sign-up form (the wide form shows [kHandleFormatMessage]). One copy
+/// source, so the hint cannot drift from the rule (onboarding audit P3).
+const kHandleFormatHint = '3–15 letters, numbers or underscores';
 const kHandleReservedMessage = 'That handle is reserved.';
 const kHandleTakenMessage = 'That handle is taken.';
 

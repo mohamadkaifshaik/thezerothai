@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -427,8 +428,20 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 		ps[i] = c.Post
 	}
 	views := r.views(ctx, uid, ps, fl)
+	explainerOn := r.fc != nil && r.fc.Enabled(uid, posts.FeedExplainerFlagName)
 	resp := &searchv1.ExploreFeedResponse{Items: make([]*searchv1.ExploreFeedItem, len(page))}
 	for i, c := range page {
+		if explainerOn && views[i] != nil {
+			// Precedence: FOLLOWED > LIST > COMMUNITY > TRENDING.
+			switch {
+			case c.Source == searchv1.ExploreFeedSource_EXPLORE_FEED_SOURCE_FOLLOWING || snap.Following[c.Post.AuthorID]:
+				views[i].FeedReason = postsv1.FeedReason_FEED_REASON_FOLLOWED
+			case c.Post.Community != nil && !c.Post.CommunityHidden:
+				views[i].FeedReason = postsv1.FeedReason_FEED_REASON_COMMUNITY
+			default:
+				views[i].FeedReason = postsv1.FeedReason_FEED_REASON_TRENDING
+			}
+		}
 		resp.Items[i] = &searchv1.ExploreFeedItem{Post: views[i], Source: c.Source}
 	}
 	if more {
@@ -503,8 +516,8 @@ func warnSource(ctx context.Context, source string, err error) {
 
 // dropMisleading leaves posts of a Full Story an operator marked misleading (a scam warning always is), and reposts and
 // quotes of them, out of Explore's two non-follower sources; the Following source keeps them (followers still see them). One batch read of the stories
-// of both lists, none when no post has a story. A failed read keeps the lists as they are (logged without ids): ranking
-// never fails on it.
+// of both lists, none when no post has a story. A failed read leaves out every post that carries a story (logged
+// without ids): ranking never fails on it, and an unchecked story never reaches non-followers.
 func (r *postsRuntime) dropMisleading(ctx context.Context, viral, rec []exploreCand) ([]exploreCand, []exploreCand) {
 	ps := make([]*posts.Post, 0, len(viral)+len(rec))
 	for _, list := range [][]exploreCand{viral, rec} {
@@ -513,17 +526,19 @@ func (r *postsRuntime) dropMisleading(ctx context.Context, viral, rec []exploreC
 		}
 	}
 	bad, err := posts.MisleadingStories(ctx, r.d.Stories, ps...)
-	if err != nil {
+	failed := err != nil
+	if failed {
+		// Fail closed (Full Story audit P1-7): without the check, no post carrying a story is promoted to
+		// non-followers this time (a scam or misleading story would otherwise reach Viral and Recommended).
 		logger.SetRequestField(ctx, "explore_misleading_check_failed", true)
+	} else if len(bad) == 0 {
 		return viral, rec
 	}
-	if len(bad) == 0 {
-		return viral, rec
-	}
+	held := func(storyID string) bool { return storyID != "" && (failed || bad[storyID]) }
 	drop := func(in []exploreCand) []exploreCand {
 		out := in[:0:0]
 		for _, c := range in {
-			if !bad[c.Post.StoryID] && (c.Post.Embedded == nil || !bad[c.Post.Embedded.StoryID]) {
+			if !held(c.Post.StoryID) && (c.Post.Embedded == nil || !held(c.Post.Embedded.StoryID)) {
 				out = append(out, c)
 			}
 		}

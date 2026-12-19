@@ -29,3 +29,14 @@ abstract interface class HostedSubscriptionRepository {
   Future<SubscriptionPurchaseResult> presentPaywall(String uid);
   Future<void> presentCustomerCenter(String uid);
 }
+
+/// Attaches the store SDK to the signed-in account without a purchase, so the
+/// SDK can finish interrupted and pending store purchases (Premium audit P0-1).
+/// Only for an account that already has a private billing identity: one
+/// without it cannot have bought anything.
+abstract interface class StoreSyncingSubscriptionRepository {
+  Future<void> syncStore(String uid);
+
+  /// SDK customer changes: a hint to re-read server status, never a grant.
+  Stream<void> get storeChanges;
+}

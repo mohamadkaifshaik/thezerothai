@@ -80,8 +80,10 @@ func uidScanAllFlagsOn(c *config.Config) {
 		f := v.Field(i)
 		// export_zip stays at its default: exportOf reads the JSON object. e2ee_required stays off: it refuses the
 		// plaintext DMs the seeding sends, and the scan needs those rows (the encrypted paths have their own seeds).
+		// keys_signed_writes stays off: the scan's key uploads and removals carry no device proof (the proof check
+		// has its own tests in internal/keys).
 		if name := v.Type().Field(i).Name; f.Type() != spec || name == "FeaturePublicIDs" || name == "FeatureExportZip" ||
-			name == "FeatureE2EERequired" || !f.CanSet() {
+			name == "FeatureE2EERequired" || name == "FeatureKeysSignedWrites" || !f.CanSet() {
 			continue
 		}
 		s := f.Interface().(flags.Spec)

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/network/api_client.dart';
+import 'package:dzeroth/features/keys/domain/device_write_proof.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as pb;
 import 'package:fixnum/fixnum.dart';
@@ -86,7 +87,15 @@ class FakeKeyServer {
   /// The `conversation_id` a claim answers with ('' = none; K2).
   String claimConversationId = '';
 
-  late final _KeyTransport _transport = _KeyTransport(_handle);
+  /// The device-proof header (Keys audit K-2) of every call, in order:
+  /// [_short] procedure name and the header value (null: none sent).
+  final List<({String call, String? proof})> proofHeaders = [];
+
+  late final _KeyTransport _transport = _KeyTransport(
+    _handle,
+    (procedure, proof) =>
+        proofHeaders.add((call: _short(procedure), proof: proof)),
+  );
 
   /// A client whose `keys` calls land here.
   late final ApiClient apiClient = ApiClient.withTransport(_transport);
@@ -305,9 +314,10 @@ class FakeKeyServer {
 /// Routes every unary call to the server's handler (no network, no
 /// interceptors), counting what reached it.
 class _KeyTransport implements connect.Transport {
-  _KeyTransport(this._handler);
+  _KeyTransport(this._handler, this._onHeaders);
 
   final Future<Object> Function(String procedure, Object input) _handler;
+  final void Function(String procedure, String? proof) _onHeaders;
   int calls = 0;
 
   @override
@@ -317,6 +327,7 @@ class _KeyTransport implements connect.Transport {
     connect.CallOptions? options,
   ]) async {
     calls++;
+    _onHeaders(spec.procedure, options?.headers?[kDeviceProofHeader]);
     final result = await _handler(spec.procedure, input);
     return connect.UnaryResponse<I, O>(
       spec,

@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../data/hidden_actors.dart';
 import '../../data/notifications_repository.dart';
 import '../../data/notifications_store.dart';
 import 'unread_badge_cubit.dart';
@@ -147,11 +148,14 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     required NotificationsRepository repository,
     required UnreadBadgeCubit badge,
     this.onUnexpectedError,
+    NotificationHiddenActors? hiddenActors,
     Uuid? uuid,
   }) : _repository = repository,
        _badge = badge,
+       _hidden = hiddenActors,
        _uuid = uuid ?? const Uuid(),
-       super(_initialState(repository)) {
+       super(_visible(hiddenActors, _initialState(repository))) {
+    hiddenActors?.changes.addListener(_onHiddenActors);
     final snap = repository.lastSnapshot;
     if (snap != null) {
       _serverSeenAt = snap.seenAt;
@@ -176,6 +180,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
 
   final NotificationsRepository _repository;
   final UnreadBadgeCubit _badge;
+  final NotificationHiddenActors? _hidden;
   final Uuid _uuid;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
 
@@ -438,9 +443,35 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     }
   }
 
+  /// Rows whose shown actor the viewer blocked or muted in this session
+  /// leave the list at once (the server leaves them out of later pages).
+  static NotificationsState _visible(
+    NotificationHiddenActors? hidden,
+    NotificationsState s,
+  ) {
+    if (hidden == null || hidden.isEmpty) return s;
+    bool hides(NotificationEntry e) =>
+        e.value != null && hidden.hides(e.value!);
+    if (!s.entries.any(hides)) return s;
+    return s.copyWith(
+      entries: [
+        for (final e in s.entries)
+          if (!hides(e)) e,
+      ],
+    );
+  }
+
+  @override
+  void emit(NotificationsState state) => super.emit(_visible(_hidden, state));
+
+  void _onHiddenActors() {
+    if (!isClosed) emit(state);
+  }
+
   @override
   Future<void> close() {
     _seenRetry?.cancel();
+    _hidden?.changes.removeListener(_onHiddenActors);
     _pendingRefresh?.cancel();
     _pushDebounce?.cancel();
     return super.close();

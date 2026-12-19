@@ -134,6 +134,10 @@ locals {
     { name = "RATE_LIMIT_GRAPH_BLOCK_PER_MIN", value = "20" },
     { name = "RATE_LIMIT_GRAPH_LIST_PER_MIN", value = "20" },
     { name = "RATE_LIMIT_CHECK_HANDLE_PER_MIN", value = "20" },
+    # Accounts audit P2-7: CreateProfile + ChangeHandle bucket. Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "RATE_LIMIT_HANDLE_WRITE_PER_MIN", value = "5" },
+    # Premium audit P2-3: BillingService bucket. Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "RATE_LIMIT_BILLING_PER_MIN", value = "12" },
   ]
 }
 
@@ -351,6 +355,10 @@ locals {
     { name = "RATE_LIMIT_BOOKMARKS_LIST_PER_MIN", value = "10" },
     # M-1: shared AddBookmark + RemoveBookmark daily call cap (limit_name bookmark_mutation_daily). Must match the config.go default.
     { name = "BOOKMARK_MUTATIONS_PER_DAY", value = "1500" },
+    # Likes, reposts and their undos share one daily cap (Engagement audit E-07). Must match the config.go default.
+    { name = "ENGAGEMENT_MUTATIONS_PER_DAY", value = "1000" },
+    # Posting-restricted accounts cannot like or vote in polls (Engagement audit E-08). Must match the config.go default.
+    { name = "RESTRICTED_BLOCKS_ENGAGEMENT", value = "true" },
     { name = "FEATURE_PROFILE_EXTRAS", value = var.feature_profile_extras },
     { name = "FEATURE_PROFILE_EXTRAS_ALLOWLIST", value = var.feature_profile_extras_allowlist },
     { name = "FEATURE_PROFILE_EXTRAS_PERCENT", value = tostring(var.feature_profile_extras_percent) },
@@ -379,6 +387,8 @@ locals {
     { name = "RATE_LIMIT_PROFILE_VIEW_PER_MIN", value = "60" },
     # L-4: UpdateProfile daily call cap (limit_name profile_update_daily). Must match the config.go default; config.Load rejects a value <= 0.
     { name = "PROFILE_UPDATES_PER_DAY", value = "100" },
+    # Accounts audit P2-9: RequestAccountExport daily cap (limit_name account_exports_daily). Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "ACCOUNT_EXPORTS_PER_DAY", value = "5" },
     # Delete replaced or removed profile images 24-48 h after the change. Per-project retention, default off: raise it to all only after the media bucket's customTime lifecycle rule is applied here and after the avatar placeholder app release (the legacy value banner means off). Must match config.Load's accepted values.
     { name = "PROFILE_MEDIA_RETIRE", value = var.profile_media_retire },
     # Kill switch of the media orphan sweep (last step of daily-maintenance): off = nothing (default) | mark = phase 1 and
@@ -430,6 +440,9 @@ locals {
     { name = "FEATURE_DEVICE_HOLD", value = var.feature_device_hold },
     { name = "FEATURE_DEVICE_HOLD_ALLOWLIST", value = var.feature_device_hold_allowlist },
     { name = "FEATURE_DEVICE_HOLD_PERCENT", value = tostring(var.feature_device_hold_percent) },
+    { name = "FEATURE_KEYS_SIGNED_WRITES", value = var.feature_keys_signed_writes },
+    { name = "FEATURE_KEYS_SIGNED_WRITES_ALLOWLIST", value = var.feature_keys_signed_writes_allowlist },
+    { name = "FEATURE_KEYS_SIGNED_WRITES_PERCENT", value = tostring(var.feature_keys_signed_writes_percent) },
     { name = "FEATURE_DEVICE_SIGN_OUT", value = var.feature_device_sign_out },
     { name = "FEATURE_DEVICE_SIGN_OUT_ALLOWLIST", value = var.feature_device_sign_out_allowlist },
     { name = "FEATURE_DEVICE_SIGN_OUT_PERCENT", value = tostring(var.feature_device_sign_out_percent) },
@@ -466,6 +479,9 @@ locals {
     { name = "FEATURE_BOOKMARK_HISTORY", value = var.feature_bookmark_history },
     { name = "FEATURE_BOOKMARK_HISTORY_ALLOWLIST", value = var.feature_bookmark_history_allowlist },
     { name = "FEATURE_BOOKMARK_HISTORY_PERCENT", value = tostring(var.feature_bookmark_history_percent) },
+    { name = "FEATURE_FULL_STORY", value = var.feature_full_story },
+    { name = "FEATURE_FULL_STORY_ALLOWLIST", value = var.feature_full_story_allowlist },
+    { name = "FEATURE_FULL_STORY_PERCENT", value = tostring(var.feature_full_story_percent) },
     { name = "FEATURE_ARTICLE_IMAGES", value = var.feature_article_images },
     { name = "FEATURE_ARTICLE_IMAGES_ALLOWLIST", value = var.feature_article_images_allowlist },
     { name = "FEATURE_ARTICLE_IMAGES_PERCENT", value = tostring(var.feature_article_images_percent) },
@@ -544,6 +560,7 @@ module "cloud_run_api" {
   internal_oidc_audience            = local.api_url
   internal_oidc_allowed_emails      = [module.iam.pubsub_push_service_account_email]
   labels                            = merge(local.labels, { module = "cloud-run-api" })
+  preserve_deployed_billing_env     = true # billing env comes from the deploy (Premium audit P1-1)
 
   secret_env_vars = [
     { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"] },
@@ -760,6 +777,19 @@ resource "terraform_data" "creator_insights_ttl_guard" {
     precondition {
       condition     = var.feature_creator_insights == "off" || contains(module.firestore.ttl_collections, "dailyStats")
       error_message = "FEATURE_CREATOR_INSIGHTS is not off, but module.firestore has no dailyStats TTL policy (ttl_fields.daily_stats_expire_at). Restore it before rolling the flag out."
+    }
+  }
+}
+
+# Full Story vote dedup: a device or network claim (storyVoteClaims) carries expireAt and only the TTL policy deletes
+# it. Planning FEATURE_FULL_STORY above "off" fails while that policy is missing, or the claims are kept forever.
+resource "terraform_data" "full_story_ttl_guard" {
+  input = var.feature_full_story
+
+  lifecycle {
+    precondition {
+      condition     = var.feature_full_story == "off" || contains(module.firestore.ttl_collections, "storyVoteClaims")
+      error_message = "FEATURE_FULL_STORY is not off, but module.firestore has no storyVoteClaims TTL policy (ttl_fields.story_vote_claims_expire_at). Restore it before rolling the flag out."
     }
   }
 }

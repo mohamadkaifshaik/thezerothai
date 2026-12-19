@@ -15,6 +15,23 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use verificationTierDescriptor instead')
+const VerificationTier$json = {
+  '1': 'VerificationTier',
+  '2': [
+    {'1': 'VERIFICATION_TIER_UNSPECIFIED', '2': 0},
+    {'1': 'VERIFICATION_TIER_UNVERIFIED', '2': 1},
+    {'1': 'VERIFICATION_TIER_EMAIL_VERIFIED', '2': 2},
+    {'1': 'VERIFICATION_TIER_PHONE_VERIFIED', '2': 3},
+  ],
+};
+
+/// Descriptor for `VerificationTier`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List verificationTierDescriptor = $convert.base64Decode(
+    'ChBWZXJpZmljYXRpb25UaWVyEiEKHVZFUklGSUNBVElPTl9USUVSX1VOU1BFQ0lGSUVEEAASIA'
+    'ocVkVSSUZJQ0FUSU9OX1RJRVJfVU5WRVJJRklFRBABEiQKIFZFUklGSUNBVElPTl9USUVSX0VN'
+    'QUlMX1ZFUklGSUVEEAISJAogVkVSSUZJQ0FUSU9OX1RJRVJfUEhPTkVfVkVSSUZJRUQQAw==');
+
 @$core.Deprecated('Use homeTabKindDescriptor instead')
 const HomeTabKind$json = {
   '1': 'HomeTabKind',
@@ -107,6 +124,14 @@ const AuthorSnapshot$json = {
       '5': 8,
       '10': 'subscriptionVerified'
     },
+    {
+      '1': 'verification_tier',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.common.v1.VerificationTier',
+      '10': 'verificationTier'
+    },
   ],
 };
 
@@ -117,7 +142,8 @@ final $typed_data.Uint8List authorSnapshotDescriptor = $convert.base64Decode(
     'dmF0YXJfdXJsGAQgASgJUglhdmF0YXJVcmwSGgoIdmVyaWZpZWQYBSABKAhSCHZlcmlmaWVkEh'
     '0KCmlzX3ByaXZhdGUYBiABKAhSCWlzUHJpdmF0ZRIhCglwdWJsaWNfaWQYByABKAlCBOjgGANS'
     'CHB1YmxpY0lkEjMKFXN1YnNjcmlwdGlvbl92ZXJpZmllZBgIIAEoCFIUc3Vic2NyaXB0aW9uVm'
-    'VyaWZpZWQ=');
+    'VyaWZpZWQSUAoRdmVyaWZpY2F0aW9uX3RpZXIYCSABKA4yIy5kemVyb3RoLmNvbW1vbi52MS5W'
+    'ZXJpZmljYXRpb25UaWVyUhB2ZXJpZmljYXRpb25UaWVy');
 
 @$core.Deprecated('Use mediaRefDescriptor instead')
 const MediaRef$json = {
@@ -132,6 +158,7 @@ const MediaRef$json = {
     {'1': 'alt_text', '3': 7, '4': 1, '5': 9, '10': 'altText'},
     {'1': 'content_type', '3': 8, '4': 1, '5': 9, '10': 'contentType'},
     {'1': 'video_labels', '3': 9, '4': 1, '5': 13, '10': 'videoLabels'},
+    {'1': 'is_ai_generated', '3': 10, '4': 1, '5': 8, '10': 'isAiGenerated'},
   ],
 };
 
@@ -141,7 +168,8 @@ final $typed_data.Uint8List mediaRefDescriptor = $convert.base64Decode(
     'IbCgl0aHVtYl91cmwYAyABKAlSCHRodW1iVXJsEhQKBXdpZHRoGAQgASgFUgV3aWR0aBIWCgZo'
     'ZWlnaHQYBSABKAVSBmhlaWdodBIaCghibHVyaGFzaBgGIAEoCVIIYmx1cmhhc2gSGQoIYWx0X3'
     'RleHQYByABKAlSB2FsdFRleHQSIQoMY29udGVudF90eXBlGAggASgJUgtjb250ZW50VHlwZRIh'
-    'Cgx2aWRlb19sYWJlbHMYCSABKA1SC3ZpZGVvTGFiZWxz');
+    'Cgx2aWRlb19sYWJlbHMYCSABKA1SC3ZpZGVvTGFiZWxzEiYKD2lzX2FpX2dlbmVyYXRlZBgKIA'
+    'EoCFINaXNBaUdlbmVyYXRlZA==');
 
 @$core.Deprecated('Use homeTabDescriptor instead')
 const HomeTab$json = {

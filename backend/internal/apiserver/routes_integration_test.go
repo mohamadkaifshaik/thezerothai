@@ -83,7 +83,7 @@ func TestRoutes_EveryRouteRefusesAnUnauthenticatedCaller(t *testing.T) {
 				}
 				resp.Body.Close()
 				want := http.StatusOK
-				if p == "/plans/" || p == "/post/" || p == "/communities/" || p == "/rankings/" {
+				if p == "/plans/" || p == "/post/" || p == "/communities/" || p == "/rankings/" || p == "/articles/" || p == "/profile/" {
 					// Parameterized web-preview prefixes return 404 (not 401) for a bare prefix without an id/slug.
 					want = http.StatusNotFound
 				}

@@ -35,6 +35,7 @@ mixin _ComposerHost on Cubit<ComposerState> {
   ComposerAttachmentRules get rules;
   bool get canSchedule;
   bool get canChooseReplyAudience;
+  bool get canChooseContentLabel;
   PostDraft _analyze(String raw);
   void revalidateTextLimit();
   PostKind get _postKind;
@@ -52,6 +53,7 @@ mixin _ComposerHost on Cubit<ComposerState> {
   void _resolvePendingCommunity();
   String get _communityToSend;
   ReplyPolicy get _policyToSend;
+  pb.ContentLabel get _contentLabelToSend;
 
   // Implemented by the claims part.
   Map<String, ({String key, DateTime startedAt})> get _claimedKeys;

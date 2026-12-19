@@ -21,6 +21,22 @@ bool isSessionEndedFailure(connect.ConnectException error) =>
     findErrorDetail(error)?.reason ==
         common.ErrorReason.ERROR_REASON_SESSION_ENDED;
 
+/// True when [error] refuses the ID token itself: UNAUTHENTICATED with no
+/// reason (an expired or invalid token, for example after the device clock
+/// drifted; audit P2-3). App Check's refusal names APP_CHECK_REQUIRED and is
+/// not one: a new ID token cannot fix it.
+bool isSignInRefusedFailure(connect.ConnectException error) {
+  if (error.code != connect.Code.unauthenticated) return false;
+  final reason = findErrorDetail(error)?.reason;
+  return reason == null ||
+      reason == common.ErrorReason.ERROR_REASON_UNSPECIFIED;
+}
+
+/// The refusals [SessionEndedInterceptor] answers with one forced refresh and
+/// one retry.
+bool _isRefreshable(connect.ConnectException error) =>
+    isSessionEndedFailure(error) || isSignInRefusedFailure(error);
+
 /// Handles SESSION_ENDED in the one place every call passes (ruling 1 of
 /// lane D PR 4; PR 3 security audit L1).
 ///
@@ -55,6 +71,14 @@ bool isSessionEndedFailure(connect.ConnectException error) =>
 ///
 /// Always on, whatever the flags (brief ruling 5): a SESSION_ENDED answer
 /// comes only when the server enforces a cut.
+///
+/// A plain refusal of the ID token ([isSignInRefusedFailure], audit P2-3)
+/// goes the same way: one forced refresh per burst, one retry, and a second
+/// refusal signs the account out. It is reported with
+/// [AuthTokenProvider.reportSignInRefused], so the sign-in screens say the
+/// session ended without naming a device removal. Before this, such a call
+/// failed again and again (a drifted clock kept an expired token "fresh")
+/// with nothing to recover it.
 final class SessionEndedInterceptor {
   SessionEndedInterceptor(this._tokens, this._sessionUid);
 
@@ -80,7 +104,7 @@ final class SessionEndedInterceptor {
       try {
         response = await next(request);
       } on connect.ConnectException catch (e) {
-        if (uid == null || !isSessionEndedFailure(e)) rethrow;
+        if (uid == null || !_isRefreshable(e)) rethrow;
         // If another account signed in while this request was in flight, never
         // refresh or report on the new user's session.
         if (_sessionUid() != uid) throw const RequestSessionChangedException();
@@ -89,7 +113,7 @@ final class SessionEndedInterceptor {
         // still signed in and this is its next try; the bloc drops the
         // duplicates while one runs.
         if (_endedUid == uid) {
-          _tokens.reportSessionEnded(uid);
+          _send(uid, e);
           rethrow;
         }
         // Fix round 1, R1 (code M1): a refresh the SDK refused because the
@@ -102,7 +126,7 @@ final class SessionEndedInterceptor {
         // extra request, never a missed end.
         if (seen == (_refreshesByUid[uid] ?? 0) && await _refresh(uid)) {
           final current = _sessionUid();
-          if (current == uid || current == null) _report(uid);
+          if (current == uid || current == null) _report(uid, e);
           rethrow;
         }
         if (_sessionUid() != uid) throw const RequestSessionChangedException();
@@ -122,9 +146,9 @@ final class SessionEndedInterceptor {
     try {
       response = await next(request);
     } on connect.ConnectException catch (e) {
-      if (isSessionEndedFailure(e)) {
+      if (_isRefreshable(e)) {
         final current = _sessionUid();
-        if (current == uid || current == null) _report(uid);
+        if (current == uid || current == null) _report(uid, e);
       }
       rethrow;
     }
@@ -133,10 +157,20 @@ final class SessionEndedInterceptor {
   }
 
   /// Reports [uid]'s end once for this burst.
-  void _report(String uid) {
+  void _report(String uid, connect.ConnectException refusal) {
     if (_endedUid == uid) return;
     _endedUid = uid;
-    _tokens.reportSessionEnded(uid);
+    _send(uid, refusal);
+  }
+
+  /// A device removal's cut, or a plain refusal of the sign-in: each has its
+  /// own report, so the sign-in screens give the right reason.
+  void _send(String uid, connect.ConnectException refusal) {
+    if (isSessionEndedFailure(refusal)) {
+      _tokens.reportSessionEnded(uid);
+    } else {
+      _tokens.reportSignInRefused(uid);
+    }
   }
 
   /// One forced refresh per [uid] shared by every call of that account refused

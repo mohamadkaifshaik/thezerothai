@@ -66,6 +66,57 @@ func TestDeleteAccount(t *testing.T) {
 		if c, ok := h.cache.GetProfile("u1"); !ok || c.Status != AccountStatusDeleting {
 			t.Errorf("instance cache = %+v, %v; want DELETING (this instance must reject the uid at once)", c, ok)
 		}
+		// P2-4: sign-in is disabled and refresh tokens revoked inside the request, before the publish.
+		if h.log.count("auth.UpdateUser") != 1 || h.log.count("auth.RevokeRefreshTokens") != 1 {
+			t.Errorf("Auth ops = %v, want one disable and one revoke", h.log.all())
+		}
+		if h.log.index("auth.UpdateUser") > h.log.index("pub account_delete seq=0") {
+			t.Errorf("Auth was disabled after the publish: %v", h.log.all())
+		}
+	})
+
+	t.Run("a lost publish still leaves sign-in disabled (P2-4)", func(t *testing.T) {
+		h := newHarness(t)
+		h.seedActive("u1", "Alice")
+		h.pub.err = errors.New("pubsub down")
+		if _, err := h.l.DeleteAccount(context.Background(), "u1", delKey); err != nil {
+			t.Fatalf("DeleteAccount: %v", err)
+		}
+		if h.log.count("auth.UpdateUser") != 1 || h.log.count("auth.RevokeRefreshTokens") != 1 {
+			t.Errorf("Auth ops = %v, want the disable even though the publish failed", h.log.all())
+		}
+	})
+
+	t.Run("an Auth failure at request time is a WARN and still succeeds and publishes", func(t *testing.T) {
+		h := newHarness(t)
+		h.seedActive("u1", "Alice")
+		h.auth.err["UpdateUser"] = errors.New("auth down")
+		if _, err := h.l.DeleteAccount(context.Background(), "u1", delKey); err != nil {
+			t.Fatalf("DeleteAccount must succeed when Auth is down: %v", err)
+		}
+		if h.pub.count() != 1 {
+			t.Errorf("published %d, want 1 (the job repeats the disable)", h.pub.count())
+		}
+		out := h.logs.String()
+		if !strings.Contains(out, "account_delete_auth_disable_deferred") || strings.Contains(out, `"u1"`) {
+			t.Errorf("log = %s", out)
+		}
+	})
+
+	t.Run("a replay inside the republish window makes no Auth call", func(t *testing.T) {
+		h := newHarness(t)
+		h.seedActive("u1", "Alice")
+		if _, err := h.l.DeleteAccount(context.Background(), "u1", delKey); err != nil {
+			t.Fatal(err)
+		}
+		before := h.log.count("auth.")
+		h.clock.Advance(10 * time.Second)
+		if _, err := h.l.DeleteAccount(context.Background(), "u1", delKey); err != nil {
+			t.Fatal(err)
+		}
+		if n := h.log.count("auth.") - before; n != 0 {
+			t.Errorf("replay made %d Auth calls, want 0", n)
+		}
 	})
 
 	t.Run("deletion_requested_at has Firestore's microsecond precision, so a replay returns the same value", func(t *testing.T) {

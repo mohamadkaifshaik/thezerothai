@@ -54,9 +54,32 @@ abstract class AuthState with _$AuthState {
     /// closed and kept). Never set together with [signedOutByDeviceRemoval];
     /// cleared when a user signs in.
     @Default(false) bool signedOutAfterOwnRemoval,
+
+    /// A sign-in was refused because the email already uses another sign-in
+    /// method (auth audit P2-2): the repository keeps the refused credential
+    /// and links it once the person signs in the way they did before. The
+    /// sign-in screens explain that; cleared when a user signs in or the
+    /// person dismisses it ([AuthPendingLinkDismissed]).
+    @Default(false) bool linkPending,
   }) = _AuthState;
 
   const AuthState._();
 
   bool get isAuthenticated => status == AuthStatus.authenticated;
+
+  /// Nobody is signed in because the last session ended without the user
+  /// asking (a sign-in the server kept refusing, a revoked or expired one),
+  /// and no device-removal notice explains it (audit P3-14). The sign-in
+  /// screens say so instead of opening as if nothing happened.
+  bool get signedOutUnexpectedly =>
+      user == null &&
+      lastSessionEnd == SessionEnd.sessionLost &&
+      !signedOutByDeviceRemoval &&
+      !signedOutAfterOwnRemoval;
+
+  /// Whether the sign-in screens show a [SessionEnd] notice at all.
+  bool get showsSessionEndNotice =>
+      signedOutByDeviceRemoval ||
+      signedOutAfterOwnRemoval ||
+      signedOutUnexpectedly;
 }

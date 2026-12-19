@@ -272,6 +272,39 @@ void main() {
       ],
     );
 
+    final reported = <Object>[];
+    blocTest<AuthBloc, AuthState>(
+      'an unexpected error shows fixed copy and goes to the reporter '
+      '(audit P2-2)',
+      setUp: () {
+        reported.clear();
+        when(
+          () => authRepository.signInWithEmail(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          ),
+        ).thenThrow(StateError('raw internal detail'));
+      },
+      build: () => AuthBloc(
+        authRepository: authRepository,
+        onUnexpectedError: (error, _) => reported.add(error),
+      ),
+      act: (bloc) => bloc.add(
+        const AuthEmailSignInRequested(email: 'a@example.com', password: 'x'),
+      ),
+      expect: () => [
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.email,
+        ),
+        const AuthState(isSubmitting: false, failure: AuthFailure.unknown('')),
+      ],
+      verify: (bloc) {
+        expect(bloc.state.failure!.message, kAuthUnknownMessage);
+        expect(reported.single, isA<StateError>());
+      },
+    );
+
     blocTest<AuthBloc, AuthState>(
       'verification check force-refreshes the ID token so the server sees '
       'email_verified',
@@ -996,6 +1029,75 @@ void main() {
     });
   });
 
+  // Audit P2-3: the server kept refusing the ID token after one forced
+  // refresh (no SESSION_ENDED reason). The bloc signs that uid out as a lost
+  // session, once per burst, and the sign-in screens show the plain notice.
+  group('sign-in refused by the server', () {
+    late StreamController<AppUser?> users;
+
+    setUp(() {
+      final controller = StreamController<AppUser?>();
+      users = controller;
+      when(() => authRepository.authStateChanges())
+          .thenAnswer((_) => controller.stream);
+      when(() => authRepository.signOut()).thenAnswer((_) async {
+        await Future<void>.delayed(Duration.zero);
+        if (!controller.isClosed) controller.add(null);
+      });
+    });
+    tearDown(() => users.close());
+
+    void Function(String) hookOf() =>
+        verify(() => authRepository.onServerRefusedSignIn = captureAny())
+                .captured
+                .last
+            as void Function(String);
+
+    Future<AuthBloc> signedIn() async {
+      final bloc = AuthBloc(authRepository: authRepository)
+        ..add(const AuthSubscriptionRequested());
+      addTearDown(bloc.close);
+      users.add(verifiedUser);
+      await pumpEventQueue();
+      expect(bloc.state.user, verifiedUser);
+      return bloc;
+    }
+
+    test('a burst of reports signs that uid out once, as a lost session '
+        'with the plain notice', () async {
+      final bloc = await signedIn();
+      final hook = hookOf();
+      hook('uid-1');
+      hook('uid-1');
+      await pumpEventQueue();
+
+      expect(bloc.state.status, AuthStatus.unauthenticated);
+      expect(bloc.state.lastSessionEnd, SessionEnd.sessionLost);
+      expect(bloc.state.signedOutByDeviceRemoval, isFalse);
+      expect(bloc.state.signedOutUnexpectedly, isTrue);
+      verify(() => authRepository.signOut()).called(1);
+      await bloc.close();
+    });
+
+    test('a report for another account signs nobody out', () async {
+      final bloc = await signedIn();
+      hookOf()('uid-2');
+      await pumpEventQueue();
+
+      expect(bloc.state.user, verifiedUser);
+      verifyNever(() => authRepository.signOut());
+      await bloc.close();
+    });
+
+    test('closing the bloc unhooks it from the repository', () async {
+      final bloc = await signedIn();
+      final hook = hookOf();
+      when(() => authRepository.onServerRefusedSignIn).thenReturn(hook);
+      await bloc.close();
+      verify(() => authRepository.onServerRefusedSignIn = null).called(1);
+    });
+  });
+
   // Remover copy (controller ruling 2026-11-27, H1 option b): this device
   // removed another one and the server ended every session; the app signs
   // itself out at once, the vault kept, with the remover's notice.
@@ -1428,5 +1530,84 @@ void main() {
         await bloc.close();
       });
     });
+
+  });
+  // Auth audit P2-2 / Phase 3: the pending-link state machine.
+  group('pending account link', () {
+    const conflict = AuthFailure.accountExistsWithDifferentMethod();
+
+    blocTest<AuthBloc, AuthState>(
+      'a provider conflict sets linkPending with the failure',
+      setUp: () {
+        when(() => authRepository.signInWithApple()).thenThrow(conflict);
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      act: (bloc) => bloc.add(const AuthAppleSignInRequested()),
+      expect: () => [
+        const AuthState(
+          isSubmitting: true,
+          submittingAction: AuthSubmitAction.apple,
+        ),
+        const AuthState(failure: conflict, linkPending: true),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a later failure (a mistyped password) keeps it pending',
+      setUp: () {
+        when(
+          () => authRepository.signInWithEmail(
+            email: any(named: 'email'),
+            password: any(named: 'password'),
+          ),
+        ).thenThrow(const AuthFailure.invalidCredentials());
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      seed: () => const AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+      ),
+      act: (bloc) => bloc.add(
+        const AuthEmailSignInRequested(email: 'a@example.com', password: 'x'),
+      ),
+      skip: 1,
+      expect: () => [
+        const AuthState(
+          status: AuthStatus.unauthenticated,
+          failure: AuthFailure.invalidCredentials(),
+          linkPending: true,
+        ),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'signing in clears it',
+      setUp: () {
+        when(
+          () => authRepository.authStateChanges(),
+        ).thenAnswer((_) => Stream.value(verifiedUser));
+      },
+      build: () => AuthBloc(authRepository: authRepository),
+      seed: () => const AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+      ),
+      act: (bloc) => bloc.add(const AuthSubscriptionRequested()),
+      expect: () => [
+        const AuthState(status: AuthStatus.authenticated, user: verifiedUser),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'dismissing it drops the refused credential',
+      build: () => AuthBloc(authRepository: authRepository),
+      seed: () => const AuthState(
+        status: AuthStatus.unauthenticated,
+        linkPending: true,
+      ),
+      act: (bloc) => bloc.add(const AuthPendingLinkDismissed()),
+      expect: () => [const AuthState(status: AuthStatus.unauthenticated)],
+      verify: (_) => verify(() => authRepository.cancelPendingLink()).called(1),
+    );
   });
 }

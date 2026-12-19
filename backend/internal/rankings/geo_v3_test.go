@@ -51,7 +51,7 @@ func TestRollup_RebucketsProfilesFromTheCatalogue(t *testing.T) {
 		CountryCode: "IN", StateCode: "IN-DL", StateName: "Delhi", DistrictCode: "in.ncr", DistrictName: "Delhi NCR"}
 	repo.profiles["u2"] = RankingProfile{UID: "u2", OptedIn: true, // pre-v3 profile without an area id, on a retired city
 		CountryCode: "IN", StateCode: "IN-DL", DistrictCode: "in.newdelhi"}
-	svc := newGuardTestService(t, repo, nil)
+	svc := newGuardTestService(t, repo)
 	ctx := context.Background()
 	at := svc.now()
 	for _, c := range []string{"u1", "u2"} {

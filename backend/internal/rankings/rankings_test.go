@@ -27,15 +27,6 @@ func (f *fakeFlags) Enabled(uid, name string) bool {
 }
 func (f *fakeFlags) GloballyOff(name string) bool { return f.off }
 
-type fakeLocationReader struct {
-	areas map[string]string
-}
-
-func (f *fakeLocationReader) MyArea(_ context.Context, uid string) (string, bool, error) {
-	id, ok := f.areas[uid]
-	return id, ok, nil
-}
-
 type fakeDirectory struct {
 	identity.Directory
 	profiles map[string]identity.Profile
@@ -437,7 +428,6 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 	svc := NewService(Deps{
 		Repo:      repo,
 		Geo:       NewGeoResolver(cat),
-		Location:  &fakeLocationReader{areas: map[string]string{"u3": "in.hyd"}},
 		Directory: dir,
 		Flags:     &fakeFlags{},
 		Now:       func() time.Time { return now },
@@ -447,13 +437,13 @@ func TestService_OptInCooldownAndRollup(t *testing.T) {
 
 	ctx := context.Background()
 
-	// u3 has not opted in: GetLeaderboard pre-fills SuggestedCityID from LocationService.
+	// u3 has not opted in: no region is guessed for them, so the City board has no region.
 	lb, err := svc.GetLeaderboard(ctx, "u3", ScopeDistrict, "", WindowWeek, CategoryAll)
 	if err != nil {
 		t.Fatalf("GetLeaderboard: %v", err)
 	}
-	if lb.Viewer.OptedIn || lb.Viewer.SuggestedCityID != "in.hyd" || lb.Viewer.SuggestedCityName != "Hyderabad" {
-		t.Fatalf("expected pre-filled Hyderabad suggestion, got %+v", lb.Viewer)
+	if lb.Viewer.OptedIn || lb.Viewer.GeoCode != "" {
+		t.Fatalf("expected no region for a caller who has not opted in, got %+v", lb.Viewer)
 	}
 
 	// u1 & u2 opt into Hyderabad.

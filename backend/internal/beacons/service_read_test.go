@@ -313,3 +313,28 @@ func TestListBeacons_CommunityNeedsMembership(t *testing.T) {
 		t.Fatalf("query = %+v", q)
 	}
 }
+
+// Mute (KK, 2026-12-16): a muted organiser's plans leave ListBeacons; GetBeacon by id still opens them.
+func TestListBeacons_DropsMutedOrganisersButGetStillOpens(t *testing.T) {
+	e := newEnv()
+	e.repo.rows = e.rowsFrom(3)
+	e.graph.snaps[testViewer] = graph.Snapshot{Muted: map[string]bool{"org-1": true}}
+	page, err := e.svc.ListBeacons(context.Background(), testViewer, ListInput{Public: true, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range page.Views {
+		if v.Organiser.UserID == "org-1" {
+			t.Fatal("a muted organiser's plan is in the feed")
+		}
+	}
+	if len(page.Views) != 2 {
+		t.Fatalf("views = %d, want 2", len(page.Views))
+	}
+	e2 := newEnv()
+	e2.repo.docs[testBeaconID] = e2.openBeacon() // organised by testOrganiser
+	e2.graph.snaps[testViewer] = graph.Snapshot{Muted: map[string]bool{testOrganiser: true}}
+	if _, err := e2.svc.GetBeacon(context.Background(), testViewer, testBeaconID); err != nil {
+		t.Fatalf("GetBeacon of a muted organiser's plan: %v (mute must not block)", err)
+	}
+}

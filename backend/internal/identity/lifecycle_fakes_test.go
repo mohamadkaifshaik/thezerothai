@@ -19,6 +19,8 @@ import (
 	"time"
 
 	fbauth "firebase.google.com/go/v4/auth"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/objstore"
 )
 
 // opLog is one ordered log of every side effect the fakes see, so a test can assert an order across the repo,
@@ -343,6 +345,33 @@ func (f *fakeLCRepo) ClaimExport(_ context.Context, id string, updateTime, lease
 	return e.UpdateTime, nil
 }
 
+func (f *fakeLCRepo) SaveExportJob(_ context.Context, id string, updateTime time.Time, job ExportJob) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.enter("SaveExportJob"); err != nil {
+		return err
+	}
+	e := f.exports[id]
+	if e == nil || !e.UpdateTime.Equal(updateTime) {
+		return ErrJobConflict
+	}
+	saved := job.clone() // the stored job never aliases the caller's map
+	e.Job = &saved
+	e.LeaseUntil = time.Time{}
+	e.UpdateTime = e.UpdateTime.Add(time.Second)
+	f.writes++
+	f.log.add(fmt.Sprintf("repo.SaveExportJob item=%s parts=%d assemble=%t stalls=%d", job.Item, partCount(job.Parts), job.Assemble, job.Stalls))
+	return nil
+}
+
+func partCount(parts map[string]int) int {
+	n := 0
+	for _, v := range parts {
+		n += v
+	}
+	return n
+}
+
 func (f *fakeLCRepo) ListExports(_ context.Context, uid string, limit int) ([]ExportDoc, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -503,6 +532,23 @@ func (f *fakeLCRepo) ListDeleting(_ context.Context, noProgressSince time.Time, 
 	}
 	f.reads += max(len(out), 1)
 	return out, nil
+}
+
+// CountOverdueDeletions mimics the aggregation: accounts with deletionRequestedAt <= requestedBefore, capped.
+func (f *fakeLCRepo) CountOverdueDeletions(_ context.Context, requestedBefore time.Time, limit int) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.enter("CountOverdueDeletions"); err != nil {
+		return 0, err
+	}
+	var n int64
+	for _, u := range f.users {
+		if !u.p.DeletionRequestedAt.IsZero() && !u.p.DeletionRequestedAt.After(requestedBefore) && n < int64(limit) {
+			n++
+		}
+	}
+	f.reads++
+	return n, nil
 }
 
 // cursorBefore reports whether (at, id) sorts strictly after the cursor.
@@ -681,6 +727,20 @@ func (o *fakeObjects) Put(_ context.Context, object, _ string, write func(io.Wri
 	o.objects[object] = buf.Bytes()
 	o.log.add("obj.Put")
 	return nil
+}
+
+func (o *fakeObjects) ReadTo(_ context.Context, object string, w io.Writer) (int64, error) {
+	o.mu.Lock()
+	b, ok := o.objects[object]
+	if ok {
+		o.log.add("obj.Read")
+	}
+	o.mu.Unlock()
+	if !ok {
+		return 0, objstore.ErrObjectNotFound
+	}
+	n, err := w.Write(b)
+	return int64(n), err
 }
 
 func (o *fakeObjects) Delete(_ context.Context, object string) error {

@@ -97,6 +97,52 @@ func (s postsSection) WriteSection(ctx context.Context, uid string, w io.Writer)
 	return s.x.ExportUser(ctx, uid, w)
 }
 
+// WriteSectionPage implements identity.PagedExportSection (audit P1-4): one page of posts.PagedExporter, its cursor as
+// JSON. An Exporter that cannot page (a test fake) writes the whole section in one call.
+func (s postsSection) WriteSectionPage(ctx context.Context, uid string, checkpoint []byte, w io.Writer) ([]byte, bool, error) {
+	px, ok := s.x.(posts.PagedExporter)
+	if !ok {
+		return wholeSectionPage(ctx, s, uid, checkpoint, w)
+	}
+	return sectionPage(ctx, "posts", uid, checkpoint, w, px.ExportUserPage)
+}
+
+// PostsExportSection is the `posts` export section over e (RegisterLifecycleModules registers it; the chained export
+// integration test registers it alone).
+func PostsExportSection(e posts.Exporter) identity.ExportSection { return postsSection{e} }
+
+// sectionPage runs one page of a module's paged exporter whose cursor is the typed C, decoding and encoding the cursor as
+// JSON (the checkpoint identity saves on exports/{id}). A nil or empty checkpoint is the zero cursor (the start).
+func sectionPage[C any](ctx context.Context, name, uid string, raw []byte, w io.Writer,
+	page func(ctx context.Context, uid string, cur C, w io.Writer) (C, bool, error)) ([]byte, bool, error) {
+	var cur C
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &cur); err != nil {
+			return nil, false, fmt.Errorf("apiserver: decode %s export checkpoint: %w", name, err)
+		}
+	}
+	next, done, err := page(ctx, uid, cur, w)
+	if err != nil || done {
+		return nil, done, err
+	}
+	out, err := json.Marshal(next)
+	if err != nil {
+		return nil, false, fmt.Errorf("apiserver: encode %s export checkpoint: %w", name, err)
+	}
+	return out, false, nil
+}
+
+// wholeSectionPage is the page of a section that cannot page: the whole section, done in one call.
+func wholeSectionPage(ctx context.Context, s identity.ExportSection, uid string, checkpoint []byte, w io.Writer) ([]byte, bool, error) {
+	if len(checkpoint) > 0 {
+		return nil, false, fmt.Errorf("apiserver: export section %s cannot resume from a checkpoint", s.Name())
+	}
+	if err := s.WriteSection(ctx, uid, w); err != nil {
+		return nil, false, err
+	}
+	return nil, true, nil
+}
+
 // notificationsSection is the export's `notifications` section: notifications.Exporter streams one JSON value to w
 // (rows and device platforms, never tokens).
 type notificationsSection struct{ x notifications.Exporter }

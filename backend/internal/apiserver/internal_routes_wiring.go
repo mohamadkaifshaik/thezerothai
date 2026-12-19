@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/engagement"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/media"
@@ -38,7 +39,9 @@ type internalRouteDeps struct {
 	postsCache      *posts.Cache
 	postsSvc        posts.Service
 	billingMod      billingModule
+	notifRepo       *notifications.FirestoreRepo
 	notifFanout     *notifications.Fanout
+	beaconsRepo     *beacons.FirestoreRepo
 	realtimeHub     *realtime.Hub
 }
 
@@ -66,10 +69,26 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 		trendsRefresher,
 		mediaOrphanSweepStep{sweeper: mediaMod.orphans, mode: cfg.MediaOrphanSweep, limit: media.OrphanSweepPage, readOnly: cfg.Degraded == config.DegradedReadonly, log: log, now: time.Now},
 		ciphertextStep,
+		notifications.DigestSweep{
+			Lister:      d.notifRepo,
+			GloballyOff: func() bool { return featureFlags.GloballyOff(notifications.EthicalEngagementFlagName) },
+			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
+			Log:         log,
+			Now:         time.Now,
+		},
+		beacons.RecurringSweep{
+			Store:       d.beaconsRepo,
+			GloballyOff: func() bool { return featureFlags.GloballyOff(beacons.EthicalEngagementFlagName) },
+			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
+			Log:         log,
+			Now:         time.Now,
+		},
 	}, log, cfg.ProjectID, time.Now))
 	// The daily rankings rollup rides the same hourly tick last, at most once a day from 02:30 IST (rankings_wiring.go).
 	rankingsStep := rankingsRollupStep{svc: rankingsSvc, readOnly: cfg.Degraded == config.DegradedReadonly, log: log}
-	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
+	// The account-lifecycle backstop runs first after the refresh, every hour (account_backstop_hourly.go).
+	trendsTick := withAccountBackstop(search.NewRefreshHandler(trendsRefresher, log, cfg.ProjectID), lifecycle.HourlyBackstop, log, cfg.ProjectID, time.Now)
+	routes.internal("/internal/cron/trends-refresh", withRankingsRollup(withCiphertextSweep(trendsTick, ciphertextStep, cfg.ProjectID, time.Now), rankingsStep, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/rankings-rollup", rankingsRollupHandler(rankingsSvc, cfg.Degraded == config.DegradedReadonly, log, cfg.ProjectID))
 	// The scheduled-post publish sweep (Cloud Scheduler every 5 min, prod). POST only, 25 s deadline and panic
 	// recovery. The kill switch (FEATURE_SCHEDULED_POSTS / FEATURE_POSTS globally off) and
@@ -80,7 +99,11 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 	// The view rollup (F1 post views) rides the same tick last, under its own 15-minute gate (view_rollup_wiring.go);
 	// /internal/cron/view-rollup runs it alone. Skipped while FEATURE_POST_VIEWS is globally off or under DEGRADED_MODE=readonly.
 	viewRollupTick, viewRollupRoute := newViewRollups(postsRepo, func() bool { return featureFlags.GloballyOff(posts.ViewsFlagName) }, cfg.Degraded == config.DegradedReadonly, postsCache.DeletePost)
-	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandler(postsSvc.(posts.Sweeper), log, cfg.ProjectID), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
+	// Cap the chained scheduled-post sweep at 10 s (out of the 28 s total cutoff) so a burst of due posts
+	// cannot starve the downstream outbox sweep (6 s max), billing webhook recovery (12 s max, >10 s provider budget),
+	// and view rollup steps.
+	const chainedPublishSweepDeadline = 10 * time.Second
+	routes.internal("/internal/cron/publish-scheduled", withViewRollup(withBillingRecovery(withOutboxSweep(posts.NewSweepHandlerWithDeadline(postsSvc.(posts.Sweeper), log, cfg.ProjectID, chainedPublishSweepDeadline), outboxStep, cfg.ProjectID, time.Now), billingMod.recover, log), viewRollupStep{rollup: viewRollupTick, log: log}, cfg.ProjectID, time.Now))
 	routes.internal("/internal/cron/outbox-sweep", outboxSweepHandler(outboxStep, log, cfg.ProjectID))
 	routes.internal("/internal/cron/view-rollup", viewRollupHandler(viewRollupStep{rollup: viewRollupRoute, log: log}, log, cfg.ProjectID))
 	routes.internal("/internal/cron/ciphertext-sweep", ciphertextSweepHandler(ciphertextStep, log, cfg.ProjectID))

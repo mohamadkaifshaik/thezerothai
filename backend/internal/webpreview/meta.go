@@ -327,10 +327,77 @@ func buildCommunityMeta(origin string, c *CommunityPreview) PageMeta {
 	}
 }
 
+func buildArticleMeta(origin string, a *ArticlePreview) PageMeta {
+	canonicalPath := "/articles/" + url.PathEscape(a.ArticleID)
+	authorTitle := a.Author.DisplayOrHandle()
+	if a.Author.DisplayName != "" && a.Author.Handle != "" {
+		authorTitle = fmt.Sprintf("%s (@%s)", a.Author.DisplayName, a.Author.Handle)
+	}
+	title := fmt.Sprintf("%s — %s · Dzeroth", truncateRunes(a.Title, 64), authorTitle)
+	var parts []string
+	if ex := singleLine(a.Excerpt); ex != "" {
+		parts = append(parts, truncateRunes(ex, 170))
+	}
+	if a.ReadTimeMin > 0 {
+		parts = append(parts, fmt.Sprintf("%d min read", a.ReadTimeMin))
+	}
+	if a.Author.Handle != "" {
+		parts = append(parts, "by @"+a.Author.Handle)
+	}
+	desc := strings.Join(parts, " · ")
+	if desc == "" {
+		desc = "Read this article on Dzeroth."
+	}
+	return PageMeta{
+		Title:         title,
+		Description:   truncateRunes(desc, 240),
+		CanonicalURL:  origin + canonicalPath,
+		OpenAppPath:   "/welcome?next=" + url.QueryEscape(canonicalPath),
+		OGType:        "article",
+		OGImageURL:    origin + "/og/article/" + url.PathEscape(a.ArticleID) + ".png",
+		OGImageAlt:    truncateRunes(a.Title, 120) + " by " + authorTitle,
+		OGImageWidth:  ogImageWidth,
+		OGImageHeight: ogImageHeight,
+		TwitterCard:   "summary_large_image",
+	}
+}
+
+func buildProfileMeta(origin string, p *ProfilePreview) PageMeta {
+	canonicalPath := "/profile/" + url.PathEscape(p.User.Handle)
+	name := p.User.DisplayOrHandle()
+	title := name + " · Dzeroth"
+	if p.User.DisplayName != "" && p.User.Handle != "" {
+		title = fmt.Sprintf("%s (@%s) · Dzeroth", p.User.DisplayName, p.User.Handle)
+	}
+	var parts []string
+	if bio := singleLine(p.Bio); bio != "" {
+		parts = append(parts, truncateRunes(bio, 150))
+	}
+	var stats []string
+	stats = append(stats, formatCompactCount(p.FollowersCount)+" followers")
+	stats = append(stats, formatCompactCount(p.PostsCount)+" posts")
+	parts = append(parts, strings.Join(stats, " · "))
+	if p.Location != "" {
+		parts = append(parts, p.Location)
+	}
+	return PageMeta{
+		Title:         title,
+		Description:   truncateRunes(strings.Join(parts, " · "), 240),
+		CanonicalURL:  origin + canonicalPath,
+		OpenAppPath:   "/welcome?next=" + url.QueryEscape(canonicalPath),
+		OGType:        "profile",
+		OGImageURL:    origin + "/og/profile/" + url.PathEscape(p.User.Handle) + ".png",
+		OGImageAlt:    fmt.Sprintf("Profile of @%s on Dzeroth", p.User.Handle),
+		OGImageWidth:  ogImageWidth,
+		OGImageHeight: ogImageHeight,
+		TwitterCard:   "summary_large_image",
+	}
+}
+
 func buildNotFoundMeta(origin string) PageMeta {
 	return PageMeta{
 		Title:         "Dzeroth — Your plans deserve company.",
-		Description:   "Turn posts into real-world plans, explore regional leaderboards, and message privately on Dzeroth.",
+		Description:   "Meet builders, founders, and thoughtful people nearby. Turn ideas into real-world plans with calm feeds and E2EE chat.",
 		CanonicalURL:  origin + "/",
 		OpenAppPath:   "/welcome",
 		OGType:        "website",

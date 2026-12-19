@@ -629,6 +629,11 @@ const kStatusSetupFailedText =
     "Couldn't finish setting up encrypted messages on this device. It will try "
     'again.';
 
+/// Keys audit (Phase E): a setup failure that is not retried by itself.
+const kStatusSetupStoppedText =
+    "Couldn't finish setting up encrypted messages on this device. Close and "
+    'reopen the app to try again.';
+
 /// Unusable device record, title.
 const kStatusDeviceRecordTitle =
     'Encrypted messages on this device need a reset';
@@ -1092,6 +1097,22 @@ const kDeviceApproveAction = 'Approve';
 /// Approve: the button's spoken label.
 String deviceApproveLabel(String date) =>
     date.isEmpty ? 'Approve device' : 'Approve device added $date';
+
+/// Keys audit K-5: the code of a held device, shown on the device itself and
+/// on the device that approves it, so the user can check they are the same
+/// device before approving.
+String deviceThisCodeLine(String code) =>
+    'Your code: $code. Check that your other device shows the same code '
+    'before you approve it there.';
+
+String deviceCodeLine(String code) =>
+    'Code: $code. It should match the code on your new device.';
+
+/// The approval dialog with the held device's code.
+String deviceApproveCodeMessage(String code) =>
+    'Check that your new device shows this code: $code. Approve only if the '
+    "codes match. It will then get your new encrypted messages. If they don't "
+    "match, or you didn't just set up a device, remove it instead.";
 
 /// Approve: confirmation dialog.
 const kDeviceApproveTitle = 'Approve this device?';

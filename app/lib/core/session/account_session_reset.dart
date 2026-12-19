@@ -35,12 +35,15 @@
 /// - Rate-limit holds of `PostsRepository` and `ConnectSearchRepository`,
 ///   released by their `clearSession` steps here: a daily search limit would
 ///   otherwise refuse the next account until midnight without sending a call.
+/// - `IdentityRepository`'s remembered refusals (the 10-minute "Protect your
+///   posts" backoff, `profile_extras`, handle suggestions), released by its
+///   `clearSession` step here so they never carry over to the next account.
 /// - Safe without a reset: drafts (`DraftsRepository`: every query filters by
 ///   uid); `PushOptInCubit` (keyed by uid, reloaded on every auth
 ///   state); the theme choice and `ServicePausedCubit` (device-wide);
 ///   `MediaUploader` reservations (keyed by a per-composition intent id, never
-///   reused by another account); `IdentityRepository`,
-///   `ModerationRepository`, `MediaRepository` (hold only capability flags
+///   reused by another account); `ModerationRepository`, `MediaRepository`
+///   (hold only capability flags
 ///   such as "the server refused X", no account data); `AccountCubit` and every screen-scoped cubit
 ///   (built per mount: a sign-out or switch makes `OnboardingBloc` emit its
 ///   initial state, the router redirects away from every signed-in screen, and

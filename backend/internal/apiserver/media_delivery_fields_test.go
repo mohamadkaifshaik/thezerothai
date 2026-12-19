@@ -24,6 +24,7 @@ var notServingURLFields = map[protoreflect.FullName]string{
 	"dzeroth.messaging.v1.GetChatMediaDownloadResponse.url":         "signed chat-media GET",
 	"dzeroth.stories.v1.AddStoryNodeRequest.source_url":             "request field: an external link the user typed",
 	"dzeroth.stories.v1.StoryNode.source_url":                       "an external link the user typed",
+	"dzeroth.identity.v1.SocialLink.url":                            "an external social profile link the user typed",
 }
 
 func TestMediaDeliveryClassifiesEveryURLField(t *testing.T) {

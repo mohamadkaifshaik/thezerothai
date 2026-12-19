@@ -179,7 +179,7 @@ func snapshotOf(q *Post) *Embedded {
 		media = nil
 	}
 	return &Embedded{PostID: q.ID, Author: q.Author, Text: q.Text, Media: media, CreatedAt: q.CreatedAt,
-		PaidPartnership: q.PaidPartnership, MadeWithAI: q.MadeWithAI, ReplyPolicy: q.ReplyPolicy, Poll: q.Poll.frozen(), Article: cloneArticle(q.Article),
+		PaidPartnership: q.PaidPartnership, MadeWithAI: q.MadeWithAI, ContentLabel: q.ContentLabel, ReplyPolicy: q.ReplyPolicy, Poll: q.Poll.frozen(), Article: cloneArticle(q.Article),
 		StoryID: q.StoryID}
 }
 

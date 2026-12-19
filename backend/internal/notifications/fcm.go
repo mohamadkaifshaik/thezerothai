@@ -189,6 +189,9 @@ func buildMessage(token string, p Push) *messaging.Message {
 			collapse = "community:" + p.CommunityID
 		}
 	}
+	if p.Type == TypeBadgeSync {
+		return badgeSyncMessage(token, ttl)
+	}
 	if p.Type.silentPush() {
 		return &messaging.Message{
 			Token: token, //nolint:staticcheck // SA1019: the client stores the FCM registration token (getToken()), which Token addresses; Fid is the installation id, a different identifier
@@ -270,6 +273,14 @@ func buildMessage(token string, p Push) *messaging.Message {
 			Headers: map[string]string{"Urgency": "high", "TTL": "86400"},
 		}
 	}
+	if p.Badge != nil && p.Platform == PlatformIOS {
+		// The app icon shows the unread rows the inbox would list (UnreadBadge, capped at UnreadBadgeCap).
+		if apnsPayload == nil {
+			apnsPayload = &messaging.APNSPayload{Aps: &messaging.Aps{}}
+		}
+		n := int(*p.Badge)
+		apnsPayload.Aps.Badge = &n
+	}
 	return &messaging.Message{
 		Token:        token, //nolint:staticcheck // SA1019: the client stores the FCM registration token (getToken()), which Token addresses; Fid is the installation id, a different identifier
 		Notification: &messaging.Notification{Title: title, Body: body},
@@ -301,6 +312,33 @@ func (s *FCMSender) Send(ctx context.Context, token string, p Push) error {
 		return &PushError{Code: code}
 	}
 	return nil
+}
+
+// badgeSyncMessage is TypeBadgeSync: the caller marked their notifications seen on another device. It names nothing.
+// Android and the web get a normal-priority data-only message (the app clears its posted social notifications; no
+// urgency, so no wake on a dozing phone just for this). iOS gets aps.badge 0 with content-available, as an alert-type
+// push with no alert (APNs requires that type for a badge change), so the icon clears even with the app closed.
+// One collapse key, so a burst of seen marks keeps only the newest.
+func badgeSyncMessage(token string, ttl time.Duration) *messaging.Message {
+	zero := 0
+	return &messaging.Message{
+		Token: token, //nolint:staticcheck // SA1019: see buildMessage
+		Data:  map[string]string{"type": string(TypeBadgeSync), "badge": "0"},
+		Android: &messaging.AndroidConfig{
+			Priority: "normal", TTL: &ttl, CollapseKey: string(TypeBadgeSync),
+		},
+		APNS: &messaging.APNSConfig{
+			Headers: map[string]string{
+				"apns-push-type":   "alert",
+				"apns-priority":    "5",
+				"apns-collapse-id": string(TypeBadgeSync),
+			},
+			Payload: &messaging.APNSPayload{Aps: &messaging.Aps{Badge: &zero, ContentAvailable: true}},
+		},
+		Webpush: &messaging.WebpushConfig{
+			Headers: map[string]string{"Urgency": "normal", "TTL": "86400"},
+		},
+	}
 }
 
 func truncate(s string, n int) string {

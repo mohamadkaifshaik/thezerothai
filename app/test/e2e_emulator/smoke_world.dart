@@ -350,6 +350,11 @@ class SmokeTokens implements AuthTokenProvider {
 
   @override
   void reportSessionEnded(String uid) => sessionEnded++;
+
+  int signInRefused = 0;
+
+  @override
+  void reportSignInRefused(String uid) => signInRefused++;
 }
 
 class _NoAppCheck implements AppCheckTokenProvider {

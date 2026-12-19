@@ -80,6 +80,13 @@ class _Gateway
   }
 }
 
+class _ObservedGateway extends _Gateway implements SubscriptionStoreObserver {
+  final changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get customerChanges => changes.stream;
+}
+
 void main() {
   late _Source source;
   late _Gateway gateway;
@@ -282,4 +289,98 @@ void main() {
       ]);
     },
   );
+
+  group('syncStore (Premium audit P0-1)', () {
+    test('identifies the store SDK without loading offers', () async {
+      await repository.syncStore('a');
+      expect(gateway.calls, ['identify']);
+    });
+
+    test('waits behind a purchase already in the store', () async {
+      gateway.delayedPurchase = Completer<SubscriptionPurchaseResult>();
+      await repository.getOfferings('a');
+      final purchase = repository.purchase('a', _offer);
+      final sync = repository.syncStore('a');
+      await pumpEventQueue();
+      expect(gateway.calls, ['identify', 'offerings', 'identify', 'purchase']);
+      gateway.delayedPurchase!.complete(
+        const SubscriptionPurchaseResult(PurchaseDisposition.verifying),
+      );
+      await purchase;
+      await sync;
+      expect(gateway.calls.last, 'identify');
+    });
+
+    test('is a no-op without a store gateway', () async {
+      final statusOnly = ServerSubscriptionRepository(
+        source: source,
+        gateway: null,
+        sessionEpoch: epoch,
+        currentUid: () => currentUid,
+      );
+      source.identity = 'invalid-store-identity';
+      await statusOnly.syncStore('a');
+      expect(statusOnly.storeChanges, emitsDone);
+    });
+
+    test('rejects another account', () async {
+      currentUid = 'b';
+      await expectLater(repository.syncStore('a'), throwsStateError);
+      expect(gateway.calls, isEmpty);
+    });
+
+    test('passes on the SDK customer changes', () async {
+      final observed = _ObservedGateway();
+      final withObserver = ServerSubscriptionRepository(
+        source: source,
+        gateway: observed,
+        sessionEpoch: epoch,
+        currentUid: () => currentUid,
+      );
+      var seen = 0;
+      final sub = withObserver.storeChanges.listen((_) => seen++);
+      observed.changes.add(null);
+      await pumpEventQueue();
+      expect(seen, 1);
+      await sub.cancel();
+      await observed.changes.close();
+    });
+  });
+
+  group('refused before charge (Premium audit P2-6)', () {
+    test('a store refusal before any charge can be bought again', () async {
+      await repository.getOfferings('a');
+      gateway.purchaseError = const PurchaseNotStartedException(
+        'productNotAvailableForPurchaseError',
+      );
+      await expectLater(
+        repository.purchase('a', _offer),
+        throwsA(isA<PurchaseNotStartedException>()),
+      );
+      gateway.purchaseError = null;
+      expect(await repository.getOfferings('a'), [_offer]);
+      await repository.purchase('a', _offer);
+      expect(gateway.calls.where((c) => c == 'purchase'), hasLength(2));
+    });
+
+    test('any other SDK error keeps the no-second-purchase guard', () async {
+      await repository.getOfferings('a');
+      gateway.purchaseError = StateError('timeout after the payment sheet');
+      await expectLater(repository.purchase('a', _offer), throwsStateError);
+      gateway.purchaseError = null;
+      expect(await repository.getOfferings('a'), isEmpty);
+    });
+
+    test('the hosted paywall clears the guard the same way', () async {
+      gateway.purchaseError = const PurchaseNotStartedException(
+        'purchaseNotAllowedError',
+      );
+      await expectLater(
+        repository.presentPaywall('a'),
+        throwsA(isA<PurchaseNotStartedException>()),
+      );
+      gateway.purchaseError = null;
+      expect(await repository.getOfferings('a'), [_offer]);
+    });
+  });
 }

@@ -162,7 +162,7 @@ class _CardState extends State<_Card> {
         return AppSurface(
           margin: widget.margin,
           padding: referenceStyle
-              ? const EdgeInsets.only(bottom: 8)
+              ? const EdgeInsets.only(bottom: AppSpacing.sm)
               : EdgeInsets.zero,
           borderColor: referenceStyle && theme.brightness == Brightness.light
               ? AppPalette.lightContainerHighest
@@ -172,8 +172,13 @@ class _CardState extends State<_Card> {
             children: [
               Padding(
                 padding: referenceStyle
-                    ? const EdgeInsets.fromLTRB(16, 14, 12, 8)
-                    : const EdgeInsets.fromLTRB(
+                    ? const EdgeInsetsDirectional.fromSTEB(
+                        AppSpacing.md,
+                        AppSpacing.smd + 2,
+                        AppSpacing.smd,
+                        AppSpacing.sm,
+                      )
+                    : const EdgeInsetsDirectional.fromSTEB(
                         AppSpacing.md,
                         AppSpacing.md,
                         AppSpacing.md,

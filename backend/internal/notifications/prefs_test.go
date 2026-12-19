@@ -14,6 +14,16 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
+// pr is Prefs with the five original groups set as given and the later fields at their defaults (communities on).
+func pr(plans, mentionsReplies, likesReposts, followers, messages bool) Prefs {
+	return Prefs{Plans: plans, MentionsReplies: mentionsReplies, LikesReposts: likesReposts, Followers: followers, Messages: messages, Communities: true}
+}
+
+// upd is a full update: every field set, as a current client sends it.
+func upd(p Prefs) PrefsUpdate {
+	return PrefsUpdate{Prefs: p, HasCommunities: true, HasQuiet: true, HasPause: true, HasDigest: true}
+}
+
 // fakePrefsRepo is an in-memory PrefsRepo that counts reads and writes.
 type fakePrefsRepo struct {
 	docs   map[string]Prefs
@@ -91,9 +101,9 @@ func TestPrefs_OffRoundTrip(t *testing.T) {
 		off  []string
 	}{
 		{"defaults", DefaultPrefs(), nil},
-		{"plans off", Prefs{false, true, true, true, true}, []string{"plans"}},
-		{"all off", Prefs{}, []string{"plans", "mentions_replies", "likes_reposts", "followers", "messages"}},
-		{"likes and messages off", Prefs{true, true, false, true, false}, []string{"likes_reposts", "messages"}},
+		{"plans off", pr(false, true, true, true, true), []string{"plans"}},
+		{"all off", Prefs{}, []string{"plans", "mentions_replies", "likes_reposts", "followers", "messages", "communities"}},
+		{"likes and messages off", pr(true, true, false, true, false), []string{"likes_reposts", "messages"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,7 +116,7 @@ func TestPrefs_OffRoundTrip(t *testing.T) {
 			}
 		})
 	}
-	if got := PrefsFromOff([]string{"some_future_group", "plans"}); got != (Prefs{false, true, true, true, true}) {
+	if got := PrefsFromOff([]string{"some_future_group", "plans"}); got != (pr(false, true, true, true, true)) {
 		t.Errorf("unknown stored group must be ignored: %+v", got)
 	}
 }
@@ -126,7 +136,7 @@ func TestPrefsStore_CacheAndUpdate(t *testing.T) {
 	}
 
 	off := Prefs{Plans: true, MentionsReplies: false, LikesReposts: true, Followers: true, Messages: true}
-	got, err := s.UpdatePrefs(ctx, "me", goodKey, off)
+	got, err := s.UpdatePrefs(ctx, "me", goodKey, upd(off))
 	mustNoErr(t, err)
 	if got != off || repo.writes != 1 {
 		t.Fatalf("update = %+v writes=%d", got, repo.writes)
@@ -136,7 +146,7 @@ func TestPrefsStore_CacheAndUpdate(t *testing.T) {
 		t.Errorf("after update PrefsFor = %+v reads=%d (want the new value without another read beyond the update's own)", p, repo.reads)
 	}
 	// Idempotent by state: the same update writes nothing.
-	if _, err := s.UpdatePrefs(ctx, "me", goodKey, off); err != nil || repo.writes != 1 {
+	if _, err := s.UpdatePrefs(ctx, "me", goodKey, upd(off)); err != nil || repo.writes != 1 {
 		t.Errorf("replay: err=%v writes=%d, want 1 write in total", err, repo.writes)
 	}
 	// GetPrefs reads storage (a settings screen read) and refreshes the cache.
@@ -165,11 +175,11 @@ func TestPrefsStore_Errors(t *testing.T) {
 	repo := newFakePrefsRepo()
 	s := NewPrefsStore(repo, newDirectory("me"))
 
-	_, err := s.UpdatePrefs(ctx, "me", "short", DefaultPrefs())
+	_, err := s.UpdatePrefs(ctx, "me", "short", upd(DefaultPrefs()))
 	if ae := wantAPI(t, err); ae.Reason != commonv1.ErrorReason_ERROR_REASON_VALIDATION || ae.Metadata["field"] != "idempotency_key" {
 		t.Errorf("bad key: %v", err)
 	}
-	_, err = s.UpdatePrefs(ctx, "ghost", goodKey, DefaultPrefs()) // no profile in the directory
+	_, err = s.UpdatePrefs(ctx, "ghost", goodKey, upd(DefaultPrefs())) // no profile in the directory
 	if ae := wantAPI(t, err); ae.Reason != commonv1.ErrorReason_ERROR_REASON_PROFILE_REQUIRED {
 		t.Errorf("no profile: %v", err)
 	}
@@ -177,7 +187,7 @@ func TestPrefsStore_Errors(t *testing.T) {
 		t.Error("a refused update wrote")
 	}
 	repo.setErr = errors.New("firestore down")
-	if _, err := s.UpdatePrefs(ctx, "me", goodKey, Prefs{}); err == nil || strings.Contains(err.Error(), "me") && false {
+	if _, err := s.UpdatePrefs(ctx, "me", goodKey, upd(Prefs{})); err == nil || strings.Contains(err.Error(), "me") && false {
 		t.Errorf("a storage error must surface: %v", err)
 	}
 	repo.getErr = errors.New("firestore down")
@@ -215,14 +225,14 @@ func TestDeliver_PrefsSuppressThePushNotTheRow(t *testing.T) {
 		wantPush int
 		wantRow  bool
 	}{
-		{"like push off", Event{Type: TypeLike, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, Prefs{true, true, false, true, true}, 0, true},
+		{"like push off", Event{Type: TypeLike, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, pr(true, true, false, true, true), 0, true},
 		{"like push on", Event{Type: TypeLike, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, DefaultPrefs(), 1, true},
-		{"reply push off", Event{Type: TypeReply, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, Prefs{true, false, true, true, true}, 0, true},
-		{"mention push off", Event{Type: TypeMention, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, Prefs{true, false, true, true, true}, 0, true},
-		{"unrelated group off", Event{Type: TypeReply, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, Prefs{false, true, false, false, false}, 1, true},
-		{"follow push off", Event{Type: TypeFollow, ActorID: "alice", RecipientIDs: []string{"bob"}, At: t0}, Prefs{true, true, true, false, true}, 0, true},
-		{"plans push off", Event{Type: TypeBeaconRequest, ActorID: "alice", RecipientIDs: []string{"bob"}, BeaconID: "1000000000000000002", At: t0}, Prefs{false, true, true, true, true}, 0, true},
-		{"message push off (no row either way)", Event{Type: TypeMessage, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA, At: t0}, Prefs{true, true, true, true, false}, 0, false},
+		{"reply push off", Event{Type: TypeReply, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, pr(true, false, true, true, true), 0, true},
+		{"mention push off", Event{Type: TypeMention, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, pr(true, false, true, true, true), 0, true},
+		{"unrelated group off", Event{Type: TypeReply, ActorID: "alice", RecipientIDs: []string{"bob"}, PostID: "1000000000000000001", At: t0}, pr(false, true, false, false, false), 1, true},
+		{"follow push off", Event{Type: TypeFollow, ActorID: "alice", RecipientIDs: []string{"bob"}, At: t0}, pr(true, true, true, false, true), 0, true},
+		{"plans push off", Event{Type: TypeBeaconRequest, ActorID: "alice", RecipientIDs: []string{"bob"}, BeaconID: "1000000000000000002", At: t0}, pr(false, true, true, true, true), 0, true},
+		{"message push off (no row either way)", Event{Type: TypeMessage, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA, At: t0}, pr(true, true, true, true, false), 0, false},
 		{"message push on", Event{Type: TypeMessage, ActorID: "alice", RecipientIDs: []string{"bob"}, ConversationID: convA, At: t0}, DefaultPrefs(), 1, false},
 	}
 	for _, tt := range tests {
@@ -312,7 +322,7 @@ func TestDeliver_PrefsLookupFailsOpen(t *testing.T) {
 // the group back on finds the row and sends nothing (the push that was suppressed stays suppressed).
 func TestDeliver_SuppressedPushIsNotResentOnRedelivery(t *testing.T) {
 	repo := newFakePrefsRepo()
-	repo.docs["bob"] = Prefs{true, true, true, false, true}
+	repo.docs["bob"] = pr(true, true, true, false, true)
 	r := prefsRig(t, prefsFlagsOn("alice", "bob"), repo)
 	r.addDevice("bob", "d1", "tok-1")
 	ev := Event{Type: TypeFollow, ActorID: "alice", RecipientIDs: []string{"bob"}, At: t0}
@@ -322,7 +332,7 @@ func TestDeliver_SuppressedPushIsNotResentOnRedelivery(t *testing.T) {
 		t.Fatalf("first delivery = %+v", out)
 	}
 	// The user turns followers back on (this instance's cache refreshed), then Pub/Sub redelivers the same event.
-	if _, err := r.f.d.Prefs.(*PrefsStore).UpdatePrefs(context.Background(), "bob", goodKey, DefaultPrefs()); err != nil {
+	if _, err := r.f.d.Prefs.(*PrefsStore).UpdatePrefs(context.Background(), "bob", goodKey, upd(DefaultPrefs())); err != nil {
 		t.Fatal(err)
 	}
 	out, err = r.f.Deliver(context.Background(), ev)
@@ -335,7 +345,7 @@ func TestDeliver_SuppressedPushIsNotResentOnRedelivery(t *testing.T) {
 // TestDeliver_SuppressedPushDoesNotSpendTheLimiter: a push the user muted must not consume the hourly push budget.
 func TestDeliver_SuppressedPushDoesNotSpendTheLimiter(t *testing.T) {
 	repo := newFakePrefsRepo()
-	repo.docs["bob"] = Prefs{true, true, false, true, true}
+	repo.docs["bob"] = pr(true, true, false, true, true)
 	r := prefsRig(t, prefsFlagsOn("alice", "bob"), repo)
 	r.f.d.PushLimit = NewPushLimiter(1)
 	r.addDevice("bob", "d1", "tok-1")
@@ -424,13 +434,14 @@ func TestServer_PrefsGetAndUpdate(t *testing.T) {
 		IdempotencyKey: goodKey, Prefs: &notificationsv1.NotificationPrefs{PlansPush: true, FollowersPush: true},
 	}))
 	mustNoErr(t, err)
-	want := Prefs{Plans: true, Followers: true}
-	if PrefsFromProto(upd.Msg.GetPrefs()) != want || repo.docs["me"] != want {
+	// An update without the later fields (an older client) keeps them: communities stays on.
+	want := Prefs{Plans: true, Followers: true, Communities: true}
+	if PrefsFromProto(upd.Msg.GetPrefs()).Prefs != want || repo.docs["me"] != want {
 		t.Errorf("update = %v stored %+v", upd.Msg.GetPrefs(), repo.docs["me"])
 	}
 	got, err = s.GetNotificationPrefs(authedCtx("me"), connect.NewRequest(&notificationsv1.GetNotificationPrefsRequest{}))
 	mustNoErr(t, err)
-	if PrefsFromProto(got.Msg.GetPrefs()) != want {
+	if PrefsFromProto(got.Msg.GetPrefs()).Prefs != want {
 		t.Errorf("get after update = %v", got.Msg.GetPrefs())
 	}
 	// A missing prefs message is a validation error, before any write; so is a malformed key.

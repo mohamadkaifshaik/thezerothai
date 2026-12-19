@@ -204,8 +204,9 @@ service BeaconService {
   //   - NEARBY_SCOPE_CITY: every beacon in the area's city. A CITY-kind area always uses this scope, whatever was sent.
   // A plan tagged with a city (not a neighbourhood) is in that city's results only, so a neighbourhood sees it under
   // NEARBY_SCOPE_CITY. Community beacons are never listed (a widened one, F28b, is public and is).
-  // area_id: empty means the caller's stored area (LocationService; FAILED_PRECONDITION "area_not_set" when none);
-  // otherwise a catalogue id, retired included (malformed or unknown => VALIDATION "area_id", the value never echoed), so
+  // area_id: empty means the caller's stored area (LocationService; a retired one follows its successor chain;
+  // FAILED_PRECONDITION "area_not_set" when none, or when a retired one has no successor); otherwise a catalogue
+  // id, retired included as is (malformed or unknown => VALIDATION "area_id", the value never echoed), so
   // a user may browse an area without storing it. A scope outside the enum => VALIDATION "scope".
   // Blocks and hidden apply as in ListBeacons (dropped rows; a page may be short while next_page_token is set).
   // Needs FEATURE_BEACONS not globally off and FEATURE_LOCATION on for the caller (FEATURE_DISABLED names the flag),
@@ -363,6 +364,23 @@ message Beacon {
   // The plan's area (organiser-chosen, a catalogue entry: the area of the meeting point). Unset when the plan has none or
   // FEATURE_LOCATION is globally off. A retired area still resolves.
   dzeroth.location.v1.AreaSummary area = 19;
+  // Optional recurring schedule for community beacons (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
+  BeaconRecurrence recurrence = 20;
+}
+
+enum RecurrenceFrequency {
+  RECURRENCE_FREQUENCY_UNSPECIFIED = 0;
+  RECURRENCE_FREQUENCY_WEEKLY = 1;
+  RECURRENCE_FREQUENCY_BIWEEKLY = 2;
+}
+
+// Recurring schedule for a community beacon, materialized by the existing daily-maintenance job.
+message BeaconRecurrence {
+  RecurrenceFrequency frequency = 1;
+  // Day of week in UTC: 0 = Sunday .. 6 = Saturday.
+  int32 day_of_week = 2;
+  // Start time in UTC as "HH:MM" (24-hour, e.g. "14:30").
+  string time_utc = 3;
 }
 
 // The caller's relationship with a beacon, so the client renders the right action without a second call.
@@ -420,6 +438,8 @@ message CreateBeaconRequest {
   // (FEATURE_DISABLED "location") and a well-formed, non-retired catalogue id (VALIDATION "area_id"), checked before any
   // lookup. Allowed for either audience; only public plans are listed by ListNearbyBeacons.
   string area_id = 13;
+  // Optional recurring schedule (community audience only; requires FEATURE_ETHICAL_ENGAGEMENT).
+  BeaconRecurrence recurrence = 14;
 }
 
 message CreateBeaconResponse {

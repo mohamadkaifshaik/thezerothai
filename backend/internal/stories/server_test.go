@@ -426,6 +426,10 @@ func TestAddStoryNodeRules(t *testing.T) {
 	if _, err = s.AddStoryNode(as("u2"), join); !hasReason(err, reasonLinkNotAllowed) {
 		t.Fatalf("linked into a scam warning: %v", err)
 	}
+	// Full Story audit P1-2: a post already in a scam warning takes no community context either.
+	if _, err = s.AddStoryNode(as("u5"), addReq(postA, "", sv.StoryPhase_STORY_PHASE_BEFORE, 40)); !hasReason(err, reasonStoryLocked) {
+		t.Fatalf("context added to a scam warning: %v", err)
+	}
 	repo.stories[storyID].Status = storyDeveloping
 	// The author's other post of the same incident joins the story; a third story id is a mismatch.
 	join.Msg.IdempotencyKey = key(18)
@@ -586,4 +590,28 @@ func nodeIDsOf(ns []*nodeDoc) []string {
 		out[i] = n.ID
 	}
 	return out
+}
+
+// Full Story audit P2-1: notes still in review are shown only to accounts that can rate them, their author and anyone
+// who already acted on them; every other reader sees the published timeline only.
+func TestPendingNotesOnlyForRaters(t *testing.T) {
+	s, _ := newTestServer(t)
+	res, err := s.AddStoryNode(as("u0"), addReq(postA, "Bridge closure", sv.StoryPhase_STORY_PHASE_BEFORE, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	storyID := res.Msg.GetStory().GetStoryId()
+	read := func(uid string) int {
+		got, err := s.GetStory(as(uid), connect.NewRequest(&sv.GetStoryRequest{PostId: postOfStory(s, storyID), StoryId: storyID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(got.Msg.GetPending())
+	}
+	if read("u1") != 1 || read("u0") != 1 {
+		t.Fatal("a rater or the author does not see the pending note")
+	}
+	if read("newbie") != 0 {
+		t.Fatal("an account that cannot rate sees an unreviewed note")
+	}
 }

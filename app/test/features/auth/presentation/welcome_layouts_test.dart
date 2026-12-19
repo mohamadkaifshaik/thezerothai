@@ -15,6 +15,7 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
 import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
 import 'package:dzeroth/features/auth/presentation/welcome_screen.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/session_ended_notice.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/auth_page_layout.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/shared/widgets/primitives/display/app_brand_mark.dart';
@@ -185,10 +186,12 @@ void main() {
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(find.text('ZERO DISTANCE'), findsOneWidget);
       expect(heroHeadline(), findsOneWidget);
-      expect(find.text('Filter coffee & sketching'), findsOneWidget);
-      expect(find.text('Doubles, all levels'), findsOneWidget);
+      expect(find.text('Founder coffee & teardown'), findsOneWidget);
+      expect(find.text('Weekend build sprint'), findsOneWidget);
       expect(
-        find.text('Share what you want to do. Someone nearby wants that too.'),
+        find.text(
+          'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Create account'), findsOneWidget);
@@ -398,6 +401,67 @@ void main() {
       router.go(AppRouter.signInPath);
       await tester.pumpAndSettle();
       expect(find.text(copy), findsNothing);
+    });
+  });
+
+  // Audit P3-14: any other session that ended without the user asking (a
+  // sign-in the server kept refusing, a revoked one) says so too.
+  group('signed out without asking', () {
+    const lost = AuthState(
+      status: AuthStatus.unauthenticated,
+      lastSessionEnd: SessionEnd.sessionLost,
+    );
+    const signedOut = AuthState(
+      status: AuthStatus.unauthenticated,
+      lastSessionEnd: SessionEnd.userSignedOut,
+    );
+
+    for (final (name, size) in [
+      ('phone', phone),
+      ('tablet', tablet),
+      ('desktop', desktop),
+    ]) {
+      testWidgets('$name: Welcome shows the lost-session notice', (
+        tester,
+      ) async {
+        await pump(tester, size: size, state: lost);
+        expect(find.text(kSessionLostNotice), findsOneWidget);
+      });
+    }
+
+    testWidgets('the sign-in form shows it, the sign-up form does not', (
+      tester,
+    ) async {
+      await pump(tester, state: lost, realForms: true);
+      router.go(AppRouter.signInPath);
+      await tester.pumpAndSettle();
+      expect(find.text(kSessionLostNotice), findsOneWidget);
+      router.go(AppRouter.signUpPath);
+      await tester.pumpAndSettle();
+      expect(find.text(kSessionLostNotice), findsNothing);
+    });
+
+    testWidgets('a sign-out the user asked for shows nothing', (tester) async {
+      await pump(tester, state: signedOut, realForms: true);
+      expect(find.text(kSessionLostNotice), findsNothing);
+      router.go(AppRouter.signInPath);
+      await tester.pumpAndSettle();
+      expect(find.text(kSessionLostNotice), findsNothing);
+    });
+
+    testWidgets('a device removal shows its own notice, not this one', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        state: const AuthState(
+          status: AuthStatus.unauthenticated,
+          lastSessionEnd: SessionEnd.sessionLost,
+          signedOutByDeviceRemoval: true,
+        ),
+      );
+      expect(find.text(kSessionLostNotice), findsNothing);
+      expect(find.text(SessionEndedException.userMessage), findsOneWidget);
     });
   });
 

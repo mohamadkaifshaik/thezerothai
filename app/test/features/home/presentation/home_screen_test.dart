@@ -289,7 +289,7 @@ void main() {
 
     await open(tester);
 
-    expect(find.text('Your timeline is empty'), findsOneWidget);
+    expect(find.text('Your calm feed starts here'), findsOneWidget);
     expect(find.textContaining('Follow people'), findsOneWidget);
   });
 
@@ -322,7 +322,7 @@ void main() {
     await open(tester);
 
     verify(() => timeline.loadOlder(feed)).called(1);
-    expect(find.text('Your timeline is empty'), findsNothing);
+    expect(find.text('Your calm feed starts here'), findsNothing);
   });
 
   testWidgets('no row but more posts: skeleton, not the empty state', (
@@ -338,7 +338,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Your timeline is empty'), findsNothing);
+    expect(find.text('Your calm feed starts here'), findsNothing);
     expect(find.bySemanticsLabel('Loading posts'), findsWidgets);
     verify(() => timeline.loadOlder(feed)).called(1);
     handle.dispose();

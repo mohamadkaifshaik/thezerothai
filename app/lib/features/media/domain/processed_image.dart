@@ -17,6 +17,7 @@ class ProcessedImage {
     this.contentType = 'image/jpeg',
     this.thumbContentType = '',
     this.videoLabels = 0,
+    this.isAiGenerated = false,
   });
 
   final Uint8List fullBytes;
@@ -42,6 +43,7 @@ class ProcessedImage {
   /// thumbnail is a still of the first frame.
   final String thumbContentType;
   final int videoLabels;
+  final bool isAiGenerated;
 
   /// An animated GIF: [fullBytes] are the picked file, unchanged.
   bool get isGif => contentType == kGifContentType;

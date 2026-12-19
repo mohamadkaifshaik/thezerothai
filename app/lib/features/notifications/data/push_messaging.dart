@@ -59,6 +59,9 @@ class PushMessage {
   /// A silent read-receipt ("Seen") nudge.
   bool get isMessageRead => type == kNotificationTypeMessageRead;
 
+  /// The inbox was marked seen on another of this user's devices.
+  bool get isBadgeSync => type == kNotificationTypeBadgeSync;
+
   /// A group chat push or its silent sync nudge (the group id is in
   /// [conversationId]).
   bool get isGroupNudge => isGroupNotificationType(type);

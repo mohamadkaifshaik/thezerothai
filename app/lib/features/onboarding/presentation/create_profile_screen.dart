@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,16 +7,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/inputs/lower_case_text_formatter.dart';
+import '../../../shared/widgets/primitives/inputs/max_runes_text_formatter.dart';
 import '../../account/presentation/widgets/delete_account_link.dart';
 import '../../auth/presentation/request_sign_out.dart';
+import '../../auth/domain/auth_failure.dart' show kAuthUnknownMessage;
 import '../../auth/presentation/widgets/auth_page_layout.dart' show AuthFrame;
 import '../../auth/presentation/widgets/verify_email_view.dart';
 import '../../media/data/image/image_picker_service.dart';
+import '../../profile/domain/profile_extras_rules.dart'
+    show kMaxDisplayNameLength;
 import '../domain/handle_rules.dart'
     show HandleCheckStatus, kHandleFormatMessage, kHandleTakenMessage;
 import 'bloc/onboarding_bloc.dart';
 import 'bloc/onboarding_event.dart';
 import 'bloc/onboarding_state.dart';
+import 'profile_photo_step_screen.dart' show ProfilePhotoCircle;
 import 'widgets/create_profile_phone_view.dart';
 import 'widgets/handle_suggestion_chips.dart';
 
@@ -120,7 +126,15 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
         if (error == null) return;
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.message)));
+          ..showSnackBar(
+            SnackBar(
+              // An error with no text still says something (onboarding
+              // audit P3), with the copy the sign-in screens use.
+              content: Text(
+                error.message.isEmpty ? kAuthUnknownMessage : error.message,
+              ),
+            ),
+          );
       },
       builder: (context, state) {
         final submit = !picking && state.canSubmit
@@ -180,11 +194,26 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             child: Center(child: signOut),
           ),
           children: [
+            // The phone's inline photo choice, on tablet and desktop too
+            // (audit P3-14).
+            if (context.read<ImagePickerService?>() != null)
+              _WidePhotoRow(
+                photo: context.read<OnboardingBloc>().pendingAvatar,
+                busy: picking || state.isSubmitting,
+                onPick: pickPhoto,
+              ),
             TextField(
               controller: _displayNameController,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.name],
               textCapitalization: TextCapitalization.words,
+              // Stops at the server's limit (audit P3-12).
+              inputFormatters: const [
+                MaxRunesTextFormatter(kMaxDisplayNameLength),
+              ],
+              // Both fields hold what Continue sends: locked while it is in
+              // flight (onboarding audit P3).
+              enabled: !state.isSubmitting,
               decoration: const InputDecoration(
                 labelText: 'Display name',
                 hintText: 'Your name',
@@ -193,6 +222,7 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             ),
             TextField(
               controller: _handleController,
+              enabled: !state.isSubmitting,
               textInputAction: TextInputAction.done,
               // A handle is not prose (as on Change handle).
               autocorrect: false,
@@ -245,10 +275,53 @@ class _CreateProfileScreenState extends State<CreateProfileScreen> {
             HandleSuggestionChips(
               handles: suggestions,
               onChosen: _chooseHandle,
+              enabled: !state.isSubmitting,
             ),
           ],
         );
       },
+    );
+  }
+}
+
+/// "Add a photo" beside the photo circle, as on the phone layout.
+class _WidePhotoRow extends StatelessWidget {
+  const _WidePhotoRow({
+    required this.photo,
+    required this.busy,
+    required this.onPick,
+  });
+
+  final Uint8List? photo;
+  final bool busy;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      spacing: AppSpacing.md,
+      children: [
+        ProfilePhotoCircle(preview: photo, busy: busy, onTap: onPick),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(
+                photo == null ? 'Add a photo' : 'Change photo',
+                style: theme.textTheme.titleSmall,
+              ),
+              Text(
+                'Faces help people trust a plan.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

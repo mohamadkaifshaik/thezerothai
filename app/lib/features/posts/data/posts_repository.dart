@@ -6,7 +6,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/app_exception.dart';
 import '../../../core/network/rate_limit_hold.dart';
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' as pb;
-import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
+import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart'
+    show ContentLabel, ReplyPolicy;
 import '../../timeline/data/timeline_store.dart';
 import '../../timeline/domain/feed_key.dart';
 import '../../communities/domain/communities_feature_flag.dart'
@@ -15,6 +16,7 @@ import '../../beacons/domain/beacons_feature_flag.dart'
     show kFeaturePostBeaconEmbed;
 import '../domain/composer_attachment_rules.dart' show kFeaturePolls;
 import '../domain/composer_draft.dart' show DraftPoll;
+import '../domain/content_label.dart' show kFeatureContentLabels, kFeatureTransparentReplies;
 import '../domain/posts_feature_flag.dart';
 import '../domain/reply_audience.dart';
 
@@ -108,6 +110,7 @@ class PostsRepository {
     List<String> mediaIds = const [],
     List<String> mediaAltTexts = const [],
     ReplyPolicy replyPolicy = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
+    ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
     DraftPoll? poll,
     String communityId = '',
     String beaconId = '',
@@ -123,6 +126,7 @@ class PostsRepository {
           mediaIds: mediaIds,
           mediaAltTexts: mediaAltTexts,
           replyPolicy: replyPolicy,
+          contentLabel: contentLabel,
           poll: poll == null
               ? null
               : pb.PollDraft(
@@ -147,6 +151,8 @@ class PostsRepository {
         // Only a chosen audience needs the flag; UNSPECIFIED never does.
         if (replyPolicy != ReplyPolicy.REPLY_POLICY_UNSPECIFIED)
           kFeatureReplyAudience,
+        if (contentLabel != ContentLabel.CONTENT_LABEL_UNSPECIFIED)
+          kFeatureContentLabels,
       ],
     );
     final view = response.post;
@@ -193,6 +199,7 @@ class PostsRepository {
     List<String> mediaIds = const [],
     List<String> mediaAltTexts = const [],
     ReplyPolicy replyPolicy = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
+    ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
   }) async {
     final response = await _gate.run(
       () => _apiClient.posts.schedulePost(
@@ -202,6 +209,7 @@ class PostsRepository {
           mediaIds: mediaIds,
           mediaAltTexts: mediaAltTexts,
           replyPolicy: replyPolicy,
+          contentLabel: contentLabel,
           publishAt: Timestamp.fromDateTime(publishAt.toUtc()),
         ),
       ),
@@ -210,9 +218,31 @@ class PostsRepository {
         if (mediaIds.isNotEmpty) kPostsSubFeatureMedia,
         if (replyPolicy != ReplyPolicy.REPLY_POLICY_UNSPECIFIED)
           kFeatureReplyAudience,
+        if (contentLabel != ContentLabel.CONTENT_LABEL_UNSPECIFIED)
+          kFeatureContentLabels,
       ],
     );
     return response.scheduledPost;
+  }
+
+  /// Explicitly hides or unhides a reply in a conversation authored by the
+  /// caller (`FEATURE_TRANSPARENT_REPLIES`).
+  Future<bool> setReplyHidden({
+    required String idempotencyKey,
+    required String replyPostId,
+    required bool hidden,
+  }) async {
+    final response = await _gate.run(
+      () => _apiClient.posts.setReplyHidden(
+        pb.SetReplyHiddenRequest(
+          idempotencyKey: idempotencyKey,
+          replyPostId: replyPostId,
+          hidden: hidden,
+        ),
+      ),
+      requires: const [kFeatureTransparentReplies],
+    );
+    return response.hiddenByAuthor;
   }
 
   /// One page of the caller's PENDING and FAILED scheduled posts, oldest

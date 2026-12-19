@@ -20,19 +20,46 @@ class UserListCubit extends Cubit<UserListState> {
   bool _loadingMore = false;
   int _generation = 0;
 
+  /// How many pages in a row may come back with no visible row before the
+  /// cubit stops following `next_page_token` on its own. The server drops
+  /// rows it may not show (blocks, inactive accounts), so a page can be empty
+  /// while more exist; following a few keeps the list from looking empty, and
+  /// the cap keeps one open from costing unbounded reads.
+  static const maxEmptyPagesInARow = 3;
+
   Future<void> loadFirstPage() async {
     if (isClosed) return;
     final generation = ++_generation;
     _loadingMore = false;
     emit(const UserListState());
     await _load(pageToken: '', append: false, generation: generation);
+    await _skipEmptyPages(generation);
+  }
+
+  /// Pull-to-refresh: fetches page 1 again while the loaded rows stay on
+  /// screen (the refresh indicator shows the wait, not a skeleton). On
+  /// success the new page replaces them; on failure they stay and the error
+  /// shows at the end of the list, or full-screen when there were none.
+  Future<void> refresh() async {
+    if (isClosed) return;
+    if (state.items.isEmpty && state.status != UserListStatus.ready) {
+      return loadFirstPage();
+    }
+    final generation = ++_generation;
+    _loadingMore = false;
+    emit(state.copyWith(loadMoreError: null));
+    await _load(pageToken: '', append: false, generation: generation);
+    await _skipEmptyPages(generation);
   }
 
   Future<void> loadMore() async {
     if (isClosed ||
         _loadingMore ||
         !state.hasMore ||
-        state.status == UserListStatus.error) {
+        state.status == UserListStatus.error ||
+        state.status == UserListStatus.rateLimited ||
+        // Never auto-retry a failed page: only [retryLoadMore] does.
+        state.loadMoreError != null) {
       return;
     }
     final generation = _generation;
@@ -44,12 +71,44 @@ class UserListCubit extends Cubit<UserListState> {
         append: true,
         generation: generation,
       );
+      await _skipEmptyPages(generation);
     } finally {
       if (generation == _generation) {
         _loadingMore = false;
       }
     }
   }
+
+  /// Retries the page that failed to load at the end of the list (the inline
+  /// retry). The loaded rows stay; nothing is refetched.
+  Future<void> retryLoadMore() async {
+    if (isClosed || state.loadMoreError == null) return;
+    emit(state.copyWith(loadMoreError: null));
+    await loadMore();
+  }
+
+  /// Follows the token past pages that came back with no visible row, at most
+  /// [maxEmptyPagesInARow] in a row (the call that just ran counts as one).
+  Future<void> _skipEmptyPages(int generation) async {
+    var emptyInARow = _lastPageWasEmpty ? 1 : 0;
+    while (!isClosed &&
+        generation == _generation &&
+        _lastPageWasEmpty &&
+        emptyInARow < maxEmptyPagesInARow &&
+        state.hasMore &&
+        state.loadMoreError == null &&
+        state.status == UserListStatus.ready) {
+      emit(state.copyWith(status: UserListStatus.loadingMore));
+      await _load(
+        pageToken: state.nextPageToken,
+        append: true,
+        generation: generation,
+      );
+      emptyInARow++;
+    }
+  }
+
+  bool _lastPageWasEmpty = false;
 
   Future<void> _load({
     required String pageToken,
@@ -59,12 +118,14 @@ class UserListCubit extends Cubit<UserListState> {
     try {
       final page = await _fetchPage(pageSize: pageSize, pageToken: pageToken);
       if (isClosed || generation != _generation) return;
+      _lastPageWasEmpty = page.items.isEmpty;
       emit(
         state.copyWith(
           status: UserListStatus.ready,
           items: append ? [...state.items, ...page.items] : page.items,
           nextPageToken: page.nextPageToken,
           error: null,
+          loadMoreError: null,
         ),
       );
     } on ValidationException catch (e) {
@@ -74,23 +135,34 @@ class UserListCubit extends Cubit<UserListState> {
       if (append && e.field == 'page_token') {
         await _load(pageToken: '', append: false, generation: generation);
       } else {
-        emit(state.copyWith(status: UserListStatus.error, error: e));
+        _fail(e, append: append);
       }
     } on RateLimitedException catch (e) {
       if (isClosed || generation != _generation) return;
-      emit(state.copyWith(status: UserListStatus.rateLimited, error: e));
+      _fail(e, append: append, rateLimited: true);
     } on AppException catch (e) {
       if (isClosed || generation != _generation) return;
-      emit(state.copyWith(status: UserListStatus.error, error: e));
+      _fail(e, append: append);
     } on Object {
       if (isClosed || generation != _generation) return;
-      emit(
-        state.copyWith(
-          status: UserListStatus.error,
-          error: const UnknownApiException('Something went wrong.'),
-        ),
-      );
+      _fail(const UnknownApiException('Something went wrong.'), append: append);
     }
+  }
+
+  /// A failed first page replaces the list with an error; a failed later page
+  /// keeps every loaded row and records [UserListState.loadMoreError].
+  void _fail(AppException e, {required bool append, bool rateLimited = false}) {
+    _lastPageWasEmpty = false;
+    if (state.items.isNotEmpty && state.status != UserListStatus.loading) {
+      emit(state.copyWith(status: UserListStatus.ready, loadMoreError: e));
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: rateLimited ? UserListStatus.rateLimited : UserListStatus.error,
+        error: e,
+      ),
+    );
   }
 
   /// Optimistically removes [userId]'s row (e.g. after Unblock/Unmute).

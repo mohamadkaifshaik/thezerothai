@@ -118,3 +118,23 @@ func TestWrap_PreflightAllowsTheInsightsRefreshHeader(t *testing.T) {
 		t.Errorf("Access-Control-Allow-Headers = %q, want it to contain x-dz-refresh", allowed)
 	}
 }
+
+// TestWrap_PreflightAllowsTheDeviceProofHeader: the web app signs its key uploads and sign-outs in X-Dz-Device-Proof
+// (Keys audit K-2); a local cross-origin call must not be refused at the preflight.
+func TestWrap_PreflightAllowsTheDeviceProofHeader(t *testing.T) {
+	h := httpcors.Wrap([]string{"https://app.example.com"}, okHandler())
+	req := httptest.NewRequest(http.MethodOptions, "/dzeroth.keys.v1.KeyService/UploadKeyPackages", nil)
+	req.Header.Set("Origin", "https://app.example.com")
+	req.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	req.Header.Set("Access-Control-Request-Headers", "x-dz-device-proof")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+
+	if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "https://app.example.com" {
+		t.Errorf("Access-Control-Allow-Origin = %q, want the origin (a refused preflight sets none)", got)
+	}
+	allowed := strings.ToLower(strings.Join(rec.Header().Values("Access-Control-Allow-Headers"), ","))
+	if !slices.Contains(strings.Split(strings.ReplaceAll(allowed, " ", ""), ","), "x-dz-device-proof") {
+		t.Errorf("Access-Control-Allow-Headers = %q, want it to contain x-dz-device-proof", allowed)
+	}
+}

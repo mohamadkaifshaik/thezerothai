@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/network/api_client.dart';
@@ -10,11 +11,14 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
   ConnectSubscriptionStatusSource({
     required ApiClient api,
     required String? Function() currentUid,
+    DateTime Function()? now,
   }) : _api = api,
-       _currentUid = currentUid;
+       _currentUid = currentUid,
+       _now = now ?? DateTime.now;
 
   final ApiClient _api;
   final String? Function() _currentUid;
+  final DateTime Function() _now;
 
   String _owner() {
     final uid = _currentUid();
@@ -33,6 +37,15 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
       () => _api.billing.getMySubscription(wire.GetMySubscriptionRequest()),
     );
     _checkOwner(uid);
+    final window = deviceAnchoredWindow(
+      verifiedAt: response.hasVerifiedAt()
+          ? response.verifiedAt.toDateTime()
+          : null,
+      accessUntil: response.hasAccessUntil()
+          ? response.accessUntil.toDateTime()
+          : null,
+      received: _now().toUtc(),
+    );
     return SubscriptionAccess(
       uid: uid,
       tier: switch (response.tier) {
@@ -49,12 +62,8 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
           SubscriptionVerification.verified,
         _ => SubscriptionVerification.unavailable,
       },
-      verifiedAt: response.hasVerifiedAt()
-          ? response.verifiedAt.toDateTime()
-          : null,
-      validUntil: response.hasAccessUntil()
-          ? response.accessUntil.toDateTime()
-          : null,
+      verifiedAt: window.verifiedAt,
+      validUntil: window.validUntil,
       purchasesAvailable: response.purchasesAvailable,
     );
   }
@@ -71,4 +80,28 @@ class ConnectSubscriptionStatusSource implements SubscriptionStatusSource {
     _checkOwner(uid);
     return response.appUserId;
   }
+}
+
+/// Re-anchors the server's verification window to the device clock (Premium
+/// audit P2-5). [SubscriptionAccess.effectiveTier] compares these times with
+/// the device clock, so a phone set more than 15 minutes off used to read a
+/// verified Plus as unknown and fall back to Free limits. The window keeps the
+/// server's length (its access end minus its verification time) but starts
+/// when the answer arrived. The server may reuse a verification up to five
+/// minutes old, so this can run that much long; it only shapes the UI, and the
+/// API authorizes every paid action itself.
+@visibleForTesting
+({DateTime? verifiedAt, DateTime? validUntil}) deviceAnchoredWindow({
+  required DateTime? verifiedAt,
+  required DateTime? accessUntil,
+  required DateTime received,
+}) {
+  if (verifiedAt == null || accessUntil == null) {
+    return (verifiedAt: verifiedAt, validUntil: accessUntil);
+  }
+  final length = accessUntil.difference(verifiedAt);
+  if (length.isNegative) {
+    return (verifiedAt: received, validUntil: received);
+  }
+  return (verifiedAt: received, validUntil: received.add(length));
 }
