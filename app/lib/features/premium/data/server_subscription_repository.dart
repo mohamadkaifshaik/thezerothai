@@ -5,7 +5,10 @@ import 'subscription_sources.dart';
 
 /// Composes server authority with a serialized, account-bound purchase SDK.
 class ServerSubscriptionRepository
-    implements SubscriptionRepository, HostedSubscriptionRepository {
+    implements
+        SubscriptionRepository,
+        HostedSubscriptionRepository,
+        StoreSyncingSubscriptionRepository {
   ServerSubscriptionRepository({
     required SubscriptionStatusSource source,
     required SubscriptionPurchaseGateway? gateway,
@@ -159,6 +162,21 @@ class ServerSubscriptionRepository
     }
     return result;
   });
+
+  /// Identifies the store SDK for [uid] without a purchase, in the same queue
+  /// as purchases, so the SDK can finish an interrupted or pending purchase.
+  /// No-op without a store gateway (web, or a build with no SDK key).
+  @override
+  Future<void> syncStore(String uid) => _run(uid, (check) async {
+    if (_gateway == null) return;
+    await _identify(check);
+  });
+
+  @override
+  Stream<void> get storeChanges => switch (_gateway) {
+    final SubscriptionStoreObserver observer => observer.customerChanges,
+    _ => const Stream<void>.empty(),
+  };
 
   @override
   bool get hasStoreUi => _gateway is SubscriptionHostedUiGateway;

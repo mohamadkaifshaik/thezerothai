@@ -197,6 +197,17 @@ test accounts/environments and review any transition for existing bindings.
 Store connection, native-device validation, secret provisioning and real-sale
 enablement remain external rollout prerequisites, not completed work.
 
+Also verify in license testing: kill the app right after the Play payment sheet
+confirms, wait, reopen it without opening Premium, and confirm the purchase is
+acknowledged in Play Console and Plus arrives. Repeat with a slow test card
+that completes later. The app attaches the store SDK at sign-in for any account
+with a billing identity, so neither case should need the Premium page.
+
+Operations: billing env vars come only from the promotion scripts. Terraform
+carries them through (`preserve_deployed_billing_env`), and its CI plan fails if
+a plan would remove one. Webhook failures raise the prod alert
+"RevenueCat webhooks failing"; its documentation lists what each outcome means.
+
 ## 7. Tagged production releases
 
 After store validation, configure the production project and dashboard webhook

@@ -2,9 +2,11 @@ package billing
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -15,6 +17,10 @@ type verificationDocument struct {
 	bindingDocument
 	Generation int64    `firestore:"verificationGeneration"`
 	Snapshot   Snapshot `firestore:"verifiedSnapshot"`
+	// AccessTier is the tier of the last committed verification. A webhook clears
+	// the snapshot but not this, so the next commit can tell whether access changed
+	// (the billing_access_changed audit line). Empty = never verified, read as Free.
+	AccessTier Tier `firestore:"accessTier"`
 	// plusVerifiedAt is read from users/{uid}, not from the binding document;
 	// it orders plusUntil writes so an older verification never wins.
 	plusVerifiedAt time.Time
@@ -129,10 +135,12 @@ func (r *FirestoreBindings) CommitVerification(ctx context.Context, b Binding, g
 	}
 	// Policy validation belongs here as well as in Reconciler: storage must not
 	// become an alternate path for a mismatched identity or environment.
-	if _, err := EffectiveTier(b, s, s.VerifiedAt); err != nil {
+	to, err := EffectiveTier(b, s, s.VerifiedAt)
+	if err != nil {
 		return err
 	}
-	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+	var from Tier
+	err = r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
 		d, err := r.readVerification(ctx, tx, b.UID)
 		if err != nil {
 			return err
@@ -140,10 +148,22 @@ func (r *FirestoreBindings) CommitVerification(ctx context.Context, b Binding, g
 		if d.Generation != generation || d.CustomerID != b.CustomerID || d.Environment != b.Environment || !d.CreatedAt.Equal(b.CreatedAt) {
 			return ErrOwnership
 		}
-		if err := tx.Update(r.client.Collection("billingCustomers").Doc(b.UID), []firestore.Update{{Path: "verifiedSnapshot", Value: s}}); err != nil {
+		from = d.AccessTier
+		if from == "" {
+			from = TierFree
+		}
+		older := d.plusVerifiedAt.After(s.VerifiedAt)
+		updates := []firestore.Update{{Path: "verifiedSnapshot", Value: s}}
+		if older {
+			// An older verification changes neither the projection nor the audit tier.
+			from = to
+		} else {
+			updates = append(updates, firestore.Update{Path: "accessTier", Value: string(to)})
+		}
+		if err := tx.Update(r.client.Collection("billingCustomers").Doc(b.UID), updates); err != nil {
 			return err
 		}
-		if d.plusVerifiedAt.After(s.VerifiedAt) {
+		if older {
 			return nil
 		}
 		// readVerification read users/{uid} in this transaction and requires it
@@ -160,5 +180,17 @@ func (r *FirestoreBindings) CommitVerification(ctx context.Context, b Binding, g
 	if err != nil {
 		return ErrUnavailable
 	}
+	r.logAccessChange(ctx, b, from, to)
 	return nil
+}
+
+// logAccessChange is the billing audit trail: one line per committed tier change, after the commit. It carries the
+// tiers, the receipt environment and a keyed uid hash only.
+func (r *FirestoreBindings) logAccessChange(ctx context.Context, b Binding, from, to Tier) {
+	if r.log == nil || from == to {
+		return
+	}
+	r.log.LogAttrs(ctx, slog.LevelInfo, "billing_access_changed",
+		slog.String("from", string(from)), slog.String("to", string(to)),
+		slog.String("environment", string(b.Environment)), slog.String("uid_hash", logger.HashUID(b.UID)))
 }

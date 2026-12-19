@@ -173,3 +173,13 @@ variable "credit_mode_until" {
     error_message = "credit_mode_until must be an RFC 3339 timestamp such as 2026-12-22T00:00:00Z."
   }
 }
+
+variable "preserve_deployed_billing_env" {
+  description = <<-EOT
+    Carry the serving revision's BILLING_* and REVENUECAT_* env vars and secret references (set by the promotion
+    scripts, not by Terraform) through every plan, so an apply never strips billing. Reads the live service, so set it
+    false only for the first apply that creates the service.
+  EOT
+  type        = bool
+  default     = false
+}

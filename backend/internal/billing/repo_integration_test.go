@@ -3,7 +3,9 @@
 package billing
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
@@ -154,4 +156,58 @@ func TestCommitVerificationRecordsPlusUntil(t *testing.T) {
 			t.Fatalf("older free verification cleared plusUntil: %v (%v)", got, ok)
 		}
 	})
+}
+
+// The billing audit trail (Premium audit P1-2): one billing_access_changed line per committed tier change, none for a
+// repeat or an older verification, and no billing identifiers in it.
+func TestCommitVerificationLogsAccessChanges(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires isolated demo-dzeroth-local emulator")
+	}
+	ctx := context.Background()
+	c, err := firestore.NewClient(ctx, "demo-dzeroth-local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	var buf bytes.Buffer
+	r := NewFirestoreBindings(c).WithLogger(slog.New(slog.NewJSONHandler(&buf, nil)))
+	b := testBinding()
+	b.UID = "billing-" + strings.ReplaceAll(t.Name(), "/", "-")
+	if _, err := c.Collection("users").Doc(b.UID).Set(ctx, map[string]any{"status": "ACTIVE"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _, _ = r.Run(ctx, b.UID, nil); _, _ = c.Collection("users").Doc(b.UID).Delete(ctx) })
+	if _, err := r.EnsureBinding(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	commit := func(s Snapshot) {
+		t.Helper()
+		_, generation, err := r.BeginVerification(ctx, b.UID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := r.CommitVerification(ctx, b, generation, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	snap := func(at time.Time, grants ...Grant) Snapshot {
+		return Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: at, Grants: grants}
+	}
+	commit(snap(now))                                                                // free -> free: nothing
+	commit(snap(now.Add(time.Second), Grant{PlusEntitlement, now.Add(time.Hour)}))   // free -> plus
+	commit(snap(now.Add(2*time.Second), Grant{PlusEntitlement, now.Add(time.Hour)})) // plus -> plus: nothing
+	commit(snap(now.Add(-time.Minute)))                                              // older: nothing
+	commit(snap(now.Add(3 * time.Second)))                                           // plus -> free
+	out := buf.String()
+	if got := strings.Count(out, `"msg":"billing_access_changed"`); got != 2 {
+		t.Fatalf("billing_access_changed lines = %d, want 2:\n%s", got, out)
+	}
+	if !strings.Contains(out, `"from":"free","to":"plus"`) || !strings.Contains(out, `"from":"plus","to":"free"`) {
+		t.Fatalf("missing transitions:\n%s", out)
+	}
+	if strings.Contains(out, b.CustomerID) || strings.Contains(out, b.UID) {
+		t.Fatalf("audit line leaks an identifier:\n%s", out)
+	}
 }

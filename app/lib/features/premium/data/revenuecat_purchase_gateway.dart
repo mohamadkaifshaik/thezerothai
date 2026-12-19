@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
@@ -11,7 +13,10 @@ import 'subscription_sources.dart';
 /// One application-scoped instance, serialized by ServerSubscriptionRepository.
 /// CustomerInfo never becomes an authorization decision.
 class RevenueCatPurchaseGateway
-    implements SubscriptionPurchaseGateway, SubscriptionHostedUiGateway {
+    implements
+        SubscriptionPurchaseGateway,
+        SubscriptionHostedUiGateway,
+        SubscriptionStoreObserver {
   static const proEntitlement = 'dzeroth_pro';
 
   /// Public SDK key is selected per build/platform; never use a secret API key.
@@ -38,6 +43,11 @@ class RevenueCatPurchaseGateway
   bool _configured = false;
   String? _customerId;
   final Map<SubscriptionOffering, rc.Package> _packages = {};
+  final StreamController<void> _customerChanges =
+      StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get customerChanges => _customerChanges.stream;
 
   @override
   Future<void> identify(String privateCustomerId) async {
@@ -56,6 +66,12 @@ class RevenueCatPurchaseGateway
         ..appUserID = privateCustomerId;
       await rc.Purchases.configure(configuration);
       _configured = true;
+      // Once configured the SDK finishes store transactions on its own,
+      // including ones that completed while the app was closed. Its customer
+      // updates only prompt a server re-read; they never grant access.
+      rc.Purchases.addCustomerInfoUpdateListener(
+        (_) => _customerChanges.add(null),
+      );
     } else if (_customerId != privateCustomerId) {
       await rc.Purchases.logIn(privateCustomerId);
     }
