@@ -334,7 +334,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 'profile, your posts and media, and your follows, blocks and '
                 'mutes.',
               ),
-              const Text(retained),
+              Text(retained),
               if (hasProfile)
                 AppSurface(
                   padding: EdgeInsets.zero,
