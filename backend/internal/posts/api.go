@@ -476,7 +476,10 @@ type CreateInput struct {
 	// Trusted module input; the public CreatePost handler never sets it.
 	ArticlePublication ArticlePublication
 	// Article is trusted internal publication metadata; ordinary PostService requests cannot set it.
-	Article        *ArticlePreview
+	Article *ArticlePreview
+	// ArticleLinks is the published article's body links (trusted, set by articles only): the scam-link check and the
+	// stored link keys cover them with Text, so a scam link in an article body is matched like one in a post.
+	ArticleLinks   []string
 	IdempotencyKey string
 	Text           string
 	MediaIDs       []string

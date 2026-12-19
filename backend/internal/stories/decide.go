@@ -27,6 +27,8 @@ const (
 	reasonSourceTooNew  = "source_too_new"
 	// reasonLinkNotAllowed: only the post's own author may link it to an existing story, and never to a SCAM_WARNING one.
 	reasonLinkNotAllowed = "link_not_allowed"
+	// reasonStoryLocked: a SCAM_WARNING story takes no community context (its warning carries only what operators wrote).
+	reasonStoryLocked = "story_locked"
 	// reasonSourceUnreachable: the source_url could not be resolved (redirects, timeout or a refused address).
 	reasonSourceUnreachable = "source_unreachable"
 	// reasonScamSource: the source_url (or where it redirects) is on the operator scam list.
@@ -94,8 +96,11 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 		// Linking someone else's post into a story would let anyone attach any post to any story (including a scam
 		// warning, or a story that misrepresents the post): only the post's author links, and never into SCAM_WARNING.
 		return addPlan{}, precondition(reasonLinkNotAllowed, "only the post's author can add it to an existing story")
+	case existing.Status == storyScam:
+		// A scam warning is the operators' word: community notes inside it could argue the scam is legitimate.
+		return addPlan{}, precondition(reasonStoryLocked, "context can't be added to a scam warning")
 	default:
-		if existing.NodeCount >= MaxNodesPerStory {
+		if existing.NodeCount-existing.RejectedCount >= MaxNodesPerStory || existing.NodeCount >= MaxNodesEver {
 			return addPlan{}, precondition(reasonStoryFull, "this story has reached its limit of 100 context notes")
 		}
 		for _, n := range mine {
@@ -111,7 +116,7 @@ func decideAdd(in addInput, kind posts.Kind, current string, existing *storyDoc,
 	plan.Node = &nodeDoc{
 		ID: in.NewNodeID, StoryID: plan.Story.ID, AuthorID: in.UID, Phase: in.Phase, Summary: in.Summary,
 		SourceURL: in.SourceURL, Status: nodePending, CreatedAt: in.Now, UpdatedAt: in.Now, RequestHash: in.RequestHash,
-		PostID: in.PostID, PostAuthorID: in.PostAuthorID,
+		PostID: in.PostID, PostAuthorID: in.PostAuthorID, SourceKeys: posts.LinkKeys(in.SourceURL),
 	}
 	return plan, nil
 }
@@ -167,6 +172,7 @@ func decideVote(in voteInput, st voteState) (voteResult, bool, error) {
 	}
 	nc, sc := *n, *s
 	nc.RecentHelpfulAt = slices.Clone(n.RecentHelpfulAt)
+	nc.HelpfulNetworks = slices.Clone(n.HelpfulNetworks)
 	v := voteDoc{NodeID: n.ID, StoryID: n.StoryID, UserID: uid, CreatedAt: now}
 	if st.Mine != nil {
 		v = *st.Mine
@@ -177,6 +183,9 @@ func decideVote(in voteInput, st voteState) (voteResult, bool, error) {
 	}
 	w := voteWeight(in, st)
 	firstHelpful := next == voteHelpful && w > 0 && !v.VelocityCounted
+	if next == voteHelpful && w > 0 {
+		recordHelpfulNetwork(&nc, in.SubnetHash)
+	}
 	t := applyVote(&nc, &sc, prev, prevWeight, next, w, firstHelpful, now)
 	v.Vote, v.Weight, v.UpdatedAt = next, w, now
 	if next == voteHelpful {

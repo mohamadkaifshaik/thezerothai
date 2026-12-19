@@ -210,6 +210,14 @@ type RateLimitConfig struct {
 	// ratelimit.DailyCap), env EXPLORE_HIDDEN_PER_DAY, default 300, logged as limit_name "explore_hidden_daily"; it counts
 	// every call, a repeat hide included. The per-minute limit is the AddBookmark / RemoveBookmark bucket.
 	ExploreHiddenPerDay int64
+	// StoryNodesAddedPerDay, StoryVotesPerDay and StoryReportsPerDay are Full Story's in-memory daily call caps (one
+	// counter per uid per instance, ratelimit.DailyCap) over AddStoryNode, VoteStoryNode and ReportStoryNode, env
+	// STORY_NODES_ADDED_PER_DAY (default 20), STORY_VOTES_PER_DAY (default 300) and STORY_REPORTS_PER_DAY (default 50),
+	// logged as limit_name "story_add_daily", "story_vote_daily" and "story_report_daily". Each add follows its source
+	// link and may look up its domain, so the per-minute CreatePost bucket alone left those outside calls unbounded.
+	StoryNodesAddedPerDay int64
+	StoryVotesPerDay      int64
+	StoryReportsPerDay    int64
 	// NotificationPrefsUpdatesPerDay is UpdateNotificationPrefs's in-memory daily call cap (one counter per uid per
 	// instance, ratelimit.DailyCap), env NOTIFICATION_PREFS_UPDATES_PER_DAY, default 100, logged as limit_name
 	// "notification_prefs_update_daily"; it counts every call, a no-op save included. Before it the RPC had only the

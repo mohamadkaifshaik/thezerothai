@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/net/idna"
+
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
@@ -140,5 +142,26 @@ func TestSourceHostsAreASCII(t *testing.T) {
 	}
 	if got, _ := validateSourceURL("https://News.Example.com:8443/a"); got != "https://news.example.com:8443/a" {
 		t.Fatalf("port kept: %q", got)
+	}
+}
+
+// Full Story audit P1-5: a whole-script look-alike (every letter Cyrillic, so not mixed-script) is shown as punycode;
+// a real Cyrillic name that does not read as Latin stays readable.
+func TestWholeScriptLookalikesShowAsPunycode(t *testing.T) {
+	for _, host := range []string{"ехро.com", "сосо.com", "рау.com"} {
+		ascii, err := idna.Lookup.ToASCII(host)
+		if err != nil {
+			t.Fatalf("%s: %v", host, err)
+		}
+		if d := DisplayDomain(ascii); d != ascii {
+			t.Errorf("%s is shown as %q, want the punycode %q", host, d, ascii)
+		}
+	}
+	ascii, err := idna.Lookup.ToASCII("пример.рф")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := DisplayDomain(ascii); d != "пример.рф" {
+		t.Errorf("a Cyrillic name that reads as Cyrillic is shown as %q", d)
 	}
 }

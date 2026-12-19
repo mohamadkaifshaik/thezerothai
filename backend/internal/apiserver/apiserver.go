@@ -687,11 +687,13 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return postsv1connect.NewPostServiceHandler(postsServer, o...)
 	})
+	// The article server is kept so Full Story can wire its story summaries and scam-link check below.
+	articlesServer := articles.NewServer(fsClient, postsSvc, featureFlags, func(ctx context.Context, uid, id string) (string, error) {
+		ref, err := mediaMod.library.ResolvePostCover(ctx, uid, id)
+		return ref.URL, err
+	}).WithPublishingAccess(billingMod.publishArticle).WithImages(articleImageResolver{mediaMod.library}, articleImageAttacher{mediaMod.library})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
-		return articlesv1connect.NewArticleServiceHandler(articles.NewServer(fsClient, postsSvc, featureFlags, func(ctx context.Context, uid, id string) (string, error) {
-			ref, err := mediaMod.library.ResolvePostCover(ctx, uid, id)
-			return ref.URL, err
-		}).WithPublishingAccess(billingMod.publishArticle).WithImages(articleImageResolver{mediaMod.library}, articleImageAttacher{mediaMod.library}), o...)
+		return articlesv1connect.NewArticleServiceHandler(articlesServer, o...)
 	})
 
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
@@ -789,10 +791,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	storiesMod, err := registerStories(routes, cfg, storiesDeps{
 		fsClient: fsClient, postsRepo: postsRepo, postsCache: postsCache, postsSvc: postsSvc,
 		directory: identitySvc.(identity.Directory), graph: graphSvc, flags: featureFlags, ids: snowflakeNode,
-	}, postsServer, timelineServer, engagementServer)
+	}, postsServer, timelineServer, engagementServer, articlesServer)
 	if err != nil {
 		return nil, nil, err
 	}
+	// An article update may not add a link on the scam-link list (Full Story audit P1-4).
+	articlesServer.SetScamLinks(storiesMod.scams)
 
 	// Location: the module was built before beacons (the catalogue is parsed there: a bad areas.json fails boot); its
 	// lifecycle step and export section are registered after every other module's (users/{uid}/locationArea and

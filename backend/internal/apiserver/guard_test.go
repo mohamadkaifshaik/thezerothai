@@ -48,6 +48,9 @@ func defaultRateLimitCfg() config.Config {
 	cfg.RateLimit.SearchPostsPerUserPerMinute = 20
 	cfg.RateLimit.SearchDirectoryPerUserPerMinute = 20
 	cfg.RateLimit.ExploreHiddenPerDay = 300            // MarkNotInterested
+	cfg.RateLimit.StoryNodesAddedPerDay = 20           // AddStoryNode
+	cfg.RateLimit.StoryVotesPerDay = 300               // VoteStoryNode
+	cfg.RateLimit.StoryReportsPerDay = 50              // ReportStoryNode
 	cfg.RateLimit.NotificationPrefsUpdatesPerDay = 100 // UpdateNotificationPrefs
 	// Follow request limits (the config.Load default).
 	cfg.RateLimit.FollowRequestsRespondPerUserPerMinute = 60

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/stories/data/stories_repository.dart';
@@ -62,7 +64,8 @@ void main() {
     );
 
     await pump(storySummary(status: StoryStatus.STORY_STATUS_VERIFIED));
-    expect(find.text('Full Story · Verified'), findsOneWidget);
+    expect(find.text('Full Story · Outcome added'), findsOneWidget);
+    expect(find.byIcon(Icons.verified_outlined), findsNothing);
     final verified = tester.widget<Material>(
       find
           .ancestor(
@@ -75,6 +78,20 @@ void main() {
 
     await pump(storySummary());
     expect(find.text('Full Story · Developing'), findsOneWidget);
+    expect(find.byIcon(Icons.timelapse), findsOneWidget);
+
+    await pump(storySummary(status: StoryStatus.STORY_STATUS_DISPUTED));
+    expect(find.text('Full Story · Disputed'), findsOneWidget);
+    expect(find.byIcon(Icons.forum_outlined), findsOneWidget);
+    final disputed = tester.widget<Material>(
+      find
+          .ancestor(
+            of: find.byKey(const ValueKey('full-story-pill')),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(disputed.color, AppPalette.disputedSurfaceLight);
 
     await pump(storySummary(status: StoryStatus.STORY_STATUS_SCAM_WARNING));
     expect(
@@ -93,6 +110,135 @@ void main() {
         ),
       ),
       isTrue,
+    );
+  });
+
+  testWidgets('the pill takes taps across a 48 dp target', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appLightTheme,
+        home: Scaffold(
+          body: Center(
+            child: FullStoryPill(summary: storySummary(), onTap: () => taps++),
+          ),
+        ),
+      ),
+    );
+    final target = tester.getRect(
+      find.byKey(const ValueKey('full-story-pill-target')),
+    );
+    final pill = tester.getRect(find.byKey(const ValueKey('full-story-pill')));
+    expect(target.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+    expect(pill.height, AppSpacing.minTapTarget - 2 * FullStoryPill.hitSlop);
+    // Just above the drawn pill still opens it.
+    await tester.tapAt(Offset(pill.center.dx, pill.top - 3));
+    expect(taps, 1);
+  });
+
+  testWidgets('the sheet shows note shapes while it loads', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()..loadGate = Completer<void>();
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('story-loading')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    repo.loadGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('story-loading')), findsNothing);
+    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+  });
+
+  testWidgets('offline: the sheet says so, then a retry loads and a vote '
+      'counts', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..loadError = const NetworkException('Check your connection.');
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load the full story."), findsOneWidget);
+
+    repo.loadError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Filmed in 2019, not this week.'), findsOneWidget);
+    expect(repo.gets, 2);
+
+    await tester.tap(find.text('Pending Review (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(ValueKey('vote-${StoryVote.STORY_VOTE_HELPFUL.name}-n1')),
+    );
+    await tester.pumpAndSettle();
+    expect(repo.votes, [('n1', StoryVote.STORY_VOTE_HELPFUL)]);
+    expect(repo.postIds, everyElement('post1'));
+  });
+
+  testWidgets('a long title and a long host fit a 320 dp screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320 * 2, 640 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final long = storySummary(title: 'A very long story title ' * 7);
+    final repo = FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: long,
+        published: [
+          storyNode(
+            'p1',
+            status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+          )..sourceDomain =
+              'a-really-long-subdomain-name.of-a-news-site.example.org',
+        ],
+        pending: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: long,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final heading = tester.widget<Text>(
+      find.byKey(const ValueKey('story-heading')),
+    );
+    expect(heading.maxLines, 3);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('story-source-p1'))).right,
+      lessThanOrEqualTo(320),
     );
   });
 
@@ -127,6 +273,7 @@ void main() {
     await tester.tap(find.text('Pending Review (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Another angle of the clip.'), findsOneWidget);
+    expect(find.text('PROPOSED · BEFORE'), findsOneWidget);
     expect(find.text('Helpful · 0'), findsOneWidget);
     await tester.tap(find.text('Helpful · 0'));
     await tester.pumpAndSettle();
@@ -237,6 +384,52 @@ void main() {
     expect(find.text('This source has not been reviewed yet'), findsNothing);
   });
 
+  testWidgets('a look-alike source is flagged and asks first, even published', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: storySummary(),
+        published: [
+          storyNode(
+              'p1',
+              status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+              summary: 'Filmed in 2019, not this week.',
+              helpful: 6,
+            )
+            ..sourceUrl = 'https://xn--e1awd7f.com/report'
+            ..sourceDomain = 'xn--e1awd7f.com',
+        ],
+        pending: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('story-source-lookalike-p1')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('story-source-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('This address can imitate another site'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lookalike-source-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('This address can imitate another site'), findsNothing);
+  });
+
   testWidgets('claim stories use the claim labels', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
@@ -256,7 +449,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ORIGINAL SOURCE'), findsOneWidget);
     expect(find.text('THIS POST'), findsOneWidget);
-    expect(find.text('VERIFIED CONTEXT'), findsOneWidget);
+    expect(find.text('LATER CONTEXT'), findsOneWidget);
   });
 
   testWidgets('the form checks the link and shows the server message', (
@@ -371,7 +564,50 @@ void main() {
     expect(url.decoration?.errorText, "We couldn't open this link.");
   });
 
-  testWidgets('a scam link asks first and shows the published context', (
+  testWidgets('an edited note is sent with a fresh key', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = _repo()
+      ..addError = const NetworkException('Check your connection.');
+    await tester.pumpWidget(
+      _host(
+        (c) => showAddContextSheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          story: storySummary(),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The clip is from 2019.',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-url')),
+      'https://news.example.com/bridge',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('add-context-summary')),
+      'The clip is from March 2019.',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('add-context-submit')));
+    await tester.pumpAndSettle();
+    expect(repo.adds, hasLength(2));
+    expect(
+      repo.adds[1]['idempotencyKey'],
+      isNot(repo.adds[0]['idempotencyKey']),
+    );
+  });
+
+  testWidgets('a scam link asks first and shows only the team\'s words', (
     tester,
   ) async {
     final repo = _repo();
@@ -391,9 +627,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Read before you open this link'), findsOneWidget);
     expect(find.textContaining('free-prize.example.net'), findsOneWidget);
-    expect(find.text('The city repaired it in 2020.'), findsOneWidget);
-    expect(find.text('Source: example.org'), findsOneWidget);
-    expect(repo.postIds, ['post1']);
+    // Full Story audit P1-2: the warning shows the approved title, never a
+    // community note (which could argue the scam is legitimate).
+    expect(find.byKey(const ValueKey('scam-dialog-title')), findsOneWidget);
+    expect(find.text('The city repaired it in 2020.'), findsNothing);
+    expect(find.text('Filmed in 2019, not this week.'), findsNothing);
+    expect(repo.postIds, isEmpty);
     await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
     await tester.pumpAndSettle();
     expect(open, isFalse);

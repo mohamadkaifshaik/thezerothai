@@ -9,7 +9,8 @@ rules the backend enforces, how an operator works the queue, and what still hold
 
 ## What shipped
 
-Draft PR #1233 (`feat/full-story`), not merged:
+PR #1233 (`feat/full-story`), merged to main on 2026-12-11 (commit f6f2769a) and still off in every environment.
+The production-readiness audit of 2026-12-19 hardened it in four phases (A to D); the rules below are as of Phase D.
 
 - `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode).
   Every call names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
@@ -31,12 +32,27 @@ Draft PR #1233 (`feat/full-story`), not merged:
   not).
 - **Titles are reviewed.** Whoever starts a story names it, but the title never reaches readers until an operator
   approves it (`opsctl story title`) or marks the story a scam: until then the pill and sheet say "Full Story · N notes".
+- **What readers are told.** The wire's VERIFIED means a published AFTER note says how it ended. It is community-rated,
+  so the app labels it "Full Story · Outcome added" with a timeline icon, never "Verified" or a check mark (which would
+  read as the account badge). A disputed story has its own violet pill with a discussion icon, so it never reads
+  as one still developing; a note still being rated is labelled "PROPOSED · <act>" in Pending Review. The pill's tap
+  target is 48 dp (its drawn height stays 36 dp).
+- **Scam warnings are the operators' word.** A SCAM_WARNING story takes no new notes (`FAILED_PRECONDITION`
+  `story_locked`), votes never publish a note inside one, and the app's link warning shows only the warning's approved
+  title, never a community note.
 - **Linking is the author's.** Anyone may start a new story on a post that has none. Only the post's author can link
   their post into an existing story (`FAILED_PRECONDITION` `link_not_allowed`), and no post is ever linked into a
   SCAM_WARNING. Reposts are refused (`post_kind`); context goes on the original.
 - **Earned votes.** A vote counts only from an account older than 30 days with a verified contact, that does not
   follow the note's author or the post's author. Other votes are recorded with weight 0 (the caller still sees their
   own vote).
+- **Pending notes are for raters.** A note still being rated is shown only to accounts that could rate it (the same
+  identity and 30-day rule), to its author and to anyone who already voted on or reported it. Everyone else sees
+  published notes only, so a pending note is not a way to put unreviewed text in front of every reader.
+- **Daily caps.** Per account and day: 20 notes added (`STORY_NODES_ADDED_PER_DAY`), 300 votes
+  (`STORY_VOTES_PER_DAY`) and 50 reports (`STORY_REPORTS_PER_DAY`), counted with the other daily caps.
+- **Dismissed notes free their slot.** A story holds 50 live notes; a rejected or dismissed one no longer takes a slot,
+  but a story never takes more than 100 notes in all (`MaxNodesEver`), so dismissing does not open an endless queue.
 - **One device, one network.** A note counts one account per device token (a vote or report without a token is recorded
   but never counted) and at most 3 accounts per network
   (`MaxCountedPerSubnet`, a /24 or /48). Device and network are stored only as keyed hashes salted with the note id,
@@ -45,7 +61,8 @@ Draft PR #1233 (`feat/full-story`), not merged:
   2 minutes on a pending note, or a promotion whose whole quorum (5) arrived within 2 minutes, hold it as
   FLAGGED_FOR_REVIEW for an operator. Flipping a vote back and forth does not count twice.
 - **Promotion and dismissal.** A pending note is published at 5 counted helpful votes and a helpful share of at least
-  3/4. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
+  3/4, once those votes come from at least 3 networks (`PromoteMinNetworks`; a quorum from one or two networks waits).
+  A pending note that reports would already freeze is held as FLAGGED_FOR_REVIEW instead of published. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
   handful of votes cannot bury a note that most people found helpful.
 - **Reports freeze.** Counted reports take a published note off the timeline (frozen) and mark the story DISPUTED once
   there are at least 3, at least one per 4 helpful votes, from at least 2 networks. Only an operator settles a frozen
@@ -53,7 +70,9 @@ Draft PR #1233 (`feat/full-story`), not merged:
 - **Scam links in posts.** Every link of a new post is checked against the scam-link list (shortened links are
   followed first, at most 3 in 2.5 s), and the post stores its normalized link keys so `opsctl story scam` also links
   posts made before the flag. Keys drop tracking parameters but keep the query that names a page (one video, not all
-  of `/watch`). A quote of a scam post shows the red pill on the embed and the link warning on its links.
+  of `/watch`). A quote of a scam post shows the red pill on the embed and the link warning on its links. An Article's
+  body links are checked the same way when it is published and on every edit (`scam_link`), and the reader shows the
+  scam link warning before opening a link from an Article whose post is a scam warning.
 - **Notes are not edited.** A note can't be changed once added, so its votes always rate the text people saw. A
   scheduled post is checked against the scam-link list when it is scheduled and again on every edit, so it can't be
   scheduled clean and edited to carry a flagged link.
@@ -64,21 +83,28 @@ A source link must be `http` or `https`. Link shorteners are refused. The link i
 3 redirects in 3 seconds, and every hop is refused if it resolves to a private, loopback, link-local, metadata, NAT64,
 Teredo or IPv4-compatible address (SSRF guard). A link that can't be opened is refused (`source_unreachable`), and so
 is one on the platform's scam-link list (`scam_source`; a list read error refuses rather than lets it through).
-Hosts are stored as punycode; a mixed-script look-alike is shown as punycode. A source whose domain was registered less
+Hosts are stored as punycode; a mixed-script look-alike, and a whole-script one whose letters all read as Latin (an
+all-Cyrillic "ехро.com"), is shown as punycode. The app flags any non-Latin or punycode source address on its chip and
+asks before opening it, published or not. Where the server sent no domain, the app's root-domain guess keeps the subdomain on shared hosts
+(`x.github.io`, `x.vercel.app` and the like), so a page there is never shown as the platform's. A source whose domain was registered less
 than 90 days ago is refused (`source_too_new`); that age lookup (RDAP, single-flighted, a failed bootstrap remembered for
 a minute) fails open, so an unknown date lets the link through, and the TLD is logged. The Safe Browsing check is a stub: no API key, no service.
 
 ## Operator levers (`opsctl story`)
 
-Every write asks for confirmation on prod and prints an audit line (`audit: story <sub> project=.. at=..`); account
-ids print only as `uid_hash`.
+Every command runs as a staff member (`--actor UID` or `OPSCTL_ACTOR`) whose role allows it: queue and counts need
+read-reports, mute-voter enforce-account, every other write enforce-content. Every write appends an ENFORCEMENT entry
+to the moderation audit log (`opsctl audit list --target STORY:ID`, `STORY_NODE:ID`, `POST:ID` or `ACCOUNT:UID`), asks
+for confirmation on prod and prints an audit line (`audit: story <sub> project=.. at=..`); account ids print only as
+`uid_hash`.
 
 | Command | Does |
 |---|---|
 | `queue` | Notes waiting for an operator: flagged first, then frozen, then reported. |
 | `counts` | Aggregate counts only (no ids, titles or accounts). |
 | `review NODE publish\|reject\|pending` | Settles a note. A rejection counts against every account whose counted vote on it is helpful (each vote once, so a rejection that stopped half way is finished by running it again); 3 such counts mute the account's votes. |
-| `scam STORY --link URL [--link ...] [--title T]` | Marks a story SCAM_WARNING, adds its links to the scam-link list and links existing posts that carry them. |
+| `scam STORY --link URL [--link ...] [--title T]` | Marks a story SCAM_WARNING, adds its links to the scam-link list and links existing posts that carry them. A post in another (non-scam) story is moved into the warning (`storyIdBeforeScam` keeps the old id), and the reposts and quotes of every linked post get the warning on their embed. |
+| | After marking, notes in any story whose source cites one of the flagged links are rejected (their raters are not counted against). Notes added before `sourceKeys` was stored are not found. |
 | `clear-scam STORY` | Lifts a scam warning. |
 | `misleading STORY on\|off` | Drops the story's posts (and quotes and reposts of them) from Explore. |
 | `title STORY [--title T]` | Approves a story's title, replacing it first with `--title`. |
@@ -98,23 +124,59 @@ or device token is stored anywhere.
   (rules, decisions, access, anti-brigading, loopholes, the opsctl command).
 - Firestore emulator tests (`make test-int`, CI): `internal/stories/repo_integration_test.go` covers add and link,
   replay, promotion, the network cap and its claim TTL, a freeze and the DISPUTED status, an operator rejection run
-  twice, the queue, counts, unlink, title, the link rule and claim erasure.
+  twice, the queue, counts, unlink, title, the link rule and claim erasure, the scam backfill and source rejection, a
+  scam mark racing new notes, and a vote racing its voter's erasure.
+- `backend/e2e/client_rules_test.go` seeds every story collection and checks that no client can read, write or query
+  them.
+- Explore's misleading filter, including its fail-closed path: `internal/search/explore_misleading_test.go`.
+- App: `test/features/stories/` (labels, tones, the 48 dp pill, loading, offline retry, a 320 dp screen, the add form's
+  keys) and `test/features/articles/data/rpc_articles_repository_test.dart` (an Article's scam story).
+- Load: `loadtest/scenarios/full_story.js` (k6 against the emulators; not run in CI).
 - `TestStoryVoteClaimsTTLFieldIsInTerraform` keeps the Terraform TTL entry and the code in step.
 
 ## Known limits
 
 - A repost or quote copies its original's story id when it is made. Context linked to the original later does not
-  show on copies made earlier.
-- Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched.
+  show on copies made earlier, except a scam warning: `opsctl story scam` marks the copies' embeds (at most 500 reposts
+  and 500 quotes per post).
+- Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched, and
+  answers are cached in each instance for 30 seconds (5000 entries), so an operator's scam or misleading mark can take
+  up to 30 seconds to reach every reader. If the misleading check fails, Explore drops every post on that page that
+  carries a story (fail closed) rather than show a misleading one.
+- A late vote that lands while a note is being deleted is deleted in the same transaction.
+- `storyNodes` keeps no single-field index on `summary`, `sourceUrl`, `recentHelpfulAt`, `reportNetworks` or
+  `helpfulNetworks` (no query reads them); a query on one of them needs the exemption removed first.
 - Report evidence for a note is not yet a moderation report target (`opsctl story queue` is the queue).
+- Only an operator can take a post out of a story (`opsctl story unlink`): a post's author can't detach a story someone
+  else started on it, and a deleted post's story and notes stay until erasure or an operator removes them.
+- GetStory reads the story, up to 100 notes and the caller's votes in one call (no paging), and every vote transaction
+  reads the story document: a very hot story is bound by Firestore's write rate on one document.
+- The device token is any string the client sends (only its presence and length are checked), so one device can
+  present many tokens; the network cap (3 accounts per /24 or /48) is the stronger of the two limits.
+- A source's domain age fails open (an RDAP error or a TLD without RDAP lets the link through), and a source is
+  checked when the note is added only; `opsctl story scam` rejects notes citing a newly flagged link, but a domain
+  that changes hands later is not re-checked.
+- The source check sends a HEAD request from the API to the cited site, which shows the site our egress address and
+  refuses a real but slow site after 3 seconds (`source_unreachable`). The RDAP cache holds 10,000 domains and, when
+  full, drops expired entries first and then single entries (never the whole cache).
+- An AddStoryNode replay (same idempotency key, same caller) is answered before the account gate and the visibility
+  check; it only ever returns what that caller already added.
+- Scam-link matching covers `http(s)://` and `www.` links in posts and Articles. Direct messages and bare domains
+  (`example.com` with no scheme) are not matched.
 
 ## Open decisions (owner)
 
-- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment) and the
-  Terraform `FEATURE_FULL_STORY` rollout variables.
+- The flag ceiling (`scripts/promotion/flag-ceiling.json`, `FULL_STORY` is `off` in every environment). The Terraform
+  `feature_full_story*` variables exist and default to `off`; `terraform_data.full_story_ttl_guard` refuses a plan above
+  `off` while the `storyVoteClaims` TTL policy is missing.
 - Whether the per-install device token may be kept across sign-out (privacy review).
 - A dedicated secret for the vote-dedup hashes instead of reusing `CursorHMACKey`.
 - A `STORY_NODE` report target in moderation.
-- Load tests and monitoring alerts before any percent rollout.
-- Single-field index exemptions for the long text fields (`summary`, `sourceUrl`).
+- Load tests and monitoring alerts before any percent rollout. Log-based metrics for the fail-open paths
+  (`story_summaries_failed`, `scam_link_check_failed`, `explore_misleading_check_failed`, `source_age_lookup_failed`)
+  need the founder's cost approval like every other monitoring resource.
 - Applying the `story_vote_claims_expire_at` TTL (edited only, not applied).
+- Whether scam-link warnings should cover direct messages and bare domains.
+- Whether to require more than 5 counted votes to publish, or a 24-hour velocity window on top of the 2-minute one
+  (both change how fast honest notes publish; the network-diversity rule already applies).
+- A separate flag for the scam-link warning, so it can run while community notes stay off.

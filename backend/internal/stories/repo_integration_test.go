@@ -349,26 +349,206 @@ func TestFirestoreBackfillScam(t *testing.T) {
 	taken := seed(posts.KindPost, keys, "1999999999999999999")
 	seed(posts.KindRepost, keys, "")
 	clean := seed(posts.KindPost, posts.PostLinkKeys("https://park.example/photos"), "")
+	// A quote of the scam post made before the flag: its embed carries no story until the backfill marks it.
+	quote := e.id()
+	if _, err := e.client.Collection("posts").Doc(quote).Set(ctx, map[string]any{
+		"kind": string(posts.KindQuote), "authorId": "q", "quoteOfId": free, "embedded": map[string]any{"postId": free},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	storyID := e.id()
 	if bad, err := e.op.MarkScam(ctx, storyID, "Fake phone giveaway", []string{"scam.example"}); err != nil || len(bad) > 0 {
 		t.Fatalf("mark scam: %v %v", bad, err)
 	}
-	linked, skipped, err := e.op.BackfillScam(ctx, storyID)
-	if err != nil || linked != 1 || skipped != 2 {
-		t.Fatalf("backfill: linked %d skipped %d err %v, want 1 and 2", linked, skipped, err)
+	// Full Story audit P1-3: a post already in a (non-scam) story is moved into the warning, keeping the old story id;
+	// the repost row is skipped; the quote's embed is marked.
+	res, err := e.op.BackfillScam(ctx, storyID)
+	if err != nil || res.Linked != 1 || res.Relinked != 1 || res.Skipped != 1 || res.Copies != 1 {
+		t.Fatalf("backfill: %+v err %v, want 1 linked, 1 relinked, 1 skipped, 1 copy", res, err)
 	}
-	read := func(id string) any {
+	doc := func(id string) map[string]any {
 		snap, err := e.client.Collection("posts").Doc(id).Get(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return snap.Data()["storyId"]
+		return snap.Data()
 	}
-	if read(free) != storyID || read(taken) != "1999999999999999999" || read(clean) != nil {
+	read := func(id string) any { return doc(id)["storyId"] }
+	if read(free) != storyID || read(taken) != storyID || read(clean) != nil {
 		t.Fatalf("links: free %v taken %v clean %v", read(free), read(taken), read(clean))
 	}
-	if linked, _, err = e.op.BackfillScam(ctx, storyID); err != nil || linked != 0 {
-		t.Fatalf("re-run linked %d err %v", linked, err)
+	if doc(taken)["storyIdBeforeScam"] != "1999999999999999999" {
+		t.Fatalf("the replaced story id was not kept: %v", doc(taken))
+	}
+	if emb, _ := doc(quote)["embedded"].(map[string]any); emb["storyId"] != storyID {
+		t.Fatalf("quote embed: %v", doc(quote)["embedded"])
+	}
+	if res, err = e.op.BackfillScam(ctx, storyID); err != nil || res.Linked != 0 || res.Relinked != 0 {
+		t.Fatalf("re-run: %+v err %v", res, err)
+	}
+}
+
+// Full Story audit P2-6: a note that cited a link before an operator flagged it as a scam is rejected with the flag
+// (and leaves its story's published counts); a re-run rejects nothing again.
+func TestFirestoreRejectScamSources(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	postID := e.seedPost(t, "author")
+	created := e.add(t, "writer", postID, "", phaseAfter)
+	nodeID, storyID := created.Node.ID, created.Story.ID
+	// The note was published before the flag, citing what is now a scam page.
+	if _, err := e.client.Collection("storyNodes").Doc(nodeID).Update(ctx, []firestore.Update{
+		{Path: "status", Value: nodePublished},
+		{Path: "sourceKeys", Value: posts.LinkKeys("https://promo.scam.example/win")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.client.Collection("stories").Doc(storyID).Update(ctx, []firestore.Update{
+		{Path: "publishedNodeCount", Value: 1}, {Path: "publishedAfterCount", Value: 1}, {Path: "status", Value: storyVerified},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	scamID := e.id()
+	if bad, err := e.op.MarkScam(ctx, scamID, "Fake giveaway", []string{"scam.example"}); err != nil || len(bad) > 0 {
+		t.Fatalf("mark scam: %v %v", bad, err)
+	}
+	n, err := e.op.RejectScamSources(ctx, scamID)
+	if err != nil || n != 1 {
+		t.Fatalf("rejected %d err %v, want 1", n, err)
+	}
+	node, err := e.repo.node(ctx, nodeID)
+	if err != nil || node.Status != nodeRejected {
+		t.Fatalf("node %+v err %v", node, err)
+	}
+	if s := e.story(t, storyID); s.PublishedNodeCount != 0 || s.Status != storyDeveloping || s.RejectedCount != 1 {
+		t.Fatalf("story after the rejection: %+v", s)
+	}
+	if n, err = e.op.RejectScamSources(ctx, scamID); err != nil || n != 0 {
+		t.Fatalf("re-run rejected %d err %v", n, err)
+	}
+}
+
+// Full Story audit Phase D: an operator's scam mark racing new notes on the same story loses no note count (MarkScam
+// rewrites the story doc in a transaction that conflicts with every add), and once the mark lands no note is added.
+func TestFirestoreConcurrentScamMarkAndAdds(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	postID := e.seedPost(t, "author")
+	storyID := e.add(t, "writer", postID, "", phaseBefore).Story.ID
+	const adders = 6
+	ids := make([]string, 0, adders*2)
+	for range adders * 2 {
+		ids = append(ids, e.id())
+	}
+	var wg sync.WaitGroup
+	for i := range adders {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			in := addInput{
+				UID: "adder" + strconv.Itoa(i), PostID: postID, PostAuthorID: "author", StoryID: storyID, Type: typeEvent,
+				Phase: phaseAfter, Summary: "It was a giveaway scam.", SourceURL: "https://news.example.com/n" + strconv.Itoa(i),
+				NewStoryID: ids[2*i], NewNodeID: ids[2*i+1], IdemKey: "scamrace-" + strconv.Itoa(i), RequestHash: "h" + strconv.Itoa(i), Now: e.now,
+			}
+			for range 5 { // the emulator's lock timeout answers ABORTED under contention; the app retries the same way
+				if _, err := e.repo.add(ctx, in); status.Code(err) != codes.Aborted {
+					return
+				}
+			}
+		}(i)
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		var err error
+		for range 5 {
+			if _, err = e.op.MarkScam(ctx, storyID, "", []string{"https://promo.scam.example/win"}); status.Code(err) != codes.Aborted {
+				break
+			}
+		}
+		if err != nil {
+			t.Errorf("mark scam: %v", err)
+		}
+	}()
+	wg.Wait()
+
+	s := e.story(t, storyID)
+	if s.Status != storyScam {
+		t.Fatalf("status %q, want the scam mark", s.Status)
+	}
+	docs, err := e.client.Collection(nodesCollection).Where("storyId", "==", storyID).Documents(ctx).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int(s.NodeCount) != len(docs) {
+		t.Fatalf("story counts %d notes but %d exist: a concurrent write was lost", s.NodeCount, len(docs))
+	}
+	in := addInput{
+		UID: "late", PostID: postID, PostAuthorID: "author", StoryID: storyID, Type: typeEvent, Phase: phaseAfter,
+		Summary: "s", SourceURL: "https://news.example.com/late", NewStoryID: e.id(), NewNodeID: e.id(), IdemKey: "late", RequestHash: "h", Now: e.now,
+	}
+	if _, err := e.repo.add(ctx, in); !hasReason(err, reasonStoryLocked) {
+		t.Fatalf("add after the scam mark: %v, want %s", err, reasonStoryLocked)
+	}
+}
+
+// Full Story audit Phase D: a vote that races its voter's erasure never leaves a counted vote behind once erasure has
+// run to the end (erasure is re-run until done, as the lifecycle runner does), and the node's count matches its votes.
+func TestFirestoreConcurrentVoteAndErasure(t *testing.T) {
+	e := newITEnv(t)
+	ctx := context.Background()
+	postID := e.seedPost(t, "author")
+	nodeID := e.add(t, "writer", postID, "", phaseAfter).Node.ID
+	e.vote(t, "keeper", nodeID, voteHelpful, "dev-k", "net-k")
+	l := NewLifecycle(e.client)
+	l.now = func() time.Time { return e.now }
+	at := e.now.Add(time.Hour)
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		in := voteInput{UID: "leaver", NodeID: nodeID, Vote: voteHelpful, Eligible: true, DeviceHash: "dev-l", SubnetHash: "net-l", Now: at}
+		for range 5 {
+			if _, err := e.repo.vote(ctx, in); status.Code(err) != codes.Aborted {
+				return
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for range 10 {
+			if _, done, err := l.Run(ctx, "leaver", nil); err != nil || done {
+				return
+			}
+		}
+	}()
+	wg.Wait()
+	// The account is gone: the runner keeps going until the module says done.
+	for range 10 {
+		_, done, err := l.Run(ctx, "leaver", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if done {
+			break
+		}
+	}
+
+	left, err := e.client.Collection(votesCollection).Where("userId", "==", "leaver").Documents(ctx).GetAll()
+	if err != nil || len(left) != 0 {
+		t.Fatalf("votes left after erasure: %d %v", len(left), err)
+	}
+	counted, err := e.client.Collection(votesCollection).Where("nodeId", "==", nodeID).Where("vote", "==", voteHelpful).Where("weight", "==", 1).Documents(ctx).GetAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := e.repo.node(ctx, nodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if int(n.Helpful) != len(counted) || n.Helpful != 1 {
+		t.Fatalf("node counts %d helpful, %d counted votes remain; want 1 and 1 (the keeper)", n.Helpful, len(counted))
 	}
 }

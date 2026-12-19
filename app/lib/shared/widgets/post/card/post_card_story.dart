@@ -74,7 +74,10 @@ extension _PostCardStory on PostCard {
     if (story == null || !FullStoryPill.visibleFor(story)) return null;
     if (!_fullStoryOn(context)) return null;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      // The pill's own tap slop already adds space above it.
+      padding: const EdgeInsets.only(
+        top: AppSpacing.sm - FullStoryPill.hitSlop,
+      ),
       child: FullStoryPill(
         key: const ValueKey('embed-full-story-pill'),
         summary: story,
@@ -117,7 +120,10 @@ extension _PostCardStory on PostCard {
     final story = _visibleStory;
     if (story == null || !_fullStoryOn(context)) return null;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
+      // The pill's own tap slop already adds space above it.
+      padding: const EdgeInsets.only(
+        top: AppSpacing.sm - FullStoryPill.hitSlop,
+      ),
       child: FullStoryPill(
         summary: story,
         onTap: () => _openStory(context, story),

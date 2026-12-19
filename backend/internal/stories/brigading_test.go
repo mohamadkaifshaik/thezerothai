@@ -350,3 +350,23 @@ func TestRDAPHardening(t *testing.T) {
 		t.Fatal("a failed bootstrap must be remembered")
 	}
 }
+
+// A full RDAP cache drops expired entries first and then only as many as it needs: it never forgets every known
+// registration date at once (audit P3-11).
+func TestRDAPCacheEvictsWithoutClearing(t *testing.T) {
+	now := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
+	r := &RDAP{maxCached: 3, cache: map[string]rdapEntry{
+		"old.example":   {expires: now.Add(-time.Minute)},
+		"live1.example": {ok: true, expires: now.Add(time.Hour)},
+		"live2.example": {ok: true, expires: now.Add(time.Hour)},
+	}}
+	r.evictLocked(now)
+	if _, stale := r.cache["old.example"]; stale || len(r.cache) != 2 {
+		t.Fatalf("after evicting an expired entry: %v", r.cache)
+	}
+	r.cache["live3.example"] = rdapEntry{ok: true, expires: now.Add(time.Hour)}
+	r.evictLocked(now)
+	if len(r.cache) != 2 {
+		t.Fatalf("a full cache of live entries kept %d, want 2 (one slot freed, the rest kept)", len(r.cache))
+	}
+}

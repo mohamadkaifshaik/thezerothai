@@ -937,6 +937,26 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: EXPLORE_HIDDEN_PER_DAY must be > 0 (got %d)", exploreHiddenPerDay)
 	}
 	rl.ExploreHiddenPerDay = int64(exploreHiddenPerDay)
+	// Full Story daily call caps (limit_names "story_add_daily", "story_vote_daily", "story_report_daily"); see
+	// RateLimitConfig.StoryNodesAddedPerDay. A cap of 0 would lock every user out of the RPC.
+	for _, c := range []struct {
+		env  string
+		def  int
+		dest *int64
+	}{
+		{"STORY_NODES_ADDED_PER_DAY", 20, &rl.StoryNodesAddedPerDay},
+		{"STORY_VOTES_PER_DAY", 300, &rl.StoryVotesPerDay},
+		{"STORY_REPORTS_PER_DAY", 50, &rl.StoryReportsPerDay},
+	} {
+		v, err := getInt(c.env, c.def)
+		if err != nil {
+			return Config{}, err
+		}
+		if v <= 0 {
+			return Config{}, fmt.Errorf("config: %s must be > 0 (got %d)", c.env, v)
+		}
+		*c.dest = int64(v)
+	}
 	// UpdateNotificationPrefs daily call cap (limit_name "notification_prefs_update_daily"); see
 	// RateLimitConfig.NotificationPrefsUpdatesPerDay. A cap of 0 would lock every user out of their push settings.
 	notificationPrefsUpdatesPerDay, err := getInt("NOTIFICATION_PREFS_UPDATES_PER_DAY", 100)

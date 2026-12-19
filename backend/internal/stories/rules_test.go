@@ -1,6 +1,7 @@
 package stories
 
 import (
+	"strconv"
 	"testing"
 	"time"
 )
@@ -218,8 +219,9 @@ func TestScamStatusIsSticky(t *testing.T) {
 	n, s := pendingNode(phaseAfter), newStory()
 	s.Status = storyScam
 	vote(n, s, voteHelpful, 5)
-	if s.Status != storyScam || s.PublishedNodeCount != 1 {
-		t.Fatalf("promotion moved a scam story: %q %d", s.Status, s.PublishedNodeCount)
+	// Full Story audit P1-2: votes never publish a note inside a scam warning (the warning is the operators' word).
+	if s.Status != storyScam || s.PublishedNodeCount != 0 || n.Status != nodePending {
+		t.Fatalf("votes published a note in a scam story: story %q %d node %q", s.Status, s.PublishedNodeCount, n.Status)
 	}
 	for i := range 3 {
 		report(n, s, i)
@@ -385,5 +387,70 @@ func TestUnhelpfulVotesDismiss(t *testing.T) {
 	vote(m, s2, voteHelpful, 4)
 	if got := vote(m, s2, voteUnhelpful, 3); got == transitionDismissed {
 		t.Fatal("3 unhelpful against 4 helpful dismissed the note")
+	}
+}
+
+// Full Story audit P2-7: a pending note that reports would freeze the moment it published is held for an operator.
+func TestPendingReportsHoldPromotion(t *testing.T) {
+	n, s := pendingNode(phaseAfter), newStory()
+	for i := range FreezeMinReports {
+		report(n, s, i)
+	}
+	if got := vote(n, s, voteHelpful, PromoteMinHelpful); got != transitionFlagged || n.Status != nodeFlagged || s.PublishedNodeCount != 0 {
+		t.Fatalf("a reported pending note: %q %q published %d, want held for review", got, n.Status, s.PublishedNodeCount)
+	}
+}
+
+// Full Story audit P1-1: once votes carry networks, a quorum from fewer than PromoteMinNetworks networks waits.
+func TestPromotionNeedsDiverseNetworks(t *testing.T) {
+	n, s := pendingNode(phaseAfter), newStory()
+	at := t0
+	cast := func(i int, network string) transition {
+		at = at.Add(time.Minute)
+		in := voteInput{UID: "voter-" + strconv.Itoa(i), NodeID: n.ID, Vote: voteHelpful, Eligible: true, SubnetHash: network, Now: at}
+		res, _, err := decideVote(in, voteState{Node: n, Story: s})
+		if err != nil {
+			t.Fatal(err)
+		}
+		*n, *s = *res.Node, *res.Story
+		return res.Transition
+	}
+	for i := range PromoteMinHelpful {
+		if got := cast(i, "net-"+strconv.Itoa(i%2)); got == transitionPromoted {
+			t.Fatalf("vote %d promoted a quorum from two networks", i+1)
+		}
+	}
+	if n.Status != nodePending || !n.NetworksTracked || len(n.HelpfulNetworks) != 2 {
+		t.Fatalf("after two networks: %q tracked %v %v", n.Status, n.NetworksTracked, n.HelpfulNetworks)
+	}
+	if got := cast(PromoteMinHelpful, "net-2"); got != transitionPromoted || s.PublishedNodeCount != 1 {
+		t.Fatalf("a third network: %q, want promoted", got)
+	}
+}
+
+// Full Story audit P2-2: a dismissed note frees its live slot, so junk notes cannot fill a story; every note ever
+// added is still bounded by MaxNodesEver.
+func TestDismissedNotesFreeTheirSlot(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	vote(n, s, voteNoContext, DismissMinNoContext)
+	if n.Status != nodeRejected || s.RejectedCount != 1 {
+		t.Fatalf("dismissal: %q rejected %d", n.Status, s.RejectedCount)
+	}
+	in := addInput{UID: "late", PostID: "3000000000000000001", Phase: phaseBefore, NewNodeID: "4000000000000000001", Now: t0}
+	full := &storyDoc{ID: s.ID, Status: storyDeveloping, NodeCount: MaxNodesPerStory}
+	if _, err := decideAdd(in, "POST", s.ID, full, nil); err == nil {
+		t.Fatal("a full story took a note")
+	}
+	full.RejectedCount = 1
+	if _, err := decideAdd(in, "POST", s.ID, full, nil); err != nil {
+		t.Fatalf("a dismissed note's slot was not freed: %v", err)
+	}
+	full.NodeCount, full.RejectedCount = MaxNodesEver, MaxNodesEver-1
+	if _, err := decideAdd(in, "POST", s.ID, full, nil); err == nil {
+		t.Fatal("a story past MaxNodesEver took a note")
+	}
+	// An operator putting a rejected note back takes its slot again.
+	if _, err := applyReview(n, s, ReviewPending, t0); err != nil || s.RejectedCount != 0 {
+		t.Fatalf("review: %v rejected %d", err, s.RejectedCount)
 	}
 }

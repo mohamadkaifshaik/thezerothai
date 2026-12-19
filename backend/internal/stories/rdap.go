@@ -113,7 +113,7 @@ func (r *RDAP) RegisteredAt(ctx context.Context, domain string) (time.Time, bool
 		}
 		r.mu.Lock()
 		if len(r.cache) >= r.maxCached {
-			clear(r.cache)
+			r.evictLocked(now)
 		}
 		r.cache[domain] = rdapEntry{at: at, ok: ok, expires: now.Add(ttl)}
 		r.mu.Unlock()
@@ -121,6 +121,23 @@ func (r *RDAP) RegisteredAt(ctx context.Context, domain string) (time.Time, bool
 	})
 	e, _ := v.(rdapEntry)
 	return e.at, e.ok, err
+}
+
+// evictLocked makes room in a full cache (r.mu held): expired entries go first, then single entries (map order, so
+// effectively random) until one slot is free. It never empties the cache, so a burst of new domains can't make every
+// known registration date be looked up again (Full Story audit P3-11).
+func (r *RDAP) evictLocked(now time.Time) {
+	for d, e := range r.cache {
+		if !now.Before(e.expires) {
+			delete(r.cache, d)
+		}
+	}
+	for d := range r.cache {
+		if len(r.cache) < r.maxCached {
+			return
+		}
+		delete(r.cache, d)
+	}
 }
 
 func (r *RDAP) lookup(ctx context.Context, domain string) (time.Time, bool, error) {

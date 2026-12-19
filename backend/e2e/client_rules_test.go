@@ -127,6 +127,14 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 		// or users/{uid}.plusUntil below, could grant itself Plus or the blue tick.
 		"billingCustomers/" + uid,
 		fmt.Sprintf("billingCustomerOwners/rules-owner-%d", suffix),
+		// Full Story (audit Phase D): community notes, their votes, the voters' standing and the device and network
+		// claims are the API's alone. A client that could write them could publish a note or lift a mute; one that
+		// could read the claims could learn who shares a device or network.
+		fmt.Sprintf("stories/rules-story-%d", suffix),
+		fmt.Sprintf("storyNodes/rules-node-%d", suffix),
+		fmt.Sprintf("storyNodeVotes/rules-node-%d_%s", suffix, uid),
+		"storyVoters/" + uid,
+		fmt.Sprintf("storyVoteClaims/d_rules%d", suffix),
 	}
 	for _, path := range docs {
 		if _, err := fs.Doc(path).Set(ctx, map[string]any{"uid": uid, "note": "seeded by the rules test"}); err != nil {
@@ -164,6 +172,16 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 			body: `{"fields":{"uid":{"stringValue":"forged"},"accessTier":{"stringValue":"plus"}}}`},
 		rulesCall{name: "query billing bindings", method: http.MethodPost, url: base + ":runQuery",
 			body: `{"structuredQuery":{"from":[{"collectionId":"billingCustomers"}],"limit":5}}`},
+		rulesCall{name: "publish a note (storyNodes status)", method: http.MethodPatch,
+			url:  fmt.Sprintf("%s/storyNodes/rules-node-%d?updateMask.fieldPaths=status", base, suffix),
+			body: `{"fields":{"status":{"stringValue":"published"}}}`},
+		rulesCall{name: "create a story", method: http.MethodPost,
+			url:  base + "/stories?documentId=" + url.QueryEscape(fmt.Sprintf("rules-forged-story-%d", suffix)),
+			body: `{"fields":{"status":{"stringValue":"verified"}}}`},
+		rulesCall{name: "query every vote claim", method: http.MethodPost, url: base + ":runQuery",
+			body: `{"structuredQuery":{"from":[{"collectionId":"storyVoteClaims"}],"limit":5}}`},
+		rulesCall{name: "query every note vote", method: http.MethodPost, url: base + ":runQuery",
+			body: `{"structuredQuery":{"from":[{"collectionId":"storyNodeVotes"}],"limit":5}}`},
 		rulesCall{name: "create location consent", method: http.MethodPost,
 			url:  base + "/users/" + uid + "/locationConsents?documentId=" + url.QueryEscape(fmt.Sprintf("forged-%d", suffix)),
 			body: `{"fields":{"purpose":{"stringValue":"plans_nearby"},"action":{"stringValue":"grant"}}}`},

@@ -3,7 +3,9 @@ import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 
 /// The three acts' labels of a story's timeline: an EVENT reads
 /// BEFORE / THIS CLIP (YOU ARE HERE) / AFTER, a CLAIM reads
-/// ORIGINAL SOURCE / THIS POST / VERIFIED CONTEXT.
+/// ORIGINAL SOURCE / THIS POST / LATER CONTEXT. Nothing here says
+/// "verified": the notes are rated by the community, not checked by
+/// dzeroth.
 class StoryActLabels {
   const StoryActLabels(this.before, this.here, this.after);
 
@@ -19,7 +21,7 @@ class StoryActLabels {
   static const claim = StoryActLabels(
     'ORIGINAL SOURCE',
     'THIS POST',
-    'VERIFIED CONTEXT',
+    'LATER CONTEXT',
   );
 
   static StoryActLabels of(StoryType type) =>
@@ -29,21 +31,29 @@ class StoryActLabels {
       phase == StoryPhase.STORY_PHASE_AFTER ? after : before;
 }
 
-/// How a story's pill looks: verified is teal, a scam warning is red,
-/// everything else (developing, disputed) is amber.
-enum StoryPillTone { verified, developing, scam }
+/// How a story's pill looks: an outcome added (the wire's VERIFIED) is
+/// teal, disputed is violet, a scam warning is red, and a story still
+/// developing is amber.
+enum StoryPillTone { verified, developing, disputed, scam }
 
 StoryPillTone storyPillTone(StoryStatus status) => switch (status) {
   StoryStatus.STORY_STATUS_VERIFIED => StoryPillTone.verified,
   StoryStatus.STORY_STATUS_SCAM_WARNING => StoryPillTone.scam,
+  StoryStatus.STORY_STATUS_DISPUTED => StoryPillTone.disputed,
   _ => StoryPillTone.developing,
 };
+
+/// The act label of a note still being rated: "PROPOSED · AFTER". Nothing
+/// in the Pending Review tab reads as settled context.
+String proposedLabel(String actLabel) => 'PROPOSED · $actLabel';
 
 /// The pill's words.
 String storyPillLabel(pb.StorySummary s) => switch (s.status) {
   StoryStatus.STORY_STATUS_SCAM_WARNING =>
     '⚠ Scam / Fake Promo · Read Before Clicking',
-  StoryStatus.STORY_STATUS_VERIFIED => 'Full Story · Verified',
+  // The wire's VERIFIED means a community-rated AFTER note says how it
+  // ended; it is never shown as a verification (no check mark either).
+  StoryStatus.STORY_STATUS_VERIFIED => 'Full Story · Outcome added',
   StoryStatus.STORY_STATUS_DISPUTED => 'Full Story · Disputed',
   _ => 'Full Story · Developing',
 };
@@ -123,6 +133,45 @@ const _multiPartSuffixes = {
   'nom',
 };
 
+/// Hosting platforms where anyone can publish under a subdomain (the
+/// private section of the Public Suffix List, the common ones): the page's
+/// owner is the subdomain, so "evil.github.io" names "evil.github.io", never
+/// just "github.io".
+const _sharedHostSuffixes = {
+  'github.io',
+  'gitlab.io',
+  'blogspot.com',
+  'wordpress.com',
+  'wixsite.com',
+  'weebly.com',
+  'webflow.io',
+  'square.site',
+  'myshopify.com',
+  'vercel.app',
+  'netlify.app',
+  'pages.dev',
+  'workers.dev',
+  'web.app',
+  'firebaseapp.com',
+  'appspot.com',
+  'herokuapp.com',
+  'onrender.com',
+  'fly.dev',
+  'glitch.me',
+  'repl.co',
+  'replit.app',
+  'azurewebsites.net',
+  'cloudfront.net',
+  'ngrok.io',
+  'ngrok-free.app',
+  'trycloudflare.com',
+  'carrd.co',
+  'notion.site',
+  'framer.website',
+  'surge.sh',
+  'neocities.org',
+};
+
 /// What a link's host reveals about who runs the page.
 class LinkDestination {
   const LinkDestination({
@@ -154,6 +203,11 @@ class LinkDestination {
     if (labels.length >= 3 &&
         labels.last.length == 2 &&
         _multiPartSuffixes.contains(labels[labels.length - 2])) {
+      take = 3;
+    } else if (labels.length >= 3 &&
+        _sharedHostSuffixes.contains(
+          labels.sublist(labels.length - 2).join('.'),
+        )) {
       take = 3;
     }
     final root = labels.length <= take

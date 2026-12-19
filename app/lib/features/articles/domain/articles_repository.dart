@@ -1,5 +1,6 @@
 import '../../../gen/dzeroth/common/v1/common.pb.dart' show MediaRef;
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show ReplyPolicy;
+import '../../../gen/dzeroth/stories/v1/stories.pb.dart' show StorySummary;
 import '../../posts/domain/reply_audience.dart';
 import 'article.dart';
 
@@ -22,6 +23,7 @@ class ArticleRecord {
     this.excerpt = '',
     this.images = const {},
     this.editedAt,
+    this.scamStory,
   });
   final ArticleDraft draft;
   final DateTime updatedAt;
@@ -66,6 +68,11 @@ class ArticleRecord {
   /// When the published article was last changed with [ArticlesRepository.
   /// update]; null when it never was.
   final DateTime? editedAt;
+
+  /// The article post's Full Story when it is a scam warning (an operator
+  /// flagged a link in it): the reader asks before any of its links opens.
+  /// Null for every other story, or none.
+  final StorySummary? scamStory;
   bool get published => postId.isNotEmpty;
 
   /// This record once the server refused its pending publication
@@ -88,6 +95,7 @@ class ArticleRecord {
     excerpt: excerpt,
     images: images,
     editedAt: editedAt,
+    scamStory: scamStory,
   );
 
   /// This record with [images] (a save's answer carries none).
@@ -109,6 +117,7 @@ class ArticleRecord {
     excerpt: excerpt,
     images: images,
     editedAt: editedAt,
+    scamStory: scamStory,
   );
 
   /// The list summary: the server excerpt, or one derived from loaded blocks.
