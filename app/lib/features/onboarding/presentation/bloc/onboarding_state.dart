@@ -120,9 +120,11 @@ abstract class OnboardingState with _$OnboardingState {
   /// The caller is signed in but the server's flag set is not known yet (no
   /// answer from `GetMe`, cached or otherwise), so no flagged UI may draw.
   bool get featuresPending =>
-      flagsPending ||
-      status == OnboardingStatus.unknown ||
-      status == OnboardingStatus.loading;
+      !accountRestricted &&
+      !signInMethodUnconfirmed &&
+      (flagsPending ||
+          status == OnboardingStatus.unknown ||
+          status == OnboardingStatus.loading);
 
   bool get canSubmit =>
       !isSubmitting &&

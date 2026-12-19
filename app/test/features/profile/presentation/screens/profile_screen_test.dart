@@ -567,7 +567,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pune'), findsOneWidget);
-      expect(find.text('kaif.dev'), findsOneWidget);
+      expect(find.bySemanticsLabel('Website · kaif.dev'), findsOneWidget);
       expect(find.text('Follows you'), findsNothing);
       verifyNever(() => graphRepository.profileRelationshipFor(any()));
     });

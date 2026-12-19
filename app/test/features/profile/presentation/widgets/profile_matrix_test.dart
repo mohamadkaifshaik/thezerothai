@@ -85,7 +85,6 @@ void main() {
           : joinedText(createdAt)!;
       for (final text in [
         'Mumbai, India',
-        'example.com',
         'Follows you',
         'Follow back',
         joined,
@@ -93,6 +92,12 @@ void main() {
         expect(find.text(text), findsOneWidget, reason: text);
         expectInsideHorizontally(tester, find.text(text), env.size.width);
       }
+      expect(find.bySemanticsLabel('Website · example.com'), findsOneWidget);
+      expectInsideHorizontally(
+        tester,
+        find.bySemanticsLabel('Website · example.com'),
+        env.size.width,
+      );
       // Targets: Follow back, the website link, the profile menu.
       expectMinTarget(
         tester,
@@ -101,7 +106,7 @@ void main() {
       );
       expectMinTarget(
         tester,
-        find.bySemanticsLabel('Website: example.com'),
+        find.bySemanticsLabel('Website · example.com'),
         reason: 'website link',
       );
       expectMinTarget(
@@ -253,7 +258,7 @@ void main() {
       );
       // The rest of the header does not change with the answer.
       expect(find.text('Mumbai, India'), findsOneWidget);
-      expect(find.text('example.com'), findsOneWidget);
+      expect(find.bySemanticsLabel('Website · example.com'), findsOneWidget);
     }, textScales: kMatrixTextScalesLarge);
 
     forEachThemeAndWidth('followed_by false (the RPC answered no): the same '
@@ -364,7 +369,7 @@ void main() {
           expect(find.text('Follow back'), findsNothing);
           expect(find.widgetWithText(FollowPill, 'Follow'), findsOneWidget);
           expect(find.text('Mumbai, India'), findsOneWidget);
-          expect(find.text('example.com'), findsOneWidget);
+          expect(find.bySemanticsLabel('Website · example.com'), findsOneWidget);
         },
         widths: const [360, 1200],
         textScales: const [1.0, 2.0],
@@ -440,7 +445,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byIcon(Icons.location_on_outlined), findsNothing);
-      expect(find.text('example.com'), findsNothing);
+      expect(find.bySemanticsLabel('Website · example.com'), findsNothing);
       final createdAt = w3Profile(W3ProfileRig.target).createdAt;
       expect(
         find.text(

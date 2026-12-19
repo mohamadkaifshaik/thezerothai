@@ -301,9 +301,20 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     } on ProfileRequiredException catch (e) {
       if (stale()) return;
       if (_profileCreated) {
-        emit(state.copyWith(status: OnboardingStatus.error, error: e));
+        emit(
+          state.copyWith(
+            status: OnboardingStatus.error,
+            error: e,
+            flagsPending: false,
+          ),
+        );
       } else {
-        emit(state.copyWith(status: OnboardingStatus.profileRequired));
+        emit(
+          state.copyWith(
+            status: OnboardingStatus.profileRequired,
+            flagsPending: false,
+          ),
+        );
       }
     } on EmailNotVerifiedException catch (e) {
       if (stale()) return;
@@ -313,12 +324,19 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         state.copyWith(
           status: OnboardingStatus.emailVerificationRequired,
           error: e,
+          flagsPending: false,
         ),
       );
     } on AppException catch (e) {
       if (stale()) return;
       if (blocking) {
-        emit(state.copyWith(status: OnboardingStatus.error, error: e));
+        emit(
+          state.copyWith(
+            status: OnboardingStatus.error,
+            error: e,
+            flagsPending: false,
+          ),
+        );
       } else {
         // A cached profile keeps the app usable (offline warm start): stay
         // ready with whatever flags this session loaded and let the shell

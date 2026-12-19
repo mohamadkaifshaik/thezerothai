@@ -140,7 +140,7 @@ Future<ContextPaneRig> _open(
     ),
     page: (path) => switch (path) {
       '/explore' => ExploreScreen(
-        initialTab: forYou ? ExploreTab.forYou : null,
+        initialTab: forYou ? ExploreTab.forYou : ExploreTab.explore,
       ),
       '/explore/trending' => const ExploreTrendingScreen(),
       _ => Text('$path body'),

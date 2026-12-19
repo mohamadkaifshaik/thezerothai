@@ -758,7 +758,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Open profile of Harbour Daily'));
       await settle(tester);
       expect(find.text('PROFILE u1'), findsOneWidget);
-      router.pop();
+      router.go(AppRouter.postPhotoPath('p1', 1));
       await settle(tester);
       await tester.tapOnText(find.textRange.ofSubstring('Harbour Daily'));
       await settle(tester);

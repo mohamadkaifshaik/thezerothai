@@ -27,10 +27,13 @@ import '../../features/notifications/presentation/bloc/unread_badge_cubit.dart';
 import '../../features/notifications/presentation/widgets/follow_requests_card.dart'
     show followRequestsCardAllowed;
 import '../../features/notifications/presentation/widgets/follow_requests_side_card.dart';
+import '../../features/account/presentation/widgets/account_restricted_view.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_state.dart';
+import '../../features/auth/presentation/widgets/sign_in_method_unconfirmed_view.dart';
 import '../../features/auth/presentation/widgets/verify_email_view.dart';
 import '../../features/onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../features/onboarding/presentation/bloc/onboarding_state.dart';
 import '../../features/onboarding/presentation/widgets/account_refresh_banner.dart';
 import '../../features/posts/domain/posts_feature_flag.dart';
 import '../../features/profile/presentation/widgets/profile_media_strip.dart'
@@ -315,6 +318,17 @@ class MainShell extends StatelessWidget {
       (bloc) => bloc?.state.status == AuthStatus.needsEmailVerification,
     );
     if (unverified) return const VerifyEmailView();
+    final blockedState = context.select(
+      (OnboardingBloc bloc) => (
+        restricted: bloc.state.accountRestricted,
+        unconfirmed: bloc.state.signInMethodUnconfirmed,
+        emailRequired:
+            bloc.state.status == OnboardingStatus.emailVerificationRequired,
+      ),
+    );
+    if (blockedState.restricted) return const AccountRestrictedView();
+    if (blockedState.unconfirmed) return const SignInMethodUnconfirmedView();
+    if (blockedState.emailRequired) return const VerifyEmailView();
     // Until GetMe has said which features are on, every flag reads off: the
     // Home placeholder would flash. Hold the splash.
     final pending = context.select(

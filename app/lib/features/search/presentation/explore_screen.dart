@@ -88,7 +88,7 @@ class _ExploreScreenState extends State<ExploreScreen>
   bool _feedMade = false;
   bool _feedStarted = false;
 
-  late ExploreTab _tab = widget.initialTab ?? ExploreTab.explore;
+  late ExploreTab _tab = widget.initialTab ?? ExploreTab.forYou;
 
   /// This visit's seed for which grid clips autoplay: drawn once, kept
   /// across scrolls, refreshes and tab switches.

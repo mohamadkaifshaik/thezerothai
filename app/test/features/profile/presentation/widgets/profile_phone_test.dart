@@ -162,11 +162,10 @@ void main() {
           greaterThan(tester.getTopLeft(find.text('Kaif Shaik')).dy),
         );
 
-        // Bio, then the website link in the accent colour.
+        // Bio, then the website icon link row.
         expect(find.text('hello here iam'), findsOneWidget);
-        final link = tester.widget<Text>(find.text('falkon.com'));
-        expect(link.style?.fontWeight, FontWeight.w600);
-        expect(find.bySemanticsLabel('Website: falkon.com'), findsOneWidget);
+        expect(find.bySemanticsLabel('Website · falkon.com'), findsOneWidget);
+        expect(find.byIcon(Icons.link_rounded), findsOneWidget);
 
         // Counts: 151 Posts, 5 Followers, 5 Following, in that order.
         final tops = [

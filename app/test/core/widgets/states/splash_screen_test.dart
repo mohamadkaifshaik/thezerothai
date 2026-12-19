@@ -167,7 +167,7 @@ void main() {
       final wordmark = tester.getRect(find.text('DZEROTH'));
       expect(wordmark.top, greaterThan(mark.bottom));
       expect(wordmark.center.dx, moreOrLessEquals(size.width / 2, epsilon: 1));
-      expect(find.text('Zero distance.'), findsOneWidget);
+      expect(find.text('Zero distance.'), findsNothing);
       // A fast start never shows the loader.
       expect(find.bySemanticsLabel('Loading DZEROTH'), findsNothing);
       await tester.pump(AppAuthLayout.splashLoaderDelay);
