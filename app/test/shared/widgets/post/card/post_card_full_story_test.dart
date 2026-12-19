@@ -246,7 +246,8 @@ void main() {
     await tester.tap(find.byType(PostLinkPreview));
     await tester.pumpAndSettle();
     expect(find.text('Read before you open this link'), findsOneWidget);
-    expect(repo.postIds.toSet(), {'0000000000000000001'});
+    // The warning shows its own words and reads no community notes.
+    expect(repo.postIds, isEmpty);
     await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
     await tester.pumpAndSettle();
     expect(opened, isEmpty);

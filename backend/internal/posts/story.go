@@ -70,6 +70,39 @@ func (r *FirestoreRepo) StageStoryLink(b store.Batch, postID, storyID string) {
 	b.Update(r.ref(postID), []firestore.Update{{Path: "storyId", Value: storyID}})
 }
 
+// StageScamRelink appends the Update that moves posts/{id} into a SCAM_WARNING story when it already belongs to
+// another story (stories.Operator.BackfillScam): the scam warning wins, and the story it replaces is kept in
+// storyIdBeforeScam so an operator can put it back. The Update carries the implicit Exists precondition.
+func (r *FirestoreRepo) StageScamRelink(b store.Batch, postID, storyID, previous string) {
+	b.Update(r.ref(postID), []firestore.Update{{Path: "storyId", Value: storyID}, {Path: "storyIdBeforeScam", Value: previous}})
+}
+
+// MaxCopiesPerPost bounds how many reposts and how many quotes of one post RepostAndQuoteIDs answers.
+const MaxCopiesPerPost = 500
+
+// RepostAndQuoteIDs answers the ids of the reposts (repostOfId) and quotes (quoteOfId) of postID, at most
+// MaxCopiesPerPost of each, oldest id first. Two equality queries over automatic single-field indexes.
+func (r *FirestoreRepo) RepostAndQuoteIDs(ctx context.Context, postID string) ([]string, error) {
+	var out []string
+	for _, field := range []string{"repostOfId", "quoteOfId"} {
+		docs, err := r.client.Collection(postsCollection).Where(field, "==", postID).
+			OrderBy(firestore.DocumentID, firestore.Asc).Limit(MaxCopiesPerPost).Select().Documents(ctx).GetAll()
+		if err != nil {
+			return nil, fmt.Errorf("posts: copies of a post: %w", err)
+		}
+		for _, d := range docs {
+			out = append(out, d.Ref.ID)
+		}
+	}
+	return out, nil
+}
+
+// StageEmbeddedStory appends the Update of posts/{id}.embedded.storyId: a repost or quote made before its original was
+// linked to a SCAM_WARNING story shows the warning on its embed too (the embed's story is otherwise frozen at copy time).
+func (r *FirestoreRepo) StageEmbeddedStory(b store.Batch, postID, storyID string) {
+	b.Update(r.ref(postID), []firestore.Update{{Path: "embedded.storyId", Value: storyID}})
+}
+
 // WithStories returns v plus the story summaries hydrated for this response (read-only afterwards). v itself is not
 // changed.
 func (v ViewerSet) WithStories(summaries map[string]StorySummary) ViewerSet {

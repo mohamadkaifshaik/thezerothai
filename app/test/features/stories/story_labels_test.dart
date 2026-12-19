@@ -15,9 +15,9 @@ void main() {
     final c = StoryActLabels.of(StoryType.STORY_TYPE_CLAIM);
     expect(
       [c.before, c.here, c.after],
-      ['ORIGINAL SOURCE', 'THIS POST', 'VERIFIED CONTEXT'],
+      ['ORIGINAL SOURCE', 'THIS POST', 'LATER CONTEXT'],
     );
-    expect(c.phase(StoryPhase.STORY_PHASE_AFTER), 'VERIFIED CONTEXT');
+    expect(c.phase(StoryPhase.STORY_PHASE_AFTER), 'LATER CONTEXT');
   });
 
   test('pill tone and words follow the status', () {

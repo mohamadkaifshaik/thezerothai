@@ -62,7 +62,8 @@ void main() {
     );
 
     await pump(storySummary(status: StoryStatus.STORY_STATUS_VERIFIED));
-    expect(find.text('Full Story · Verified'), findsOneWidget);
+    expect(find.text('Full Story · Outcome added'), findsOneWidget);
+    expect(find.byIcon(Icons.verified_outlined), findsNothing);
     final verified = tester.widget<Material>(
       find
           .ancestor(
@@ -237,6 +238,52 @@ void main() {
     expect(find.text('This source has not been reviewed yet'), findsNothing);
   });
 
+  testWidgets('a look-alike source is flagged and asks first, even published', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    final repo = FakeStoriesRepository(
+      detail: StoryDetail(
+        summary: storySummary(),
+        published: [
+          storyNode(
+              'p1',
+              status: StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED,
+              summary: 'Filmed in 2019, not this week.',
+              helpful: 6,
+            )
+            ..sourceUrl = 'https://xn--e1awd7f.com/report'
+            ..sourceDomain = 'xn--e1awd7f.com',
+        ],
+        pending: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      _host(
+        (c) => showFullStorySheet(
+          c,
+          repository: repo,
+          postId: 'post1',
+          summary: repo.detail.summary,
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('story-source-lookalike-p1')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('story-source-p1')));
+    await tester.pumpAndSettle();
+    expect(find.text('This address can imitate another site'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('lookalike-source-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('This address can imitate another site'), findsNothing);
+  });
+
   testWidgets('claim stories use the claim labels', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.6;
@@ -256,7 +303,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('ORIGINAL SOURCE'), findsOneWidget);
     expect(find.text('THIS POST'), findsOneWidget);
-    expect(find.text('VERIFIED CONTEXT'), findsOneWidget);
+    expect(find.text('LATER CONTEXT'), findsOneWidget);
   });
 
   testWidgets('the form checks the link and shows the server message', (
@@ -371,7 +418,7 @@ void main() {
     expect(url.decoration?.errorText, "We couldn't open this link.");
   });
 
-  testWidgets('a scam link asks first and shows the published context', (
+  testWidgets('a scam link asks first and shows only the team\'s words', (
     tester,
   ) async {
     final repo = _repo();
@@ -391,9 +438,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Read before you open this link'), findsOneWidget);
     expect(find.textContaining('free-prize.example.net'), findsOneWidget);
-    expect(find.text('The city repaired it in 2020.'), findsOneWidget);
-    expect(find.text('Source: example.org'), findsOneWidget);
-    expect(repo.postIds, ['post1']);
+    // Full Story audit P1-2: the warning shows the approved title, never a
+    // community note (which could argue the scam is legitimate).
+    expect(find.byKey(const ValueKey('scam-dialog-title')), findsOneWidget);
+    expect(find.text('The city repaired it in 2020.'), findsNothing);
+    expect(find.text('Filmed in 2019, not this week.'), findsNothing);
+    expect(repo.postIds, isEmpty);
     await tester.tap(find.byKey(const ValueKey('scam-dialog-back')));
     await tester.pumpAndSettle();
     expect(open, isFalse);

@@ -225,49 +225,90 @@ type ScamPostFinder interface {
 // MaxBackfillPosts bounds one BackfillScam run (an operator re-runs it to continue; linked posts are skipped).
 const MaxBackfillPosts = 5000
 
+// scamRelinker is the optional posts seam that moves a post already in another story into a SCAM_WARNING story,
+// keeping the story it replaces (*posts.FirestoreRepo implements it). Without it such posts are skipped.
+type scamRelinker interface {
+	StageScamRelink(b store.Batch, postID, storyID, previous string)
+}
+
+// scamCopies is the optional posts seam that finds the reposts and quotes of a post and stages their embed's story
+// (*posts.FirestoreRepo implements it). Without it copies keep the story frozen when they were made.
+type scamCopies interface {
+	RepostAndQuoteIDs(ctx context.Context, postID string) ([]string, error)
+	StageEmbeddedStory(b store.Batch, postID, storyID string)
+}
+
+// BackfillResult is what one BackfillScam run did.
+type BackfillResult struct {
+	// Linked is the posts linked that had no story; Relinked the posts moved out of another (non-scam) story.
+	Linked, Relinked int
+	// Skipped is the reposts, the posts in another scam warning, and posts gone meanwhile.
+	Skipped int
+	// Copies is the reposts and quotes whose embed now carries the scam warning.
+	Copies int
+}
+
 // BackfillScam links the posts that already carry one of a SCAM_WARNING story's flagged links (stored posts/{id}.linkKeys)
-// to the story, so the post that prompted the flag shows the red pill too, not only posts created after it. A post
-// already in another story, or a REPOST row, is left as it is (counted in skipped). Each post is linked in its own
-// transaction (the link is read again, so a post linked meanwhile is never overwritten). Posts made before linkKeys
-// existed have none and are not found.
-func (o *Operator) BackfillScam(ctx context.Context, storyID string) (linked, skipped int, err error) {
+// to the story, so the post that prompted the flag shows the red pill too, not only posts created after it. A post in
+// another story is moved into the scam warning (the scam warning wins: a harmless story added first must not shield a
+// scam post; the story it replaced is kept on the post), unless that story is itself a scam warning. A REPOST row is
+// left as it is. The reposts and quotes of every post it links get the warning on their embed. Each post is linked in
+// its own transaction (the link is read again, so a post linked meanwhile is judged on its new story). Posts made before
+// linkKeys existed have none and are not found.
+func (o *Operator) BackfillScam(ctx context.Context, storyID string) (BackfillResult, error) {
+	var res BackfillResult
 	finder, ok := o.links.(ScamPostFinder)
 	if o.links == nil || !ok {
-		return 0, 0, ErrNoLinks
+		return res, ErrNoLinks
 	}
 	st, err := (&firestoreRepo{client: o.client}).story(ctx, storyID)
 	if err != nil {
-		return 0, 0, err
+		return res, err
 	}
 	if st.Status != storyScam || len(st.FlaggedURLs) == 0 {
-		return 0, 0, fmt.Errorf("stories: backfill: story %s is not a scam warning with links", storyID)
+		return res, fmt.Errorf("stories: backfill: story %s is not a scam warning with links", storyID)
 	}
 	seen := map[string]bool{}
+	done := func() bool { return res.Linked+res.Relinked >= MaxBackfillPosts }
 	for chunk := range slices.Chunk(st.FlaggedURLs, maxMatchKeys) {
 		after := ""
-		for linked < MaxBackfillPosts {
+		for !done() {
 			ids, err := finder.PostIDsWithLinkKeys(ctx, chunk, after, 200)
 			if err != nil {
-				return linked, skipped, fmt.Errorf("stories: backfill: find posts: %w", err)
+				return res, fmt.Errorf("stories: backfill: find posts: %w", err)
 			}
 			for _, id := range ids {
-				if linked >= MaxBackfillPosts {
+				if done() {
 					break
 				}
 				if seen[id] {
 					continue
 				}
 				seen[id] = true
-				did, err := o.linkIfFree(ctx, id, storyID)
+				outcome, err := o.linkForScam(ctx, id, storyID)
 				switch {
 				case errors.Is(err, posts.ErrNotFound):
-					skipped++
+					res.Skipped++
+					continue
 				case err != nil:
-					return linked, skipped, err
-				case did:
-					linked++
+					return res, err
+				}
+				switch outcome {
+				case scamLinked:
+					res.Linked++
+				case scamRelinked:
+					res.Relinked++
+				case scamAlready:
+					// Linked by an earlier run: its copies are marked again (idempotent), so a run that stopped half
+					// way is finished by running it again.
 				default:
-					skipped++
+					res.Skipped++
+					continue
+				}
+				n, err := o.markCopies(ctx, id, storyID)
+				res.Copies += n
+				if err != nil {
+					return res, err
 				}
 			}
 			if len(ids) < 200 {
@@ -276,25 +317,86 @@ func (o *Operator) BackfillScam(ctx context.Context, storyID string) (linked, sk
 			after = ids[len(ids)-1]
 		}
 	}
-	return linked, skipped, nil
+	return res, nil
 }
 
-// linkIfFree links postID to storyID when the post is not a repost and has no story (true when it wrote).
-func (o *Operator) linkIfFree(ctx context.Context, postID, storyID string) (bool, error) {
-	did := false
+type scamOutcome int
+
+const (
+	scamSkipped scamOutcome = iota
+	scamLinked
+	scamRelinked
+	scamAlready
+)
+
+// linkForScam links postID to the scam story storyID: when it has no story, or (scamRelinker) when its story is not a
+// scam warning. A repost and a post in another scam warning are skipped; a post already in this story is scamAlready.
+func (o *Operator) linkForScam(ctx context.Context, postID, storyID string) (scamOutcome, error) {
+	outcome := scamSkipped
 	err := o.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
-		did = false
+		outcome = scamSkipped
 		kind, current, err := o.links.ReadStoryLink(tx, postID)
 		if err != nil {
 			return err
 		}
-		if current != "" || kind == posts.KindRepost {
+		if kind == posts.KindRepost {
+			return nil
+		}
+		if current == storyID {
+			outcome = scamAlready
 			return nil
 		}
 		b := store.NewFirestoreTxBatch(tx)
-		o.links.StageStoryLink(b, postID, storyID)
-		did = true
+		if current == "" {
+			o.links.StageStoryLink(b, postID, storyID)
+			outcome = scamLinked
+			return b.Err()
+		}
+		relinker, ok := o.links.(scamRelinker)
+		if !ok {
+			return nil
+		}
+		snap, err := tx.Get(o.client.Collection(storiesCollection).Doc(current))
+		switch {
+		case status.Code(err) == codes.NotFound:
+		case err != nil:
+			return fmt.Errorf("stories: backfill: read current story: %w", err)
+		default:
+			cur, err := decodeStory(snap)
+			if err != nil {
+				return err
+			}
+			if cur.Status == storyScam {
+				return nil // another scam warning already covers the post
+			}
+		}
+		relinker.StageScamRelink(b, postID, storyID, current)
+		outcome = scamRelinked
 		return b.Err()
 	})
-	return did, err
+	return outcome, err
+}
+
+// markCopies gives the reposts and quotes of postID the scam story on their embed (scamCopies), in batches.
+func (o *Operator) markCopies(ctx context.Context, postID, storyID string) (int, error) {
+	copies, ok := o.links.(scamCopies)
+	if !ok {
+		return 0, nil
+	}
+	ids, err := copies.RepostAndQuoteIDs(ctx, postID)
+	if err != nil {
+		return 0, fmt.Errorf("stories: backfill: find copies: %w", err)
+	}
+	n := 0
+	for chunk := range slices.Chunk(ids, 400) {
+		b := store.NewFirestoreBatch(o.client)
+		for _, id := range chunk {
+			copies.StageEmbeddedStory(b, id, storyID)
+		}
+		if err := b.Commit(ctx); err != nil {
+			return n, fmt.Errorf("stories: backfill: mark copies: %w", err)
+		}
+		n += len(chunk)
+	}
+	return n, nil
 }

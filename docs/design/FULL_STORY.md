@@ -9,7 +9,8 @@ rules the backend enforces, how an operator works the queue, and what still hold
 
 ## What shipped
 
-Draft PR #1233 (`feat/full-story`), not merged:
+PR #1233 (`feat/full-story`), merged to main on 2026-12-11 (commit f6f2769a) and still off in every environment.
+The production-readiness audit of 2026-12-19 hardened it in four phases (A to D); the rules below are as of Phase A.
 
 - `proto/dzeroth/stories/v1/stories.proto`: `StoryService` (GetStory, AddStoryNode, VoteStoryNode, ReportStoryNode).
   Every call names the post it is reached through (`post_id`, required). `Post.story` and `EmbeddedPost.story` carry
@@ -31,6 +32,12 @@ Draft PR #1233 (`feat/full-story`), not merged:
   not).
 - **Titles are reviewed.** Whoever starts a story names it, but the title never reaches readers until an operator
   approves it (`opsctl story title`) or marks the story a scam: until then the pill and sheet say "Full Story · N notes".
+- **What readers are told.** The wire's VERIFIED means a published AFTER note says how it ended. It is community-rated,
+  so the app labels it "Full Story · Outcome added" with a timeline icon, never "Verified" or a check mark (which would
+  read as the account badge).
+- **Scam warnings are the operators' word.** A SCAM_WARNING story takes no new notes (`FAILED_PRECONDITION`
+  `story_locked`), votes never publish a note inside one, and the app's link warning shows only the warning's approved
+  title, never a community note.
 - **Linking is the author's.** Anyone may start a new story on a post that has none. Only the post's author can link
   their post into an existing story (`FAILED_PRECONDITION` `link_not_allowed`), and no post is ever linked into a
   SCAM_WARNING. Reposts are refused (`post_kind`); context goes on the original.
@@ -45,7 +52,8 @@ Draft PR #1233 (`feat/full-story`), not merged:
   2 minutes on a pending note, or a promotion whose whole quorum (5) arrived within 2 minutes, hold it as
   FLAGGED_FOR_REVIEW for an operator. Flipping a vote back and forth does not count twice.
 - **Promotion and dismissal.** A pending note is published at 5 counted helpful votes and a helpful share of at least
-  3/4. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
+  3/4, once those votes come from at least 3 networks (`PromoteMinNetworks`; a quorum from one or two networks waits).
+  A pending note that reports would already freeze is held as FLAGGED_FOR_REVIEW instead of published. It is dismissed at 3 counted votes against it (NO_CONTEXT_NEEDED or UNHELPFUL) and a share of at least 2/3, so a
   handful of votes cannot bury a note that most people found helpful.
 - **Reports freeze.** Counted reports take a published note off the timeline (frozen) and mark the story DISPUTED once
   there are at least 3, at least one per 4 helpful votes, from at least 2 networks. Only an operator settles a frozen
@@ -64,21 +72,26 @@ A source link must be `http` or `https`. Link shorteners are refused. The link i
 3 redirects in 3 seconds, and every hop is refused if it resolves to a private, loopback, link-local, metadata, NAT64,
 Teredo or IPv4-compatible address (SSRF guard). A link that can't be opened is refused (`source_unreachable`), and so
 is one on the platform's scam-link list (`scam_source`; a list read error refuses rather than lets it through).
-Hosts are stored as punycode; a mixed-script look-alike is shown as punycode. A source whose domain was registered less
+Hosts are stored as punycode; a mixed-script look-alike, and a whole-script one whose letters all read as Latin (an
+all-Cyrillic "ехро.com"), is shown as punycode. The app flags any non-Latin or punycode source address on its chip and
+asks before opening it, published or not. A source whose domain was registered less
 than 90 days ago is refused (`source_too_new`); that age lookup (RDAP, single-flighted, a failed bootstrap remembered for
 a minute) fails open, so an unknown date lets the link through, and the TLD is logged. The Safe Browsing check is a stub: no API key, no service.
 
 ## Operator levers (`opsctl story`)
 
-Every write asks for confirmation on prod and prints an audit line (`audit: story <sub> project=.. at=..`); account
-ids print only as `uid_hash`.
+Every command runs as a staff member (`--actor UID` or `OPSCTL_ACTOR`) whose role allows it: queue and counts need
+read-reports, mute-voter enforce-account, every other write enforce-content. Every write appends an ENFORCEMENT entry
+to the moderation audit log (`opsctl audit list --target STORY:ID`, `STORY_NODE:ID`, `POST:ID` or `ACCOUNT:UID`), asks
+for confirmation on prod and prints an audit line (`audit: story <sub> project=.. at=..`); account ids print only as
+`uid_hash`.
 
 | Command | Does |
 |---|---|
 | `queue` | Notes waiting for an operator: flagged first, then frozen, then reported. |
 | `counts` | Aggregate counts only (no ids, titles or accounts). |
 | `review NODE publish\|reject\|pending` | Settles a note. A rejection counts against every account whose counted vote on it is helpful (each vote once, so a rejection that stopped half way is finished by running it again); 3 such counts mute the account's votes. |
-| `scam STORY --link URL [--link ...] [--title T]` | Marks a story SCAM_WARNING, adds its links to the scam-link list and links existing posts that carry them. |
+| `scam STORY --link URL [--link ...] [--title T]` | Marks a story SCAM_WARNING, adds its links to the scam-link list and links existing posts that carry them. A post in another (non-scam) story is moved into the warning (`storyIdBeforeScam` keeps the old id), and the reposts and quotes of every linked post get the warning on their embed. |
 | `clear-scam STORY` | Lifts a scam warning. |
 | `misleading STORY on\|off` | Drops the story's posts (and quotes and reposts of them) from Explore. |
 | `title STORY [--title T]` | Approves a story's title, replacing it first with `--title`. |
@@ -104,7 +117,8 @@ or device token is stored anywhere.
 ## Known limits
 
 - A repost or quote copies its original's story id when it is made. Context linked to the original later does not
-  show on copies made earlier.
+  show on copies made earlier, except a scam warning: `opsctl story scam` marks the copies' embeds (at most 500 reposts
+  and 500 quotes per post).
 - Explore reads story summaries twice per page (the misleading filter, then the hydration); both are batched.
 - Report evidence for a note is not yet a moderation report target (`opsctl story queue` is the queue).
 

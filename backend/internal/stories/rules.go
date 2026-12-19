@@ -75,8 +75,8 @@ type nodeDoc struct {
 	Unhelpful int64  `firestore:"unhelpfulCount"`
 	NoContext int64  `firestore:"noContextNeededCount"`
 	Reports   int64  `firestore:"reportCount"`
-	// Frozen is set when reports pulled a PUBLISHED node back to PENDING: votes never promote it again (an operator
-	// decides), though it can still be dismissed.
+	// Frozen is set when reports pulled a PUBLISHED node back to PENDING: votes never promote or dismiss it again (an
+	// operator decides).
 	Frozen bool `firestore:"frozen"`
 	// PostID and PostAuthorID are the post the node was added from and its author: votes from accounts following that
 	// author (or the node's author) do not count (follow-graph isolation). Never on the wire.
@@ -88,9 +88,15 @@ type nodeDoc struct {
 	RecentHelpfulAt []time.Time `firestore:"recentHelpfulAt,omitempty"`
 	// ReportNetworks is the distinct node-salted network hashes of the counted reports (at most maxReportNetworks): a
 	// freeze needs reports from at least FreezeMinNetworks networks.
-	ReportNetworks []string  `firestore:"reportNetworks,omitempty"`
-	CreatedAt      time.Time `firestore:"createdAt"`
-	UpdatedAt      time.Time `firestore:"updatedAt"`
+	ReportNetworks []string `firestore:"reportNetworks,omitempty"`
+	// HelpfulNetworks is the distinct node-salted network hashes of the counted helpful votes (at most
+	// maxHelpfulNetworks), and NetworksTracked is set once a counted helpful vote carried a network: from then on a
+	// promotion needs counted helpful votes from at least PromoteMinNetworks networks (a quorum from one or two networks
+	// waits for more). A node no counted vote of which ever carried a network (tests, the emulator) promotes as before.
+	HelpfulNetworks []string  `firestore:"helpfulNetworks,omitempty"`
+	NetworksTracked bool      `firestore:"networksTracked,omitempty"`
+	CreatedAt       time.Time `firestore:"createdAt"`
+	UpdatedAt       time.Time `firestore:"updatedAt"`
 	// RequestHash is the idempotency hash of the AddStoryNode call that created the node (a replay check). Never exported.
 	RequestHash string `firestore:"requestHash"`
 }
@@ -204,6 +210,26 @@ func promotable(n *nodeDoc) bool {
 	return n.Helpful >= PromoteMinHelpful && n.Helpful*PromoteRatioDen >= (n.Helpful+n.Unhelpful)*PromoteRatioNum
 }
 
+// maxHelpfulNetworks bounds nodeDoc.HelpfulNetworks (only PromoteMinNetworks distinct ones are ever needed).
+const maxHelpfulNetworks = 8
+
+// networksDiverse is the network-diversity half of promotion: once the node tracks networks, its counted helpful votes
+// come from at least PromoteMinNetworks distinct networks.
+func networksDiverse(n *nodeDoc) bool {
+	return !n.NetworksTracked || len(n.HelpfulNetworks) >= PromoteMinNetworks
+}
+
+// recordHelpfulNetwork notes the network of a counted helpful vote ("" when unknown: nothing to note).
+func recordHelpfulNetwork(n *nodeDoc, network string) {
+	if network == "" {
+		return
+	}
+	n.NetworksTracked = true
+	if !slices.Contains(n.HelpfulNetworks, network) && len(n.HelpfulNetworks) < maxHelpfulNetworks {
+		n.HelpfulNetworks = append(slices.Clone(n.HelpfulNetworks), network)
+	}
+}
+
 // adjust moves the counter of vote v by delta (clamped at 0).
 func (n *nodeDoc) adjust(v string, delta int64) {
 	switch v {
@@ -237,8 +263,11 @@ func statusAfterPublish(s *storyDoc) string {
 // a PENDING node the breaker then holds it as FLAGGED_FOR_REVIEW when either VelocityMaxHelpful counted helpful votes
 // arrived within VelocityWindow, or the node would be promoted while its whole promoting quorum (PromoteMinHelpful
 // counted helpful votes) arrived within VelocityWindow (the circuit breaker wins over promotion). Otherwise promotion
-// and dismissal apply. A frozen node is never promoted or dismissed by votes: only an operator settles it. The caller
-// has already refused a REJECTED node and the author's own node. s is changed only by a promotion.
+// and dismissal apply. A frozen node is never promoted or dismissed by votes: only an operator settles it. A node that
+// reports would already freeze once published (freezable) is held for an operator instead of published, a node whose
+// helpful votes come from too few networks (networksDiverse) waits for more, and a node of a SCAM_WARNING story is never
+// published by votes (the warning carries only what operators wrote). The caller has already refused a REJECTED node
+// and the author's own node. s is changed only by a promotion.
 func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next string, weight int64, firstHelpful bool, now time.Time) transition {
 	if prev == next {
 		return transitionNone
@@ -260,7 +289,11 @@ func applyVote(n *nodeDoc, s *storyDoc, prev string, prevWeight int64, next stri
 	case !n.Frozen && promotable(n) && burst >= PromoteMinHelpful:
 		n.Status = nodeFlagged
 		return transitionFlagged
-	case !n.Frozen && promotable(n):
+	case !n.Frozen && promotable(n) && s.Status != storyScam && freezable(n):
+		// Reported enough while pending that it would freeze the moment it published: an operator decides.
+		n.Status = nodeFlagged
+		return transitionFlagged
+	case !n.Frozen && promotable(n) && s.Status != storyScam && networksDiverse(n):
 		n.Status = nodePublished
 		s.PublishedNodeCount++
 		if n.Phase == phaseAfter {

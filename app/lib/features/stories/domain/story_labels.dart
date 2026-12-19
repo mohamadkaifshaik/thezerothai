@@ -3,7 +3,9 @@ import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart';
 
 /// The three acts' labels of a story's timeline: an EVENT reads
 /// BEFORE / THIS CLIP (YOU ARE HERE) / AFTER, a CLAIM reads
-/// ORIGINAL SOURCE / THIS POST / VERIFIED CONTEXT.
+/// ORIGINAL SOURCE / THIS POST / LATER CONTEXT. Nothing here says
+/// "verified": the notes are rated by the community, not checked by
+/// dzeroth.
 class StoryActLabels {
   const StoryActLabels(this.before, this.here, this.after);
 
@@ -19,7 +21,7 @@ class StoryActLabels {
   static const claim = StoryActLabels(
     'ORIGINAL SOURCE',
     'THIS POST',
-    'VERIFIED CONTEXT',
+    'LATER CONTEXT',
   );
 
   static StoryActLabels of(StoryType type) =>
@@ -29,8 +31,9 @@ class StoryActLabels {
       phase == StoryPhase.STORY_PHASE_AFTER ? after : before;
 }
 
-/// How a story's pill looks: verified is teal, a scam warning is red,
-/// everything else (developing, disputed) is amber.
+/// How a story's pill looks: an outcome added (the wire's VERIFIED) is
+/// teal, a scam warning is red, everything else (developing, disputed) is
+/// amber.
 enum StoryPillTone { verified, developing, scam }
 
 StoryPillTone storyPillTone(StoryStatus status) => switch (status) {
@@ -43,7 +46,9 @@ StoryPillTone storyPillTone(StoryStatus status) => switch (status) {
 String storyPillLabel(pb.StorySummary s) => switch (s.status) {
   StoryStatus.STORY_STATUS_SCAM_WARNING =>
     '⚠ Scam / Fake Promo · Read Before Clicking',
-  StoryStatus.STORY_STATUS_VERIFIED => 'Full Story · Verified',
+  // The wire's VERIFIED means a community-rated AFTER note says how it
+  // ended; it is never shown as a verification (no check mark either).
+  StoryStatus.STORY_STATUS_VERIFIED => 'Full Story · Outcome added',
   StoryStatus.STORY_STATUS_DISPUTED => 'Full Story · Disputed',
   _ => 'Full Story · Developing',
 };
