@@ -379,14 +379,16 @@ class _ProfileHero extends StatelessWidget {
             SizedBox(height: m.gap),
             const ReplyLimitsNotice(),
           ],
-          if (website != null || postLinks(profile.bio).isNotEmpty)
+          if (website != null ||
+              profile.socialLinks.isNotEmpty ||
+              postLinks(profile.bio).isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
               child: ProfileSocialLinksRow(
-                uris: [
-                  if (website case final site?) site.uri,
-                  ...postLinks(profile.bio),
-                ],
+                websiteUri: website?.uri,
+                websiteLabel: website?.host,
+                socialLinks: profile.socialLinks,
+                uris: postLinks(profile.bio),
                 onDark: true,
                 interactive: interactive,
                 onOpen: (uri) => _openWebsite(context, uri, onOpenWebsite),

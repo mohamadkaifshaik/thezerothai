@@ -48,7 +48,8 @@ class StoryStatus extends $pb.ProtobufEnum {
   static const StoryStatus STORY_STATUS_DEVELOPING =
       StoryStatus._(1, _omitEnumNames ? '' : 'STORY_STATUS_DEVELOPING');
 
-  /// A published AFTER node says how it ended (teal).
+  /// A published AFTER node says how it ended (teal). Community-rated, not checked by the platform: clients label it
+  /// "Outcome added", never as a verification.
   static const StoryStatus STORY_STATUS_VERIFIED =
       StoryStatus._(2, _omitEnumNames ? '' : 'STORY_STATUS_VERIFIED');
 

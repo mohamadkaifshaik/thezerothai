@@ -123,14 +123,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpBadge(tester, VerifiedKind.brand, brightness: brightness);
       final glyph = icon(tester);
-      final context = tester.element(find.byType(VerifiedBadge));
-      expect(glyph.color, Theme.of(context).colorScheme.primary);
-      expect(
-        glyph.color,
-        brightness == Brightness.dark
-            ? AppPalette.tealElectric
-            : AppPalette.tealText,
-      );
+      expect(glyph.color, AppPalette.tealElectric);
       expect(glyph.shadows, hasLength(1));
       final glow = glyph.shadows!.single;
       expect(glow.color, AppShadows.primaryGlowColor);

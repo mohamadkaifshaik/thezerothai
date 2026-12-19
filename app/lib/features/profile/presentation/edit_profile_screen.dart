@@ -25,7 +25,9 @@ import '../../posts/domain/posts_feature_flag.dart';
 import '../../settings/presentation/settings_up.dart';
 import '../domain/profile_edit_feature_flag.dart';
 import '../domain/profile_extras_rules.dart';
+import '../domain/social_links.dart';
 import 'bloc/edit_profile_cubit.dart';
+import 'edit_links_screen.dart';
 import 'profile_edit_error_messages.dart';
 import 'widgets/avatar_editor.dart';
 import 'widgets/edit_profile_preview.dart';
@@ -341,14 +343,116 @@ class _EditProfileViewState extends State<_EditProfileView> {
     );
   }
 
+  Future<void> _openLinks(
+    BuildContext context,
+    EditProfileCubit cubit,
+    EditProfileState state,
+  ) async {
+    final result = await showEditLinksModal(
+      context,
+      initialWebsite: state.websiteRemoved ? '' : state.website,
+      initialSocialLinks: state.socialLinks,
+      extrasEnabled: state.extrasEnabled,
+    );
+    if (result == null || !mounted) return;
+    cubit.linksChanged(
+      website: result.website,
+      socialLinks: result.socialLinks,
+    );
+  }
+
+  Widget _linksRow(
+    BuildContext context,
+    EditProfileCubit cubit,
+    EditProfileState state,
+  ) {
+    final count = totalLinksCount(
+      website: state.websiteRemoved ? '' : state.website,
+      socialLinks: state.socialLinks,
+    );
+    final summary = formatLinksSummary(
+      website: state.websiteRemoved ? '' : state.website,
+      socialLinks: state.socialLinks,
+    );
+    final colors = Theme.of(context).colorScheme;
+    final hasError = state.websiteRejected || state.websiteProblem != null;
+    final subtitle = hasError
+        ? (state.websiteRejected
+              ? kWebsiteRejectedMessage
+              : websiteFieldError(state.websiteProblem) ?? summary)
+        : (count > 0 ? summary : 'Add website or social profiles');
+    final trailingLabel = count > 0 ? '$count added' : 'Add';
+
+    return InkWell(
+      key: const ValueKey('edit-links-row'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: state.isSaving ? null : () => _openLinks(context, cubit, state),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: hasError
+                ? colors.error
+                : colors.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.link_rounded,
+              size: 20,
+              color: hasError ? colors.error : colors.primary,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Links',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: hasError
+                          ? colors.error
+                          : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              trailingLabel,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: colors.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   List<Widget> _fields(
     EditProfileCubit cubit,
     EditProfileState state, {
     required bool wide,
   }) {
-    final websiteHost = wide
-        ? websiteHostPreview(normalizeEditedProfileWebsite(state.website))
-        : null;
     final statusError = profileStatusError(state.profileStatus);
     final location = state.extrasEnabled
         ? AppLabeledField(
@@ -377,26 +481,8 @@ class _EditProfileViewState extends State<_EditProfileView> {
             onRemove: cubit.removeLocation,
           )
         : null;
-    final website = state.extrasEnabled
-        ? AppLabeledField(
-            key: const ValueKey('edit-website'),
-            label: 'Website',
-            inlineCounterLimit: wide ? null : kMaxWebsiteLength,
-            controller: _website,
-            enabled: !state.isSaving,
-            keyboardType: TextInputType.url,
-            plainText: true,
-            textInputAction: wide ? TextInputAction.done : TextInputAction.next,
-            hint: wide ? 'https://example.com' : 'https://',
-            helper: websiteHost == null ? null : 'Shows as $websiteHost',
-            remaining: wide || state.websiteProblem != null
-                ? state.websiteRemainingChars
-                : kMaxWebsiteLength - state.website.trim().runes.length,
-            error: state.websiteRejected
-                ? kWebsiteRejectedMessage
-                : websiteFieldError(state.websiteProblem),
-            onChanged: cubit.websiteChanged,
-          )
+    final links = state.extrasEnabled
+        ? _linksRow(context, cubit, state)
         : cubit.hasSavedWebsite
         ? _removableField(
             state,
@@ -408,7 +494,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
             onRemove: cubit.removeWebsite,
           )
         : null;
-    return <AppLabeledField>[
+    return <Widget>[
       AppLabeledField(
         label: 'Display name',
         inlineCounterLimit: wide ? null : kMaxDisplayNameLength,
@@ -456,7 +542,7 @@ class _EditProfileViewState extends State<_EditProfileView> {
         error: statusError,
         onChanged: cubit.profileStatusChanged,
       ),
-      if (wide) ...[?location, ?website] else ...[?website, ?location],
+      if (wide) ...[?location, ?links] else ...[?links, ?location],
     ];
   }
 

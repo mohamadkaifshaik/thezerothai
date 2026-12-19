@@ -213,16 +213,24 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 		return nil, err
 	}
 	params := UpdateProfileParams{
-		IdempotencyKey: req.Msg.GetIdempotencyKey(),
-		DisplayName:    req.Msg.DisplayName,
-		Bio:            req.Msg.Bio,
-		AvatarMediaID:  req.Msg.AvatarMediaId,
-		Location:       req.Msg.Location,
-		Website:        req.Msg.Website,
-		ProfileStatus:  req.Msg.ProfileStatus,
-		PinnedPostID:   req.Msg.PinnedPostId,
-		IsPrivate:      req.Msg.IsPrivate,
-		ReadReceipts:   req.Msg.ReadReceipts,
+		IdempotencyKey:    req.Msg.GetIdempotencyKey(),
+		DisplayName:       req.Msg.DisplayName,
+		Bio:               req.Msg.Bio,
+		AvatarMediaID:     req.Msg.AvatarMediaId,
+		Location:          req.Msg.Location,
+		Website:           req.Msg.Website,
+		UpdateSocialLinks: req.Msg.GetUpdateSocialLinks(),
+		ProfileStatus:     req.Msg.ProfileStatus,
+		PinnedPostID:      req.Msg.PinnedPostId,
+		IsPrivate:         req.Msg.IsPrivate,
+		ReadReceipts:      req.Msg.ReadReceipts,
+	}
+	if params.UpdateSocialLinks {
+		links, err := socialLinksFromProto(req.Msg.GetSocialLinks())
+		if err != nil {
+			return nil, err
+		}
+		params.SocialLinks = links
 	}
 	if req.Msg.DmPolicy != nil {
 		pol, ok := dmPolicyFromProto(req.Msg.GetDmPolicy())
@@ -473,6 +481,7 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		AvatarThumbUrl:       p.AvatarThumbURL,
 		Location:             p.Location,
 		Website:              p.Website,
+		SocialLinks:          socialLinksToProto(p.SocialLinks()),
 		ProfileStatus:        p.ProfileStatus,
 		PinnedPostId:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,

@@ -67,7 +67,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expectMinTarget(tester, save(), reason: 'Save');
         // Every field is reachable, inside the screen and tall enough to tap.
-        for (final label in ['Display name', 'Bio', 'Location', 'Website']) {
+        for (final label in ['Display name', 'Bio', 'Location']) {
           await reveal(tester, field(label));
           expect(tester.takeException(), isNull, reason: label);
           expectInsideHorizontally(tester, field(label), env.size.width);
@@ -77,9 +77,18 @@ void main() {
             reason: '$label field height',
           );
         }
-        // The saved values are in the fields, untouched.
+        final linksRow = find.byKey(const ValueKey('edit-links-row'));
+        await reveal(tester, linksRow);
+        expect(tester.takeException(), isNull, reason: 'Links');
+        expectInsideHorizontally(tester, linksRow, env.size.width);
+        expect(
+          tester.getSize(linksRow).height,
+          greaterThanOrEqualTo(AppSpacing.minTapTarget),
+          reason: 'Links row height',
+        );
+        // The saved location and links summary are shown.
         expect(find.text(location), findsOneWidget);
-        expect(find.text(website), findsOneWidget);
+        expect(find.text('1 added'), findsOneWidget);
       },
       textScales: kMatrixTextScalesLarge,
       height: 900,
@@ -100,28 +109,36 @@ void main() {
         );
 
         await type(tester, 'Location', 'a' * 31);
-        await type(tester, 'Website', 'example');
         expect(tester.takeException(), isNull);
-        for (final error in [
-          'At most 30 characters.',
-          'Enter a web address that starts with https:// or http://.',
-        ]) {
-          expect(find.text(error), findsOneWidget, reason: error);
-          expectInsideHorizontally(tester, find.text(error), env.size.width);
-        }
+        const error = 'At most 30 characters.';
+        expect(find.text(error), findsOneWidget, reason: error);
+        expectInsideHorizontally(tester, find.text(error), env.size.width);
         // With an error, Save is off but is still a 48 dp control in the header.
         expect(tester.widget<AppPillButton>(save()).onPressed, isNull);
         expectMinTarget(tester, save(), reason: 'Save (disabled)');
 
         await type(tester, 'Location', 'Pune');
-        await type(tester, 'Website', 'https://Example.com/about');
-        final hostPreview = find.text('Shows as example.com');
-        if (env.size.width < AppBreakpoints.mobile) {
-          expect(hostPreview, findsNothing);
-        } else {
-          expect(hostPreview, findsOneWidget);
-          expectInsideHorizontally(tester, hostPreview, env.size.width);
-        }
+        final linksRow = find.byKey(const ValueKey('edit-links-row'));
+        await reveal(tester, linksRow);
+        await tester.tap(linksRow);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('edit-links-website')),
+          'example',
+        );
+        await tester.pump();
+        final websiteErr = find.text(
+          'Enter a web address that starts with https:// or http://.',
+        );
+        expect(websiteErr, findsOneWidget);
+        expectInsideHorizontally(tester, websiteErr, env.size.width);
+        await tester.enterText(
+          find.byKey(const ValueKey('edit-links-website')),
+          'https://Example.com/about',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('edit-links-save')));
+        await tester.pumpAndSettle();
         expect(tester.widget<AppPillButton>(save()).onPressed, isNotNull);
         expect(tester.takeException(), isNull);
       },

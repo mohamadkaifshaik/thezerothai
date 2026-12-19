@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 
 /// Supported profile link icon categories.
 enum ProfileSocialPlatform {
@@ -40,20 +41,53 @@ String socialPlatformLabel(ProfileSocialPlatform platform) => switch (platform) 
   ProfileSocialPlatform.linkedin => 'LinkedIn',
 };
 
-/// Horizontal single-row icon strip for a profile's website and social links.
+/// Maps a protobuf [identity.SocialPlatform] to [ProfileSocialPlatform].
+ProfileSocialPlatform socialPlatformFromProto(
+  identity.SocialPlatform platform,
+) => switch (platform) {
+  identity.SocialPlatform.SOCIAL_PLATFORM_X => ProfileSocialPlatform.x,
+  identity.SocialPlatform.SOCIAL_PLATFORM_INSTAGRAM =>
+    ProfileSocialPlatform.instagram,
+  identity.SocialPlatform.SOCIAL_PLATFORM_FACEBOOK =>
+    ProfileSocialPlatform.facebook,
+  identity.SocialPlatform.SOCIAL_PLATFORM_YOUTUBE =>
+    ProfileSocialPlatform.youtube,
+  identity.SocialPlatform.SOCIAL_PLATFORM_LINKEDIN =>
+    ProfileSocialPlatform.linkedin,
+  _ => ProfileSocialPlatform.personal,
+};
+
+/// Horizontal single-row strip for a profile's website and social links.
 ///
-/// Recognises X, Instagram, Facebook, YouTube, and LinkedIn by host and draws
-/// a clean brand glyph for each; every other URL uses a link icon.
+/// When [websiteUri] is provided, renders it as a tappable pill chip showing
+/// [websiteLabel] (or its host). Followed by compact circular brand-icon
+/// buttons for each entry in [socialLinks]. When [socialLinks] is empty, falls
+/// back to [uris] (e.g. legacy bio links) so existing profiles keep clickable
+/// links.
 class ProfileSocialLinksRow extends StatelessWidget {
   const ProfileSocialLinksRow({
     super.key,
-    required this.uris,
+    this.uris = const [],
+    this.websiteUri,
+    this.websiteLabel,
+    this.socialLinks = const [],
     this.onDark = false,
     this.interactive = true,
     this.onOpen,
   });
 
+  /// Legacy / bio fallback URLs (used when [socialLinks] is empty).
   final List<Uri> uris;
+
+  /// Optional personal website rendered as a leading pill chip.
+  final Uri? websiteUri;
+
+  /// Display label for [websiteUri] (defaults to host).
+  final String? websiteLabel;
+
+  /// Structured social links rendered as circular brand-icon buttons.
+  final List<identity.SocialLink> socialLinks;
+
   final bool onDark;
   final bool interactive;
   final void Function(Uri uri)? onOpen;
@@ -61,11 +95,50 @@ class ProfileSocialLinksRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final seen = <Uri>{};
-    final links = [
-      for (final uri in uris)
-        if (seen.add(uri)) uri,
-    ];
-    if (links.isEmpty) return const SizedBox.shrink();
+    final items = <Widget>[];
+
+    if (websiteUri case final site? when seen.add(site)) {
+      final host = (websiteLabel != null && websiteLabel!.isNotEmpty)
+          ? websiteLabel!
+          : (site.host.isEmpty ? site.toString() : site.host);
+      items.add(
+        _WebsitePillChip(
+          uri: site,
+          label: host,
+          onDark: onDark,
+          onTap: interactive && onOpen != null ? () => onOpen!(site) : null,
+        ),
+      );
+    }
+
+    if (socialLinks.isNotEmpty) {
+      for (final link in socialLinks) {
+        final uri = Uri.tryParse(link.url);
+        if (uri == null || !seen.add(uri)) continue;
+        items.add(
+          _SocialIconButton(
+            uri: uri,
+            platform: socialPlatformFromProto(link.platform),
+            onDark: onDark,
+            onTap: interactive && onOpen != null ? () => onOpen!(uri) : null,
+          ),
+        );
+      }
+    } else {
+      for (final uri in uris) {
+        if (!seen.add(uri)) continue;
+        items.add(
+          _SocialIconButton(
+            uri: uri,
+            platform: classifySocialLink(uri),
+            onDark: onDark,
+            onTap: interactive && onOpen != null ? () => onOpen!(uri) : null,
+          ),
+        );
+      }
+    }
+
+    if (items.isEmpty) return const SizedBox.shrink();
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -73,16 +146,93 @@ class ProfileSocialLinksRow extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (final (index, uri) in links.indexed) ...[
+          for (final (index, item) in items.indexed) ...[
             if (index > 0) const SizedBox(width: AppSpacing.xs),
-            _SocialIconButton(
-              uri: uri,
-              platform: classifySocialLink(uri),
-              onDark: onDark,
-              onTap: interactive && onOpen != null ? () => onOpen!(uri) : null,
-            ),
+            item,
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _WebsitePillChip extends StatelessWidget {
+  const _WebsitePillChip({
+    required this.uri,
+    required this.label,
+    required this.onDark,
+    this.onTap,
+  });
+
+  final Uri uri;
+  final String label;
+  final bool onDark;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final fgColor = onDark
+        ? AppPalette.tealElectric
+        : context.appColors.accentText;
+    final bgColor = onDark
+        ? AppProfileLayout.onDarkFill
+        : colors.surfaceContainerHigh;
+    final borderColor = onDark
+        ? AppPalette.white.withValues(alpha: 0.16)
+        : colors.outlineVariant;
+
+    return Semantics(
+      link: onTap != null,
+      label: 'Website · $label',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: uri.toString(),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSpacing.minTapTarget,
+              ),
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.link_rounded, size: 16, color: fgColor),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppFonts.body,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: fgColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -226,7 +226,7 @@ jobs:
           APP_LINK_ANDROID_SHA256: ${{ vars.DEV_APP_LINK_ANDROID_SHA256 }}
           APP_LINK_APPLE_TEAM_ID: ${{ vars.APP_LINK_APPLE_TEAM_ID }}
         run: |
-          flutter build web --release --wasm \
+          flutter build web --release \
             --dart-define=USE_EMULATORS=false \
             --dart-define=FIREBASE_ENV=dev \
             --dart-define=API_BASE_URL="${API_BASE_URL}" \

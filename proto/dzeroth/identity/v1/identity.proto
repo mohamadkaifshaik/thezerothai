@@ -284,6 +284,26 @@ message Profile {
   // Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
   // Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
   dzeroth.common.v1.VerificationTier verification_tier = 25;
+  // Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn): at most 5 entries,
+  // at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
+  repeated SocialLink social_links = 26;
+}
+
+// Supported social platforms for structured profile links.
+enum SocialPlatform {
+  SOCIAL_PLATFORM_UNSPECIFIED = 0;
+  SOCIAL_PLATFORM_X = 1;
+  SOCIAL_PLATFORM_INSTAGRAM = 2;
+  SOCIAL_PLATFORM_FACEBOOK = 3;
+  SOCIAL_PLATFORM_YOUTUBE = 4;
+  SOCIAL_PLATFORM_LINKEDIN = 5;
+}
+
+// A single structured social profile link on a user's profile.
+message SocialLink {
+  SocialPlatform platform = 1;
+  // Canonical HTTPS URL, e.g. "https://x.com/handle". Max 200 characters.
+  string url = 2;
 }
 
 // Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
@@ -437,6 +457,13 @@ message UpdateProfileRequest {
   // Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
   // the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
   optional DefaultReplyPolicy default_reply_policy = 13;
+  // Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn). Applied only when
+  // update_social_links is true so partial updates that do not touch links never wipe stored entries.
+  // At most 5 entries, at most 1 per platform, https:// only, max 200 characters, host must match platform.
+  // Setting a non-empty list needs FEATURE_PROFILE_EXTRAS on; sending an empty list with update_social_links=true clears them.
+  repeated SocialLink social_links = 14;
+  // Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
+  optional bool update_social_links = 15;
 }
 
 message UpdateProfileResponse {

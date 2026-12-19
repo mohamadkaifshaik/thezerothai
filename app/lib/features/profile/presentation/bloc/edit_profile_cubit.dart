@@ -14,6 +14,7 @@ import '../../../media/domain/image_processor.dart';
 import '../../../onboarding/data/identity_repository.dart';
 import '../../domain/profile_edit_feature_flag.dart';
 import '../../domain/profile_extras_rules.dart';
+import '../../domain/social_links.dart';
 
 enum EditProfileStatus { editing, saving, saved }
 
@@ -25,6 +26,7 @@ class EditProfileState {
     this.profileStatus = '',
     this.location = '',
     this.website = '',
+    this.socialLinks = const [],
     this.extrasEnabled = false,
     this.status = EditProfileStatus.editing,
     this.error,
@@ -49,6 +51,7 @@ class EditProfileState {
   /// The location and website as typed (not yet trimmed).
   final String location;
   final String website;
+  final List<identity.SocialLink> socialLinks;
 
   /// The location and website can be SET (`profile_extras` is on for
   /// the caller). It only ever turns off: the server answered FEATURE_DISABLED
@@ -130,6 +133,7 @@ class EditProfileState {
     String? profileStatus,
     String? location,
     String? website,
+    List<identity.SocialLink>? socialLinks,
     bool? extrasEnabled,
     EditProfileStatus? status,
     AppException? error,
@@ -153,6 +157,7 @@ class EditProfileState {
     profileStatus: profileStatus ?? this.profileStatus,
     location: location ?? this.location,
     website: website ?? this.website,
+    socialLinks: socialLinks ?? this.socialLinks,
     extrasEnabled: extrasEnabled ?? this.extrasEnabled,
     status: status ?? this.status,
     error: clearError ? null : (error ?? this.error),
@@ -219,6 +224,9 @@ class EditProfileCubit extends Cubit<EditProfileState> {
            profileStatus: initial.profileStatus,
            location: initial.location,
            website: initial.website,
+           socialLinks: List<identity.SocialLink>.unmodifiable(
+             initial.socialLinks,
+           ),
            extrasEnabled: extrasEnabled,
          ),
        ) {
@@ -255,6 +263,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   /// off, so it is then never there to remove.
   bool get hasSavedLocation => _initial.location.trim().isNotEmpty;
   bool get hasSavedWebsite => _initial.website.trim().isNotEmpty;
+  bool get hasSavedSocialLinks => _initial.socialLinks.isNotEmpty;
 
   // What is sent: trimmed, then NFC, as the server stores it.
   String get _name => normalizeDisplayName(state.displayName);
@@ -272,6 +281,8 @@ class EditProfileCubit extends Cubit<EditProfileState> {
       ? normalizeEditedProfileWebsite(state.website) !=
             normalizeEditedProfileWebsite(_initial.website)
       : state.websiteRemoved && hasSavedWebsite;
+  bool get isSocialLinksChanged =>
+      !socialLinksEqual(state.socialLinks, _initial.socialLinks);
 
   bool get hasChanges =>
       isNameChanged ||
@@ -279,7 +290,8 @@ class EditProfileCubit extends Cubit<EditProfileState> {
       _profileStatus != _initial.profileStatus ||
       isAvatarChanged ||
       isLocationChanged ||
-      isWebsiteChanged;
+      isWebsiteChanged ||
+      isSocialLinksChanged;
 
   bool get _valid =>
       state.displayNameProblem == null &&
@@ -442,6 +454,25 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     );
   }
 
+  /// Updates both [website] and [socialLinks] from the dedicated Edit Links
+  /// screen.
+  void linksChanged({
+    required String website,
+    required List<identity.SocialLink> socialLinks,
+  }) {
+    if (state.isSaving || !state.extrasEnabled) return;
+    emit(
+      state.copyWith(
+        website: website,
+        socialLinks: List<identity.SocialLink>.unmodifiable(socialLinks),
+        websiteRejected: false,
+        websiteRemoved: false,
+        status: EditProfileStatus.editing,
+        clearError: true,
+      ),
+    );
+  }
+
   Future<void> save() async {
     if (!canSave) return;
     final name = isNameChanged ? _name : null;
@@ -460,6 +491,10 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         : null;
     final website = isWebsiteChanged
         ? (extras ? normalizeEditedProfileWebsite(state.website) : '')
+        : null;
+    final updateSocialLinks = isSocialLinksChanged;
+    final socialLinks = updateSocialLinks
+        ? (extras ? state.socialLinks : const <identity.SocialLink>[])
         : null;
     emit(state.copyWith(status: EditProfileStatus.saving, clearError: true));
     // The picture being uploaded when a step fails, so the error is worded
@@ -488,6 +523,11 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         avatarId,
         location,
         website,
+        if (updateSocialLinks)
+          [
+            for (final link in socialLinks!)
+              [link.platform.name, link.url],
+          ],
       ]);
       final key = _keys.putIfAbsent(intent, _uuid.v4);
       final profile = await _repository.updateProfile(
@@ -498,6 +538,8 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         avatarMediaId: avatarId,
         location: location,
         website: website,
+        socialLinks: socialLinks,
+        updateSocialLinks: updateSocialLinks,
       );
       _keys.remove(intent);
       if (isClosed) return;
@@ -527,6 +569,9 @@ class EditProfileCubit extends Cubit<EditProfileState> {
               extrasEnabled: false,
               location: _initial.location,
               website: _initial.website,
+              socialLinks: List<identity.SocialLink>.unmodifiable(
+                _initial.socialLinks,
+              ),
               locationRemoved: false,
               websiteRemoved: false,
               // A request that only cleared was refused: Remove goes.

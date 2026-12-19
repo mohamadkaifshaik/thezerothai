@@ -50,6 +50,7 @@ class Profile extends $pb.GeneratedMessage {
     $core.bool? limitsReplies,
     DefaultReplyPolicy? defaultReplyPolicy,
     $1.VerificationTier? verificationTier,
+    $core.Iterable<SocialLink>? socialLinks,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -77,6 +78,7 @@ class Profile extends $pb.GeneratedMessage {
     if (defaultReplyPolicy != null)
       result.defaultReplyPolicy = defaultReplyPolicy;
     if (verificationTier != null) result.verificationTier = verificationTier;
+    if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     return result;
   }
 
@@ -121,6 +123,8 @@ class Profile extends $pb.GeneratedMessage {
         enumValues: DefaultReplyPolicy.values)
     ..aE<$1.VerificationTier>(25, _omitFieldNames ? '' : 'verificationTier',
         enumValues: $1.VerificationTier.values)
+    ..pPM<SocialLink>(26, _omitFieldNames ? '' : 'socialLinks',
+        subBuilder: SocialLink.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -393,6 +397,82 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasVerificationTier() => $_has(22);
   @$pb.TagNumber(25)
   void clearVerificationTier() => $_clearField(25);
+
+  /// Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn): at most 5 entries,
+  /// at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
+  @$pb.TagNumber(26)
+  $pb.PbList<SocialLink> get socialLinks => $_getList(23);
+}
+
+/// A single structured social profile link on a user's profile.
+class SocialLink extends $pb.GeneratedMessage {
+  factory SocialLink({
+    SocialPlatform? platform,
+    $core.String? url,
+  }) {
+    final result = SocialLink._();
+    if (platform != null) result.platform = platform;
+    if (url != null) result.url = url;
+    return result;
+  }
+
+  SocialLink._();
+
+  factory SocialLink.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SocialLink()..mergeFromBuffer(data, registry);
+  factory SocialLink.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SocialLink()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SocialLink',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.identity.v1'),
+      createEmptyInstance: SocialLink.$_createMessage)
+    ..aE<SocialPlatform>(1, _omitFieldNames ? '' : 'platform',
+        enumValues: SocialPlatform.values)
+    ..aOS(2, _omitFieldNames ? '' : 'url')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SocialLink clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SocialLink copyWith(void Function(SocialLink) updates) =>
+      super.copyWith((message) => updates(message as SocialLink)) as SocialLink;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SocialLink() / SocialLink.new instead')
+  static SocialLink create() => SocialLink._();
+  static $pb.GeneratedMessage $_createMessage() => SocialLink._();
+  @$core.override
+  SocialLink createEmptyInstance() => SocialLink._();
+  @$core.pragma('dart2js:noInline')
+  static SocialLink getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SocialLink>(SocialLink.$_createMessage);
+  static SocialLink? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SocialPlatform get platform => $_getN(0);
+  @$pb.TagNumber(1)
+  set platform(SocialPlatform value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPlatform() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPlatform() => $_clearField(1);
+
+  /// Canonical HTTPS URL, e.g. "https://x.com/handle". Max 200 characters.
+  @$pb.TagNumber(2)
+  $core.String get url => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set url($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearUrl() => $_clearField(2);
 }
 
 class CreateProfileRequest extends $pb.GeneratedMessage {
@@ -1207,6 +1287,8 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     $core.bool? readReceipts,
     $core.String? profileStatus,
     DefaultReplyPolicy? defaultReplyPolicy,
+    $core.Iterable<SocialLink>? socialLinks,
+    $core.bool? updateSocialLinks,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1222,6 +1304,8 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (profileStatus != null) result.profileStatus = profileStatus;
     if (defaultReplyPolicy != null)
       result.defaultReplyPolicy = defaultReplyPolicy;
+    if (socialLinks != null) result.socialLinks.addAll(socialLinks);
+    if (updateSocialLinks != null) result.updateSocialLinks = updateSocialLinks;
     return result;
   }
 
@@ -1253,6 +1337,9 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     ..aOS(12, _omitFieldNames ? '' : 'profileStatus')
     ..aE<DefaultReplyPolicy>(13, _omitFieldNames ? '' : 'defaultReplyPolicy',
         enumValues: DefaultReplyPolicy.values)
+    ..pPM<SocialLink>(14, _omitFieldNames ? '' : 'socialLinks',
+        subBuilder: SocialLink.$_createMessage)
+    ..aOB(15, _omitFieldNames ? '' : 'updateSocialLinks')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1412,6 +1499,23 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasDefaultReplyPolicy() => $_has(11);
   @$pb.TagNumber(13)
   void clearDefaultReplyPolicy() => $_clearField(13);
+
+  /// Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn). Applied only when
+  /// update_social_links is true so partial updates that do not touch links never wipe stored entries.
+  /// At most 5 entries, at most 1 per platform, https:// only, max 200 characters, host must match platform.
+  /// Setting a non-empty list needs FEATURE_PROFILE_EXTRAS on; sending an empty list with update_social_links=true clears them.
+  @$pb.TagNumber(14)
+  $pb.PbList<SocialLink> get socialLinks => $_getList(12);
+
+  /// Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
+  @$pb.TagNumber(15)
+  $core.bool get updateSocialLinks => $_getBF(13);
+  @$pb.TagNumber(15)
+  set updateSocialLinks($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(15)
+  $core.bool hasUpdateSocialLinks() => $_has(13);
+  @$pb.TagNumber(15)
+  void clearUpdateSocialLinks() => $_clearField(15);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {
