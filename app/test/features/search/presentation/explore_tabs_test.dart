@@ -140,22 +140,32 @@ void main() {
       await open(tester, size: Size(width, 800));
       expect(tabLabels(tester), ['For you', 'Explore']);
       for (final gone in ['Trending', 'Latest', 'Media', 'Communities']) {
-        expect(find.text(gone), findsNothing, reason: gone);
+        expect(
+          find.descendant(
+            of: find.byType(AppTabBar),
+            matching: find.text(gone),
+          ),
+          findsNothing,
+          reason: gone,
+        );
       }
     });
   }
 
-  testWidgets('opens on Explore by default and starts the feed', (
+  testWidgets('opens on For you by default without starting the Explore feed', (
     tester,
   ) async {
     await open(tester);
-    expect(tabBar(tester).selectedIndex, 1);
-    expect(feedBody, findsOneWidget);
-    expect(feed.calls, 1);
+    expect(tabBar(tester).selectedIndex, 0);
+    expect(find.byType(ExploreTrendsSection), findsOneWidget);
+    expect(feed.calls, 0);
   });
 
   testWidgets('pulling down on Explore refreshes the feed', (tester) async {
-    await open(tester);
+    await open(
+      tester,
+      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+    );
     await tester.pumpAndSettle();
     expect(feed.calls, 1);
     await tester.fling(find.byType(TabBarView), const Offset(0, 400), 1000);
@@ -167,7 +177,10 @@ void main() {
   testWidgets('tapping Explore again refreshes the feed from the top', (
     tester,
   ) async {
-    await open(tester);
+    await open(
+      tester,
+      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+    );
     await tester.pumpAndSettle();
     expect(feed.calls, 1);
     retap.retap();
@@ -204,7 +217,13 @@ void main() {
         'when Explore opens again', (tester) async {
       var drawn = 0;
       int next() => ++drawn * 1000;
-      await open(tester, screen: ExploreScreen(newAutoplaySeed: next));
+      await open(
+        tester,
+        screen: ExploreScreen(
+          initialTab: ExploreTab.explore,
+          newAutoplaySeed: next,
+        ),
+      );
       await tester.pumpAndSettle();
       int seed() => tester.widget<ExploreFeedBody>(feedBody).autoplaySeed;
       expect(seed(), 1000);
@@ -237,7 +256,13 @@ void main() {
       expect(drawn, 1);
 
       await tester.pumpWidget(const SizedBox());
-      await open(tester, screen: ExploreScreen(newAutoplaySeed: next));
+      await open(
+        tester,
+        screen: ExploreScreen(
+          initialTab: ExploreTab.explore,
+          newAutoplaySeed: next,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(seed(), 2000);
       expect(drawn, 2);
@@ -247,7 +272,10 @@ void main() {
   testWidgets('the grid keeps its scroll when the tab is switched with the '
       'header showing', (tester) async {
     feed.pages[null] = ExploreFeedPage(items: exploreFeedItems(60));
-    await open(tester);
+    await open(
+      tester,
+      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+    );
     await tester.pumpAndSettle();
     await tester.drag(
       find.byType(ExploreFeedTile).first,
@@ -279,7 +307,10 @@ void main() {
     testWidgets('after only the header moved, goes to the top, no refresh', (
       tester,
     ) async {
-      await open(tester);
+      await open(
+        tester,
+        screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      );
       await tester.pumpAndSettle();
       await tester.drag(
         find.byType(ExploreFeedTile).first,
@@ -302,7 +333,10 @@ void main() {
     testWidgets('after the grid scrolled too, both return to the top', (
       tester,
     ) async {
-      await open(tester);
+      await open(
+        tester,
+        screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      );
       await tester.pumpAndSettle();
       await tester.drag(
         find.byType(ExploreFeedTile).first,
@@ -327,7 +361,10 @@ void main() {
   testWidgets('tapping Explore again does nothing while For you is open', (
     tester,
   ) async {
-    await open(tester);
+    await open(
+      tester,
+      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('For you'));
     await tester.pumpAndSettle();
@@ -391,7 +428,11 @@ void main() {
   testWidgets('without a feed repository the Explore tab is empty', (
     tester,
   ) async {
-    await open(tester, withFeed: false);
+    await open(
+      tester,
+      screen: const ExploreScreen(initialTab: ExploreTab.explore),
+      withFeed: false,
+    );
     expect(tester.takeException(), isNull);
     expect(tabBar(tester).selectedIndex, 1);
     expect(feedBody, findsNothing);
@@ -406,14 +447,14 @@ void main() {
       expect(exploreTabOfLink(null), isNull);
     });
 
-    test('resolveExploreTab falls back to Explore', () {
+    test('resolveExploreTab falls back to For you', () {
       expect(
         resolveExploreTab(ExploreTab.forYou, const []),
-        ExploreTab.explore,
+        ExploreTab.forYou,
       );
       expect(
-        resolveExploreTab(ExploreTab.forYou, ExploreTab.values),
-        ExploreTab.forYou,
+        resolveExploreTab(ExploreTab.explore, ExploreTab.values),
+        ExploreTab.explore,
       );
     });
   });
