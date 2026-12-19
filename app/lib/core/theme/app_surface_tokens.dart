@@ -887,7 +887,8 @@ abstract final class AppPremiumPhone {
   static const Color card = AppPalette.navy2;
   static const Color accent = AppPalette.tealElectric;
   static const Color muted = AppPalette.mutedOnDark;
-  static const Color ink = AppPalette.white;
+  // Brand light tone on navy (premium audit P3): pearl, not pure white.
+  static const Color ink = AppPalette.pearl;
   static const Color onAccent = AppPalette.navy;
 }
 

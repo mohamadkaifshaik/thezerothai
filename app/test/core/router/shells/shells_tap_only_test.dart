@@ -87,6 +87,8 @@ void main() {
         'core/router/shell_entries.dart',
         // The Plus upsell's "Upgrade" tap (also a user tap, see below).
         'features/premium/presentation/plus_upsell.dart',
+        // The Settings Subscription row's tap (Premium audit Phase C).
+        'features/settings/presentation/settings_rows_builder.dart',
       });
     });
 
@@ -114,7 +116,22 @@ void main() {
         {
           'core/router/shell_entries.dart',
           'features/premium/presentation/plus_upsell.dart',
+          'features/settings/presentation/settings_rows_builder.dart',
         },
+      );
+    });
+
+    test('the Settings Subscription row pushes it once, from its tap', () {
+      final rows = _code(
+        File('lib/features/settings/presentation/settings_rows_builder.dart'),
+      );
+      expect(RegExp(r'premiumPath').allMatches(rows).length, 1);
+      expect(
+        rows.replaceAll(RegExp(r'\s+'), ' '),
+        contains(
+          'onTap: () => context.push( AppRouter.premiumPath, '
+          'extra: kUpsellPushExtra, )',
+        ),
       );
     });
 

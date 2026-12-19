@@ -51,7 +51,9 @@ void main() {
               'identifier': product,
               'description': 'fixture description',
               'title': 'fixture title',
-              'price': product == 'old:monthly' ? 235.0 : 99.0,
+              // The store's price is the price (Premium audit P2-7): a Play
+              // price change must not turn checkout off.
+              'price': product == 'plus:monthly' ? 129.0 : 235.0,
               'priceString': 'fixture store price',
               'currencyCode': 'INR',
               'subscriptionPeriod': product.endsWith('monthly') ? 'P1M' : 'P1Y',
@@ -72,7 +74,6 @@ void main() {
         publicApiKey: 'fixture-public-key',
         monthlyProducts: const {
           'plus:monthly': SubscriptionTier.plus,
-          'old:monthly': SubscriptionTier.plus,
           'plus:yearly': SubscriptionTier.plus,
         },
       );

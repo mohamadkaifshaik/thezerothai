@@ -110,7 +110,7 @@ void main() {
       expect(
         r.headers.first,
         width < AppBreakpoints.mobile
-            ? 'More plans. Less noise.'
+            ? 'Write more. Publish articles.'
             : 'Subscriptions',
       );
       expect(r.buttons, ['Close']);

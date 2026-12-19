@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' as rc;
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart' as ui;
 
-import '../domain/premium_plans.dart';
 import '../domain/subscription_models.dart';
 import '../domain/subscription_catalog.dart';
 import 'subscription_sources.dart';
@@ -97,11 +96,12 @@ class RevenueCatPurchaseGateway
     if (kIsWeb) throw UnsupportedError('Native billing UI unavailable on Web');
   }
 
+  /// A reviewed monthly Plus product. The store's price is the price: it used
+  /// to have to equal the app's ₹99 preview exactly, so a Play Console price
+  /// change turned checkout off until an app release (Premium audit P2-7).
   bool _isMonthlyPlus(rc.StoreProduct product) =>
       _monthlyProducts[product.identifier] == SubscriptionTier.plus &&
-      product.subscriptionPeriod == 'P1M' &&
-      (product.currencyCode != 'INR' ||
-          product.price == kPremiumPlans.single.pricePaise / 100);
+      product.subscriptionPeriod == 'P1M';
 
   @override
   Future<SubscriptionPurchaseResult> presentPaywall() async {

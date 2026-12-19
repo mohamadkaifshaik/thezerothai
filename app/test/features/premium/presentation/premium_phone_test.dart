@@ -109,7 +109,7 @@ void main() {
     await pumpPage(tester);
 
     expect(find.text('DZEROTH PLUS'), findsOneWidget);
-    expect(find.text('More plans.\nLess noise.'), findsOneWidget);
+    expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
     expect(find.text('You are on the Free plan.'), findsOneWidget);
     expect(find.textContaining('₹149.00 / month'), findsOneWidget);
     expect(find.text('Posts up to 15,000 characters'), findsOneWidget);
@@ -179,7 +179,7 @@ void main() {
   ) async {
     await pumpThemed(tester, const PremiumDialog(), size: phone);
 
-    expect(find.text('More plans.\nLess noise.'), findsOneWidget);
+    expect(find.text('Write more.\nPublish articles.'), findsOneWidget);
     expect(find.textContaining('₹99 / month'), findsOneWidget);
     expect(
       find.textContaining('India launch price includes GST'),

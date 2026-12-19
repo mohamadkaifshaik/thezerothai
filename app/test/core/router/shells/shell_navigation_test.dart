@@ -430,7 +430,7 @@ void main() {
             // Phone: the Plus page (screen 27); wider: the plan comparison.
             expect(
               find.text(
-                width < 600 ? 'More plans.\nLess noise.' : 'Compare plans',
+                width < 600 ? 'Write more.\nPublish articles.' : 'Compare plans',
               ),
               findsOneWidget,
             );
@@ -494,7 +494,7 @@ void main() {
         tester.getSemantics(find.byKey(PremiumDialog.titleKey)),
         matchesSemantics(
           // The phone Plus page's headline (screen 27) is the header.
-          label: 'More plans.\nLess noise.',
+          label: 'Write more.\nPublish articles.',
           isHeader: true,
           // The screen-reader / keyboard focus starts on the title.
           isFocusable: true,

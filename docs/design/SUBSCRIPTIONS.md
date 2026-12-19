@@ -4,6 +4,27 @@ The current launch plan is Free plus a single ₹99/month Plus subscription. See
 [the launch plan and billing flow](../runbooks/REVENUECAT_FLUTTER_SETUP.md). The entries below
 record earlier implementation stages and former pricing.
 
+## Premium audit Phase C: UX and store compliance (2026-12-19)
+
+- **Subscription row in Settings** (in "Your account", and in the Account
+  category on wide layouts) in every build that has billing, whatever the
+  `shells` flag says. It pushes the Subscriptions dialog with the in-app extra,
+  so subscribers can always restore, manage or cancel.
+- **Delete account says a store subscription keeps renewing** in builds with
+  billing (App Store and Google Play deletion guidance; terms section 6).
+- **Honest headline:** the Plus page says "Write more. Publish articles."; it
+  used to promise "More plans", which Plus does not change.
+- **The store's price is the price:** the app no longer requires an INR product
+  to cost exactly the ₹99 preview, so a Play Console price change does not turn
+  checkout off. The product and monthly-period checks stay.
+- **Privacy policy** names RevenueCat and the stores as processors for paid
+  subscriptions (draft note 4a lists what legal review must still settle).
+- **Brand tokens:** the Plus page's headline and price use Inter Display (opsz
+  32) and its light text is Pearl.
+- Still open for the founder: the operator's legal name, address and grievance
+  contact in `terms.html`; whether RevenueCat's customer record is deleted with
+  the account; and how a subscriber who deleted their account gets support.
+
 ## Premium audit Phase B: lifecycle and cost (2026-12-19)
 
 - **Status and paid checks reuse a fresh verification.** `GetMySubscription`,
