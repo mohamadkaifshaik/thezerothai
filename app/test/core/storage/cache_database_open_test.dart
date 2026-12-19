@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -462,6 +463,39 @@ void main() {
       );
       expect(claim.key, 'k1');
       expect(claim.reused, isFalse);
+    });
+  });
+
+  group('openCacheDatabase timeouts prevent hanging on splash', () {
+    test('stalled on-disk open falls back to in-memory after timeout', () async {
+      final stalled = Completer<DatabaseConnection>();
+      final result = await openCacheDatabase(
+        restoredUid: 'a',
+        openOnDisk: () => AppDatabase(LazyDatabase(() => stalled.future)),
+        onDiskTimeout: const Duration(milliseconds: 50),
+      );
+      opened.add(result.database);
+
+      expect(result.inMemory, isTrue);
+      expect(await result.database.readSetting(kCacheOwnerKey), 'a');
+      expect(reportsOf(result), hasLength(1));
+    });
+
+    test('stalled on-disk and in-memory opens fall back to pure-Dart cache', () async {
+      final stalledDisk = Completer<DatabaseConnection>();
+      final stalledMemory = Completer<DatabaseConnection>();
+      final result = await openCacheDatabase(
+        restoredUid: 'a',
+        openOnDisk: () => AppDatabase(LazyDatabase(() => stalledDisk.future)),
+        inMemoryExecutor: () => LazyDatabase(() => stalledMemory.future),
+        onDiskTimeout: const Duration(milliseconds: 50),
+        inMemoryTimeout: const Duration(milliseconds: 50),
+      );
+      opened.add(result.database);
+
+      expect(result.inMemory, isTrue);
+      expect(result.database.keepsNothing, isTrue);
+      expect(reportsOf(result), hasLength(1));
     });
   });
 }

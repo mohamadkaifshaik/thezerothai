@@ -4,9 +4,12 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/router/main_shell.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
+import 'package:dzeroth/features/account/presentation/widgets/account_restricted_view.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/sign_in_method_unconfirmed_view.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/verify_email_view.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/messages_badge_cubit.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -141,4 +144,54 @@ void main() {
     expect(find.byType(SplashScreen), findsNothing);
     expect(find.text('home page'), findsOneWidget);
   });
+
+  testWidgets('accountRestricted while loading shows restricted view, not splash', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const OnboardingState(
+        status: OnboardingStatus.loading,
+        accountRestricted: true,
+      ),
+    );
+
+    expect(find.byType(SplashScreen), findsNothing);
+    expect(find.byType(AccountRestrictedView), findsOneWidget);
+    expect(find.text('home page'), findsNothing);
+  });
+
+  testWidgets(
+    'signInMethodUnconfirmed while loading shows unconfirmed view, not splash',
+    (tester) async {
+      await pump(
+        tester,
+        const OnboardingState(
+          status: OnboardingStatus.loading,
+          signInMethodUnconfirmed: true,
+        ),
+      );
+
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(SignInMethodUnconfirmedView), findsOneWidget);
+      expect(find.text('home page'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'emailVerificationRequired shows VerifyEmailView, not splash or home',
+    (tester) async {
+      await pump(
+        tester,
+        const OnboardingState(
+          status: OnboardingStatus.emailVerificationRequired,
+          flagsPending: true,
+        ),
+      );
+
+      expect(find.byType(SplashScreen), findsNothing);
+      expect(find.byType(VerifyEmailView), findsOneWidget);
+      expect(find.text('home page'), findsNothing);
+    },
+  );
 }
