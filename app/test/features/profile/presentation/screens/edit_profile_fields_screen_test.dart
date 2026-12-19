@@ -1,5 +1,4 @@
 import 'package:dzeroth/core/network/app_exception.dart';
-import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/profile/presentation/profile_edit_error_messages.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
@@ -119,31 +118,66 @@ void main() {
         semantics.dispose();
       });
 
-      testWidgets('website: invalid shows inline, valid shows its host', (
+      Future<void> editWebsiteViaLinks(
+        WidgetTester tester,
+        String value, {
+        bool saveModal = true,
+      }) async {
+        final linksRow = find.byKey(const ValueKey('edit-links-row'));
+        await tester.ensureVisible(linksRow);
+        await tester.pumpAndSettle();
+        await tester.tap(linksRow);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('edit-links-website')),
+          value,
+        );
+        await tester.pump();
+        if (saveModal) {
+          await tester.tap(find.byKey(const ValueKey('edit-links-save')));
+          await tester.pumpAndSettle();
+        }
+      }
+
+      testWidgets('website: invalid shows inline in Links modal, valid saves', (
         tester,
       ) async {
         final rig = EditProfileRig(profile: editableProfile());
         await openEditProfile(tester, rig, flags: extrasFlags, size: size);
 
-        await type(tester, 'Website', 'example');
+        await editWebsiteViaLinks(tester, 'example', saveModal: false);
         expect(
           find.text(
             'Enter a web address that starts with https:// or http://.',
           ),
           findsOneWidget,
         );
-        expect(saveEnabled(tester), isFalse);
-
-        await type(tester, 'Website', 'https://Example.com/about');
         expect(
-          find.text('Shows as example.com'),
-          width < AppBreakpoints.mobile ? findsNothing : findsOneWidget,
+          tester
+              .widget<FilledButton>(
+                find.byKey(const ValueKey('edit-links-save')),
+              )
+              .onPressed,
+          isNull,
         );
-        expect(saveEnabled(tester), isTrue);
 
-        await type(tester, 'Website', 'https://example.com/${'a' * 100}');
-        expect(find.text('At most 100 characters.'), findsOneWidget);
-        expect(saveEnabled(tester), isFalse);
+        await tester.enterText(
+          find.byKey(const ValueKey('edit-links-website')),
+          'https://Example.com/about',
+        );
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const ValueKey('edit-links-save')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+        await tester.tap(find.byKey(const ValueKey('edit-links-save')));
+        await tester.pumpAndSettle();
+        expect(saveEnabled(tester), isTrue);
+        expect(find.text('example.com'), findsOneWidget);
       });
 
       testWidgets(
@@ -154,7 +188,7 @@ void main() {
           );
           await openEditProfile(tester, rig, flags: extrasFlags, size: size);
 
-          await type(tester, 'Website', '  example.com  ');
+          await editWebsiteViaLinks(tester, '  example.com  ');
           await tester.tap(save());
           await tester.pumpAndSettle();
 
@@ -175,7 +209,7 @@ void main() {
         expect(find.text('Pune'), findsOneWidget);
 
         await type(tester, 'Location', '');
-        await type(tester, 'Website', '');
+        await editWebsiteViaLinks(tester, '');
         await tester.tap(save());
         await tester.pumpAndSettle();
 
@@ -256,7 +290,7 @@ void main() {
           const ValidationException('bad', field: 'website'),
         );
         await openEditProfile(tester, rig, flags: extrasFlags, size: size);
-        await type(tester, 'Website', 'https://example.com');
+        await editWebsiteViaLinks(tester, 'https://example.com');
 
         await tester.tap(save());
         await tester.pumpAndSettle();

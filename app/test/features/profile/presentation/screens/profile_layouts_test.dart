@@ -1015,7 +1015,7 @@ void main() {
         textScale: 2,
       );
       expect(tester.takeException(), isNull);
-      await reveal(tester, find.byKey(const ValueKey('field-Website')));
+      await reveal(tester, find.byKey(const ValueKey('edit-links-row')));
       expect(tester.takeException(), isNull);
     });
   });

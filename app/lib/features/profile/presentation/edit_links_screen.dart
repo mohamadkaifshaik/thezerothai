@@ -218,6 +218,7 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
                     onChanged: _onWebsiteChanged,
                     style: const TextStyle(color: AppPalette.pearl),
                     decoration: _inputDecoration(
+                      context,
                       hintText: 'https://example.com',
                       errorText: _websiteError,
                     ),
@@ -266,6 +267,7 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
                       onChanged: (value) => _onSocialChanged(platform, value),
                       style: const TextStyle(color: AppPalette.pearl),
                       decoration: _inputDecoration(
+                        context,
                         prefixText: socialPlatformPrefix(platform),
                         hintText: 'handle',
                       ),
@@ -281,12 +283,14 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
     );
   }
 
-  InputDecoration _inputDecoration({
+  InputDecoration _inputDecoration(
+    BuildContext context, {
     String? prefixText,
     String? hintText,
     String? errorText,
   }) {
     final borderColor = AppPalette.white.withValues(alpha: 0.16);
+    final errorColor = Theme.of(context).colorScheme.error;
     return InputDecoration(
       prefixText: prefixText,
       prefixStyle: TextStyle(
@@ -314,11 +318,11 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.redAccent),
+        borderSide: BorderSide(color: errorColor),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+        borderSide: BorderSide(color: errorColor, width: 1.5),
       ),
     );
   }

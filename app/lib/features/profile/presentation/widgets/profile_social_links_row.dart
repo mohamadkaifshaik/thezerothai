@@ -184,7 +184,7 @@ class _WebsitePillChip extends StatelessWidget {
 
     return Semantics(
       link: onTap != null,
-      label: 'Website: $label',
+      label: 'Website · $label',
       excludeSemantics: true,
       child: Tooltip(
         message: uri.toString(),

@@ -262,7 +262,7 @@ type UpdateProfileParams struct {
 	SocialLinks       []SocialLink
 	UpdateSocialLinks bool
 	PinnedPostID      *string
-	IsPrivate    *bool
+	IsPrivate         *bool
 	// ReadReceipts (F3): nil = unchanged. true needs FEATURE_READ_RECEIPTS on for the caller (FEATURE_DISABLED
 	// feature=read_receipts, before any read); false never does.
 	ReadReceipts *bool

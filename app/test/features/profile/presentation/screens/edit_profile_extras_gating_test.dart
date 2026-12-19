@@ -72,8 +72,8 @@ void main() {
       expect(tester.takeException(), isNull);
       await reveal(tester, find.text('Location'));
       expect(find.text('Location'), findsOneWidget);
-      await reveal(tester, find.text('Website'));
-      expect(find.text('Website'), findsOneWidget);
+      await reveal(tester, find.text('Links'));
+      expect(find.text('Links'), findsOneWidget);
       expect(tester.takeException(), isNull);
     }, textScales: const [1.0, 2.0]);
 
@@ -89,7 +89,7 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
-      await reveal(tester, find.text('Website'));
+      await reveal(tester, find.text('Links'));
       expect(tester.takeException(), isNull);
     });
   });
@@ -102,7 +102,7 @@ void main() {
       await openEditProfile(tester, rig, flags: noMedia);
 
       expect(find.text('Location'), findsOneWidget);
-      expect(find.text('Website'), findsOneWidget);
+      expect(find.text('Links'), findsOneWidget);
     });
 
     testWidgets('location and website can still be saved', (tester) async {
