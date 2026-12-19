@@ -313,14 +313,13 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     }, startsPurchase: false);
   }
 
-  /// Restore remains available even when new sales are off or status refresh
-  /// failed. A pending or verified purchase is never a client-side grant.
+  /// Restore remains available even when new sales are off, status refresh
+  /// failed or a payment is pending: it never buys, and a pending payment
+  /// stays pending until the server verifies it (Premium audit P2-6). A
+  /// pending or verified purchase is never a client-side grant.
   Future<void> restore() async {
     final uid = state.uid;
-    if (isClosed ||
-        uid == null ||
-        state.phase == SubscriptionPhase.purchasing ||
-        state.phase == SubscriptionPhase.pending) {
+    if (isClosed || uid == null || state.phase == SubscriptionPhase.purchasing) {
       return;
     }
     await _transact(uid, () => _repository.restore(uid));

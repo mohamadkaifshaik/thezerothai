@@ -142,6 +142,8 @@ locals {
     { name = "RATE_LIMIT_CHECK_HANDLE_PER_MIN", value = "20" },
     # Accounts audit P2-7: CreateProfile + ChangeHandle bucket. Must match the config.go default; config.Load rejects a value <= 0.
     { name = "RATE_LIMIT_HANDLE_WRITE_PER_MIN", value = "5" },
+    # Premium audit P2-3: BillingService bucket. Must match the config.go default; config.Load rejects a value <= 0.
+    { name = "RATE_LIMIT_BILLING_PER_MIN", value = "12" },
   ]
 }
 

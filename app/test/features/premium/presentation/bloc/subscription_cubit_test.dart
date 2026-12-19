@@ -318,6 +318,25 @@ void main() {
     expect(repo.purchases, 1);
   });
 
+  test('restore stays available while a payment is pending', () async {
+    repo.access = (uid) async => _free(uid, sales: true);
+    repo.transaction = () async =>
+        const SubscriptionPurchaseResult(PurchaseDisposition.pending);
+    await cubit.setAccount('a');
+    await cubit.ensureOfferingsLoaded();
+    await cubit.purchase(_offering);
+    expect(cubit.state.phase, SubscriptionPhase.pending);
+    repo.transaction = () async =>
+        const SubscriptionPurchaseResult(PurchaseDisposition.refreshed);
+    await cubit.restore();
+    expect(repo.restores, 1);
+    // Nothing verified yet: the payment is still pending and Plus is not
+    // offered a second time.
+    expect(cubit.state.phase, SubscriptionPhase.pending);
+    await cubit.purchase(_offering);
+    expect(repo.purchases, 1);
+  });
+
   test('purchase completion after account switch cannot affect B', () async {
     repo.access = (uid) async => _free(uid, sales: true);
     final delayed = Completer<SubscriptionPurchaseResult>();

@@ -1020,6 +1020,13 @@ func Load() (Config, error) {
 	if rl.HandleWritePerUserPerMinute <= 0 {
 		return Config{}, fmt.Errorf("config: RATE_LIMIT_HANDLE_WRITE_PER_MIN must be > 0 (got %d)", rl.HandleWritePerUserPerMinute)
 	}
+	// Premium audit P2-3: the billing RPCs get their own bucket instead of the 60/min default.
+	if rl.BillingPerUserPerMinute, err = getInt("RATE_LIMIT_BILLING_PER_MIN", 12); err != nil {
+		return Config{}, err
+	}
+	if rl.BillingPerUserPerMinute <= 0 {
+		return Config{}, fmt.Errorf("config: RATE_LIMIT_BILLING_PER_MIN must be > 0 (got %d)", rl.BillingPerUserPerMinute)
+	}
 	notifRecipients, err := getInt("NOTIFICATION_RECIPIENTS_PER_ACTOR_PER_DAY", 200)
 	if err != nil {
 		return Config{}, err

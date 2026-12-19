@@ -8,6 +8,7 @@ import (
 
 	articlesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
 	beaconsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
+	billingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/billing/v1/billingv1connect"
 	communitiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
@@ -53,6 +54,8 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 	rlCheckHandle := ratelimit.NewLimiter(cfg.RateLimit.CheckHandlePerUserPerMinute, idleBucketTTL)
 	// Accounts audit P2-7: the two handle writes (CreateProfile also calls Firebase Auth) get their own small bucket.
 	rlHandleWrite := ratelimit.NewLimiter(cfg.RateLimit.HandleWritePerUserPerMinute, idleBucketTTL)
+	// Premium audit P2-3: the billing RPCs (a status read can call RevenueCat) get their own small bucket.
+	rlBilling := ratelimit.NewLimiter(cfg.RateLimit.BillingPerUserPerMinute, idleBucketTTL)
 	rlIP := ratelimit.NewLimiter(cfg.RateLimit.PerIPPerMinute, idleBucketTTL)
 
 	// Follow/Unfollow 30/min, Block/Unblock/Mute/Unmute 20/min, lists 20/min; GetRelationships
@@ -319,6 +322,9 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			identityv1connect.IdentityServiceSuggestHandlesProcedure:                rlCheckHandle,
 			identityv1connect.IdentityServiceCreateProfileProcedure:                 rlHandleWrite,
 			identityv1connect.IdentityServiceChangeHandleProcedure:                  rlHandleWrite,
+			billingv1connect.BillingServiceGetMySubscriptionProcedure:               rlBilling,
+			billingv1connect.BillingServiceGetAvailablePlansProcedure:               rlBilling,
+			billingv1connect.BillingServiceEnsureBillingIdentityProcedure:           rlBilling,
 			identityv1connect.IdentityServiceGetMeProcedure:                         rlGetMe,
 			identityv1connect.IdentityServiceGetProfileProcedure:                    rlProfileView,
 			identityv1connect.IdentityServiceGetCreatorInsightsProcedure:            rlCreatorInsights,

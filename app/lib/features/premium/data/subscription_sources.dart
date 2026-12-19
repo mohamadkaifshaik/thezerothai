@@ -20,6 +20,20 @@ abstract interface class SubscriptionPurchaseGateway {
   Future<SubscriptionPurchaseResult> restore();
 }
 
+/// Thrown by a gateway when the store refused a purchase before any charge
+/// could start (the product is not for sale, purchases are not allowed on this
+/// account or device, the billing setup is wrong). Unlike other errors, which
+/// may follow a real charge, it lets the user try again in the same session
+/// (Premium audit P2-6).
+class PurchaseNotStartedException implements Exception {
+  const PurchaseNotStartedException(this.reason);
+
+  final String reason;
+
+  @override
+  String toString() => 'PurchaseNotStartedException: $reason';
+}
+
 abstract interface class SubscriptionHostedUiGateway {
   Future<SubscriptionPurchaseResult> presentPaywall();
   Future<void> presentCustomerCenter();

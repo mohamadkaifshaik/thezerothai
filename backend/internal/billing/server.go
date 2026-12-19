@@ -127,7 +127,7 @@ func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billi
 	if s.bindings == nil {
 		return connect.NewResponse(out), nil
 	}
-	b, err := s.bindings.LookupBinding(ctx, uid)
+	b, cached, err := LookupWithSnapshot(ctx, s.bindings, uid)
 	if errors.Is(err, ErrNotFound) {
 		out.Tier = billingv1.SubscriptionTier_SUBSCRIPTION_TIER_FREE
 		out.VerificationState = billingv1.VerificationState_VERIFICATION_STATE_NO_SUBSCRIPTION
@@ -140,11 +140,13 @@ func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billi
 	if s.identities != nil && b.Environment != s.identities.env {
 		return connect.NewResponse(out), nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	snapshot, err := s.reconciler.Refresh(ctx, uid)
-	if err != nil {
-		return connect.NewResponse(out), nil
+	snapshot := cached
+	if !Reusable(b, snapshot, s.now()) {
+		ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+		defer cancel()
+		if snapshot, err = s.reconciler.Refresh(ctx, uid); err != nil {
+			return connect.NewResponse(out), nil
+		}
 	}
 	tier, err := EffectiveTier(b, snapshot, s.now())
 	if err != nil {
@@ -168,4 +170,15 @@ func (s *Server) GetMySubscription(ctx context.Context, _ *connect.Request[billi
 	}
 	out.AccessUntil = timestamppb.New(end)
 	return connect.NewResponse(out), nil
+}
+
+// LookupWithSnapshot reads the binding and, where the reader can, the last committed snapshot in the same read, so a
+// fresh one answers status and paid checks without a provider call or any write (Premium audit P2-1). Other readers
+// return a zero snapshot, which is never Reusable.
+func LookupWithSnapshot(ctx context.Context, r SubscriptionReader, uid string) (Binding, Snapshot, error) {
+	if lookup, ok := r.(VerificationLookup); ok {
+		return lookup.LookupVerification(ctx, uid)
+	}
+	b, err := r.LookupBinding(ctx, uid)
+	return b, Snapshot{}, err
 }

@@ -182,9 +182,7 @@ class _SubscriptionActions extends StatelessWidget {
                     child: const Text('Refresh status'),
                   ),
                   TextButton(
-                    onPressed: busy || state.phase == SubscriptionPhase.pending
-                        ? null
-                        : cubit.restore,
+                    onPressed: busy ? null : cubit.restore,
                     child: Text(
                       hasStoreUi
                           ? 'Restore purchases'

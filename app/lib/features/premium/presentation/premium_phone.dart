@@ -324,9 +324,7 @@ class _Footer extends StatelessWidget {
       if (state.uid != null)
         _Link(
           view.hasStoreUi ? 'Restore purchases' : 'Recover subscription status',
-          busy || state.phase == SubscriptionPhase.pending
-              ? null
-              : cubit.restore,
+          busy ? null : cubit.restore,
         ),
       if (view.canBuy) ...[
         _Link('Terms', () => launchTerms(context)),

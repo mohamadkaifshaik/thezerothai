@@ -171,17 +171,36 @@ class RevenueCatPurchaseGateway
       await rc.Purchases.purchase(rc.PurchaseParams.package(package));
       return const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
     } on PlatformException catch (error) {
-      switch (rc.PurchasesErrorHelper.getErrorCode(error)) {
+      final code = rc.PurchasesErrorHelper.getErrorCode(error);
+      switch (code) {
         case rc.PurchasesErrorCode.purchaseCancelledError:
           return const SubscriptionPurchaseResult(PurchaseDisposition.canceled);
         case rc.PurchasesErrorCode.paymentPendingError:
           return const SubscriptionPurchaseResult(PurchaseDisposition.pending);
         default:
+          if (refusedBeforeCharge(code)) {
+            throw PurchaseNotStartedException(code.name);
+          }
           // A timeout can follow a real charge. The repository retains its guard.
           rethrow;
       }
     }
   }
+
+  /// Store refusals that happen before any payment starts, so the user can
+  /// try again at once (Premium audit P2-6). Everything else, a network error
+  /// or an unknown error included, may follow a real charge and keeps the
+  /// repository's no-second-purchase guard.
+  @visibleForTesting
+  static bool refusedBeforeCharge(rc.PurchasesErrorCode code) => switch (code) {
+    rc.PurchasesErrorCode.purchaseNotAllowedError ||
+    rc.PurchasesErrorCode.purchaseInvalidError ||
+    rc.PurchasesErrorCode.productNotAvailableForPurchaseError ||
+    rc.PurchasesErrorCode.ineligibleError ||
+    rc.PurchasesErrorCode.insufficientPermissionsError ||
+    rc.PurchasesErrorCode.configurationError => true,
+    _ => false,
+  };
 
   @override
   Future<SubscriptionPurchaseResult> restore() async {
