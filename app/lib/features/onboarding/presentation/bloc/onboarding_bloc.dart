@@ -10,6 +10,8 @@ import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../data/identity_repository.dart';
 import '../../data/onboarding_step_store.dart';
+import '../../../communities/domain/communities_feature_flag.dart'
+    show kFeatureCommunities;
 import '../../../location/domain/location_feature_flag.dart'
     show kFeatureLocation;
 import '../../../media/domain/media_feature_flag.dart' show kFeatureMedia;
@@ -89,6 +91,12 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     on<OnboardingAreaStepFinished>((event, emit) async {
       if (state.areaStepPending) emit(state.copyWith(areaStepPending: false));
       await _forgetStep(OnboardingStep.area);
+    });
+    on<OnboardingCommunitiesStepFinished>((event, emit) async {
+      if (state.communitiesStepPending) {
+        emit(state.copyWith(communitiesStepPending: false));
+      }
+      await _forgetStep(OnboardingStep.communities);
     });
     // Edit profile / change handle: the server's updated profile replaces
     // the one in state so every screen that reads it sees the new name.
@@ -338,6 +346,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     final afterCreate = _profileCreated && !_flagsLoaded;
     final media = response.enabledFeatures.contains(kFeatureMedia);
     final location = response.enabledFeatures.contains(kFeatureLocation);
+    final communities = response.enabledFeatures.contains(kFeatureCommunities);
     if (!media) pendingAvatar = null;
     // Steps remembered from a sign-up the app was closed in: only the ones
     // whose flag is still on show; the device forgets the others.
@@ -345,15 +354,20 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     _resumeSteps = const {};
     final resumePhoto = media && resume.contains(OnboardingStep.photo);
     final resumeArea = location && resume.contains(OnboardingStep.area);
+    final resumeCommunities =
+        communities && resume.contains(OnboardingStep.communities);
     final uid = _uid;
     if (uid != null &&
         resume.isNotEmpty &&
         (resumePhoto != resume.contains(OnboardingStep.photo) ||
-            resumeArea != resume.contains(OnboardingStep.area))) {
+            resumeArea != resume.contains(OnboardingStep.area) ||
+            resumeCommunities !=
+                resume.contains(OnboardingStep.communities))) {
       unawaited(
         _stepStore.write(uid, {
           if (resumePhoto) OnboardingStep.photo,
           if (resumeArea) OnboardingStep.area,
+          if (resumeCommunities) OnboardingStep.communities,
         }),
       );
     }
@@ -365,6 +379,10 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         photoStepPending:
             state.photoStepPending || (afterCreate && media) || resumePhoto,
         areaStepPending: state.areaStepPending || resumeArea,
+        communitiesStepPending:
+            state.communitiesStepPending ||
+            (afterCreate && communities) ||
+            resumeCommunities,
         profile: response.profile,
         enabledFeatures: response.enabledFeatures.toSet(),
         featuresNeedingUpdate: response.featuresNeedingUpdate.toSet(),
@@ -592,6 +610,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     await _stepStore.write(uid, const {
       OnboardingStep.photo,
       OnboardingStep.area,
+      OnboardingStep.communities,
     });
   }
 

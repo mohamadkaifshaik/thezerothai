@@ -85,7 +85,22 @@ class HomeTabsRepository {
   String? _keyFor;
   bool _writeUnavailable = false;
   bool _communityTabsRefused = false;
+  bool _selectFirstPinnedNext = false;
   int _generation = 0;
+
+  /// Requests that the next [HomeTabsCubit] attachment opens directly on the
+  /// first pinned tab instead of Following (used once right after onboarding
+  /// pins starter communities).
+  void selectFirstPinnedNext() {
+    _selectFirstPinnedNext = true;
+  }
+
+  /// Consumes the one-shot [selectFirstPinnedNext] flag.
+  bool consumeSelectFirstPinnedNext() {
+    final value = _selectFirstPinnedNext;
+    _selectFirstPinnedNext = false;
+    return value;
+  }
 
   /// The tabs to show now (optimistic while a write is in flight), in order,
   /// without kinds the client hides (`lists` off).

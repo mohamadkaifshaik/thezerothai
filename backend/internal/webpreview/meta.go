@@ -397,7 +397,7 @@ func buildProfileMeta(origin string, p *ProfilePreview) PageMeta {
 func buildNotFoundMeta(origin string) PageMeta {
 	return PageMeta{
 		Title:         "Dzeroth — Your plans deserve company.",
-		Description:   "Turn posts into real-world plans, explore regional leaderboards, and message privately on Dzeroth.",
+		Description:   "Meet builders, founders, and thoughtful people nearby. Turn ideas into real-world plans with calm feeds and E2EE chat.",
 		CanonicalURL:  origin + "/",
 		OpenAppPath:   "/welcome",
 		OGType:        "website",

@@ -17,6 +17,7 @@ const Map<String, String> kScreenNames = {
   '/onboarding': 'onboarding',
   '/onboarding/area': 'onboarding_area',
   '/onboarding/photo': 'onboarding_photo',
+  '/onboarding/communities': 'onboarding_communities',
   '/onboarding/delete-account': 'delete_account',
   '/session-error': 'session_error',
   '/account-deleted': 'account_deleted',

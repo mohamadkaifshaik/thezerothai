@@ -30,14 +30,26 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
   }) : _tabs = tabs,
        _lists = lists,
        _communities = communities,
+       _preferFirstPinnedOnEmpty = _consumeSelectFirstPinned(tabs),
        super(const HomeTabsState()) {
     _sub = _tabs.changes.listen((_) => _sync());
     _sync();
   }
 
+  static bool _consumeSelectFirstPinned(HomeTabsRepository tabs) {
+    try {
+      return tabs.consumeSelectFirstPinnedNext();
+    } on Object {
+      // Test mocks that did not stub the one-shot onboarding flag default off.
+      return false;
+    }
+  }
+
   final HomeTabsRepository _tabs;
   final ListsRepository _lists;
   final CommunitiesRepository? _communities;
+  final bool _preferFirstPinnedOnEmpty;
+  bool _appliedInitialTab = false;
   late final StreamSubscription<List<HomeTabEntry>> _sub;
   final Set<String> _asked = {};
 
@@ -53,7 +65,14 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
             : _tabs.labelFor(t),
     };
     var selected = state.selectedKey;
-    if (selected != kFollowingTabKey && !tabs.any((t) => t.key == selected)) {
+    if (!_appliedInitialTab &&
+        _preferFirstPinnedOnEmpty &&
+        selected == kFollowingTabKey &&
+        tabs.isNotEmpty) {
+      selected = tabs.first.key;
+      _appliedInitialTab = true;
+    } else if (selected != kFollowingTabKey &&
+        !tabs.any((t) => t.key == selected)) {
       selected = kFollowingTabKey;
     }
     emit(
@@ -86,6 +105,7 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
 
   /// Shows [key] ([kFollowingTabKey] or a pinned tab's key).
   void select(String key) {
+    _appliedInitialTab = true;
     if (key == state.selectedKey) return;
     if (key != kFollowingTabKey && !state.tabs.any((t) => t.key == key)) return;
     emit(state.copyWith(selectedKey: key));
