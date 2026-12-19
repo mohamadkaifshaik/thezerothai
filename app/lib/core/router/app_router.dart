@@ -514,6 +514,7 @@ class AppRouter {
         _pendingTarget = target;
       }
     } else if (!hop) {
+      var settled = false;
       if (auth == AuthStatus.authenticated) {
         _lastPrivatePath = from;
         // Only a settled, ready session counts: while GetMe is loading the
@@ -524,9 +525,13 @@ class AppRouter {
         if (_onboardingBloc.state.status == OnboardingStatus.ready &&
             !_onboardingBloc.state.flagsPending) {
           _landed = true;
+          settled = true;
         }
       }
-      if (from != _pendingTarget) _pendingTarget = null;
+      // Arriving on the target in a settled session spends it, so a link lands
+      // once: a later welcome or sign-in hop goes Home. Settling anywhere else
+      // forgets it too.
+      if (settled || from != _pendingTarget) _pendingTarget = null;
     }
     _pendingForUid = _pendingTarget == null ? null : uid;
     return result;
