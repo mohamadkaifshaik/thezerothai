@@ -143,10 +143,10 @@ func (c ClusterSummary) toProto() *moderationv1.ReportClusterSummary {
 		return nil
 	}
 	out := &moderationv1.ReportClusterSummary{
-		UniqueDevices:     int32(c.UniqueDevices),
-		UniqueSubnets:     int32(c.UniqueSubnets),
-		BurstCount_5M:     int32(c.BurstCount5m),
-		YoungAccountCount: int32(c.YoungAccountCount),
+		UniqueDevices:     int32(c.UniqueDevices),     //nolint:gosec // bounded cluster count
+		UniqueSubnets:     int32(c.UniqueSubnets),     //nolint:gosec // bounded cluster count
+		BurstCount_5M:     int32(c.BurstCount5m),      //nolint:gosec // bounded cluster count
+		YoungAccountCount: int32(c.YoungAccountCount), //nolint:gosec // bounded cluster count
 		LockedDown:        c.LockedDown,
 	}
 	if c.LastBurstAt != nil && !c.LastBurstAt.IsZero() {

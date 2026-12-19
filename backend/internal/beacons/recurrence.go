@@ -86,7 +86,7 @@ func RecurrenceToProto(r *Recurrence) *beaconsv1.BeaconRecurrence {
 	}
 	return &beaconsv1.BeaconRecurrence{
 		Frequency: freq,
-		DayOfWeek: int32(r.DayOfWeek),
+		DayOfWeek: int32(r.DayOfWeek), //nolint:gosec // validated 0..6
 		TimeUtc:   r.TimeUTC,
 	}
 }
