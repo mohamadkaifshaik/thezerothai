@@ -55,10 +55,14 @@ class LocationSettingsCubit extends Cubit<LocationSettingsState> {
     : _repository = repository,
       super(const LocationSettingsState()) {
     _sub = repository.changes.listen((data) {
-      if (!isClosed) emit(state.copyWith(data: data, load: LocationLoad.ready));
+      _revision++;
+      if (!isClosed) {
+        emit(state.copyWith(data: data, load: LocationLoad.ready, error: null));
+      }
     });
   }
 
+  int _revision = 0;
   final LocationRepository _repository;
   late final StreamSubscription<LocationSettingsData> _sub;
 
@@ -66,13 +70,14 @@ class LocationSettingsCubit extends Cubit<LocationSettingsState> {
   /// [refresh].
   Future<void> load({bool refresh = false}) async {
     if (!refresh && state.load == LocationLoad.ready) return;
+    final revision = ++_revision;
     emit(state.copyWith(load: LocationLoad.loading, error: null));
     try {
       final data = await _repository.getSettings(refresh: refresh);
-      if (isClosed) return;
+      if (isClosed || revision != _revision) return;
       emit(state.copyWith(load: LocationLoad.ready, data: data));
     } on AppException catch (error) {
-      if (isClosed) return;
+      if (isClosed || revision != _revision) return;
       emit(
         state.copyWith(
           load: state.data == null ? LocationLoad.failed : LocationLoad.ready,
@@ -114,8 +119,10 @@ class LocationSettingsCubit extends Cubit<LocationSettingsState> {
               ),
       );
       if (isClosed) return SetAreaResult.ok;
+      _revision++;
       emit(
         state.copyWith(
+          error: null,
           busy: false,
           data: data,
           load: LocationLoad.ready,
@@ -142,8 +149,10 @@ class LocationSettingsCubit extends Cubit<LocationSettingsState> {
     try {
       final data = await _repository.clearArea();
       if (isClosed) return true;
+      _revision++;
       emit(
         state.copyWith(
+          error: null,
           busy: false,
           data: data,
           load: LocationLoad.ready,

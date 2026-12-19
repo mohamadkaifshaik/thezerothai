@@ -210,7 +210,7 @@ void main() {
         isFalse,
       );
 
-      await tester.tap(followers, warnIfMissed: false);
+      await tester.tap(followers);
       await tester.pumpAndSettle();
       expect(rig.uri.path, AppRouter.editProfilePath);
       expect(find.text(kEditProfilePreviewTitle), findsOneWidget);

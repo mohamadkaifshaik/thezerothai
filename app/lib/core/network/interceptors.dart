@@ -55,6 +55,8 @@ final class ServicePausedInterceptor {
       try {
         return await next(request);
       } on connect.ConnectException catch (e) {
+        // Report every front-end refusal, including repeats during a
+        // health check. Ordinary Connect permission errors stay local.
         if (isServicePausedFailure(e)) _onServicePaused();
         rethrow;
       }
@@ -217,7 +219,23 @@ final class RetryInterceptor {
           }
           final backoff = baseDelay * pow(2, attempt - 1).toInt();
           final jitter = Duration(milliseconds: Random().nextInt(100));
-          await Future<void>.delayed(backoff + jitter);
+          // Future.timeout cancels its timer when the signal wins.
+          final Future<connect.ConnectException?> aborted = request
+              .signal
+              .future
+              .then<connect.ConnectException?>((e) => e);
+          final reason = await aborted.timeout(
+            backoff + jitter,
+            onTimeout: () => null,
+          );
+          if (reason != null) throw reason;
+          final deadline = request.signal.deadline;
+          if (deadline != null && !DateTime.now().isBefore(deadline)) {
+            throw connect.ConnectException(
+              connect.Code.deadlineExceeded,
+              'Retry deadline exceeded',
+            );
+          }
         }
       }
     };

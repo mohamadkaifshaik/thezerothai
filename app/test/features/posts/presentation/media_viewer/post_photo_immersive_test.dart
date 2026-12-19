@@ -454,6 +454,7 @@ void main() {
       router.pop();
       await settle(tester);
       // Back to Flutter's default: every overlay shown.
+      expect(uiModes.where((mode) => mode.startsWith('manual')), hasLength(1));
       expect(uiModes.last, startsWith('manual'));
       expect(uiModes.last, contains('SystemUiOverlay.top'));
       expect(uiModes.last, contains('SystemUiOverlay.bottom'));

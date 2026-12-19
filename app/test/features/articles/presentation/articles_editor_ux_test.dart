@@ -8,6 +8,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/articles/data/article_local_drafts.dart';
 import 'package:dzeroth/features/articles/domain/article.dart';
 import 'package:dzeroth/features/articles/domain/articles_repository.dart';
 import 'package:dzeroth/features/articles/presentation/article_text_controller.dart';
@@ -124,6 +125,7 @@ late _Media _media;
 Future<_Repo> _open(
   WidgetTester tester,
   ArticleRecord record, {
+  ArticleLocalDrafts? local,
   Size size = const Size(1280, 900),
 }) async {
   tester.view.devicePixelRatio = 1;
@@ -142,6 +144,8 @@ Future<_Repo> _open(
   await tester.pumpWidget(
     MultiRepositoryProvider(
       providers: [
+        if (local != null)
+          RepositoryProvider<ArticleLocalDrafts>.value(value: local),
         RepositoryProvider<ArticlesRepository>.value(value: repo),
         RepositoryProvider<ImagePickerService>.value(value: _picker),
         RepositoryProvider<ImageProcessor>.value(value: _processor),
@@ -194,7 +198,33 @@ final _image = ProcessedImage(
   blurhash: '',
 );
 
+class _Damaged extends InMemoryArticleLocalDrafts {
+  bool discarded = false;
+  @override
+  Future<LocalArticleDraft?> read(String id) async {
+    if (!discarded) {
+      throw UnreadableArticleDraft(() async {
+        discarded = true;
+      });
+    }
+    return null;
+  }
+}
+
 void main() {
+  testWidgets('discard requires confirmation before editing resumes', (
+    tester,
+  ) async {
+    final local = _Damaged();
+    await _open(tester, _draft([]), local: local);
+    await tester.tap(find.text('Discard local draft'));
+    await tester.pumpAndSettle();
+    expect(local.discarded, isFalse);
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+    expect(local.discarded, isTrue);
+    expect(find.text('Discard local draft'), findsNothing);
+  });
   setUpAll(() {
     registerFallbackValue(MediaPurpose.MEDIA_PURPOSE_POST);
     registerFallbackValue(ImagePurpose.post);

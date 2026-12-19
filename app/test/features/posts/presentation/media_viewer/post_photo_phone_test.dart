@@ -59,6 +59,13 @@ void main() {
   late GoRouter router;
 
   setUp(() {
+    // Resolve chrome calls in the same fake clock that issued them. The
+    // system-bar tests replace this handler with their recording handler.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async => null,
+        );
     posts = _Posts();
     engagement = _Engagement();
     graph = _Graph();
@@ -328,6 +335,9 @@ void main() {
     expect(before.center.dy, 844 / 2);
     await tapPhoto(tester);
     expect(tester.getRect(find.byType(CachedNetworkImage).first), before);
+    // Finish the shared SystemChrome release inside this test's fake clock.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('the strip shows for two or more photos and not for one', (
@@ -360,6 +370,8 @@ void main() {
     await tester.tapAt(at);
     await settle(tester);
     expect(find.byType(PhotoThumbStrip), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
   });
 
   testWidgets('a thumbnail tap turns the page and the location', (
@@ -638,6 +650,8 @@ void main() {
       await tester.fling(photo, const Offset(0, 300), 3000);
       await settle(tester);
       expect(find.byType(PostPhotoScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('a page turn onto a video during the spring-back leaves the '
@@ -667,6 +681,8 @@ void main() {
       );
       expect(stage.backgroundColor, AppColors.photoBackground);
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('a sideways swipe still turns the page', (tester) async {
@@ -739,6 +755,8 @@ void main() {
       await settle(tester);
       expect(find.text('COMPOSE 4'), findsOneWidget);
       expect(uiModes.last, 'SystemUiMode.edgeToEdge');
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
 
     testWidgets('holding the photo opens the sheet and keeps the controls', (

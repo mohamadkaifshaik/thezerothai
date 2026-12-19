@@ -349,7 +349,7 @@ void main() {
         PendingPostStatusRow.statusText(
           video.copyWith(
             status: PendingPostStatus.waiting,
-            photosNotSaved: true,
+            storage: PendingPostStorage.textOnly,
           ),
         ),
         'Waiting for connection. The video is lost if you close the app.',

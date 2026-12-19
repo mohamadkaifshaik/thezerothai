@@ -86,11 +86,11 @@ void main() {
     addTearDown(cubit.close);
     cubit.selectReason(ReportReason.REPORT_REASON_SPAM);
 
-    cubit.noteChanged('a' * 501);
+    cubit.noteChanged('🙂' * 501);
     expect(cubit.state.noteRemaining, -1);
     expect(cubit.state.canSubmit, isFalse);
 
-    cubit.noteChanged('a' * 500);
+    cubit.noteChanged('🙂' * 500);
     expect(cubit.state.canSubmit, isTrue);
   });
 
@@ -148,6 +148,8 @@ void main() {
     expect(cubit.state.sent, isFalse);
 
     fail = false;
+    cubit.selectReason(ReportReason.REPORT_REASON_SPAM);
+    cubit.noteChanged('  ');
     await cubit.submit();
 
     expect(cubit.state.sent, isTrue);

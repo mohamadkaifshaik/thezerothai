@@ -44,6 +44,7 @@ import '../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../messages/domain/e2ee/device/encryption_access.dart';
 import '../../messages/domain/messaging_feature_gate.dart';
 import '../../messages/presentation/e2ee/encryption_access_builder.dart';
+import '../../messages/domain/messaging_feature_flag.dart' show kFeatureE2eeDm;
 import '../../messages/presentation/e2ee/encryption_copy.dart';
 import '../../messages/presentation/e2ee/encryption_status.dart';
 import '../../messages/presentation/e2ee/encryption_status_card.dart';

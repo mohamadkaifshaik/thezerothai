@@ -57,6 +57,30 @@ void main() {
     return sent.expand((b) => b).toSet();
   }
 
+  testWidgets('a recycled row restarts dwell and deduplicates revisits', (
+    tester,
+  ) async {
+    Future<void> show(String id) => tester.pumpWidget(
+      RepositoryProvider<ImpressionTracker>.value(
+        value: tracker,
+        child: MaterialApp(
+          home: ImpressionDetector(postId: id, child: const SizedBox.expand()),
+        ),
+      ),
+    );
+    await show('old');
+    await tester.pump(const Duration(milliseconds: 800));
+    await show('new');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tracker.pendingCount, 0);
+    await tester.pump(const Duration(seconds: 1));
+    expect(pending(), {'new'});
+    await show('old');
+    await show('new');
+    await tester.pump(const Duration(seconds: 1));
+    expect(tracker.pendingCount, 0);
+  });
+
   testWidgets('counts cards at least half visible after 1 s', (tester) async {
     await pumpList(tester);
     await tester.pump(const Duration(milliseconds: 900));

@@ -126,83 +126,94 @@ class _SubscriptionActions extends StatelessWidget {
     return BlocBuilder<SubscriptionCubit, SubscriptionState>(
       bloc: cubit,
       builder: (context, state) {
-      final view = SubscriptionView.of(cubit, state);
-      final busy = view.busy;
-      final tier = view.tier;
-      final hasStoreUi = view.hasStoreUi;
-      final canBuy = view.canBuy;
-      final message = view.message;
-      return Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _PlanOverview(
-              price: canBuy ? state.offerings.single.localizedPrice : null,
-            ),
-            const Divider(height: AppSpacing.lg),
-            Text(
-              'Your subscription',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Semantics(liveRegion: true, child: Text(message)),
-            if (busy) const LinearProgressIndicator(),
-            if (canBuy) ...[
-              const SizedBox(height: AppSpacing.md),
-              FilledButton(
-                onPressed: () => cubit.purchase(state.offerings.single),
-                child: Text(
-                  'Get Plus · ${state.offerings.single.localizedPrice}/month',
+        final view = SubscriptionView.of(cubit, state);
+        final busy = view.busy;
+        final tier = view.tier;
+        final hasStoreUi = view.hasStoreUi;
+        final canBuy = view.canBuy;
+        final message = view.message;
+        return Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _PlanOverview(
+                price: canBuy ? state.offerings.single.localizedPrice : null,
+              ),
+              const Divider(height: AppSpacing.lg),
+              Text(
+                'Your subscription',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Semantics(liveRegion: true, child: Text(message)),
+              if (view.lastCheck case final checked?)
+                Semantics(liveRegion: true, child: Text(checked)),
+              if (busy) const LinearProgressIndicator(),
+              if (canBuy) ...[
+                const SizedBox(height: AppSpacing.md),
+                FilledButton(
+                  onPressed: () => cubit.purchase(state.offerings.single),
+                  child: Text(
+                    'Get Plus · ${state.offerings.single.localizedPrice}/month',
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              const Text(
-                'Renews monthly until canceled in your store account.',
-              ),
-              Wrap(
-                children: [
-                  TextButton(
-                    onPressed: () => launchTerms(context),
-                    child: const Text('Terms of Service'),
-                  ),
-                  TextButton(
-                    onPressed: () => launchPrivacyPolicy(context),
-                    child: const Text('Privacy Policy'),
-                  ),
-                ],
-              ),
-            ],
-            if (state.uid != null)
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  TextButton(
-                    onPressed: busy ? null : () => cubit.refresh(loadOfferings: true),
-                    child: const Text('Refresh status'),
-                  ),
-                  TextButton(
-                    onPressed: busy || state.phase == SubscriptionPhase.pending
-                        ? null
-                        : cubit.restore,
-                    child: Text(
-                      hasStoreUi
-                          ? 'Restore purchases'
-                          : 'Recover subscription status',
-                    ),
-                  ),
-                  if (hasStoreUi && tier != SubscriptionTier.free)
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Renews monthly until canceled in your store account.',
+                ),
+                Wrap(
+                  children: [
                     TextButton(
-                      onPressed: busy ? null : cubit.manageSubscription,
-                      child: const Text('Manage subscription'),
+                      onPressed: () => launchTerms(context),
+                      child: const Text('Terms of Service'),
                     ),
-                ],
-              ),
-          ],
-        ),
-      );
-    },
-  );
+                    TextButton(
+                      onPressed: () => launchPrivacyPolicy(context),
+                      child: const Text('Privacy Policy'),
+                    ),
+                  ],
+                ),
+              ],
+              if (state.uid != null)
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  children: [
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => cubit.refresh(loadOfferings: true),
+                      child: const Text('Refresh status'),
+                    ),
+                    TextButton(
+                      onPressed:
+                          busy || state.phase == SubscriptionPhase.pending
+                          ? null
+                          : cubit.restore,
+                      child: Text(
+                        hasStoreUi
+                            ? 'Restore purchases'
+                            : 'Recover subscription status',
+                      ),
+                    ),
+                    if (state.phase == SubscriptionPhase.pending ||
+                        state.phase == SubscriptionPhase.verifying)
+                      TextButton(
+                        onPressed: () => launchHelpPage(context),
+                        child: const Text('Get help'),
+                      ),
+                    if (hasStoreUi && tier != SubscriptionTier.free)
+                      TextButton(
+                        onPressed: busy ? null : cubit.manageSubscription,
+                        child: const Text('Manage subscription'),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 

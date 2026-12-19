@@ -20,8 +20,10 @@ class SubscriptionState {
     this.uid,
     this.access,
     this.offerings = const [],
+    this.lastChecked,
   });
 
+  final DateTime? lastChecked;
   final SubscriptionPhase phase;
   final String? uid;
   final SubscriptionAccess? access;
@@ -49,9 +51,31 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   final SessionEpoch _sessionEpoch;
   final DateTime Function() _now;
   int _generation = 0;
-  SubscriptionPhase? _awaitingPurchase;
+  // Lightweight repositories without a store guard use the local result.
+  SubscriptionPhase? _localAttempt;
+  SubscriptionPhase? get _awaitingPurchase => switch (_repository) {
+    PurchaseAttemptOwner(:final unresolvedPurchase) =>
+      switch (unresolvedPurchase) {
+        UnresolvedPurchase.pending => SubscriptionPhase.pending,
+        UnresolvedPurchase.verifying => SubscriptionPhase.verifying,
+        null => null,
+      },
+    _ => _localAttempt,
+  };
+
+  void _unavailable(String uid) {
+    emit(
+      SubscriptionState(
+        phase: _awaitingPurchase ?? SubscriptionPhase.unavailable,
+        uid: uid,
+        lastChecked: _now(),
+      ),
+    );
+  }
+
   DateTime? _fetchedAt;
   Future<void>? _inFlight;
+  int? _refreshEpoch;
   Future<void>? _offeringsInFlight;
   bool _offeringsRequested = false;
 
@@ -63,8 +87,9 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   Future<void> setAccount(String? uid) async {
     if (isClosed) return;
     _generation++;
-    _awaitingPurchase = null;
+    _localAttempt = null;
     _fetchedAt = null;
+    _inFlight = null;
     _offeringsInFlight = null;
     _offeringsRequested = false;
     _repository.clearSession();
@@ -95,14 +120,14 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       final access = await _repository.getAccess(uid);
       if (!_current(uid, generation, epoch)) return;
       if (access.uid != uid || access.effectiveTier(_now()) == null) {
-        emit(SubscriptionState(phase: SubscriptionPhase.unavailable, uid: uid));
+        _unavailable(uid);
         return;
       }
       // Do not load/store prices or expose a purchase action while the server
       // says purchases are disabled. This preserves the coming-soon phase.
       final tier = access.effectiveTier(_now());
       if (tier == SubscriptionTier.plus || tier == SubscriptionTier.premium) {
-        _awaitingPurchase = null;
+        _localAttempt = null;
       }
       // Defer store SDK initialization (RevenueCat configure + offerings fetch)
       // until the user opens the Plus/upsell UI, unless offerings were already
@@ -120,6 +145,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       emit(
         SubscriptionState(
           phase: _awaitingPurchase ?? SubscriptionPhase.ready,
+          lastChecked: _fetchedAt,
           uid: uid,
           access: access,
           offerings: List.unmodifiable(offerings),
@@ -127,7 +153,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       );
     } on Object {
       if (_current(uid, generation, epoch)) {
-        emit(SubscriptionState(phase: SubscriptionPhase.unavailable, uid: uid));
+        _unavailable(uid);
       }
     }
   }
@@ -167,10 +193,11 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         // Offerings stay empty; the Plus UI shows the unavailable fallback.
       }
     }();
-    _offeringsInFlight = future.whenComplete(() {
-      _offeringsInFlight = null;
+    late final Future<void> operation;
+    operation = future.whenComplete(() {
+      if (identical(_offeringsInFlight, operation)) _offeringsInFlight = null;
     });
-    return _offeringsInFlight!;
+    return _offeringsInFlight = operation;
   }
 
   /// Whether to offer the Plus upsell: the signed-in account's status is
@@ -196,7 +223,8 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
   /// out, loading or mid-purchase. A purchase that is verifying is refetched,
   /// so Plus arrives without a manual refresh once the server confirms it.
   Future<void> refreshIfStale({Duration maxAge = const Duration(minutes: 10)}) {
-    if (_inFlight case final running?) return running;
+    final running = _inFlight;
+    if (running != null && _refreshEpoch == _sessionEpoch.value) return running;
     final fetched = _fetchedAt;
     if (isClosed ||
         state.uid == null ||
@@ -205,7 +233,12 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         (fetched != null && _now().difference(fetched) < maxAge)) {
       return Future.value();
     }
-    return _inFlight = refresh().whenComplete(() => _inFlight = null);
+    _refreshEpoch = _sessionEpoch.value;
+    late final Future<void> operation;
+    operation = refresh().whenComplete(() {
+      if (identical(_inFlight, operation)) _inFlight = null;
+    });
+    return _inFlight = operation;
   }
 
   Future<void> purchase(SubscriptionOffering offering) async {
@@ -254,7 +287,7 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
       await (repository as HostedSubscriptionRepository).presentCustomerCenter(
         uid,
       );
-      return const SubscriptionPurchaseResult(PurchaseDisposition.verifying);
+      return const SubscriptionPurchaseResult(PurchaseDisposition.refreshed);
     }, startsPurchase: false);
   }
 
@@ -264,11 +297,11 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     final uid = state.uid;
     if (isClosed ||
         uid == null ||
-        state.phase == SubscriptionPhase.purchasing ||
-        state.phase == SubscriptionPhase.pending) {
+        state.phase == SubscriptionPhase.purchasing) {
       return;
     }
-    await _transact(uid, () => _repository.restore(uid));
+    if (_awaitingPurchase == SubscriptionPhase.pending) return;
+    await _transact(uid, () => _repository.restore(uid), startsPurchase: false);
   }
 
   Future<void> _transact(
@@ -282,25 +315,31 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
     try {
       final result = await action();
       if (!_current(uid, generation, epoch)) return;
-      switch (result.disposition) {
-        case PurchaseDisposition.refreshed:
-          emit(SubscriptionState(phase: SubscriptionPhase.loading, uid: uid));
-          await refresh();
-        case PurchaseDisposition.canceled:
-          _awaitingPurchase = null;
-          emit(SubscriptionState(phase: SubscriptionPhase.loading, uid: uid));
-          await refresh();
-        case PurchaseDisposition.pending:
-          _awaitingPurchase = SubscriptionPhase.pending;
-          emit(SubscriptionState(phase: SubscriptionPhase.pending, uid: uid));
-        case PurchaseDisposition.verifying:
-          if (startsPurchase) _awaitingPurchase = SubscriptionPhase.verifying;
-          emit(SubscriptionState(phase: SubscriptionPhase.verifying, uid: uid));
-          await refresh();
+      if (_repository is! PurchaseAttemptOwner) {
+        switch (result.disposition) {
+          case PurchaseDisposition.canceled:
+            if (startsPurchase) _localAttempt = null;
+          case PurchaseDisposition.pending:
+            _localAttempt = SubscriptionPhase.pending;
+          case PurchaseDisposition.verifying:
+            _localAttempt ??= SubscriptionPhase.verifying;
+          case PurchaseDisposition.refreshed:
+            break;
+        }
       }
+      emit(
+        SubscriptionState(
+          phase: _awaitingPurchase ?? SubscriptionPhase.loading,
+          uid: uid,
+        ),
+      );
+      await refresh();
     } on Object {
       if (_current(uid, generation, epoch)) {
-        emit(SubscriptionState(phase: SubscriptionPhase.unavailable, uid: uid));
+        if (startsPurchase && _repository is! PurchaseAttemptOwner) {
+          _localAttempt = SubscriptionPhase.verifying;
+        }
+        _unavailable(uid);
       }
     }
   }

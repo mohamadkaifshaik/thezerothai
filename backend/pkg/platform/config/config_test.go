@@ -1123,3 +1123,39 @@ func TestLoad_PostsDailyCap(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvironmentResolution(t *testing.T) {
+	for _, tc := range []struct{ name, env, project, key, wantError string }{
+		{"absent", "", "", "", ""},
+		{"invalid", "Dev", "", "", "config: invalid ENV \"Dev\" (want local|dev|prod)"},
+		{"missing project", "dev", "", "", "config: one of FIREBASE_PROJECT_ID, GOOGLE_CLOUD_PROJECT, GCP_PROJECT_ID or GCP_PROJECT is required in env \"dev\""},
+		{"missing key", "dev", "demo", "", "config: CURSOR_HMAC_KEY is required in env \"dev\" (Secret Manager secret \"cursor-hmac-key\" wired to this env var)"},
+		{"dev", "dev", "demo", "test-key", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("ENV", tc.env)
+			t.Setenv("GOOGLE_CLOUD_PROJECT", tc.project)
+			t.Setenv("CURSOR_HMAC_KEY", tc.key)
+			t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api.example")
+			t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "service@example.com")
+			cfg, err := Load()
+			if tc.wantError != "" {
+				if err == nil || err.Error() != tc.wantError {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.env == "" {
+				if cfg.Env != "local" || cfg.AppCheck != AppCheckMonitor {
+					t.Fatal("local defaults changed")
+				}
+			} else if cfg.Env != "dev" || cfg.ProjectID != tc.project || string(cfg.CursorHMACKey) != tc.key || cfg.AppCheck != AppCheckEnforce || cfg.Degraded != DegradedOff || cfg.InternalOIDCAudience != "https://api.example" {
+				t.Fatal("resolved dev settings changed")
+			}
+		})
+	}
+}

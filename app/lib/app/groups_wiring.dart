@@ -85,19 +85,34 @@ GroupChats buildGroupChats({
     newKey: newKey,
   );
   var lastUserId = onboardingBloc.state.myUserId;
+  final pushes = GroupPushRefresh(
+    refresh: chats.onPush,
+    available: () =>
+        lastUserId != null &&
+        lastUserId!.isNotEmpty &&
+        lastUserId == onboardingBloc.state.myUserId &&
+        groupsOn() &&
+        vaultSession.status.value == VaultStatus.ready,
+    report: onUnexpectedError,
+  );
   onboardingBloc.stream.listen((state) {
     if (state.myUserId != lastUserId) {
       lastUserId = state.myUserId;
+      pushes.clearSession();
       chats.clearSession();
     }
+    pushes.resume();
   });
   if (crypto != null) {
     vaultSession.addVaultReadyHook((_) async {
       if (!groupsOn()) return;
+      pushes.resume();
+      final session = pushes.session;
       // Never holds the ready hooks up: each step runs isolated so a failure
       // in pending-create recovery never blocks joining pending welcomes.
       unawaited(
         Future(() async {
+          if (session != pushes.session) return;
           try {
             await crypto.resumePendingCreate();
           } on NetworkException {
@@ -105,6 +120,7 @@ GroupChats buildGroupChats({
           } on Object catch (e, s) {
             onUnexpectedError?.call(e, s);
           }
+          if (session != pushes.session) return;
           try {
             await crypto.joinFromWelcomes();
           } on NetworkException {
@@ -120,9 +136,53 @@ GroupChats buildGroupChats({
       final grew = state.groupPushes > previous;
       previous = state.groupPushes;
       if (grew && groupsOn() && state.lastGroupId.isNotEmpty) {
-        unawaited(chats.onPush(state.lastGroupId));
+        pushes.receive(state.lastGroupId);
       }
     });
   }
   return chats;
+}
+
+/// Coalesces missed nudges until the same account has a live vault again.
+class GroupPushRefresh {
+  GroupPushRefresh({
+    required this.refresh,
+    required this.available,
+    this.report,
+  });
+  final Future<void> Function(String) refresh;
+  final bool Function() available;
+  final void Function(Object, StackTrace)? report;
+  // True for a fresh push, false for its one allowed reconciliation.
+  final _pending = <String, bool>{};
+  int _session = 0;
+  int get session => _session;
+  void clearSession() {
+    _session++;
+    _pending.clear();
+  }
+
+  void receive(String id) {
+    _pending[id] = true;
+    resume();
+  }
+
+  void resume() {
+    if (_pending.isEmpty || !available()) return;
+    final batch = _pending.entries.toList();
+    _pending.clear();
+    for (final entry in batch) {
+      unawaited(_run(entry.key, _session, canRetry: entry.value));
+    }
+  }
+
+  Future<void> _run(String id, int session, {required bool canRetry}) async {
+    try {
+      await refresh(id);
+    } catch (_) {
+      if (session != _session) return;
+      if (canRetry) _pending[id] ??= false;
+      report?.call(StateError('groupPushRefresh'), StackTrace.current);
+    }
+  }
 }

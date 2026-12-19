@@ -140,6 +140,8 @@ void main() {
     );
     expect(sparse.isSparse, isTrue);
     expect(sparse.isFreshAt(now), isTrue);
+    expect(sparse.isFreshAt(now.subtract(const Duration(seconds: 1))), isFalse);
+    expect(sparse.isFreshAt(sparse.nextRefreshAt!), isFalse);
     expect(sparse.isFreshAt(now.add(const Duration(minutes: 2))), isFalse);
     expect(board().isSparse, isFalse);
   });

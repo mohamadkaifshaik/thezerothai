@@ -91,6 +91,22 @@ void main() {
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
   });
 
+  testWidgets('recycling a playing GIF resets playback and preserves size', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_host(PostMedia(media: [_gif()])));
+    final tile = find.byType(PostMedia);
+    final size = tester.getSize(tile);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(_urls(tester), contains(_full));
+    await tester.pumpWidget(
+      _host(PostMedia(media: [_gif(url: '$_full?other')])),
+    );
+    expect(_urls(tester), {_still});
+    expect(tester.getSize(tile), size);
+  });
+
   testWidgets('the detail view starts paused too (F10)', (tester) async {
     swallowImageErrors(tester);
     await tester.pumpWidget(

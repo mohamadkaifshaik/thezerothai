@@ -4,6 +4,7 @@ import 'package:dzeroth/features/messages/presentation/widgets/request_banner.da
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -217,6 +218,46 @@ void main() {
   });
 
   group('links', () {
+    testWidgets('tapping and holding the same link dispatch once each', (
+      tester,
+    ) async {
+      var opens = 0;
+      var reports = 0;
+      await pumpThemed(
+        tester,
+        MessageBubble(
+          message: msg(1, text: 'https://example.com/x'),
+          peerName: 'Sam',
+          now: kMsgBase,
+          firstOfGroup: true,
+          lastOfGroup: true,
+          onOpenLink: (_) => opens++,
+          onReport: (_) => reports++,
+        ),
+      );
+      final link = find
+          .descendant(
+            of: find.byType(MessageText),
+            matching: find.byType(RichText),
+          )
+          .first;
+      final paragraph = tester.renderObject<RenderParagraph>(link);
+      final at = paragraph.localToGlobal(
+        paragraph
+            .getBoxesForSelection(
+              const TextSelection(baseOffset: 0, extentOffset: 2),
+            )
+            .first
+            .toRect()
+            .center,
+      );
+      await tester.tapAt(at);
+      await tester.pump();
+      expect((opens, reports), (1, 0));
+      await tester.longPressAt(at);
+      await tester.pump();
+      expect((opens, reports), (1, 1));
+    });
     testWidgets(
       'only link spans are tappable; mentions and hashtags are plain',
       (tester) async {

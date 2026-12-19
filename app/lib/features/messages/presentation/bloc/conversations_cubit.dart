@@ -511,35 +511,38 @@ class ConversationsCubit extends Cubit<ConversationsState> {
   }
 
   /// Prefetch paging (the screen calls it near the end).
-  Future<void> loadMore() async {
-    if (isClosed || state.loadingMore || state.refreshing || !state.hasMore) {
+  Future<void> loadMore() => _page(retry: false);
+
+  Future<void> retryLoadMore() => _page(retry: true);
+
+  Future<void> _page({required bool retry}) async {
+    if (isClosed ||
+        state.loadingMore ||
+        state.refreshing ||
+        state.loadMoreFailed != retry) {
       return;
     }
-    if (state.loadMoreFailed) return;
-    await _loadMore();
-  }
-
-  /// The footer's inline retry.
-  Future<void> retryLoadMore() async {
-    if (isClosed || state.loadingMore) return;
-    await _loadMore();
+    if (state.hasMore) await _loadMore();
   }
 
   Future<void> _loadMore() async {
-    if (_repository.rateLimitedFor() != null) {
-      emit(state.copyWith(loadMoreFailed: true));
-      return;
-    }
     emit(state.copyWith(loadingMore: true, loadMoreFailed: false));
+    var failed = true;
     try {
+      if (_repository.rateLimitedFor() != null) return;
       final snapshot = await _repository.loadOlderConversations(folder);
       if (isClosed) return;
       _apply(snapshot, onlyNew: true);
-      emit(state.copyWith(loadingMore: false));
-    } on AppException catch (error, stack) {
-      if (isClosed) return;
-      if (error is UnknownApiException) onUnexpectedError?.call(error, stack);
-      emit(state.copyWith(loadingMore: false, loadMoreFailed: true));
+      failed = false;
+    } catch (error, stack) {
+      if (!isClosed &&
+          (error is! AppException || error is UnknownApiException)) {
+        onUnexpectedError?.call(StateError('conversations.loadMore'), stack);
+      }
+    } finally {
+      if (!isClosed) {
+        emit(state.copyWith(loadingMore: false, loadMoreFailed: failed));
+      }
     }
   }
 

@@ -35,6 +35,7 @@ import '../../../search/presentation/bloc/trending_paged_cubit.dart';
 import '../../../settings/presentation/bloc/data_usage_cubit.dart';
 import '../shared/loaded_post.dart';
 import 'photo_bottom_panel.dart';
+import 'viewer_display_mode.dart';
 
 typedef _Clip = ({String postId, int index});
 
@@ -184,6 +185,15 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
   final _scrub = ValueNotifier<Duration?>(null);
 
   bool _disposed = false;
+  bool _enabled = true;
+  int _intent = 0;
+
+  bool _canResume(VideoPlayerController player, int intent) =>
+      mounted &&
+      !_disposed &&
+      _enabled &&
+      identical(_player, player) &&
+      intent == _intent;
 
   /// Phones: the next clip's player, loading muted and paused while this
   /// one plays, so a swipe starts it at once instead of after a network
@@ -213,10 +223,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
 
   /// Full screen is on (the phone held in landscape, the bars hidden).
   bool _fullScreen = false;
-
-  /// The orientation or the bars were changed: closing gives them back.
-  bool _orientationLocked = false;
-  bool _barsHidden = false;
+  final _display = ViewerDisplayMode();
 
   /// The app's mini-player; null without one (tests, embeds).
   VideoDock? _dock;
@@ -256,7 +263,9 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     super.didChangeDependencies();
     // Free the preloaded next-clip decoder as soon as the viewer route is
     // covered or begins popping back to the feed.
-    if (!(ModalRoute.isCurrentOf(context) ?? true)) {
+    _enabled = TickerMode.valuesOf(context).enabled;
+    if (!_enabled || !(ModalRoute.isCurrentOf(context) ?? true)) {
+      _intent++;
       _dropWarm();
     }
   }
@@ -272,18 +281,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     _scrub.dispose();
     _ownChrome?.dispose();
     if (_countedOpen) _dock?.viewerClosed();
-    if (_orientationLocked) {
-      unawaited(SystemChrome.setPreferredOrientations(const []));
-    }
-    if (_barsHidden) {
-      // The app never sets a mode itself: Flutter's default.
-      unawaited(
-        SystemChrome.setEnabledSystemUIMode(
-          SystemUiMode.manual,
-          overlays: SystemUiOverlay.values,
-        ),
-      );
-    }
+    _display.release();
     super.dispose();
   }
 
@@ -312,6 +310,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
 
   /// At the end of a clip: the next one (Auto-advance), else this one again.
   void _tick() {
+    if (!_enabled) return;
     final player = _player;
     if (player == null) return;
     final value = player.value;
@@ -332,12 +331,13 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       _move(1);
       return;
     }
+    final intent = ++_intent;
     // After the plugin's own pause and seek to the end.
     unawaited(
       player.pause().then((_) async {
-        if (_player != player) return;
+        if (!_canResume(player, intent)) return;
         await player.seekTo(Duration.zero);
-        if (_player == player) await player.play();
+        if (_canResume(player, intent)) await player.play();
       }),
     );
   }
@@ -400,12 +400,13 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     final player = _player;
     if (player == null) return;
     final value = player.value;
+    final intent = ++_intent;
     if (value.isPlaying) {
       await player.pause();
       return;
     }
     if (value.isCompleted) await player.seekTo(Duration.zero);
-    if (_player == player) await player.play();
+    if (_canResume(player, intent)) await player.play();
   }
 
   /// A context under the viewer's `appViewerTheme` (this State's own
@@ -525,7 +526,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       _warmQueued = false;
       final want = _wantWarm;
       _wantWarm = null;
-      if (_disposed || want == null) return;
+      if (_disposed || !_enabled || want == null) return;
       _warmUp(want.clip, want.view);
     });
   }
@@ -576,32 +577,15 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     if (warm != null) unawaited(warm.player.dispose());
   }
 
-  Future<void> _enterFullScreen() async {
+  Future<void> _enterFullScreen() {
     setState(() => _fullScreen = true);
-    _orientationLocked = true;
-    _barsHidden = true;
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
+    return _display.video(fullScreen: true);
   }
 
-  /// Back to portrait, held there until the viewer closes: with the phone
-  /// still sideways, letting it rotate now would flip straight back.
-  Future<void> _exitFullScreen() async {
+  /// Hold portrait until closing so a sideways phone won't flip straight back.
+  Future<void> _exitFullScreen() {
     setState(() => _fullScreen = false);
-    _orientationLocked = true;
-    await SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.portraitUp,
-    ]);
-    if (_barsHidden) {
-      _barsHidden = false;
-      await SystemChrome.setEnabledSystemUIMode(
-        SystemUiMode.manual,
-        overlays: SystemUiOverlay.values,
-      );
-    }
+    return _display.video(fullScreen: false);
   }
 
   /// Hands the playing clip to the mini-player and closes the viewer.
@@ -613,6 +597,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
     if (dock == null || player == null || view == null || media == null) {
       return;
     }
+    _display.release();
     player.removeListener(_tick);
     _player = null;
     _shown.value = null;
@@ -633,7 +618,7 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
       _countedOpen = false;
       dock.viewerClosed();
     }
-    widget.onClose();
+    _display.dismiss(widget.onClose);
   }
 
   Widget _poster(pb.PostView view, int index) {
@@ -963,6 +948,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                                   key: ObjectKey(player),
                                   player: player,
                                   onScrub: (at) => _scrub.value = at,
+                                  beginSeek: () => ++_intent,
+                                  canResume: _canResume,
                                 ),
                         ),
                         Expanded(
@@ -1037,6 +1024,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                           player: player,
                           centered: true,
                           onScrub: (at) => _scrub.value = at,
+                          beginSeek: () => ++_intent,
+                          canResume: _canResume,
                         ),
                 ),
               ),
@@ -1223,8 +1212,8 @@ class _PostVideoViewerState extends State<PostVideoViewer> {
                 : null;
             return CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape):
-                    widget.onClose,
+                const SingleActivator(LogicalKeyboardKey.escape): () =>
+                    _display.dismiss(widget.onClose),
                 if (_current > 0)
                   const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
                       _move(-1),
@@ -1399,11 +1388,15 @@ class _Scrubber extends StatefulWidget {
     super.key,
     required this.player,
     required this.onScrub,
+    required this.beginSeek,
+    required this.canResume,
     this.centered = false,
   });
 
   final VideoPlayerController player;
   final ValueChanged<Duration?> onScrub;
+  final int Function() beginSeek;
+  final bool Function(VideoPlayerController, int) canResume;
 
   /// The bar runs through the middle of the band (full screen's row), not
   /// along its bottom edge.
@@ -1416,7 +1409,7 @@ class _Scrubber extends StatefulWidget {
 class _ScrubberState extends State<_Scrubber> {
   /// Where the drag would seek to; null when not dragging.
   Duration? _drag;
-  bool _wasPlaying = false;
+  int? _resumeIntent;
 
   Duration _at(double dx, double width) {
     final total = widget.player.value.duration;
@@ -1427,7 +1420,8 @@ class _ScrubberState extends State<_Scrubber> {
   void _start(double dx, double width) {
     final value = widget.player.value;
     if (!value.isInitialized) return;
-    _wasPlaying = value.isPlaying;
+    final intent = widget.beginSeek();
+    _resumeIntent = value.isPlaying ? intent : null;
     unawaited(widget.player.pause());
     _update(dx, width);
   }
@@ -1444,19 +1438,31 @@ class _ScrubberState extends State<_Scrubber> {
     if (at == null) return;
     setState(() => _drag = null);
     widget.onScrub(null);
-    await _seek(at, play: _wasPlaying);
+    await _seek(at, resume: _resumeIntent);
   }
 
   void _cancel() {
     if (_drag == null) return;
     setState(() => _drag = null);
     widget.onScrub(null);
-    if (_wasPlaying) unawaited(widget.player.play());
+    if (_resumeIntent != null &&
+        widget.canResume(widget.player, _resumeIntent!) &&
+        TickerMode.valuesOf(context).enabled) {
+      unawaited(widget.player.play());
+    }
   }
 
-  Future<void> _seek(Duration at, {bool play = false}) async {
-    await widget.player.seekTo(at);
-    if (play && mounted) await widget.player.play();
+  Future<void> _seek(Duration at, {int? resume}) async {
+    final player = widget.player;
+    if (resume == null) widget.beginSeek();
+    await player.seekTo(at);
+    if (resume != null &&
+        mounted &&
+        identical(widget.player, player) &&
+        widget.canResume(player, resume) &&
+        TickerMode.valuesOf(context).enabled) {
+      await player.play();
+    }
   }
 
   /// The position [seconds] on from now, inside the clip.

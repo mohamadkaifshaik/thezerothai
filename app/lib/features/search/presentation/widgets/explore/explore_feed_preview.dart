@@ -394,6 +394,7 @@ class _PreviewMediaState extends State<_PreviewMedia> {
 
   /// The player on screen reached playback.
   bool _playedOnce = false;
+  bool _enabled = true;
 
   late final ClipLink _link = ClipLink(
     _url,
@@ -420,6 +421,14 @@ class _PreviewMediaState extends State<_PreviewMedia> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final enabled = TickerMode.valuesOf(context).enabled;
+    final player = _player;
+    if (enabled != _enabled) {
+      _enabled = enabled;
+      if (player != null && _playedOnce && !_closing) {
+        unawaited(enabled ? player.play() : player.pause());
+      }
+    }
     final animation = ModalRoute.of(context)?.animation;
     if (animation == _routeAnimation) return;
     _routeAnimation?.removeStatusListener(_routeChanged);
@@ -455,6 +464,10 @@ class _PreviewMediaState extends State<_PreviewMedia> {
     final player = _player;
     if (player == null || _linking || _closing) return;
     final value = player.value;
+    if (!_enabled && value.isPlaying) {
+      unawaited(player.pause());
+      return;
+    }
     // A load that fails is [_load]'s to answer.
     if (!value.hasError || !_playedOnce || !_link.mayRenew) return;
     _linking = true;
@@ -489,8 +502,8 @@ class _PreviewMediaState extends State<_PreviewMedia> {
       if (!mounted || player != _player) return;
       await player.setVolume(_muted ? 0 : 1);
       if (!mounted || player != _player || _closing) return;
-      await player.play();
       _playedOnce = true;
+      if (_enabled) await player.play();
     } catch (_) {
       if (!mounted || player != _player) return;
       // The cached link may have run out.

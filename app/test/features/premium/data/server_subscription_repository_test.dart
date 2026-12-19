@@ -20,13 +20,16 @@ class _Source implements SubscriptionStatusSource {
   String identity = 'dzb_${'A' * 43}';
   Completer<String>? delayedIdentity;
 
+  Completer<SubscriptionAccess>? delayedRead;
   @override
-  Future<SubscriptionAccess> getAccess() async => SubscriptionAccess(
-    uid: uid,
-    tier: SubscriptionTier.free,
-    verification: SubscriptionVerification.noSubscription,
-    purchasesAvailable: sales,
-  );
+  Future<SubscriptionAccess> getAccess() async =>
+      delayedRead?.future ??
+      SubscriptionAccess(
+        uid: uid,
+        tier: SubscriptionTier.free,
+        verification: SubscriptionVerification.noSubscription,
+        purchasesAvailable: sales,
+      );
 
   @override
   Future<String> ensureBillingIdentity() async =>
@@ -97,6 +100,38 @@ void main() {
     );
   });
 
+  test('account access detaches from a stalled old read', () async {
+    final a = Completer<SubscriptionAccess>();
+    source.delayedRead = a;
+    final old = expectLater(repository.getAccess('a'), throwsStateError);
+    await pumpEventQueue();
+    currentUid = source.uid = 'b';
+    epoch.end();
+    repository.clearSession();
+    source.delayedRead = null;
+    expect((await repository.getAccess('b')).uid, 'b');
+    a.completeError(StateError('old'));
+    await old;
+  });
+  test('only a cancellation from this checkout releases its guard', () async {
+    await repository.getOfferings('a');
+    gateway.delayedPurchase = Completer<SubscriptionPurchaseResult>();
+    final purchase = repository.purchase('a', _offer);
+    await pumpEventQueue();
+    expect(repository.unresolvedPurchase, UnresolvedPurchase.verifying);
+    gateway.delayedPurchase!.complete(
+      const SubscriptionPurchaseResult(PurchaseDisposition.canceled),
+    );
+    await purchase;
+    expect(repository.unresolvedPurchase, isNull);
+    expect(await repository.getOfferings('a'), [_offer]);
+    gateway.delayedPurchase = null;
+    await repository.purchase('a', _offer);
+    gateway.restoreDisposition = PurchaseDisposition.canceled;
+    await repository.restore('a');
+    expect(repository.unresolvedPurchase, UnresolvedPurchase.verifying);
+    expect(await repository.getOfferings('a'), isEmpty);
+  });
   test('sales disabled blocks offers but permits identified restore', () async {
     source.sales = false;
     expect(await repository.getOfferings('a'), isEmpty);

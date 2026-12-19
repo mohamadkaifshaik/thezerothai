@@ -73,6 +73,9 @@ void main() {
       await unsupported.onSignedIn(_a, flag: E2eeFlag.on);
       expect(unsupported.status.value, VaultStatus.unsupported);
       expect(unsupported.signInStepDone, isTrue);
+      expect(unsupported.mayStart, isFalse);
+      await unsupported.retry();
+      expect(world.calls, isEmpty);
       final off = await signIn(_a, flag: E2eeFlag.unknown);
       expect((off.status.value, off.signInStepDone), (VaultStatus.off, true));
     });
@@ -182,6 +185,23 @@ void main() {
       expect(world.files.length, 1, reason: 'no second copy');
       expect(world.calls.where(_destructive), isEmpty);
     });
+
+    test(
+      'concurrent session ends and teardown close the handle once',
+      () async {
+        final s = await signIn(_a);
+        await Future.wait([
+          s.onSessionEnded(_a, SessionEnd.sessionLost),
+          s.onSessionEnded(_a, SessionEnd.sessionLost),
+          s.close(),
+        ]);
+        expect(
+          world.calls.where((call) => call == 'vault.close:$_a'),
+          hasLength(1),
+        );
+        expect(world.known(_a), isNotNull);
+      },
+    );
 
     test('the marker write fails after a new vault was created: closed, '
         'unavailable; the next launch finds the vault and writes the '

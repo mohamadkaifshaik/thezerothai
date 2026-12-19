@@ -29,6 +29,13 @@ EncryptionStatus of({
 );
 
 void main() {
+  test('engine failure offers neither setup nor reset', () {
+    final status = of(engineUnavailable: true);
+    expect(status.mayStart, isFalse);
+    expect(status.offersReset, isFalse);
+    expect(status.offersRetry, isFalse);
+  });
+
   group('one row per kind', () {
     final rows = <String, (EncryptionStatus, EncryptionStatusKind)>{
       'none (healthy)': (of(), EncryptionStatusKind.none),

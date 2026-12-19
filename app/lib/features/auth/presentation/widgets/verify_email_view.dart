@@ -9,6 +9,7 @@ import '../../../account/presentation/widgets/delete_account_link.dart';
 import '../../domain/auth_failure.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
+import '../bloc/verification_delivery_cubit.dart';
 import '../request_sign_out.dart';
 import 'auth_page_layout.dart';
 
@@ -36,10 +37,29 @@ class VerifyEmailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AuthBloc>().state;
+    return BlocBuilder<VerificationDeliveryCubit, VerificationDelivery>(
+      bloc: context.watch<AuthBloc>().verificationDelivery,
+      builder: _build,
+    );
+  }
+
+  Widget _build(BuildContext context, VerificationDelivery delivery) {
+    final state = context.read<AuthBloc>().state;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final busy = state.isSubmitting;
+    final busy =
+        state.isSubmitting ||
+        state.isSigningOut ||
+        delivery == VerificationDelivery.sending;
+    final feedback = switch (delivery) {
+      VerificationDelivery.idle => '',
+      VerificationDelivery.sending => 'Requesting a verification email…',
+      VerificationDelivery.accepted =>
+        'Verification email requested. Check your inbox and spam folder.',
+      VerificationDelivery.failed => 'We couldn’t request a verification email. Choose “Resend email” to try again.',
+      VerificationDelivery.throttled =>
+        const AuthFailure.tooManyRequests().message,
+    };
     void signOut() => unawaited(requestSignOut(context));
     final failure = state.failure?.message ?? '';
     // The same frame as the other sign-up pages (Create profile, Account
@@ -68,7 +88,7 @@ class VerifyEmailView extends StatelessWidget {
           AppPillButton(
             label: "I've verified",
             size: AppButtonSize.large,
-            busy: busy,
+            busy: state.isSubmitting,
             onPressed: busy
                 ? null
                 : () => context.read<AuthBloc>().add(
@@ -97,17 +117,22 @@ class VerifyEmailView extends StatelessWidget {
         if (banner != null && banner!.isNotEmpty)
           Text(banner!, style: theme.textTheme.titleSmall),
         Text(
-          'We sent a verification link to '
-          '${state.user?.email ?? 'your email'}. Open it, then come back and '
+          'Open the verification link for '
+          '${state.user?.email ?? 'your email'}. Then come back and '
           "choose \"I've verified\".",
           style: theme.textTheme.bodyLarge?.copyWith(color: muted),
         ),
-        if (failure.isNotEmpty)
+        if (failure.isNotEmpty || feedback.isNotEmpty)
           Semantics(
             liveRegion: true,
             child: Text(
-              failure,
-              style: TextStyle(color: theme.colorScheme.error),
+              failure.isNotEmpty ? failure : feedback,
+              style:
+                  failure.isNotEmpty ||
+                      delivery == VerificationDelivery.failed ||
+                      delivery == VerificationDelivery.throttled
+                  ? TextStyle(color: theme.colorScheme.error)
+                  : null,
             ),
           ),
       ],

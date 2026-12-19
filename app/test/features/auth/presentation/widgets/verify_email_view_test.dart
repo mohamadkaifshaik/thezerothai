@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/verify_email_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,6 +25,9 @@ void main() {
 
   setUp(() {
     authBloc = MockAuthBloc();
+    final delivery = VerificationDeliveryCubit();
+    addTearDown(delivery.close);
+    when(() => authBloc.verificationDelivery).thenReturn(delivery);
     when(() => authBloc.add(any())).thenReturn(null);
   });
 
@@ -37,6 +43,65 @@ void main() {
     email: 'a@example.com',
     emailVerified: false,
     isPasswordProvider: true,
+  );
+
+  testWidgets(
+    'announces request outcomes and disables resend during a request',
+    (tester) async {
+      whenListen(
+        authBloc,
+        Stream<AuthState>.empty(),
+        initialState: const AuthState(
+          status: AuthStatus.needsEmailVerification,
+          user: user,
+        ),
+      );
+      await tester.pumpWidget(wrap());
+      expect(find.textContaining('We sent'), findsNothing);
+      final delivery = authBloc.verificationDelivery;
+      final pending = Completer<void>();
+      final request = delivery.resend(() => pending.future);
+      await tester.pump();
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Resend email'))
+            .onPressed,
+        isNull,
+      );
+      pending.completeError(Exception('provider details'));
+      await request;
+      await tester.pump();
+      void expectAnnouncement(String message) {
+        expect(
+          find.ancestor(
+            of: find.textContaining(message),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics && widget.properties.liveRegion == true,
+            ),
+          ),
+          findsOneWidget,
+        );
+      }
+
+      expectAnnouncement('We couldn’t request');
+      expect(find.textContaining('provider details'), findsNothing);
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Resend email'))
+            .onPressed,
+        isNotNull,
+      );
+      await delivery.resend(
+        () async => throw const AuthFailure.tooManyRequests(),
+      );
+      await tester.pump();
+      expectAnnouncement('Too many attempts');
+      await delivery.resend(() async {});
+      await tester.pump();
+      expectAnnouncement('Verification email requested');
+      expect(find.textContaining('We sent'), findsNothing);
+    },
   );
 
   testWidgets('shows the pending email and a failure message', (tester) async {

@@ -2,6 +2,8 @@
 // section; fixed strings come from the addendum, the spec or the contract and are never reworded. Nothing here
 // claims more than the design allows.
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -495,6 +497,13 @@ const kRequiredNotOnThisDeviceBody = "Your message hasn't been sent.";
 const kNotOnThisDeviceText =
     "Encrypted messages aren't available on this device yet.";
 
+const kUnsupportedEncryptionHelp = 'How to access encrypted messages';
+
+const kUnsupportedEncryptionBody =
+    'The iOS app does not support encrypted messages yet. Open your chats '
+    'on an Android device or in a supported browser where you already set '
+    'up encryption. A new device cannot restore earlier messages.';
+
 /// Conversation reset: menu action.
 const kConversationResetAction = 'Reset encryption';
 
@@ -581,8 +590,9 @@ const kStatusHeldElsewhereBody =
 const kStatusEngineUnavailableTitle = 'Encrypted messaging unavailable';
 
 /// Engine unavailable, body.
-const kStatusEngineUnavailableBody =
-    'It tries again the next time you come back to the app.';
+const kStatusEngineUnavailableBody = kIsWeb
+    ? 'It tries again the next time you come back to the app.'
+    : 'Close and restart the app to use encrypted messages. If this continues, check for an app update.';
 
 /// Device limit, title.
 const kStatusDeviceLimitTitle = 'Device limit reached';

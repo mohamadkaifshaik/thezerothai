@@ -863,6 +863,47 @@ void main() {
       expect(rig.scheduled, hasLength(1));
     });
 
+    for (final elapsed in [-30, 20, 80]) {
+      test(
+        'restart after $elapsed seconds respects the sealed retry time',
+        () async {
+          await setUpJoined();
+          rig.server.sendScript.add((
+            error: const ScreeningUnavailableException(
+              'busy',
+              retryAfter: Duration(minutes: 1),
+            ),
+            stored: false,
+          ));
+          await send('l1');
+          final first = rig.server.sends.single;
+          rig.clock.advance(Duration(seconds: elapsed));
+          await rig.restart();
+          rig.scheduled.clear();
+          if (elapsed < 60) {
+            await drain();
+            await drain();
+            expect(rig.server.sends, hasLength(1));
+            final wait = rig.scheduled.single;
+            expect(
+              wait.delay,
+              Duration(seconds: elapsed < 0 ? 60 : 60 - elapsed),
+            );
+            rig.clock.advance(wait.delay);
+            wait.run();
+            await rig.sender.settled(_c1);
+          } else {
+            rig.server.sendScript.add(lost);
+            await drain();
+            expect(await outbox(), hasLength(1));
+          }
+          expect(rig.server.sends, hasLength(2));
+          expect(rig.server.sends.last.same(first), isTrue);
+          expect(encrypts(), 1);
+        },
+      );
+    }
+
     test('after a restart a stage-encrypted row is resent byte for byte '
         'with the same key', () async {
       await setUpJoined();
@@ -2274,10 +2315,13 @@ void main() {
       expect(rig.server.sends, hasLength(1), reason: 'the retry time');
       rig.sender.reset();
       expect(rig.sender.memoryEntries, 0);
-      // No retry time any more, and two attempts again, not one.
-      rig.server.sendScript.addAll([lost, lost]);
+      // The vault still owns the retry time across a sender reset.
       await drain();
-      expect(rig.server.sends, hasLength(3));
+      expect(rig.server.sends, hasLength(1));
+      rig.clock.advance(const Duration(hours: 1));
+      rig.server.sendScript.add(lost);
+      await drain();
+      expect(rig.server.sends, hasLength(2));
 
       // The typed error of a refusal.
       rig.server.sendScript.add((
@@ -2285,7 +2329,7 @@ void main() {
         stored: false,
       ));
       await drain();
-      expect(rig.server.sends, hasLength(4));
+      expect(rig.server.sends, hasLength(3));
       expect((await row()).error, isA<ValidationException>());
       rig.sender.reset();
       expect(rig.sender.memoryEntries, 0);
@@ -2294,7 +2338,7 @@ void main() {
       expect(failed.error, isNull);
       // The row itself is the vault's: still failed, nothing is sent.
       await drain();
-      expect(rig.server.sends, hasLength(4));
+      expect(rig.server.sends, hasLength(3));
     });
 
     test('reset drops the rerun a joined call asked for', () async {

@@ -21,6 +21,8 @@ import '../../domain/processing_cancellation.dart';
 import '../../domain/unusual_aspect.dart';
 import '../../domain/video_edit.dart';
 
+part 'video_pick_job.dart';
+
 /// Shown when a keyboard GIF arrives while GIFs are off.
 const kGifOffMessage = 'GIFs are not available right now.';
 
@@ -319,49 +321,45 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
     if (_picking || !state.isEmpty) return;
     _picking = true;
     final id = _uuid.v4();
-    final cancellation = ProcessingCancellation();
+    final job = _VideoPickJob(_videos);
+    final cancellation = job.cancellation;
     _processing[id] = cancellation;
     emit(
       AttachmentsState(
         items: [Attachment(id: id, kind: AttachmentKind.video)],
       ),
     );
-    XFile? kept;
+    bool current() =>
+        !isClosed &&
+        !_closeRequested &&
+        identical(_processing[id], cancellation) &&
+        !cancellation.isCancelled &&
+        state.items.any((a) => a.id == id);
+
     try {
-      final picked = await _videos.choose(fromFiles: fromFiles);
-      if (picked == null) {
-        if (!isClosed) remove(id);
+      final result = await job.prepare(
+        _processor,
+        fromFiles,
+        chooseProject,
+        current,
+      );
+      if (!current()) return;
+      if (result == null) {
+        remove(id);
         return;
       }
-      await checkPickedSourceSize(picked);
-      cancellation.throwIfCancelled();
-      kept = await _videos.keep(picked);
-      VideoProject? project;
-      if (chooseProject != null) {
-        project = await chooseProject(kept.path);
-        if (project == null) {
-          if (!isClosed && state.items.any((a) => a.id == id)) remove(id);
-          return;
-        }
-        if (identical(project, uneditedVideo)) project = null;
-      }
-      final image = await _videos.render(
-        kept,
-        project,
-        _processor,
-        cancellation,
-      );
-      if (isClosed || !state.items.any((a) => a.id == id)) return;
-      _videoOriginals[id] = kept;
-      kept = null;
+      final (:image, :project) = result;
+      _videoOriginals[id] = job.take();
       if (project != null) _videoEdits[id] = project;
       _update(
         id,
         (a) => a.copyWith(status: AttachmentStatus.ready, image: image),
       );
       _uploadVideoEarly(id);
+    } on ImageProcessingCancelled {
+      return;
     } catch (error) {
-      if (!isClosed && state.items.any((a) => a.id == id)) {
+      if (current()) {
         emit(
           AttachmentsState(
             refusal: error is FormatException
@@ -372,7 +370,7 @@ class AttachmentsCubit extends Cubit<AttachmentsState> {
       }
     } finally {
       // Not attached: the copy goes.
-      if (kept != null) unawaited(_videos.release(kept));
+      job.dispose();
       _processing.remove(id);
       _picking = false;
     }

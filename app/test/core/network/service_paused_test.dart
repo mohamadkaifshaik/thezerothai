@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:connectrpc/connect.dart' as connect;
@@ -121,12 +122,80 @@ void main() {
       expect(seen, [ServicePauseStatus.checking, ServicePauseStatus.running]);
     });
 
-    test('markPaused is a no-op while a recheck runs', () async {
-      final cubit = ServicePausedCubit(probe: () async => false)..markPaused();
-      final done = cubit.recheck();
+    test('only a check started after the latest refusal can resume', () async {
+      final first = Completer<bool>();
+      var calls = 0;
+      final cubit = ServicePausedCubit(
+        probe: () => ++calls == 1 ? first.future : Future.value(false),
+      )..markPaused();
+      addTearDown(cubit.close);
+      final states = <ServicePauseStatus>[];
+      final subscription = cubit.stream.listen(states.add);
+      final check = cubit.recheck();
       cubit.markPaused();
-      await done;
+      cubit.markPaused();
+      expect(cubit.state, ServicePauseStatus.checking);
+      first.complete(false);
+      await check;
+      expect(cubit.state, ServicePauseStatus.paused);
+      expect(calls, 1);
+      await cubit.recheck();
       expect(cubit.state, ServicePauseStatus.running);
+      expect(calls, 2);
+      await Future<void>.delayed(Duration.zero);
+      await subscription.cancel();
+      expect(states, [
+        ServicePauseStatus.checking,
+        ServicePauseStatus.paused,
+        ServicePauseStatus.checking,
+        ServicePauseStatus.running,
+      ]);
+    });
+
+    test('overlapping retries share one pending result', () async {
+      final answer = Completer<bool>();
+      var calls = 0;
+      final cubit = ServicePausedCubit(
+        probe: () {
+          calls++;
+          return answer.future;
+        },
+      )..markPaused();
+      addTearDown(cubit.close);
+      final first = cubit.recheck();
+      final second = cubit.recheck();
+      expect(calls, 1);
+      expect(second, same(first));
+      answer.complete(false);
+      await second;
+      expect(cubit.state, ServicePauseStatus.running);
+      await cubit.recheck();
+      expect(calls, 1);
+    });
+
+    test('missing and throwing probes keep the pause visible', () async {
+      for (final cubit in [
+        ServicePausedCubit(),
+        ServicePausedCubit(probe: () => throw StateError('offline')),
+      ]) {
+        addTearDown(cubit.close);
+        cubit.markPaused();
+        await cubit.recheck();
+        expect(cubit.state, ServicePauseStatus.paused);
+      }
+    });
+
+    test('closing during a check ignores late results and refusals', () async {
+      final answer = Completer<bool>();
+      final cubit = ServicePausedCubit(probe: () => answer.future)
+        ..markPaused();
+      final check = cubit.recheck();
+      await cubit.close();
+      answer.complete(false);
+      await check;
+      cubit.markPaused();
+      await cubit.recheck();
+      expect(cubit.state, ServicePauseStatus.checking);
     });
   });
 
@@ -136,10 +205,11 @@ void main() {
       'https://api.example.test',
     );
 
-    test('403 is still paused; 200 and 401 are not', () async {
-      expect(await probe(403), isTrue);
+    test('only the health handler’s 200 confirms recovery', () async {
       expect(await probe(200), isFalse);
-      expect(await probe(401), isFalse);
+      for (final status in [302, 401, 403, 404, 429, 500, 503]) {
+        expect(await probe(status), isTrue, reason: 'HTTP $status');
+      }
     });
 
     test('a network error keeps the screen', () async {

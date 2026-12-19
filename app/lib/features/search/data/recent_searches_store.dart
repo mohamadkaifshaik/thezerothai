@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import '../../../core/storage/app_database.dart';
 
+import 'recent_search_queue.dart';
+
 /// Most recent searches kept per account.
 const kRecentSearchesMax = 10;
 
@@ -33,13 +35,14 @@ class DatabaseRecentSearchesStore implements RecentSearchesStore {
   DatabaseRecentSearchesStore(this._database);
 
   final AppDatabase _database;
+  late final _queue = RecentSearchQueue.forDatabase(_database);
 
   /// The `AppSettingEntries` key of [uid].
   static String key(String uid) =>
       '${kAccountSettingPrefix}recent_searches:$uid';
 
   @override
-  Future<List<String>> read(String uid) => _load(uid);
+  Future<List<String>> read(String uid) => _queue.run(uid, () => _load(uid));
 
   @override
   Future<void> add(String uid, String query) {
@@ -53,7 +56,14 @@ class DatabaseRecentSearchesStore implements RecentSearchesStore {
       _update(uid, (list) => [...list.where((e) => e != query)]);
 
   @override
-  Future<void> clear(String uid) => _database.deleteSetting(key(uid));
+  Future<void> clear(String uid) {
+    final epoch = _database.sessionEpoch.value;
+    return _queue.run(uid, () async {
+      if (_database.sessionEpoch.allows(epoch)) {
+        await _database.deleteSetting(key(uid));
+      }
+    });
+  }
 
   Future<List<String>> _load(String uid) async {
     final raw = await _database.readSetting(key(uid));
@@ -72,21 +82,21 @@ class DatabaseRecentSearchesStore implements RecentSearchesStore {
 
   // Read-modify-write under the epoch read first: if the session ends in
   // between, the guarded write is dropped.
-  Future<void> _update(
-    String uid,
-    List<String> Function(List<String>) change,
-  ) async {
+  Future<void> _update(String uid, List<String> Function(List<String>) change) {
     final epoch = _database.sessionEpoch.value;
-    final next = change(await _load(uid)).take(kRecentSearchesMax).toList();
-    if (!_database.sessionEpoch.allows(epoch)) return;
-    if (next.isEmpty) {
-      await _database.deleteSetting(key(uid));
-      return;
-    }
-    await _database.writeAccountSetting(
-      key(uid),
-      jsonEncode(next),
-      epoch: epoch,
-    );
+    return _queue.run(uid, () async {
+      if (!_database.sessionEpoch.allows(epoch)) return;
+      final next = change(await _load(uid)).take(kRecentSearchesMax).toList();
+      if (!_database.sessionEpoch.allows(epoch)) return;
+      if (next.isEmpty) {
+        await _database.deleteSetting(key(uid));
+        return;
+      }
+      await _database.writeAccountSetting(
+        key(uid),
+        jsonEncode(next),
+        epoch: epoch,
+      );
+    });
   }
 }

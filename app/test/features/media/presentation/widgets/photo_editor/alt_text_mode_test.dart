@@ -39,7 +39,7 @@ void main() {
     await tester.pump();
     expect(find.text('1001 / 1000'), findsOneWidget);
     expect(doneEnabled(tester), isFalse);
-    await tester.tap(find.text('Done'), warnIfMissed: false);
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(h.closed, isFalse);
   });

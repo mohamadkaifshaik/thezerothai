@@ -7,6 +7,7 @@ import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -33,6 +34,107 @@ void main() {
   });
 
   group('AuthBloc', () {
+    const signup = AuthEmailSignUpRequested(
+      email: 'a@example.com',
+      password: 'password1',
+    );
+    const resend = AuthEmailVerificationResendRequested();
+
+    test(
+      'early auth event retains first failure and blocks duplicate requests',
+      () async {
+        final first = Completer<({String uid, bool accepted})?>();
+        final retry = Completer<void>();
+        final bloc = AuthBloc(authRepository: authRepository);
+        addTearDown(bloc.close);
+        final delivery = bloc.verificationDelivery;
+        Future<({String uid, bool accepted})?> create() => authRepository
+            .signUpWithEmail(email: signup.email, password: signup.password);
+        when(create).thenAnswer((_) => first.future);
+        when(authRepository.sendEmailVerification)
+            .thenAnswer((_) => retry.future);
+        bloc.add(signup);
+        await pumpEventQueue();
+        bloc.add(const AuthUserChanged(unverifiedUser));
+        await pumpEventQueue();
+        bloc
+          ..add(signup)
+          ..add(resend);
+        await pumpEventQueue();
+        expect(delivery.state, VerificationDelivery.sending);
+        verifyNever(authRepository.sendEmailVerification);
+        first.complete((uid: 'uid-1', accepted: false));
+        await pumpEventQueue();
+        expect(delivery.state, VerificationDelivery.failed);
+        expect(bloc.state.status, AuthStatus.needsEmailVerification);
+        expect(bloc.state.failure, isNull);
+        bloc
+          ..add(resend)
+          ..add(resend);
+        await pumpEventQueue();
+        expect(delivery.state, VerificationDelivery.sending);
+        expect(bloc.state.isSubmitting, isFalse);
+        retry.complete();
+        await pumpEventQueue();
+        expect(delivery.state, VerificationDelivery.accepted);
+        verify(create).called(1);
+        verify(authRepository.sendEmailVerification).called(1);
+      },
+    );
+
+    test(
+      'repeated session snapshots keep a pending resend on the profile screen',
+      () async {
+        final bloc = AuthBloc(authRepository: authRepository);
+        addTearDown(bloc.close);
+        final retry = Completer<void>();
+        when(authRepository.sendEmailVerification)
+            .thenAnswer((_) => retry.future);
+        bloc.add(const AuthUserChanged(verifiedUser));
+        await pumpEventQueue();
+        bloc.add(resend);
+        await pumpEventQueue();
+        bloc.add(const AuthUserChanged(verifiedUser));
+        await pumpEventQueue();
+        bloc.add(resend);
+        await pumpEventQueue();
+        expect(bloc.verificationDelivery.state, VerificationDelivery.sending);
+        retry.completeError(const AuthFailure.tooManyRequests());
+        await pumpEventQueue();
+        expect(bloc.verificationDelivery.state, VerificationDelivery.throttled);
+        expect(bloc.state.failure, isNull);
+        verify(authRepository.sendEmailVerification).called(1);
+      },
+    );
+
+    test('late auth event preserves acceptance and sign-out discards pending resend', () async {
+      final bloc = AuthBloc(authRepository: authRepository);
+      addTearDown(bloc.close);
+      when(
+        () => authRepository.signUpWithEmail(
+          email: signup.email,
+          password: signup.password,
+        ),
+      ).thenAnswer((_) async => (uid: 'uid-1', accepted: true));
+      final retry = Completer<void>();
+      when(authRepository.sendEmailVerification)
+          .thenAnswer((_) => retry.future);
+      bloc.add(signup);
+      await pumpEventQueue();
+      bloc.add(const AuthUserChanged(unverifiedUser));
+      await pumpEventQueue();
+      expect(bloc.verificationDelivery.state, VerificationDelivery.accepted);
+      bloc.add(resend);
+      await pumpEventQueue();
+      bloc.add(const AuthUserChanged(null));
+      await pumpEventQueue();
+      bloc.add(const AuthUserChanged(unverifiedUser));
+      await pumpEventQueue();
+      retry.complete();
+      await pumpEventQueue();
+      expect(bloc.verificationDelivery.state, VerificationDelivery.idle);
+    });
+
     test('initial state is unknown, no user', () {
       final bloc = AuthBloc(authRepository: authRepository);
       expect(bloc.state, const AuthState());
@@ -372,6 +474,32 @@ void main() {
       await bloc.close();
     });
 
+    test(
+      'delayed sign-out cannot sign out a later login with the same UID',
+      () async {
+        final gate = Completer<void>();
+        final bloc = AuthBloc(
+          authRepository: authRepository,
+          beforeSignOut: () => gate.future,
+        )..add(const AuthSubscriptionRequested());
+        addTearDown(bloc.close);
+        users.add(verifiedUser);
+        await pumpEventQueue();
+        bloc.add(const AuthSignOutRequested(uid: 'uid-1'));
+        await pumpEventQueue();
+        expect(bloc.state.isSigningOut, isTrue);
+        users
+          ..add(null)
+          ..add(verifiedUser);
+        await pumpEventQueue();
+        gate.complete();
+        await pumpEventQueue();
+        verifyNever(() => authRepository.signOut());
+        expect(bloc.state.user, verifiedUser);
+        expect(bloc.state.isSigningOut, isFalse);
+      },
+    );
+
     test('a failed sign-out (the user still signed in) disarms the intent '
         'and says so: a later revoke is sessionLost', () async {
       when(() => authRepository.signOut()).thenThrow(StateError('offline'));
@@ -391,6 +519,7 @@ void main() {
         await pumpEventQueue();
         expect(bloc.state.user, verifiedUser);
         expect(failedCalls, 1);
+        expect(bloc.state.failure, AuthBloc.signOutFailure);
         users.add(null);
         await pumpEventQueue();
         expect(bloc.state.lastSessionEnd, SessionEnd.sessionLost);
@@ -424,6 +553,7 @@ void main() {
         expect(bloc.state.user, isNull);
         expect(bloc.state.lastSessionEnd, SessionEnd.userSignedOut);
         expect(failedCalls, 0);
+        expect(bloc.state.failure, isNull);
         await bloc.close();
         done.complete();
       }, (error, _) => errors.add(error));

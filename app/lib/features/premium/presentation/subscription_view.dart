@@ -13,6 +13,7 @@ class SubscriptionView {
     required this.hasStoreUi,
     required this.canBuy,
     required this.message,
+    this.lastCheck,
   });
 
   factory SubscriptionView.of(
@@ -35,13 +36,13 @@ class SubscriptionView {
         state.offerings.length == 1 &&
         state.access?.purchasesAvailable == true &&
         tier == SubscriptionTier.free;
-    final message = switch (state.phase) {
+    final status = switch (state.phase) {
       SubscriptionPhase.signedOut => 'Sign in to view your subscription.',
       SubscriptionPhase.loading => 'Loading subscription…',
       SubscriptionPhase.purchasing =>
         'Complete the subscription action in the store.',
       SubscriptionPhase.verifying =>
-        'Checking your subscription. Refresh in a moment.',
+        'Your purchase is still being verified. Please do not buy again.',
       SubscriptionPhase.pending => 'Payment is pending approval.',
       SubscriptionPhase.unavailable =>
         'Subscription status is unavailable. Please try again.',
@@ -56,12 +57,20 @@ class SubscriptionView {
               : 'New subscriptions are currently unavailable.',
       },
     };
+    final checked = state.lastChecked?.toLocal();
+    final waiting =
+        state.phase == SubscriptionPhase.verifying ||
+        state.phase == SubscriptionPhase.pending;
+    final lastCheck = waiting && checked != null
+        ? 'Last checked ${checked.toString().substring(0, 16)}'
+        : null;
     return SubscriptionView(
       busy: busy,
       tier: tier,
       hasStoreUi: hasStoreUi,
       canBuy: canBuy,
-      message: message,
+      message: status,
+      lastCheck: lastCheck,
     );
   }
 
@@ -70,4 +79,5 @@ class SubscriptionView {
   final bool hasStoreUi;
   final bool canBuy;
   final String message;
+  final String? lastCheck;
 }

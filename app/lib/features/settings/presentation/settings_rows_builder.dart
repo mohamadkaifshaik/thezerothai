@@ -427,8 +427,7 @@ _SettingsRows _rowsFor(
   // here: the destination is gone, so it is the only way in.
   final messagesEntry = messaging == MessagingAccess.readOnly;
 
-  // Encrypted messages: with access full or manage only (hidden and
-  // unsupported have no row). The subtitle is the status card's title while
+  // Unsupported platforms show help only when the feature is enabled. The subtitle is the status card's title while
   // the status blocks messaging or the user has to act on the device (the
   // device limit, an unusable device record); no device call is made from
   // this list.
@@ -442,9 +441,13 @@ _SettingsRows _rowsFor(
   );
   final encryptionRow =
       encryptionAccess == EncryptionAccess.full ||
-          encryptionAccess == EncryptionAccess.manage
+          encryptionAccess == EncryptionAccess.manage ||
+          (encryptionAccess == EncryptionAccess.unsupported &&
+              isFeatureEnabled(context, kFeatureE2eeDm))
       ? _EncryptionRow(
-          statusLine: encryptionStatusLine,
+          statusLine: encryptionAccess == EncryptionAccess.unsupported
+              ? kEncryptionSettingsUnavailableTitle
+              : encryptionStatusLine,
           port: context.read<EncryptedMessaging?>(),
           selected: isSelected(AppRouter.encryptionSettingsPath),
           onTap: () => open(AppRouter.encryptionSettingsPath),

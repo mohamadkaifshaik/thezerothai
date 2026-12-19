@@ -107,6 +107,48 @@ void main() {
     await cubit.close();
   });
 
+  test('B retries independently and A cannot detach that retry', () async {
+    await cubit.setAccount('a');
+    final a = Completer<SubscriptionAccess>();
+    final b = Completer<SubscriptionAccess>();
+    repo.access = (uid) =>
+        uid == 'a' ? a.future : Future.error(StateError('offline'));
+    final old = cubit.refreshIfStale(maxAge: Duration.zero);
+    epoch.end();
+    await cubit.setAccount('b');
+    expect(cubit.state.phase, SubscriptionPhase.unavailable);
+    repo.access = (_) => b.future;
+    final retry = cubit.refreshIfStale();
+    expect(repo.accessLoads, 4);
+    a.complete(_free('a'));
+    await old;
+    expect(cubit.refreshIfStale(), same(retry));
+    b.complete(_free('b'));
+    await retry;
+    expect(cubit.state.access?.uid, 'b');
+  });
+
+  test(
+    'free and failed rechecks never release an uncertain checkout',
+    () async {
+      repo.access = (uid) async => _free(uid, sales: true);
+      await cubit.setAccount('a');
+      repo.transaction = () async => throw StateError('timeout');
+      await cubit.showPaywall();
+      expect(cubit.state.phase, SubscriptionPhase.verifying);
+      repo.access = (_) async => throw StateError('offline');
+      await cubit.refresh();
+      expect(cubit.state.phase, SubscriptionPhase.verifying);
+      repo.access = (uid) async => _free(uid, sales: true);
+      for (var i = 0; i < 3; i++) {
+        await cubit.refresh(loadOfferings: true);
+        await cubit.showPaywall();
+        expect(cubit.state.lastChecked, isNotNull);
+        expect(cubit.state.offerings, isEmpty);
+      }
+      expect(repo.paywalls, 1);
+    },
+  );
   testWidgets(
     'Plus checkout uses the displayed package and waits for verification',
     (tester) async {
@@ -125,10 +167,9 @@ void main() {
       expect(repo.purchases, 1);
       expect(repo.paywalls, 0);
       expect(buy, findsNothing);
-      expect(
-        find.text('Checking your subscription. Refresh in a moment.'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('still being verified'), findsOneWidget);
+      expect(find.textContaining('Last checked'), findsOneWidget);
+      expect(find.text('Get help'), findsOneWidget);
       repo.access = (uid) async => SubscriptionAccess(
         uid: uid,
         tier: SubscriptionTier.plus,
@@ -173,17 +214,20 @@ void main() {
     expect(cubit.state.phase, SubscriptionPhase.ready);
   });
 
-  test('setAccount defers store offerings until Plus UI requests them', () async {
-    repo.access = (uid) async => _free(uid, sales: true);
-    await cubit.setAccount('a');
-    expect(cubit.state.phase, SubscriptionPhase.ready);
-    expect(repo.accessLoads, 1);
-    expect(repo.offeringLoads, 0);
-    expect(cubit.state.offerings, isEmpty);
-    await cubit.ensureOfferingsLoaded();
-    expect(repo.offeringLoads, 1);
-    expect(cubit.state.offerings, [_offering]);
-  });
+  test(
+    'setAccount defers store offerings until Plus UI requests them',
+    () async {
+      repo.access = (uid) async => _free(uid, sales: true);
+      await cubit.setAccount('a');
+      expect(cubit.state.phase, SubscriptionPhase.ready);
+      expect(repo.accessLoads, 1);
+      expect(repo.offeringLoads, 0);
+      expect(cubit.state.offerings, isEmpty);
+      await cubit.ensureOfferingsLoaded();
+      expect(repo.offeringLoads, 1);
+      expect(cubit.state.offerings, [_offering]);
+    },
+  );
 
   test('closing management without a purchase permits checkout', () async {
     repo.access = (uid) async => _free(uid, sales: true);

@@ -111,7 +111,21 @@ class GraphRepository {
   final AppDatabase _database;
   final DateTime Function() _now;
 
-  final Map<String, graph.Relationship> _relationships = {};
+  Map<String, graph.Relationship> _byId = {};
+  // Each confirmed write invalidates older reads for this user only.
+  final _revisions = <String, int>{};
+  late int _cacheEpoch = _database.sessionEpoch.cacheValue;
+
+  // The first live claim can change the owner before the root widget has
+  // observed a previous user. Invalidate even without a widget reset.
+  void _checkEpoch() {
+    if (!_database.sessionEpoch.allowsCache(_cacheEpoch)) clearCache();
+  }
+
+  Map<String, graph.Relationship> get _relationships {
+    _checkEpoch();
+    return _byId;
+  }
 
   final StreamController<RelationshipChange> _relationshipChanges =
       StreamController<RelationshipChange>.broadcast();
@@ -135,10 +149,11 @@ class GraphRepository {
   /// waiting on the network.
   Future<void> primeFromDatabase() async {
     final epoch = _database.sessionEpoch.cacheValue;
+    final target = _relationships;
     final ids = await _database.cachedFollowingIds();
     if (!_database.sessionEpoch.allowsCache(epoch)) return;
     for (final id in ids) {
-      _relationships.putIfAbsent(
+      target.putIfAbsent(
         id,
         () => graph.Relationship(
           userId: id,
@@ -167,6 +182,11 @@ class GraphRepository {
         relationship.followState == graph.FollowState.FOLLOW_STATE_FOLLOWING;
     final followDelta = (isFollowing ? 1 : 0) - (wasFollowing ? 1 : 0);
     _relationships[relationship.userId] = relationship;
+    _revisions.update(
+      relationship.userId,
+      (value) => value + 1,
+      ifAbsent: () => 1,
+    );
     if (!_relationshipChanges.isClosed) {
       _relationshipChanges.add(
         RelationshipChange(
@@ -204,6 +224,7 @@ class GraphRepository {
     List<String> userIds,
   ) async {
     final epoch = _database.sessionEpoch.cacheValue;
+    final cache = _relationships;
     final ids = userIds.toSet().toList();
     final misses = ids.where((id) => !_relationships.containsKey(id)).toList();
     for (var i = 0; i < misses.length; i += _maxRelationshipsPerCall) {
@@ -215,8 +236,16 @@ class GraphRepository {
           graph.GetRelationshipsRequest(userIds: misses.sublist(i, end)),
         ),
       );
+      // A profile fallback only fills misses. A mutation may have filled
+      // one while this batch was in flight.
+      if (!identical(cache, _byId) ||
+          !_database.sessionEpoch.allowsCache(epoch)) {
+        break;
+      }
       for (final relationship in response.relationships) {
-        _cache(relationship, epoch);
+        if (relationship.userId.isNotEmpty) {
+          cache.putIfAbsent(relationship.userId, () => relationship);
+        }
       }
     }
     return {
@@ -249,6 +278,9 @@ class GraphRepository {
   Future<ProfileRelationship> profileRelationshipFor(String userId) async {
     final epoch = _database.sessionEpoch.cacheValue;
     final now = _now();
+    _checkEpoch();
+    final revision = _revisions[userId];
+    final cache = _byId;
     final until = _profileRelationshipUnavailableUntil;
     final unavailable = until != null && now.isBefore(until);
     final known = _followedBy[userId];
@@ -266,8 +298,15 @@ class GraphRepository {
           graph.GetProfileRelationshipRequest(userId: userId),
         );
         final relationship = _withUserId(response.relationship, userId);
-        _cache(relationship, epoch);
-        if (_database.sessionEpoch.allowsCache(epoch)) {
+        if (identical(cache, _byId) &&
+            _database.sessionEpoch.allowsCache(epoch)) {
+          if (_revisions[userId] != revision) {
+            return ProfileRelationship(
+              relationship: cache[userId]!,
+              followedBy: _followedBy[userId]?.$1,
+            );
+          }
+          _cache(relationship, epoch);
           _followedBy[userId] = (response.followedBy, _now());
         }
         return ProfileRelationship(
@@ -486,6 +525,7 @@ class GraphRepository {
   /// Whether the follow-requests list was refused (FEATURE_DISABLED or
   /// UNIMPLEMENTED) less than [kFollowRequestsBackoff] ago.
   bool get followRequestsUnavailable {
+    _checkEpoch();
     final until = _followRequestsUnavailableUntil;
     return until != null && _now().isBefore(until);
   }
@@ -602,7 +642,10 @@ class GraphRepository {
   /// Wipes the session cache. Call on sign-out so the next user on a shared
   /// device never sees a stale relationship (privacy: the privacy rule).
   void clearCache() {
-    _relationships.clear();
+    // Detach any outstanding prime, including clears within one epoch.
+    _byId = {};
+    _revisions.clear();
+    _cacheEpoch = _database.sessionEpoch.cacheValue;
     _followedBy.clear();
     _profileRelationshipUnavailableUntil = null;
     _followRequestsUnavailableUntil = null;

@@ -998,12 +998,15 @@ extension _Walks on MessageReceiver {
     final seq = ++_seq;
     final listed = await _listOrdered(id, w);
     if (listed.outcome != null) return _StepEnd.stop(listed.outcome!);
+    if (!pass.live) return _StepEnd.stale;
+    final validation = listed.page == null
+        ? null
+        : await _validatePage(pass, id, w, listed.page!);
     return _locks.run(id, () async {
       if (!pass.live) return _StepEnd.stale;
       final fresh = _slotOf(await _readReceive(pass.vault, id), slot);
       if (fresh == null ||
-          fresh.pair != w.pair ||
-          fresh.t != w.t ||
+          !_matchesCursor(fresh, w) ||
           context.serial != serial) {
         return _StepEnd.stale;
       }
@@ -1014,6 +1017,7 @@ extension _Walks on MessageReceiver {
         slot,
         fresh,
         listed.page!,
+        validation: validation,
         listSeq: seq,
         onTokenSaved: onTokenSaved,
       );
@@ -1075,7 +1079,7 @@ extension _Walks on MessageReceiver {
       pass.check(v);
       final record = await _readReceive(v, id);
       final now = _slotOf(record, slot);
-      if (now == null || now.pair != fresh.pair || now.t != fresh.t) return;
+      if (now == null || !_matchesCursor(now, fresh)) return;
       await v.transaction(
         (tx) =>
             _records.putIn(tx, id, _withSlot(record, slot, now.restarted())),
@@ -1096,37 +1100,20 @@ extension _Walks on MessageReceiver {
     _Slot slot,
     WalkEntry w,
     pb.ListEpochMessagesResponse page, {
+    _CheckedPage? validation,
     required int listSeq,
     void Function()? onTokenSaved,
   }) async {
     final context = _contexts.of(id);
-    // §3.3: the order check, before anything is processed.
-    if (page.messages.length > _pageSize ||
-        // M2: the server names a next page only after a full one; an empty
-        // or short page with a next token could be served without end.
-        (page.nextPageToken.isNotEmpty && page.messages.length < _pageSize)) {
-      context.orderViolation++;
-      return _StepEnd.stop(_backOff(context));
-    }
-    if (page.order != EpochMessageOrder.EPOCH_MESSAGE_ORDER_CREATED_AT) {
-      context.orderMissing++;
-      return _StepEnd.stop(_backOff(context));
-    }
-    // A message whose time this client cannot hold and that already has a
-    // row (the live path stored it at time 0) is skipped by id: it takes no
-    // part in the order check or in the recorded position, so its walk can
-    // finish. Without a row such a message still refuses the page.
-    final messages = <pb.Message>[];
-    for (final m in page.messages) {
-      if (!_timeConverts(m) &&
-          _messageIdShape.hasMatch(m.id) &&
-          await pass.vault.hasMessage(id, m.id)) {
-        continue;
+    // A sink already owns the conversation lock when it starts listing.
+    final checked = validation ?? await _validatePage(pass, id, w, page);
+    final messages = checked.messages;
+    if (messages == null) {
+      if (checked.missing) {
+        context.orderMissing++;
+      } else {
+        context.orderViolation++;
       }
-      messages.add(m);
-    }
-    if (!_inOrder(messages, w)) {
-      context.orderViolation++;
       return _StepEnd.stop(_backOff(context));
     }
     // §5.1 rule 4: the group for the pair.
@@ -1189,7 +1176,7 @@ extension _Walks on MessageReceiver {
       tokenWritten = false;
       final record = await _readReceive(v, id);
       final now = _slotOf(record, slot);
-      if (now == null || now.pair != w.pair || now.t != w.t) return null;
+      if (now == null || !_matchesCursor(now, w)) return null;
       final token = saveEnd && sync.sinceToken == end.sentWith
           ? end.token
           : null;
@@ -1311,28 +1298,6 @@ extension _Walks on MessageReceiver {
     }
     return true;
   });
-
-  /// §3.3: every id is 32 lower-case hex and every set time one [_micros]
-  /// holds (a page position is recorded, and a record holding any other id
-  /// or a time above 2^53 - 1 would not decode); strictly ascending by
-  /// (created_at, id); a continuation page starts after [w]'s last
-  /// position, a listing-start page after its settle floor.
-  bool _inOrder(List<pb.Message> messages, WalkEntry w) {
-    if (messages.isEmpty) return true;
-    WalkPos? previous;
-    for (final m in messages) {
-      if (!_messageIdShape.hasMatch(m.id) || !_timeConverts(m)) return false;
-      final p = _posOf(m);
-      if (previous != null && p.compareTo(previous) <= 0) return false;
-      previous = p;
-    }
-    final first = _posOf(messages.first);
-    final l = w.l;
-    final f = w.f;
-    if (!w.r && l != null && first.compareTo(l) <= 0) return false;
-    if (w.r && f != null && first.compareTo(f) <= 0) return false;
-    return true;
-  }
 
   /// The walk backoff (1 min doubling to 1 h, memory).
   ReceiveOutcome _backOff(ConversationContext context) {

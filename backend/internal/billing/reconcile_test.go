@@ -70,3 +70,55 @@ func TestReconcileRejectsUnverifiedAndFencedResults(t *testing.T) {
 		})
 	}
 }
+
+// A verification generation orders account snapshots. It cannot identify a
+// checkout or turn an older Free response into proof of cancellation.
+type orderedReadbacks struct {
+	binding    Binding
+	generation int64
+	latest     Snapshot
+}
+
+func (s *orderedReadbacks) BeginVerification(context.Context, string) (Binding, int64, error) {
+	s.generation++
+	return s.binding, s.generation, nil
+}
+
+func (s *orderedReadbacks) CommitVerification(_ context.Context, b Binding, generation int64, result Snapshot) error {
+	if generation != s.generation || b != s.binding {
+		return ErrUnavailable
+	}
+	s.latest = result
+	return nil
+}
+
+func TestLateFreeReadCannotReplaceNewerPaidVerification(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	store := &orderedReadbacks{binding: b}
+	ctx := context.Background()
+	var reconciler *Reconciler
+	provider := providerFunc(func(context.Context, Binding) (Snapshot, error) {
+		s := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now}
+		if store.generation == 1 {
+			// A second read completes while the first one is still in flight.
+			if _, err := reconciler.Refresh(ctx, b.UID); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			s.Grants = []Grant{{Entitlement: PlusEntitlement, AccessUntil: now.Add(time.Hour)}}
+		}
+		return s, nil
+	})
+	var err error
+	reconciler, err = NewReconciler(store, provider, func() time.Time { return now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = reconciler.Refresh(ctx, b.UID); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("late read returned %v", err)
+	}
+	if tier, err := EffectiveTier(b, store.latest, now); err != nil || tier != TierPlus {
+		t.Fatalf("tier=%v err=%v", tier, err)
+	}
+}

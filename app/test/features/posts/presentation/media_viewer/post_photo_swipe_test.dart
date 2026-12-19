@@ -181,7 +181,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
+    await tester.fling(find.byType(PageView), const Offset(0, 250), 1200);
+    await tester.pumpAndSettle();
     expect(location(), AppRouter.postPhotoPath(postId(1), 1));
+  });
+
+  testWidgets('a vertical swipe at fit closes back to the timeline', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.fling(find.byType(PageView), const Offset(0, 250), 1200);
+    await tester.pumpAndSettle();
+    expect(location(), '/');
+    expect(find.text('Timeline'), findsOneWidget);
   });
 
   testWidgets('the post actions are under the photo and work', (tester) async {

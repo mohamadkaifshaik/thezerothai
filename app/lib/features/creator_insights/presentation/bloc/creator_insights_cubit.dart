@@ -63,6 +63,11 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   /// window has a fresh cached answer.
   Future<void> retry() => _fetch(state.windowDays, serverRefresh: true);
 
+  bool _fresh(DateTime at) {
+    final age = _clock().difference(at);
+    return !age.isNegative && age < kInsightsCacheTtl;
+  }
+
   /// The app came back to the foreground: refetches the shown window when its
   /// answer is older than [kInsightsCacheTtl] by this cubit's clock, or when
   /// there is none and no fetch is running (a resume during the first load
@@ -70,7 +75,7 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
   Future<void> refreshIfStale() async {
     if (_fetching) return;
     final at = fetchedAt(state.windowDays);
-    if (at != null && _clock().difference(at) < kInsightsCacheTtl) return;
+    if (at != null && _fresh(at)) return;
     await _fetch(state.windowDays, quiet: state is CreatorInsightsReady);
   }
 
@@ -82,7 +87,7 @@ class CreatorInsightsCubit extends Cubit<CreatorInsightsState> {
 
   Future<void> _show(int days) async {
     final hit = _cache[days];
-    if (hit != null && _clock().difference(hit.at) < kInsightsCacheTtl) {
+    if (hit != null && _fresh(hit.at)) {
       ++_generation; // an older fetch must not replace this answer
       _fetching = false;
       emit(_stateOf(days, hit.data, hit.at));

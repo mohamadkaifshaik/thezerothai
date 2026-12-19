@@ -48,22 +48,26 @@ StoredMessage _msg(
       : null,
 );
 
-OutboxItem _outbox(String key, {String? conversation = 'c1', int at = 10}) =>
-    OutboxItem(
-      idempotencyKey: key,
-      localId: key,
-      expectedMessageId: expectedMessageId(_uid, key),
-      conversationId: conversation,
-      recipientUserId: conversation == null ? 'recipient-user-9' : null,
-      generation: 3,
-      epoch: 4,
-      ciphertext: _b('wire ciphertext $key'),
-      reportCommitment: Uint8List.fromList(List.filled(32, 7)),
-      content: _b('outbox plaintext $key'),
-      createdAtMicros: at,
-      attempts: 2,
-      lastError: 'network down $key',
-    );
+OutboxItem _outbox(
+  String key, {
+  String? conversation = 'c1',
+  int at = 10,
+  bool failed = true,
+}) => OutboxItem(
+  idempotencyKey: key,
+  localId: key,
+  expectedMessageId: expectedMessageId(_uid, key),
+  conversationId: conversation,
+  recipientUserId: conversation == null ? 'recipient-user-9' : null,
+  generation: 3,
+  epoch: 4,
+  ciphertext: _b('wire ciphertext $key'),
+  reportCommitment: Uint8List.fromList(List.filled(32, 7)),
+  content: _b('outbox plaintext $key'),
+  createdAtMicros: at,
+  attempts: 2,
+  lastError: failed ? 'network down $key' : null,
+);
 
 /// A pair that skips [MlsPair]'s asserts (they are off in release builds),
 /// to prove the vault's own range checks.
@@ -170,6 +174,42 @@ void main() {
     await vault.close();
   }
 
+  test(
+    'sealed holds ignore orphans and follow the outbox transaction',
+    () async {
+      final db = fileDb(newPath());
+      final vault = await open(db, FakeVaultCipher());
+      addTearDown(vault.close);
+      const delay = Duration(minutes: 1);
+      final now = DateTime.now();
+      final until = now.add(delay);
+      const key = 'private-retry-key';
+      Future<Duration?> remaining() async => OutboxRetryHolds.decode(
+        await vault.setting(OutboxRetryHolds.settingKey),
+      ).remaining(key, now);
+      await vault.transaction((tx) => tx.holdOutbox(key, until, delay));
+      expect(await remaining(), isNull);
+      await vault.transaction((tx) async {
+        await tx.putOutbox(_outbox(key, failed: false));
+        await tx.holdOutbox(key, until, delay);
+      });
+      expect(await remaining(), delay);
+      final setting = await db.select(db.vaultSettings).getSingle();
+      expect(setting.settingKey, OutboxRetryHolds.settingKey);
+      expect(String.fromCharCodes(setting.value), isNot(contains(key)));
+      await expectLater(
+        vault.transaction<void>((tx) async {
+          await tx.deleteOutbox(key);
+          throw StateError('rollback');
+        }),
+        throwsStateError,
+      );
+      expect(await remaining(), delay);
+      await vault.transaction((tx) => tx.deleteOutbox(key));
+      expect(await remaining(), isNull);
+    },
+  );
+
   test('close() closes the cipher and does not destroy it', () async {
     final cipher = FakeVaultCipher();
     final vault = await open(fileDb(newPath()), cipher);
@@ -224,8 +264,11 @@ void main() {
       expect(rows, hasLength(1));
       expect(rows.single.metaKey, 'vault');
       expect(rows.single.ownerUid, _uid);
-      expect(rows.single.schemaVersion, kVaultSchemaVersion,
-          reason: 'a new vault is stamped with kVaultSchemaVersion');
+      expect(
+        rows.single.schemaVersion,
+        kVaultSchemaVersion,
+        reason: 'a new vault is stamped with kVaultSchemaVersion',
+      );
       expect(latin1.decode(rows.single.sentinel), isNot(contains('sentinel')));
       final opened = await cipher.open(
         'vault_meta.sentinel',

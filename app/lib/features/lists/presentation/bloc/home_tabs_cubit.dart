@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
+import '../../../../core/network/network_type_service.dart';
 import '../../../communities/data/communities_repository.dart';
 import '../../data/home_tabs_repository.dart';
 import '../../data/lists_repository.dart';
@@ -15,11 +16,8 @@ import 'home_tabs_state.dart';
 /// - Mirrors the repository's `changes` (0 RPCs); the selected tab is kept by
 ///   key, so a reorder never changes what is shown, and an unpinned or hidden
 ///   selected tab falls back to Following.
-/// - A community tab with no known name (the server sends none) costs one
-///   `GetCommunity`, once per community per cubit, likewise.
-/// - A list tab with no known name (another user's list on a new device) costs
-///   one `GetList`, once per list per cubit; the name then arrives through the
-///   repository's own header feed. A failed call leaves the neutral label.
+/// - Missing names come from the header feed. Retry a network failure
+///   once while the same label is still missing.
 /// - [pin] / [unpin] / [reorder] return the failure (or null) like
 ///   `ListDetailCubit.togglePin`; the repository has already rolled back.
 class HomeTabsCubit extends Cubit<HomeTabsState> {
@@ -27,10 +25,15 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
     required HomeTabsRepository tabs,
     required ListsRepository lists,
     CommunitiesRepository? communities,
+    NetworkTypeService? network,
   }) : _tabs = tabs,
        _lists = lists,
+       _network = network,
        _communities = communities,
        super(const HomeTabsState()) {
+    _connection = network?.onlineChanges.listen((online) {
+      if (online) _retryMissing();
+    });
     _sub = _tabs.changes.listen((_) => _sync());
     _sync();
   }
@@ -39,7 +42,24 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
   final ListsRepository _lists;
   final CommunitiesRepository? _communities;
   late final StreamSubscription<List<HomeTabEntry>> _sub;
-  final Set<String> _asked = {};
+  final _pending = <String, Object>{};
+  final _finished = <String>{};
+  final NetworkTypeService? _network;
+  StreamSubscription<bool>? _connection;
+  final _retries = <String>{};
+  Timer? _timer;
+
+  void _retryMissing() {
+    _timer?.cancel();
+    _timer = null;
+    if (isClosed || _retries.isEmpty || _network?.online == false) return;
+    _sync();
+    for (final tab in _tabs.tabs) {
+      if (_retries.remove(tab.key) && _tabs.needsLabel(tab)) {
+        unawaited(_askLabel(tab, retry: true));
+      }
+    }
+  }
 
   void _sync() {
     if (isClosed) return;
@@ -66,21 +86,50 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
         isFull: _tabs.isFull,
       ),
     );
+    final missing = {
+      for (final t in tabs)
+        if (_tabs.needsLabel(t)) t.key,
+    };
+    _finished.retainAll(missing);
+    _pending.removeWhere((key, _) => !missing.contains(key));
+    _retries.retainAll(missing);
     for (final t in tabs) {
-      if (_tabs.needsLabel(t) && _asked.add(t.key)) unawaited(_askLabel(t));
+      if (missing.contains(t.key) &&
+          !_finished.contains(t.key) &&
+          !_pending.containsKey(t.key)) {
+        unawaited(_askLabel(t));
+      }
     }
   }
 
-  Future<void> _askLabel(HomeTabEntry tab) async {
+  Future<void> _askLabel(HomeTabEntry tab, {bool retry = false}) async {
+    final key = tab.key;
+    final token = _pending[key] = Object();
+    bool current() =>
+        !isClosed &&
+        _pending[key] == token &&
+        _tabs.tabs.any((t) => t.key == key && _tabs.needsLabel(t));
     try {
       if (tab.kind == HomeTabKind.community) {
-        // The header feed names the tab (HomeTabsRepository.noteCommunityInfo).
-        await _communities?.getCommunity(tab.id);
+        await _communities?.getCommunity(tab.id, publishIf: current);
       } else {
-        await _lists.getList(tab.id);
+        await _lists.getList(tab.id, publishIf: current);
+      }
+    } on NetworkException {
+      if (!retry && current()) {
+        _retries.add(key);
+        if (_network?.online != false) {
+          _timer ??= Timer(const Duration(seconds: 2), _retryMissing);
+        }
+        return;
       }
     } on AppException {
-      // The neutral label stays; the tab itself shows the real state.
+      // Access failures keep the neutral label.
+    }
+    if (_pending[key] == token) {
+      _pending.remove(key);
+      _finished.add(key);
+      _sync();
     }
   }
 
@@ -116,6 +165,8 @@ class HomeTabsCubit extends Cubit<HomeTabsState> {
 
   @override
   Future<void> close() {
+    _timer?.cancel();
+    unawaited(_connection?.cancel());
     unawaited(_sub.cancel());
     return super.close();
   }

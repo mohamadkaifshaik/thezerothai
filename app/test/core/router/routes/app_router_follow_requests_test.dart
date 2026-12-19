@@ -8,6 +8,8 @@ import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/features/graph/presentation/follow_requests_screen.dart';
+import 'package:dzeroth/features/home/presentation/home_screen.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -79,6 +81,7 @@ void main() {
       ),
     );
     final graphRepo = _MockGraph();
+    when(() => graphRepo.followRequestsUnavailable).thenReturn(false);
     when(
       () => graphRepo.listFollowRequests(
         pageSize: any(named: 'pageSize'),
@@ -105,9 +108,7 @@ void main() {
     appRouter.router.go(AppRouter.followRequestsPath);
     await tester.pump();
     await tester.pump();
-    // The landing page (Home or the requests list) needs repositories this
-    // test does not provide; only the location matters here.
-    tester.takeException();
+    expect(tester.takeException(), isNull);
     return appRouter.router.routeInformationProvider.value.uri.path;
   }
 
@@ -233,7 +234,7 @@ void main() {
     states.add(const AuthState(status: AuthStatus.unauthenticated));
     await tester.pump();
     await tester.pump();
-    tester.takeException();
+    expect(tester.takeException(), isNull);
     final location =
         (tester.firstWidget<MaterialApp>(find.byType(MaterialApp)).routerConfig!
                 as GoRouter)
@@ -266,6 +267,10 @@ void main() {
           tester,
           entry.value.flags,
           protected: entry.value.protected,
+        );
+        expect(
+          find.byType(entry.value.stays ? FollowRequestsScreen : HomeScreen),
+          findsOneWidget,
         );
         expect(
           path,

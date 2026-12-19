@@ -20,6 +20,8 @@ import '../domain/thread_poller.dart';
 import 'message_outbox.dart';
 import 'messaging_store.dart';
 
+part 'conversation_pager.dart';
+
 /// Pages fetched in a row when the server answers a short or empty page while
 /// more rows exist (requests of blocked or muted peers are dropped after the
 /// query; the proto says to keep paging, never infer the end from a short
@@ -175,6 +177,7 @@ class MessagingRepository {
   /// `wipeSessionData`, which drops their writes).
   void clearSession() {
     _gate.endSession();
+    _folderRevision++;
     _inflight.clear();
     _hold.clear();
     outbox.clear();
@@ -188,6 +191,7 @@ class MessagingRepository {
   /// stays signed in; the caller invalidates the writes of requests started
   /// before the flip. Returns how many unsent threads were dropped.
   int forgetIdKinds() {
+    _folderRevision++;
     _inflight.clear();
     _tail = Future<void>.value();
     return outbox.dropDraftThreads();
@@ -219,67 +223,14 @@ class MessagingRepository {
   Future<ConversationsSnapshot> cachedConversations(Folder folder) =>
       _store.readConversations(folder);
 
-  /// First open / resume / push received / pull-to-refresh of [folder].
-  ///
-  /// Decision: ListConversations has no `gap_page_token`. A `since` answer
-  /// that fills a whole page may hide more, so the first page is reloaded
-  /// (a cold open) instead of guessing.
-  Future<ConversationsResult> refreshConversations(Folder folder) {
-    final session = _store.session;
-    return _single(
-      'conversations:${folder.value}',
-      () => _refreshConversations(folder, session),
-    );
-  }
+  int _folderRevision = 0;
+  _ConversationPager get _pager => _ConversationPager(this, _folderRevision);
 
-  Future<ConversationsResult> _refreshConversations(
-    Folder folder,
-    int session,
-  ) async {
-    // Captured before the RPC: an Accept or Delete that lands while it is in
-    // flight bumps the generation and the stale count is then not written.
-    final generation = _store.requestCountGeneration;
-    final state = await _store.readConversations(folder);
-    if (state.sinceToken.isEmpty) {
-      return _conversationsColdOpen(folder, session);
-    }
-    final page = await _listConversationsUnlessRejected(
-      folder,
-      'since_token',
-      sinceToken: state.sinceToken,
-    );
-    if (page == null) {
-      await _store.clearConversationsSince(folder, session: session);
-      return _conversationsColdOpen(folder, session);
-    }
-    if (page.conversations.length >= _effectivePageSize) {
-      return _conversationsColdOpen(folder, session);
-    }
-    // INBOX only: 0 is authoritative there. REQUESTS never carries it.
-    final int? requestCount = folder == Folder.FOLDER_INBOX
-        ? page.requestCount.toInt()
-        : null;
-    final known = await _knownRows(page.conversations);
-    final moved = _requestStateMoved(folder, page.conversations, known);
-    final reported = <String>{};
-    final marks = <String>{};
-    await _store.applyConversationsRefresh(
-      folder,
-      items: _stickyConversations(page.conversations, known, reported, marks),
-      sinceToken: page.sinceToken,
-      session: session,
-      requestCount: requestCount,
-      requestCountGeneration: generation,
-      encryptedIds: marks,
-    );
-    _report(reported, session);
-    if (moved) _notifyConversationsChanged();
-    final snapshot = await _store.readConversations(folder);
-    return ConversationsResult(
-      snapshot,
-      requestCount: requestCount == null ? null : snapshot.requestCount,
-    );
-  }
+  Future<ConversationsResult> refreshConversations(Folder folder) =>
+      _pager.refreshConversations(folder);
+
+  Future<ConversationsSnapshot> loadOlderConversations(Folder folder) =>
+      _pager.loadOlderConversations(folder);
 
   /// The cached rows and the ever-encrypted marks of a page's ids, read ONCE
   /// per page (two selects whatever the page size; none for an empty page),
@@ -294,137 +245,6 @@ class MessagingRepository {
       await _store.storedConversations(ids),
       await _store.everEncryptedAmong(ids),
     );
-  }
-
-  /// Whether an INBOX answer moves a cached row to another state (the
-  /// requester sees the peer accept). Local reads only ([known]). When it
-  /// does, the caller fires [conversationsChanged] after the write so an open
-  /// thread re-reads its row. Any other refresh stays quiet.
-  bool _requestStateMoved(
-    Folder folder,
-    Iterable<pb.Conversation> items,
-    _KnownRows known,
-  ) {
-    if (folder != Folder.FOLDER_INBOX) return false;
-    for (final item in items) {
-      final cached = known.rows[item.id];
-      if (cached != null && cached.state != item.state) return true;
-    }
-    return false;
-  }
-
-  Future<ConversationsResult> _conversationsColdOpen(
-    Folder folder,
-    int session,
-  ) async {
-    final page = await _listConversations(folder);
-    final known = await _knownRows(page.conversations);
-    final moved = _requestStateMoved(folder, page.conversations, known);
-    final reported = <String>{};
-    final marks = <String>{};
-    await _store.applyConversationsColdOpen(
-      folder,
-      items: _stickyConversations(page.conversations, known, reported, marks),
-      sinceToken: page.sinceToken,
-      nextPageToken: page.nextPageToken,
-      session: session,
-      requestCount: folder == Folder.FOLDER_INBOX
-          ? page.requestCount.toInt()
-          : null,
-      encryptedIds: marks,
-    );
-    _report(reported, session);
-    final snapshot = await _keepPagingConversations(
-      folder,
-      session,
-      await _store.readConversations(folder),
-      empty: page.conversations.isEmpty,
-    );
-    if (moved) _notifyConversationsChanged();
-    return ConversationsResult(
-      snapshot,
-      requestCount: folder == Folder.FOLDER_INBOX
-          ? page.requestCount.toInt()
-          : null,
-    );
-  }
-
-  /// Infinite scroll: the page below the oldest cached conversation. No call
-  /// when there is nothing older.
-  Future<ConversationsSnapshot> loadOlderConversations(Folder folder) {
-    final session = _store.session;
-    return _single('conversations-older:${folder.value}', () async {
-      final state = await _store.readConversations(folder);
-      if (state.olderPageToken.isEmpty) return state;
-      final page = await _listConversationsUnlessRejected(
-        folder,
-        'page_token',
-        pageToken: state.olderPageToken,
-      );
-      if (page == null) {
-        return (await _conversationsColdOpen(folder, session)).snapshot;
-      }
-      final reported = <String>{};
-      final marks = <String>{};
-      await _store.applyConversationsOlder(
-        folder,
-        items: _stickyConversations(
-          page.conversations,
-          await _knownRows(page.conversations),
-          reported,
-          marks,
-        ),
-        nextPageToken: page.nextPageToken,
-        session: session,
-        encryptedIds: marks,
-      );
-      _report(reported, session);
-      return _keepPagingConversations(
-        folder,
-        session,
-        await _store.readConversations(folder),
-        empty: page.conversations.isEmpty,
-      );
-    });
-  }
-
-  /// A page can be empty while more rows exist (filtered at read time): keep
-  /// paging a few times so the screen is not left looking empty.
-  Future<ConversationsSnapshot> _keepPagingConversations(
-    Folder folder,
-    int session,
-    ConversationsSnapshot snapshot, {
-    required bool empty,
-  }) async {
-    var current = snapshot;
-    var wasEmpty = empty;
-    for (var i = 0; i < kMessagingEmptyPageRetries; i++) {
-      if (!wasEmpty || current.olderPageToken.isEmpty) break;
-      final page = await _listConversationsUnlessRejected(
-        folder,
-        'page_token',
-        pageToken: current.olderPageToken,
-      );
-      if (page == null) break;
-      final reported = <String>{};
-      final marks = <String>{};
-      await _store.applyConversationsOlder(
-        folder,
-        items: _stickyConversations(
-          page.conversations,
-          await _knownRows(page.conversations),
-          reported,
-          marks,
-        ),
-        nextPageToken: page.nextPageToken,
-        session: session,
-        encryptedIds: marks,
-      );
-      _report(reported, session);
-      current = await _store.readConversations(folder);
-      wasEmpty = page.conversations.isEmpty;
-    }
-    return current;
   }
 
   /// The cached conversation with [peerUserId], or null. Never
@@ -1310,6 +1130,8 @@ class MessagingRepository {
       // row would only mislead, so clean it as Delete does, then let the
       // caller see the error. A server answer never clears the
       // ever-encrypted mark (removeConversation keeps it).
+      if (_store.session != session) rethrow;
+      _folderRevision++;
       await _store.removeConversation(conversationId);
       if (wasRequest) await _store.adjustRequestCount(-1, session: session);
       _notifyConversationsChanged();
@@ -1352,6 +1174,8 @@ class MessagingRepository {
     // conversation id is fixed per pair, so a later NONE answer for it must
     // not get a device without a vault to send plaintext to a peer who still
     // holds the conversation as encrypted. Only sign-out clears it.
+    if (_store.session != session) return;
+    _folderRevision++;
     await _store.removeConversation(conversationId);
     if (wasRequest) await _store.adjustRequestCount(-1, session: session);
     _notifyConversationsChanged();
@@ -1492,6 +1316,8 @@ class MessagingRepository {
       _callback(() => blocked(conversationId));
     }
     if (!await _isRequest(conversationId)) return;
+    if (_store.session != session) return;
+    _folderRevision++;
     await _store.removeConversationEntry(conversationId);
     _notifyConversationsChanged();
   }

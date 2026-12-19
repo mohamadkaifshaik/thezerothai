@@ -47,6 +47,7 @@ import 'widgets/messages_encryption_note.dart';
 import 'widgets/share_post_bar.dart';
 import '../../../core/session/user_ids.dart';
 import '../../../core/vault/vault_status.dart' show VaultStatus;
+part 'recipient_resolution.dart';
 
 /// The "To:" field's key.
 const kRecipientFieldKey = ValueKey('recipient-field');
@@ -425,11 +426,6 @@ class _PickerViewState extends State<_PickerView> {
     } else {
       openConversationWith(context, peer, replace: true);
     }
-  }
-
-  Future<void> _pickHandle(String handle) async {
-    final peer = await _picker.resolveHandle(handle);
-    if (peer != null && mounted) _pick(peer);
   }
 
   @override

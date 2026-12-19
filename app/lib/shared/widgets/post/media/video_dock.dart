@@ -61,6 +61,14 @@ class VideoDock extends ChangeNotifier {
   DockedVideo? get docked => _docked;
 
   int _viewers = 0;
+  bool _suspended = false;
+
+  /// Keep position and ownership. The user can resume from the mini-player.
+  void setSuspended(bool suspended) {
+    if (_suspended == suspended) return;
+    _suspended = suspended;
+    if (suspended) _onPlayer();
+  }
 
   /// The window is on screen: a clip is docked and no viewer covers it.
   bool get shown => _docked != null && _viewers == 0;
@@ -73,6 +81,7 @@ class VideoDock extends ChangeNotifier {
     }
     _docked = video;
     _link = ClipLink(video.url, video.freshLink);
+    if (_suspended) unawaited(video.player.pause());
     _at = video.player.value.position;
     video.player.addListener(_onPlayer);
     // The window loops its clip; the viewer moves on instead.
@@ -130,7 +139,9 @@ class VideoDock extends ChangeNotifier {
 
   void _onPlayer() {
     final value = _docked?.player.value;
-    if (value != null && value.hasError) {
+    if (_suspended && value?.isPlaying == true) {
+      unawaited(_docked!.player.pause());
+    } else if (value != null && value.hasError) {
       unawaited(_revive());
     } else if (value != null) {
       _at = value.position;
@@ -155,7 +166,8 @@ class VideoDock extends ChangeNotifier {
         await player.setLooping(true);
         await player.setVolume(video.player.value.volume);
         await player.seekTo(_at);
-        await player.play();
+        if (!_suspended) await player.play();
+        if (_suspended && player.value.isPlaying) await player.pause();
         // Closed or taken back while the new clip was starting.
         if (_docked != video || _disposed) {
           await player.dispose();
@@ -214,6 +226,7 @@ class VideoDock extends ChangeNotifier {
     final value = _docked?.player.value;
     final on =
         value != null &&
+        !_suspended &&
         _viewers == 0 &&
         value.isInitialized &&
         value.isPlaying;

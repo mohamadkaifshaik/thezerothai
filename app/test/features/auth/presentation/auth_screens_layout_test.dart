@@ -387,7 +387,7 @@ void main() {
               .onPressed,
           isNull,
         );
-        await tester.tap(submitButton(phoneSubmit), warnIfMissed: false);
+        await tester.tap(submitButton(phoneSubmit));
         verifyNever(() => bloc.add(any()));
       } finally {
         debugDefaultTargetPlatformOverride = previousPlatform;
@@ -491,9 +491,7 @@ void main() {
           final google = tester.getRect(
             find.widgetWithText(OutlinedButton, 'Google'),
           );
-          final submit = tester.getRect(
-            submitButton('Sign in'),
-          );
+          final submit = tester.getRect(submitButton('Sign in'));
           if (phone) {
             final appleButton = find.widgetWithText(OutlinedButton, 'Apple');
             expect(
@@ -574,10 +572,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final toSignUp = find.widgetWithText(
-          TextButton,
-          'Create an account',
-        );
+        final toSignUp = find.widgetWithText(TextButton, 'Create an account');
         await tester.ensureVisible(toSignUp);
         await tester.tap(toSignUp);
         await tester.pumpAndSettle();
@@ -696,8 +691,12 @@ void main() {
     await tester.ensureVisible(find.byTooltip('Appearance'));
     await tester.tap(find.byTooltip('Appearance'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Light'));
+    final light = find.widgetWithText(CheckedPopupMenuItem<ThemeMode>, 'Light');
+    await tester.ensureVisible(light);
     await tester.pumpAndSettle();
+    await tester.tap(light.hitTestable());
+    await tester.pumpAndSettle();
+    expect(appearance.state, ThemeMode.light);
     expect(store.saved, 'light');
     expect(find.text('person@example.com'), findsOneWidget);
   });

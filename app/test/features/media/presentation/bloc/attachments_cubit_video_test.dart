@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
@@ -16,6 +17,7 @@ import '../../../../support/fixtures/media_fixtures.dart';
 
 /// A pipeline that records what the cubit asks of the platform.
 class FakeVideoPipeline extends PostVideoPipeline {
+  Completer<void>? keepGate;
   XFile? next;
   bool present = true;
   Object? renderError;
@@ -32,6 +34,7 @@ class FakeVideoPipeline extends PostVideoPipeline {
   Future<XFile> keep(XFile picked) async {
     final path = 'kept-${_count++}.mp4';
     kept.add(path);
+    await keepGate?.future;
     return XFile.fromData(Uint8List(8), path: path);
   }
 
@@ -94,6 +97,53 @@ void main() {
   Future<void> pick(Future<VideoProject?> Function(String) editor) async {
     videos.next = _picked();
     await cubit.pickVideo(chooseProject: editor);
+  }
+
+  test('removal during retention skips the editor and releases once', () async {
+    videos.keepGate = Completer<void>();
+    var opened = false;
+    final pending = pick((_) async {
+      opened = true;
+      return _project;
+    });
+    await pumpEventQueue();
+    expect(videos.kept, hasLength(1));
+    cubit.remove(cubit.state.items.single.id);
+    videos.keepGate!.complete();
+    await pending;
+    expect(opened, isFalse);
+    expect(videos.renders, isEmpty);
+    expect(videos.released, videos.kept);
+    expect(cubit.state.refusal, isNull);
+  });
+
+  for (final fails in [false, true]) {
+    test(
+      'a replaced editor cannot render or report errors (fails=$fails)',
+      () async {
+        final editor = Completer<VideoProject?>();
+        final opened = Completer<void>();
+        final pending = pick((_) {
+          opened.complete();
+          return editor.future;
+        });
+        await opened.future;
+        cubit.remove(cubit.state.items.single.id);
+        cubit.restore([
+          (image: fakeProcessed('new'), altText: '', mediaId: 'new'),
+        ]);
+        if (fails) {
+          editor.completeError(const FormatException('old'));
+        } else {
+          editor.complete(_project);
+        }
+        await pending;
+        expect(cubit.state.items.single.mediaId, 'new');
+        expect(cubit.state.refusal, isNull);
+        expect(videos.renders, isEmpty);
+        expect(videos.released, ['kept-0.mp4']);
+      },
+    );
   }
 
   test(

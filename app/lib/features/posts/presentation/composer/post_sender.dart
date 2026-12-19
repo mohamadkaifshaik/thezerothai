@@ -26,6 +26,7 @@ import '../../domain/posts_feature_flag.dart';
 import '../../domain/reply_audience.dart';
 import '../post_error_messages.dart';
 import '../drafts/pending_posts_cubit.dart';
+import 'post_send_journal.dart';
 
 /// Everything a background send needs, snapshotted when the user taps Post
 /// (the composer is gone by the time it runs).
@@ -349,7 +350,7 @@ class PostSender {
   StreamSubscription<bool>? _netSub;
   int _seq = 0;
   bool _draining = false;
-  Future<void> _storeOps = Future.value();
+  late final _journal = PostSendJournal(_onUnexpectedError);
   int _generation = 0;
   final Map<String, _Entry> _entries = {};
   final Map<String, Timer> _timers = {};
@@ -362,7 +363,7 @@ class PostSender {
     while (_running.isNotEmpty) {
       await Future.wait(List.of(_running));
     }
-    await _storeOps;
+    await _journal.idle;
   }
 
   bool _dead(_Entry e) =>
@@ -443,6 +444,15 @@ class PostSender {
     e.hold!.complete();
     e.hold = null;
     return edit(localId);
+  }
+
+  /// Retry only the local write. Leave network timers and send keys alone.
+  void retrySaving(String localId) {
+    final e = _entries[localId];
+    if (e == null || e.running || e.saving || e.saved || _dead(e)) return;
+    final row = _pending.state.where((p) => p.localId == localId).firstOrNull;
+    if (row?.storage != PendingPostStorage.saveFailed) return;
+    _persist(e);
   }
 
   /// Retry of a failed row: same key, finished uploads are not repeated.
@@ -560,7 +570,7 @@ class PostSender {
   void reset() {
     _stop();
     final store = _unsent;
-    if (store != null) _storeOp(store.deleteEverything);
+    if (store != null) _journal.bestEffort(store.deleteEverything);
   }
 
   /// Rows that were waiting or not sent when the app last closed, back as
@@ -576,7 +586,7 @@ class PostSender {
     bool stale() => session != _session.value || generation != _generation;
     final List<UnsentPostRecord> records;
     try {
-      await _storeOps;
+      await _journal.idle;
       // Signed out (or switched) meanwhile: nothing of it comes back, and
       // nothing is purged on behalf of an account that is gone.
       if (stale()) return;
@@ -684,6 +694,11 @@ class PostSender {
         draftId: record.draftId,
         status: PendingPostStatus.failed,
         error: copy,
+        storage: _unsent!.sessionOnly
+            ? PendingPostStorage.sessionOnly
+            : !record.photosKept
+            ? PendingPostStorage.textOnly
+            : PendingPostStorage.full,
         canRetry: record.canRetry && !lost,
         needsVerify: record.needsVerify,
         keepsPhotos: !lost && !entry.dropPhotos,
@@ -716,7 +731,7 @@ class PostSender {
       _dropPhotos(e);
     }
     final store = _unsent;
-    if (store != null) await _storeOp(() => store.deleteAll(uid));
+    if (store != null) await _journal.bestEffort(() => store.deleteAll(uid));
   }
 
   void _stop() {
@@ -882,23 +897,44 @@ class PostSender {
     // BEFORE the call, so a kill mid-call never loses the key.
     final store = _unsent;
     if (store != null && !e.noPersist && (e.saved || e.saving)) {
-      e.firstUsedAt ??= _clock();
-      await _storeOp(
-        () => store.updateSend(
-          job.uid,
-          e.localId,
-          epoch: e.openedSession,
-          key: key,
-          keyStartedAt: _earliest(job.claimStartedAt, e.firstUsedAt),
-          keyUsed: true,
-          ambiguous: true,
-          errorText: null,
-          canRetry: true,
-          needsVerify: false,
-          clearFlags: _clearFlagsOf(e),
-          mediaIds: _storedMediaIds(e) ?? (mediaIds.isEmpty ? null : mediaIds),
-        ),
-      );
+      final attemptedAt = e.firstUsedAt ?? _clock();
+      final bool recorded;
+      try {
+        recorded = await _journal.write(
+          () => store.updateSend(
+            job.uid,
+            e.localId,
+            epoch: e.openedSession,
+            key: key,
+            keyStartedAt: _earliest(job.claimStartedAt, attemptedAt),
+            keyUsed: true,
+            ambiguous: true,
+            errorText: null,
+            canRetry: true,
+            needsVerify: false,
+            clearFlags: _clearFlagsOf(e),
+            mediaIds:
+                _storedMediaIds(e) ?? (mediaIds.isEmpty ? null : mediaIds),
+          ),
+        );
+      } catch (_) {
+        // The queue already reported a sanitized error. Keep the original
+        // key and ambiguity, and do not immediately repeat the failed write.
+        return _fail(
+          e,
+          'Couldn’t save this attempt. Check device storage and retry.',
+          persist: false,
+        );
+      }
+      if (!recorded) {
+        return _fail(
+          e,
+          'The saved post is unavailable. Review it before sending again.',
+          canRetry: false,
+          persist: false,
+        );
+      }
+      e.firstUsedAt = attemptedAt;
     }
     // No await between this check and the call: the repository reads the
     // session as createPost starts.
@@ -1087,6 +1123,7 @@ class PostSender {
     bool canRetry = true,
     bool needsVerify = false,
     bool keepsPhotos = true,
+    bool persist = true,
   }) {
     if (_dead(e)) return;
     // Retry works from here on, not only once the send's future completes.
@@ -1102,7 +1139,7 @@ class PostSender {
         uploading: false,
       ),
     );
-    _persist(e);
+    if (persist) _persist(e);
     _shedOldFailed();
   }
 
@@ -1270,24 +1307,6 @@ class PostSender {
     }
   }
 
-  /// Serialises the store writes, so a delete never overtakes the save it
-  /// follows. The future completes when this write is done (errors are
-  /// reported without details and never thrown).
-  Future<void> _storeOp(Future<void> Function() op) {
-    final next = _storeOps.then((_) => op()).catchError((
-      Object _,
-      StackTrace stack,
-    ) {
-      // Without details: a storage error can carry the post's text.
-      _onUnexpectedError?.call(
-        StateError('Unsent posts storage failed.'),
-        stack,
-      );
-    });
-    _storeOps = next;
-    return next;
-  }
-
   static DateTime? _earliest(DateTime? a, DateTime? b) {
     if (a == null) return b;
     if (b == null) return a;
@@ -1338,7 +1357,7 @@ class PostSender {
     final mediaIds = _storedMediaIds(e);
     if (e.saved || e.saving) {
       unawaited(
-        _storeOp(() async {
+        _journal.bestEffort(() async {
           await store.updateSend(
             job.uid,
             e.localId,
@@ -1398,15 +1417,29 @@ class PostSender {
       clearFlags: flags,
     );
     unawaited(
-      _storeOp(() async {
+      _journal.bestEffort(() async {
         try {
-          final result = await store.save(record, epoch: epoch);
-          // Only a save that worked counts as saved.
-          if (!e.noPersist) e.saved = true;
-          if (_dead(e)) return;
-          if (result == UnsentSave.textOnly && hadPhotos) {
-            _pending.update(e.localId, (p) => p.copyWith(photosNotSaved: true));
-          } else if (result == UnsentSave.full && photos.isNotEmpty) {
+          final UnsentSave result;
+          try {
+            result = await store.save(record, epoch: epoch);
+          } catch (_) {
+            if (!_dead(e) && !e.noPersist) {
+              _pending.update(
+                e.localId,
+                (p) => p.copyWith(storage: PendingPostStorage.saveFailed),
+              );
+            }
+            rethrow; // The ordered write queue sanitizes the error.
+          }
+          if (_dead(e) || e.noPersist) return;
+          e.saved = true;
+          final storage = store.sessionOnly
+              ? PendingPostStorage.sessionOnly
+              : result == UnsentSave.textOnly && hadPhotos
+              ? PendingPostStorage.textOnly
+              : PendingPostStorage.full;
+          _pending.update(e.localId, (p) => p.copyWith(storage: storage));
+          if (result == UnsentSave.full && photos.isNotEmpty) {
             e.onDisk = true;
             _dropFromMemory(e);
           }
@@ -1490,7 +1523,7 @@ class PostSender {
     e.noPersist = true;
     e.saved = false;
     if (!had) return;
-    unawaited(_storeOp(() => store.delete(e.job.uid, e.localId)));
+    unawaited(_journal.bestEffort(() => store.delete(e.job.uid, e.localId)));
   }
 
   /// The post leaves the queue (Dismiss, Edit, discard).

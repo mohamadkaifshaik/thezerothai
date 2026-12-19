@@ -501,8 +501,10 @@ void main() {
       await chooseDefaultSchedule(tester);
 
       await tester.tap(primaryButton('Schedule'));
+      await tester.tap(primaryButton('Schedule'));
       await tester.pump();
       await tester.pump();
+      expect(sent, hasLength(1));
 
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);

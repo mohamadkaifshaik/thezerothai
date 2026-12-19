@@ -86,10 +86,7 @@ void main() {
       onReset: () => resets++,
       resetting: true,
     );
-    await tester.tap(
-      find.byKey(ConversationStateNotice.resetKey),
-      warnIfMissed: false,
-    );
+    await tester.tap(find.byKey(ConversationStateNotice.resetKey));
     expect(resets, 0);
   });
 

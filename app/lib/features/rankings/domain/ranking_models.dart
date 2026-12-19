@@ -295,7 +295,9 @@ class LeaderboardData {
   /// Whether the board is still current at [now] (no newer refresh is due),
   /// so a cached copy does not need a network round trip.
   bool isFreshAt(DateTime now) =>
-      nextRefreshAt != null && now.isBefore(nextRefreshAt!);
+      !now.isBefore(updatedAt) &&
+      nextRefreshAt != null &&
+      now.isBefore(nextRefreshAt!);
 
   LeaderboardData copyWith({ViewerRank? viewerRank}) => LeaderboardData(
     scope: scope,

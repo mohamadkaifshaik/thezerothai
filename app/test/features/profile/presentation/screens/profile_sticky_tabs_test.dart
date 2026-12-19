@@ -199,11 +199,7 @@ void main() {
 
   /// Drags the page up (the header, then the list, moves) by [dy].
   Future<void> scrollUp(WidgetTester tester, double dy) async {
-    await tester.drag(
-      find.byType(TimelineFeedView),
-      Offset(0, -dy),
-      warnIfMissed: false,
-    );
+    await tester.drag(find.byType(TimelineFeedView), Offset(0, -dy));
     await tester.pumpAndSettle();
   }
 
@@ -398,7 +394,6 @@ void main() {
         find.byType(TimelineFeedView),
         const Offset(0, 400),
         1000,
-        warnIfMissed: false,
       );
       await tester.pumpAndSettle();
       verify(() => timeline.refresh(ownFeed)).called(2);
@@ -411,7 +406,6 @@ void main() {
         find.byType(TimelineFeedView),
         const Offset(0, 400),
         1000,
-        warnIfMissed: false,
       );
       await tester.pumpAndSettle();
       verify(() => timeline.refresh(ownArticles)).called(1);
@@ -474,11 +468,7 @@ void main() {
       await scrollUp(tester, 1500);
       expect(fade(tester), 1);
 
-      await tester.drag(
-        find.byType(TimelineFeedView),
-        const Offset(0, 3000),
-        warnIfMissed: false,
-      );
+      await tester.drag(find.byType(TimelineFeedView), const Offset(0, 3000));
       await tester.pumpAndSettle();
       expect(fade(tester), 0);
     });
@@ -625,9 +615,7 @@ void main() {
   });
 
   group('Joined row', () {
-    testWidgets('own profile: "Joined Mar 2026" under the bio', (
-      tester,
-    ) async {
+    testWidgets('own profile: "Joined Mar 2026" under the bio', (tester) async {
       arrange();
       await open(tester);
 

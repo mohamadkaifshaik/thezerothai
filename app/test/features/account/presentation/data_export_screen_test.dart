@@ -177,6 +177,30 @@ void main() {
     await tester.pump();
   }
 
+  for (final width in [400.0, 1200.0]) {
+    testWidgets('local export retry remains available at width $width', (
+      tester,
+    ) async {
+      await pump(tester, width: width);
+      await db.customStatement('PRAGMA query_only = ON');
+      await tapRequest(tester);
+      expect(find.textContaining('restart the app'), findsOneWidget);
+      await db.customStatement('PRAGMA query_only = OFF');
+      await tester.ensureVisible(find.text('Retry saving'));
+      await tester.tap(find.text('Retry saving'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('restart the app'), findsNothing);
+      expect((await db.savedExport('uid-1'))?.exportId, 'exp-1');
+      verify(
+        () => accounts.requestExport(
+          idempotencyKey: any(named: 'idempotencyKey'),
+        ),
+      ).called(1);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('idle: explains the export and offers a request button', (
     tester,
   ) async {

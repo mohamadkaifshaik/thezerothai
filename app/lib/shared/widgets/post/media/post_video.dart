@@ -118,12 +118,10 @@ class _PostVideoState extends State<PostVideo>
         _dock = dock?..addListener(_letGoIfDocked);
       }
     }
-    if (!widget.startOnOpen && !widget.communityReferenceStyle) return;
-    final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
     final visible =
-        routeCurrent &&
-        (!widget.communityReferenceStyle ||
-            TickerMode.valuesOf(context).enabled);
+        TickerMode.valuesOf(context).enabled &&
+        ((!widget.startOnOpen && !widget.communityReferenceStyle) ||
+            (ModalRoute.isCurrentOf(context) ?? true));
     if (visible == _routeVisible) return;
     _routeVisible = visible;
     final player = _player;
@@ -132,7 +130,9 @@ class _PostVideoState extends State<PostVideo>
       // The viewer's controls listen to the player from outside this
       // subtree: change it after this build, not during it.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && player == _player) _followRoute(player, visible);
+        if (mounted && player == _player && visible == _routeVisible) {
+          _followRoute(player, visible);
+        }
       });
     } else {
       _followRoute(player, visible);
@@ -157,7 +157,7 @@ class _PostVideoState extends State<PostVideo>
   /// Pauses the clip under another route and plays it on again on return.
   void _followRoute(VideoPlayerController player, bool visible) {
     if (!visible && player.value.isPlaying) {
-      _resumeOnReturn = !widget.communityReferenceStyle;
+      _resumeOnReturn = !_autoStarted && !widget.communityReferenceStyle;
       player.pause();
     } else if (visible && _resumeOnReturn) {
       _resumeOnReturn = false;
@@ -252,7 +252,13 @@ class _PostVideoState extends State<PostVideo>
 
   void _onPlayerValue() {
     final player = _player;
-    if (!mounted || player == null || !player.value.hasError) return;
+    if (!mounted || player == null) return;
+    // Platform lifecycle callbacks can restart playback while offstage.
+    if (!_routeVisible && player.value.isPlaying) {
+      unawaited(player.pause());
+      return;
+    }
+    if (!player.value.hasError) return;
     unawaited(_playerFailed(player));
   }
 
@@ -484,7 +490,7 @@ class _PostVideoState extends State<PostVideo>
       if (auto) {
         // Autoplay may have moved on while the clip loaded or while play()
         // was in flight on the platform channel.
-        if (_autoActive) {
+        if (_autoActive && _routeVisible) {
           await player.play();
           if (!mounted || player != _player) return;
           if (!_autoActive) await player.pause();
@@ -493,7 +499,7 @@ class _PostVideoState extends State<PostVideo>
           (!widget.communityReferenceStyle || _visibleInFeed())) {
         await player.play();
       } else {
-        _resumeOnReturn = !widget.communityReferenceStyle;
+        _resumeOnReturn = !_autoStarted && !widget.communityReferenceStyle;
       }
     } catch (_) {
       await _playerFailed(player);

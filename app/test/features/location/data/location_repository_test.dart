@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -75,6 +77,27 @@ void main() {
       };
     });
   });
+
+  test(
+    'a read that completes after withdrawal returns the cleared settings',
+    () async {
+      final slow = Completer<pb.GetLocationSettingsResponse>();
+      transport = FakeTransport((procedure, input) async {
+        if (input is pb.GetLocationSettingsRequest) return slow.future;
+        return pb.ClearAreaResponse(settings: _settings());
+      });
+      final repo = build();
+      final pending = repo.getSettings(refresh: true);
+      final cleared = await repo.clearArea();
+      slow.complete(
+        pb.GetLocationSettingsResponse(
+          settings: _settings(area: 'in.x.one', granted: true),
+        ),
+      );
+      expect(await pending, same(cleared));
+      expect((await repo.getSettings()).consentValid, isFalse);
+    },
+  );
 
   test('getSettings maps the area and consent and is memoised', () async {
     final repo = build();

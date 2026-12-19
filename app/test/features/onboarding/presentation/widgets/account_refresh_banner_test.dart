@@ -58,7 +58,7 @@ void main() {
       const OnboardingState(refreshFailed: true, refreshing: true),
     );
     expect(busy(tester), isTrue);
-    await tester.tap(find.text('Retry'), warnIfMissed: false);
+    await tester.tap(find.text('Retry'));
     verifyNever(() => bloc.add(any()));
   });
 

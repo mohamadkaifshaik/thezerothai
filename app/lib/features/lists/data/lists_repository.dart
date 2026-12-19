@@ -193,11 +193,15 @@ class ListsRepository {
     if (listId.isNotEmpty && !_deleted.isClosed) _deleted.add(listId);
   }
 
-  Future<pb.ListInfo> getList(String listId) async {
+  Future<pb.ListInfo> getList(
+    String listId, {
+    bool Function()? publishIf,
+  }) async {
     final epoch = _epoch.value;
     final r = await _call(
       () => _apiClient.lists.getList(pb.GetListRequest(listId: listId)),
     );
+    if (publishIf != null && !publishIf()) return r.list;
     return _seen(r.list, epoch);
   }
 

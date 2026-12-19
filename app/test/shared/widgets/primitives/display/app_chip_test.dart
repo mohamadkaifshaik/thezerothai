@@ -240,7 +240,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('Following'));
-    await tester.tap(find.text('Off'), warnIfMissed: false);
+    await tester.tap(find.text('Off'));
     expect(taps, 1);
     handle.dispose();
   });

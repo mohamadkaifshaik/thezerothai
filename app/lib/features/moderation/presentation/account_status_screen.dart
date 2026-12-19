@@ -105,12 +105,22 @@ class _AccountStatusScreenState extends State<AccountStatusScreen> {
                         padding: const EdgeInsets.all(AppSpacing.md),
                         children: [
                           _Summary(active: state.hasActive),
+                          if (state.error != null)
+                            TextButton(
+                              onPressed: _cubit.load,
+                              child: const Text('Retry account status'),
+                            ),
                           for (final e in state.enforcements)
                             _EnforcementCard(
                               key: ValueKey('enforcement-${e.enforcementId}'),
                               enforcement: e,
                               now: widget.now(),
-                              onAppeal: canAppeal(e) ? () => _appeal(e) : null,
+                              onAppeal:
+                                  !state.loading &&
+                                      state.error == null &&
+                                      canAppeal(e)
+                                  ? () => _appeal(e)
+                                  : null,
                             ),
                         ],
                       ),

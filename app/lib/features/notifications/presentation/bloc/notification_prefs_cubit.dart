@@ -92,11 +92,11 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
       if (!_mine) return;
       emit(state.copyWith(status: NotificationPrefsStatus.ready, prefs: prefs));
     } on FeatureDisabledException {
-      if (isClosed) return;
+      if (!_mine) return;
       emit(state.copyWith(status: NotificationPrefsStatus.unavailable));
       _onFeatureDisabled?.call();
     } on AppException catch (error) {
-      if (isClosed) return;
+      if (!_mine) return;
       emit(
         state.copyWith(
           status: NotificationPrefsStatus.failed,
@@ -104,7 +104,7 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
         ),
       );
     } catch (_) {
-      if (isClosed) return;
+      if (!_mine) return;
       emit(
         state.copyWith(
           status: NotificationPrefsStatus.failed,
@@ -137,11 +137,11 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
         idempotencyKey: key,
         prefs: target,
       );
-      _keys.remove(target);
       if (!_mine) return;
+      _keys.remove(target);
       emit(state.copyWith(prefs: saved, saving: null));
     } on FeatureDisabledException catch (error) {
-      if (isClosed) return;
+      if (!_mine) return;
       emit(
         state.copyWith(
           status: NotificationPrefsStatus.unavailable,
@@ -152,12 +152,12 @@ class NotificationPrefsCubit extends Cubit<NotificationPrefsState> {
       );
       _onFeatureDisabled?.call();
     } on AppException catch (error) {
-      if (isClosed) return;
+      if (!_mine) return;
       emit(
         state.copyWith(saving: null, error: error, serial: state.serial + 1),
       );
     } catch (_) {
-      if (isClosed) return;
+      if (!_mine) return;
       emit(
         state.copyWith(
           saving: null,

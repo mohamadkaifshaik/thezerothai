@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
 import '../../data/moderation_repository.dart';
+import '../moderation_submission_intent.dart';
 import '../../domain/report_rules.dart';
 
 /// What the report sheet renders. Plain immutable class (no codegen).
@@ -30,7 +31,8 @@ class ReportState {
   /// The last failure; cleared by the next edit or submit.
   final AppException? error;
 
-  int get noteRemaining => kMaxReportNoteCodePoints - reportNoteLength(note);
+  int get noteRemaining =>
+      kMaxReportNoteCodePoints - reportNoteLength(note.trim());
 
   bool get canSubmit =>
       reason != null && !submitting && !sent && noteRemaining >= 0;
@@ -86,26 +88,32 @@ class ReportCubit extends Cubit<ReportState> {
   final Uint8List? _messagePayload;
 
   static Uint8List? _validPayload(Uint8List? bytes) =>
-      bytes == null || bytes.isEmpty || bytes.length > 8192 ? null : bytes;
+      bytes == null || bytes.isEmpty || bytes.length > 8192
+      ? null
+      : Uint8List.fromList(bytes);
   final Uuid _uuid;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
-  String? _key;
+  final _intent = ModerationSubmissionIntent();
 
   void selectReason(ReportReason reason) {
     if (state.submitting || state.sent) return;
-    _key = null;
     emit(state.copyWith(reason: reason, clearError: true));
   }
 
   void noteChanged(String note) {
     if (state.submitting || state.sent) return;
-    _key = null;
     emit(state.copyWith(note: note, clearError: true));
   }
 
   Future<void> submit() async {
     if (!state.canSubmit) return;
-    final key = _key ??= _uuid.v4();
+    final key = _intent.keyFor(
+      _uuid,
+      targetType: _targetType,
+      targetId: _targetId,
+      reason: state.reason,
+      text: state.note,
+    );
     emit(state.copyWith(submitting: true, clearError: true));
     try {
       final receipt = await _repository.report(

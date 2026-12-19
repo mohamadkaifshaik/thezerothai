@@ -346,6 +346,8 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// Bumped whenever the whole thread is replaced; a page request that
   /// started before it must not write its (stale) token or replies.
   int _generation = 0;
+  pb.ReplySort? _pendingSort;
+  int _silentRequest = 0;
 
   /// True once a rejected page token restarted the thread; cleared by the
   /// next successful page.
@@ -353,8 +355,7 @@ class ThreadCubit extends Cubit<ThreadState> {
 
   /// First page. Shows the loading state (use [refresh] to keep content).
   Future<void> load({pb.ReplySort? sort}) async {
-    _generation++;
-    final effectiveSort = sort ?? state.sort;
+    final effectiveSort = sort ?? _pendingSort ?? state.sort;
     // The viewer's local choices survive a reload.
     emit(
       ThreadState(
@@ -372,9 +373,20 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// while replies are already loaded (e.g. unbackfilled docs or a nested
   /// reply view), keeps the loaded replies and sorts them locally.
   Future<void> changeSort(pb.ReplySort sort) async {
-    if (state.sort == sort && state.status == ThreadStatus.ready) return;
+    if ((_pendingSort ?? state.sort) == sort &&
+        state.status == ThreadStatus.ready) {
+      return;
+    }
     if (state.clientSorted && state.status == ThreadStatus.ready) {
-      emit(state.copyWith(sort: sort));
+      _generation++;
+      _pendingSort = null;
+      emit(
+        state.copyWith(
+          sort: sort,
+          loadingMore: false,
+          loadingSubReplies: const {},
+        ),
+      );
       return;
     }
     await _fetchFirst(
@@ -389,6 +401,7 @@ class ThreadCubit extends Cubit<ThreadState> {
     final s = state;
     final focal = s.focal;
     if (isClosed ||
+        _pendingSort != null ||
         s.status != ThreadStatus.ready ||
         focal == null ||
         s.loadingSubReplies.contains(topReplyId)) {
@@ -441,13 +454,15 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// content on screen.
   Future<void> refresh() async {
     if (state.status != ThreadStatus.ready) return load();
+    final requested = _pendingSort ?? state.sort;
     final rpcSort = state.clientSorted
         ? pb.ReplySort.REPLY_SORT_UNSPECIFIED
-        : state.sort;
+        : requested;
     await _fetchFirst(
       keepOnError: true,
       sort: rpcSort,
-      displaySort: state.sort,
+      displaySort: requested,
+      preserveRepliesIfEmpty: requested != state.sort,
       clientSorted: state.clientSorted,
     );
   }
@@ -456,15 +471,25 @@ class ThreadCubit extends Cubit<ThreadState> {
   /// nudges. Never shows a blocking error or clobbers already-paginated
   /// replies; returns `true` when at least one new reply arrived.
   Future<bool> silentRefresh() async {
-    if (isClosed || state.status != ThreadStatus.ready || state.loadingMore) {
+    if (isClosed ||
+        _pendingSort != null ||
+        state.status != ThreadStatus.ready ||
+        state.loadingMore) {
       return false;
     }
     final rpcSort = state.clientSorted
         ? pb.ReplySort.REPLY_SORT_UNSPECIFIED
         : state.sort;
+    final generation = _generation;
+    final request = ++_silentRequest;
     try {
       final response = await _repository.getThread(_postId, sort: rpcSort);
-      if (isClosed || state.status != ThreadStatus.ready) return false;
+      if (isClosed ||
+          generation != _generation ||
+          request != _silentRequest ||
+          state.status != ThreadStatus.ready) {
+        return false;
+      }
       final existingIds = {for (final r in state.replies) r.post.postId};
       final incoming = response.replies;
       final hadNewReplies = incoming.any(
@@ -484,8 +509,8 @@ class ThreadCubit extends Cubit<ThreadState> {
           response,
           sort: state.sort,
           clientSorted: state.clientSorted,
-        ).copyWith(
           replies: [...incoming, ...tail],
+        ).copyWith(
           subReplies: state.subReplies,
           subRepliesNextTokens: state.subRepliesNextTokens,
           nextPageToken: state.nextPageToken.isNotEmpty
@@ -507,16 +532,22 @@ class ThreadCubit extends Cubit<ThreadState> {
     bool clientSorted = false,
     bool preserveRepliesIfEmpty = false,
   }) async {
+    final generation = ++_generation;
+    _pendingSort = displaySort ?? sort;
+    if (state.loadingMore || state.loadingSubReplies.isNotEmpty) {
+      emit(state.copyWith(loadingMore: false, loadingSubReplies: const {}));
+    }
     try {
       final response = await _repository.getThread(_postId, sort: sort);
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       final focalId = response.hasFocal() ? response.focal.post.postId : '';
-      final nonFocalReplies = [
-        for (final p in response.replies)
-          if (p.post.postId != focalId) p,
+      final seen = {focalId};
+      final replies = [
+        for (final reply in response.replies)
+          if (seen.add(reply.post.postId)) reply,
       ];
       if (preserveRepliesIfEmpty &&
-          nonFocalReplies.isEmpty &&
+          replies.isEmpty &&
           response.nextPageToken.isEmpty &&
           state.replies.isNotEmpty) {
         emit(
@@ -528,35 +559,40 @@ class ThreadCubit extends Cubit<ThreadState> {
         );
         return;
       }
-      _generation++;
-      _localReplies.clear();
+      _localReplies.removeAll(seen);
+      for (final reply in state.replies) {
+        if (_localReplies.contains(reply.post.postId)) replies.add(reply);
+      }
       _publishCounters(response);
       emit(
         _fromResponse(
           response,
           sort: displaySort ?? sort,
           clientSorted: clientSorted,
+          replies: replies,
         ),
       );
       if (!keepOnError) onOpened?.call(_postId);
     } on NotFoundException {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(const ThreadState(status: ThreadStatus.notFound));
     } on ValidationException {
       // A malformed id in a typed or stale link: same as not found.
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(const ThreadState(status: ThreadStatus.notFound));
     } on FeatureDisabledException {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(const ThreadState(status: ThreadStatus.disabled));
     } on AppException catch (e) {
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       if (keepOnError) {
         // The old thread stays; the screen says why nothing changed.
         emit(state.copyWith(refreshError: e));
         return;
       }
       emit(ThreadState(status: ThreadStatus.error, error: e));
+    } finally {
+      if (generation == _generation) _pendingSort = null;
     }
   }
 
@@ -570,11 +606,11 @@ class ThreadCubit extends Cubit<ThreadState> {
   ThreadState _fromResponse(
     pb.GetThreadResponse r, {
     required pb.ReplySort sort,
+    required List<pb.PostView> replies,
     bool clientSorted = false,
   }) {
     final hasFocal = r.hasFocal();
     if (!hasFocal) return const ThreadState(status: ThreadStatus.notFound);
-    final focalPost = r.focal.post;
     return ThreadState(
       status: ThreadStatus.ready,
       focal: r.focal,
@@ -586,10 +622,7 @@ class ThreadCubit extends Cubit<ThreadState> {
       sort: sort,
       clientSorted: clientSorted,
       sentReplyIds: state.sentReplyIds,
-      replies: [
-        for (final p in r.replies)
-          if (p.post.postId != focalPost.postId) p,
-      ],
+      replies: replies,
       nextPageToken: r.nextPageToken,
       hiddenAuthors: state.hiddenAuthors,
       hiddenReplies: state.hiddenReplies,
@@ -615,12 +648,14 @@ class ThreadCubit extends Cubit<ThreadState> {
   Future<void> _loadPage() async {
     final s = state;
     if (isClosed ||
+        _pendingSort != null ||
         s.status != ThreadStatus.ready ||
         s.loadingMore ||
         !s.hasMore) {
       return;
     }
     final generation = _generation;
+    _silentRequest++;
     emit(s.copyWith(loadingMore: true, clearLoadMoreError: true));
     try {
       final response = await _repository.getThread(

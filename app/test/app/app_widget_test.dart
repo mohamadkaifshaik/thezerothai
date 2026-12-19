@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../support/fakes/fake_network_type_service.dart';
 
+import 'package:dzeroth/features/profile/presentation/bloc/user_summary_cubit.dart';
 import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
@@ -13,7 +14,8 @@ import 'package:drift/native.dart';
 import 'package:dzeroth/features/settings/data/own_privacy_store.dart';
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import 'package:dzeroth/app/app_widget.dart';
-import 'package:dzeroth/app/session_wiring.dart' show kTickCacheSettle;
+import 'package:dzeroth/app/session_wiring.dart'
+    show SessionCacheAccess, kTickCacheSettle, wireAuthSession;
 import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/session/public_id_transition.dart';
 import 'package:dzeroth/core/network/service_paused_cubit.dart';
@@ -65,6 +67,7 @@ import 'package:dzeroth/features/posts/domain/posts_feature_flag.dart';
 import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -97,6 +100,8 @@ class MockSubscriptionRepository extends Mock
     implements SubscriptionRepository {}
 
 class MockPostsRepository extends Mock implements PostsRepository {}
+
+class MockClaimDatabase extends Mock implements AppDatabase {}
 
 class MockTimelineRepository extends Mock implements TimelineRepository {}
 
@@ -153,11 +158,14 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const OnboardingRefreshRequested());
+    registerFallbackValue(const OnboardingState());
   });
 
   setUp(() {
     authBloc = MockAuthBloc();
     onboardingBloc = MockOnboardingBloc();
+    when(() => onboardingBloc.currentUid).thenReturn(user.uid);
+    when(() => onboardingBloc.uidOf(any())).thenReturn(user.uid);
     notifications = MockNotificationsRepository();
     messaging = FakePushMessaging(
       currentPermission: PushPermission.notDetermined,
@@ -184,6 +192,8 @@ void main() {
     required OnboardingState onboarding,
     AuthState auth = const AuthState(status: AuthStatus.unauthenticated),
     ServicePausedCubit? servicePaused,
+    SessionCacheAccess? cacheAccess,
+    VoidCallback? onUsableRoute,
     PollRepository? pollRepository,
     ListsRepository? listsRepository,
     HomeTabsRepository? homeTabsRepository,
@@ -195,15 +205,27 @@ void main() {
     MessagingRepository? messagingRepository,
     OwnPrivacyStore? ownPrivacyStore,
   }) async {
-    whenListen(authBloc, authStates.stream, initialState: auth);
-    whenListen(
-      onboardingBloc,
-      onboardingStates.stream,
-      initialState: onboarding,
+    // These streams already broadcast. An extra asBroadcastStream adapter
+    // would stay subscribed even after the last root listener is removed.
+    when(() => authBloc.state).thenReturn(auth);
+    when(() => authBloc.stream).thenAnswer(
+      (_) => authStates.stream.map((state) {
+        when(() => authBloc.state).thenReturn(state);
+        return state;
+      }),
+    );
+    when(() => onboardingBloc.state).thenReturn(onboarding);
+    when(() => onboardingBloc.stream).thenAnswer(
+      (_) => onboardingStates.stream.map((state) {
+        when(() => onboardingBloc.state).thenReturn(state);
+        return state;
+      }),
     );
     await tester.pumpWidget(
       AppWidget(
         networkTypeService: FakeNetworkTypeService(),
+        cacheAccess: cacheAccess,
+        onUsableRoute: onUsableRoute,
         authBloc: authBloc,
         onboardingBloc: onboardingBloc,
         identityRepository: MockIdentityRepository(),
@@ -237,6 +259,348 @@ void main() {
     );
     await tester.pump();
   }
+
+  testWidgets('replacing roots detaches push navigation and badge callbacks', (
+    tester,
+  ) async {
+    for (var i = 0; i < 2; i++) {
+      await pump(tester, onboarding: ready());
+      expect(authStates.hasListener, isTrue);
+      expect(onboardingStates.hasListener, isTrue);
+      final old = push.onOpen!;
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect([
+        push.onOpen,
+        push.onForeground,
+        push.onSocialPush,
+        push.onMessagePush,
+      ], everyElement(isNull));
+      expect(authStates.hasListener, isFalse);
+      expect(onboardingStates.hasListener, isFalse);
+      old('/post/77');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    }
+  });
+  testWidgets('first usable route excludes the splash and fires once', (
+    tester,
+  ) async {
+    var routes = 0;
+    await pump(
+      tester,
+      onboarding: const OnboardingState(),
+      auth: const AuthState(),
+      onUsableRoute: () => routes++,
+    );
+    expect(routes, 0);
+    authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(routes, 1);
+  });
+
+  testWidgets('a timed-out live claim stays closed until retry joins it', (
+    tester,
+  ) async {
+    final access = SessionCacheAccess();
+    final claims = MockClaimDatabase();
+    final pending = Completer<bool>();
+    when(() => claims.claimCacheFor(user.uid))
+        .thenAnswer((_) => pending.future);
+    final bridge = wireAuthSession(
+      authStates: authStates.stream,
+      onboardingBloc: onboardingBloc,
+      database: claims,
+      timelineRepository: MockTimelineRepository(),
+      initialUser: user,
+      cacheAccess: access,
+    );
+    addTearDown(bridge.cancel);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+    final retry = access.retry!;
+    pending.complete(false);
+    await tester.pump();
+    expect(access.allows(user.uid), isFalse);
+    verifyNever(() => onboardingBloc.add(any()));
+    retry();
+    retry();
+    await tester.pump();
+    expect(access.allows(user.uid), isTrue);
+    verify(() => claims.claimCacheFor(user.uid)).called(1);
+    verify(() => onboardingBloc.add(any())).called(1);
+  });
+
+  testWidgets('a stalled optional relationship read cannot block onboarding', (
+    tester,
+  ) async {
+    final access = SessionCacheAccess();
+    final claims = MockClaimDatabase();
+    final read = Completer<void>();
+    when(() => claims.claimCacheFor(user.uid)).thenAnswer((_) async => false);
+    final bridge = wireAuthSession(
+      authStates: authStates.stream,
+      onboardingBloc: onboardingBloc,
+      database: claims,
+      timelineRepository: MockTimelineRepository(),
+      initialUser: user,
+      restoredUid: user.uid,
+      cacheAccess: access,
+      primeRelationships: () => read.future,
+    );
+    addTearDown(bridge.cancel);
+    await tester.pump();
+    expect(access.allows(user.uid), isFalse);
+    await tester.pump(const Duration(seconds: 1));
+    expect(access.allows(user.uid), isTrue);
+    read.complete();
+    await tester.pump();
+    verify(() => onboardingBloc.add(any())).called(1);
+  });
+
+  testWidgets('failed ownership blocks routes until one successful retry', (
+    tester,
+  ) async {
+    final access = SessionCacheAccess();
+    final claims = MockClaimDatabase();
+    final pending = Completer<bool>();
+    var attempts = 0;
+    when(() => claims.claimCacheFor(user.uid)).thenAnswer((_) async {
+      if (++attempts == 1) throw StateError('read-only');
+      return pending.future;
+    });
+    final bridge = wireAuthSession(
+      authStates: authStates.stream,
+      onboardingBloc: onboardingBloc,
+      database: claims,
+      timelineRepository: MockTimelineRepository(),
+      initialUser: user,
+      cacheAccess: access,
+      onUnexpectedError: (_, _) {},
+    );
+    addTearDown(bridge.cancel);
+    await pump(
+      tester,
+      onboarding: const OnboardingState(),
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      cacheAccess: access,
+    );
+    expect(find.text('Couldn’t open your local storage'), findsOneWidget);
+    verifyNever(() => onboardingBloc.add(any()));
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.text('Preparing your account…'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    verifyNever(() => onboardingBloc.add(any()));
+    pending.complete(false); // No wipe needed, existing stamp is valid.
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Preparing your account…'), findsNothing);
+    expect(access.allows(user.uid), isTrue);
+    verify(
+      () => onboardingBloc.add(any(that: isA<OnboardingUserAuthenticated>())),
+    ).called(1);
+    expect(attempts, 2);
+  });
+
+  testWidgets(
+    'pause isolates draft input, Back and tickers until keyboard recovery',
+    (tester) async {
+      var checks = 0;
+      final paused = ServicePausedCubit(
+        probe: () async {
+          checks++;
+          return false;
+        },
+      );
+      addTearDown(paused.close);
+      await pump(tester, onboarding: ready(), servicePaused: paused);
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      final field = FocusNode();
+      final draft = TextEditingController(text: 'draft');
+      addTearDown(field.dispose);
+      addTearDown(draft.dispose);
+      unawaited(
+        navigator.push<void>(
+          MaterialPageRoute(
+            builder: (_) => Scaffold(
+              body: TextField(focusNode: field, controller: draft),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      expect(field.hasFocus, isTrue);
+      paused.markPaused();
+      await tester.pump();
+      await tester.pump();
+      expect(field.canRequestFocus, isFalse);
+      expect(field.hasFocus, isFalse);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(TickerMode.valuesOf(field.context!).enabled, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.byType(ServicePausedView), findsOneWidget);
+      expect(draft.text, 'draft');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(checks, 1);
+      expect(find.byType(ServicePausedView), findsNothing);
+      expect(field.hasFocus, isTrue);
+      expect(draft.text, 'draft');
+      expect(TickerMode.valuesOf(field.context!).enabled, isTrue);
+    },
+  );
+
+  testWidgets('paused routes stop scheduling animation frames', (tester) async {
+    final paused = ServicePausedCubit(probe: () async => false);
+    addTearDown(paused.close);
+    await pump(tester, onboarding: ready(), servicePaused: paused);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    paused.markPaused();
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 3),
+    );
+    expect(tester.binding.transientCallbackCount, 0);
+    await paused.recheck();
+    await tester.pump();
+    await tester.pump();
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+  });
+
+  testWidgets('a different session cannot regain the previous editor focus', (
+    tester,
+  ) async {
+    final paused = ServicePausedCubit(probe: () async => false);
+    addTearDown(paused.close);
+    await pump(
+      tester,
+      onboarding: ready(),
+      servicePaused: paused,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+    );
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    final field = FocusNode();
+    addTearDown(field.dispose);
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              Scaffold(body: TextField(focusNode: field, autofocus: true)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(field.hasFocus, isTrue);
+    paused.markPaused();
+    await tester.pump();
+    await tester.pump();
+    authStates.add(
+      AuthState(
+        status: AuthStatus.authenticated,
+        user: user.copyWith(uid: 'uid-2'),
+      ),
+    );
+    await tester.pump();
+    await paused.recheck();
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(field.hasFocus, isFalse);
+  });
+
+  testWidgets('recovery never focuses a field on a covered route', (
+    tester,
+  ) async {
+    final paused = ServicePausedCubit(probe: () async => false);
+    addTearDown(paused.close);
+    await pump(tester, onboarding: ready(), servicePaused: paused);
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    final field = FocusNode();
+    addTearDown(field.dispose);
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              Scaffold(body: TextField(focusNode: field, autofocus: true)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(field.hasFocus, isTrue);
+    paused.markPaused();
+    await tester.pump();
+    await tester.pump();
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('Another page')),
+        ),
+      ),
+    );
+    await tester.pump();
+    await paused.recheck();
+    await tester.pumpAndSettle();
+    expect(find.text('Another page'), findsOneWidget);
+    expect(field.hasFocus, isFalse);
+  });
+
+  testWidgets('a newer refusal during resume keeps Retry on screen', (
+    tester,
+  ) async {
+    final first = Completer<bool>();
+    var probes = 0;
+    final service = ServicePausedCubit(
+      probe: () => ++probes == 1 ? first.future : Future.value(false),
+    );
+    addTearDown(service.close);
+    await pump(tester, onboarding: ready(), servicePaused: service);
+    service.markPaused();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(service.state, ServicePauseStatus.checking);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    service.markPaused();
+    await tester.tap(find.text('Retry'));
+    expect(probes, 1);
+    first.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.byType(ServicePausedView), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(probes, 2);
+    expect(find.byType(ServicePausedView), findsNothing);
+  });
 
   testWidgets('a paused service replaces the app with the paused screen and '
       'Retry brings it back (ADR-0022)', (tester) async {
@@ -292,6 +656,115 @@ void main() {
     authStates.add(const AuthState(status: AuthStatus.unauthenticated));
     await tester.pump();
     verify(billing.clearSession).called(1);
+  });
+
+  for (final publicIds in [false, true]) {
+    testWidgets(
+      'same profile reconnects billing once (public IDs: $publicIds)',
+      (tester) async {
+        const signedIn = AuthState(
+          status: AuthStatus.authenticated,
+          user: user,
+        );
+        final id = publicIds ? 'u0abcdefghijklmnopqrstuvw2' : user.uid;
+        OnboardingState profile(String name) =>
+            ready(flags: {if (publicIds) kFeaturePublicIds}).copyWith(
+              profile: identity.Profile(userId: id, displayName: name),
+            );
+        final billing = MockSubscriptionRepository();
+        when(() => billing.getAccess(user.uid)).thenAnswer((_) async {
+          final now = DateTime.now().toUtc();
+          return SubscriptionAccess(
+            uid: user.uid,
+            tier: SubscriptionTier.plus,
+            verification: SubscriptionVerification.verified,
+            verifiedAt: now,
+            validUntil: now.add(const Duration(hours: 1)),
+          );
+        });
+        final first = profile('First');
+        await pump(
+          tester,
+          auth: signedIn,
+          onboarding: first,
+          subscriptionRepository: billing,
+        );
+        final context = tester.element(find.byType(MaterialApp));
+        final subscription = context.read<SubscriptionCubit>();
+        final summaries = context.read<UserSummaryCubit>();
+        verify(() => billing.getAccess(user.uid)).called(1);
+        expect(summaries.state[id]?.displayName, 'First');
+
+        authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+        await tester.pump();
+        onboardingStates.add(const OnboardingState());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump();
+        expect(subscription.state.uid, isNull);
+        expect(summaries.state, isEmpty);
+
+        authStates.add(signedIn);
+        await tester.pump();
+        // The bloc revokes ownership of emissions from a prior login.
+        when(() => onboardingBloc.uidOf(first)).thenReturn(null);
+        onboardingStates.add(first);
+        await tester.pump();
+        verifyNever(() => billing.getAccess(any()));
+        expect(summaries.state, isEmpty);
+        onboardingStates.add(profile('Returning').copyWith(flagsPending: true));
+        await tester.pump();
+        onboardingStates.add(profile('Updated'));
+        await tester.pump();
+        verify(() => billing.getAccess(user.uid)).called(1);
+        verifyNever(() => billing.getAccess(any()));
+        expect(subscription.state.access?.tier, SubscriptionTier.plus);
+        expect(summaries.state[id]?.displayName, 'Updated');
+      },
+    );
+  }
+
+  testWidgets('late readiness from A cannot initialize billing for B', (
+    tester,
+  ) async {
+    const other = AppUser(
+      uid: 'uid-2',
+      emailVerified: true,
+      isPasswordProvider: true,
+    );
+    final billing = MockSubscriptionRepository();
+    when(() => billing.getAccess(any())).thenAnswer(
+      (call) async => SubscriptionAccess(
+        uid: call.positionalArguments.single as String,
+        tier: SubscriptionTier.free,
+        verification: SubscriptionVerification.noSubscription,
+      ),
+    );
+    await pump(
+      tester,
+      auth: const AuthState(status: AuthStatus.authenticated, user: user),
+      onboarding: const OnboardingState(status: OnboardingStatus.loading),
+      subscriptionRepository: billing,
+    );
+    authStates.add(
+      const AuthState(status: AuthStatus.authenticated, user: other),
+    );
+    await tester.pump();
+    onboardingStates.add(const OnboardingState());
+    await tester.pump();
+    when(() => onboardingBloc.currentUid).thenReturn(other.uid);
+    onboardingStates.add(
+      ready().copyWith(profile: identity.Profile(userId: user.uid)),
+    );
+    await tester.pump();
+    verifyNever(() => billing.getAccess(any()));
+    final current = ready().copyWith(
+      profile: identity.Profile(userId: other.uid),
+    );
+    when(() => onboardingBloc.uidOf(current)).thenReturn(other.uid);
+    onboardingStates.add(current);
+    await tester.pump();
+    verify(() => billing.getAccess(other.uid)).called(1);
   });
 
   group('your own tick follows your plan', () {
@@ -572,6 +1045,61 @@ void main() {
     expect(badge.state, 0);
     expect(messaging.tokenDeletes, 1);
   });
+
+  testWidgets(
+    'a switch waits for pending sign-out cleanup before registering B',
+    (tester) async {
+      final cleanup = Completer<String>();
+      messaging.currentPermission = PushPermission.granted;
+      when(() => notifications.existingDeviceId())
+          .thenAnswer((_) => cleanup.future);
+      when(() => notifications.deviceId(any()))
+          .thenAnswer((_) async => 'device');
+      final registrations = <String>[];
+      when(
+        () => notifications.registerDevice(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          deviceId: 'device',
+          fcmToken: any(named: 'fcmToken'),
+          platform: messaging.platform,
+        ),
+      ).thenAnswer((call) async {
+        registrations.add(call.namedArguments[#fcmToken] as String);
+      });
+      await pump(
+        tester,
+        auth: const AuthState(status: AuthStatus.authenticated, user: user),
+        onboarding: ready(flags: {'notifications'}),
+      );
+      expect(registrations, ['fcm-token-1']);
+      final unregistering = push.unregister();
+      await tester.pump();
+      authStates.add(
+        const AuthState(
+          status: AuthStatus.authenticated,
+          user: AppUser(
+            uid: 'b',
+            emailVerified: true,
+            isPasswordProvider: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      onboardingStates.add(ready(flags: {'notifications'}, unread: 2));
+      await tester.pump();
+      expect(registrations, ['fcm-token-1']);
+      messaging.currentToken = 'b-token';
+      cleanup.complete('');
+      await tester.pump();
+      await unregistering;
+      // The messaging streams were created outside the fake widget clock.
+      await tester.runAsync(() => pumpEventQueue());
+      await tester.pump();
+      expect(registrations, ['fcm-token-1', 'b-token']);
+      expect(push.state.registered, isTrue);
+      expect(badge.state, 2);
+    },
+  );
 
   testWidgets('sign-out forgets the "Who to follow" list (W3-19)', (
     tester,
@@ -1140,6 +1668,39 @@ void main() {
     );
     expect(optIn.state.uid, isNull);
     expect(optIn.state.canOffer, isFalse);
+  });
+
+  testWidgets('a failed sign-out offers Retry for the signed-in account', (
+    tester,
+  ) async {
+    const signedIn = AuthState(status: AuthStatus.authenticated, user: user);
+    await pump(tester, auth: signedIn, onboarding: ready());
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    authStates.add(signedIn.copyWith(isSigningOut: true));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator).first),
+      same(navigator),
+    );
+    authStates.add(signedIn.copyWith(failure: AuthBloc.signOutFailure));
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      tester.state<NavigatorState>(find.byType(Navigator).first),
+      same(navigator),
+    );
+    expect(
+      find.text('Sign-out failed. You’re still signed in.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Retry'));
+    await tester.pump();
+    verify(() => authBloc.add(const AuthSignOutRequested(uid: 'uid-1')))
+        .called(1);
   });
 
   testWidgets('sign-out clears the snackbars: no stale Undo into the next '

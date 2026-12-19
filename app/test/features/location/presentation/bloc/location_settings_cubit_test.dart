@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/location/domain/location_copy.dart';
 import 'package:dzeroth/features/location/domain/location_models.dart';
@@ -26,6 +28,30 @@ void main() {
     cubit = LocationSettingsCubit(repository: repo);
   });
   tearDown(() => cubit.close());
+
+  test('clear wins over a delayed area and error in two panels', () async {
+    final held = _HeldLocation();
+    final panels = [
+      for (var i = 0; i < 2; i++) LocationSettingsCubit(repository: held),
+    ];
+    for (final panel in panels) {
+      addTearDown(panel.close);
+    }
+    final pending = Future.wait([
+      for (final panel in panels) panel.load(refresh: true),
+    ]);
+    await panels.first.clear();
+    await pumpEventQueue();
+    held.reads.first.complete(_withConsent(area: fakeAreaOne));
+    held.reads.last.completeError(const NetworkException('old'));
+    await pending;
+    for (final panel in panels) {
+      expect(panel.state.load, LocationLoad.ready);
+      expect(panel.state.area, isNull);
+      expect(panel.state.consentValid, isFalse);
+      expect(panel.state.error, isNull);
+    }
+  });
 
   test('load: ready with the settings; a second load sends nothing', () async {
     repo.settings = _withConsent(area: fakeAreaOne);
@@ -151,4 +177,15 @@ void main() {
       await picker.close();
     });
   });
+}
+
+class _HeldLocation extends FakeLocationRepository {
+  final reads = [
+    Completer<LocationSettingsData>(),
+    Completer<LocationSettingsData>(),
+  ];
+  int next = 0;
+  @override
+  Future<LocationSettingsData> getSettings({bool refresh = false}) =>
+      reads[next++].future;
 }

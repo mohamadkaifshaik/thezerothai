@@ -536,7 +536,7 @@ func TestSweep_StopsAtTheDeadline(t *testing.T) {
 	}
 	c.advance(DefaultInitialDelay)
 	res, err := o.Sweep(ctx)
-	if err != nil || n != 1 || res.Done != 1 || res.Deferred != 4 {
+	if err != nil || n != 1 || res.Done != 1 || res.Deferred != 4 || res.Outcome() != "partial" {
 		t.Fatalf("res %+v err %v ran %d", res, err, n)
 	}
 }
@@ -623,6 +623,26 @@ func TestPurgeUser(t *testing.T) {
 	b.purgeErr = errors.New("unavailable")
 	if _, _, err := o.PurgeUser(ctx, other, Checkpoint{}); err == nil {
 		t.Fatal("a purge failure was swallowed")
+	}
+}
+
+func TestSweepAgeAndOutcome(t *testing.T) {
+	o, _, c := newTestOutbox(t)
+	if r, err := o.Sweep(context.Background()); err != nil || r.Outcome() != "empty" || r.OldestDueSeconds != nil {
+		t.Fatalf("empty: %+v %v", r, err)
+	}
+	if err := o.Stage(nil, entry("first")); err != nil {
+		t.Fatal(err)
+	}
+	c.advance(DefaultInitialDelay + 11*time.Minute)
+	r, err := o.Sweep(context.Background())
+	if err != nil || r.Outcome() != "partial" || !strings.Contains(fmt.Sprint(r.LogAttrs()), "oldest_due_seconds 660") {
+		t.Fatalf("age: %+v %v", r, err)
+	}
+	for _, r := range []Result{{Due: 1, Failed: 1}, {Due: 1, WriteFailed: 1}, {Undecodable: 1}, {Due: 3, Done: 2, Deferred: 1}} {
+		if r.Outcome() != "partial" {
+			t.Errorf("not partial: %+v", r)
+		}
 	}
 }
 

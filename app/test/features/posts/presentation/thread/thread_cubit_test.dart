@@ -54,6 +54,69 @@ void main() {
     ).thenAnswer((i) => answer(i.namedArguments[#pageToken] as String));
   }
 
+  for (final failOld in [true, false]) {
+    test(
+      'latest sort owns replies and cursor despite stale page and sort (error=$failOld)',
+      () async {
+        final page = Completer<pb.GetThreadResponse>();
+        final top = Completer<pb.GetThreadResponse>();
+        final newest = Completer<pb.GetThreadResponse>();
+        stub(
+          (token) async =>
+              token.isEmpty ? thread(replies: [2], next: 'old') : page.future,
+        );
+        const a = pb.ReplySort.REPLY_SORT_TOP;
+        const b = pb.ReplySort.REPLY_SORT_NEWEST;
+        when(() => repo.getThread(postId(1), sort: a))
+            .thenAnswer((_) => top.future);
+        when(() => repo.getThread(postId(1), sort: b))
+            .thenAnswer((_) => newest.future);
+        await cubit.load();
+        final more = cubit.loadMore();
+        final first = cubit.changeSort(a);
+        final last = cubit.changeSort(b);
+        cubit.replyPosted(postView(5));
+        cubit.replyPosted(postView(6));
+        page.completeError(const NetworkException('old page'));
+        await more;
+        expect(cubit.state.loadingMore, isFalse);
+        expect(cubit.state.loadMoreError, isNull);
+        newest.complete(thread(replies: [5, 4], next: 'fresh'));
+        await last;
+        if (failOld) {
+          top.completeError(const NotFoundException('old'));
+        } else {
+          top.complete(thread(replies: [3]));
+        }
+        await first;
+        expect(cubit.state.sort, b);
+        expect(cubit.state.nextPageToken, 'fresh');
+        expect(cubit.state.replies.map((r) => r.post.postId), [
+          postId(5),
+          postId(4),
+          postId(6),
+        ]);
+      },
+    );
+  }
+
+  test('pull during sorting requests the selected sort', () async {
+    stub((_) async => thread(replies: [2]));
+    await cubit.load();
+    final slow = Completer<pb.GetThreadResponse>();
+    const sort = pb.ReplySort.REPLY_SORT_TOP;
+    var calls = 0;
+    when(() => repo.getThread(postId(1), sort: sort)).thenAnswer(
+      (_) async => ++calls == 1 ? slow.future : thread(replies: [4]),
+    );
+    final first = cubit.changeSort(sort);
+    await cubit.refresh();
+    slow.complete(thread(replies: [3]));
+    await first;
+    expect(cubit.state.sort, sort);
+    expect(cubit.state.replies.single.post.postId, postId(4));
+  });
+
   test('loads the focal post, context flags and first page', () async {
     stub(
       (_) async => thread(

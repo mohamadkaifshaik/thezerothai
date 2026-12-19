@@ -69,6 +69,23 @@ void main() {
           );
 
   group('VideoDock', () {
+    test('suspension stops playback and disables automatic PiP', () async {
+      final dock = newDock();
+      addTearDown(dock.dispose);
+      final player = await playing();
+      dock.dock(docked(player));
+      dock.setSuspended(true);
+      expect(player.value.isPlaying, isFalse);
+      expect(dock.holds(player), isTrue);
+      expect(sent.last['enabled'], isFalse);
+      await player.play();
+      expect(player.value.isPlaying, isFalse);
+      dock.setSuspended(false);
+      expect(player.value.isPlaying, isFalse);
+      await player.play();
+      expect(player.value.isPlaying, isTrue);
+    });
+
     test('owns the clip until a viewer takes it back', () async {
       final dock = newDock();
       addTearDown(dock.dispose);

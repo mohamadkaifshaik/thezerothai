@@ -397,16 +397,16 @@ class AppRouter {
   // sign-in and onboarding. Web sign-in is popup-only, so the page does not reload in
   // between. Only ever a value [deepLinkTarget] returned.
   String? _pendingTarget;
+  String? _pendingForUid;
 
   /// The auth page (`/sign-in` or `/sign-up`) a cold open asked for while the
   /// session was still unknown; cleared once any auth page or a session is
   /// reached.
   String? _pendingAuthRoute;
 
-  // True once a signed-in visitor has settled on a page: from then on a link
-  // is never stashed again, so signing out and in (maybe as someone else)
-  // goes Home instead of replaying the old location.
-  bool _landed = false;
+  // A logout refresh can present the same private location more than
+  // once. Keep it separate from an explicitly requested destination.
+  String? _lastPrivatePath;
 
   static final _deepLinkPatterns = [
     RegExp(r'^/articles/[A-Za-z0-9_-]{16,64}(?:/focus)?$'),
@@ -480,37 +480,45 @@ class AppRouter {
   String get _landingPath => _pendingTarget ?? homePath;
 
   String? _redirect(BuildContext context, GoRouterState state) {
-    final result = _resolve(state);
-    // Bookkeeping that is safe to repeat: go_router can call a redirect more
-    // than once for the same location (one auth change and one onboarding
-    // change each refresh it), so landing never consumes the target. Leaving
-    // a shareable location stashes it until the visitor has landed; settling
-    // on any other non-hop page forgets it.
     final from = state.uri.path;
     final hop = _isHopPath(from);
-    if (result != null) {
-      var target = deepLinkTarget(state.uri);
-      if (target == null && from == welcomePath) {
-        final nextParam = state.uri.queryParameters['next'];
-        if (nextParam != null && nextParam.isNotEmpty) {
-          final parsed = Uri.tryParse(nextParam);
-          if (parsed != null) target = deepLinkTarget(parsed);
-        }
-      }
-      if (target != null && !_landed) {
+    final auth = _authBloc.state.status;
+    final signedOut =
+        auth == AuthStatus.unauthenticated || auth == AuthStatus.unknown;
+    // A destination waiting for profile creation belongs to this login.
+    // It cannot follow a sign-out or account switch through an auth hop.
+    final uid = signedOut ? null : _authBloc.state.user?.uid;
+    if (_pendingForUid != null && _pendingForUid != uid) {
+      _pendingTarget = null;
+    }
+    final result = _resolve(state);
+
+    if (signedOut &&
+        from == welcomePath &&
+        state.uri.queryParameters.containsKey('next')) {
+      final next = Uri.tryParse(state.uri.queryParameters['next']!);
+      _pendingTarget = next == null ? null : deepLinkTarget(next);
+    } else if (!hop && result != null) {
+      final target = deepLinkTarget(state.uri);
+      if (signedOut && from == _lastPrivatePath) {
+        // The route being left is never a new login intent. A second
+        // refresh of it must not overwrite a newer link either.
+        if (_pendingTarget == from) _pendingTarget = null;
+      } else {
         _pendingTarget = target;
-      } else if (!hop) {
-        _pendingTarget = null;
       }
     } else if (!hop) {
-      // Only a settled, ready session counts: while GetMe is loading the
-      // visitor may still be bounced to onboarding and must keep the target.
-      if (_authBloc.state.status == AuthStatus.authenticated &&
-          _onboardingBloc.state.status == OnboardingStatus.ready) {
-        _landed = true;
+      if (auth == AuthStatus.authenticated) {
+        _lastPrivatePath = from;
+        // GetMe may still send this visitor through profile creation.
+        // Consume only when the destination is actually usable.
+        if (_onboardingBloc.state.status == OnboardingStatus.ready) {
+          _pendingTarget = null;
+        }
       }
       if (from != _pendingTarget) _pendingTarget = null;
     }
+    _pendingForUid = _pendingTarget == null ? null : uid;
     return result;
   }
 

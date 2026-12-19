@@ -563,24 +563,51 @@ void main() {
   });
 
   group('signUpWithEmail', () {
-    test('a failed first verification email does not fail sign-up', () async {
-      final credential = _MockUserCredential();
-      final user = _MockUser();
-      when(
-        () => firebaseAuth.createUserWithEmailAndPassword(
-          email: any(named: 'email'),
-          password: any(named: 'password'),
-        ),
-      ).thenAnswer((_) async => credential);
-      when(() => credential.user).thenReturn(user);
-      when(user.sendEmailVerification)
-          .thenThrow(fb.FirebaseAuthException(code: 'too-many-requests'));
-      await AuthRepository(
+    test('resend without a current user cannot report acceptance', () async {
+      when(() => firebaseAuth.currentUser).thenReturn(null);
+      final repository = AuthRepository(
         firebaseAuth: firebaseAuth,
         googleSignIn: googleSignIn,
-      ).signUpWithEmail(email: 'new@example.com', password: 'longpassword1');
-      verify(user.sendEmailVerification).called(1);
+      );
+      await expectLater(
+        repository.sendEmailVerification(),
+        throwsA(const AuthFailure.cancelled()),
+      );
     });
+
+    for (final accepted in [true, false]) {
+      test(
+        'creates one account and reports first request accepted=$accepted',
+        () async {
+          final credential = _MockUserCredential();
+          final user = _MockUser();
+          when(() => user.uid).thenReturn('uid-1');
+          when(() => credential.user).thenReturn(user);
+          Future<fb.UserCredential> create() =>
+              firebaseAuth.createUserWithEmailAndPassword(
+                email: 'new@example.com',
+                password: 'longpassword1',
+              );
+          when(create).thenAnswer((_) async => credential);
+          when(user.sendEmailVerification).thenAnswer((_) async {
+            if (!accepted) {
+              throw fb.FirebaseAuthException(code: 'too-many-requests');
+            }
+          });
+          final result =
+              await AuthRepository(
+                firebaseAuth: firebaseAuth,
+                googleSignIn: googleSignIn,
+              ).signUpWithEmail(
+                email: 'new@example.com',
+                password: 'longpassword1',
+              );
+          expect(result, (uid: 'uid-1', accepted: accepted));
+          verify(create).called(1);
+          verify(user.sendEmailVerification).called(1);
+        },
+      );
+    }
   });
 
   group('password reset', () {
@@ -1067,6 +1094,148 @@ void main() {
       expect(repo().reauthNeedsGesture, isFalse);
     });
 
+    group('reauthentication session ownership', () {
+      final streamErrors = <Object>[];
+      late AuthRepository auth;
+      late StreamController<fb.User?> changes;
+      late _MockUser other;
+
+      setUp(() {
+        stubProviders('google.com');
+        other = _MockUser();
+        when(() => other.uid).thenReturn('uid-2');
+        final providers = user.providerData;
+        final metadata = _MockUserMetadata();
+        when(() => metadata.lastSignInTime).thenReturn(null);
+        for (final account in [user, other]) {
+          when(() => account.metadata).thenReturn(metadata);
+          when(() => account.providerData).thenReturn(providers);
+          when(() => account.emailVerified).thenReturn(true);
+        }
+        when(() => user.reauthenticateWithPopup(any()))
+            .thenAnswer((_) async => _MockUserCredential());
+        changes = StreamController<fb.User?>.broadcast(sync: true);
+        addTearDown(changes.close);
+        when(() => firebaseAuth.userChanges())
+            .thenAnswer((_) => changes.stream);
+        auth = repo(isWeb: true);
+        streamErrors.clear();
+        final subscription = auth.authStateChanges().listen(
+          (_) {},
+          onError: streamErrors.add,
+        );
+        addTearDown(subscription.cancel);
+        changes.add(user);
+      });
+
+      void switchTo(fb.User? next) {
+        when(() => firebaseAuth.currentUser).thenReturn(next);
+        changes.add(next);
+      }
+
+      for (final replacement in ['another account', 'same UID after logout']) {
+        test('a late token refresh cannot confirm $replacement', () async {
+          final refresh = Completer<String>();
+          when(() => user.getIdToken(true)).thenAnswer((_) => refresh.future);
+          final result = auth.reauthenticateWithProvider('google.com');
+          await pumpEventQueue();
+          verify(() => user.getIdToken(true)).called(1);
+          if (replacement == 'another account') {
+            switchTo(other);
+          } else {
+            switchTo(null);
+            switchTo(user);
+          }
+          refresh.complete('fresh');
+          await expectLater(result, throwsA(isA<AuthCancelled>()));
+          expect(auth.canSkipDeleteReauth, isFalse);
+        });
+      }
+
+      test('a password returned after a switch is never submitted', () async {
+        when(() => user.reauthenticateWithCredential(any()))
+            .thenAnswer((_) async => _MockUserCredential());
+        final password = Completer<String>();
+        final result = auth.reauthenticateWithProvider(
+          'password',
+          promptPassword: () => password.future,
+        );
+        switchTo(other);
+        password.complete('example');
+        await expectLater(result, throwsA(isA<AuthCancelled>()));
+        verifyNever(() => user.reauthenticateWithCredential(any()));
+      });
+
+      test('a late provider error is cancelled even before the auth stream catches up', () async {
+        final popup = Completer<fb.UserCredential>();
+        when(() => user.reauthenticateWithPopup(any()))
+            .thenAnswer((_) => popup.future);
+        final result = auth.reauthenticateWithProvider('google.com');
+        when(() => firebaseAuth.currentUser).thenReturn(other);
+        popup.completeError(fb.FirebaseAuthException(code: 'wrong-password'));
+        await expectLater(result, throwsA(isA<AuthCancelled>()));
+        verifyNever(() => user.getIdToken(true));
+      });
+
+      test('same-session events preserve freshness, but switching away and back clears it', () async {
+        when(() => user.getIdToken(true)).thenAnswer((_) async {
+          changes.add(user);
+          return 'fresh';
+        });
+        await auth.reauthenticateWithProvider('google.com');
+        changes.add(user);
+        expect(auth.canSkipDeleteReauth, isTrue);
+        switchTo(other);
+        switchTo(user);
+        expect(auth.canSkipDeleteReauth, isFalse);
+      });
+
+      test(
+        'an explicit new sign-in invalidates a popup even without a null event',
+        () async {
+          final popup = Completer<fb.UserCredential>();
+          when(() => user.reauthenticateWithPopup(any()))
+              .thenAnswer((_) => popup.future);
+          when(() => firebaseAuth.signInWithPopup(any()))
+              .thenAnswer((_) async => _MockUserCredential());
+          final result = auth.reauthenticateWithProvider('google.com');
+          await auth.signInWithGoogle();
+          changes.add(user);
+          popup.complete(_MockUserCredential());
+          await expectLater(result, throwsA(isA<AuthCancelled>()));
+          expect(auth.canSkipDeleteReauth, isFalse);
+        },
+      );
+
+      test(
+        'an auth stream error clears freshness and reaches the listener',
+        () async {
+          await auth.reauthenticateWithProvider('google.com');
+          expect(auth.canSkipDeleteReauth, isTrue);
+          final failure = StateError('lost session');
+          changes.addError(failure);
+          expect(streamErrors, [failure]);
+          expect(auth.canSkipDeleteReauth, isFalse);
+        },
+      );
+
+      test(
+        'sign-out invalidates the popup before Firebase emits null',
+        () async {
+          final popup = Completer<fb.UserCredential>();
+          when(() => user.reauthenticateWithPopup(any()))
+              .thenAnswer((_) => popup.future);
+          when(() => firebaseAuth.signOut()).thenAnswer((_) async {});
+          final result = auth.reauthenticateWithProvider('google.com');
+          await auth.signOut();
+          popup.complete(_MockUserCredential());
+          await expectLater(result, throwsA(isA<AuthCancelled>()));
+          verifyNever(() => user.getIdToken(true));
+          expect(auth.canSkipDeleteReauth, isFalse);
+        },
+      );
+    });
+
     group('canSkipDeleteReauth', () {
       final now = DateTime.now();
       late _MockUserMetadata meta;
@@ -1134,6 +1303,23 @@ void main() {
         isWeb: false,
         platform: platform,
       ).reauthenticate(promptPassword: () async => null);
+
+      test(
+        'a late Apple refresh cannot return the authorization code',
+        () async {
+          final refreshing = Completer<void>();
+          final token = Completer<String>();
+          when(() => user.getIdToken(true)).thenAnswer((_) {
+            refreshing.complete();
+            return token.future;
+          });
+          final result = run(TargetPlatform.iOS);
+          await refreshing.future;
+          when(() => firebaseAuth.currentUser).thenReturn(null);
+          token.complete('fresh');
+          await expectLater(result, throwsA(isA<AuthCancelled>()));
+        },
+      );
 
       for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
         test('$platform returns the code', () async {

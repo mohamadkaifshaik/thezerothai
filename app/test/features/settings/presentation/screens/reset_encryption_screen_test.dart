@@ -500,7 +500,7 @@ void main() {
     ) async {
       await pump(tester);
       await confirmFirst(tester);
-      await tester.tap(find.byType(AppPillButton).first, warnIfMissed: false);
+      await tester.tap(find.byType(AppPillButton).first);
       await tester.pump();
       expect(find.byType(AppConfirmDialog), findsNothing);
       verify(() => session.resetByUser()).called(1);

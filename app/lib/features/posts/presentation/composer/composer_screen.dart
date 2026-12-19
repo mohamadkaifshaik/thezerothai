@@ -32,7 +32,8 @@ import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../shared/widgets/post/card/embedded_post_card.dart';
 import '../../../beacons/domain/beacons_feature_flag.dart';
 import '../../../beacons/presentation/widgets/cards/post_beacon_embed.dart';
-import '../../../../shared/widgets/post/card/post_card.dart' show kPostAvatarGap;
+import '../../../../shared/widgets/post/card/post_card.dart'
+    show kPostAvatarGap;
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/widgets/verify_email_view.dart';
 import '../../../communities/data/communities_repository.dart';
@@ -78,6 +79,7 @@ import '../scheduled/schedule_dialog.dart';
 import 'send_conflict_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
+part 'composer_exit_guard.dart';
 part 'composer_widgets.dart';
 
 /// Shown when a picked draft could not be opened.
@@ -644,19 +646,26 @@ class _ComposerViewState extends State<_ComposerView> {
   /// refusal of the time, shown under the pickers.
   Future<void> _openSchedule(BuildContext context, {String? notice}) async {
     final cubit = context.read<ComposerCubit>();
-    if (!cubit.canSchedule) {
+    final draft = _ComposerSnapshot(cubit);
+    if (!draft.canSchedule) {
       // Scheduling went off since this page was built.
       _scheduleAvailabilityMayHaveChanged(cubit);
       return;
     }
     final result = await showScheduleDialog(
       context,
-      initial: cubit.state.scheduledAt,
-      hasMedia: cubit.state.hasAttachments,
+      initial: draft.state.scheduledAt,
+      hasMedia: draft.state.hasAttachments,
       notice: notice,
       clock: widget.scheduleClock,
     );
-    if (!context.mounted) return;
+    if (!context.mounted || _left || cubit.isClosed || cubit.sessionEnded) {
+      return;
+    }
+    if (result is ScheduleChosen && !cubit.canSchedule) {
+      _scheduleAvailabilityMayHaveChanged(cubit);
+      return;
+    }
     switch (result) {
       case ScheduleChosen(:final publishAt):
         cubit.scheduleChanged(publishAt);
@@ -1027,17 +1036,34 @@ class _ComposerViewState extends State<_ComposerView> {
     if (picked != null && !cubit.isClosed) cubit.audienceChanged(picked);
   }
 
+  bool _promptOpen = false;
+
+  Future<void> _requestClose(BuildContext context) async {
+    if (_left || _promptOpen) return;
+    final cubit = context.read<ComposerCubit>();
+    final draft = _ComposerSnapshot(cubit);
+    if (draft.state.isSubmitting) return;
+    _promptOpen = true;
+    try {
+      await _confirmClose(context, cubit, draft);
+    } finally {
+      _promptOpen = false;
+    }
+  }
+
   /// Leaves the screen. What it asks depends on [ComposerCubit.leaveAction]:
   /// with unsent posts on and something typed, "Save post?" (Save keeps the
   /// row, Discard deletes it); with only media attached (or unsent posts off)
   /// the old "Discard this post?" because media is never kept. Never while the
   /// post is being sent.
-  Future<void> _requestClose(BuildContext context, ComposerState state) async {
-    if (_left || state.isSubmitting) return;
-    final cubit = context.read<ComposerCubit>();
+  Future<void> _confirmClose(
+    BuildContext context,
+    ComposerCubit cubit,
+    _ComposerSnapshot draft,
+  ) async {
     final gif =
         widget.mediaEnabled && context.read<AttachmentsCubit>().state.hasGif;
-    switch (cubit.leaveAction) {
+    switch (draft.leaveAction) {
       case LeaveAction.none:
         break;
       case LeaveAction.discardMedia:
@@ -1067,11 +1093,7 @@ class _ComposerViewState extends State<_ComposerView> {
       case LeaveAction.savePrompt:
         final choice = await showSavePostDialog(
           context,
-          mediaNote: !state.hasAttachments
-              ? null
-              : gif
-              ? kDraftsGifNote
-              : kDraftsPhotosNote,
+          mediaNote: draft.mediaNote(gif),
         );
         if (choice == null || !context.mounted) return;
         final messenger = ScaffoldMessenger.of(context);
@@ -1127,7 +1149,8 @@ class _ComposerViewState extends State<_ComposerView> {
         final isQuote = cubit.quoteOfPostId.isNotEmpty;
         // A time is only shown (and "Schedule" only written) while the
         // composer can still schedule: never a line the button cannot honour.
-        final scheduling = state.isScheduling && cubit.canSchedule;
+        final snapshot = _ComposerSnapshot(cubit);
+        final scheduling = snapshot.scheduling;
         // A GIF is held by the AttachmentsCubit like photos; the composer
         // state only knows "something is attached", so split it here.
         final (_, attachBusy) = widget.mediaEnabled
@@ -1184,7 +1207,7 @@ class _ComposerViewState extends State<_ComposerView> {
                 onPressed: () => context.push(AppRouter.articlesPath),
               )
             : null;
-        final schedule = cubit.canSchedule
+        final schedule = snapshot.canSchedule
             ? ScheduleButton(
                 scheduled: scheduling,
                 enabled:
@@ -1244,22 +1267,17 @@ class _ComposerViewState extends State<_ComposerView> {
               : AppButtonSize.regular,
           busy: state.isSubmitting,
           busySemanticsLabel: scheduling ? 'Scheduling post' : null,
-          onPressed: state.canSubmit ? cubit.submit : null,
+          onPressed: snapshot.canSubmit ? cubit.submit : null,
         );
         // Back (system gesture, browser) is blocked while the post is being
         // sent, and asks first when photos are attached. There is no cancel
         // for an upload in flight. Applies to the verify-email view too: it
         // replaces the composer, but the attachments are still held.
-        final canLeaveFreely =
-            state.status == ComposerStatus.posted ||
-            state.status == ComposerStatus.handedOff ||
-            state.sessionEnded ||
-            (!state.isSubmitting && cubit.leaveAction == LeaveAction.none);
         if (state.error is EmailNotVerifiedException) {
           return PopScope(
-            canPop: canLeaveFreely,
+            canPop: snapshot.canLeaveFreely,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _requestClose(context, state);
+              if (!didPop) _requestClose(context);
             },
             child: VerifyEmailView(
               banner: createPostErrorMessage(state.error!),
@@ -1268,13 +1286,13 @@ class _ComposerViewState extends State<_ComposerView> {
           );
         }
         return PopScope(
-          canPop: canLeaveFreely,
+          canPop: snapshot.canLeaveFreely,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _requestClose(context, state);
+            if (!didPop) _requestClose(context);
           },
           child: SubmitShortcut(
             // Ctrl/Cmd+Enter posts, exactly when the Post button is on.
-            canSubmit: () => cubit.state.canSubmit && !cubit.state.isSubmitting,
+            canSubmit: () => _ComposerSnapshot(cubit).canSubmit,
             onSubmit: cubit.submit,
             child: Scaffold(
               backgroundColor: mobilePost && light ? AppPalette.pearl : null,
@@ -1289,7 +1307,7 @@ class _ComposerViewState extends State<_ComposerView> {
                         mobilePost: mobilePost,
                         onClose: state.isSubmitting
                             ? null
-                            : () => _requestClose(context, state),
+                            : () => _requestClose(context),
                         onDrafts: cubit.draftsActive
                             ? () => _openDrafts(context)
                             : null,

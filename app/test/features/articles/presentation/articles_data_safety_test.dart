@@ -345,6 +345,77 @@ void main() {
       expect(local.rows, isEmpty);
     });
 
+    test(
+      'broken JSON and wrong IDs survive ordinary writes and clears',
+      () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(db.close);
+        final store = DatabaseArticleLocalDrafts(db);
+        final draft = ArticleDraft(id: 'abc', authorId: 'owner');
+        await store.write(ArticleDraft(id: 'other', authorId: 'owner'));
+        final key = DatabaseArticleLocalDrafts.key('abc');
+        for (final raw in [
+          '{',
+          (await db.readSetting(DatabaseArticleLocalDrafts.key('other')))!,
+        ]) {
+          await db.writeSetting(key, raw);
+          final blocked = throwsA(isA<UnreadableArticleDraft>());
+          await expectLater(store.read('abc'), blocked);
+          await expectLater(store.write(draft), blocked);
+          await expectLater(store.clear('abc'), blocked);
+          expect(await db.readSetting(key), raw);
+        }
+        await db.clearAll();
+        expect(await store.read('abc'), isNull);
+      },
+    );
+
+    test(
+      'discard is limited to the unreadable bytes and their session',
+      () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(db.close);
+        final store = DatabaseArticleLocalDrafts(db);
+        final key = DatabaseArticleLocalDrafts.key('abc');
+        Future<UnreadableArticleDraft> damaged() async {
+          await db.writeSetting(key, '{');
+          try {
+            await store.read('abc');
+          } on UnreadableArticleDraft catch (problem) {
+            return problem;
+          }
+          fail('damaged copy read successfully');
+        }
+
+        final first = await damaged();
+        await db.writeSetting(key, 'replacement');
+        await first.discard!();
+        expect(await db.readSetting(key), 'replacement');
+        final old = await damaged();
+        db.sessionEpoch.end();
+        await db.clearAll();
+        final current = await damaged();
+        await old.discard!();
+        expect(await db.readSetting(key), '{');
+        await current.discard!();
+        expect(await db.readSetting(key), isNull);
+      },
+    );
+
+    testWidgets('another author’s draft is never exposed or discarded', (
+      tester,
+    ) async {
+      final local = InMemoryArticleLocalDrafts();
+      await local.write(
+        ArticleDraft(id: 'draft', authorId: 'other', title: 'Private text'),
+      );
+      await _pushEditor(tester, _Repository(), local: local);
+      expect(find.text('Private text'), findsNothing);
+      expect(find.text('Discard local draft'), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(local.rows['draft']!.draft.authorId, 'other');
+    });
+
     test('the database store round-trips and sign-out wipes it', () async {
       final database = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(database.close);

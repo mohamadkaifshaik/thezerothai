@@ -1122,6 +1122,7 @@ void main() {
       expect(find.text('m2'), findsNothing);
       expect(find.text(kEncryptedPlaceholderText), findsWidgets);
       expect(find.text(kNotOnThisDeviceText), findsOneWidget);
+      expect(find.text(kUnsupportedEncryptionHelp), findsOneWidget);
       expect(composer(), findsNothing);
       await tester.longPress(
         find.byKey(const ValueKey('bubble-00000000000000000000000000000002')),

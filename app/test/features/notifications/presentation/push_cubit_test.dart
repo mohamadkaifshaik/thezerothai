@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/notifications/data/notifications_repository.dart';
 import 'package:dzeroth/features/notifications/data/push_messaging.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -9,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../support/fakes/fake_push_messaging.dart';
+
+class _MockAuth extends Mock implements AuthRepository {}
 
 class MockNotificationsRepository extends Mock
     implements NotificationsRepository {}
@@ -23,6 +29,58 @@ class _SlowPermissionMessaging extends FakePushMessaging {
   Future<PushPermission> permission() async {
     await gate.future;
     return super.permission();
+  }
+}
+
+class _DelayedPrompt extends FakePushMessaging {
+  Completer<PushPermission>? heldRead;
+
+  @override
+  Future<PushPermission> permission() {
+    final read = heldRead;
+    heldRead = null;
+    return read?.future ?? super.permission();
+  }
+
+  final answer = Completer<PushPermission>();
+
+  @override
+  Future<PushPermission> requestPermission() => answer.future;
+}
+
+class _DelayedLaunch extends FakePushMessaging {
+  final launchRead = Completer<PushMessage?>();
+
+  @override
+  Future<PushMessage?> initialMessage() => launchRead.future;
+}
+
+class _DelayedDeletion extends FakePushMessaging {
+  _DelayedDeletion() : super(currentPermission: PushPermission.granted);
+
+  final deleting = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> deleteToken() async {
+    await super.deleteToken();
+    deleting.complete();
+    await release.future;
+  }
+}
+
+class _DelayedCancellation extends FakePushMessaging {
+  _DelayedCancellation() : super(currentPermission: PushPermission.granted);
+
+  final release = Completer<void>();
+  late final first = StreamController<String>(onCancel: () => release.future);
+  bool listening = false;
+
+  @override
+  Stream<String> get onTokenRefresh {
+    if (listening) return super.onTokenRefresh;
+    listening = true;
+    return first.stream;
   }
 }
 
@@ -83,6 +141,32 @@ void main() {
     ).called(times);
   }
 
+  test('only the newest push routing binding can navigate', () async {
+    final c = build();
+    addTearDown(c.close);
+    await c.start();
+    void Function() bind(String root) => c.bindRouting(
+      open: (path) => opened.add('$root$path'),
+      foreground: () {},
+      social: (_) {},
+      message: (_) {},
+    );
+    final detach = bind('a');
+    final old = c.onOpen!;
+    final release = bind('b');
+    detach();
+    old('/obsolete');
+    messaging.opened.add(const PushMessage(postId: '77'));
+    await pumpEventQueue();
+    expect(opened, ['b/post/77']);
+    release();
+    expect([
+      c.onOpen,
+      c.onForeground,
+      c.onSocialPush,
+      c.onMessagePush,
+    ], everyElement(isNull));
+  });
   test(
     'start never asks the OS; without permission nothing registers',
     () async {
@@ -301,6 +385,134 @@ void main() {
     );
   });
 
+  group('failed sign-out recovery', () {
+    for (final stillSignedIn in [true, false]) {
+      test(
+        'cleanup exceeds the sign-out deadline (Firebase still signed in: $stillSignedIn)',
+        () async {
+          const user = AppUser(
+            uid: 'a',
+            emailVerified: true,
+            isPasswordProvider: true,
+          );
+          final auth = _MockAuth();
+          final slow = _DelayedDeletion();
+          messaging = slow;
+          final push = build();
+          addTearDown(push.close);
+          await push.start();
+          verifyRegistered(1);
+          AppUser? current = user;
+          when(() => auth.currentUser).thenAnswer((_) => current);
+          when(() => auth.signOut()).thenAnswer((_) async {
+            if (!stillSignedIn) current = null;
+            throw StateError('sign-out failed');
+          });
+          final failed = Completer<Object>();
+          late AuthBloc bloc;
+          Future<void>? recovery;
+          runZonedGuarded(() {
+            bloc = AuthBloc(
+              authRepository: auth,
+              beforeSignOut: push.unregister,
+              onSignOutFailed: (uid) {
+                recovery = push.recoverAfterFailedSignOut(
+                  isCurrent: () => current?.uid == uid,
+                );
+              },
+            )..add(const AuthUserChanged(user));
+            bloc.add(const AuthSignOutRequested(uid: 'a'));
+          }, (error, _) => failed.complete(error));
+          addTearDown(bloc.close);
+          await slow.deleting.future;
+          expect(await failed.future, isA<StateError>());
+          expect(recovery != null, stillSignedIn);
+          expect(slow.tokenReads, 1);
+          expect(push.state.registered, isFalse);
+          slow.currentToken = 'replacement';
+          slow.release.complete();
+          await recovery;
+          await pumpEventQueue();
+          expect(push.state.registered, stillSignedIn);
+          expect(slow.tokenReads, stillSignedIn ? 2 : 1);
+          if (stillSignedIn) {
+            verifyRegistered(1, token: 'replacement');
+            slow.foreground.add(const PushMessage(type: 'like'));
+            slow.refresh.add('rotated');
+            await pumpEventQueue();
+            expect(foreground, 1);
+            verifyRegistered(1, token: 'rotated');
+          }
+        },
+      );
+    }
+
+    test('recovery checks the live owner again before registering', () async {
+      messaging.currentPermission = PushPermission.granted;
+      final push = build();
+      addTearDown(push.close);
+      await push.start();
+      verifyRegistered(1);
+      await push.unregister();
+      final device = Completer<String>();
+      when(() => repo.deviceId(any())).thenAnswer((_) => device.future);
+      var live = true;
+      final recovery = push.recoverAfterFailedSignOut(isCurrent: () => live);
+      await pumpEventQueue();
+      expect(messaging.tokenReads, 2);
+      live = false;
+      device.complete('device-1');
+      await recovery;
+      verifyNever(
+        () => repo.registerDevice(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          deviceId: any(named: 'deviceId'),
+          fcmToken: any(named: 'fcmToken'),
+          platform: any(named: 'platform'),
+        ),
+      );
+      expect(push.state.registered, isFalse);
+    });
+
+    test('a switch before cleanup finishes cancels recovery', () async {
+      final slow = _DelayedDeletion();
+      messaging = slow;
+      final push = build();
+      addTearDown(push.close);
+      await push.start();
+      final deleting = push.unregister();
+      await slow.deleting.future;
+      var live = true;
+      final recovery = push.recoverAfterFailedSignOut(isCurrent: () => live);
+      live = false;
+      slow.release.complete();
+      await Future.wait([deleting, recovery]);
+      expect(slow.tokenReads, 1);
+      expect(push.state.registered, isFalse);
+    });
+
+    for (final flag in [true, false]) {
+      test(
+        'no registration without permission and feature access (flag: $flag)',
+        () async {
+          messaging.currentPermission = PushPermission.granted;
+          final push = build();
+          addTearDown(push.close);
+          await push.start();
+          await push.unregister();
+          enabled = flag;
+          if (flag) messaging.currentPermission = PushPermission.denied;
+          await push.recoverAfterFailedSignOut(isCurrent: () => true);
+          messaging.refresh.add('blocked');
+          await pumpEventQueue();
+          expect(messaging.permissionRequests, 0);
+          expect(messaging.tokenReads, 1);
+          expect(push.state.registered, isFalse);
+        },
+      );
+    }
+  });
+
   group('sign-out and races', () {
     test(
       'unregister then deletes the FCM token, after the Unregister RPC',
@@ -442,6 +654,253 @@ void main() {
       );
     });
 
+    for (final permission in [PushPermission.denied, PushPermission.granted]) {
+      test(
+        'a pending prompt across sessions uses the new OS read: $permission',
+        () async {
+          final slow = _DelayedPrompt();
+          messaging = slow;
+          final cubit = build();
+          addTearDown(cubit.close);
+          await cubit.start();
+          final prompt = cubit.enable();
+          await cubit.stop();
+          await cubit.start();
+          expect(cubit.state.permission, PushPermission.notDetermined);
+          slow.currentPermission = permission;
+          // The previous session's answer deliberately disagrees with the OS.
+          slow.answer.complete(
+            permission == PushPermission.granted
+                ? PushPermission.denied
+                : PushPermission.granted,
+          );
+          await prompt;
+          expect(cubit.state.permission, permission);
+          expect(cubit.state.requesting, isFalse);
+          expect(slow.permissionReads, 3);
+          expect(slow.tokenReads, permission == PushPermission.granted ? 1 : 0);
+          if (permission == PushPermission.granted) {
+            verifyRegistered(1);
+            slow.refresh.add('rotated');
+            slow.foreground.add(const PushMessage(type: 'like'));
+            slow.opened.add(const PushMessage(postId: '77'));
+            await pumpEventQueue();
+            verifyRegistered(1, token: 'rotated');
+            expect(foreground, 1);
+            expect(opened, ['/post/77']);
+          }
+        },
+      );
+    }
+
+    test('an old prompt error is not reported over a new session', () async {
+      final slow = _DelayedPrompt();
+      messaging = slow;
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final prompt = cubit.enable();
+      await cubit.stop();
+      await cubit.start();
+      final current = cubit.state;
+      slow.answer.completeError(StateError('stale prompt'));
+      await prompt;
+      expect(unexpected, isEmpty);
+      expect(cubit.state, same(current));
+      expect(slow.tokenReads, 0);
+    });
+
+    test('a grant after the feature gate closes cannot register', () async {
+      final slow = _DelayedPrompt();
+      messaging = slow;
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final prompt = cubit.enable();
+      enabled = false;
+      slow.answer.complete(PushPermission.granted);
+      await prompt;
+      expect(cubit.state.requesting, isFalse);
+      expect(cubit.state.permission, PushPermission.notDetermined);
+      expect(slow.tokenReads, 0);
+      expect(cubit.state.registered, isFalse);
+    });
+
+    test(
+      'a prompt settling during the next startup invalidates its pending read',
+      () async {
+        final slow = _DelayedPrompt();
+        messaging = slow;
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.start();
+        final prompt = cubit.enable();
+        await cubit.stop();
+        final read = Completer<PushPermission>();
+        slow.heldRead = read;
+        final starting = cubit.start();
+        await pumpEventQueue();
+        expect(slow.heldRead, isNull);
+        slow.currentPermission = PushPermission.granted;
+        slow.answer.complete(PushPermission.denied);
+        await prompt;
+        read.complete(PushPermission.notDetermined);
+        await starting;
+        expect(cubit.state.permission, PushPermission.granted);
+        verifyRegistered(1);
+      },
+    );
+
+    test('a permission recheck cannot follow another account switch', () async {
+      final slow = _DelayedPrompt();
+      messaging = slow;
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final prompt = cubit.enable();
+      await cubit.stop();
+      await cubit.start();
+      final read = Completer<PushPermission>();
+      slow.heldRead = read;
+      slow.answer.complete(PushPermission.granted);
+      await pumpEventQueue();
+      expect(slow.heldRead, isNull);
+      await cubit.stop();
+      slow.currentPermission = PushPermission.denied;
+      await cubit.start();
+      read.complete(PushPermission.granted);
+      await prompt;
+      expect(cubit.state.permission, PushPermission.denied);
+      expect(slow.tokenReads, 0);
+    });
+
+    test('an old prompt cannot change the next session permission', () async {
+      final slow = _DelayedPrompt();
+      messaging = slow;
+      final cubit = build();
+      addTearDown(cubit.close);
+      await cubit.start();
+      final prompt = cubit.enable();
+      await cubit.stop();
+      slow.currentPermission = PushPermission.denied;
+      await cubit.start();
+      slow.answer.complete(PushPermission.granted);
+      await prompt;
+      expect(cubit.state.permission, PushPermission.denied);
+      expect(slow.tokenReads, 0);
+    });
+
+    test(
+      'a token refresh during launch replaces the initial registration',
+      () async {
+        final slow = _DelayedLaunch()
+          ..currentPermission = PushPermission.granted;
+        messaging = slow;
+        final cubit = build();
+        addTearDown(cubit.close);
+        final starting = cubit.start();
+        await pumpEventQueue();
+        slow.refresh.add('rotated');
+        await pumpEventQueue();
+        slow.launchRead.complete(null);
+        await starting;
+        verifyRegistered(1, token: 'rotated');
+        expect(slow.tokenReads, 0);
+        expect(cubit.state.registered, isTrue);
+      },
+    );
+
+    test('cleanup waits for a register RPC already sent by A', () async {
+      messaging.currentPermission = PushPermission.granted;
+      final reply = Completer<void>();
+      when(
+        () => repo.registerDevice(
+          idempotencyKey: any(named: 'idempotencyKey'),
+          deviceId: 'device-1',
+          fcmToken: 'fcm-token-1',
+          platform: messaging.platform,
+        ),
+      ).thenAnswer((_) => reply.future);
+      final cubit = build();
+      addTearDown(cubit.close);
+      final first = cubit.start();
+      await pumpEventQueue();
+      verifyRegistered(1);
+      final stop = cubit.stop();
+      messaging.currentToken = 'b-token';
+      final second = cubit.start();
+      await pumpEventQueue();
+      expect(messaging.tokenDeletes, 0);
+      expect(messaging.tokenReads, 1);
+      reply.complete();
+      await Future.wait([first, stop, second]);
+      expect(messaging.tokenDeletes, 1);
+      verifyRegistered(1, token: 'b-token');
+      expect(cubit.state.registered, isTrue);
+    });
+
+    for (final fails in [false, true]) {
+      test('new registration waits for deletion (failure: $fails)', () async {
+        final slow = _DelayedDeletion();
+        messaging = slow;
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.start();
+        verifyRegistered(1);
+
+        final stopping = cubit.stop();
+        await slow.deleting.future;
+        final starting = cubit.start();
+        await cubit.start();
+        await pumpEventQueue();
+        expect(slow.tokenReads, 1);
+        expect(cubit.state.registered, isFalse);
+        slow.currentToken = 'rotated';
+        if (fails) {
+          slow.release.completeError(StateError('offline'));
+        } else {
+          slow.release.complete();
+        }
+        await Future.wait([stopping, starting]);
+        verifyRegistered(1, token: 'rotated');
+        expect(cubit.state.registered, isTrue);
+        expect(slow.tokenDeletes, 1);
+        slow.refresh.add('newer');
+        slow.foreground.add(const PushMessage(type: 'like'));
+        slow.opened.add(const PushMessage(postId: '77'));
+        await pumpEventQueue();
+        verifyRegistered(1, token: 'newer');
+        expect(foreground, 1);
+        expect(opened, hasLength(1));
+      });
+    }
+
+    for (final invalidate in [true, false]) {
+      test(
+        'cancellation silences old callbacks (invalidate: $invalidate)',
+        () async {
+          final slow = _DelayedCancellation();
+          messaging = slow;
+          final cubit = build();
+          addTearDown(cubit.close);
+          await cubit.start();
+          final stopping = cubit.stop(invalidateToken: invalidate);
+          slow.foreground.add(const PushMessage(type: 'like'));
+          slow.opened.add(const PushMessage(postId: '77'));
+          final starting = cubit.start();
+          await pumpEventQueue();
+          expect(foreground, 0);
+          expect(opened, isEmpty);
+          expect(slow.tokenReads, 1);
+          slow.release.complete();
+          await Future.wait([stopping, starting]);
+          expect(slow.tokenDeletes, invalidate ? 1 : 0);
+          verifyRegistered(2);
+          expect(cubit.state.registered, isTrue);
+        },
+      );
+    }
+
     test('start works again after stop (a new sign-in)', () async {
       messaging.currentPermission = PushPermission.granted;
       final cubit = build();
@@ -524,27 +983,29 @@ void main() {
       },
     );
 
-    test('a group push or sync nudge counts apart from direct messages',
-        () async {
-      final cubit = buildMessaging();
-      addTearDown(cubit.close);
-      await cubit.start();
+    test(
+      'a group push or sync nudge counts apart from direct messages',
+      () async {
+        final cubit = buildMessaging();
+        addTearDown(cubit.close);
+        await cubit.start();
 
-      messaging.foreground
-        ..add(PushMessage(type: 'group_message', conversationId: id))
-        ..add(PushMessage(type: 'group_sync', conversationId: id))
-        // A malformed group id names nothing.
-        ..add(const PushMessage(type: 'group_message', conversationId: 'x'));
-      await pumpEventQueue();
+        messaging.foreground
+          ..add(PushMessage(type: 'group_message', conversationId: id))
+          ..add(PushMessage(type: 'group_sync', conversationId: id))
+          // A malformed group id names nothing.
+          ..add(const PushMessage(type: 'group_message', conversationId: 'x'));
+        await pumpEventQueue();
 
-      expect(cubit.state.groupPushes, 2);
-      expect(cubit.state.lastGroupId, id);
-      // The direct-message pipeline and badge never see a group id.
-      expect(cubit.state.messagePushes, 0);
-      expect(messagePushes, isEmpty);
-      expect(foreground, 0);
-      expect(cubit.state.received, 0);
-    });
+        expect(cubit.state.groupPushes, 2);
+        expect(cubit.state.lastGroupId, id);
+        // The direct-message pipeline and badge never see a group id.
+        expect(cubit.state.messagePushes, 0);
+        expect(messagePushes, isEmpty);
+        expect(foreground, 0);
+        expect(cubit.state.received, 0);
+      },
+    );
 
     test('the counter grows per push, so a second push for the same '
         'conversation still nudges', () async {
@@ -634,29 +1095,24 @@ void main() {
       },
     );
 
-    test(
-      'silent message_sync and message_read nudges bump messagePushes without calling onMessagePush',
-      () async {
-        const convId = '0123456789abcdef0123456789abcdef';
-        var badgeCalls = 0;
-        messaging.currentPermission = PushPermission.granted;
-        final cubit = build()..onMessagePush = (_) => badgeCalls++;
-        addTearDown(cubit.close);
+    test('silent message_sync and message_read nudges bump messagePushes without calling onMessagePush', () async {
+      const convId = '0123456789abcdef0123456789abcdef';
+      var badgeCalls = 0;
+      messaging.currentPermission = PushPermission.granted;
+      final cubit = build()..onMessagePush = (_) => badgeCalls++;
+      addTearDown(cubit.close);
 
-        await cubit.start();
-        messaging.foreground
-          ..add(const PushMessage(type: 'message_sync', conversationId: convId))
-          ..add(
-            const PushMessage(type: 'message_read', conversationId: convId),
-          );
-        await pumpEventQueue();
+      await cubit.start();
+      messaging.foreground
+        ..add(const PushMessage(type: 'message_sync', conversationId: convId))
+        ..add(const PushMessage(type: 'message_read', conversationId: convId));
+      await pumpEventQueue();
 
-        expect(badgeCalls, 0);
-        expect(cubit.state.messagePushes, 2);
-        expect(cubit.state.lastMessageConversationId, convId);
-        expect(cubit.state.received, 0);
-      },
-    );
+      expect(badgeCalls, 0);
+      expect(cubit.state.messagePushes, 2);
+      expect(cubit.state.lastMessageConversationId, convId);
+      expect(cubit.state.received, 0);
+    });
 
     test('not without permission, nor on web', () async {
       final cubit = build();

@@ -16,6 +16,12 @@ class LocalArticleDraft {
   final DateTime savedAt;
 }
 
+/// Contains no draft content. Discard is tied to the exact failed read.
+class UnreadableArticleDraft implements Exception {
+  const UnreadableArticleDraft([this.discard]);
+  final Future<void> Function()? discard;
+}
+
 /// The device copy of article drafts that are not yet saved on the server.
 ///
 /// Written while the author types and cleared once a save is acknowledged, so
@@ -46,34 +52,61 @@ class DatabaseArticleLocalDrafts implements ArticleLocalDrafts {
 
   @override
   Future<LocalArticleDraft?> read(String articleId) async {
+    final epoch = _database.sessionEpoch.value;
     final raw = await _database.readSetting(key(articleId));
     if (raw == null) return null;
     try {
-      final json = jsonDecode(raw);
-      if (json is! Map) return null;
-      final savedAt = DateTime.tryParse(json['savedAt'] as String? ?? '');
+      final json = jsonDecode(raw) as Map;
+      final savedAt = DateTime.parse(json['savedAt'] as String);
       final draft = ArticleDraft.fromJson(json['draft']);
-      if (savedAt == null || draft.id != articleId) return null;
+      if (draft.id != articleId || !_database.sessionEpoch.allows(epoch)) {
+        throw const UnreadableArticleDraft();
+      }
       return LocalArticleDraft(draft: draft, savedAt: savedAt);
-    } on Object {
-      // Unreadable (an older schema, a corrupt row): never block the editor.
-      return null;
+    } on UnreadableArticleDraft {
+      rethrow;
+    } catch (_) {
+      throw UnreadableArticleDraft(
+        () => _database.transaction(() async {
+          if (_database.sessionEpoch.allows(epoch) &&
+              await _database.readSetting(key(articleId)) == raw &&
+              _database.sessionEpoch.allows(epoch)) {
+            await _database.deleteSetting(key(articleId));
+          }
+        }),
+      );
     }
   }
 
   @override
-  Future<void> write(ArticleDraft draft) => _database.writeAccountSetting(
-    key(draft.id),
-    jsonEncode({
-      'savedAt': _now().toUtc().toIso8601String(),
-      'draft': draft.toJson(),
-    }),
-    epoch: _database.sessionEpoch.value,
-  );
+  Future<void> write(ArticleDraft draft) {
+    final epoch = _database.sessionEpoch.value;
+    return _database.transaction(() async {
+      final previous = await read(draft.id);
+      if (previous != null && previous.draft.authorId != draft.authorId) {
+        throw const UnreadableArticleDraft();
+      }
+      await _database.writeAccountSetting(
+        key(draft.id),
+        jsonEncode({
+          'savedAt': _now().toUtc().toIso8601String(),
+          'draft': draft.toJson(),
+        }),
+        epoch: epoch,
+      );
+    });
+  }
 
   @override
-  Future<void> clear(String articleId) =>
-      _database.deleteSetting(key(articleId));
+  Future<void> clear(String articleId) {
+    final epoch = _database.sessionEpoch.value;
+    return _database.transaction(() async {
+      final previous = await read(articleId);
+      if (previous != null && _database.sessionEpoch.allows(epoch)) {
+        await _database.deleteSetting(key(articleId));
+      }
+    });
+  }
 }
 
 /// An in-memory [ArticleLocalDrafts] (tests).

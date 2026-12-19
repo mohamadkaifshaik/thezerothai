@@ -105,6 +105,9 @@ class TimelineStateEntries extends Table {
   Set<Column> get primaryKey => {feedKey};
 }
 
+/// Ownership captured before scheduling a poll or refreshing a signed URL.
+typedef ExportJob = ({String uid, int epoch, int generation, String exportId});
+
 /// The signed-in user's pending/ready data export (account): just
 /// the id and its lifetime, so "Download my data" can resume polling after
 /// the screen or app was closed. Never holds the signed download URL. At most
@@ -492,11 +495,24 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase._onDisk(QueryExecutor? executor, String name, this._webStorage)
     : keepsNothing = false,
+      _temporary = false,
       super(executor ?? _openConnection(name, _webStorage));
+
+  /// SQLite fallback when opening the device cache failed.
+  AppDatabase.inMemory(super.executor)
+    : keepsNothing = false,
+      _temporary = true,
+      _webStorage = _WebStorageRecord();
+
+  final bool _temporary;
+
+  bool get sessionOnly =>
+      _temporary || webStorage == WasmStorageImplementation.inMemory;
 
   /// Test-only in-memory database.
   AppDatabase.forTesting(super.executor)
     : keepsNothing = false,
+      _temporary = false,
       _webStorage = _WebStorageRecord();
 
   /// A cache with no sqlite behind it ([sessionMemoryExecutor]): start-up's
@@ -506,6 +522,7 @@ class AppDatabase extends _$AppDatabase {
   /// messages show what the server returned; nothing is kept past it.
   AppDatabase.keepingNothing()
     : keepsNothing = true,
+      _temporary = true,
       _webStorage = _WebStorageRecord(),
       super(sessionMemoryExecutor());
 
@@ -678,21 +695,32 @@ class AppDatabase extends _$AppDatabase {
     await m.addColumn(table, column);
   }
 
-  /// The saved export of [uid], if any. A row of another uid is treated as
-  /// absent and deleted (a shared device must never resume someone else's).
-  Future<SavedAccountExport?> savedExport(String uid) async {
-    final rows = await select(accountExportEntries).get();
-    SavedAccountExport? mine;
-    for (final row in rows) {
-      if (row.uid == uid) {
-        mine = row;
-      } else {
-        await (delete(
-          accountExportEntries,
-        )..where((t) => t.exportId.equals(row.exportId))).go();
-      }
-    }
-    return mine;
+  // Shared across screens. A request can finish after its screen closes.
+  int _exportGeneration = 0;
+  int get exportGeneration => _exportGeneration;
+  int advanceExportGeneration() => ++_exportGeneration;
+
+  // Export ownership always requires an exact epoch, even for callers
+  // passing the cache's unguarded sentinel.
+  bool _currentExport(int epoch, int generation) =>
+      epoch == sessionEpoch.value && generation == _exportGeneration;
+
+  /// Read and purge in one transaction so a late read cannot delete a
+  /// replacement user's row.
+  Future<SavedAccountExport?> savedExport(String uid) {
+    final epoch = sessionEpoch.value;
+    final generation = _exportGeneration;
+    return transaction(() async {
+      if (!_currentExport(epoch, generation)) return null;
+      final row = await select(accountExportEntries).getSingleOrNull();
+      if (row == null || !_currentExport(epoch, generation)) return null;
+      if (row.uid == uid) return row;
+      await (delete(accountExportEntries)..where(
+            (t) => t.uid.equals(row.uid) & t.exportId.equals(row.exportId),
+          ))
+          .go();
+      return null;
+    });
   }
 
   /// Replaces the saved export (one row). Guarded like every cache write.
@@ -702,9 +730,12 @@ class AppDatabase extends _$AppDatabase {
     required DateTime requestedAt,
     required DateTime expiresAt,
     required int epoch,
+    int? generation,
   }) {
+    if (epoch != sessionEpoch.value) return Future.value();
+    final request = generation ?? advanceExportGeneration();
     return transaction(() async {
-      if (!sessionEpoch.allows(epoch)) return;
+      if (!_currentExport(epoch, request)) return;
       await delete(accountExportEntries).go();
       await into(accountExportEntries).insert(
         AccountExportEntriesCompanion.insert(
@@ -717,8 +748,31 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Unguarded on purpose: removing a row can never leak data.
-  Future<void> clearSavedExport() => delete(accountExportEntries).go();
+  /// Polls may only mutate the row they started with. A missing row must
+  /// never be recreated by a late expiry update.
+  Future<bool> updateExportExpiry(ExportJob job, DateTime expiresAt) =>
+      transaction(() async {
+        if (!_currentExport(job.epoch, job.generation)) return false;
+        final count =
+            await (update(accountExportEntries)..where(
+                  (t) =>
+                      t.uid.equals(job.uid) & t.exportId.equals(job.exportId),
+                ))
+                .write(
+                  AccountExportEntriesCompanion(expiresAt: Value(expiresAt)),
+                );
+        return count == 1;
+      });
+
+  Future<bool> clearSavedExport(ExportJob job) => transaction(() async {
+    if (!_currentExport(job.epoch, job.generation)) return false;
+    final count =
+        await (delete(accountExportEntries)..where(
+              (t) => t.uid.equals(job.uid) & t.exportId.equals(job.exportId),
+            ))
+            .go();
+    return count == 1;
+  });
 
   Future<CachedProfile?> profileByUserId(String userId) {
     return (select(

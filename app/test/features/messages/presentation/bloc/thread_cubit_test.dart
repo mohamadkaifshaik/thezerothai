@@ -784,6 +784,30 @@ void main() {
       verify(() => repo.loadOlderMessages(kThreadId)).called(1);
     });
 
+    test(
+      'failed page cannot retry during refresh or after exhaustion',
+      () async {
+        stubOpen(snap(msgs(6, 10), more: true), snap(msgs(6, 10), more: true));
+        make();
+        await cubit.load();
+        when(() => repo.loadOlderMessages(kThreadId))
+            .thenThrow(const NetworkException('offline'));
+        await cubit.loadMore();
+        expect(cubit.state.loadMoreFailed, isTrue);
+        final network = Completer<ThreadSnapshot>();
+        when(() => repo.refreshThread(kThreadId))
+            .thenAnswer((_) => network.future);
+        final refreshing = cubit.refresh();
+        await cubit.retryLoadMore();
+        await cubit.loadMore();
+        network.complete(snap(msgs(1, 10)));
+        await refreshing;
+        await cubit.retryLoadMore();
+        await cubit.loadMore();
+        verify(() => repo.loadOlderMessages(kThreadId)).called(1);
+      },
+    );
+
     test('a failure shows the retry; retry loads', () async {
       stubOpen(snap(msgs(6, 10), more: true), snap(msgs(6, 10), more: true));
       when(() => repo.loadOlderMessages(kThreadId))
@@ -802,6 +826,9 @@ void main() {
       when(() => repo.loadOlderMessages(kThreadId))
           .thenAnswer((_) async => snap(msgs(1, 10)));
       await cubit.retryLoadMore();
+      await cubit.retryLoadMore();
+      await cubit.loadMore();
+      verify(() => repo.loadOlderMessages(kThreadId)).called(1);
       expect(cubit.state.loadMoreFailed, isFalse);
       expect(cubit.state.messages, hasLength(10));
     });

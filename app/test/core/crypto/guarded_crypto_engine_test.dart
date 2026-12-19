@@ -55,6 +55,24 @@ Future<MlsException> _fails(Future<Object?> f) async {
 }
 
 void main() {
+  test('resuming twice cannot reinitialize a failed native binding', () async {
+    final inner = _Scripted();
+    final engine = GuardedCryptoEngine(create: () => inner);
+    final first = _fails(engine.wireEpoch(_wire));
+    inner.pending.single.completeError(const NativeLoadFailure());
+    expect(await first, isA<NativeLoadFailure>());
+    engine
+      ..onAppResumed()
+      ..onAppResumed();
+    expect(engine.unavailable.value, isTrue);
+    await Future.wait([
+      _fails(engine.wireEpoch(_wire)),
+      _fails(engine.wireEpoch(_wire)),
+    ]);
+    expect(inner.calls, 1);
+    engine.close();
+  });
+
   test('a call that never answers fails with deadline at exactly 30 s', () {
     fakeAsync((async) {
       final inner = _Scripted();

@@ -190,6 +190,14 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
   final _feed = ShellFeedSignal();
   Timer? _goTimer;
   bool _helpOpen = false;
+  bool _enabled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _enabled = TickerMode.valuesOf(context).enabled;
+    if (!_enabled) _goTimer?.cancel();
+  }
 
   @override
   void initState() {
@@ -216,7 +224,7 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
   }
 
   bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent || !mounted) return false;
+    if (event is! KeyDownEvent || !mounted || !_enabled) return false;
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) return false;
     if (_helpOpen || _typing()) return false;

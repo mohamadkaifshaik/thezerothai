@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import '../features/premium/data/connect_subscription_status_source.dart';
-import '../features/premium/data/purchase_gateway_factory.dart' if (dart.library.io) '../features/premium/data/purchase_gateway_factory_io.dart';
+import '../features/premium/data/purchase_gateway_factory.dart'
+    if (dart.library.io) '../features/premium/data/purchase_gateway_factory_io.dart';
 import '../features/premium/data/server_subscription_repository.dart';
 
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -122,6 +123,7 @@ import 'e2ee_wiring.dart';
 import 'restored_session.dart';
 import 'session_encryption_device.dart';
 import 'session_wiring.dart';
+import 'startup_shell.dart';
 
 /// Entry point for every flavor/target. Initializes Firebase + App Check,
 /// wires the API client and repositories, bridges `AuthBloc` state into
@@ -133,8 +135,10 @@ final _log = Logger('bootstrap');
 /// The Firebase project (and, on web, the app name) of emulator builds.
 const _emulatorProjectId = 'demo-dzeroth-local';
 
-Future<void> bootstrap() async {
-  WidgetsFlutterBinding.ensureInitialized();
+Future<Widget> bootstrap(
+  StartupSteps steps, {
+  required VoidCallback onUsableRoute,
+}) async {
   // Log records reach the console in debug builds only: release builds keep
   // the console clean (nothing is printed, nothing is collected).
   if (kDebugMode) {
@@ -143,36 +147,34 @@ Future<void> bootstrap() async {
     );
   }
 
-  final AppConfig config;
-  try {
-    config = AppConfig.fromEnvironment();
-    // Privacy/terms/rules links follow the build: dev builds open the dev copy.
-    staticPagesOrigin = config.shareOrigin;
-  } on AppConfigError catch (e) {
-    // Fail loudly but legibly: a release mobile build with no API_BASE_URL
-    // dart-define is a broken CI/release configuration, not a runtime
-    // condition a user can work around.
-    runApp(_ConfigErrorApp(message: e.message));
-    return;
-  }
+  // StartupShell handles permanent configuration failures without exposing
+  // the underlying build values.
+  final config = AppConfig.fromEnvironment();
+  staticPagesOrigin = config.shareOrigin;
 
   // Firebase first: the auth SDK restores the signed-in uid, and the local
   // cache is claimed for that uid before anything is built on it. With the
   // emulators on web, a saved sign-in would be checked against production
   // before the Auth emulator is set up: forget it first.
   if (config.useEmulators) {
-    await forgetSavedEmulatorSession(_emulatorProjectId);
+    await steps.run(
+      StartupStage.emulator,
+      () => forgetSavedEmulatorSession(_emulatorProjectId),
+    );
   }
-  final firebaseApp = await Firebase.initializeApp(
-    demoProjectId: config.useEmulators ? _emulatorProjectId : null,
-    options: config.useEmulators
-        ? null
-        : switch (config.firebaseEnv) {
-            FirebaseEnv.dev =>
-              dev_firebase.DefaultFirebaseOptions.currentPlatform,
-            FirebaseEnv.prod =>
-              prod_firebase.DefaultFirebaseOptions.currentPlatform,
-          },
+  final firebaseApp = await steps.run(
+    StartupStage.firebase,
+    () => Firebase.initializeApp(
+      demoProjectId: config.useEmulators ? _emulatorProjectId : null,
+      options: config.useEmulators
+          ? null
+          : switch (config.firebaseEnv) {
+              FirebaseEnv.dev =>
+                dev_firebase.DefaultFirebaseOptions.currentPlatform,
+              FirebaseEnv.prod =>
+                prod_firebase.DefaultFirebaseOptions.currentPlatform,
+            },
+    ),
   );
   // Start App Check activation immediately after Firebase.initializeApp so it
   // overlaps session restore, DB open, and telemetry, and await it lazily on
@@ -188,18 +190,16 @@ Future<void> bootstrap() async {
   );
   final appCheckReady = _activateAppCheck(appCheck, config);
   final firebaseAuth = fb_auth.FirebaseAuth.instanceFor(app: firebaseApp);
-  try {
-    await configureAuthEmulator(
+  await steps.run(
+    StartupStage.authentication,
+    () => configureAuthEmulator(
       firebaseAuth,
       config,
       // A physical Android device reaches explicit loopback hosts via adb reverse.
       automaticHostMapping: const String.fromEnvironment('AUTH_EMULATOR_HOST')
           .isEmpty,
-    );
-  } on AppConfigError catch (e) {
-    runApp(_ConfigErrorApp(message: e.message));
-    return;
-  }
+    ),
+  );
   final authRepository = AuthRepository(
     firebaseAuth: firebaseAuth,
     googleWebClientId: config.googleWebClientId,
@@ -210,8 +210,10 @@ Future<void> bootstrap() async {
     appleServiceId: config.appleServiceId,
     appleRedirectUri: config.appleRedirectUri,
   );
-  final restored = await readRestoredSession(authRepository);
-  final restoredUid = restored.uid;
+  final restoredUid = await readRestoredSession(
+    authRepository,
+    onWaiting: steps.sessionWaiting,
+  );
 
   // Whose cache is this? (L-4.) Settled before the first cache read: a wipe
   // that the last run missed is done here, for the uid the auth SDK restored
@@ -220,7 +222,18 @@ Future<void> bootstrap() async {
   // restarts; the next launch tries the disk again), reported below. When no
   // sqlite can be used at all (web without `sqlite3.wasm`), it starts on a
   // pure-Dart cache held in memory for this run: same single report.
-  final cache = await openCacheDatabase(restoredUid: restoredUid);
+  // A different SDK user during recovery invalidates the ownership snapshot.
+  void checkOwner() {
+    if (authRepository.currentUser?.uid != restoredUid) {
+      throw StateError('Session changed during startup');
+    }
+  }
+
+  final cache = await steps.run(StartupStage.storage, () {
+    checkOwner();
+    return openCacheDatabase(restoredUid: restoredUid);
+  }, discard: (cache) => cache.database.close());
+  checkOwner();
   final database = cache.database;
   // Start-up DB reads after the claim that fail: reported once telemetry's
   // hooks are installed; start-up goes on without what they would have read.
@@ -264,44 +277,43 @@ Future<void> bootstrap() async {
   // Telemetry starts with the decision stored for the restored uid
   // (collection is off by construction until a flag and the person's consent
   // say otherwise). Firebase is already initialized above.
-  // Run telemetry startup and relationship cache priming in parallel to trim
-  // cold-start time before runApp().
   final telemetryConsent = TelemetryConsentStore(database);
-  final telemetryFuture = startTelemetry(
-    supported: config.useEmulators ? false : null,
-    initializeFirebase: () async {},
-    restoredUid: () async {
-      // Read before the first decision, so a stored "on" applies at launch.
-      // Unreadable, the uid stays unloaded, which reads as unasked (off).
-      if (restoredUid != null) {
-        try {
-          await telemetryConsent.load(restoredUid);
-        } catch (error, stack) {
-          startupErrors.add((error, stack));
-        }
+  if (restoredUid != null) {
+    await steps.run(StartupStage.consent, () async {
+      try {
+        await telemetryConsent.load(restoredUid);
+      } catch (error, stack) {
+        // An unreadable answer is unasked (off).
+        startupErrors.add((error, stack));
       }
-      return restoredUid;
+    });
+  }
+  checkOwner();
+  final telemetry = await steps.run(
+    StartupStage.telemetry,
+    () => startTelemetry(
+      supported: config.useEmulators ? false : null,
+      initializeFirebase: () async => checkOwner(),
+      installHooks: false,
+      restoredUid: () async => restoredUid,
+      memory: DatabaseTelemetryFlagMemory(database),
+      consent: telemetryConsent,
+      lastUid: DatabaseTelemetryLastUidStore(database),
+      // On an in-memory cache the stored answers are absent, not "no": the
+      // controller keeps unsent reports and the analytics ID.
+      transientStorage: cache.inMemory,
+    ),
+    discard: (controller) {
+      controller.onAuthChanged(null);
+      return controller.dispose();
     },
-    memory: DatabaseTelemetryFlagMemory(database),
-    consent: telemetryConsent,
-    lastUid: DatabaseTelemetryLastUidStore(database),
-    // On an in-memory cache the stored answers are absent, not "no": the
-    // controller keeps unsent reports and the analytics ID.
-    transientStorage: cache.inMemory,
   );
-  // Warm the in-memory relationship cache from the caller's cached
-  // `following` set before the first frame, so FollowButton can render
-  // "Following" instantly on a warm start (the cost-first directive). A
-  // failed read only means a cold start for that cache.
-  final primeFuture = () async {
-    try {
-      await graphRepository.primeFromDatabase();
-    } catch (error, stack) {
-      startupErrors.add((error, stack));
-    }
-  }();
-  final telemetry = await telemetryFuture;
-  await primeFuture;
+  if (authRepository.currentUser?.uid != restoredUid) {
+    telemetry.onAuthChanged(null);
+    unawaited(telemetry.dispose());
+    throw StateError('Session changed during startup');
+  }
+  installTelemetryErrorHooks(telemetry);
   // The in-memory cache has no stored consent, so collection starts off. The
   // report is held for the session and sent once, the first time crash
   // collecting turns on (Android, opted in again, flag from GetMe); dropped
@@ -336,10 +348,7 @@ Future<void> bootstrap() async {
   authRepository.onAccountDeleted = (uid) =>
       unawaited(vaultSession.noteAccountDeleted(uid));
   unawaited(
-    vaultSession.start(
-      restoredUid: restoredUid,
-      restoreDefinitive: restored.definitive,
-    ),
+    vaultSession.start(restoredUid: restoredUid, restoreDefinitive: true),
   );
 
   // "Who to follow": one ListSuggestedUsers per
@@ -372,6 +381,15 @@ Future<void> bootstrap() async {
     onSignOutFailed: (uid) {
       unawaited(vaultSession.explicitSignOutFailed(uid));
       unawaited(deviceKeys.onSignOutFailed(uid));
+      final epoch = database.sessionEpoch.value;
+      unawaited(
+        pushCubit.recoverAfterFailedSignOut(
+          isCurrent: () =>
+              database.sessionEpoch.allows(epoch) &&
+              sessionAuth?.state.user?.uid == uid &&
+              authRepository.currentUser?.uid == uid,
+        ),
+      );
     },
     unknownTimeout: kAuthUnknownTimeout,
   )..add(const AuthSubscriptionRequested());
@@ -851,14 +869,19 @@ Future<void> bootstrap() async {
 
   // Bridge auth into the session: wipe on sign-out or a change of user, claim
   // the cache for the new user before onboarding starts (L-4).
+  final cacheAccess = SessionCacheAccess();
   wireAuthSession(
+    restoredUid: restoredUid,
+    primeRelationships: graphRepository.primeFromDatabase,
+    cacheAccess: cacheAccess,
     authStates: authBloc.stream,
     onboardingBloc: onboardingBloc,
     database: database,
     timelineRepository: timelineRepository,
     notificationsRepository: notificationsRepository,
     messagingRepository: messagingRepository,
-    initialUser: authBloc.state.isAuthenticated ? authBloc.state.user : null,
+    initialUser: authBloc.state.user,
+    initialStatus: authBloc.state.status,
     vaultSession: vaultSession,
     readE2eeFlag: readE2eeFlag,
     // Hints remembered for a session that never had a ready vault are
@@ -887,82 +910,83 @@ Future<void> bootstrap() async {
       () => const Uuid().v4().replaceAll('-', ''),
     ),
   );
-  runApp(
-    AppWidget(
-      publicIdTransition: publicIdTransition,
-      authBloc: authBloc,
-      onboardingBloc: onboardingBloc,
-      identityRepository: identityRepository,
-      graphRepository: graphRepository,
-      suggestionsRepository: suggestionsRepository,
-      accountRepository: AccountRepository(apiClient: apiClient),
-      authRepository: authRepository,
-      database: database,
-      subscriptionRepository:
-          !const bool.fromEnvironment('BILLING_STATUS_ENABLED') &&
-              const String.fromEnvironment('REVENUECAT_PUBLIC_API_KEY').isEmpty
-          ? null
-          : ServerSubscriptionRepository(
-              source: ConnectSubscriptionStatusSource(
-                api: apiClient,
-                currentUid: () => authRepository.currentUser?.uid,
-              ),
-              gateway: createPlatformPurchaseGateway(),
-              sessionEpoch: database.sessionEpoch,
+  final app = AppWidget(
+    onUsableRoute: onUsableRoute,
+    cacheAccess: cacheAccess,
+    publicIdTransition: publicIdTransition,
+    authBloc: authBloc,
+    onboardingBloc: onboardingBloc,
+    identityRepository: identityRepository,
+    graphRepository: graphRepository,
+    suggestionsRepository: suggestionsRepository,
+    accountRepository: AccountRepository(apiClient: apiClient),
+    authRepository: authRepository,
+    database: database,
+    subscriptionRepository:
+        !const bool.fromEnvironment('BILLING_STATUS_ENABLED') &&
+            const String.fromEnvironment('REVENUECAT_PUBLIC_API_KEY').isEmpty
+        ? null
+        : ServerSubscriptionRepository(
+            source: ConnectSubscriptionStatusSource(
+              api: apiClient,
               currentUid: () => authRepository.currentUser?.uid,
             ),
-      postsRepository: postsRepository,
-      articlesRepository: articlesRepository,
-      timelineRepository: timelineRepository,
-      postsGate: postsGate,
-      mediaRepository: mediaRepository,
-      notificationsRepository: notificationsRepository,
-      messagingRepository: messagingRepository,
-      moderationRepository: moderationRepository,
-      moderationAdminRepository: moderationAdminRepository,
-      engagementRepository: engagementRepository,
-      impressionTracker: impressionTracker,
-      pollRepository: pollRepository,
-      bookmarksRepository: bookmarksRepository,
-      searchRepository: searchRepository,
-      rankingsRepository: rankingsRepository,
-      storiesRepository: storiesRepository,
-      exploreFeedRepository: RpcExploreFeedRepository(
-        apiClient: apiClient,
-        rateLimitHold: searchHolds.posts,
-        onUnexpectedError: reportUnexpectedError,
-      ),
-      likesRepository: likesRepository,
-      listsRepository: listsRepository,
-      homeTabsRepository: homeTabsRepository,
-      communitiesRepository: communitiesRepository,
-      beaconsRepository: beaconsRepository,
-      creatorInsightsRepository: creatorInsightsRepository,
-      locationRepository: locationRepository,
-      pushCubit: pushCubit,
-      networkTypeService: networkTypeService,
-      telemetryConsent: telemetryConsent,
-      unreadBadgeCubit: unreadBadgeCubit,
-      servicePausedCubit: servicePaused,
-      ownPrivacyStore: ownPrivacy,
-      shareLinks: ShareLinks(origin: config.shareOrigin),
-      usage: UsageReporter.controller(telemetry),
-      telemetryForget: TelemetryDeviceForget.of(
-        consent: telemetryConsent,
-        controller: telemetry,
-      ),
-      vaultSession: vaultSession,
-      encryptionDevice: encryptionDevice,
-      e2eeFlagApplied: e2eeFlagApplied,
-      flagsRefresh: resumeFlags,
-      encryptedMessaging: encryptedMessaging,
-      groupChats: groupChats,
-      chatImages: chatImages,
+            gateway: createPlatformPurchaseGateway(),
+            sessionEpoch: database.sessionEpoch,
+            currentUid: () => authRepository.currentUser?.uid,
+          ),
+    postsRepository: postsRepository,
+    articlesRepository: articlesRepository,
+    timelineRepository: timelineRepository,
+    postsGate: postsGate,
+    mediaRepository: mediaRepository,
+    notificationsRepository: notificationsRepository,
+    messagingRepository: messagingRepository,
+    moderationRepository: moderationRepository,
+    moderationAdminRepository: moderationAdminRepository,
+    engagementRepository: engagementRepository,
+    impressionTracker: impressionTracker,
+    pollRepository: pollRepository,
+    bookmarksRepository: bookmarksRepository,
+    searchRepository: searchRepository,
+    rankingsRepository: rankingsRepository,
+    storiesRepository: storiesRepository,
+    exploreFeedRepository: RpcExploreFeedRepository(
+      apiClient: apiClient,
+      rateLimitHold: searchHolds.posts,
+      onUnexpectedError: reportUnexpectedError,
     ),
+    likesRepository: likesRepository,
+    listsRepository: listsRepository,
+    homeTabsRepository: homeTabsRepository,
+    communitiesRepository: communitiesRepository,
+    beaconsRepository: beaconsRepository,
+    creatorInsightsRepository: creatorInsightsRepository,
+    locationRepository: locationRepository,
+    pushCubit: pushCubit,
+    networkTypeService: networkTypeService,
+    telemetryConsent: telemetryConsent,
+    unreadBadgeCubit: unreadBadgeCubit,
+    servicePausedCubit: servicePaused,
+    ownPrivacyStore: ownPrivacy,
+    shareLinks: ShareLinks(origin: config.shareOrigin),
+    usage: UsageReporter.controller(telemetry),
+    telemetryForget: TelemetryDeviceForget.of(
+      consent: telemetryConsent,
+      controller: telemetry,
+    ),
+    vaultSession: vaultSession,
+    encryptionDevice: encryptionDevice,
+    e2eeFlagApplied: e2eeFlagApplied,
+    flagsRefresh: resumeFlags,
+    encryptedMessaging: encryptedMessaging,
+    groupChats: groupChats,
+    chatImages: chatImages,
   );
   // Italic and photo editor faces load after the first frame, so the web
   // app does not download them before it can draw.
   WidgetsBinding.instance.addPostFrameCallback((_) => startDeferredFonts());
+  return app;
 }
 
 /// Activates App Check, but never lets it block startup.
@@ -1049,35 +1073,4 @@ VaultSession _buildVaultSession({
     launchId: const Uuid().v4(),
     onUnexpectedError: onUnexpectedError,
   );
-}
-
-class _ConfigErrorApp extends StatelessWidget {
-  const _ConfigErrorApp({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.error_outline, size: 40),
-                const SizedBox(height: 16),
-                Text(
-                  'Configuration error:\n\n$message',
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

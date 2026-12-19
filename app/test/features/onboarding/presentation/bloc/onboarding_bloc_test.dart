@@ -258,6 +258,92 @@ void main() {
     );
   });
 
+  test(
+    'a late GetMe cannot overwrite the next session of the same user',
+    () async {
+      final old = Completer<identity.GetMeResponse>();
+      when(() => identityRepository.getMe()).thenAnswer((_) => old.future);
+      final bloc = OnboardingBloc(identityRepository: identityRepository);
+      addTearDown(bloc.close);
+      bloc.add(const OnboardingUserAuthenticated(user));
+      await pumpEventQueue();
+      verify(() => identityRepository.getMe()).called(1);
+      final first = bloc.state;
+      when(() => identityRepository.getMe()).thenAnswer(
+        (_) async => identity.GetMeResponse(
+          profile: identity.Profile(handle: 'newuser'),
+          enabledFeatures: ['messaging'],
+        ),
+      );
+      bloc
+        ..add(const OnboardingUserSignedOut())
+        ..add(const OnboardingUserAuthenticated(user));
+      await pumpEventQueue();
+      final current = bloc.state;
+      expect(current.profile?.handle, 'newuser');
+      old.complete(
+        identity.GetMeResponse(
+          profile: identity.Profile(handle: 'olduser'),
+          enabledFeatures: ['graph'],
+        ),
+      );
+      await pumpEventQueue();
+      expect(bloc.state, same(current));
+      expect(bloc.flagsGeneration, 1);
+      expect(bloc.uidOf(first), isNull);
+      expect(bloc.uidOf(current), user.uid);
+    },
+  );
+
+  test('a pending refresh cannot block a refresh in a new session', () async {
+    final old = Completer<identity.GetMeResponse>();
+    var calls = 0;
+    when(() => identityRepository.getMe()).thenAnswer((_) async {
+      calls++;
+      if (calls == 2) return old.future;
+      return identity.GetMeResponse(
+        profile: identity.Profile(handle: 'user$calls'),
+      );
+    });
+    final bloc = OnboardingBloc(identityRepository: identityRepository);
+    addTearDown(bloc.close);
+    bloc.add(const OnboardingUserAuthenticated(user));
+    await pumpEventQueue();
+    bloc.add(const OnboardingRefreshRequested());
+    await pumpEventQueue();
+    expect(calls, 2);
+    bloc
+      ..add(const OnboardingUserSignedOut())
+      ..add(const OnboardingUserAuthenticated(user));
+    await pumpEventQueue();
+    bloc.add(const OnboardingRefreshRequested());
+    await pumpEventQueue();
+    old.complete(
+      identity.GetMeResponse(profile: identity.Profile(handle: 'olduser')),
+    );
+    await pumpEventQueue();
+    expect(bloc.state.profile?.handle, 'user4');
+    expect(bloc.flagsGeneration, 3);
+  });
+
+  test('a debounced handle edit expires with its session', () async {
+    when(() => identityRepository.getMe())
+        .thenThrow(const ProfileRequiredException('create a profile'));
+    final bloc = OnboardingBloc(identityRepository: identityRepository);
+    addTearDown(bloc.close);
+    bloc.add(const OnboardingUserAuthenticated(user));
+    await pumpEventQueue();
+    bloc.add(const OnboardingHandleChanged('kaif'));
+    await pumpEventQueue();
+    bloc
+      ..add(const OnboardingUserSignedOut())
+      ..add(const OnboardingUserAuthenticated(user));
+    await pumpEventQueue();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(bloc.state.handle, isEmpty);
+    verifyNever(() => identityRepository.checkHandleAvailability('kaif'));
+  });
+
   group('OnboardingBloc sign-out races', () {
     blocTest<OnboardingBloc, OnboardingState>(
       'a refresh requested after sign-out sends no GetMe and emits nothing',

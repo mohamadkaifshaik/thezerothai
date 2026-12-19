@@ -679,6 +679,9 @@ class _DriftVaultTx implements VaultTx {
     );
     _check();
     await _db.into(_db.vaultOutbox).insertOnConflictUpdate(companion);
+    if (item.stage != OutboxStage.encrypted || item.lastError != null) {
+      await _clearHold(item.idempotencyKey);
+    }
   }
 
   @override
@@ -687,6 +690,39 @@ class _DriftVaultTx implements VaultTx {
     await (_db.delete(
       _db.vaultOutbox,
     )..where((t) => t.idempotencyKey.equals(idempotencyKey))).go();
+    await _clearHold(idempotencyKey);
+  }
+
+  Future<void> _clearHold(String key) async {
+    final holds = OutboxRetryHolds.decode(
+      await _vault.setting(OutboxRetryHolds.settingKey),
+    );
+    if (holds.remove(key)) {
+      await putSetting(OutboxRetryHolds.settingKey, holds.encode());
+    }
+  }
+
+  @override
+  Future<void> holdOutbox(String key, DateTime until, Duration delay) async {
+    _check();
+    final table = _db.vaultOutbox;
+    final live =
+        await (_db.selectOnly(table)
+              ..addColumns([table.idempotencyKey])
+              ..where(
+                table.stage.equals(OutboxStage.encrypted) &
+                    table.lastError.isNull(),
+              ))
+            .map((row) => row.read(table.idempotencyKey)!)
+            .get();
+    if (!live.contains(key)) return;
+    final holds =
+        OutboxRetryHolds.decode(
+            await _vault.setting(OutboxRetryHolds.settingKey),
+          )
+          ..retain(live.toSet())
+          ..hold(key, until, delay);
+    await putSetting(OutboxRetryHolds.settingKey, holds.encode());
   }
 
   @override

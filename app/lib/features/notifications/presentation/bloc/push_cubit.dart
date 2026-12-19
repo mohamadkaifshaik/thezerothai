@@ -145,6 +145,39 @@ class PushCubit extends Cubit<PushState> {
   void Function(String conversationId)? onMessagePush;
   final void Function(Object error, StackTrace stack)? onUnexpectedError;
 
+  Object? _routing;
+
+  /// Each root owns only its binding, even when the next root mounts first.
+  VoidCallback bindRouting({
+    required void Function(String) open,
+    required VoidCallback foreground,
+    required void Function(PushMessage) social,
+    required void Function(String) message,
+  }) {
+    final token = _routing = Object();
+    bool live() => !isClosed && identical(_routing, token);
+    onOpen = (location) {
+      if (live()) open(location);
+    };
+    onForeground = () {
+      if (live()) foreground();
+    };
+    onSocialPush = (push) {
+      if (live()) social(push);
+    };
+    onMessagePush = (id) {
+      if (live()) message(id);
+    };
+    return () {
+      if (!identical(_routing, token)) return;
+      _routing = null;
+      onOpen = null;
+      onForeground = null;
+      onSocialPush = null;
+      onMessagePush = null;
+    };
+  }
+
   /// Any registered platform (Android, iOS, Web): the server pushes each
   /// message at high priority, so a visible thread may poll at the slower hot
   /// interval while relying on instant FCM nudges.
@@ -157,48 +190,156 @@ class PushCubit extends Cubit<PushState> {
   final List<StreamSubscription<Object?>> _subs = [];
   bool _started = false;
 
+  // Token reads can create a token. Order them and the server mutations
+  // with cleanup, even if the sign-out caller stopped waiting. Only the
+  // queue tail swallows errors so a failed operation cannot block a restart.
+  late Future<void> _tokenOps = Future<void>.value();
+
+  Future<T> _enqueue<T>(Future<T> Function() operation) {
+    final result = _tokenOps.then((_) => operation());
+    _tokenOps = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   /// Bumped by [start] and [stop]/[unregister]: every await in a run checks
   /// that its session is still current, so a start that raced a stop never
   /// leaves listeners behind or registers a device after sign-out.
   int _session = 0;
 
-  /// Set once this device was unregistered (sign-out); no registration is
-  /// sent until the next [start].
+  /// Stops and sign-out block registration until the next [start].
   bool _unregistered = false;
 
   /// Starts listening (once per session) and, when permission is already
   /// granted, registers this device. No-op on web and with the flag off.
-  Future<void> start() async {
+  Future<void> start() => _start();
+
+  // A failed sign-out can arrive before unregister finishes. Retire the
+  // invalidated listeners behind that work without deleting another token,
+  // resetting foreground counters or replaying the launch notification.
+  Future<void> recoverAfterFailedSignOut({required bool Function() isCurrent}) {
+    if (isClosed || !_started || !_unregistered || !isCurrent()) {
+      return Future<void>.value();
+    }
+    _started = false;
+    unawaited(_retireListeners(invalidateToken: false));
+    return _start(recovery: isCurrent);
+  }
+
+  bool Function()? _recoveryOwner;
+
+  bool get _accessAllowed {
+    final owner = _recoveryOwner;
+    return _repository.enabled && (owner == null || owner());
+  }
+
+  Future<void> _start({bool Function()? recovery}) async {
     if (_started || isClosed) return;
     if (!_messaging.supported || !_repository.enabled) return;
     _started = true;
+    _recoveryOwner = recovery;
     _unregistered = false;
     final session = ++_session;
-    bool stale() => isClosed || session != _session;
+    bool stale() => isClosed || session != _session || !_accessAllowed;
     try {
-      final permission = await _messaging.permission();
+      await _tokenOps;
       if (stale()) return;
-      emit(state.copyWith(permission: permission, permissionKnown: true));
+      final revision = _permissionRevision;
+      var permission = await _messaging.permission();
+      if (stale()) return;
+      // A prompt from a previous session may have settled during this read.
+      if (revision != _permissionRevision && !state.requesting) {
+        permission = await _messaging.permission();
+        if (stale()) return;
+      }
+      emit(
+        state.copyWith(
+          permission: permission,
+          permissionKnown: true,
+          requesting: recovery == null ? state.requesting : false,
+        ),
+      );
+      // A refresh during the cold-start lookup already supplies the token.
+      final registration = _registration;
       _subs
-        ..add(_messaging.onTokenRefresh.listen(_onTokenRefresh))
-        ..add(_messaging.onForegroundMessage.listen(_onForegroundMessage))
-        ..add(_messaging.onOpenedApp.listen(_open));
-      final launch = await _messaging.initialMessage();
+        ..add(
+          _messaging.onTokenRefresh.listen((token) {
+            if (!stale() && state.permission == PushPermission.granted) {
+              _onTokenRefresh(token);
+            }
+          }),
+        )
+        ..add(
+          _messaging.onForegroundMessage.listen((message) {
+            if (!stale()) _onForegroundMessage(message);
+          }),
+        )
+        ..add(
+          _messaging.onOpenedApp.listen((message) {
+            if (!stale()) _open(message);
+          }),
+        );
+      final launch = recovery == null
+          ? await _messaging.initialMessage()
+          : null;
       if (stale()) return;
       if (launch != null) _open(launch);
+      if (!stale() &&
+          permission == PushPermission.granted &&
+          registration == _registration) {
+        await _register();
+      }
+    } catch (error, stack) {
+      if (!stale()) onUnexpectedError?.call(error, stack);
+    }
+  }
+
+  int _permissionRevision = 0;
+
+  /// A prompt outlived its owner. Only an active session that has finished
+  /// startup and still needs an answer may read the device setting again.
+  Future<void> _recheckPermission() async {
+    final session = _session;
+    final revision = _permissionRevision;
+    bool eligible() =>
+        !isClosed &&
+        session == _session &&
+        revision == _permissionRevision &&
+        _started &&
+        !_unregistered &&
+        _accessAllowed &&
+        state.permissionKnown &&
+        state.canPrompt;
+    if (!eligible()) return;
+    try {
+      final permission = await _messaging.permission();
+      if (!eligible() || permission == state.permission) return;
+      emit(state.copyWith(permission: permission));
       if (permission == PushPermission.granted) await _register();
     } catch (error, stack) {
-      onUnexpectedError?.call(error, stack);
+      if (eligible()) onUnexpectedError?.call(error, stack);
     }
   }
 
   /// The in-app prompt's action: asks the OS, then registers on grant.
   Future<void> enable() async {
-    if (isClosed || !state.canPrompt) return;
+    if (isClosed || _unregistered || !state.canPrompt || !_accessAllowed) {
+      return;
+    }
+    final session = _session;
+    bool stale() => isClosed || session != _session;
+    final registration = _registration;
     emit(state.copyWith(requesting: true));
     try {
       final permission = await _messaging.requestPermission();
-      if (isClosed) return;
+      _permissionRevision++;
+      if (stale()) {
+        await _recheckPermission();
+        return;
+      }
+      if (!_accessAllowed) {
+        emit(state.copyWith(requesting: false));
+        return;
+      }
       emit(
         state.copyWith(
           permission: permission,
@@ -206,10 +347,15 @@ class PushCubit extends Cubit<PushState> {
           requesting: false,
         ),
       );
-      if (permission == PushPermission.granted) await _register();
+      if (!stale() &&
+          permission == PushPermission.granted &&
+          registration == _registration) {
+        await _register();
+      }
     } catch (error, stack) {
-      onUnexpectedError?.call(error, stack);
-      if (!isClosed) emit(state.copyWith(requesting: false));
+      if (stale()) return;
+      if (_accessAllowed) onUnexpectedError?.call(error, stack);
+      emit(state.copyWith(requesting: false));
     }
   }
 
@@ -265,12 +411,26 @@ class PushCubit extends Cubit<PushState> {
     if (location != null) onOpen?.call(location);
   }
 
+  // Newer token refreshes supersede pending reads and older RPC answers.
+  int _registration = 0;
+
   Future<void> _register([String? knownToken]) async {
     final session = _session;
-    bool stale() => isClosed || session != _session || _unregistered;
+    final attempt = ++_registration;
+    bool stale() =>
+        isClosed ||
+        session != _session ||
+        _unregistered ||
+        attempt != _registration ||
+        !_accessAllowed;
     if (stale()) return;
     try {
-      final token = knownToken ?? await _messaging.token();
+      final token =
+          knownToken ??
+          await _enqueue<String?>(() async {
+            if (stale()) return null;
+            return _messaging.token();
+          });
       if (stale() || token == null || token.isEmpty) return;
       final deviceId = await _repository.deviceId(
         () => _uuid.v4().replaceAll('-', ''),
@@ -278,12 +438,15 @@ class PushCubit extends Cubit<PushState> {
       // Sign-out may have happened while the id was read: never register a
       // device after its unregister.
       if (stale()) return;
-      await _repository.registerDevice(
-        idempotencyKey: _uuid.v4(),
-        deviceId: deviceId,
-        fcmToken: token,
-        platform: _messaging.platform,
-      );
+      await _enqueue(() async {
+        if (stale()) return;
+        await _repository.registerDevice(
+          idempotencyKey: _uuid.v4(),
+          deviceId: deviceId,
+          fcmToken: token,
+          platform: _messaging.platform,
+        );
+      });
       // Answered: the server pushes this device (threads may poll at
       // the slower hot interval). Not after a sign-out that raced the call.
       if (!stale() && !state.registered) {
@@ -302,52 +465,61 @@ class PushCubit extends Cubit<PushState> {
   /// before the ID token is dropped (sign-out). Never throws; callers bound
   /// it with a timeout. Registrations are blocked from the first line, so a
   /// token refresh or a slow start cannot re-register the device afterwards.
-  Future<void> unregister() async {
+  Future<void> unregister() {
     _unregistered = true;
-    _session++;
+    final session = ++_session;
     if (!isClosed && state.registered) emit(state.copyWith(registered: false));
-    try {
+    return _enqueue(() async {
       if (!_messaging.supported) return;
-      if (_repository.enabled) {
-        try {
+      try {
+        if (session == _session && _repository.enabled) {
           final deviceId = await _repository.existingDeviceId();
-          if (deviceId.isNotEmpty) {
+          if (session == _session && deviceId.isNotEmpty) {
             await _repository.unregisterDevice(
               idempotencyKey: _uuid.v4(),
               deviceId: deviceId,
             );
           }
-        } catch (_) {
-          // Best effort: the server prunes UNREGISTERED tokens and moves a
-          // token to the next account that registers it.
         }
+      } catch (_) {
+        // The server also prunes invalid tokens.
       }
+      await _deleteToken();
+    });
+  }
+
+  Future<void> _deleteToken() async {
+    try {
       await _messaging.deleteToken();
     } catch (_) {
-      // Best effort, see above.
+      // Best effort. A later registration can move the token to its owner.
     }
   }
 
-  /// Stops listening so a new session (or a flag turned off mid-session)
-  /// starts clean. With [invalidateToken] (sign-out) the FCM token is also
-  /// deleted, in case [unregister] did not run.
-  Future<void> stop({bool invalidateToken = true}) async {
+  /// Retire listeners and state synchronously. A later start waits for
+  /// cancellation and deletion, without blocking the account reset itself.
+  Future<void> stop({bool invalidateToken = true}) {
     _started = false;
+    _unregistered = true;
     _session++;
+    _recoveryOwner = null;
+    if (!isClosed) emit(PushState(supported: _messaging.supported));
+    return _retireListeners(invalidateToken: invalidateToken);
+  }
+
+  Future<void> _retireListeners({required bool invalidateToken}) {
     final subs = List.of(_subs);
     _subs.clear();
-    for (final sub in subs) {
-      await sub.cancel();
-    }
-    if (invalidateToken && _messaging.supported) {
-      _unregistered = true;
-      try {
-        await _messaging.deleteToken();
-      } catch (_) {
-        // Best effort.
+    return _enqueue(() async {
+      for (final sub in subs) {
+        try {
+          await sub.cancel();
+        } catch (error, stack) {
+          onUnexpectedError?.call(error, stack);
+        }
       }
-    }
-    if (!isClosed) emit(PushState(supported: _messaging.supported));
+      if (invalidateToken && _messaging.supported) await _deleteToken();
+    });
   }
 
   @override

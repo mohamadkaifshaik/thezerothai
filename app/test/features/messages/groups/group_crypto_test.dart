@@ -40,6 +40,72 @@ void main() {
     await world.addDevice('dan', 'd1');
   });
 
+  test(
+    'a durable join syncs despite bounded acknowledgement failures',
+    () async {
+      final alice = world.crypto('a1');
+      final group = await alice.createGroup(name: 'Trip', memberIds: ['bob']);
+      await alice.sendText(group.id, 'welcome');
+      server.ackError = const NetworkException('offline');
+      final bob = world.crypto('b1');
+      expect((await bob.sync(group.id)).joined, isTrue);
+      await Future<void>.delayed(Duration.zero);
+      expect(await world.texts('b1', group.id), ['welcome']);
+      expect(server.ackKeys, hasLength(3));
+      expect(server.ackKeys.toSet(), hasLength(1));
+      expect(server.delays, [
+        const Duration(seconds: 1),
+        const Duration(seconds: 2),
+      ]);
+      server.ackError = null;
+      expect(await bob.joinFromWelcomes(), isEmpty);
+      await Future<void>.delayed(Duration.zero);
+      expect(server.welcomes[_dev('b1')], isEmpty);
+    },
+  );
+
+  test('duplicate welcome and concurrent replay commit once', () async {
+    final group = await world
+        .crypto('a1')
+        .createGroup(name: 'Trip', memberIds: ['bob']);
+    final pending = server.welcomes[_dev('b1')]!;
+    pending.add(pending.single);
+    final bob = world.crypto('b1');
+    final passes = await Future.wait([
+      bob.joinFromWelcomes(),
+      bob.joinFromWelcomes(),
+    ]);
+    expect(passes.expand((ids) => ids), [group.id]);
+    expect(world.store('b1').groupWrites, 1);
+    expect(server.ackKeys, hasLength(1));
+  });
+
+  test('temporary acknowledgement failures respect server delays', () async {
+    await world.crypto('a1').createGroup(name: 'Trip', memberIds: ['bob']);
+    const wait = Duration(seconds: 9);
+    server.ackError = const RateLimitedException('busy', retryAfter: wait);
+    await world.crypto('b1').joinFromWelcomes();
+    await Future<void>.delayed(Duration.zero);
+    expect(server.delays, [wait, wait]);
+    expect(server.ackKeys, hasLength(3));
+  });
+
+  test(
+    'permanent acknowledgement refusal does not repeat the join or ack',
+    () async {
+      final group = await world
+          .crypto('a1')
+          .createGroup(name: 'Trip', memberIds: ['bob']);
+      server.ackError = const ValidationException('invalid');
+      final bob = world.crypto('b1');
+      expect(await bob.joinFromWelcomes(), [group.id]);
+      await Future<void>.delayed(Duration.zero);
+      expect(await bob.joinFromWelcomes(), isEmpty);
+      expect(server.ackKeys, hasLength(1));
+      expect(server.delays, isEmpty);
+    },
+  );
+
   test('create, join from welcomes, send and read both ways', () async {
     final a1 = world.crypto('a1');
     final group = await a1.createGroup(
@@ -647,6 +713,7 @@ class _World {
       ownUserId: () => _owner[name]!,
       newKey: () async => (_keyN++).toRadixString(16).padLeft(32, '0'),
       now: () => clock,
+      ackDelay: (delay) async => server.delays.add(delay),
       ownDeviceIds: () async {
         listCalls++;
         return [for (final d in keys.devices[_owner[name]!]!) d.id];
@@ -732,9 +799,12 @@ class _Store implements GroupStateStore {
   @override
   Future<GroupLocal?> group(String groupId) async => _groups[groupId];
 
+  int groupWrites = 0;
   @override
-  Future<void> putGroup(GroupLocal group) async =>
-      _groups[group.groupId] = group;
+  Future<void> putGroup(GroupLocal group) async {
+    groupWrites++;
+    _groups[group.groupId] = group;
+  }
 
   @override
   Future<void> deleteGroup(String groupId) async {
@@ -859,6 +929,9 @@ class _Group {
 }
 
 class _Server {
+  final delays = <Duration>[];
+  final ackKeys = <String>[];
+  AppException? ackError;
   final Map<String, _Group> groups = {};
   final Map<String, String> deviceOwner = {};
   final Map<String, List<pb.GroupWelcome>> welcomes = {};
@@ -1138,6 +1211,8 @@ class _Api implements GroupApi {
 
   @override
   Future<void> ackWelcomes(pb.AckGroupWelcomesRequest request) async {
+    s.ackKeys.add(request.idempotencyKey);
+    if (s.ackError case final error?) throw error;
     s.welcomes[request.deviceId]?.removeWhere(
       (w) => request.ids.contains(w.id),
     );

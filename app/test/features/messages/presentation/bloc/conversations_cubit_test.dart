@@ -465,6 +465,84 @@ void main() {
       },
     );
 
+    test(
+      'unexpected page failures preserve rows and permit one manual retry',
+      () async {
+        withOlderPage();
+        final reports = <Object>[];
+        final page = Completer<ConversationsSnapshot>();
+        var calls = 0;
+        when(() => repo.loadOlderConversations(any())).thenAnswer((_) async {
+          if (++calls == 1) throw StateError('private message');
+          return page.future;
+        });
+        final cubit = ConversationsCubit(
+          repository: repo,
+          onUnexpectedError: (e, _) => reports.add(e),
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.loadMore();
+        expect(cubit.state.loadingMore, isFalse);
+        expect(cubit.state.loadMoreFailed, isTrue);
+        expect(cubit.state.conversations.single.id, 'a');
+        expect(reports.single.toString(), isNot(contains('private message')));
+        await cubit.loadMore();
+        expect(calls, 1);
+        final retry = cubit.retryLoadMore();
+        await cubit.retryLoadMore();
+        page.complete(snap(['a', 'b']));
+        await retry;
+        expect(calls, 2);
+        expect(cubit.state.conversations.map((c) => c.id), ['a', 'b']);
+        expect(cubit.state.loadingMore, isFalse);
+        expect(cubit.state.loadMoreFailed, isFalse);
+        expect(reports, hasLength(1));
+      },
+    );
+
+    test('a late page error after close is ignored', () async {
+      withOlderPage();
+      final page = Completer<ConversationsSnapshot>();
+      when(() => repo.loadOlderConversations(any()))
+          .thenAnswer((_) => page.future);
+      final cubit = ConversationsCubit(
+        repository: repo,
+        onUnexpectedError: (_, _) => fail('closed'),
+      );
+      await cubit.load();
+      final loading = cubit.loadMore();
+      await cubit.close();
+      page.completeError(StateError('private'));
+      await loading;
+    });
+
+    test(
+      'failed page cannot retry during refresh or after exhaustion',
+      () async {
+        withOlderPage();
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.load();
+        when(() => repo.loadOlderConversations(Folder.FOLDER_INBOX))
+            .thenThrow(const NetworkException('offline'));
+        await cubit.loadMore();
+        expect(cubit.state.loadMoreFailed, isTrue);
+        final network = Completer<ConversationsResult>();
+        when(() => repo.refreshConversations(Folder.FOLDER_INBOX))
+            .thenAnswer((_) => network.future);
+        final refreshing = cubit.refresh();
+        await cubit.retryLoadMore();
+        await cubit.loadMore();
+        network.complete(ConversationsResult(snap(['a', 'b'])));
+        await refreshing;
+        await cubit.retryLoadMore();
+        await cubit.loadMore();
+        verify(() => repo.loadOlderConversations(Folder.FOLDER_INBOX))
+            .called(1);
+      },
+    );
+
     test('retryLoadMore tries again', () async {
       final answers = <Future<ConversationsSnapshot> Function()>[
         () => throw const NetworkException('offline'),
@@ -479,6 +557,9 @@ void main() {
 
       await cubit.loadMore();
       await cubit.retryLoadMore();
+      await cubit.retryLoadMore();
+      await cubit.loadMore();
+      verify(() => repo.loadOlderConversations(Folder.FOLDER_INBOX)).called(2);
 
       expect(cubit.state.loadMoreFailed, isFalse);
       expect(cubit.state.conversations, hasLength(2));

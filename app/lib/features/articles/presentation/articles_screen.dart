@@ -193,6 +193,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   bool _loading = true;
   bool _saving = false;
   bool _dirty = false;
+
   /// What is in flight, each on its own so one does not block the others.
   bool _creating = false;
   bool _createInFlight = false;
@@ -208,6 +209,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   final _imageUploads = <_PendingImage>[];
   int _generation = 0;
   int _active = 0;
+
   /// The content as last seen by [_changed] ([_contentStamp]).
   List<Object?> _contentSnapshot = const [];
 
@@ -258,6 +260,7 @@ class _ArticlesScreenState extends State<ArticlesScreen>
   /// The device copy of unsaved edits; null where none is provided (tests).
   /// Read once here, so [dispose] can still write to it.
   ArticleLocalDrafts? _localDrafts;
+  UnreadableArticleDraft? _blockedDraft;
 
   /// Reports a published article read for 20 s to its creator's ranking.
   Timer? _readDwell;
@@ -678,17 +681,19 @@ class _ArticlesScreenState extends State<ArticlesScreen>
                 // author (_back waits for it, then offers to leave).
                 leading: BackButton(onPressed: () => unawaited(_back())),
                 title: _headerTitle(phone: phone, read: read),
-                actions: [
-                  if (widget.articleId == null)
-                    IconButton(
-                      tooltip: 'Create article',
-                      onPressed: _creating ? null : _create,
-                      icon: const Icon(Icons.edit_note),
-                    ),
-                  if (_record != null && !_record!.published)
-                    ..._draftActions(phone: phone, read: read),
-                  if (_updating) ..._updateActions(),
-                ],
+                actions: _blockedDraft != null
+                    ? const []
+                    : [
+                        if (widget.articleId == null)
+                          IconButton(
+                            tooltip: 'Create article',
+                            onPressed: _creating ? null : _create,
+                            icon: const Icon(Icons.edit_note),
+                          ),
+                        if (_record != null && !_record!.published)
+                          ..._draftActions(phone: phone, read: read),
+                        if (_updating) ..._updateActions(),
+                      ],
               ),
         body: _ScrollAwayBar(
           band: reader ? _readerBand() : null,

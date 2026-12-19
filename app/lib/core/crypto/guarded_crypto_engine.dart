@@ -40,15 +40,16 @@ class GuardedCryptoEngine implements CryptoEngine {
 
   CryptoEngine? _inner;
   int _failures = 0;
+  NativeLoadFailure? _nativeFailure;
   bool _closed = false;
   final ValueNotifier<bool> _unavailable = ValueNotifier<bool>(false);
 
-  /// True from the second failure until [onAppResumed].
+  /// Web recovers on resume. Native load failure lasts until restart.
   ValueListenable<bool> get unavailable => _unavailable;
 
   /// Clears [unavailable] and allows one replacement again.
   void onAppResumed() {
-    if (_closed) return;
+    if (_closed || _nativeFailure != null) return;
     _failures = 0;
     _unavailable.value = false;
   }
@@ -112,6 +113,7 @@ class GuardedCryptoEngine implements CryptoEngine {
   }
 
   Future<T> _call<T>(Future<T> Function(CryptoEngine engine) op) async {
+    if (_nativeFailure case final failure?) throw failure;
     if (_closed || _unavailable.value) throw _unavailableError;
     final engine = _engine();
     final Future<T> pending = Future<T>.sync(() => op(engine));
@@ -120,6 +122,12 @@ class GuardedCryptoEngine implements CryptoEngine {
         _deadline,
         onTimeout: () => throw const _DeadlineHit(),
       );
+    } on NativeLoadFailure catch (failure) {
+      if (!_closed && identical(_inner, engine)) {
+        _nativeFailure = failure;
+        _unavailable.value = true;
+      }
+      rethrow;
     } on _DeadlineHit {
       // The late result, if any, is dropped: never returned, never stored.
       pending.ignore();

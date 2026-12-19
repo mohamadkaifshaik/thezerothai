@@ -73,6 +73,7 @@ Future<OpenedCacheDatabase> openCacheDatabase({
   required String? restoredUid,
   AppDatabase Function() openOnDisk = AppDatabase.new,
   QueryExecutor Function() inMemoryExecutor = inMemoryCacheExecutor,
+  AppDatabase Function() openSession = AppDatabase.keepingNothing,
 }) async {
   AppDatabase? onDisk;
   try {
@@ -84,7 +85,7 @@ Future<OpenedCacheDatabase> openCacheDatabase({
     await _closeFailed(onDisk);
     AppDatabase? inMemory;
     try {
-      final database = inMemory = AppDatabase(inMemoryExecutor());
+      final database = inMemory = AppDatabase.inMemory(inMemoryExecutor());
       await database.claimCacheFor(restoredUid);
       return OpenedCacheDatabase(
         database,
@@ -94,9 +95,20 @@ Future<OpenedCacheDatabase> openCacheDatabase({
     } catch (_) {
       await _closeFailed(inMemory);
     }
-    final nothing = AppDatabase.keepingNothing();
-    await nothing.claimCacheFor(restoredUid);
-    return OpenedCacheDatabase(nothing, failure: failure, failureStack: stack);
+    final session = openSession();
+    try {
+      await session.claimCacheFor(restoredUid);
+      return OpenedCacheDatabase(
+        session,
+        failure: failure,
+        failureStack: stack,
+      );
+    } catch (_) {
+      // There is no further fallback. Preserve the claim error for startup
+      // recovery and never expose an unclaimed session cache.
+      await _closeFailed(session);
+      rethrow;
+    }
   }
 }
 

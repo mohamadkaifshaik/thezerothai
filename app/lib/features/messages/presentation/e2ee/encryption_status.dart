@@ -217,7 +217,7 @@ EncryptionStatus encryptionStatusOfPhase({
   EncryptionStatus make(EncryptionStatusKind kind) => EncryptionStatus(
     kind: kind,
     historyLost: historyLost,
-    mayStart: mayStart,
+    mayStart: mayStart && !engineUnavailable,
     access: access,
     vault: vault,
     unavailableLong:

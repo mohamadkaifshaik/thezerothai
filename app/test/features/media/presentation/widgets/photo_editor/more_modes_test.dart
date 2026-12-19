@@ -69,9 +69,7 @@ void main() {
       expect(find.text('Save to gallery'), findsNothing);
     });
 
-    testWidgets('a quick second tap does not close the editor', (
-      tester,
-    ) async {
+    testWidgets('a quick second tap does not close the editor', (tester) async {
       final h = await openEditor(tester);
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
@@ -109,9 +107,7 @@ void main() {
   });
 
   group('Enhance', () {
-    testWidgets('the switch previews live and Done applies it', (
-      tester,
-    ) async {
+    testWidgets('the switch previews live and Done applies it', (tester) async {
       final h = await openEditor(tester);
       await more(tester, 'Enhance Image');
       expect(find.text('Enhance'), findsOneWidget);
@@ -286,9 +282,7 @@ void main() {
   });
 
   group('Save to gallery', () {
-    testWidgets('saves the finished edit once and stays open', (
-      tester,
-    ) async {
+    testWidgets('saves the finished edit once and stays open', (tester) async {
       final saved = <PhotoEdit>[];
       final pending = Completer<void>();
       final h = await openEditor(
@@ -306,7 +300,7 @@ void main() {
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save to gallery'));
-      await tester.tap(find.text('Save to gallery'), warnIfMissed: false);
+      expect(find.text('Save to gallery').hitTestable(), findsNothing);
       await settleEditor(tester);
       // Again while the first save runs.
       await more(tester, 'Save to gallery');

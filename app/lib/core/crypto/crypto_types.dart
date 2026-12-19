@@ -278,3 +278,11 @@ class SecurityParty {
   final Uint8List userId;
   final List<Uint8List> deviceKeys;
 }
+
+/// The native bridge cannot safely be initialized again in this process.
+class NativeLoadFailure extends MlsException {
+  const NativeLoadFailure({this.libraryUnavailable = false})
+    : super(MlsErrorCode.unavailable, 'native encryption unavailable');
+
+  final bool libraryUnavailable;
+}

@@ -607,9 +607,9 @@ const Map<String, Map<String, int>> _pinnedRawReports = {
   'lib/features/messages/presentation/bloc/message_composer_cubit.dart': {
     'error': 1,
   },
-  // listConversations / cache reads; UnknownApiException guard.
+  // Initial refresh only. Paging reports a fixed step.
   'lib/features/messages/presentation/bloc/conversations_cubit.dart': {
-    'error': 2,
+    'error': 1,
   },
   // searchPeople / listFollowing style repository calls (no message text).
   'lib/features/messages/presentation/bloc/recipient_picker_cubit.dart': {
@@ -1594,12 +1594,12 @@ void main() {
       const cubit =
           'lib/features/messages/presentation/bloc/conversations_cubit.dart';
       final real = _lib()[cubit]!;
-      expect(_reporterViolations(real), ['error', 'error']);
+      expect(_reporterViolations(real), ['error']);
       expect(
         _reporterViolations(
           '$real\nvoid f(Object e, StackTrace s) { onUnexpectedError?.call(e, s); }',
         ),
-        ['error', 'error', 'e'],
+        ['error', 'e'],
       );
 
       for (final bad in [

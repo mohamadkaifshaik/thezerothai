@@ -653,11 +653,12 @@ module "scheduler" {
 }
 
 module "monitoring" {
-  source         = "../../modules/monitoring"
-  project_id     = var.project_id
-  env            = local.env
-  founder_emails = var.founder_emails
-  api_hostname   = replace(module.cloud_run_api.url, "https://", "")
+  outbox_tick_minutes = try(tonumber(split("/", split(" ", var.publish_scheduled_schedule)[0])[1]), 1)
+  source              = "../../modules/monitoring"
+  project_id          = var.project_id
+  env                 = local.env
+  founder_emails      = var.founder_emails
+  api_hostname        = replace(module.cloud_run_api.url, "https://", "")
 
   # Alert policy: ~$0.40/month, prod only.
   enable_auth_admin_alert = true # cost-approved: ADR-0011

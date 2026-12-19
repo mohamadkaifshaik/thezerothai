@@ -800,7 +800,7 @@ void main() {
       final undoUp = find.text('Undo').evaluate().isNotEmpty;
       printOnFailure('W2-13: Undo still up after sign-out: $undoUp');
       if (undoUp) {
-        await tester.tap(find.text('Undo'), warnIfMissed: false);
+        await tester.tap(find.text('Undo'));
         await tester.pumpAndSettle();
       }
 

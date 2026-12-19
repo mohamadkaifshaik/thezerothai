@@ -1,3 +1,9 @@
+import 'package:dzeroth/core/storage/session_epoch.dart';
+import 'package:dzeroth/features/premium/domain/subscription_models.dart';
+import 'package:dzeroth/features/premium/domain/subscription_repository.dart';
+import 'package:dzeroth/features/premium/presentation/bloc/subscription_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/features/premium/domain/premium_plans.dart';
 import 'package:dzeroth/core/router/shell_entries.dart';
@@ -10,6 +16,8 @@ import '../../../support/helpers/geometry.dart';
 import '../../../support/helpers/shells_copy_guard.dart';
 import '../../../support/rigs/shells_harness.dart';
 import '../../../support/rigs/theme_harness.dart';
+
+class _Billing extends Mock implements SubscriptionRepository {}
 
 /// The Premium pop-up body: two static plan cards from
 /// `kPremiumPlans`, "Coming soon", nothing to act on.
@@ -44,6 +52,41 @@ void main() {
     return out.join('\n');
   }
 
+  testWidgets('wide pending payment provides support and guarded recheck', (
+    tester,
+  ) async {
+    final repo = _Billing();
+    when(() => repo.getAccess('a')).thenAnswer(
+      (_) async => const SubscriptionAccess(
+        uid: 'a',
+        tier: SubscriptionTier.free,
+        verification: SubscriptionVerification.noSubscription,
+        purchasesAvailable: true,
+      ),
+    );
+    when(() => repo.restore('a')).thenAnswer(
+      (_) async =>
+          const SubscriptionPurchaseResult(PurchaseDisposition.verifying),
+    );
+    final c = SubscriptionCubit(repository: repo, sessionEpoch: SessionEpoch());
+    addTearDown(c.close);
+    await c.setAccount('a');
+    await c.restore();
+    await pumpThemed(
+      tester,
+      BlocProvider.value(value: c, child: const PremiumDialog()),
+      size: const Size(900, 900),
+    );
+    expect(find.text('Get help'), findsOneWidget);
+    expect(find.textContaining('Last checked'), findsOneWidget);
+    final button = find.text('Refresh status');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    verify(() => repo.getAccess('a')).called(3);
+    expect(c.state.phase, SubscriptionPhase.verifying);
+    expect(find.textContaining('Get Plus'), findsNothing);
+  });
   group('kPremiumPlans', () {
     test('single monthly Plus plan', () {
       expect(kPremiumPlans.single.name, 'Plus');
