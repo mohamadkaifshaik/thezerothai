@@ -1,3 +1,4 @@
+import '../../communities/domain/communities_feature_flag.dart';
 import '../../location/domain/location_feature_flag.dart';
 import '../../media/domain/media_feature_flag.dart';
 
@@ -11,6 +12,9 @@ enum OnboardingStep {
 
   /// "Plans happen nearby" (the area), when `location` is on.
   area,
+
+  /// "Make Home yours" (pick communities & people), when `communities` is on.
+  communities,
 }
 
 /// Where [step] sits in the sign-up an account with [enabledFeatures] gets:
@@ -38,4 +42,7 @@ bool _shows(OnboardingStep step, Set<String> enabledFeatures) =>
       OnboardingStep.profile => true,
       OnboardingStep.photo => enabledFeatures.contains(kFeatureMedia),
       OnboardingStep.area => enabledFeatures.contains(kFeatureLocation),
+      OnboardingStep.communities => enabledFeatures.contains(
+        kFeatureCommunities,
+      ),
     };

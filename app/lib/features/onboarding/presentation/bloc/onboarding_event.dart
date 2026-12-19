@@ -62,6 +62,12 @@ final class OnboardingAreaStepFinished extends OnboardingEvent {
   const OnboardingAreaStepFinished();
 }
 
+/// The optional communities/starter step was finished or skipped: it is not
+/// shown again.
+final class OnboardingCommunitiesStepFinished extends OnboardingEvent {
+  const OnboardingCommunitiesStepFinished();
+}
+
 final class OnboardingProfileSubmitted extends OnboardingEvent {
   const OnboardingProfileSubmitted();
 }

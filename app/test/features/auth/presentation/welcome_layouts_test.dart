@@ -186,10 +186,12 @@ void main() {
       expect(find.text('DZEROTH'), findsOneWidget);
       expect(find.text('ZERO DISTANCE'), findsOneWidget);
       expect(heroHeadline(), findsOneWidget);
-      expect(find.text('Filter coffee & sketching'), findsOneWidget);
-      expect(find.text('Doubles, all levels'), findsOneWidget);
+      expect(find.text('Founder coffee & teardown'), findsOneWidget);
+      expect(find.text('Weekend build sprint'), findsOneWidget);
       expect(
-        find.text('Share what you want to do. Someone nearby wants that too.'),
+        find.text(
+          'Meet builders, founders, and thoughtful people nearby. Calm feeds, real plans, encrypted chat.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Create account'), findsOneWidget);

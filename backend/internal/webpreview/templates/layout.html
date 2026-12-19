@@ -56,6 +56,25 @@
       --radius: 20px;
       --radius-sm: 12px;
     }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0A1020;
+        --surface: #121B31;
+        --surface-subtle: #1A2540;
+        --ink: #F6F4EF;
+        --ink-muted: #A5B4CE;
+        --ink-subtle: #7B8BA8;
+        --teal-dark: #19D3BE;
+        --teal-tint: rgba(25, 211, 190, 0.14);
+        --amber-tint: rgba(245, 158, 11, 0.16);
+        --danger-tint: rgba(239, 68, 68, 0.16);
+        --hairline: rgba(246, 244, 239, 0.12);
+      }
+      .topbar { background: rgba(10, 16, 32, 0.90); }
+      .btn-primary { background: #F6F4EF; color: #0D1528; }
+      .pill-navy { background: #1E2C4D; color: #F6F4EF; }
+      .cta-banner { background: #121B31; border: 1px solid rgba(25, 211, 190, 0.28); }
+    }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.5; }
     a { color: inherit; text-decoration: none; }
@@ -84,7 +103,7 @@
     .author-handle { font-size: 13px; color: var(--ink-muted); }
     .tick { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: var(--teal); color: var(--ink); font-size: 10px; line-height: 15px; text-align: center; font-weight: 800; }
     .tick-blue { background: #2563EB; color: #FFFFFF; }
-    .h1 { font-size: 24px; line-height: 1.25; font-weight: 800; margin: 14px 0 8px; letter-spacing: -0.02em; }
+    .h1 { font-size: clamp(22px, 4vw, 28px); line-height: 1.22; font-weight: 800; margin: 14px 0 8px; letter-spacing: -0.025em; }
     .body-text { font-size: 16px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; margin: 14px 0; }
     .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
     .meta-box { background: var(--surface-subtle); border-radius: var(--radius-sm); padding: 12px 14px; }
@@ -104,8 +123,10 @@
     .poll-choice span { position: relative; z-index: 1; }
     .embed-card { border: 1px solid var(--hairline); border-radius: 14px; padding: 14px; margin: 14px 0; background: var(--surface-subtle); display: block; }
     .stats-row { display: flex; flex-wrap: wrap; gap: 16px; padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--ink-muted); font-weight: 600; }
-    .cta-banner { margin-top: 18px; background: var(--ink); color: #FFFFFF; border-radius: var(--radius); padding: 20px; display: flex; flex-direction: column; gap: 12px; }
-    .cta-banner p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.78); }
+    .cta-banner { margin-top: 18px; background: radial-gradient(circle at top right, rgba(25, 211, 190, 0.18), transparent 55%), #0D1528; color: #FFFFFF; border-radius: var(--radius); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    .cta-banner p { margin: 4px 0 0; font-size: 14px; color: rgba(255,255,255,0.80); }
+    .cta-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+    .cta-pill { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.86); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); border-radius: 999px; padding: 4px 10px; }
     .rank-list { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
     .rank-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 14px; background: var(--surface); }
     .rank-row:hover { border-color: var(--teal-dark); }
@@ -155,10 +176,45 @@
     {{if ne .Kind "not_found"}}
     <section class="cta-banner">
       <div>
-        <strong style="font-size:17px;">Continue on Dzeroth</strong>
-        <p>Join local plans, reply to posts, watch videos, and climb regional creator rankings.</p>
+        {{if eq .Kind "plan"}}
+          {{if eq .Plan.Status "open"}}
+            <strong style="font-size:18px;">Want in on this plan?</strong>
+            <p>Request a spot, message @{{.Plan.Organiser.Handle}} with end-to-end encryption, and meet up in real life.</p>
+          {{else}}
+            <strong style="font-size:18px;">Explore plans happening nearby</strong>
+            <p>See open hangouts, coffee runs, and local meetups around your area on Dzeroth.</p>
+          {{end}}
+        {{else if eq .Kind "article"}}
+          <strong style="font-size:18px;">Read the full article on Dzeroth</strong>
+          <p>Calm long-form reading with zero ads, zero rage-bait, and thoughtful replies.</p>
+        {{else if eq .Kind "community"}}
+          <strong style="font-size:18px;">Join {{.Community.Name}} on Dzeroth</strong>
+          <p>Pin this community to your Home tabs. No algorithm hiding the posts you came for.</p>
+        {{else if eq .Kind "post"}}
+          <strong style="font-size:18px;">Join the conversation on Dzeroth</strong>
+          <p>Reply without bots or rage-bait feeds, follow @{{.Post.Author.Handle}}, and own your timeline.</p>
+        {{else if eq .Kind "profile"}}
+          <strong style="font-size:18px;">Follow @{{.Profile.User.Handle}} on Dzeroth</strong>
+          <p>Read their posts, long-form articles, and local plans in a clean chronological feed.</p>
+        {{else}}
+          <strong style="font-size:18px;">Continue on Dzeroth</strong>
+          <p>Meet founders, builders, and thoughtful people nearby. Calm feeds, long reads, and E2EE DMs.</p>
+        {{end}}
       </div>
-      <a class="btn btn-teal btn-block" href="{{.Meta.OpenAppPath}}">Open in Dzeroth</a>
+      <div class="cta-pills" aria-label="Why Dzeroth">
+        <span class="cta-pill">No ads</span>
+        <span class="cta-pill">Chronological tabs</span>
+        <span class="cta-pill">E2EE DMs</span>
+      </div>
+      <a class="btn btn-teal btn-block" href="{{.Meta.OpenAppPath}}">
+        {{if and (eq .Kind "plan") (eq .Plan.Status "open")}}Request to join on Dzeroth
+        {{else if eq .Kind "article"}}Read full article on Dzeroth
+        {{else if eq .Kind "community"}}Join community on Dzeroth
+        {{else if eq .Kind "post"}}Reply on Dzeroth
+        {{else if eq .Kind "profile"}}Follow @{{.Profile.User.Handle}} on Dzeroth
+        {{else}}Open in Dzeroth
+        {{end}}
+      </a>
     </section>
     {{end}}
   </main>
