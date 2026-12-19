@@ -786,6 +786,35 @@ class PostCard extends StatelessWidget {
             ),
           ),
         ),
+      if ((isRepost ? embedded!.contentLabel : _post.contentLabel) !=
+              pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED ||
+          (!showsMedia &&
+              (isRepost ? embedded!.madeWithAi : _post.madeWithAi)))
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          child: Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              PostContentLabelBadge(
+                label: isRepost
+                    ? embedded!.contentLabel
+                    : _post.contentLabel,
+              ),
+              if (!showsMedia &&
+                  (isRepost ? embedded!.madeWithAi : _post.madeWithAi))
+                const AiGeneratedBadge(),
+            ],
+          ),
+        ),
+      if (((isRepost ? embedded!.replyPolicy : _post.replyPolicy) ==
+              pb.ReplyPolicy.REPLY_POLICY_FOLLOWING) ||
+          ((isRepost ? embedded!.replyPolicy : _post.replyPolicy) ==
+              pb.ReplyPolicy.REPLY_POLICY_MENTIONED_ONLY))
+        const Padding(
+          padding: EdgeInsets.only(top: AppSpacing.xs),
+          child: ReplyLimitsNotice(compact: true),
+        ),
       // An image-only post has empty text: no empty line above the images.
       if (text.isNotEmpty &&
           !linkOnly &&
@@ -795,35 +824,6 @@ class PostCard extends StatelessWidget {
                         embedded.article.textIsTitle)
               : _post.hasArticle() &&
                     (text == _post.article.title || _post.article.textIsTitle)))
-        if ((isRepost ? embedded!.contentLabel : _post.contentLabel) !=
-                pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED ||
-            (!showsMedia &&
-                (isRepost ? embedded!.madeWithAi : _post.madeWithAi)))
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.xs),
-            child: Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: [
-                PostContentLabelBadge(
-                  label: isRepost
-                      ? embedded!.contentLabel
-                      : _post.contentLabel,
-                ),
-                if (!showsMedia &&
-                    (isRepost ? embedded!.madeWithAi : _post.madeWithAi))
-                  const AiGeneratedBadge(),
-              ],
-            ),
-          ),
-        if (((isRepost ? embedded!.replyPolicy : _post.replyPolicy) ==
-                pb.ReplyPolicy.REPLY_POLICY_FOLLOWING) ||
-            ((isRepost ? embedded!.replyPolicy : _post.replyPolicy) ==
-                pb.ReplyPolicy.REPLY_POLICY_MENTIONED_ONLY))
-          const Padding(
-            padding: EdgeInsets.only(top: AppSpacing.xs),
-            child: ReplyLimitsNotice(compact: true),
-          ),
         Padding(
           padding: EdgeInsets.only(
             top: threadReferenceStyle

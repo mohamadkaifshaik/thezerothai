@@ -68,9 +68,9 @@ class AiGeneratedBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final bg = onDarkOverlay
-        ? Colors.black.withValues(alpha: 0.72)
+        ? cs.scrim.withValues(alpha: 0.72)
         : cs.surfaceContainerHighest;
-    final fg = onDarkOverlay ? Colors.white : cs.onSurfaceVariant;
+    final fg = onDarkOverlay ? cs.onInverseSurface : cs.onSurfaceVariant;
     return Semantics(
       label: 'AI-generated content',
       child: Container(
