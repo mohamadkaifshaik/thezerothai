@@ -84,7 +84,7 @@ extension _RootBindings on _AppWidgetState {
       widget.pushCubit.bindRouting(
         open: (location) {
           if (!widget.authBloc.state.isSigningOut) {
-            _appRouter.router.push(location);
+            _openPushLocation(location);
           }
         },
         foreground: _onForegroundPush,

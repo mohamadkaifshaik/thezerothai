@@ -357,7 +357,6 @@ class SubscriptionCubit extends Cubit<SubscriptionState> {
         state.phase == SubscriptionPhase.purchasing) {
       return;
     }
-    if (_awaitingPurchase == SubscriptionPhase.pending) return;
     await _transact(uid, () => _repository.restore(uid), startsPurchase: false);
   }
 

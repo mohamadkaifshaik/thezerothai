@@ -919,8 +919,6 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
     _appRouter.router.push(location);
   }
 
-  StreamSubscription<int>? _badgeClearSub;
-
   void _onForegroundPush() {
     final path = _appRouter.router.routeInformationProvider.value.uri.path;
     if (path == AppRouter.notificationsPath) return;

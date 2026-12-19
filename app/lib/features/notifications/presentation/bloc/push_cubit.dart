@@ -346,6 +346,7 @@ class PushCubit extends Cubit<PushState> {
       final permission = await _messaging.permission();
       if (!eligible() || permission == state.permission) return;
       emit(state.copyWith(permission: permission));
+      if (permission == PushPermission.granted) await _register();
     } catch (error, stack) {
       if (eligible()) onUnexpectedError?.call(error, stack);
     }
