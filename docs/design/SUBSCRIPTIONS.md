@@ -4,6 +4,17 @@ The current launch plan is Free plus a single ₹99/month Plus subscription. See
 [the launch plan and billing flow](../runbooks/REVENUECAT_FLUTTER_SETUP.md). The entries below
 record earlier implementation stages and former pricing.
 
+## Premium audit Phase D: production test suite (2026-12-19)
+
+- **Client rules:** `backend/e2e/client_rules_test.go` now seeds `billingCustomers` and `billingCustomerOwners`
+  documents and checks that a signed-in client cannot read, write, query or create them, or write its own
+  `users/{uid}.plusUntil`.
+- **Lifecycle table:** `TestPlusPlayLifecycleStates` walks the Play states (active, canceled in period, grace, account
+  hold, paused, expired, refunded, entitlement ahead of its subscription, no expiry) through the real readback.
+- **App:** the Plus page at 320 dp with 200% text in both themes keeps price, renewal terms, Terms, Privacy Policy,
+  Restore and Get Plus reachable; subscribers see Manage and no Get Plus.
+- **Sandbox plan:** [docs/runbooks/PREMIUM_SANDBOX_CHECKLIST.md](../runbooks/PREMIUM_SANDBOX_CHECKLIST.md).
+
 ## Premium audit Phase C: UX and store compliance (2026-12-19)
 
 - **Subscription row in Settings** (in "Your account", and in the Account

@@ -87,6 +87,9 @@ void main() {
   Future<(SubscriptionCubit, _Repository)> pumpPage(
     WidgetTester tester, {
     _Repository? repo,
+    Size size = phone,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
   }) async {
     final repository = repo ?? _Repository();
     final cubit = SubscriptionCubit(
@@ -98,10 +101,51 @@ void main() {
     await pumpThemed(
       tester,
       BlocProvider.value(value: cubit, child: const PremiumDialog()),
-      size: phone,
+      size: size,
+      textScale: textScale,
+      brightness: brightness,
     );
     return (cubit, repository);
   }
+
+  // Premium audit Phase D: the smallest phones at the largest text size, in
+  // both themes. Price, renewal terms, Terms, Restore and Buy stay reachable.
+  for (final brightness in Brightness.values) {
+    testWidgets('320 dp at 200% text (${brightness.name}): every disclosure '
+        'and action is reachable', (tester) async {
+      await pumpPage(
+        tester,
+        size: const Size(320, 568),
+        textScale: 2,
+        brightness: brightness,
+      );
+      expect(tester.takeException(), isNull);
+      for (final text in [
+        'Get Plus',
+        'Renews monthly until canceled in your store account.',
+        'Terms',
+        'Privacy Policy',
+        'Restore purchases',
+      ]) {
+        await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.textContaining('₹149.00'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a subscriber sees Manage subscription and no Get Plus', (
+    tester,
+  ) async {
+    await pumpPage(tester, repo: _Repository(tier: SubscriptionTier.plus));
+    expect(find.text('Your Plus subscription is active.'), findsOneWidget);
+    expect(find.text('Get Plus'), findsNothing);
+    await tester.ensureVisible(find.text('Manage subscription'));
+    expect(find.text('Manage subscription'), findsOneWidget);
+    expect(find.text('Restore purchases'), findsOneWidget);
+  });
 
   testWidgets('shows the plan line, the price card and the actions', (
     tester,
