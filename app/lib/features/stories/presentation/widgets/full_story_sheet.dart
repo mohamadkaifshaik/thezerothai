@@ -379,13 +379,23 @@ class _NodeCard extends StatelessWidget {
   final bool pending;
   final String? phaseLabel;
 
+  /// The source's address can imitate another site (non-Latin letters or
+  /// punycode): the chip says so, and opening it asks first.
+  bool get _lookalike {
+    final uri = Uri.tryParse(node.sourceUrl);
+    return uri != null && LinkDestination.of(uri.host).lookalike;
+  }
+
   Future<void> _openSource(BuildContext context) async {
     final uri = Uri.tryParse(node.sourceUrl);
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
       return;
     }
     final messenger = ScaffoldMessenger.maybeOf(context);
-    if (node.status != StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED) {
+    if (LinkDestination.of(uri.host).lookalike) {
+      // Published or not: a look-alike address is named and confirmed first.
+      if (!await confirmLookalikeSource(context, uri)) return;
+    } else if (node.status != StoryNodeStatus.STORY_NODE_STATUS_PUBLISHED) {
       if (!await confirmUnreviewedSource(context, uri)) return;
     }
     if (!await launchPostLink(uri)) {
@@ -463,7 +473,15 @@ class _NodeCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             ActionChip(
               key: ValueKey('story-source-${node.nodeId}'),
-              avatar: const Icon(Icons.link, size: 16),
+              avatar: _lookalike
+                  ? Icon(
+                      Icons.warning_amber_rounded,
+                      key: ValueKey('story-source-lookalike-${node.nodeId}'),
+                      size: 16,
+                      color: theme.colorScheme.error,
+                      semanticLabel: 'Address can imitate another site',
+                    )
+                  : const Icon(Icons.link, size: 16),
               label: Text(sourceChipLabel(node)),
               tooltip: node.sourceUrl,
               onPressed: () => _openSource(context),

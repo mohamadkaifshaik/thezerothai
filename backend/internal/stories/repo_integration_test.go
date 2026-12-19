@@ -349,26 +349,42 @@ func TestFirestoreBackfillScam(t *testing.T) {
 	taken := seed(posts.KindPost, keys, "1999999999999999999")
 	seed(posts.KindRepost, keys, "")
 	clean := seed(posts.KindPost, posts.PostLinkKeys("https://park.example/photos"), "")
+	// A quote of the scam post made before the flag: its embed carries no story until the backfill marks it.
+	quote := e.id()
+	if _, err := e.client.Collection("posts").Doc(quote).Set(ctx, map[string]any{
+		"kind": string(posts.KindQuote), "authorId": "q", "quoteOfId": free, "embedded": map[string]any{"postId": free},
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	storyID := e.id()
 	if bad, err := e.op.MarkScam(ctx, storyID, "Fake phone giveaway", []string{"scam.example"}); err != nil || len(bad) > 0 {
 		t.Fatalf("mark scam: %v %v", bad, err)
 	}
-	linked, skipped, err := e.op.BackfillScam(ctx, storyID)
-	if err != nil || linked != 1 || skipped != 2 {
-		t.Fatalf("backfill: linked %d skipped %d err %v, want 1 and 2", linked, skipped, err)
+	// Full Story audit P1-3: a post already in a (non-scam) story is moved into the warning, keeping the old story id;
+	// the repost row is skipped; the quote's embed is marked.
+	res, err := e.op.BackfillScam(ctx, storyID)
+	if err != nil || res.Linked != 1 || res.Relinked != 1 || res.Skipped != 1 || res.Copies != 1 {
+		t.Fatalf("backfill: %+v err %v, want 1 linked, 1 relinked, 1 skipped, 1 copy", res, err)
 	}
-	read := func(id string) any {
+	doc := func(id string) map[string]any {
 		snap, err := e.client.Collection("posts").Doc(id).Get(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return snap.Data()["storyId"]
+		return snap.Data()
 	}
-	if read(free) != storyID || read(taken) != "1999999999999999999" || read(clean) != nil {
+	read := func(id string) any { return doc(id)["storyId"] }
+	if read(free) != storyID || read(taken) != storyID || read(clean) != nil {
 		t.Fatalf("links: free %v taken %v clean %v", read(free), read(taken), read(clean))
 	}
-	if linked, _, err = e.op.BackfillScam(ctx, storyID); err != nil || linked != 0 {
-		t.Fatalf("re-run linked %d err %v", linked, err)
+	if doc(taken)["storyIdBeforeScam"] != "1999999999999999999" {
+		t.Fatalf("the replaced story id was not kept: %v", doc(taken))
+	}
+	if emb, _ := doc(quote)["embedded"].(map[string]any); emb["storyId"] != storyID {
+		t.Fatalf("quote embed: %v", doc(quote)["embedded"])
+	}
+	if res, err = e.op.BackfillScam(ctx, storyID); err != nil || res.Linked != 0 || res.Relinked != 0 {
+		t.Fatalf("re-run: %+v err %v", res, err)
 	}
 }

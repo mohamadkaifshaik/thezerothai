@@ -47,7 +47,8 @@ class FullStoryPill extends StatelessWidget {
     final c = storyToneColors(context, tone);
     final label = storyPillLabel(summary);
     final icon = switch (tone) {
-      StoryPillTone.verified => Icons.verified_outlined,
+      // No check mark: it would read as the account verification badge.
+      StoryPillTone.verified => Icons.timeline,
       StoryPillTone.developing => Icons.timelapse,
       StoryPillTone.scam => null,
     };

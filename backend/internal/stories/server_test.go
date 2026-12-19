@@ -426,6 +426,10 @@ func TestAddStoryNodeRules(t *testing.T) {
 	if _, err = s.AddStoryNode(as("u2"), join); !hasReason(err, reasonLinkNotAllowed) {
 		t.Fatalf("linked into a scam warning: %v", err)
 	}
+	// Full Story audit P1-2: a post already in a scam warning takes no community context either.
+	if _, err = s.AddStoryNode(as("u5"), addReq(postA, "", sv.StoryPhase_STORY_PHASE_BEFORE, 40)); !hasReason(err, reasonStoryLocked) {
+		t.Fatalf("context added to a scam warning: %v", err)
+	}
 	repo.stories[storyID].Status = storyDeveloping
 	// The author's other post of the same incident joins the story; a third story id is a mismatch.
 	join.Msg.IdempotencyKey = key(18)

@@ -34,6 +34,9 @@ const (
 	PromoteMinHelpful = 5
 	PromoteRatioNum   = 3
 	PromoteRatioDen   = 4
+	// PromoteMinNetworks: once a node's counted votes carry networks, its counted helpful votes must come from at least
+	// this many distinct networks (/24 or /48) before it is PUBLISHED, so a quorum from one or two networks waits.
+	PromoteMinNetworks = 3
 	// DismissMinNoContext and the ratio DismissRatioNum/DismissRatioDen: a PENDING node with at least 3 votes against it
 	// (NO_CONTEXT_NEEDED or UNHELPFUL), and against / (helpful + against) >= 2/3, is REJECTED.
 	DismissMinNoContext = 3

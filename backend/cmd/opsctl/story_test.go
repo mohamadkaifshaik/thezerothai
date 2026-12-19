@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
 )
@@ -49,9 +50,9 @@ func (f *fakeStories) MarkScam(_ context.Context, _, _ string, links []string) (
 	return nil, nil
 }
 
-func (f *fakeStories) BackfillScam(context.Context, string) (int, int, error) {
+func (f *fakeStories) BackfillScam(context.Context, string) (stories.BackfillResult, error) {
 	f.calls = append(f.calls, "backfill")
-	return 2, 1, nil
+	return stories.BackfillResult{Linked: 2, Relinked: 1, Skipped: 1, Copies: 3}, nil
 }
 
 func (f *fakeStories) ClearScam(context.Context, string) error {
@@ -86,11 +87,15 @@ func (f *fakeStories) MuteVoter(context.Context, string, bool) error {
 }
 
 func runStoryCmd(f *fakeStories, stdin string, args ...string) (int, string, string) {
+	return runStoryCmdWith(f, &fakeStaff{}, &memAudit{}, stdin, args...)
+}
+
+func runStoryCmdWith(f *fakeStories, staff *fakeStaff, audit *memAudit, stdin string, args ...string) (int, string, string) {
 	var out, errOut bytes.Buffer
 	opened := false
 	open := func(context.Context, string) (*backends, error) {
 		opened = true
-		return &backends{stories: f, close: func() {}}, nil
+		return &backends{stories: f, staff: staff, audit: audit, close: func() {}}, nil
 	}
 	now := func() time.Time { return time.Unix(1_000_000, 0) }
 	code := run(context.Background(), append([]string{"story"}, args...), strings.NewReader(stdin), &out, &errOut, open, now)
@@ -178,5 +183,59 @@ func TestStoryCommandProdConfirmation(t *testing.T) {
 	f := &fakeStories{}
 	if code, _, _ := runStoryCmd(f, "wrong\n", "counts", "--project", "x-prod"); code != 1 || len(f.calls) > 0 {
 		t.Fatalf("prod without confirmation: %d %v", code, f.calls)
+	}
+}
+
+// Full Story audit P1-6: the story levers run as a staff member whose role allows them, and every write is recorded
+// in the moderation audit log, not only printed.
+func TestStoryCommandNeedsAStaffRole(t *testing.T) {
+	f := &fakeStories{}
+	staff := &fakeStaff{roles: map[string]moderation.StaffRole{}} // testActorUID holds no role
+	code, _, errOut := runStoryCmdWith(f, staff, &memAudit{}, "", "scam", testStoryID, "--link", "scam.example", "--project", "p-dev")
+	if code != 1 || len(f.calls) > 0 || !strings.Contains(errOut, "may not do this") {
+		t.Fatalf("an actor without a role: %d %v %q", code, f.calls, errOut)
+	}
+}
+
+func TestStoryWritesAreAudited(t *testing.T) {
+	f := &fakeStories{}
+	audit := &memAudit{}
+	for _, args := range [][]string{
+		{"scam", testStoryID, "--link", "scam.example", "--project", "p-dev"},
+		{"review", testNodeID, "reject", "--project", "p-dev"},
+		{"unlink", storyTestPostID, "--project", "p-dev"},
+		{"mute-voter", "on", "--user", "abcdefghijklmnopqrstuvwxyz12", "--project", "p-dev"},
+		{"queue", "--project", "p-dev"},
+	} {
+		if code, _, errOut := runStoryCmdWith(f, &fakeStaff{}, audit, "", args...); code != 0 {
+			t.Fatalf("%q: %d %q", args, code, errOut)
+		}
+	}
+	want := []struct {
+		t  moderation.TargetType
+		id string
+	}{{"STORY", testStoryID}, {"STORY_NODE", testNodeID}, {moderation.TargetPost, storyTestPostID}, {moderation.TargetAccount, "abcdefghijklmnopqrstuvwxyz12"}}
+	if len(audit.entries) != len(want) {
+		t.Fatalf("audit entries = %d, want %d (the read-only queue writes none)", len(audit.entries), len(want))
+	}
+	for i, w := range want {
+		e := audit.entries[i]
+		if e.TargetType != w.t || e.TargetID != w.id || e.Actor.UID != testActorUID || e.Action != moderation.AuditEnforcement || e.Outcome != moderation.AuditOutcomeOK {
+			t.Errorf("entry %d = %+v, want %s:%s by %s", i, e, w.t, w.id, testActorUID)
+		}
+	}
+	if !strings.HasPrefix(audit.entries[0].Command, "story scam") || audit.entries[0].Note != "links=1 title_set=false" {
+		t.Errorf("scam entry = %+v", audit.entries[0])
+	}
+}
+
+func TestFailedStoryWriteIsAuditedAsFailed(t *testing.T) {
+	f := &fakeStories{missing: true}
+	audit := &memAudit{}
+	if code, _, _ := runStoryCmdWith(f, &fakeStaff{}, audit, "", "clear-scam", testStoryID, "--project", "p-dev"); code != 1 {
+		t.Fatalf("missing story: %d", code)
+	}
+	if len(audit.entries) != 1 || audit.entries[0].Outcome != moderation.AuditOutcomeFailed {
+		t.Fatalf("a failed write is recorded as failed: %+v", audit.entries)
 	}
 }

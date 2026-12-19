@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
+	"github.com/dzeroth/dzeroth/backend/internal/moderation"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/stories"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
@@ -24,6 +25,9 @@ const storyUsage = `  opsctl story queue      --project P [--limit N (default 50
   opsctl story title      STORY_ID [--title T] --project P   (approves the story's title, replacing it first with --title; until approved, posts show a neutral "Full Story" label)
   opsctl story unlink     POST_ID --project P   (takes one post out of its story; the story and its context stay)
   opsctl story mute-voter --user U on|off --project P   (shadow-mute: the account's votes are recorded but never counted; off also resets its count)
+  Every story command needs --actor UID (or OPSCTL_ACTOR): a staff member whose role allows it (queue and counts: read
+  reports; mute-voter: enforce on accounts; every other write: enforce on content). Every write appends an ENFORCEMENT
+  entry to the moderation audit log (opsctl audit list --target STORY:ID, STORY_NODE:ID, POST:ID or ACCOUNT:UID).
 `
 
 // storyOperator is the Full Story operator lever (*stories.Operator).
@@ -32,7 +36,7 @@ type storyOperator interface {
 	Counts(ctx context.Context) (stories.Counts, error)
 	ReviewNode(ctx context.Context, nodeID string, r stories.Review) (int, error)
 	MarkScam(ctx context.Context, storyID, title string, links []string) ([]string, error)
-	BackfillScam(ctx context.Context, storyID string) (linked, skipped int, err error)
+	BackfillScam(ctx context.Context, storyID string) (stories.BackfillResult, error)
 	ClearScam(ctx context.Context, storyID string) error
 	SetMisleading(ctx context.Context, storyID string, on bool) error
 	SetTitle(ctx context.Context, storyID, title string) error
@@ -52,9 +56,11 @@ func (m *multiFlag) Set(v string) error { *m = append(*m, v); return nil }
 type storyArgs struct {
 	sub, id, decision string
 	project, title    string
-	user              string
-	links             []string
-	limit             int
+	// actor is --actor (else OPSCTL_ACTOR): the staff member the command runs as.
+	actor string
+	user  string
+	links []string
+	limit int
 }
 
 // parseStoryArgs validates `opsctl story ...` before anything is opened or confirmed: the positional id (and on|off or
@@ -87,6 +93,7 @@ func parseStoryArgs(args []string, errOut io.Writer) (storyArgs, error) {
 	fs := flag.NewFlagSet("story "+a.sub, flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	fs.StringVar(&a.project, "project", "", "GCP project id (required)")
+	fs.StringVar(&a.actor, "actor", "", "the staff member running the command (default $"+actorEnv+")")
 	fs.StringVar(&a.title, "title", "", "scam (new story only), title: the story's title")
 	fs.StringVar(&a.user, "user", "", "mute-voter: the account's user id")
 	fs.IntVar(&a.limit, "limit", 0, "queue: at most N nodes (default 50, max 200)")
@@ -109,7 +116,7 @@ func parseStoryArgs(args []string, errOut io.Writer) (storyArgs, error) {
 		}
 		var bad error
 		fs.Visit(func(f *flag.Flag) {
-			if f.Name != "project" && !set[f.Name] && bad == nil {
+			if f.Name != "project" && f.Name != "actor" && !set[f.Name] && bad == nil {
 				bad = usageErr(fmt.Sprintf("story %s takes no --%s", a.sub, f.Name))
 			}
 		})
@@ -204,6 +211,11 @@ func storyCommand(ctx context.Context, args []string, in io.Reader, out, errOut 
 		fmt.Fprintf(errOut, "usage:\n%s", storyUsage)
 		return 2
 	}
+	actorUID := resolveActorFlag(a.actor)
+	if actorUID == "" {
+		fmt.Fprintf(errOut, "--actor is required for story %s (or set %s)\nusage:\n%s", a.sub, actorEnv, storyUsage)
+		return 2
+	}
 	if isProd(a.project) && !confirmed(in, out, a.project) {
 		fmt.Fprintln(errOut, "aborted: confirmation did not match")
 		return 1
@@ -214,11 +226,74 @@ func storyCommand(ctx context.Context, args []string, in io.Reader, out, errOut 
 		return 1
 	}
 	defer b.close()
-	if err = runStory(ctx, b.stories, a, out, now); err != nil {
+	mc := storyModCommand(a.sub)
+	// Server-side role check before anything is read or written; the actor is what every audit entry records.
+	actor, err := authorizeActor(ctx, b, actorUID, mc.perm)
+	if err != nil {
+		fmt.Fprintf(errOut, "story %s: %v\n", a.sub, err)
+		var ue *usageError
+		if errors.As(err, &ue) {
+			return 2
+		}
+		return 1
+	}
+	err = runStory(ctx, b.stories, a, out, now)
+	if mc.write {
+		// Success or failure, the attempt is recorded in the moderation audit log (the story documents record no actor).
+		t, id := storyAuditTarget(a)
+		ma := modArgs{resolution: a.decision, note: storyAuditNote(a)}
+		if aerr := appendEnforcementAudit(ctx, b, actor, mc, t, id, ma, err, now()); aerr != nil && err == nil {
+			err = aerr
+		}
+	}
+	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
 	return 0
+}
+
+// The audit targets of the story commands (moderation.TargetPost and TargetAccount are shared with other commands).
+const (
+	auditTargetStory     moderation.TargetType = "STORY"
+	auditTargetStoryNode moderation.TargetType = "STORY_NODE"
+)
+
+// storyModCommand is the permission a story sub-command needs and whether it writes (so it is audited).
+func storyModCommand(sub string) modCommand {
+	name := "story " + sub
+	switch sub {
+	case "queue", "counts":
+		return modCommand{moderation.PermReadReports, false, name}
+	case "mute-voter":
+		return modCommand{moderation.PermEnforceAccount, true, name}
+	}
+	return modCommand{moderation.PermEnforceContent, true, name}
+}
+
+// storyAuditTarget is the target an ENFORCEMENT entry of a story write records.
+func storyAuditTarget(a storyArgs) (moderation.TargetType, string) {
+	switch a.sub {
+	case "review":
+		return auditTargetStoryNode, a.id
+	case "unlink":
+		return moderation.TargetPost, a.id
+	case "mute-voter":
+		return moderation.TargetAccount, a.user
+	}
+	return auditTargetStory, a.id
+}
+
+// storyAuditNote is the entry's note: what the command was asked to do, never a link or a title in full (links are
+// counted; the flagged links themselves are on the story document).
+func storyAuditNote(a storyArgs) string {
+	switch a.sub {
+	case "scam":
+		return fmt.Sprintf("links=%d title_set=%t", len(a.links), strings.TrimSpace(a.title) != "")
+	case "title":
+		return fmt.Sprintf("title_replaced=%t", strings.TrimSpace(a.title) != "")
+	}
+	return ""
 }
 
 func runStory(ctx context.Context, op storyOperator, a storyArgs, out io.Writer, now func() time.Time) error {
@@ -273,13 +348,15 @@ func runStory(ctx context.Context, op storyOperator, a storyArgs, out io.Writer,
 		}
 		fmt.Fprintf(out, "scam warning: story=%s links=%d\nnew posts carrying one of the links are linked to it at creation\n", a.id, len(a.links))
 		audit(fmt.Sprintf("story=%s links=%d", a.id, len(a.links)))
-		// Existing posts that already carry a flagged link are linked too (posts in another story are left as they are).
-		linked, skipped, err := op.BackfillScam(cctx, a.id)
+		// Existing posts that already carry a flagged link are linked too: a post in another (non-scam) story is moved
+		// into the warning, and the reposts and quotes of every linked post carry it on their embed.
+		r, err := op.BackfillScam(cctx, a.id)
 		if err != nil {
 			return fmt.Errorf("scam warning set, but linking existing posts stopped (re-run to continue): %w", err)
 		}
-		fmt.Fprintf(out, "existing posts linked: %d (skipped %d: already in a story or reposts)\n", linked, skipped)
-		audit(fmt.Sprintf("story=%s backfill_linked=%d backfill_skipped=%d", a.id, linked, skipped))
+		fmt.Fprintf(out, "existing posts linked: %d, moved from another story: %d, reposts and quotes marked: %d (skipped %d: reposts or already in another scam warning)\n",
+			r.Linked, r.Relinked, r.Copies, r.Skipped)
+		audit(fmt.Sprintf("story=%s backfill_linked=%d backfill_relinked=%d backfill_copies=%d backfill_skipped=%d", a.id, r.Linked, r.Relinked, r.Copies, r.Skipped))
 		return nil
 	case "clear-scam":
 		if err := op.ClearScam(cctx, a.id); err != nil {

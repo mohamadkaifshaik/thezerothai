@@ -474,6 +474,9 @@ func normNode(n nodeDoc) nodeDoc {
 	if len(n.ReportNetworks) == 0 {
 		n.ReportNetworks = nil
 	}
+	if len(n.HelpfulNetworks) == 0 {
+		n.HelpfulNetworks = nil
+	}
 	return n
 }
 
