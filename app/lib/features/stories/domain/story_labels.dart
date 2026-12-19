@@ -32,15 +32,20 @@ class StoryActLabels {
 }
 
 /// How a story's pill looks: an outcome added (the wire's VERIFIED) is
-/// teal, a scam warning is red, everything else (developing, disputed) is
-/// amber.
-enum StoryPillTone { verified, developing, scam }
+/// teal, disputed is violet, a scam warning is red, and a story still
+/// developing is amber.
+enum StoryPillTone { verified, developing, disputed, scam }
 
 StoryPillTone storyPillTone(StoryStatus status) => switch (status) {
   StoryStatus.STORY_STATUS_VERIFIED => StoryPillTone.verified,
   StoryStatus.STORY_STATUS_SCAM_WARNING => StoryPillTone.scam,
+  StoryStatus.STORY_STATUS_DISPUTED => StoryPillTone.disputed,
   _ => StoryPillTone.developing,
 };
+
+/// The act label of a note still being rated: "PROPOSED · AFTER". Nothing
+/// in the Pending Review tab reads as settled context.
+String proposedLabel(String actLabel) => 'PROPOSED · $actLabel';
 
 /// The pill's words.
 String storyPillLabel(pb.StorySummary s) => switch (s.status) {
@@ -128,6 +133,45 @@ const _multiPartSuffixes = {
   'nom',
 };
 
+/// Hosting platforms where anyone can publish under a subdomain (the
+/// private section of the Public Suffix List, the common ones): the page's
+/// owner is the subdomain, so "evil.github.io" names "evil.github.io", never
+/// just "github.io".
+const _sharedHostSuffixes = {
+  'github.io',
+  'gitlab.io',
+  'blogspot.com',
+  'wordpress.com',
+  'wixsite.com',
+  'weebly.com',
+  'webflow.io',
+  'square.site',
+  'myshopify.com',
+  'vercel.app',
+  'netlify.app',
+  'pages.dev',
+  'workers.dev',
+  'web.app',
+  'firebaseapp.com',
+  'appspot.com',
+  'herokuapp.com',
+  'onrender.com',
+  'fly.dev',
+  'glitch.me',
+  'repl.co',
+  'replit.app',
+  'azurewebsites.net',
+  'cloudfront.net',
+  'ngrok.io',
+  'ngrok-free.app',
+  'trycloudflare.com',
+  'carrd.co',
+  'notion.site',
+  'framer.website',
+  'surge.sh',
+  'neocities.org',
+};
+
 /// What a link's host reveals about who runs the page.
 class LinkDestination {
   const LinkDestination({
@@ -159,6 +203,11 @@ class LinkDestination {
     if (labels.length >= 3 &&
         labels.last.length == 2 &&
         _multiPartSuffixes.contains(labels[labels.length - 2])) {
+      take = 3;
+    } else if (labels.length >= 3 &&
+        _sharedHostSuffixes.contains(
+          labels.sublist(labels.length - 2).join('.'),
+        )) {
       take = 3;
     }
     final root = labels.length <= take
