@@ -4,6 +4,35 @@ The current launch plan is Free plus a single ₹99/month Plus subscription. See
 [the launch plan and billing flow](../runbooks/REVENUECAT_FLUTTER_SETUP.md). The entries below
 record earlier implementation stages and former pricing.
 
+## Premium audit Phase B: lifecycle and cost (2026-12-19)
+
+- **Status and paid checks reuse a fresh verification.** `GetMySubscription`,
+  long posts, scheduled long posts and article publishing read the binding and
+  its last committed snapshot in one read-only transaction
+  (`FirestoreBindings.LookupVerification`). A snapshot under `billing.FreshFor`
+  (5 minutes) answers without a RevenueCat call or any write; an older one is
+  read back as before. A webhook deletes the stored snapshot first, so a reused
+  answer has seen every notification. A hit costs 3 reads instead of 9 reads,
+  3 writes and an HTTP call.
+- **Concurrent verifications no longer fail each other.** The verification that
+  loses the generation race answers with the winner's committed snapshot when
+  it is fresh, instead of "unavailable".
+- **Billing RPCs have their own rate bucket** (`RATE_LIMIT_BILLING_PER_MIN`,
+  default 12 per user per minute per instance) instead of the 60/min default.
+- **The app reads status on the device clock.** `deviceAnchoredWindow` keeps
+  the server's validity length but starts it when the answer arrived, so a
+  phone set more than 15 minutes off no longer shows a verified Plus as
+  unknown and drops the composer to 280 characters.
+- **Refusals before any charge can be retried.** Store refusals such as "not
+  available for purchase" raise `PurchaseNotStartedException`, which clears the
+  no-second-purchase guard; other SDK errors keep it, since they can follow a
+  real charge. Restore stays available while a payment is pending.
+- Not in this phase: returning capabilities from `GetMySubscription` (P2-8) and
+  a distinct "needs Plus" failure for scheduled posts after a lapse (P2-9) both
+  change protobufs and need `make proto` in a working toolchain. A daily
+  `plusUntil` sweep (P2-12) waits on the Phase A webhook alert showing whether
+  refunds are missed in practice.
+
 ## Premium audit Phase A: billing integrity (2026-12-19)
 
 - **Store purchases are confirmed without opening Premium.** An account with a

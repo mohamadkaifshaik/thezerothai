@@ -8,6 +8,7 @@ import (
 
 	articlesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1/articlesv1connect"
 	beaconsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1/beaconsv1connect"
+	billingv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/billing/v1/billingv1connect"
 	communitiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1/communitiesv1connect"
 	engagementv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1/engagementv1connect"
 	graphv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1/graphv1connect"
@@ -104,6 +105,10 @@ var requiredPerProcedureBuckets = []string{
 	// CreateProfile and ChangeHandle (RATE_LIMIT_HANDLE_WRITE_PER_MIN, accounts audit P2-7): their own bucket, not the default.
 	identityv1connect.IdentityServiceCreateProfileProcedure,
 	identityv1connect.IdentityServiceChangeHandleProcedure,
+	// The billing RPCs (RATE_LIMIT_BILLING_PER_MIN, Premium audit P2-3): a status read can call RevenueCat.
+	billingv1connect.BillingServiceGetMySubscriptionProcedure,
+	billingv1connect.BillingServiceGetAvailablePlansProcedure,
+	billingv1connect.BillingServiceEnsureBillingIdentityProcedure,
 }
 
 // dailyCapInventoryViolations compares the config's DailyCaps with expectedDailyCaps exactly (procedure and name, non-nil cap,

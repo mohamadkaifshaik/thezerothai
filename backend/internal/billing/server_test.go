@@ -125,3 +125,34 @@ func TestPlusOverrideReportsVerifiedPlusWithoutBilling(t *testing.T) {
 		t.Fatalf("other caller: %v, %v", r, err)
 	}
 }
+
+type verificationReaderFunc func(context.Context, string) (Binding, Snapshot, error)
+
+func (f verificationReaderFunc) LookupBinding(ctx context.Context, uid string) (Binding, error) {
+	b, _, err := f(ctx, uid)
+	return b, err
+}
+
+func (f verificationReaderFunc) LookupVerification(ctx context.Context, uid string) (Binding, Snapshot, error) {
+	return f(ctx, uid)
+}
+
+// Premium audit P2-1: a committed verification under FreshFor old answers the status without a provider readback.
+// The reconciler here has no store or provider, so any readback would panic.
+func TestStatusReusesAFreshCommittedSnapshot(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	ids, _ := NewIdentityService(bindingStoreFunc(func(_ context.Context, b Binding) (Binding, error) { return b, nil }), b.Environment, nil)
+	stored := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-time.Minute), Grants: []Grant{{PlusEntitlement, now.Add(24 * time.Hour)}}}
+	s := NewServer(ids, verificationReaderFunc(func(context.Context, string) (Binding, Snapshot, error) { return b, stored, nil }), &Reconciler{})
+	s.now = func() time.Time { return now }
+	r, err := s.GetMySubscription(authn.WithClaims(context.Background(), authn.Claims{UID: b.UID}), connect.NewRequest(&billingv1.GetMySubscriptionRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := r.Msg
+	if m.Tier != billingv1.SubscriptionTier_SUBSCRIPTION_TIER_PLUS || m.VerificationState != billingv1.VerificationState_VERIFICATION_STATE_VERIFIED ||
+		!m.VerifiedAt.AsTime().Equal(stored.VerifiedAt) || !m.AccessUntil.AsTime().Equal(stored.VerifiedAt.Add(MaxVerificationAge)) {
+		t.Fatalf("status = %v", m)
+	}
+}

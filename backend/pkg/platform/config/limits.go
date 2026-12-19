@@ -326,6 +326,11 @@ type RateLimitConfig struct {
 	// longer share the 60/min default bucket.
 	HandleWritePerUserPerMinute int
 
+	// BillingPerUserPerMinute is the BillingService bucket (env RATE_LIMIT_BILLING_PER_MIN, default 12, per instance;
+	// Premium audit P2-3). A status read can call RevenueCat and commit to Firestore, so the three billing RPCs no longer
+	// share the 60/min default bucket. The app reads status at start, every 10 minutes and around a purchase.
+	BillingPerUserPerMinute int
+
 	// SharedDailyCaps is RATE_LIMIT_SHARED_DAILY_CAPS (default false): the abuse-sensitive daily caps also count on a
 	// Firestore counter (ratelimit.FirestoreCounter, collection sharedDailyCaps) that every instance shares, so they hold
 	// per account per IST day instead of per instance lifetime. The in-memory counter is still charged first, and a

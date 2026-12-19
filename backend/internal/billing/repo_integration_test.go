@@ -211,3 +211,50 @@ func TestCommitVerificationLogsAccessChanges(t *testing.T) {
 		t.Fatalf("audit line leaks an identifier:\n%s", out)
 	}
 }
+
+// Premium audit P2-1: LookupVerification returns the binding with the last committed snapshot in one read, a zero
+// snapshot before any commit, and ErrNotFound once the binding is erased.
+func TestLookupVerificationReturnsTheCommittedSnapshot(t *testing.T) {
+	if os.Getenv("FIRESTORE_EMULATOR_HOST") == "" {
+		t.Skip("requires isolated demo-dzeroth-local emulator")
+	}
+	ctx := context.Background()
+	c, err := firestore.NewClient(ctx, "demo-dzeroth-local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	r := NewFirestoreBindings(c)
+	b := testBinding()
+	b.UID = "billing-" + strings.ReplaceAll(t.Name(), "/", "-")
+	if _, err := c.Collection("users").Doc(b.UID).Set(ctx, map[string]any{"status": "ACTIVE"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = c.Collection("users").Doc(b.UID).Delete(ctx) })
+	if _, err := r.EnsureBinding(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	got, s, err := r.LookupVerification(ctx, b.UID)
+	if err != nil || got.CustomerID != b.CustomerID || !s.VerifiedAt.IsZero() {
+		t.Fatalf("before commit: %v %v %v", got, s, err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	_, generation, err := r.BeginVerification(ctx, b.UID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now, Grants: []Grant{{PlusEntitlement, now.Add(time.Hour)}}}
+	if err := r.CommitVerification(ctx, b, generation, want); err != nil {
+		t.Fatal(err)
+	}
+	got, s, err = r.LookupVerification(ctx, b.UID)
+	if err != nil || !s.VerifiedAt.Equal(now) || len(s.Grants) != 1 || !Reusable(got, s, now.Add(time.Minute)) {
+		t.Fatalf("after commit: %v %v %v", got, s, err)
+	}
+	if _, _, err := r.Run(ctx, b.UID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.LookupVerification(ctx, b.UID); err != ErrNotFound {
+		t.Fatalf("after erasure: %v", err)
+	}
+}

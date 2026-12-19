@@ -29,16 +29,18 @@ func (a verifiedBillingAccess) tier(ctx context.Context, uid string) (billing.Ti
 	}
 	ctx, cancel := context.WithTimeout(ctx, billing.RecoveryAttemptBudget)
 	defer cancel()
-	b, err := a.bindings.LookupBinding(ctx, uid)
+	b, snapshot, err := billing.LookupWithSnapshot(ctx, a.bindings, uid)
 	if errors.Is(err, billing.ErrNotFound) {
 		return billing.TierFree, nil
 	}
 	if err != nil || b.UID != uid || b.Environment != a.environment || a.verifier == nil {
 		return unavailable()
 	}
-	snapshot, err := a.verifier.Refresh(ctx, uid)
-	if err != nil {
-		return unavailable()
+	// A committed verification under billing.FreshFor old answers without a provider call (Premium audit P2-1).
+	if !billing.Reusable(b, snapshot, a.now()) {
+		if snapshot, err = a.verifier.Refresh(ctx, uid); err != nil {
+			return unavailable()
+		}
 	}
 	tier, err := billing.EffectiveTier(b, snapshot, a.now())
 	if err != nil {

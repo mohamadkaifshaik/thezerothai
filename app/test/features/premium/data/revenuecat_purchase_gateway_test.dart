@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' as rc;
 import 'package:dzeroth/features/premium/data/revenuecat_purchase_gateway.dart';
 import 'package:dzeroth/features/premium/domain/subscription_models.dart';
 
@@ -106,4 +107,26 @@ void main() {
       expect(calls, hasLength(1));
     },
   );
+
+  test('only refusals before any charge allow a retry (Premium audit P2-6)', () {
+    for (final code in [
+      rc.PurchasesErrorCode.purchaseNotAllowedError,
+      rc.PurchasesErrorCode.purchaseInvalidError,
+      rc.PurchasesErrorCode.productNotAvailableForPurchaseError,
+      rc.PurchasesErrorCode.ineligibleError,
+      rc.PurchasesErrorCode.insufficientPermissionsError,
+      rc.PurchasesErrorCode.configurationError,
+    ]) {
+      expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isTrue);
+    }
+    for (final code in [
+      rc.PurchasesErrorCode.networkError,
+      rc.PurchasesErrorCode.unknownError,
+      rc.PurchasesErrorCode.storeProblemError,
+      rc.PurchasesErrorCode.productAlreadyPurchasedError,
+      rc.PurchasesErrorCode.operationAlreadyInProgressError,
+    ]) {
+      expect(RevenueCatPurchaseGateway.refusedBeforeCharge(code), isFalse);
+    }
+  });
 }

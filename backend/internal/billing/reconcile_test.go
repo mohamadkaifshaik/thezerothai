@@ -70,3 +70,74 @@ func TestReconcileRejectsUnverifiedAndFencedResults(t *testing.T) {
 		})
 	}
 }
+
+// lookupFake is a reconciliation store that can also return the last committed snapshot (FirestoreBindings does).
+type lookupFake struct {
+	reconciliationFake
+	stored Snapshot
+	err    error
+}
+
+func (s *lookupFake) LookupVerification(context.Context, string) (Binding, Snapshot, error) {
+	return s.binding, s.stored, s.err
+}
+
+func TestReusableNeedsAFreshMatchingSnapshot(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	fresh := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-time.Minute)}
+	for _, tc := range []struct {
+		name string
+		edit func(*Snapshot)
+		want bool
+	}{
+		{"one minute old", func(*Snapshot) {}, true},
+		{"just under FreshFor", func(s *Snapshot) { s.VerifiedAt = now.Add(-FreshFor + time.Second) }, true},
+		{"FreshFor old", func(s *Snapshot) { s.VerifiedAt = now.Add(-FreshFor) }, false},
+		{"none stored", func(s *Snapshot) { *s = Snapshot{} }, false},
+		{"another owner", func(s *Snapshot) { s.UID = "other" }, false},
+		{"another environment", func(s *Snapshot) { s.Environment = Production }, false},
+		{"from the future", func(s *Snapshot) { s.VerifiedAt = now.Add(time.Hour) }, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := fresh
+			tc.edit(&s)
+			if got := Reusable(b, s, now); got != tc.want {
+				t.Fatalf("Reusable = %t, want %t", got, tc.want)
+			}
+		})
+	}
+}
+
+// Premium audit P2-4: a verification that loses the generation race answers with the winner's committed snapshot
+// when that one is fresh, and still fails when nothing fresh is stored (for example a webhook deleted it).
+func TestRefreshLosingARaceUsesTheWinnersSnapshot(t *testing.T) {
+	b := testBinding()
+	now := b.CreatedAt.Add(time.Hour)
+	winner := Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now.Add(-time.Second), Grants: []Grant{{PlusEntitlement, now.Add(time.Hour)}}}
+	provider := providerFunc(func(context.Context, Binding) (Snapshot, error) {
+		return Snapshot{UID: b.UID, CustomerID: b.CustomerID, Environment: b.Environment, VerifiedAt: now}, nil
+	})
+	for _, tc := range []struct {
+		name    string
+		stored  Snapshot
+		lookErr error
+		wantErr bool
+	}{
+		{name: "winner committed", stored: winner},
+		{name: "nothing stored", wantErr: true},
+		{name: "lookup fails", stored: winner, lookErr: ErrUnavailable, wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &lookupFake{reconciliationFake: reconciliationFake{binding: b, reject: true}, stored: tc.stored, err: tc.lookErr}
+			r, _ := NewReconciler(store, provider, func() time.Time { return now })
+			got, err := r.Refresh(context.Background(), b.UID)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("err = %v", err)
+			}
+			if !tc.wantErr && !got.VerifiedAt.Equal(winner.VerifiedAt) {
+				t.Fatalf("snapshot = %v, want the winner's", got)
+			}
+		})
+	}
+}

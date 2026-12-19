@@ -105,6 +105,31 @@ func (r *FirestoreBindings) LookupBinding(ctx context.Context, uid string) (Bind
 	return b, nil
 }
 
+// LookupVerification is LookupBinding plus the last committed snapshot, in one read-only transaction (three reads, no
+// writes). The snapshot is zero when none is stored.
+func (r *FirestoreBindings) LookupVerification(ctx context.Context, uid string) (Binding, Snapshot, error) {
+	if r.client == nil || !validUID(uid) {
+		return Binding{}, Snapshot{}, ErrInvalidInput
+	}
+	var b Binding
+	var s Snapshot
+	err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+		d, err := r.readVerification(ctx, tx, uid)
+		if err != nil {
+			return err
+		}
+		b, s = Binding{d.UID, d.CustomerID, d.Environment, d.CreatedAt}, d.Snapshot
+		return nil
+	}, firestore.ReadOnly)
+	if err == ErrNotFound {
+		return Binding{}, Snapshot{}, ErrNotFound
+	}
+	if err != nil {
+		return Binding{}, Snapshot{}, ErrUnavailable
+	}
+	return b, s, nil
+}
+
 func (r *FirestoreBindings) BeginVerification(ctx context.Context, uid string) (Binding, int64, error) {
 	if r.client == nil || !validUID(uid) {
 		return Binding{}, 0, ErrInvalidInput

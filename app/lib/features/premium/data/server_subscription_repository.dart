@@ -136,7 +136,14 @@ class ServerSubscriptionRepository
     // Retain uncertainty on SDK errors: a timeout may follow a real charge.
     _awaitingVerification = true;
     _offerings = const [];
-    final result = await _gateway!.purchase(offering);
+    final SubscriptionPurchaseResult result;
+    try {
+      result = await _gateway!.purchase(offering);
+    } on PurchaseNotStartedException {
+      // The store refused before any charge: buying again is safe.
+      _awaitingVerification = false;
+      rethrow;
+    }
     check();
     if (result.disposition == PurchaseDisposition.canceled) {
       _awaitingVerification = false;
@@ -193,8 +200,14 @@ class ServerSubscriptionRepository
         await _identify(check);
         _awaitingVerification = true;
         _offerings = const [];
-        final result = await (gateway as SubscriptionHostedUiGateway)
-            .presentPaywall();
+        final SubscriptionPurchaseResult result;
+        try {
+          result = await (gateway as SubscriptionHostedUiGateway)
+              .presentPaywall();
+        } on PurchaseNotStartedException {
+          _awaitingVerification = false;
+          rethrow;
+        }
         check();
         if (result.disposition == PurchaseDisposition.canceled) {
           _awaitingVerification = false;
