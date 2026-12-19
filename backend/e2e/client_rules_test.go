@@ -122,6 +122,11 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 		fmt.Sprintf("handles/rules%d", suffix),
 		fmt.Sprintf("graph/%s", uid),
 		fmt.Sprintf("posts/rules-post-%d", suffix),
+		// Billing (Premium audit Phase D): the private binding, its reverse map and the verified snapshot are the
+		// API's alone. A client that could read them would learn its private billing ID; one that could write them,
+		// or users/{uid}.plusUntil below, could grant itself Plus or the blue tick.
+		"billingCustomers/" + uid,
+		fmt.Sprintf("billingCustomerOwners/rules-owner-%d", suffix),
 	}
 	for _, path := range docs {
 		if _, err := fs.Doc(path).Set(ctx, map[string]any{"uid": uid, "note": "seeded by the rules test"}); err != nil {
@@ -151,6 +156,14 @@ func TestClientRules_FirestoreRefusesEveryClientCall(t *testing.T) {
 			body: `{"structuredQuery":{"from":[{"collectionId":"locationArea","allDescendants":true}],"limit":5}}`},
 		rulesCall{name: "query every location consent", method: http.MethodPost, url: base + ":runQuery",
 			body: `{"structuredQuery":{"from":[{"collectionId":"locationConsents","allDescendants":true}],"limit":5}}`},
+		rulesCall{name: "grant yourself Plus (users plusUntil)", method: http.MethodPatch,
+			url:  base + "/users/" + uid + "?updateMask.fieldPaths=plusUntil",
+			body: `{"fields":{"plusUntil":{"timestampValue":"2099-01-01T00:00:00Z"}}}`},
+		rulesCall{name: "create a billing binding", method: http.MethodPost,
+			url:  base + "/billingCustomers?documentId=" + url.QueryEscape(fmt.Sprintf("rules-forged-%d", suffix)),
+			body: `{"fields":{"uid":{"stringValue":"forged"},"accessTier":{"stringValue":"plus"}}}`},
+		rulesCall{name: "query billing bindings", method: http.MethodPost, url: base + ":runQuery",
+			body: `{"structuredQuery":{"from":[{"collectionId":"billingCustomers"}],"limit":5}}`},
 		rulesCall{name: "create location consent", method: http.MethodPost,
 			url:  base + "/users/" + uid + "/locationConsents?documentId=" + url.QueryEscape(fmt.Sprintf("forged-%d", suffix)),
 			body: `{"fields":{"purpose":{"stringValue":"plans_nearby"},"action":{"stringValue":"grant"}}}`},
