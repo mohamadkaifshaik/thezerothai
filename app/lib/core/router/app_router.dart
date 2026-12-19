@@ -524,7 +524,6 @@ class AppRouter {
         if (_onboardingBloc.state.status == OnboardingStatus.ready &&
             !_onboardingBloc.state.flagsPending) {
           _landed = true;
-          _pendingTarget = null;
         }
       }
       if (from != _pendingTarget) _pendingTarget = null;

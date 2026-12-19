@@ -8,6 +8,7 @@ import 'package:dzeroth/features/account/presentation/widgets/account_restricted
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/sign_in_method_unconfirmed_view.dart';
 import 'package:dzeroth/features/auth/presentation/widgets/verify_email_view.dart';
 import 'package:dzeroth/features/graph/data/graph_repository.dart';
@@ -46,6 +47,9 @@ void main() {
   ) async {
     final onboarding = _MockOnboardingBloc();
     final auth = _MockAuthBloc();
+    final delivery = VerificationDeliveryCubit();
+    addTearDown(delivery.close);
+    when(() => auth.verificationDelivery).thenReturn(delivery);
     final controller = StreamController<OnboardingState>.broadcast();
     addTearDown(controller.close);
     whenListen(
