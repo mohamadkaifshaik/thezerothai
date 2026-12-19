@@ -19,6 +19,7 @@ import (
 	postsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
 	rankingsv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/rankings/v1/rankingsv1connect"
 	searchv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1/searchv1connect"
+	storiesv1connect "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1/storiesv1connect"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
 )
 
@@ -90,6 +91,10 @@ var expectedDailyCaps = map[string][]string{
 	// ClearRankingRegion has no cap: a withdrawal is never delayed.
 	"rankings_signals_daily": {rankingsv1connect.RankingServiceRecordContentSignalProcedure},
 	"rankings_region_daily":  {rankingsv1connect.RankingServiceSetRankingRegionProcedure},
+	// Full Story (Full Story audit P2-3, STORY_NODES_ADDED_PER_DAY, STORY_VOTES_PER_DAY, STORY_REPORTS_PER_DAY).
+	"story_add_daily":    {storiesv1connect.StoryServiceAddStoryNodeProcedure},
+	"story_vote_daily":   {storiesv1connect.StoryServiceVoteStoryNodeProcedure},
+	"story_report_daily": {storiesv1connect.StoryServiceReportStoryNodeProcedure},
 }
 
 // requiredPerProcedureBuckets are procedures whose own per-minute bucket must stay: they once had a daily cap and the per-minute

@@ -179,11 +179,16 @@ func (s *Server) GetStory(ctx context.Context, req *connect.Request[sv.GetStoryR
 		return nil, err
 	}
 	out := &sv.GetStoryResponse{Story: storyToWire(st)}
+	// Unreviewed notes (pending, held, frozen) are for the people who can rate them: accounts that earn a vote, the
+	// note's author, and anyone who already voted on or reported it (so an excluded voter still sees its own vote).
+	// Every other reader sees only the published timeline (Full Story audit P2-1).
+	rater := s.canRate(ctx, uid)
 	for _, n := range orderNodes(nodes) {
 		w := nodeToWire(n, mine[n.ID], uid)
-		if n.Status == nodePublished {
+		switch {
+		case n.Status == nodePublished:
 			out.Published = append(out.Published, w)
-		} else {
+		case rater || n.AuthorID == uid || mine[n.ID] != nil:
 			out.Pending = append(out.Pending, w)
 		}
 	}

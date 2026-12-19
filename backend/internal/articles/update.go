@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
 	"connectrpc.com/connect"
 	av "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1"
+	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -53,6 +56,9 @@ func (s *Server) UpdateArticle(ctx context.Context, req *connect.Request[av.Upda
 		if current.Revision != m.GetExpectedRevision() {
 			return nil, conflict()
 		}
+		if err = s.checkScamLinks(ctx, info.Links); err != nil {
+			return nil, err
+		}
 		if current.CoverMediaID != "" && slices.Contains(info.ImageIDs, current.CoverMediaID) {
 			return nil, apierr.Validation("cover_media_id", "a cover image cannot also be an inline image")
 		}
@@ -76,7 +82,7 @@ func (s *Server) UpdateArticle(ctx context.Context, req *connect.Request[av.Upda
 	article := wire(current)
 	cover(article, p)
 	s.withImages(ctx, article, current, current.PostID)
-	return connect.NewResponse(&av.UpdateArticleResponse{Article: article, Post: postWire(p, uid)}), nil
+	return connect.NewResponse(&av.UpdateArticleResponse{Article: article, Post: s.postWire(ctx, p, uid)}), nil
 }
 
 // checkUpdateImages applies the image rules to the inline images an update adds to a published article: one already
@@ -207,4 +213,31 @@ func (c *editClaim) Apply(b store.Batch, postID string) {
 	if c.images != nil {
 		c.images.Attach(b, postID)
 	}
+}
+
+// reasonScamLink is UpdateArticle's FAILED_PRECONDITION reason for a body link on the scam-link list.
+const reasonScamLink = "scam_link"
+
+// checkScamLinks refuses an update of a published article whose body links to a page on the Full Story scam-link list
+// (Full Story audit P1-4): published posts cannot be edited, so an article is the one place a scam link could be added
+// after publication. It runs only while Full Story is not globally off, and a failed lookup lets the edit through
+// (logged without the links), as the post-creation check does.
+func (s *Server) checkScamLinks(ctx context.Context, links []string) error {
+	if s.scams == nil || len(links) == 0 {
+		return nil
+	}
+	if g, ok := s.flags.(posts.GloballyOffChecker); s.flags == nil || (ok && g.GloballyOff(posts.StoryFlagName)) {
+		return nil
+	}
+	id, err := s.scams.MatchScam(ctx, posts.PostLinkKeys(strings.Join(links, "\n")))
+	if err != nil {
+		logger.SetRequestField(ctx, "scam_link_check_failed", true)
+		return nil
+	}
+	if id != "" {
+		logger.SetRequestField(ctx, "scam_link_matched", true)
+		return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED,
+			"this article links to a page flagged as a scam: remove the link to save").WithMeta("reason", reasonScamLink)
+	}
+	return nil
 }

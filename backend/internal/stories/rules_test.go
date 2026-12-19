@@ -427,3 +427,30 @@ func TestPromotionNeedsDiverseNetworks(t *testing.T) {
 		t.Fatalf("a third network: %q, want promoted", got)
 	}
 }
+
+// Full Story audit P2-2: a dismissed note frees its live slot, so junk notes cannot fill a story; every note ever
+// added is still bounded by MaxNodesEver.
+func TestDismissedNotesFreeTheirSlot(t *testing.T) {
+	n, s := pendingNode(phaseBefore), newStory()
+	vote(n, s, voteNoContext, DismissMinNoContext)
+	if n.Status != nodeRejected || s.RejectedCount != 1 {
+		t.Fatalf("dismissal: %q rejected %d", n.Status, s.RejectedCount)
+	}
+	in := addInput{UID: "late", PostID: "3000000000000000001", Phase: phaseBefore, NewNodeID: "4000000000000000001", Now: t0}
+	full := &storyDoc{ID: s.ID, Status: storyDeveloping, NodeCount: MaxNodesPerStory}
+	if _, err := decideAdd(in, "POST", s.ID, full, nil); err == nil {
+		t.Fatal("a full story took a note")
+	}
+	full.RejectedCount = 1
+	if _, err := decideAdd(in, "POST", s.ID, full, nil); err != nil {
+		t.Fatalf("a dismissed note's slot was not freed: %v", err)
+	}
+	full.NodeCount, full.RejectedCount = MaxNodesEver, MaxNodesEver-1
+	if _, err := decideAdd(in, "POST", s.ID, full, nil); err == nil {
+		t.Fatal("a story past MaxNodesEver took a note")
+	}
+	// An operator putting a rejected note back takes its slot again.
+	if _, err := applyReview(n, s, ReviewPending, t0); err != nil || s.RejectedCount != 0 {
+		t.Fatalf("review: %v rejected %d", err, s.RejectedCount)
+	}
+}

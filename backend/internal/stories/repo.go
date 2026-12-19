@@ -120,9 +120,10 @@ func (r *firestoreRepo) story(ctx context.Context, id string) (*storyDoc, error)
 	return decodeStory(snap)
 }
 
-// nodes is one equality query (served by the automatic single-field index; no composite index), bounded by the cap.
+// nodes is one equality query (served by the automatic single-field index; no composite index), bounded by the cap
+// of every node a story ever takes (MaxNodesEver; GetStory drops the REJECTED ones).
 func (r *firestoreRepo) nodes(ctx context.Context, storyID string) ([]*nodeDoc, error) {
-	docs, err := r.client.Collection(nodesCollection).Where("storyId", "==", storyID).Limit(MaxNodesPerStory).Documents(ctx).GetAll()
+	docs, err := r.client.Collection(nodesCollection).Where("storyId", "==", storyID).Limit(MaxNodesEver).Documents(ctx).GetAll()
 	if err != nil {
 		return nil, fmt.Errorf("stories: list nodes: %w", err)
 	}

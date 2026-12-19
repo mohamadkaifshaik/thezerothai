@@ -492,6 +492,23 @@ extension _ArticlesReader on _ArticlesScreenState {
       _snack('This link can’t be opened.');
       return;
     }
+    // An article whose post our team marked as a scam warning gets the same
+    // warning before any web link in it opens as a post's link does.
+    final scam = _record?.scamStory;
+    if (scam != null &&
+        uri.scheme != 'mailto' &&
+        featureEnabledSnapshot(context, kFeatureFullStory)) {
+      final go = await confirmScamLink(
+        context,
+        repository: null,
+        postId: _record?.postId ?? '',
+        summary: scam,
+        uri: uri,
+      );
+      if (!go || !mounted) return;
+      await _launchArticleLink(uri);
+      return;
+    }
     final open = await showAppMaterialDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -529,6 +546,10 @@ extension _ArticlesReader on _ArticlesScreenState {
       ),
     );
     if (open != true || !mounted) return;
+    await _launchArticleLink(uri);
+  }
+
+  Future<void> _launchArticleLink(Uri uri) async {
     var opened = false;
     try {
       opened = await launchUrl(uri, mode: LaunchMode.externalApplication);

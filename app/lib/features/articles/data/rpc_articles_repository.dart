@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/network/api_client.dart';
 import '../../../gen/dzeroth/articles/v1/articles.pb.dart' as pb;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
+import '../../../gen/dzeroth/stories/v1/stories.pbenum.dart' show StoryStatus;
 import '../../posts/domain/posts_feature_flag.dart';
 import '../../posts/domain/reply_audience.dart';
 import '../../timeline/data/timeline_store.dart';
@@ -90,6 +91,11 @@ class RpcArticlesRepository implements ArticlesRepository {
       excerpt: record.excerpt,
       images: record.images,
       editedAt: record.editedAt,
+      scamStory:
+          post.hasStory() &&
+              post.story.status == StoryStatus.STORY_STATUS_SCAM_WARNING
+          ? post.story
+          : null,
     );
   }
 

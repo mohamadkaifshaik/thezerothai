@@ -482,6 +482,9 @@ locals {
     { name = "FEATURE_BOOKMARK_HISTORY", value = var.feature_bookmark_history },
     { name = "FEATURE_BOOKMARK_HISTORY_ALLOWLIST", value = var.feature_bookmark_history_allowlist },
     { name = "FEATURE_BOOKMARK_HISTORY_PERCENT", value = tostring(var.feature_bookmark_history_percent) },
+    { name = "FEATURE_FULL_STORY", value = var.feature_full_story },
+    { name = "FEATURE_FULL_STORY_ALLOWLIST", value = var.feature_full_story_allowlist },
+    { name = "FEATURE_FULL_STORY_PERCENT", value = tostring(var.feature_full_story_percent) },
     { name = "FEATURE_ARTICLE_IMAGES", value = var.feature_article_images },
     { name = "FEATURE_ARTICLE_IMAGES_ALLOWLIST", value = var.feature_article_images_allowlist },
     { name = "FEATURE_ARTICLE_IMAGES_PERCENT", value = tostring(var.feature_article_images_percent) },
@@ -828,6 +831,19 @@ resource "terraform_data" "creator_insights_ttl_guard" {
     precondition {
       condition     = var.feature_creator_insights == "off" || contains(module.firestore.ttl_collections, "dailyStats")
       error_message = "FEATURE_CREATOR_INSIGHTS is not off, but module.firestore has no dailyStats TTL policy (ttl_fields.daily_stats_expire_at). Restore it before rolling the flag out."
+    }
+  }
+}
+
+# Full Story vote dedup: a device or network claim (storyVoteClaims) carries expireAt and only the TTL policy deletes
+# it. Planning FEATURE_FULL_STORY above "off" fails while that policy is missing, or the claims are kept forever.
+resource "terraform_data" "full_story_ttl_guard" {
+  input = var.feature_full_story
+
+  lifecycle {
+    precondition {
+      condition     = var.feature_full_story == "off" || contains(module.firestore.ttl_collections, "storyVoteClaims")
+      error_message = "FEATURE_FULL_STORY is not off, but module.firestore has no storyVoteClaims TTL policy (ttl_fields.story_vote_claims_expire_at). Restore it before rolling the flag out."
     }
   }
 }

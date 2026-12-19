@@ -1976,6 +1976,34 @@ variable "feature_bookmark_history_percent" {
   }
 }
 
+variable "feature_full_story" {
+  description = "FEATURE_FULL_STORY rollout mode for Full Story (story timelines, community notes, scam link warnings): off | allowlist | percent | on. Default off in every environment; ramp deliberately."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_full_story)
+    error_message = "feature_full_story must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_full_story_allowlist" {
+  description = "FEATURE_FULL_STORY_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_full_story_percent" {
+  description = "FEATURE_FULL_STORY_PERCENT: integer 0-100, the share of users enabled in percent mode."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_full_story_percent >= 0 && var.feature_full_story_percent <= 100 && floor(var.feature_full_story_percent) == var.feature_full_story_percent
+    error_message = "feature_full_story_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_article_images" {
   description = "FEATURE_ARTICLE_IMAGES rollout mode for image blocks inside articles: off | allowlist | percent | on. Default off in every environment; ramp deliberately."
   type        = string

@@ -127,6 +127,22 @@ func (s *Server) eligible(ctx context.Context, uid string, n *nodeDoc) (bool, er
 	return !follows, nil
 }
 
+// canRate is the account half of the earned-vote rule (a verified contact and an account older than
+// VotingMinAccountAge), without the follow graph: whether uid is shown notes still in review. A failed read hides them
+// (it never fails the read of the published timeline).
+func (s *Server) canRate(ctx context.Context, uid string) bool {
+	c, ok := authn.ClaimsFromContext(ctx)
+	if !ok || c.IdentityGate(false) != authn.GatePass || s.accounts == nil {
+		return false
+	}
+	created, _, err := s.accounts.Standing(ctx, uid)
+	if err != nil {
+		logger.SetRequestField(ctx, "story_rater_check_failed", true)
+		return false
+	}
+	return !created.IsZero() && s.now().Sub(created) > VotingMinAccountAge
+}
+
 // RootDomain is the registrable domain of a link's host ("reuters.com" for https://www.reuters.com/world, "bbc.co.uk"
 // for news.bbc.co.uk): what the source chip shows and what the circular-source and domain-age rules compare. "" for a
 // link without a host.
