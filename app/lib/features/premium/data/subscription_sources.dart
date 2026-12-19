@@ -24,3 +24,14 @@ abstract interface class SubscriptionHostedUiGateway {
   Future<SubscriptionPurchaseResult> presentPaywall();
   Future<void> presentCustomerCenter();
 }
+
+/// A gateway whose store SDK keeps watching transactions once it is
+/// identified. Identifying it at sign-in, not only when the Plus page opens,
+/// lets the SDK finish a purchase that completed while the app was closed or
+/// whose payment was pending, before the store refunds it unconfirmed.
+abstract interface class SubscriptionStoreObserver {
+  /// Fires when the SDK reports a customer change, such as a pending payment
+  /// that completed or a renewal. A hint to re-read server status, never an
+  /// access grant.
+  Stream<void> get customerChanges;
+}

@@ -2,6 +2,7 @@ package apiserver
 
 import (
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"connectrpc.com/connect"
@@ -121,7 +122,7 @@ func (t *routeTable) revenuecat(inbox billing.EventInbox, authorization, signing
 	if err != nil {
 		return err
 	}
-	t.add("/webhooks/revenuecat", h, routeBillingWebhook)
+	t.add("/webhooks/revenuecat", withBillingWebhookLog(h, slog.Default()), routeBillingWebhook)
 	return nil
 }
 

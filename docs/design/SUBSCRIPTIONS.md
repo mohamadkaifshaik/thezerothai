@@ -4,6 +4,29 @@ The current launch plan is Free plus a single ₹99/month Plus subscription. See
 [the launch plan and billing flow](../runbooks/REVENUECAT_FLUTTER_SETUP.md). The entries below
 record earlier implementation stages and former pricing.
 
+## Premium audit Phase A: billing integrity (2026-12-19)
+
+- **Store purchases are confirmed without opening Premium.** An account with a
+  billing identity now attaches the RevenueCat SDK when its status loads after
+  sign-in (`SubscriptionCubit._startStoreSync`, `ServerSubscriptionRepository.syncStore`),
+  in the same queue as purchases. A purchase that completed while the app was
+  closed, or a UPI or other pending payment that cleared later, is posted to
+  RevenueCat and acknowledged; Google Play refunds purchases left unacknowledged
+  for three days. Accounts with no subscription record keep the lazy setup. SDK
+  customer updates only re-read server status (at most once per 30 seconds).
+- **Terraform keeps the deploy's billing settings.** `modules/cloud-run-api`
+  reads the serving service (`preserve_deployed_billing_env`, on in dev and prod)
+  and carries every `BILLING_*` / `REVENUECAT_*` variable and secret reference it
+  does not manage itself. The Terraform CI plan fails if a plan would still
+  remove one. Set the variable to false only for the apply that first creates a
+  service.
+- **Billing is observable.** One `billing_webhook` line per delivery (outcome and
+  status only) and one `billing_access_changed` line per committed tier change
+  (from, to, environment, uid hash; stored as `billingCustomers/{uid}.accessTier`,
+  erased with the binding). The `billing_webhook_failed` log metric counts refused
+  or unstored deliveries and stuck recovery; prod alerts on more than 3 in 30
+  minutes.
+
 ## Security audit fixes (2026-11-12)
 
 New article publication now fails closed when its server-injected subscription

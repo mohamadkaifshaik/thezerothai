@@ -646,7 +646,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// Every route goes through the route table (routes.go): Connect services always get the interceptor chain above,
 	// /internal/* always gets protectInternal, and only the patterns in publicRoutes are served without auth.
 	routes := newRouteTable(interceptors, protectInternal)
-	billingBindings := billing.NewFirestoreBindings(fsClient)
+	billingBindings := billing.NewFirestoreBindings(fsClient).WithLogger(log)
 	if e := apilifecycle.RegisterBillingLifecycle(lifecycle, billingBindings); e != nil {
 		return nil, nil, e
 	}

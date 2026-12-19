@@ -555,6 +555,7 @@ module "cloud_run_api" {
   internal_oidc_audience            = local.api_url
   internal_oidc_allowed_emails      = [module.iam.pubsub_push_service_account_email]
   labels                            = merge(local.labels, { module = "cloud-run-api" })
+  preserve_deployed_billing_env     = true # billing env comes from the deploy (Premium audit P1-1)
 
   secret_env_vars = [
     { name = "CURSOR_HMAC_KEY", secret = module.secrets.generated_secret_ids["cursor-hmac-key"] },
