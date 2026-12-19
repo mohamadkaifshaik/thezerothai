@@ -131,6 +131,7 @@ func PrefsToProto(p Prefs, now time.Time) *notificationsv1.NotificationPrefs {
 			Enabled: p.Quiet.Enabled, StartMinute: int32(p.Quiet.StartMinute), EndMinute: int32(p.Quiet.EndMinute), //nolint:gosec // 0-1439
 			TimeZone: p.Quiet.Zone,
 		},
+		DigestMode: digestToProto(p.Digest),
 	}
 	if p.PausedUntil.After(now) {
 		m.PausedUntil = timestamppb.New(p.PausedUntil)
@@ -157,7 +158,33 @@ func PrefsFromProto(m *notificationsv1.NotificationPrefs) PrefsUpdate {
 			u.PausedUntil = t.AsTime().UTC()
 		}
 	}
+	if dm := m.GetDigestMode(); dm != notificationsv1.DigestMode_DIGEST_MODE_UNSPECIFIED {
+		u.HasDigest = true
+		u.Digest = digestFromProto(dm)
+	}
 	return u
+}
+
+func digestToProto(d DigestMode) notificationsv1.DigestMode {
+	switch d {
+	case DigestDaily:
+		return notificationsv1.DigestMode_DIGEST_MODE_DAILY
+	case DigestWeekly:
+		return notificationsv1.DigestMode_DIGEST_MODE_WEEKLY
+	default:
+		return notificationsv1.DigestMode_DIGEST_MODE_OFF
+	}
+}
+
+func digestFromProto(m notificationsv1.DigestMode) DigestMode {
+	switch m {
+	case notificationsv1.DigestMode_DIGEST_MODE_DAILY:
+		return DigestDaily
+	case notificationsv1.DigestMode_DIGEST_MODE_WEEKLY:
+		return DigestWeekly
+	default:
+		return DigestOff
+	}
 }
 
 // ListNotifications implements the RPC.

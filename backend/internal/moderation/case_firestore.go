@@ -60,9 +60,10 @@ type caseDoc struct {
 	// and while it is under a preservation hold.
 	ExpireAt *time.Time `firestore:"expireAt,omitempty"`
 	// Hold is always written (never omitted) so purgeCases can query hold == false.
-	Hold       bool     `firestore:"hold"`
-	HoldReason string   `firestore:"holdReason,omitempty"`
-	LinkFlags  []string `firestore:"linkFlags,omitempty"`
+	Hold       bool           `firestore:"hold"`
+	HoldReason string         `firestore:"holdReason,omitempty"`
+	LinkFlags  []string       `firestore:"linkFlags,omitempty"`
+	Cluster    ClusterSummary `firestore:"cluster,omitempty"`
 }
 
 func optTime(t time.Time) *time.Time {
@@ -92,7 +93,7 @@ func toCaseDoc(c Case) caseDoc {
 		FirstReportedAt: c.FirstReportedAt.UTC(), LastReportedAt: c.LastReportedAt.UTC(), ClaimedBy: c.ClaimedBy,
 		ClaimExpiresAt: optTime(c.ClaimExpiresAt), Version: c.Version, Resolution: string(c.Resolution), RuleCode: c.RuleCode,
 		ResolvedAt: optTime(c.ResolvedAt), ResolvedBy: c.ResolvedBy, LastIdempotencyKey: c.LastIdempotencyKey,
-		Hold: c.Hold, HoldReason: c.HoldReason, LinkFlags: flagStrings(c.LinkFlags),
+		Hold: c.Hold, HoldReason: c.HoldReason, LinkFlags: flagStrings(c.LinkFlags), Cluster: c.Cluster,
 	}
 	if !c.State.Open() && !c.ResolvedAt.IsZero() && !c.Hold {
 		d.ExpireAt = optTime(c.ResolvedAt.Add(Retention))
@@ -112,7 +113,7 @@ func (d caseDoc) toCase(id string) Case {
 		FirstReportedAt: d.FirstReportedAt.UTC(), LastReportedAt: d.LastReportedAt.UTC(), ClaimedBy: d.ClaimedBy,
 		ClaimExpiresAt: fromOpt(d.ClaimExpiresAt), Version: d.Version, Resolution: CaseAction(d.Resolution), RuleCode: d.RuleCode,
 		ResolvedAt: fromOpt(d.ResolvedAt), ResolvedBy: d.ResolvedBy, LastIdempotencyKey: d.LastIdempotencyKey,
-		Hold: d.Hold, HoldReason: d.HoldReason, LinkFlags: flagsOf(d.LinkFlags),
+		Hold: d.Hold, HoldReason: d.HoldReason, LinkFlags: flagsOf(d.LinkFlags), Cluster: d.Cluster,
 	}
 }
 
@@ -153,7 +154,10 @@ func (r *FirestoreRepo) writeCaseForReport(b store.Batch, cs caseSnapshot, rep R
 	if age == "" {
 		age = ReporterOlder
 	}
-	c.addReport(rep.Reason, age, newReporter, rep.CreatedAt, rep.LinkFlags)
+	c.addReportWithWeight(rep.Reason, age, rep.ReporterWeight, newReporter, rep.CreatedAt, rep.LinkFlags)
+	if newReporter && (rep.DeviceHash != "" || rep.SubnetHash != "" || rep.ReporterWeight > 0) {
+		c.Cluster.Record(rep.DeviceHash, rep.SubnetHash, age, rep.CreatedAt)
+	}
 	c.Version++
 	b.Set(r.caseRef(c.ID), toCaseDoc(c))
 	// The report document carries the case id (toDoc / reopenUpdates write rep.CaseID); Create sets it before.

@@ -250,6 +250,17 @@ message NotificationPrefs {
   // the stored value, a time at or before now clears it, and a time more than 30 days ahead is INVALID_ARGUMENT +
   // VALIDATION (metadata["field"] = "paused_until").
   google.protobuf.Timestamp paused_until = 8;
+  // Opt-in calm digest preference (Phase 5, FEATURE_ETHICAL_ENGAGEMENT). Defaults to OFF; unset in an update keeps the
+  // stored value. Never sends trending or outrage alerts.
+  DigestMode digest_mode = 9;
+}
+
+// Opt-in digest cadence for calm summaries (dispatched by the existing daily-maintenance job).
+enum DigestMode {
+  DIGEST_MODE_UNSPECIFIED = 0;
+  DIGEST_MODE_OFF = 1;
+  DIGEST_MODE_DAILY = 2;
+  DIGEST_MODE_WEEKLY = 3;
 }
 
 // No visible push from start_minute (inclusive) to end_minute (exclusive), every day, in time_zone. end < start crosses

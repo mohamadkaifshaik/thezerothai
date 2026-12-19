@@ -85,7 +85,10 @@ type userDoc struct {
 	ReadReceipts bool `firestore:"readReceipts,omitempty"`
 	// DMPolicy (F9): absent = everyone_requests. omitempty keeps a whole-doc rewrite from adding the field to a doc that
 	// does not have it. Not part of the author snapshot.
-	DMPolicy string `firestore:"dmPolicy,omitempty"`
+	DMPolicy           string `firestore:"dmPolicy,omitempty"`
+	DefaultReplyPolicy string `firestore:"defaultReplyPolicy,omitempty"`
+	VerificationTier   string `firestore:"verificationTier,omitempty"`
+	RiskScore          int    `firestore:"riskScore,omitempty"`
 	// HomeTabs: the pinned Home tabs, absent = none. In userDoc so a whole-document rewrite (UpdateProfile, ChangeHandle, the
 	// privacy toggle) cannot drop it; only HomeTabsAdapter changes it, field-level.
 	HomeTabs []HomeTab `firestore:"homeTabs,omitempty"`
@@ -127,6 +130,8 @@ func (d userDoc) toProfile(uid string) Profile {
 		PinnedPostID:         d.PinnedPostID,
 		ReadReceipts:         d.ReadReceipts,
 		DMPolicy:             DMPolicy(d.DMPolicy),
+		DefaultReplyPolicy:   DefaultReplyPolicy(d.DefaultReplyPolicy),
+		VerificationTier:     VerificationTier(d.VerificationTier),
 		HomeTabsEnc:          encodeHomeTabs(d.HomeTabs),
 		AuthBaselineEnc:      encodeAuthBaseline(d.AuthBaseline),
 		IsPrivate:            d.IsPrivate,
@@ -164,6 +169,8 @@ func profileToDoc(p Profile) userDoc {
 		PinnedPostID:         p.PinnedPostID,
 		ReadReceipts:         p.ReadReceipts,
 		DMPolicy:             string(p.DMPolicy),
+		DefaultReplyPolicy:   string(p.DefaultReplyPolicy),
+		VerificationTier:     string(p.VerificationTier),
 		HomeTabs:             decodeHomeTabs(p.HomeTabsEnc),
 		AuthBaseline:         decodeAuthBaseline(p.AuthBaselineEnc),
 		IsPrivate:            p.IsPrivate,

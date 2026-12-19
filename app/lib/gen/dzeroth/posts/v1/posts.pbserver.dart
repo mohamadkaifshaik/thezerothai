@@ -43,6 +43,8 @@ abstract class PostServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $4.UpdateScheduledPostRequest request);
   $async.Future<$4.GetPostCountersResponse> getPostCounters(
       $pb.ServerContext ctx, $4.GetPostCountersRequest request);
+  $async.Future<$4.SetReplyHiddenResponse> setReplyHidden(
+      $pb.ServerContext ctx, $4.SetReplyHiddenRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -68,6 +70,8 @@ abstract class PostServiceBase extends $pb.GeneratedService {
         return $4.UpdateScheduledPostRequest();
       case 'GetPostCounters':
         return $4.GetPostCountersRequest();
+      case 'SetReplyHidden':
+        return $4.SetReplyHiddenRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -101,6 +105,8 @@ abstract class PostServiceBase extends $pb.GeneratedService {
             ctx, request as $4.UpdateScheduledPostRequest);
       case 'GetPostCounters':
         return getPostCounters(ctx, request as $4.GetPostCountersRequest);
+      case 'SetReplyHidden':
+        return setReplyHidden(ctx, request as $4.SetReplyHiddenRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

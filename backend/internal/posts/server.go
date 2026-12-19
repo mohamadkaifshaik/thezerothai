@@ -133,8 +133,10 @@ func (s *Server) CreatePost(ctx context.Context, req *connect.Request[postsv1.Cr
 		CommunitiesGloballyOff: s.communitiesGloballyOff(),
 		FullStoryGloballyOff:   s.fullStoryGloballyOff(),
 
-		BeaconID:           m.GetBeaconId(),
-		BeaconEmbedEnabled: s.flags != nil && s.flags.Enabled(uid, PostBeaconFlagName),
+		BeaconID:             m.GetBeaconId(),
+		BeaconEmbedEnabled:   s.flags != nil && s.flags.Enabled(uid, PostBeaconFlagName),
+		ContentLabel:         int32(m.GetContentLabel()),
+		ContentLabelsEnabled: s.contentLabelsEnabled(uid),
 	})
 	if err != nil {
 		return nil, err
@@ -304,6 +306,14 @@ func (s *Server) replyAudienceEnabled(uid string) bool {
 	return s.flags != nil && s.flags.Enabled(uid, ReplyAudienceFlagName)
 }
 
+func (s *Server) contentLabelsEnabled(uid string) bool {
+	return s.flags != nil && s.flags.Enabled(uid, ContentLabelsFlagName)
+}
+
+func (s *Server) transparentRepliesEnabled(uid string) bool {
+	return s.flags != nil && s.flags.Enabled(uid, TransparentRepliesFlagName)
+}
+
 // ReplyHinter is implemented by the concrete service (like Engagement, reached by type assertion so Service and
 // its fakes stay unchanged): the GetPost viewer hint for a restricted root, which may spend one cached graph read.
 type ReplyHinter interface {
@@ -343,9 +353,12 @@ func (s *Server) GetThread(ctx context.Context, req *connect.Request[postsv1.Get
 	}
 	ctx, cancel := context.WithTimeout(ctx, readDeadline)
 	defer cancel()
+	transparent := s.transparentRepliesEnabled(uid)
 	t, err := s.svc.GetThread(ctx, uid, ThreadInput{
 		PostID: req.Msg.GetPostId(), PageSize: req.Msg.GetPageSize(), PageToken: req.Msg.GetPageToken(),
-		Sort: req.Msg.GetSort(),
+		Sort:                      req.Msg.GetSort(),
+		IncludeHiddenByAuthor:     req.Msg.IncludeHiddenByAuthor,
+		TransparentRepliesEnabled: transparent,
 	})
 	if err != nil {
 		return nil, err
@@ -362,6 +375,9 @@ func (s *Server) GetThread(ctx context.Context, req *connect.Request[postsv1.Get
 	view := func(p *Post) *postsv1.PostView { // the policy is per conversation: one hint for every row
 		v := ToView(p, vs, uid)
 		v.ViewerReplyPermission = replyPerm
+		if transparent {
+			v.HiddenByAuthor = p.HiddenByAuthor
+		}
 		if h, ok := s.svc.(EmbedHinter); ok {
 			ApplyEmbedState(v, h.EmbedViewerState(ctx, uid, p))
 		}
@@ -396,6 +412,30 @@ func (s *Server) GetThread(ctx context.Context, req *connect.Request[postsv1.Get
 	return connect.NewResponse(out), nil
 }
 
+// SetReplyHidden hides or unhides a reply in a conversation authored by the caller (FEATURE_TRANSPARENT_REPLIES).
+func (s *Server) SetReplyHidden(ctx context.Context, req *connect.Request[postsv1.SetReplyHiddenRequest]) (*connect.Response[postsv1.SetReplyHiddenResponse], error) {
+	if err := GuardFeature(ctx, s.flags); err != nil {
+		return nil, err
+	}
+	uid, _ := authn.UIDFromContext(ctx)
+	if !s.transparentRepliesEnabled(uid) {
+		logger.SetRequestField(ctx, "feature_disabled", true)
+		logger.SetRequestField(ctx, "outcome", "rejected:feature_disabled")
+		return nil, featureDisabled(TransparentRepliesFlagName)
+	}
+	h, ok := s.svc.(ReplyHider)
+	if !ok {
+		return s.UnimplementedPostServiceHandler.SetReplyHidden(ctx, req)
+	}
+	ctx, cancel := context.WithTimeout(ctx, readDeadline)
+	defer cancel()
+	hidden, err := h.SetReplyHidden(ctx, uid, req.Msg.GetIdempotencyKey(), req.Msg.GetReplyPostId(), req.Msg.GetHidden())
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&postsv1.SetReplyHiddenResponse{HiddenByAuthor: hidden}), nil
+}
+
 // ListSubReplies is behind FEATURE_POSTS and FEATURE_REPLIES; the rules are Service.ListSubReplies.
 func (s *Server) ListSubReplies(ctx context.Context, req *connect.Request[postsv1.ListSubRepliesRequest]) (*connect.Response[postsv1.ListSubRepliesResponse], error) {
 	if err := GuardFeature(ctx, s.flags); err != nil {
@@ -419,9 +459,13 @@ func (s *Server) ListSubReplies(ctx context.Context, req *connect.Request[postsv
 		return nil, err
 	}
 	vs := HydrateStories(ctx, s.flags, s.stories, HydrateBeacons(ctx, s.flags, s.plans, s.viewerSet(ctx, uid), uid, page.Replies...), page.Replies...).WithBlockedAuthors(page.BlockedAuthors)
+	transparent := s.transparentRepliesEnabled(uid)
 	out := &postsv1.ListSubRepliesResponse{NextPageToken: page.NextPageToken}
 	for _, p := range page.Replies {
 		v := ToView(p, vs, uid)
+		if transparent {
+			v.HiddenByAuthor = p.HiddenByAuthor
+		}
 		if h, ok := s.svc.(EmbedHinter); ok {
 			ApplyEmbedState(v, h.EmbedViewerState(ctx, uid, p))
 		}

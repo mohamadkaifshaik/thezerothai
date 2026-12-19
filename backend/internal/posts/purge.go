@@ -217,8 +217,9 @@ type exportedPost struct {
 	RepostOfID string `json:"repostOfPostId,omitempty"`
 	QuoteOfID  string `json:"quoteOfPostId,omitempty"`
 	// The author's own disclosure labels; omitted when false so older exports are byte-identical.
-	PaidPartnership bool `json:"paidPartnership,omitempty"`
-	MadeWithAI      bool `json:"madeWithAi,omitempty"`
+	PaidPartnership bool   `json:"paidPartnership,omitempty"`
+	MadeWithAI      bool   `json:"madeWithAi,omitempty"`
+	ContentLabel    string `json:"contentLabel,omitempty"`
 	// The effective reply policy of the conversation (a reply exports the policy it inherited); omitted when EVERYONE. Holds no user id.
 	ReplyPolicy string `json:"replyPolicy,omitempty"`
 	// The author's own poll: choices, closesAt, per-choice counts and the total; omitted for a post without a poll,
@@ -285,7 +286,7 @@ func (r *FirestoreRepo) ExportUserPage(ctx context.Context, uid string, cur Expo
 			return ExportCursor{}, false, fmt.Errorf("posts: export decode post %s: %w", s.Ref.ID, err)
 		}
 		ep := exportedPost{ID: s.Ref.ID, Text: d.Text, CreatedAt: d.CreatedAt.UTC(), Hashtags: d.Hashtags, Mentions: make([]string, 0, len(d.Mentions)), ReplyToPostID: d.ReplyToID,
-			PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ReplyPolicy: d.ReplyPolicy, BeaconID: d.BeaconID,
+			PaidPartnership: d.PaidPartnership, MadeWithAI: d.MadeWithAI, ContentLabel: d.ContentLabel, ReplyPolicy: d.ReplyPolicy, BeaconID: d.BeaconID,
 			ViewCount: max(d.ViewCount, 0)}
 		if po := d.Poll.toPoll(); po != nil {
 			ep.Poll = &exportedPoll{Choices: po.Options, ClosesAt: po.ClosesAt, Counts: po.Counts, Total: po.Total}

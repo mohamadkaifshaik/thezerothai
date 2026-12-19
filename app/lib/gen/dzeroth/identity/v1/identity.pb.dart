@@ -47,6 +47,9 @@ class Profile extends $pb.GeneratedMessage {
     $core.bool? readReceipts,
     $core.String? publicId,
     $core.String? profileStatus,
+    $core.bool? limitsReplies,
+    DefaultReplyPolicy? defaultReplyPolicy,
+    $1.VerificationTier? verificationTier,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -70,6 +73,10 @@ class Profile extends $pb.GeneratedMessage {
     if (readReceipts != null) result.readReceipts = readReceipts;
     if (publicId != null) result.publicId = publicId;
     if (profileStatus != null) result.profileStatus = profileStatus;
+    if (limitsReplies != null) result.limitsReplies = limitsReplies;
+    if (defaultReplyPolicy != null)
+      result.defaultReplyPolicy = defaultReplyPolicy;
+    if (verificationTier != null) result.verificationTier = verificationTier;
     return result;
   }
 
@@ -109,6 +116,11 @@ class Profile extends $pb.GeneratedMessage {
     ..aOB(20, _omitFieldNames ? '' : 'readReceipts')
     ..aOS(21, _omitFieldNames ? '' : 'publicId')
     ..aOS(22, _omitFieldNames ? '' : 'profileStatus')
+    ..aOB(23, _omitFieldNames ? '' : 'limitsReplies')
+    ..aE<DefaultReplyPolicy>(24, _omitFieldNames ? '' : 'defaultReplyPolicy',
+        enumValues: DefaultReplyPolicy.values)
+    ..aE<$1.VerificationTier>(25, _omitFieldNames ? '' : 'verificationTier',
+        enumValues: $1.VerificationTier.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -349,6 +361,38 @@ class Profile extends $pb.GeneratedMessage {
   $core.bool hasProfileStatus() => $_has(19);
   @$pb.TagNumber(22)
   void clearProfileStatus() => $_clearField(22);
+
+  /// True when default_reply_policy restricts replies (FOLLOWING or MENTIONED_ONLY). Derived on read from
+  /// users/{uid}.defaultReplyPolicy with 0 extra reads. Omitted (false) while FEATURE_TRANSPARENT_REPLIES is globally off.
+  @$pb.TagNumber(23)
+  $core.bool get limitsReplies => $_getBF(20);
+  @$pb.TagNumber(23)
+  set limitsReplies($core.bool value) => $_setBool(20, value);
+  @$pb.TagNumber(23)
+  $core.bool hasLimitsReplies() => $_has(20);
+  @$pb.TagNumber(23)
+  void clearLimitsReplies() => $_clearField(23);
+
+  /// Account's default reply policy for new posts. UNSPECIFIED == EVERYONE. Omitted while FEATURE_TRANSPARENT_REPLIES is globally off.
+  @$pb.TagNumber(24)
+  DefaultReplyPolicy get defaultReplyPolicy => $_getN(21);
+  @$pb.TagNumber(24)
+  set defaultReplyPolicy(DefaultReplyPolicy value) => $_setField(24, value);
+  @$pb.TagNumber(24)
+  $core.bool hasDefaultReplyPolicy() => $_has(21);
+  @$pb.TagNumber(24)
+  void clearDefaultReplyPolicy() => $_clearField(24);
+
+  /// Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+  /// Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
+  @$pb.TagNumber(25)
+  $1.VerificationTier get verificationTier => $_getN(22);
+  @$pb.TagNumber(25)
+  set verificationTier($1.VerificationTier value) => $_setField(25, value);
+  @$pb.TagNumber(25)
+  $core.bool hasVerificationTier() => $_has(22);
+  @$pb.TagNumber(25)
+  void clearVerificationTier() => $_clearField(25);
 }
 
 class CreateProfileRequest extends $pb.GeneratedMessage {
@@ -1162,6 +1206,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     DmPolicy? dmPolicy,
     $core.bool? readReceipts,
     $core.String? profileStatus,
+    DefaultReplyPolicy? defaultReplyPolicy,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1175,6 +1220,8 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     if (dmPolicy != null) result.dmPolicy = dmPolicy;
     if (readReceipts != null) result.readReceipts = readReceipts;
     if (profileStatus != null) result.profileStatus = profileStatus;
+    if (defaultReplyPolicy != null)
+      result.defaultReplyPolicy = defaultReplyPolicy;
     return result;
   }
 
@@ -1204,6 +1251,8 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
         enumValues: DmPolicy.values)
     ..aOB(11, _omitFieldNames ? '' : 'readReceipts')
     ..aOS(12, _omitFieldNames ? '' : 'profileStatus')
+    ..aE<DefaultReplyPolicy>(13, _omitFieldNames ? '' : 'defaultReplyPolicy',
+        enumValues: DefaultReplyPolicy.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1352,6 +1401,17 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasProfileStatus() => $_has(10);
   @$pb.TagNumber(12)
   void clearProfileStatus() => $_clearField(12);
+
+  /// Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
+  /// the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
+  @$pb.TagNumber(13)
+  DefaultReplyPolicy get defaultReplyPolicy => $_getN(11);
+  @$pb.TagNumber(13)
+  set defaultReplyPolicy(DefaultReplyPolicy value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasDefaultReplyPolicy() => $_has(11);
+  @$pb.TagNumber(13)
+  void clearDefaultReplyPolicy() => $_clearField(13);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {

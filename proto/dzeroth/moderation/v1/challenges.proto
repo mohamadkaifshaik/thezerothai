@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+// Classification challenges and user-visible open moderation log (Phase 4, FEATURE_CONTENT_CHALLENGES).
+// Owner module: backend/internal/moderation.
+// Collections owned: challenges/{challengeId}, challenges/{challengeId}/votes/{uid},
+// reviewers/{uid} (high-reliability peer pool), posts/{postId}/modLog/{entryId}.
+// Adds ZERO reads to normal timeline paths: modLog and challenges are read only when opened.
+package dzeroth.moderation.v1;
+
+import "dzeroth/posts/v1/posts.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/dzeroth/dzeroth/backend/gen/dzeroth/moderation/v1;moderationv1";
+
+service ChallengeService {
+  // Open a classification challenge on a visible post (FEATURE_CONTENT_CHALLENGES).
+  // Rate limited to 2 challenges/day per user and at most 1 active challenge per post.
+  rpc CreateChallenge(CreateChallengeRequest) returns (CreateChallengeResponse);
+
+  // Post author responds during AUTHOR_RESPONSE: accepting proposed_label upholds immediately;
+  // disputing advances the challenge to PEER_VALIDATION.
+  rpc RespondToChallenge(RespondToChallengeRequest) returns (RespondToChallengeResponse);
+
+  // Sampled high-reliability peer reviewer votes during PEER_VALIDATION.
+  // Quorum (3 votes) either resolves on >= 2/3 consensus or escalates to OPERATOR_REVIEW.
+  rpc VoteChallenge(VoteChallengeRequest) returns (VoteChallengeResponse);
+
+  // User-visible open moderation log for one post (reports summary, challenges, labels, outcomes).
+  // Sanitized: never exposes reporter, challenger, or voter UIDs.
+  rpc GetPostModLog(GetPostModLogRequest) returns (GetPostModLogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Pending PEER_VALIDATION challenges assigned to the caller.
+  rpc ListPendingChallenges(ListPendingChallengesRequest) returns (ListPendingChallengesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum ChallengeStatus {
+  CHALLENGE_STATUS_UNSPECIFIED = 0;
+  CHALLENGE_STATUS_OPEN = 1;
+  CHALLENGE_STATUS_UPHELD = 2;
+  CHALLENGE_STATUS_REJECTED = 3;
+  CHALLENGE_STATUS_WITHDRAWN = 4;
+}
+
+enum ChallengeStage {
+  CHALLENGE_STAGE_UNSPECIFIED = 0;
+  CHALLENGE_STAGE_AUTHOR_RESPONSE = 1;
+  CHALLENGE_STAGE_PEER_VALIDATION = 2;
+  CHALLENGE_STAGE_OPERATOR_REVIEW = 3;
+  CHALLENGE_STAGE_CLOSED = 4;
+}
+
+enum ChallengeVoteValue {
+  CHALLENGE_VOTE_VALUE_UNSPECIFIED = 0;
+  CHALLENGE_VOTE_VALUE_UPHOLD = 1;
+  CHALLENGE_VOTE_VALUE_REJECT = 2;
+}
+
+enum ModLogKind {
+  MOD_LOG_KIND_UNSPECIFIED = 0;
+  MOD_LOG_KIND_LABEL_SET = 1;
+  MOD_LOG_KIND_CHALLENGE_OPENED = 2;
+  MOD_LOG_KIND_CHALLENGE_RESOLVED = 3;
+  MOD_LOG_KIND_LOCKDOWN = 4;
+  MOD_LOG_KIND_TAKEDOWN = 5;
+  MOD_LOG_KIND_RESTORED = 6;
+}
+
+message Challenge {
+  string challenge_id = 1;
+  string post_id = 2;
+  dzeroth.posts.v1.ContentLabel current_label = 3;
+  dzeroth.posts.v1.ContentLabel proposed_label = 4;
+  repeated string evidence_links = 5;
+  ChallengeStatus status = 6;
+  ChallengeStage stage = 7;
+  string author_response = 8;
+  int32 uphold_votes = 9;
+  int32 reject_votes = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+}
+
+message ModLogEntry {
+  string entry_id = 1;
+  ModLogKind kind = 2;
+  string summary = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message CreateChallengeRequest {
+  string idempotency_key = 1;
+  string post_id = 2;
+  dzeroth.posts.v1.ContentLabel proposed_label = 3;
+  // 1 to 3 absolute http(s) URLs supporting the proposed classification.
+  repeated string evidence_links = 4;
+}
+
+message CreateChallengeResponse {
+  Challenge challenge = 1;
+}
+
+message RespondToChallengeRequest {
+  string idempotency_key = 1;
+  string challenge_id = 2;
+  bool accept_proposed_label = 3;
+  string response_note = 4;
+}
+
+message RespondToChallengeResponse {
+  Challenge challenge = 1;
+}
+
+message VoteChallengeRequest {
+  string idempotency_key = 1;
+  string challenge_id = 2;
+  ChallengeVoteValue vote = 3;
+}
+
+message VoteChallengeResponse {
+  Challenge challenge = 1;
+}
+
+message GetPostModLogRequest {
+  string post_id = 1;
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message GetPostModLogResponse {
+  repeated ModLogEntry entries = 1;
+  string next_page_token = 2;
+  Challenge active_challenge = 3;
+}
+
+message ListPendingChallengesRequest {
+  int32 page_size = 1;
+}
+
+message ListPendingChallengesResponse {
+  repeated Challenge challenges = 1;
+}

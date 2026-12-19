@@ -98,6 +98,7 @@ class FakePostsServer extends Fake implements PostsRepository {
     DraftPoll? poll,
     String communityId = '',
     String beaconId = '',
+    ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
   }) async {
     receivedKeys.add(idempotencyKey);
     if (refusals.isNotEmpty) throw refusals.removeAt(0);
@@ -106,7 +107,7 @@ class FakePostsServer extends Fake implements PostsRepository {
     final body =
         'post|$text|${mediaIds.join(',')}|${mediaAltTexts.join(',')}'
         '|${replyPolicy.value}|${poll?.choices.join(',')}|$communityId'
-        '|$beaconId';
+        '|$beaconId|${contentLabel.value}';
     final seen = _byKey['post:$idempotencyKey'];
     if (seen != null) {
       if (seen.body != body) {
@@ -134,13 +135,14 @@ class FakePostsServer extends Fake implements PostsRepository {
     List<String> mediaIds = const [],
     List<String> mediaAltTexts = const [],
     ReplyPolicy replyPolicy = ReplyPolicy.REPLY_POLICY_UNSPECIFIED,
+    ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
   }) async {
     receivedKeys.add(idempotencyKey);
     if (refusals.isNotEmpty) throw refusals.removeAt(0);
     final minute = publishAt.toUtc().millisecondsSinceEpoch ~/ 60000;
     final body =
         'sched|$text|${mediaIds.join(',')}|${mediaAltTexts.join(',')}'
-        '|${replyPolicy.value}|$minute';
+        '|${replyPolicy.value}|$minute|${contentLabel.value}';
     final seen = _byKey['sched:$idempotencyKey'];
     if (seen != null) {
       if (seen.body != body) {

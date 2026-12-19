@@ -274,6 +274,11 @@ service PostService {
   rpc GetPostCounters(GetPostCountersRequest) returns (GetPostCountersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // Hide or unhide a reply in a conversation authored by the caller (conversation root's author only).
+  // Behind FEATURE_TRANSPARENT_REPLIES (on for the caller). Sets posts/{reply_post_id}.hiddenByAuthor
+  // (0 extra reads on GetThread). Never touches or reveals the caller's block/mute graph.
+  rpc SetReplyHidden(SetReplyHiddenRequest) returns (SetReplyHiddenResponse);
 }
 
 enum PostKind {
@@ -453,6 +458,8 @@ message EmbeddedPost {
   // before opening a link of a SCAM_WARNING original. Unset in a tombstone and under the same rules as Post.story.
   // Additive.
   dzeroth.stories.v1.StorySummary story = 12;
+  // The original's author-chosen content label, frozen at write time.
+  ContentLabel content_label = 13;
 }
 
 message Post {
@@ -546,6 +553,30 @@ message Post {
   // viewer or notification lists it, and it cannot be reposted, quoted or shared. Clients label it "Waiting for approval"
   // or "Not approved". Additive.
   CommunityPostState community_post_state = 33;
+  // Author-chosen content classification (FEATURE_CONTENT_LABELS).
+  ContentLabel content_label = 34;
+}
+
+// Author-chosen content classification on a post. Setting a non-UNSPECIFIED value on CreatePost or SchedulePost
+// requires FEATURE_CONTENT_LABELS on for the caller; existing labels keep rendering when the flag is off.
+enum ContentLabel {
+  CONTENT_LABEL_UNSPECIFIED = 0;
+  CONTENT_LABEL_FACT = 1;
+  CONTENT_LABEL_OPINION = 2;
+  CONTENT_LABEL_RUMOR = 3;
+  CONTENT_LABEL_HUMOR = 4;
+  CONTENT_LABEL_QUESTION = 5;
+}
+
+// Why a post appears in a feed (FEATURE_FEED_EXPLAINER).
+// Precedence when multiple reasons apply: FOLLOWED > LIST > COMMUNITY > TRENDING.
+// Self-authored posts on Home leave feed_reason UNSPECIFIED.
+enum FeedReason {
+  FEED_REASON_UNSPECIFIED = 0;
+  FEED_REASON_FOLLOWED = 1;
+  FEED_REASON_COMMUNITY = 2;
+  FEED_REASON_TRENDING = 3;
+  FEED_REASON_LIST = 4;
 }
 
 // Where a community post stands with its community's post approval.
@@ -649,6 +680,13 @@ message PostView {
   // the authority. Set only where a post by a blocked author is shown directly (GetPost, GetThread, GetUserTimeline of
   // that author); never on a REPOST row (an embedded poll has no buttons). False on a withheld row.
   bool viewer_poll_vote_blocked = 9;
+  // Why this post appeared in the current feed (FEATURE_FEED_EXPLAINER). Precedence:
+  // FOLLOWED > LIST > COMMUNITY > TRENDING. Unset on non-feed surfaces and on self-authored Home rows.
+  FeedReason feed_reason = 10;
+  // True when the conversation root's author explicitly hid this reply via SetReplyHidden
+  // (FEATURE_TRANSPARENT_REPLIES). Never derived from block/mute graphs (block/mute drops stay silent).
+  // Clients render collapsed "Hidden by author" with tap-to-reveal.
+  bool hidden_by_author = 11;
 }
 
 message CreatePostRequest {
@@ -673,6 +711,8 @@ message CreatePostRequest {
   // Share one of the caller's own OPEN or FULL plans on a root post: a 19-digit beacon id; FEATURE_POST_BEACON_EMBED.
   // "" => no plan. Rules in the CreatePost comment.
   string beacon_id = 12;
+  // Author-chosen content classification; FEATURE_CONTENT_LABELS.
+  ContentLabel content_label = 13;
 }
 
 message CreatePostResponse {
@@ -709,6 +749,11 @@ message GetThreadRequest {
   // TOP (likeCount DESC, createdAt DESC) and NEWEST (createdAt DESC) return top-level external replies only and
   // populate author_thread separately on page 1.
   ReplySort sort = 4;
+  // Whether to include replies explicitly hidden by the conversation author (PostView.hidden_by_author = true).
+  // When unset, the server defaults to TRUE while FEATURE_TRANSPARENT_REPLIES is on for the caller so clients
+  // receive collapsed rows without an extra round-trip (and older clients omitting the field still receive rows
+  // safely with no privacy leak). Send explicit false to omit author-hidden replies.
+  optional bool include_hidden_by_author = 5;
 }
 
 message GetThreadResponse {
@@ -762,6 +807,7 @@ message ScheduledPost {
   // Set when FAILED.
   ScheduledPostFailure failure = 10;
   google.protobuf.Timestamp created_at = 11;
+  ContentLabel content_label = 12;
 }
 
 message SchedulePostRequest {
@@ -777,6 +823,8 @@ message SchedulePostRequest {
   bool made_with_ai = 7;
   // UTC; truncated to the minute by the server. The client's time zone is display-only.
   google.protobuf.Timestamp publish_at = 8;
+  // Author-chosen content classification; FEATURE_CONTENT_LABELS.
+  ContentLabel content_label = 9;
 }
 
 message SchedulePostResponse {
@@ -851,4 +899,16 @@ message PostCounters {
 
 message GetPostCountersResponse {
   repeated PostCounters counters = 1;
+}
+
+message SetReplyHiddenRequest {
+  string idempotency_key = 1;
+  // 19-digit Snowflake of the reply post to hide or unhide.
+  string reply_post_id = 2;
+  // true hides the reply (collapsed "Hidden by author"); false unhides it.
+  bool hidden = 3;
+}
+
+message SetReplyHiddenResponse {
+  bool hidden_by_author = 1;
 }

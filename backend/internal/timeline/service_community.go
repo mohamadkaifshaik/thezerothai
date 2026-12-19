@@ -194,6 +194,7 @@ func (s *Server) communityTimeline(ctx context.Context, uid string, req *timelin
 			return nil, err
 		}
 		out.Pinned = s.toViews(ctx, uid, snap.Following, nil, pinItems, af.embed)
+		s.applyFeedReason(uid, out.Pinned, pinItems, snap.Following, postsv1.FeedReason_FEED_REASON_COMMUNITY)
 		applyCommunityReplyHint(out.Pinned, pinItems, c, role)
 	}
 	logger.SetRequestField(ctx, fieldCommunityPinned, len(out.Pinned))
@@ -203,6 +204,7 @@ func (s *Server) communityTimeline(ctx context.Context, uid string, req *timelin
 		return nil, err
 	}
 	out.Posts = s.toViews(ctx, uid, snap.Following, nil, items, af.embed)
+	s.applyFeedReason(uid, out.Posts, items, snap.Following, postsv1.FeedReason_FEED_REASON_COMMUNITY)
 	applyCommunityReplyHint(out.Posts, items, c, role)
 	it := s.tokens(f, md, tok, page, res.entries, start)
 	out.SinceToken, out.NextPageToken, out.GapPageToken = it.since, it.next, it.gap

@@ -198,6 +198,10 @@ class _ProfilePhoneHeader extends StatelessWidget {
               ),
             ),
           ],
+          if (profile.limitsReplies) ...[
+            const SizedBox(height: AppSpacing.xs),
+            const ReplyLimitsNotice(),
+          ],
           for (final link in links.entries)
             _PhoneLink(
               key: ValueKey(link.key),

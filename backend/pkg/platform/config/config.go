@@ -160,6 +160,22 @@ type Config struct {
 	// FeatureReports is the server flag (wire name `reports`) gating ModerationService.ReportContent.
 	// FEATURE_REPORTS[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureReports flags.Spec
+	// FeatureReportIntegrity is the server flag (wire name `report_integrity`) gating Phase 2 anti-brigading:
+	// reporter reliability weights, short-window velocity limits, cluster summaries, and content lockdown mode.
+	// FEATURE_REPORT_INTEGRITY[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureReportIntegrity flags.Spec
+	// FeatureAccountRisk is the server flag (wire name `account_risk`) gating Phase 3 verification tiers,
+	// heuristic risk scoring, device/risk-cluster rate limiting, and high-risk account flagging.
+	// FEATURE_ACCOUNT_RISK[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureAccountRisk flags.Spec
+	// FeatureContentChallenges is the server flag (wire name `content_challenges`) gating Phase 4
+	// classification challenges and the user-visible open moderation log per post.
+	// FEATURE_CONTENT_CHALLENGES[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureContentChallenges flags.Spec
+	// FeatureEthicalEngagement is the server flag (wire name `ethical_engagement`) gating Phase 5
+	// opt-in calm digests, useful-action streaks with grace day/repair, and recurring community beacons.
+	// FEATURE_ETHICAL_ENGAGEMENT[_ALLOWLIST|_PERCENT], default off in every environment.
+	FeatureEthicalEngagement flags.Spec
 	// FeatureEngagement is the server flag (wire name `engagement`) gating EngagementService, the
 	// quote path of CreatePost and viewer-flag hydration. FEATURE_ENGAGEMENT[_ALLOWLIST|_PERCENT], default off.
 	FeatureEngagement flags.Spec
@@ -171,6 +187,15 @@ type Config struct {
 	// paid_partnership / made_with_ai on CreatePost (either true while off is FEATURE_DISABLED). Existing labels keep
 	// rendering. FEATURE_CONTENT_DISCLOSURE[_ALLOWLIST|_PERCENT], default off in every environment.
 	FeatureContentDisclosure flags.Spec
+	// FeatureContentLabels is the flag (wire name `content_labels`) gating SETTING ContentLabel on CreatePost and
+	// SchedulePost. Existing labels keep rendering when off. FEATURE_CONTENT_LABELS[_ALLOWLIST|_PERCENT], default off.
+	FeatureContentLabels flags.Spec
+	// FeatureFeedExplainer is the flag (wire name `feed_explainer`) gating PostView.feed_reason on timeline and explore
+	// feeds. FEATURE_FEED_EXPLAINER[_ALLOWLIST|_PERCENT], default off.
+	FeatureFeedExplainer flags.Spec
+	// FeatureTransparentReplies is the flag (wire name `transparent_replies`) gating SetReplyHidden, PostView.hidden_by_author,
+	// and Profile.limits_replies / default_reply_policy. FEATURE_TRANSPARENT_REPLIES[_ALLOWLIST|_PERCENT], default off.
+	FeatureTransparentReplies flags.Spec
 	// FeatureReplyAudience is the flag (wire name `reply_audience`) gating only SETTING a reply_policy
 	// on CreatePost (a non-default value while off is FEATURE_DISABLED). ENFORCEMENT of an already-stored policy is
 	// never flag-gated, so turning it off cannot reopen a restricted conversation. FEATURE_REPLY_AUDIENCE[_ALLOWLIST|
@@ -1315,6 +1340,22 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureReportIntegrity, err := flags.LoadSpec("REPORT_INTEGRITY", "report_integrity", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureAccountRisk, err := flags.LoadSpec("ACCOUNT_RISK", "account_risk", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureContentChallenges, err := flags.LoadSpec("CONTENT_CHALLENGES", "content_challenges", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureEthicalEngagement, err := flags.LoadSpec("ETHICAL_ENGAGEMENT", "ethical_engagement", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureEngagement, err := flags.LoadSpec("ENGAGEMENT", "engagement", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1324,6 +1365,18 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	featureContentDisclosure, err := flags.LoadSpec("CONTENT_DISCLOSURE", "content_disclosure", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureContentLabels, err := flags.LoadSpec("CONTENT_LABELS", "content_labels", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureFeedExplainer, err := flags.LoadSpec("FEED_EXPLAINER", "feed_explainer", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureTransparentReplies, err := flags.LoadSpec("TRANSPARENT_REPLIES", "transparent_replies", flags.Off)
 	if err != nil {
 		return Config{}, err
 	}
@@ -1707,9 +1760,16 @@ func Load() (Config, error) {
 		AuthEmulator:                 authEmulator,
 		FeatureAccountLifecycle:      featureAccountLifecycle,
 		FeatureReports:               featureReports,
+		FeatureReportIntegrity:       featureReportIntegrity,
+		FeatureAccountRisk:           featureAccountRisk,
+		FeatureContentChallenges:     featureContentChallenges,
+		FeatureEthicalEngagement:     featureEthicalEngagement,
 		FeatureEngagement:            featureEngagement,
 		FeatureQuotes:                featureQuotes,
 		FeatureContentDisclosure:     featureContentDisclosure,
+		FeatureContentLabels:         featureContentLabels,
+		FeatureFeedExplainer:         featureFeedExplainer,
+		FeatureTransparentReplies:    featureTransparentReplies,
 		FeatureReplyAudience:         featureReplyAudience,
 		FeatureScheduledPosts:        featureScheduledPosts,
 		FeatureBookmarks:             featureBookmarks,

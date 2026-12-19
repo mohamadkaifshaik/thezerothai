@@ -144,6 +144,9 @@ message ReportContentRequest {
   // reported encrypted message is readable by the operator; report_key is never stored. This is the only place the
   // server reads message content of an encrypted conversation, and only what the reporter discloses.
   bytes message_payload = 6;
+  // Optional client install token (<= 128 printable chars), hashed server-side via keyed HMAC for
+  // anti-brigading cluster detection (FEATURE_REPORT_INTEGRITY). Never stored raw.
+  string device_token = 7;
 }
 
 message ReportContentResponse {
@@ -210,6 +213,9 @@ service ModerationAdminService {
   // already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
   // ERROR_REASON_MODERATION_CONFLICT.
   rpc ResolveAppeal(ResolveAppealRequest) returns (ResolveAppealResponse);
+  // Place or lift content lockdown on a high-risk post (FEATURE_REPORT_INTEGRITY). While locked,
+  // new replies enter PENDING_APPROVAL (capped at 50) and reports are held for operator review.
+  rpc SetContentLockdown(SetContentLockdownRequest) returns (SetContentLockdownResponse);
 }
 
 enum StaffRole {
@@ -290,6 +296,17 @@ message ModerationCase {
   // Server-computed phishing/spam signals of the links in the reported snapshots (SHORTENER, IP_HOST, PUNYCODE,
   // USERINFO, LOOKALIKE, RISKY_TLD, CREDENTIAL_BAIT, MANY_LINKS), sorted; never from a client.
   repeated string link_flags = 20;
+  // Anti-brigading cluster summary computed from reports on this target (FEATURE_REPORT_INTEGRITY).
+  ReportClusterSummary cluster = 21;
+}
+
+message ReportClusterSummary {
+  int32 unique_devices = 1;
+  int32 unique_subnets = 2;
+  int32 burst_count_5m = 3;
+  int32 young_account_count = 4;
+  google.protobuf.Timestamp last_burst_at = 5;
+  bool locked_down = 6;
 }
 
 message CaseReport {
@@ -508,4 +525,18 @@ message ResolveAppealRequest {
 
 message ResolveAppealResponse {
   StaffEnforcement enforcement = 1;
+}
+
+message SetContentLockdownRequest {
+  string idempotency_key = 1;
+  string post_id = 2;
+  bool locked = 3;
+  string reason = 4;
+  // Optional duration in hours (default 24, max 72). Ignored when locked = false.
+  int32 duration_hours = 5;
+}
+
+message SetContentLockdownResponse {
+  bool locked = 1;
+  google.protobuf.Timestamp expires_at = 2;
 }

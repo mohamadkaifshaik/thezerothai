@@ -39,6 +39,36 @@ class AccountStatus extends $pb.ProtobufEnum {
   const AccountStatus._(super.value, super.name);
 }
 
+/// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
+class DefaultReplyPolicy extends $pb.ProtobufEnum {
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_UNSPECIFIED =
+      DefaultReplyPolicy._(
+          0, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_UNSPECIFIED');
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_EVERYONE =
+      DefaultReplyPolicy._(
+          1, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_EVERYONE');
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_FOLLOWING =
+      DefaultReplyPolicy._(
+          2, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_FOLLOWING');
+  static const DefaultReplyPolicy DEFAULT_REPLY_POLICY_MENTIONED_ONLY =
+      DefaultReplyPolicy._(
+          3, _omitEnumNames ? '' : 'DEFAULT_REPLY_POLICY_MENTIONED_ONLY');
+
+  static const $core.List<DefaultReplyPolicy> values = <DefaultReplyPolicy>[
+    DEFAULT_REPLY_POLICY_UNSPECIFIED,
+    DEFAULT_REPLY_POLICY_EVERYONE,
+    DEFAULT_REPLY_POLICY_FOLLOWING,
+    DEFAULT_REPLY_POLICY_MENTIONED_ONLY,
+  ];
+
+  static final $core.List<DefaultReplyPolicy?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static DefaultReplyPolicy? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const DefaultReplyPolicy._(super.value, super.name);
+}
+
 /// Who may start a direct message with an account. Existing accepted conversations always keep working.
 class DmPolicy extends $pb.ProtobufEnum {
   /// Same as EVERYONE_REQUESTS. Every account created before the setting existed has it.

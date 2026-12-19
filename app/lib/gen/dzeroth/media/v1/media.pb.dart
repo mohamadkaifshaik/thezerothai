@@ -257,6 +257,7 @@ class UploadItem extends $pb.GeneratedMessage {
     $core.int? videoLabels,
     $core.Iterable<$core.String>? fullPartMd5s,
     $core.String? fullCrc32c,
+    $core.bool? isAiGenerated,
   }) {
     final result = UploadItem._();
     if (contentType != null) result.contentType = contentType;
@@ -270,6 +271,7 @@ class UploadItem extends $pb.GeneratedMessage {
     if (videoLabels != null) result.videoLabels = videoLabels;
     if (fullPartMd5s != null) result.fullPartMd5s.addAll(fullPartMd5s);
     if (fullCrc32c != null) result.fullCrc32c = fullCrc32c;
+    if (isAiGenerated != null) result.isAiGenerated = isAiGenerated;
     return result;
   }
 
@@ -299,6 +301,7 @@ class UploadItem extends $pb.GeneratedMessage {
         fieldType: $pb.PbFieldType.OU3)
     ..pPS(10, _omitFieldNames ? '' : 'fullPartMd5s')
     ..aOS(11, _omitFieldNames ? '' : 'fullCrc32c')
+    ..aOB(12, _omitFieldNames ? '' : 'isAiGenerated')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -426,6 +429,16 @@ class UploadItem extends $pb.GeneratedMessage {
   $core.bool hasFullCrc32c() => $_has(10);
   @$pb.TagNumber(11)
   void clearFullCrc32c() => $_clearField(11);
+
+  /// Uploader-disclosed AI-generated media flag (FEATURE_CONTENT_DISCLOSURE). For videos, synced with bit 8 of video_labels.
+  @$pb.TagNumber(12)
+  $core.bool get isAiGenerated => $_getBF(11);
+  @$pb.TagNumber(12)
+  set isAiGenerated($core.bool value) => $_setBool(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasIsAiGenerated() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearIsAiGenerated() => $_clearField(12);
 }
 
 class SignedUpload extends $pb.GeneratedMessage {

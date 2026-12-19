@@ -22,6 +22,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/graph"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cursor"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
@@ -50,6 +51,11 @@ type ThreadInput struct {
 	PageSize  int32
 	PageToken string
 	Sort      postsv1.ReplySort
+	// IncludeHiddenByAuthor defaults to true when TransparentRepliesEnabled is true (so clients render collapsed
+	// "Hidden by author" rows without an extra round-trip, and old clients omitting the field safely receive rows
+	// without leaking private data). Explicit false omits author-hidden replies.
+	IncludeHiddenByAuthor     *bool
+	TransparentRepliesEnabled bool
 }
 
 // Thread is the GetThread result. Parent/Root are nil when the focal post is a root, or when the context post
@@ -338,6 +344,10 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 			authorCands = append(authorCands, p)
 		}
 	}
+	includeHiddenByAuthor := true
+	if in.TransparentRepliesEnabled && in.IncludeHiddenByAuthor != nil {
+		includeHiddenByAuthor = *in.IncludeHiddenByAuthor
+	}
 	replyCands := make([]*Post, 0, len(docs))
 	for _, p := range docs {
 		if skip[p.ID] {
@@ -349,6 +359,10 @@ func (s *service) GetThread(ctx context.Context, callerUID string, in ThreadInpu
 			tally.hidden++
 		case communityHiddenFor(p, callerUID):
 			tally.communityHidden++
+		case p.ReplyModerationState == ReplyModStatePendingApproval && p.AuthorID != callerUID:
+			tally.hidden++
+		case in.TransparentRepliesEnabled && !includeHiddenByAuthor && p.HiddenByAuthor:
+			tally.hidden++
 		case !replyAllowed(snap, callerUID, p.AuthorID):
 			tally.noteBlockMute(snap, p.AuthorID)
 		default:
@@ -500,6 +514,8 @@ func (s *service) ListSubReplies(ctx context.Context, callerUID string, in SubRe
 			tally.hidden++
 		case communityHiddenFor(p, callerUID):
 			tally.communityHidden++
+		case p.ReplyModerationState == ReplyModStatePendingApproval && p.AuthorID != callerUID:
+			tally.hidden++
 		case !replyAllowed(snap, callerUID, p.AuthorID):
 			tally.noteBlockMute(snap, p.AuthorID)
 		default:
@@ -962,4 +978,53 @@ func (s *service) rowVisible(ctx context.Context, caller string, p *Post, snap g
 		return false, err
 	}
 	return s.aud.visibleAuthor(ctx, caller, p.AuthorID, snap)
+}
+
+type replyHiddenWriter interface {
+	SetReplyHidden(ctx context.Context, postID string, hidden bool) error
+}
+
+// SetReplyHidden implements ReplyHider: explicitly hides or unhides a reply in a conversation authored by callerUID.
+// Never reads or exposes the caller's block/mute graph; updates posts/{replyPostID}.hiddenByAuthor directly.
+func (s *service) SetReplyHidden(ctx context.Context, callerUID, idempotencyKey, replyPostID string, hidden bool) (bool, error) {
+	if !idempotency.KeyFormatValid(idempotencyKey) {
+		return false, apierr.Validation("idempotency_key", "idempotency_key must be 16-64 characters of [A-Za-z0-9_-]")
+	}
+	if err := validatePostID(replyPostID); err != nil {
+		return false, apierr.Validation("reply_post_id", "reply_post_id must be a 19-digit post id")
+	}
+	reply, err := s.Get(ctx, replyPostID)
+	if errors.Is(err, ErrNotFound) || reply == nil || reply.Hidden() || !reply.IsReply || reply.ConversationID == "" {
+		return false, s.notFound(ctx)
+	}
+	if err != nil {
+		return false, logger.RedactErr(fmt.Errorf("posts: set_reply_hidden: get reply: %w", err), callerUID)
+	}
+	rootAuthorID := reply.RootAuthorID
+	if rootAuthorID == "" {
+		root, err := s.Get(ctx, reply.ConversationID)
+		if errors.Is(err, ErrNotFound) || root == nil {
+			return false, s.notFound(ctx)
+		}
+		if err != nil {
+			return false, logger.RedactErr(fmt.Errorf("posts: set_reply_hidden: get root: %w", err), callerUID)
+		}
+		rootAuthorID = root.AuthorID
+	}
+	if rootAuthorID != callerUID {
+		return false, apierr.New(connect.CodePermissionDenied, commonv1.ErrorReason_ERROR_REASON_FORBIDDEN,
+			"only the conversation author can hide replies").WithMeta("reason", "not_author")
+	}
+	if reply.HiddenByAuthor == hidden {
+		return hidden, nil
+	}
+	w, ok := s.repo.(replyHiddenWriter)
+	if !ok {
+		return false, fmt.Errorf("posts: set_reply_hidden: repository does not support SetReplyHidden")
+	}
+	if err := w.SetReplyHidden(ctx, replyPostID, hidden); err != nil {
+		return false, logger.RedactErr(fmt.Errorf("posts: set_reply_hidden: write: %w", err), callerUID)
+	}
+	s.cache.DeletePost(replyPostID)
+	return hidden, nil
 }

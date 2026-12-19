@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
 	searchv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/search/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -427,8 +428,20 @@ func (r *postsRuntime) exploreFeedPage(ctx context.Context, uid string, pageSize
 		ps[i] = c.Post
 	}
 	views := r.views(ctx, uid, ps, fl)
+	explainerOn := r.fc != nil && r.fc.Enabled(uid, posts.FeedExplainerFlagName)
 	resp := &searchv1.ExploreFeedResponse{Items: make([]*searchv1.ExploreFeedItem, len(page))}
 	for i, c := range page {
+		if explainerOn && views[i] != nil {
+			// Precedence: FOLLOWED > LIST > COMMUNITY > TRENDING.
+			switch {
+			case c.Source == searchv1.ExploreFeedSource_EXPLORE_FEED_SOURCE_FOLLOWING || snap.Following[c.Post.AuthorID]:
+				views[i].FeedReason = postsv1.FeedReason_FEED_REASON_FOLLOWED
+			case c.Post.Community != nil && !c.Post.CommunityHidden:
+				views[i].FeedReason = postsv1.FeedReason_FEED_REASON_COMMUNITY
+			default:
+				views[i].FeedReason = postsv1.FeedReason_FEED_REASON_TRENDING
+			}
+		}
 		resp.Items[i] = &searchv1.ExploreFeedItem{Post: views[i], Source: c.Source}
 	}
 	if more {

@@ -91,6 +91,7 @@ type ScheduledDraft struct {
 	ReplyPolicy     ReplyPolicy
 	PaidPartnership bool
 	MadeWithAI      bool
+	ContentLabel    ContentLabel
 }
 
 // ScheduledPost is one users/{uid}/scheduled/{id} document.

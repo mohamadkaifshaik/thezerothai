@@ -79,6 +79,9 @@ const (
 	// ModerationAdminServiceResolveAppealProcedure is the fully-qualified name of the
 	// ModerationAdminService's ResolveAppeal RPC.
 	ModerationAdminServiceResolveAppealProcedure = "/dzeroth.moderation.v1.ModerationAdminService/ResolveAppeal"
+	// ModerationAdminServiceSetContentLockdownProcedure is the fully-qualified name of the
+	// ModerationAdminService's SetContentLockdown RPC.
+	ModerationAdminServiceSetContentLockdownProcedure = "/dzeroth.moderation.v1.ModerationAdminService/SetContentLockdown"
 )
 
 // ModerationServiceClient is a client for the dzeroth.moderation.v1.ModerationService service.
@@ -298,6 +301,9 @@ type ModerationAdminServiceClient interface {
 	// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
 	// ERROR_REASON_MODERATION_CONFLICT.
 	ResolveAppeal(context.Context, *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error)
+	// Place or lift content lockdown on a high-risk post (FEATURE_REPORT_INTEGRITY). While locked,
+	// new replies enter PENDING_APPROVAL (capped at 50) and reports are held for operator review.
+	SetContentLockdown(context.Context, *connect.Request[v1.SetContentLockdownRequest]) (*connect.Response[v1.SetContentLockdownResponse], error)
 }
 
 // NewModerationAdminServiceClient constructs a client for the
@@ -370,20 +376,27 @@ func NewModerationAdminServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveAppeal")),
 			connect.WithClientOptions(opts...),
 		),
+		setContentLockdown: connect.NewClient[v1.SetContentLockdownRequest, v1.SetContentLockdownResponse](
+			httpClient,
+			baseURL+ModerationAdminServiceSetContentLockdownProcedure,
+			connect.WithSchema(moderationAdminServiceMethods.ByName("SetContentLockdown")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // moderationAdminServiceClient implements ModerationAdminServiceClient.
 type moderationAdminServiceClient struct {
-	getStaffRole   *connect.Client[v1.GetStaffRoleRequest, v1.GetStaffRoleResponse]
-	listCases      *connect.Client[v1.ListCasesRequest, v1.ListCasesResponse]
-	getCase        *connect.Client[v1.GetCaseRequest, v1.GetCaseResponse]
-	claimCase      *connect.Client[v1.ClaimCaseRequest, v1.ClaimCaseResponse]
-	releaseCase    *connect.Client[v1.ReleaseCaseRequest, v1.ReleaseCaseResponse]
-	resolveCase    *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
-	enforceAccount *connect.Client[v1.EnforceAccountRequest, v1.EnforceAccountResponse]
-	listAppeals    *connect.Client[v1.ListAppealsRequest, v1.ListAppealsResponse]
-	resolveAppeal  *connect.Client[v1.ResolveAppealRequest, v1.ResolveAppealResponse]
+	getStaffRole       *connect.Client[v1.GetStaffRoleRequest, v1.GetStaffRoleResponse]
+	listCases          *connect.Client[v1.ListCasesRequest, v1.ListCasesResponse]
+	getCase            *connect.Client[v1.GetCaseRequest, v1.GetCaseResponse]
+	claimCase          *connect.Client[v1.ClaimCaseRequest, v1.ClaimCaseResponse]
+	releaseCase        *connect.Client[v1.ReleaseCaseRequest, v1.ReleaseCaseResponse]
+	resolveCase        *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
+	enforceAccount     *connect.Client[v1.EnforceAccountRequest, v1.EnforceAccountResponse]
+	listAppeals        *connect.Client[v1.ListAppealsRequest, v1.ListAppealsResponse]
+	resolveAppeal      *connect.Client[v1.ResolveAppealRequest, v1.ResolveAppealResponse]
+	setContentLockdown *connect.Client[v1.SetContentLockdownRequest, v1.SetContentLockdownResponse]
 }
 
 // GetStaffRole calls dzeroth.moderation.v1.ModerationAdminService.GetStaffRole.
@@ -431,6 +444,11 @@ func (c *moderationAdminServiceClient) ResolveAppeal(ctx context.Context, req *c
 	return c.resolveAppeal.CallUnary(ctx, req)
 }
 
+// SetContentLockdown calls dzeroth.moderation.v1.ModerationAdminService.SetContentLockdown.
+func (c *moderationAdminServiceClient) SetContentLockdown(ctx context.Context, req *connect.Request[v1.SetContentLockdownRequest]) (*connect.Response[v1.SetContentLockdownResponse], error) {
+	return c.setContentLockdown.CallUnary(ctx, req)
+}
+
 // ModerationAdminServiceHandler is an implementation of the
 // dzeroth.moderation.v1.ModerationAdminService service.
 type ModerationAdminServiceHandler interface {
@@ -469,6 +487,9 @@ type ModerationAdminServiceHandler interface {
 	// already decided appeal the same way is a replay; the other way is FAILED_PRECONDITION +
 	// ERROR_REASON_MODERATION_CONFLICT.
 	ResolveAppeal(context.Context, *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error)
+	// Place or lift content lockdown on a high-risk post (FEATURE_REPORT_INTEGRITY). While locked,
+	// new replies enter PENDING_APPROVAL (capped at 50) and reports are held for operator review.
+	SetContentLockdown(context.Context, *connect.Request[v1.SetContentLockdownRequest]) (*connect.Response[v1.SetContentLockdownResponse], error)
 }
 
 // NewModerationAdminServiceHandler builds an HTTP handler from the service implementation. It
@@ -536,6 +557,12 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 		connect.WithSchema(moderationAdminServiceMethods.ByName("ResolveAppeal")),
 		connect.WithHandlerOptions(opts...),
 	)
+	moderationAdminServiceSetContentLockdownHandler := connect.NewUnaryHandler(
+		ModerationAdminServiceSetContentLockdownProcedure,
+		svc.SetContentLockdown,
+		connect.WithSchema(moderationAdminServiceMethods.ByName("SetContentLockdown")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.moderation.v1.ModerationAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ModerationAdminServiceGetStaffRoleProcedure:
@@ -556,6 +583,8 @@ func NewModerationAdminServiceHandler(svc ModerationAdminServiceHandler, opts ..
 			moderationAdminServiceListAppealsHandler.ServeHTTP(w, r)
 		case ModerationAdminServiceResolveAppealProcedure:
 			moderationAdminServiceResolveAppealHandler.ServeHTTP(w, r)
+		case ModerationAdminServiceSetContentLockdownProcedure:
+			moderationAdminServiceSetContentLockdownHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -599,4 +628,8 @@ func (UnimplementedModerationAdminServiceHandler) ListAppeals(context.Context, *
 
 func (UnimplementedModerationAdminServiceHandler) ResolveAppeal(context.Context, *connect.Request[v1.ResolveAppealRequest]) (*connect.Response[v1.ResolveAppealResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.ResolveAppeal is not implemented"))
+}
+
+func (UnimplementedModerationAdminServiceHandler) SetContentLockdown(context.Context, *connect.Request[v1.SetContentLockdownRequest]) (*connect.Response[v1.SetContentLockdownResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.moderation.v1.ModerationAdminService.SetContentLockdown is not implemented"))
 }

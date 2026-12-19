@@ -80,6 +80,13 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	if (in.PaidPartnership || in.MadeWithAI) && !in.DisclosureEnabled {
 		return nil, featureDisabled("content_disclosure")
 	}
+	if in.ContentLabel != int32(postsv1.ContentLabel_CONTENT_LABEL_UNSPECIFIED) && !in.ContentLabelsEnabled {
+		return nil, featureDisabled(ContentLabelsFlagName)
+	}
+	contentLabel, ok := parseContentLabel(in.ContentLabel)
+	if !ok {
+		return nil, apierr.Validation("content_label", "invalid content_label")
+	}
 	// polls comes after content_disclosure: a poll with FEATURE_POLLS off for the caller is FEATURE_DISABLED.
 	if in.Poll != nil && !in.PollsEnabled {
 		return nil, featureDisabled("polls")
@@ -206,6 +213,9 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	if in.CommunityID != "" {
 		hashBase += "|community=" + in.CommunityID
 	}
+	if contentLabel != ContentLabelUnspecified {
+		hashBase += "|label=" + string(contentLabel)
+	}
 	reqHash := idempotency.HashRequest(hashBase)
 	reqHash = articleRequestHash(reqHash, in.Article)
 	reqHash = beaconRequestHash(reqHash, in.BeaconID)
@@ -228,7 +238,7 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 			Kind:     KindPost, Text: parsed.Text,
 			Hashtags: hashtags, Mentions: mentions,
 			Visibility: VisibilityPublic, SnapshotVersion: snapshotVersion,
-			PaidPartnership: in.PaidPartnership, MadeWithAI: in.MadeWithAI,
+			PaidPartnership: in.PaidPartnership, MadeWithAI: in.MadeWithAI, ContentLabel: contentLabel,
 			ReplyPolicy:  policy, // a reply's is replaced by the parent's in applyReply
 			RootAuthorID: uid,    // a reply's is replaced by the root's in applyReply
 		},
@@ -243,6 +253,9 @@ func (s *service) Create(ctx context.Context, uid string, in CreateInput) (_ *Po
 	params.Draft.LinkKeys = PostLinkKeys(scanText)
 	if parent != nil {
 		applyReply(&params, parent)
+		if parent.IsLockedDown(s.now()) {
+			params.Draft.ReplyModerationState = ReplyModStatePendingApproval
+		}
 	}
 	if quoted != nil {
 		applyQuote(&params, quoted)

@@ -276,6 +276,22 @@ message Profile {
   string public_id = 21 [(dzeroth.common.v1.user_ref) = USER_REF_KIND_PUBLIC_ID];
   // Optional public status shown under the display name. Empty when unset.
   string profile_status = 22;
+  // True when default_reply_policy restricts replies (FOLLOWING or MENTIONED_ONLY). Derived on read from
+  // users/{uid}.defaultReplyPolicy with 0 extra reads. Omitted (false) while FEATURE_TRANSPARENT_REPLIES is globally off.
+  bool limits_replies = 23;
+  // Account's default reply policy for new posts. UNSPECIFIED == EVERYONE. Omitted while FEATURE_TRANSPARENT_REPLIES is globally off.
+  DefaultReplyPolicy default_reply_policy = 24;
+  // Account verification tier (FEATURE_ACCOUNT_RISK): unverified -> email_verified -> phone_verified.
+  // Omitted (UNSPECIFIED) while FEATURE_ACCOUNT_RISK is globally off.
+  dzeroth.common.v1.VerificationTier verification_tier = 25;
+}
+
+// Account-level default reply policy (mirrors posts.v1.ReplyPolicy without importing posts).
+enum DefaultReplyPolicy {
+  DEFAULT_REPLY_POLICY_UNSPECIFIED = 0;
+  DEFAULT_REPLY_POLICY_EVERYONE = 1;
+  DEFAULT_REPLY_POLICY_FOLLOWING = 2;
+  DEFAULT_REPLY_POLICY_MENTIONED_ONLY = 3;
 }
 
 // Who may start a direct message with an account. Existing accepted conversations always keep working.
@@ -418,6 +434,9 @@ message UpdateProfileRequest {
   optional DmPolicy dm_policy = 10;
   // At most 30 code points after trim and NFC, on one line. "" clears it.
   optional string profile_status = 12;
+  // Account's default reply policy. Setting FOLLOWING or MENTIONED_ONLY requires FEATURE_TRANSPARENT_REPLIES on for
+  // the caller; EVERYONE is always accepted (the undo rule). UNSPECIFIED => VALIDATION "default_reply_policy".
+  optional DefaultReplyPolicy default_reply_policy = 13;
 }
 
 message UpdateProfileResponse {

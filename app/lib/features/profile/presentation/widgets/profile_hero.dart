@@ -375,6 +375,10 @@ class _ProfileHero extends StatelessWidget {
               ),
             ),
           ],
+          if (profile.limitsReplies) ...[
+            SizedBox(height: m.gap),
+            const ReplyLimitsNotice(),
+          ],
           if (interactive)
             for (final uri in {
               ...postLinks(profile.bio),

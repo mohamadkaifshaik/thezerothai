@@ -67,6 +67,13 @@ const (
 // top of FlagName; defined here because media must not import config consumers.
 const GifFlagName = "gif"
 
+// ContentDisclosureFlagName is the wire name of FEATURE_CONTENT_DISCLOSURE. Setting is_ai_generated on
+// UploadItem needs it on for the caller on top of FlagName.
+const ContentDisclosureFlagName = "content_disclosure"
+
+// VideoLabelAIGenerated is bit 8 of MediaRef.video_labels (discloses AI-generated video).
+const VideoLabelAIGenerated uint32 = 8
+
 // Limits.
 const (
 	// Separate the post attachment limit from the signed upload batch size.
@@ -108,8 +115,9 @@ type Ref struct {
 	Height   int
 	Blurhash string
 	// ContentType is the full object's type (common.MediaRef.content_type).
-	ContentType string
-	VideoLabels uint32
+	ContentType   string
+	VideoLabels   uint32
+	IsAIGenerated bool
 }
 
 // Errors.
@@ -201,6 +209,7 @@ type UploadItem struct {
 	// ThumbContentType is the thumbnail's type: "" means the same as ContentType.
 	ThumbContentType string
 	VideoLabels      uint32
+	IsAIGenerated    bool
 	// PartMD5s are the base64 MD5s of a video's UploadPartBytes parts (exactly PartCount(FullBytes) of them) when it is
 	// uploaded in parts; FullMD5 is then empty and FullCRC32C (base64, big-endian) is required. Empty = one PUT.
 	PartMD5s   []string

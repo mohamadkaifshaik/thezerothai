@@ -37,6 +37,24 @@ final $typed_data.Uint8List accountStatusDescriptor = $convert.base64Decode(
     'VOVF9TVEFUVVNfQUNUSVZFEAESHAoYQUNDT1VOVF9TVEFUVVNfU1VTUEVOREVEEAISGwoXQUND'
     'T1VOVF9TVEFUVVNfREVMRVRJTkcQAw==');
 
+@$core.Deprecated('Use defaultReplyPolicyDescriptor instead')
+const DefaultReplyPolicy$json = {
+  '1': 'DefaultReplyPolicy',
+  '2': [
+    {'1': 'DEFAULT_REPLY_POLICY_UNSPECIFIED', '2': 0},
+    {'1': 'DEFAULT_REPLY_POLICY_EVERYONE', '2': 1},
+    {'1': 'DEFAULT_REPLY_POLICY_FOLLOWING', '2': 2},
+    {'1': 'DEFAULT_REPLY_POLICY_MENTIONED_ONLY', '2': 3},
+  ],
+};
+
+/// Descriptor for `DefaultReplyPolicy`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List defaultReplyPolicyDescriptor = $convert.base64Decode(
+    'ChJEZWZhdWx0UmVwbHlQb2xpY3kSJAogREVGQVVMVF9SRVBMWV9QT0xJQ1lfVU5TUEVDSUZJRU'
+    'QQABIhCh1ERUZBVUxUX1JFUExZX1BPTElDWV9FVkVSWU9ORRABEiIKHkRFRkFVTFRfUkVQTFlf'
+    'UE9MSUNZX0ZPTExPV0lORxACEicKI0RFRkFVTFRfUkVQTFlfUE9MSUNZX01FTlRJT05FRF9PTk'
+    'xZEAM=');
+
 @$core.Deprecated('Use dmPolicyDescriptor instead')
 const DmPolicy$json = {
   '1': 'DmPolicy',
@@ -160,6 +178,23 @@ const Profile$json = {
     },
     {'1': 'public_id', '3': 21, '4': 1, '5': 9, '8': {}, '10': 'publicId'},
     {'1': 'profile_status', '3': 22, '4': 1, '5': 9, '10': 'profileStatus'},
+    {'1': 'limits_replies', '3': 23, '4': 1, '5': 8, '10': 'limitsReplies'},
+    {
+      '1': 'default_reply_policy',
+      '3': 24,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.DefaultReplyPolicy',
+      '10': 'defaultReplyPolicy'
+    },
+    {
+      '1': 'verification_tier',
+      '3': 25,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.common.v1.VerificationTier',
+      '10': 'verificationTier'
+    },
   ],
   '9': [
     {'1': 13, '2': 14},
@@ -183,8 +218,11 @@ final $typed_data.Uint8List profileDescriptor = $convert.base64Decode(
     'cHRpb25WZXJpZmllZBIjCg1yZWFkX3JlY2VpcHRzGBQgASgIUgxyZWFkUmVjZWlwdHMSOgoJZG'
     '1fcG9saWN5GBMgASgOMh0uZHplcm90aC5pZGVudGl0eS52MS5EbVBvbGljeVIIZG1Qb2xpY3kS'
     'IQoJcHVibGljX2lkGBUgASgJQgTo4BgDUghwdWJsaWNJZBIlCg5wcm9maWxlX3N0YXR1cxgWIA'
-    'EoCVINcHJvZmlsZVN0YXR1c0oECA0QDkoECA4QD1IKYmFubmVyX3VybFIQYmFubmVyX3RodW1i'
-    'X3VybA==');
+    'EoCVINcHJvZmlsZVN0YXR1cxIlCg5saW1pdHNfcmVwbGllcxgXIAEoCFINbGltaXRzUmVwbGll'
+    'cxJZChRkZWZhdWx0X3JlcGx5X3BvbGljeRgYIAEoDjInLmR6ZXJvdGguaWRlbnRpdHkudjEuRG'
+    'VmYXVsdFJlcGx5UG9saWN5UhJkZWZhdWx0UmVwbHlQb2xpY3kSUAoRdmVyaWZpY2F0aW9uX3Rp'
+    'ZXIYGSABKA4yIy5kemVyb3RoLmNvbW1vbi52MS5WZXJpZmljYXRpb25UaWVyUhB2ZXJpZmljYX'
+    'Rpb25UaWVySgQIDRAOSgQIDhAPUgpiYW5uZXJfdXJsUhBiYW5uZXJfdGh1bWJfdXJs');
 
 @$core.Deprecated('Use createProfileRequestDescriptor instead')
 const CreateProfileRequest$json = {
@@ -503,6 +541,16 @@ const UpdateProfileRequest$json = {
       '10': 'profileStatus',
       '17': true
     },
+    {
+      '1': 'default_reply_policy',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.dzeroth.identity.v1.DefaultReplyPolicy',
+      '9': 10,
+      '10': 'defaultReplyPolicy',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_display_name'},
@@ -515,6 +563,7 @@ const UpdateProfileRequest$json = {
     {'1': '_read_receipts'},
     {'1': '_dm_policy'},
     {'1': '_profile_status'},
+    {'1': '_default_reply_policy'},
   ],
   '9': [
     {'1': 6, '2': 7},
@@ -532,10 +581,12 @@ final $typed_data.Uint8List updateProfileRequestDescriptor = $convert.base64Deco
     '5uZWRfcG9zdF9pZBgJIAEoCUgGUgxwaW5uZWRQb3N0SWSIAQESKAoNcmVhZF9yZWNlaXB0cxgL'
     'IAEoCEgHUgxyZWFkUmVjZWlwdHOIAQESPwoJZG1fcG9saWN5GAogASgOMh0uZHplcm90aC5pZG'
     'VudGl0eS52MS5EbVBvbGljeUgIUghkbVBvbGljeYgBARIqCg5wcm9maWxlX3N0YXR1cxgMIAEo'
-    'CUgJUg1wcm9maWxlU3RhdHVziAEBQg8KDV9kaXNwbGF5X25hbWVCBgoEX2Jpb0ISChBfYXZhdG'
-    'FyX21lZGlhX2lkQg0KC19pc19wcml2YXRlQgsKCV9sb2NhdGlvbkIKCghfd2Vic2l0ZUIRCg9f'
-    'cGlubmVkX3Bvc3RfaWRCEAoOX3JlYWRfcmVjZWlwdHNCDAoKX2RtX3BvbGljeUIRCg9fcHJvZm'
-    'lsZV9zdGF0dXNKBAgGEAdSD2Jhbm5lcl9tZWRpYV9pZA==');
+    'CUgJUg1wcm9maWxlU3RhdHVziAEBEl4KFGRlZmF1bHRfcmVwbHlfcG9saWN5GA0gASgOMicuZH'
+    'plcm90aC5pZGVudGl0eS52MS5EZWZhdWx0UmVwbHlQb2xpY3lIClISZGVmYXVsdFJlcGx5UG9s'
+    'aWN5iAEBQg8KDV9kaXNwbGF5X25hbWVCBgoEX2Jpb0ISChBfYXZhdGFyX21lZGlhX2lkQg0KC1'
+    '9pc19wcml2YXRlQgsKCV9sb2NhdGlvbkIKCghfd2Vic2l0ZUIRCg9fcGlubmVkX3Bvc3RfaWRC'
+    'EAoOX3JlYWRfcmVjZWlwdHNCDAoKX2RtX3BvbGljeUIRCg9fcHJvZmlsZV9zdGF0dXNCFwoVX2'
+    'RlZmF1bHRfcmVwbHlfcG9saWN5SgQIBhAHUg9iYW5uZXJfbWVkaWFfaWQ=');
 
 @$core.Deprecated('Use updateProfileResponseDescriptor instead')
 const UpdateProfileResponse$json = {

@@ -65,6 +65,11 @@ type Profile struct {
 	// DMPolicy is who may start a direct message with the account (F9); "" = DMPolicyEveryoneRequests, the stored default.
 	// A plain string type so Profile stays comparable. Omitted from the RPC responses while dm_policy is globally off.
 	DMPolicy DMPolicy
+	// DefaultReplyPolicy is the account's default reply policy for new posts; "" = EVERYONE.
+	// Omitted from RPC responses while FEATURE_TRANSPARENT_REPLIES is globally off.
+	DefaultReplyPolicy DefaultReplyPolicy
+	// VerificationTier is the account's verification tier (FEATURE_ACCOUNT_RISK).
+	VerificationTier VerificationTier
 	// HomeTabsEnc is users/{uid}.homeTabs in a comparable, immutable form (Profile must stay comparable: UpdateProfile detects a
 	// no-op with ==). Read it with HomeTabs(); only HomeTabsAdapter writes it.
 	HomeTabsEnc string
@@ -142,6 +147,25 @@ const (
 // EVERYONE_REQUESTS is never gated (the undo rule). While it is globally off Profile.dm_policy is omitted from every
 // response, and messaging ignores a stored FOLLOWING_ONLY (it applies only to a recipient with the flag on).
 const DMPolicyFlag = "dm_policy"
+
+// DefaultReplyPolicy is the account-level default reply policy. The strings are the stored values; "" is EVERYONE.
+type DefaultReplyPolicy string
+
+const (
+	DefaultReplyPolicyEveryone      DefaultReplyPolicy = ""
+	DefaultReplyPolicyFollowing     DefaultReplyPolicy = "FOLLOWING"
+	DefaultReplyPolicyMentionedOnly DefaultReplyPolicy = "MENTIONED_ONLY"
+)
+
+// Restricted reports whether p limits who can reply.
+func (p DefaultReplyPolicy) Restricted() bool {
+	return p == DefaultReplyPolicyFollowing || p == DefaultReplyPolicyMentionedOnly
+}
+
+// TransparentRepliesFlag is the wire name of FEATURE_TRANSPARENT_REPLIES. It gates SETTING a restrictive
+// DefaultReplyPolicy via UpdateProfile (EVERYONE is never gated — the undo rule), and omits Profile.limits_replies /
+// default_reply_policy while globally off.
+const TransparentRepliesFlag = "transparent_replies"
 
 // ProfileTarget is the GetProfile oneof: exactly one of UserID/Handle/PublicID is set. PublicID is served only to a
 // caller with public_ids on; for anyone else the target counts as empty (VALIDATION field=target, as before the arm).
@@ -242,6 +266,9 @@ type UpdateProfileParams struct {
 	// DMPolicy (F9): nil = unchanged. Setting DMPolicyFollowingOnly needs FEATURE_DM_POLICY on for the caller
 	// (FEATURE_DISABLED feature=dm_policy, before any read); DMPolicyEveryoneRequests never does.
 	DMPolicy *DMPolicy
+	// DefaultReplyPolicy: nil = unchanged. Setting a restrictive policy needs FEATURE_TRANSPARENT_REPLIES on for the
+	// caller; DefaultReplyPolicyEveryone never does.
+	DefaultReplyPolicy *DefaultReplyPolicy
 }
 
 // Service is the Connect handler's dependency and the only thing server.go talks to.

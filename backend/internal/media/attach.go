@@ -61,7 +61,8 @@ func (l *Library) ref(d *Doc) Ref {
 	return Ref{
 		ID: d.ID, URL: l.publicBaseURL + "/" + d.PublicPath, ThumbURL: l.publicBaseURL + "/" + d.ThumbPath,
 		Width: d.Width, Height: d.Height, Blurhash: d.Blurhash, ContentType: d.ContentType,
-		VideoLabels: d.VideoLabels,
+		VideoLabels:   d.VideoLabels,
+		IsAIGenerated: d.IsAIGenerated || (d.VideoLabels&VideoLabelAIGenerated) != 0,
 	}
 }
 

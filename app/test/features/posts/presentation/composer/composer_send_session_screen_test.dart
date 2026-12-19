@@ -38,6 +38,7 @@ class _SwitchingServer extends FakePostsServer {
     DraftPoll? poll,
     String communityId = '',
     String beaconId = '',
+    ContentLabel contentLabel = ContentLabel.CONTENT_LABEL_UNSPECIFIED,
   }) async {
     final view = await super.createPost(
       idempotencyKey: idempotencyKey,
@@ -50,6 +51,7 @@ class _SwitchingServer extends FakePostsServer {
       poll: poll,
       communityId: communityId,
       beaconId: beaconId,
+      contentLabel: contentLabel,
     );
     epoch.end();
     return view;

@@ -253,7 +253,7 @@ type postsMediaClaim struct{ c *media.Claim }
 func (m postsMediaClaim) Refs() []posts.MediaRef {
 	out := make([]posts.MediaRef, len(m.c.Refs))
 	for i, r := range m.c.Refs {
-		out[i] = posts.MediaRef{ID: r.ID, URL: r.URL, ThumbURL: r.ThumbURL, Width: r.Width, Height: r.Height, Blurhash: r.Blurhash, ContentType: r.ContentType, VideoLabels: r.VideoLabels}
+		out[i] = posts.MediaRef{ID: r.ID, URL: r.URL, ThumbURL: r.ThumbURL, Width: r.Width, Height: r.Height, Blurhash: r.Blurhash, ContentType: r.ContentType, VideoLabels: r.VideoLabels, IsAIGenerated: r.IsAIGenerated}
 	}
 	return out
 }

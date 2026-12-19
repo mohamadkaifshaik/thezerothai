@@ -16,6 +16,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/riskhash"
 )
 
 // FlagChecker is the minimal seam the handler needs from pkg/platform/flags.Registry.
@@ -32,8 +33,15 @@ type Server struct {
 	svc   Service
 	flags FlagChecker
 	// enf serves GetMyEnforcements and SubmitAppeal (WithEnforcements).
-	enf EnforcementStore
-	now func() time.Time
+	enf    EnforcementStore
+	hasher *riskhash.Hasher
+	now    func() time.Time
+}
+
+// WithRiskHasher attaches a keyed HMAC hasher for Phase 2 report clustering (FEATURE_REPORT_INTEGRITY).
+func (s *Server) WithRiskHasher(h *riskhash.Hasher) *Server {
+	s.hasher = h
+	return s
 }
 
 // NewServer builds the Connect handler. Use with moderationv1connect.NewModerationServiceHandler.
@@ -67,15 +75,28 @@ func (s *Server) ReportContent(ctx context.Context, req *connect.Request[moderat
 			return nil, err
 		}
 	}
+	if !riskhash.ValidDeviceToken(m.GetDeviceToken()) {
+		return nil, apierr.Validation("device_token", "device_token must be at most 128 printable characters")
+	}
+	integrityOn := s.flags != nil && s.flags.Enabled(uid, ReportIntegrityFlagName)
+	var devHash, subHash string
+	if integrityOn && s.hasher != nil {
+		scope := CaseID(targetType, m.GetTargetId())
+		devHash = s.hasher.Device(scope, m.GetDeviceToken())
+		subHash = s.hasher.Subnet(scope, req.Header())
+	}
 	ctx, cancel := context.WithTimeout(ctx, reportDeadline)
 	defer cancel()
 	res, err := s.svc.Report(ctx, uid, ReportInput{
-		IdempotencyKey: m.GetIdempotencyKey(),
-		TargetType:     targetType,
-		TargetID:       m.GetTargetId(),
-		Reason:         reasonFromProto(m.GetReason()),
-		Note:           m.GetNote(),
-		MessagePayload: m.GetMessagePayload(),
+		IdempotencyKey:   m.GetIdempotencyKey(),
+		TargetType:       targetType,
+		TargetID:         m.GetTargetId(),
+		Reason:           reasonFromProto(m.GetReason()),
+		Note:             m.GetNote(),
+		MessagePayload:   m.GetMessagePayload(),
+		DeviceHash:       devHash,
+		SubnetHash:       subHash,
+		IntegrityEnabled: integrityOn,
 	})
 	if err != nil {
 		return nil, err
