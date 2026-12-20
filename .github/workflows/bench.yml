@@ -1,0 +1,68 @@
+name: Bench
+
+# On demand only (audit Milestone 2): the Go benchmarks (`make bench`) twice on one runner, so the second run is an A/A
+# control, then benchstat of the two. The raw runs are kept as an artifact: download one as the baseline and compare a later
+# run of a change against it with benchstat. Nothing here deploys or writes anywhere.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: "Benchmark regexp (make bench BENCH=...)"
+        required: false
+        default: "."
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go-bench:
+    name: Go benchmarks, A/A
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.12"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Benchmarks, run A
+        env:
+          BENCH: ${{ inputs.bench }}
+        run: make bench BENCH="$BENCH" BENCH_OUT=bench-a.txt
+
+      - name: Benchmarks, run B (A/A control)
+        env:
+          BENCH: ${{ inputs.bench }}
+        run: make bench BENCH="$BENCH" BENCH_OUT=bench-b.txt
+
+      - name: benchstat A vs B
+        working-directory: backend
+        run: |
+          go run golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce bench-a.txt bench-b.txt | tee benchstat-aa.txt
+          {
+            echo "## Go benchmarks (${GITHUB_SHA::7})"
+            echo
+            echo "Run B against run A of the same commit: every row should be \`~\`. The spread is the noise floor."
+            echo
+            echo '```'
+            cat benchstat-aa.txt
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-${{ github.sha }}
+          path: |
+            backend/bench-a.txt
+            backend/bench-b.txt
+            backend/benchstat-aa.txt
