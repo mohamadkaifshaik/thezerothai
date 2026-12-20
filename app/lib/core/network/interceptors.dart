@@ -176,6 +176,86 @@ final class RequestSessionGuard {
   }
 }
 
+/// Bounds every unary call with a deadline (audit H3). Without one, a call on
+/// a half-dead socket (a Wi-Fi to mobile handover, a captive network) waited
+/// until the OS gave up on TCP, which takes minutes, and anything that
+/// coalesces behind an in-flight call (onboarding's refresh, a cubit's
+/// `refreshing` guard) waited with it. Reads get [readTimeout], writes
+/// [writeTimeout]; both sit above the server's own bounds (a 25 s handler
+/// deadline inside Cloud Run's 30 s), so an answer that is coming is never cut
+/// off. A caller's earlier deadline wins. Outermost of the retrying layers, so
+/// the deadline covers every retry attempt ([RetryInterceptor] reads it).
+/// When it fires the HTTP request is aborted and the call fails with
+/// `DEADLINE_EXCEEDED`. The timer is cancelled as soon as the call ends.
+final class DeadlineInterceptor {
+  const DeadlineInterceptor({
+    this.readTimeout = const Duration(seconds: 30),
+    this.writeTimeout = const Duration(seconds: 40),
+  });
+
+  final Duration readTimeout;
+  final Duration writeTimeout;
+
+  connect.AnyFn<I, O> call<I extends Object, O extends Object>(
+    connect.AnyFn<I, O> next,
+  ) {
+    return (request) async {
+      if (request is! connect.UnaryRequest<I, O>) return next(request);
+      final timeout =
+          request.spec.idempotency == connect.Idempotency.noSideEffects
+          ? readTimeout
+          : writeTimeout;
+      final signal = _TimerSignal(request.signal, timeout);
+      try {
+        return await next(
+          connect.UnaryRequest<I, O>(
+            request.spec,
+            request.url,
+            request.headers,
+            request.message,
+            signal,
+          ),
+        );
+      } finally {
+        signal.dispose();
+      }
+    };
+  }
+}
+
+/// An abort signal that fires `DEADLINE_EXCEEDED` after a timeout, or with
+/// its parent, whichever comes first. Unlike connect's `TimeoutSignal` its
+/// timer is cancelled by [dispose], so a finished call leaves no timer behind.
+final class _TimerSignal implements connect.AbortSignal {
+  _TimerSignal(connect.AbortSignal parent, Duration timeout)
+    : deadline = _earlier(parent.deadline, DateTime.now().add(timeout)) {
+    _timer = Timer(timeout, () {
+      if (_fired.isCompleted) return;
+      _fired.complete(
+        connect.ConnectException(
+          connect.Code.deadlineExceeded,
+          'The server did not answer in time.',
+        ),
+      );
+    });
+    future = Future.any([parent.future, _fired.future]);
+  }
+
+  final _fired = Completer<connect.ConnectException>();
+  late final Timer _timer;
+
+  @override
+  final DateTime? deadline;
+
+  @override
+  late final Future<connect.ConnectException> future;
+
+  void dispose() => _timer.cancel();
+
+  static DateTime _earlier(DateTime? a, DateTime b) =>
+      a != null && a.isBefore(b) ? a : b;
+}
+
 /// Retries transient failures with jittered exponential backoff, but only for
 /// calls the server marked side-effect-free (`Idempotency.noSideEffects` —
 /// e.g. GetMe, GetProfile, CheckHandleAvailability). Mutations are never
