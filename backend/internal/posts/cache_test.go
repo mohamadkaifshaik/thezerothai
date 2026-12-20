@@ -251,3 +251,25 @@ func TestCache_AuthorRecentManyMatchesAuthorRecent(t *testing.T) {
 		t.Fatal("the stale entry AuthorRecentMany met should be evicted, as AuthorRecent evicts it")
 	}
 }
+
+// TestOwnLogSweepIsRateLimited pins that a large own-write log (more than ownLogSweepAt live authors) is swept at most
+// once per ttl/ownLogSweepEvery, not on every write (each sweep scans both maps under c.mu), and that expired records
+// are still dropped once the interval has passed.
+func TestOwnLogSweepIsRateLimited(t *testing.T) {
+	c, clk := newClockedCache(time.Minute)
+	const authors = 3 * ownLogSweepAt
+	for i := range authors {
+		c.PrependOwn(&Post{ID: fmt.Sprintf("p%05d", i), AuthorID: fmt.Sprintf("a%05d", i), CreatedAt: clk.t})
+	}
+	if c.sweeps > 1 {
+		t.Fatalf("%d live authors written inside one interval swept %d times, want at most 1", authors, c.sweeps)
+	}
+	clk.t = clk.t.Add(time.Minute) // every record above has expired
+	c.PrependOwn(&Post{ID: "late", AuthorID: "late-author", CreatedAt: clk.t})
+	c.mu.Lock()
+	n := len(c.ownLog)
+	c.mu.Unlock()
+	if n != 1 {
+		t.Fatalf("own log holds %d authors after the ttl, want only the new one", n)
+	}
+}

@@ -4,15 +4,17 @@ package moderation
 
 import (
 	"context"
-	"sync"
 	"time"
+
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 )
 
 // RestrictionTTL is how long an instance trusts a read summary: a new restriction, or an overturned one, takes effect
 // within this long.
 const RestrictionTTL = 60 * time.Second
 
-// maxCachedRestrictions bounds the cache; past it the cache starts over (a burst of reads, never unbounded memory).
+// maxCachedRestrictions bounds the cache; past it the least recently used entry is evicted per new one (never the
+// whole cache at once, which made every cached account reread together).
 const maxCachedRestrictions = 50_000
 
 // RestrictionSource reads one account's summary (FirestoreRepo implements it).
@@ -29,8 +31,8 @@ type cachedRestrictions struct {
 type RestrictionCache struct {
 	src RestrictionSource
 	now func() time.Time
-	mu  sync.Mutex
-	m   map[string]cachedRestrictions
+	// m bounds memory by LRU eviction only (no TTL of its own): freshness is the entry's read time against now.
+	m *cache.LRU[string, cachedRestrictions]
 }
 
 // NewRestrictionCache wraps src; now nil means time.Now.
@@ -38,16 +40,14 @@ func NewRestrictionCache(src RestrictionSource, now func() time.Time) *Restricti
 	if now == nil {
 		now = time.Now
 	}
-	return &RestrictionCache{src: src, now: now, m: map[string]cachedRestrictions{}}
+	return &RestrictionCache{src: src, now: now, m: cache.New[string, cachedRestrictions](maxCachedRestrictions, 0)}
 }
 
 // Get returns uid's summary, from the cache when it is younger than RestrictionTTL. A read error is returned and not
 // cached.
 func (c *RestrictionCache) Get(ctx context.Context, uid string) (Restrictions, error) {
 	now := c.now()
-	c.mu.Lock()
-	v, ok := c.m[uid]
-	c.mu.Unlock()
+	v, ok := c.m.Get(uid)
 	if ok && now.Sub(v.at) < RestrictionTTL {
 		return v.r, nil
 	}
@@ -55,11 +55,6 @@ func (c *RestrictionCache) Get(ctx context.Context, uid string) (Restrictions, e
 	if err != nil {
 		return Restrictions{}, err
 	}
-	c.mu.Lock()
-	if len(c.m) >= maxCachedRestrictions {
-		c.m = map[string]cachedRestrictions{}
-	}
-	c.m[uid] = cachedRestrictions{r: r, at: now}
-	c.mu.Unlock()
+	c.m.Set(uid, cachedRestrictions{r: r, at: now})
 	return r, nil
 }
