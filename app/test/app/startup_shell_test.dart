@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dzeroth/app/startup_shell.dart';
 import 'package:dzeroth/app/app_config.dart';
+import 'package:dzeroth/core/storage/cache_database_open.dart';
 import 'package:dzeroth/core/widgets/states/splash_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -136,6 +137,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ready'), findsOneWidget);
       expect(events, ['firebase', 'open', 'consent', 'telemetry', 'listeners']);
+    },
+  );
+
+  testWidgets(
+    'storage waits for its whole fallback chain, not the shorter shell timeout',
+    (tester) async {
+      final opened = Completer<void>();
+      var finished = false;
+      await tester.pumpWidget(
+        StartupShell(
+          timeout: timeout,
+          start: (steps) async {
+            await steps.run<void>(StartupStage.storage, () => opened.future);
+            finished = true;
+            return done;
+          },
+        ),
+      );
+      await tester.pump();
+      // Past the shell's timeout, inside the fallback chain: no error yet.
+      await tester.pump(kCacheOpenTimeout + kInMemoryCacheOpenTimeout);
+      expect(find.text('Retry'), findsNothing);
+      opened.complete();
+      await tester.pumpAndSettle();
+      expect(finished, isTrue);
+      expect(find.text('Ready'), findsOneWidget);
     },
   );
 

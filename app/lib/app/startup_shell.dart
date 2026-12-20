@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/storage/cache_database_open.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/states/splash_screen.dart';
 import '../core/widgets/states/service_paused_view.dart';
@@ -56,7 +57,7 @@ class StartupSteps {
             pending = null;
             Error.throwWithStackTrace(error, stack);
           });
-          final value = await pending!.timeout(_timeout);
+          final value = await pending!.timeout(_timeoutOf(stage));
           if (_disposed) throw StateError('Startup closed');
           return value;
         } on AppConfigError {
@@ -80,6 +81,16 @@ class StartupSteps {
       rethrow;
     }
   }
+
+  /// The storage stage waits for its whole fallback chain (the on-disk cache,
+  /// then the in-memory one) plus a margin: with the shell's shorter timeout
+  /// the stage timed out exactly when the fallback was about to answer, so a
+  /// stalled web worker showed an error instead of starting on the session
+  /// cache (audit M6).
+  Duration _timeoutOf(StartupStage stage) =>
+      stage == StartupStage.storage && _timeout < kStorageStageTimeout
+      ? kStorageStageTimeout
+      : _timeout;
 
   void _dispose() {
     _disposed = true;
