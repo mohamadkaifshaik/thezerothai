@@ -267,21 +267,26 @@ func (s *Server) readChunks(ctx context.Context, cs []chunkState, w posts.Window
 // so far (chunks and the author-recent pseudo source together), or every filled chunk when fewer than limit are known.
 // Only such a chunk can hold an unseen post above the cut, so at most limit chunks are refilled. It returns how many.
 func markRefills(cs []chunkState, extra []Source, limit int) int {
-	var all []posts.Position
+	// The cut is the limit-th position of all known posts, duplicates counted, newest first: read limit posts off the
+	// runs of every source instead of sorting them all.
+	var h runHeap
 	for _, src := range extra {
-		for _, p := range src.Posts {
-			all = append(all, PositionOf(p))
-		}
+		h = h.appendRuns(src.Posts, nil)
 	}
 	for i := range cs {
-		for _, p := range cs[i].posts {
-			all = append(all, PositionOf(p))
-		}
+		h = h.appendRuns(cs[i].posts, nil)
 	}
+	h.init()
 	var cut *posts.Position
-	if len(all) >= limit {
-		sort.Slice(all, func(i, j int) bool { return Compare(all[i], all[j]) < 0 })
-		cut = &all[limit-1]
+	for k := 1; k <= limit; k++ {
+		p := h.pop()
+		if p == nil {
+			break // fewer than limit known
+		}
+		if k == limit {
+			pos := PositionOf(p)
+			cut = &pos
+		}
 	}
 	n := 0
 	for i := range cs {
