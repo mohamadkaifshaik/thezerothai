@@ -122,3 +122,31 @@ Bytes and allocations per Home request did not change.
 | failed requests | 0 / 9,330 | 0 / 9,349 | 0 / 9,331 |
 
 All three runs passed every threshold. M4 lies within the main-vs-main spread on every RPC. Server-side, a refresh answered from cache alone (`query_waves_min=0`) had p95 3 ms in all three runs.
+
+## Milestone 5: final verification
+
+All four milestones together (M1's fixes merged into the M2→M3→M4 stack) on branch `claude/m5-audit-final-verification`:
+- `make fmt` and `make vet` are clean, `git diff --check` against main is clean, and golangci-lint v2.14.0 reports 0 issues.
+- `go test -race -shuffle=on ./...` passes in all 62 packages.
+- Only backend Go files and this audit directory changed. There are no proto, Firestore schema or Flutter changes.
+
+**Final comparison.** Main's code and the final code ran interleaved on the same machine, 10 samples each. Main ran a second time to measure noise: every row of that comparison is `~` (p ≥ 0.143). The raw data is in `timeline-merge-final-2026-12-20.txt`.
+
+| Benchmark | main | final | time | bytes/op | allocs/op |
+|---|---:|---:|---:|---:|---:|
+| Cached Home request, 2,000 followees, 16 callers | 1.81 ms | 0.587 ms | −67.5% | −0.4% | 323 → 331 |
+| `MergeHome2k` | 23.1 ms | 1.29 ms | −94.4% | +43% (321 → 459 KiB) | 5 → 15 |
+| `MergeHome5k` | 142 ms | 8.09 ms | −94.3% | +74% (785 KiB → 1.33 MiB) | 5 → 18 |
+| `MarkRefills5k` | 46.1 ms | 7.71 ms | −83.3% | −93.7% (21.2 → 1.33 MiB) | 32 → 17 |
+| `TimelineMerge` (3 small sources) | 9.12 µs | 12.1 µs | **+32.6%** | −81% | 5 → 3 |
+
+Every change is significant at p = 0.000.
+
+**Costs to weigh before merging:**
+- The small merge (three short sources, the common case on profile and user timelines) is about 3 µs slower per call.
+- The large merges hold a heap of run cursors, so they allocate more bytes than the old flat sort, but far less time.
+- Neither changes output: the 10,000-case diff tests still pass against the frozen copies of the old code.
+
+**Not measured:**
+- Production latency. Local emulators are not Cloud Run with Firestore, so the k6 check above only shows that nothing regressed end to end.
+- M1's fixes, which are correctness fixes and are covered by tests, not benchmarks.
