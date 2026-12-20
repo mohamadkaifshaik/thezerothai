@@ -219,3 +219,57 @@ func TestCache_ConcurrentOwnWrites(t *testing.T) {
 		t.Fatalf("entry invalid: ok=%v len=%d", ok, len(got.Posts))
 	}
 }
+
+// TestCache_AuthorRecentManyMatchesAuthorRecent pins that the batched lookup answers every author exactly as
+// AuthorRecent does (fresh, stale by LoadedAt, absent) and evicts the stale entries it meets.
+func TestCache_AuthorRecentManyMatchesAuthorRecent(t *testing.T) {
+	c, clk := newClockedCache(time.Minute)
+	loaded := clk.t
+	c.StoreAuthorRecent("old", []*Post{post("0000000000000000001", "old")}, true, loaded)
+	clk.t = loaded.Add(30 * time.Second)
+	c.StoreAuthorRecent("new", []*Post{post("0000000000000000002", "new")}, false, clk.t)
+	clk.t = loaded.Add(61 * time.Second) // "old" is past CACHE_TTL since its data was read, "new" is not
+
+	authors := []string{"new", "missing", "old", "new"}
+	got, oks := c.AuthorRecentMany(authors)
+	if len(got) != len(authors) || len(oks) != len(authors) {
+		t.Fatalf("AuthorRecentMany returned %d/%d results for %d authors", len(got), len(oks), len(authors))
+	}
+	for i, a := range authors {
+		if a == "old" {
+			continue // checked below: the single lookup would evict it first
+		}
+		want, wantOK := c.AuthorRecent(a)
+		if oks[i] != wantOK || !equalStrings(postIDs(got[i].Posts), postIDs(want.Posts)) || got[i].Truncated != want.Truncated || !got[i].LoadedAt.Equal(want.LoadedAt) {
+			t.Fatalf("author %q: AuthorRecentMany = (%+v, %v), AuthorRecent = (%+v, %v)", a, got[i], oks[i], want, wantOK)
+		}
+	}
+	if i := 2; oks[i] || got[i].Posts != nil {
+		t.Fatalf("stale entry served: %+v", got[i])
+	}
+	if _, ok := c.recent.Get("old"); ok {
+		t.Fatal("the stale entry AuthorRecentMany met should be evicted, as AuthorRecent evicts it")
+	}
+}
+
+// TestOwnLogSweepIsRateLimited pins that a large own-write log (more than ownLogSweepAt live authors) is swept at most
+// once per ttl/ownLogSweepEvery, not on every write (each sweep scans both maps under c.mu), and that expired records
+// are still dropped once the interval has passed.
+func TestOwnLogSweepIsRateLimited(t *testing.T) {
+	c, clk := newClockedCache(time.Minute)
+	const authors = 3 * ownLogSweepAt
+	for i := range authors {
+		c.PrependOwn(&Post{ID: fmt.Sprintf("p%05d", i), AuthorID: fmt.Sprintf("a%05d", i), CreatedAt: clk.t})
+	}
+	if c.sweeps > 1 {
+		t.Fatalf("%d live authors written inside one interval swept %d times, want at most 1", authors, c.sweeps)
+	}
+	clk.t = clk.t.Add(time.Minute) // every record above has expired
+	c.PrependOwn(&Post{ID: "late", AuthorID: "late-author", CreatedAt: clk.t})
+	c.mu.Lock()
+	n := len(c.ownLog)
+	c.mu.Unlock()
+	if n != 1 {
+		t.Fatalf("own log holds %d authors after the ttl, want only the new one", n)
+	}
+}

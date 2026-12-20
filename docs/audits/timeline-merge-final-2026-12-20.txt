@@ -1,0 +1,217 @@
+# Milestone 5 final comparison, 2026-12-20. base = main's code with the M2 benchmarks (branch claude/m2-timeline-merge-benchmarks-and-diff-tests);
+# m5 = all four milestones (branch claude/m5-audit-final-verification). Runs interleaved base, m5, base2, 5 rounds x 2.
+# HomeCached2kParallel16 comes from a scratch harness (not committed): a whole cached GetHomeTimeline, 2,000 followees, 16 callers.
+
+## base vs base2 (noise)
+                         │ /tmp/claude-0/s/339852482179/scratchpad/m5/base.txt │ /tmp/claude-0/s/339852482179/scratchpad/m5/base2.txt │
+                         │                       sec/op                        │            sec/op              vs base               │
+HomeCached2kParallel16-4                                          1.805m ±  6%                    1.788m ± 12%       ~ (p=0.912 n=10)
+MergeHome2k-4                                                     23.12m ± 12%                    20.70m ± 22%       ~ (p=0.143 n=10)
+MergeHome5k-4                                                     142.0m ± 14%                    137.2m ± 15%       ~ (p=0.353 n=10)
+MarkRefills5k-4                                                   46.13m ±  7%                    45.72m ±  6%       ~ (p=0.218 n=10)
+TimelineMerge-4                                                   9.123µ ± 20%                    9.165µ ±  4%       ~ (p=0.529 n=10)
+geomean                                                           4.780m                          4.631m        -3.12%
+
+                         │ /tmp/claude-0/s/339852482179/scratchpad/m5/base.txt │ /tmp/claude-0/s/339852482179/scratchpad/m5/base2.txt │
+                         │                        B/op                         │            B/op              vs base                 │
+HomeCached2kParallel16-4                                          1.030Mi ± 0%                  1.030Mi ± 0%       ~ (p=0.956 n=10)
+MergeHome2k-4                                                     320.5Ki ± 0%                  320.5Ki ± 0%       ~ (p=1.000 n=10) ¹
+MergeHome5k-4                                                     784.5Ki ± 0%                  784.5Ki ± 0%       ~ (p=1.000 n=10) ¹
+MarkRefills5k-4                                                   21.19Mi ± 0%                  21.19Mi ± 0%       ~ (p=1.000 n=10) ¹
+TimelineMerge-4                                                   2.742Ki ± 0%                  2.742Ki ± 0%       ~ (p=1.000 n=10) ¹
+geomean                                                           436.1Ki                       436.1Ki       +0.00%
+¹ all samples are equal
+
+                         │ /tmp/claude-0/s/339852482179/scratchpad/m5/base.txt │ /tmp/claude-0/s/339852482179/scratchpad/m5/base2.txt │
+                         │                      allocs/op                      │          allocs/op           vs base                 │
+HomeCached2kParallel16-4                                            323.0 ± 0%                    323.0 ± 0%       ~ (p=1.000 n=10) ¹
+MergeHome2k-4                                                       5.000 ± 0%                    5.000 ± 0%       ~ (p=1.000 n=10) ¹
+MergeHome5k-4                                                       5.000 ± 0%                    5.000 ± 0%       ~ (p=1.000 n=10) ¹
+MarkRefills5k-4                                                     32.00 ± 0%                    32.00 ± 0%       ~ (p=1.000 n=10) ¹
+TimelineMerge-4                                                     5.000 ± 0%                    5.000 ± 0%       ~ (p=1.000 n=10) ¹
+geomean                                                             16.68                         16.68       +0.00%
+¹ all samples are equal
+
+## base vs m5
+                         │ /tmp/claude-0/s/339852482179/scratchpad/m5/base.txt │ /tmp/claude-0/s/339852482179/scratchpad/m5/m5.txt │
+                         │                       sec/op                        │          sec/op            vs base                │
+HomeCached2kParallel16-4                                         1805.5µ ±  6%                586.6µ ±  6%  -67.51% (p=0.000 n=10)
+MergeHome2k-4                                                    23.119m ± 12%                1.285m ± 14%  -94.44% (p=0.000 n=10)
+MergeHome5k-4                                                   141.990m ± 14%                8.086m ± 18%  -94.31% (p=0.000 n=10)
+MarkRefills5k-4                                                  46.130m ±  7%                7.712m ± 10%  -83.28% (p=0.000 n=10)
+TimelineMerge-4                                                   9.123µ ± 20%               12.100µ ±  2%  +32.62% (p=0.000 n=10)
+geomean                                                           4.780m                      893.3µ        -81.31%
+
+                         │ /tmp/claude-0/s/339852482179/scratchpad/m5/base.txt │ /tmp/claude-0/s/339852482179/scratchpad/m5/m5.txt │
+                         │                        B/op                         │           B/op             vs base                │
+HomeCached2kParallel16-4                                          1.030Mi ± 0%                1.026Mi ± 0%   -0.37% (p=0.000 n=10)
+MergeHome2k-4                                                     320.5Ki ± 0%                458.6Ki ± 0%  +43.08% (p=0.000 n=10)
+MergeHome5k-4                                                     784.5Ki ± 0%               1362.6Ki ± 0%  +73.69% (p=0.000 n=10)
+MarkRefills5k-4                                                  21.187Mi ± 0%                1.330Mi ± 0%  -93.72% (p=0.000 n=10)
+TimelineMerge-4                                                    2808.0 ± 0%                  544.0 ± 0%  -80.63% (p=0.000 n=10)
+geomean                                                           436.1Ki                     216.4Ki       -50.37%
+
+                         │ /tmp/claude-0/s/339852482179/scratchpad/m5/base.txt │ /tmp/claude-0/s/339852482179/scratchpad/m5/m5.txt │
+                         │                      allocs/op                      │        allocs/op          vs base                 │
+HomeCached2kParallel16-4                                            323.0 ± 0%                 331.0 ± 0%    +2.48% (p=0.000 n=10)
+MergeHome2k-4                                                       5.000 ± 0%                15.000 ± 0%  +200.00% (p=0.000 n=10)
+MergeHome5k-4                                                       5.000 ± 0%                18.000 ± 0%  +260.00% (p=0.000 n=10)
+MarkRefills5k-4                                                     32.00 ± 0%                 17.00 ± 0%   -46.88% (p=0.000 n=10)
+TimelineMerge-4                                                     5.000 ± 0%                 3.000 ± 0%   -40.00% (p=0.000 n=10)
+geomean                                                             16.68                      21.47        +28.68%
+
+## raw: base
+BenchmarkHomeCached2kParallel16-4 669 1712297 ns/op 1079644 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 721 1726721 ns/op 1079633 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      50	  23186314 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      38	  26972557 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 165427576 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       9	 122556710 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      22	  48696855 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  45942691 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  124401	      9025 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  135403	      9149 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 711 1537922 ns/op 1079635 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 660 1788887 ns/op 1079632 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      60	  20553360 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      50	  20711781 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       9	 121319995 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       9	 133972135 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      24	  49315025 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      22	  49766473 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  118551	     11370 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  119541	     10990 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 652 1879186 ns/op 1079661 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 638 2089452 ns/op 1079637 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      46	  24172668 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      45	  25834608 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 148467555 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 147135789 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  46280061 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  45414679 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  130040	      9098 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  131053	      9087 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 604 1921497 ns/op 1079650 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 636 1832188 ns/op 1079637 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      46	  25535715 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      55	  22540939 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       7	 158159896 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       7	 160768860 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      24	  46534330 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  45767610 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  131906	      9014 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  132757	      8751 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 578 1822091 ns/op 1079616 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 566 1767286 ns/op 1079617 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      58	  20247278 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      49	  23051808 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 135737940 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 136843334 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  45980306 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      24	  44286850 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  126460	      9865 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  125518	      9336 ns/op	    2808 B/op	       5 allocs/op
+
+## raw: m5
+BenchmarkHomeCached2kParallel16-4 2064 514325 ns/op 1075657 B/op 331 allocs/op
+BenchmarkHomeCached2kParallel16-4 2200 555162 ns/op 1075605 B/op 331 allocs/op
+BenchmarkMergeHome2k-4     	    1129	   1028928 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     992	   1479787 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome5k-4     	     204	   6784148 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     235	   4918494 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMarkRefills5k-4   	     198	   5162677 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     145	   7644859 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkTimelineMerge-4   	   98755	     12056 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   97449	     12124 ns/op	     544 B/op	       3 allocs/op
+BenchmarkHomeCached2kParallel16-4 2037 610268 ns/op 1075686 B/op 331 allocs/op
+BenchmarkHomeCached2kParallel16-4 1807 606469 ns/op 1075624 B/op 331 allocs/op
+BenchmarkMergeHome2k-4     	     927	   1269060 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     860	   1282260 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome5k-4     	     123	   9325943 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     145	   7173416 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMarkRefills5k-4   	     159	   7076264 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     140	   8100168 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkTimelineMerge-4   	   98092	     12440 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	  100100	     12352 ns/op	     544 B/op	       3 allocs/op
+BenchmarkHomeCached2kParallel16-4 1990 619805 ns/op 1075646 B/op 331 allocs/op
+BenchmarkHomeCached2kParallel16-4 1681 601233 ns/op 1075635 B/op 331 allocs/op
+BenchmarkMergeHome2k-4     	     813	   1278494 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     897	   1288046 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome5k-4     	      99	  10267687 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     178	   6628308 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMarkRefills5k-4   	     168	   7118740 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     162	   7255231 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkTimelineMerge-4   	  100484	     12136 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   99993	     12076 ns/op	     544 B/op	       3 allocs/op
+BenchmarkHomeCached2kParallel16-4 2104 588623 ns/op 1075675 B/op 331 allocs/op
+BenchmarkHomeCached2kParallel16-4 1866 579111 ns/op 1075624 B/op 331 allocs/op
+BenchmarkMergeHome2k-4     	     948	   1309547 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     841	   1311183 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome5k-4     	     130	   9060932 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     132	   8786495 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMarkRefills5k-4   	     136	   8507638 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     142	   8255253 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkTimelineMerge-4   	   97922	     12137 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	  101317	     11937 ns/op	     544 B/op	       3 allocs/op
+BenchmarkHomeCached2kParallel16-4 2175 553646 ns/op 1075670 B/op 331 allocs/op
+BenchmarkHomeCached2kParallel16-4 1966 584609 ns/op 1075611 B/op 331 allocs/op
+BenchmarkMergeHome2k-4     	     823	   1460682 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     967	   1208720 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome5k-4     	     147	   7790418 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     142	   8380698 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMarkRefills5k-4   	     136	   8556060 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     154	   7779146 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkTimelineMerge-4   	   88455	     12062 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	  103131	     12011 ns/op	     544 B/op	       3 allocs/op
+
+## raw: base2
+BenchmarkHomeCached2kParallel16-4 646 1930502 ns/op 1079659 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 541 2115716 ns/op 1079609 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      45	  25859247 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      48	  25175256 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 133643521 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 137666755 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      27	  45664670 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      28	  43625225 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  129154	      8796 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  139724	      8809 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 765 1425690 ns/op 1079629 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 637 1759103 ns/op 1079650 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      50	  20016723 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      58	  17831905 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	      10	 104145721 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       9	 116972379 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      26	  43097200 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      22	  47615121 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  123256	      8992 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  135540	      8743 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 756 1573575 ns/op 1079632 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 714 1817358 ns/op 1079643 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      54	  20957547 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      58	  20422863 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 139960443 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 125085201 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      27	  41807425 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      24	  44083272 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  129637	      9159 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  131347	      9286 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 727 1607382 ns/op 1079631 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 687 1657692 ns/op 1079626 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      57	  20451038 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      70	  18174595 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 138025640 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       7	 148557529 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  46271818 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      25	  46718419 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  119871	      9232 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  135099	      9171 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkHomeCached2kParallel16-4 624 1941521 ns/op 1079646 B/op 323 allocs/op
+BenchmarkHomeCached2kParallel16-4 582 1965844 ns/op 1079662 B/op 323 allocs/op
+BenchmarkMergeHome2k-4     	      57	  21230456 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome2k-4     	      50	  23800955 ns/op	  328200 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       7	 157848666 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMergeHome5k-4     	       8	 136817218 ns/op	  803336 B/op	       5 allocs/op
+BenchmarkMarkRefills5k-4   	      19	  53147405 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkMarkRefills5k-4   	      24	  45766268 ns/op	22216472 B/op	      32 allocs/op
+BenchmarkTimelineMerge-4   	  134473	     10007 ns/op	    2808 B/op	       5 allocs/op
+BenchmarkTimelineMerge-4   	  122132	      9233 ns/op	    2808 B/op	       5 allocs/op

@@ -1,0 +1,46 @@
+goos: linux
+goarch: amd64
+pkg: github.com/dzeroth/dzeroth/backend/internal/timeline
+cpu: Intel(R) Xeon(R) Processor @ 2.30GHz
+BenchmarkMergeHome2k-4     	     859	   1331532 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     938	   1226140 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     994	   1175229 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     842	   1365354 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     966	   1182400 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     874	   1408228 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     813	   1304768 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     789	   1467879 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     626	   1639940 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome2k-4     	     765	   1579828 ns/op	  469584 B/op	      15 allocs/op
+BenchmarkMergeHome5k-4     	      88	  11481801 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  10772210 ns/op	 1395281 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     112	  10349118 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  10193760 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     122	   9703088 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  10429352 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  10790096 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  11197941 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  10881382 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMergeHome5k-4     	     100	  10888608 ns/op	 1395280 B/op	      18 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  10549511 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  10019431 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  10098741 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  11296657 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  10181082 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  11182493 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     112	  10569239 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  11516354 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     100	  11084824 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkMarkRefills5k-4   	     123	   9692286 ns/op	 1394864 B/op	      17 allocs/op
+BenchmarkTimelineMerge-4   	   81518	     13068 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   90241	     12787 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   99174	     12364 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   98064	     12549 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   98230	     14061 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   87088	     14287 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   72826	     15092 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   72738	     14699 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   71965	     14699 ns/op	     544 B/op	       3 allocs/op
+BenchmarkTimelineMerge-4   	   83089	     13795 ns/op	     544 B/op	       3 allocs/op
+PASS
+ok  	github.com/dzeroth/dzeroth/backend/internal/timeline	49.381s

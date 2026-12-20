@@ -27,6 +27,9 @@ type Cache struct {
 	deleted map[string]time.Time
 	ttl     time.Duration
 	now     func() time.Time // overridable for tests
+	// lastSweep (guarded by mu) is when sweepOwn last ran; sweeps counts its runs (tests).
+	lastSweep time.Time
+	sweeps    int
 }
 
 // NewCache builds the cache. ttl is config.CacheTTL (default 60 s); entry counts that are <= 0 use the D15
@@ -144,6 +147,25 @@ func (c *Cache) AuthorRecent(authorID string) (Recent, bool) {
 	return r, true
 }
 
+// AuthorRecentMany is AuthorRecent for many authors: entries[i] and oks[i] answer authorIDs[i] exactly as
+// AuthorRecent(authorIDs[i]) would, stale entries included (evicted, not served). The LRU is locked once per batch of
+// keys, not once per author (Home looks up every followee on each request).
+func (c *Cache) AuthorRecentMany(authorIDs []string) (entries []Recent, oks []bool) {
+	entries, oks = make([]Recent, len(authorIDs)), make([]bool, len(authorIDs))
+	c.recent.GetMany(authorIDs, entries, oks)
+	if c.ttl <= 0 {
+		return entries, oks
+	}
+	now := c.now()
+	for i, ok := range oks {
+		if ok && now.Sub(entries[i].LoadedAt) >= c.ttl {
+			c.recent.Delete(authorIDs[i])
+			entries[i], oks[i] = Recent{}, false
+		}
+	}
+	return entries, oks
+}
+
 // StoreAuthorRecent stores an author's newest root posts (newest first), keeping at most MaxRecent and marking
 // the entry truncated when posts were dropped.
 //
@@ -178,8 +200,13 @@ type ownWrite struct {
 	removeID string
 }
 
-// ownLogSweepAt bounds the own-write log: above this many authors, expired entries are swept on every record.
+// ownLogSweepAt bounds the own-write log: above this many authors, expired entries are swept, at most once per
+// ttl/ownLogSweepEvery. Sweeping on every record made each write scan both maps under c.mu once more than this many
+// authors had written within the ttl; the log now holds at most about ttl*(1+1/ownLogSweepEvery) of writes.
 const ownLogSweepAt = 1_024
+
+// ownLogSweepEvery divides the ttl into the shortest interval between two sweeps.
+const ownLogSweepEvery = 4
 
 // recordOwn appends w to authorID's own-write log, pruning entries older than ttl. Caller holds c.mu.
 func (c *Cache) recordOwn(authorID string, w ownWrite) {
@@ -194,13 +221,15 @@ func (c *Cache) recordOwn(authorID string, w ownWrite) {
 	if w.post == nil {
 		c.deleted[w.removeID] = w.at
 	}
-	if len(c.ownLog) > ownLogSweepAt || len(c.deleted) > ownLogSweepAt {
+	if (len(c.ownLog) > ownLogSweepAt || len(c.deleted) > ownLogSweepAt) && now.Sub(c.lastSweep) >= c.ttl/ownLogSweepEvery {
 		c.sweepOwn(now)
 	}
 }
 
 // sweepOwn drops every expired own-write record. Caller holds c.mu.
 func (c *Cache) sweepOwn(now time.Time) {
+	c.lastSweep = now
+	c.sweeps++
 	for a, ws := range c.ownLog {
 		keep := ws[:0:0]
 		for _, o := range ws {

@@ -80,6 +80,18 @@ type Client struct {
 	once sync.Once
 }
 
+// deliver queues ev for this one socket; a full send buffer drops it, as DeliverLocal does.
+func (c *Client) deliver(ev Event) {
+	raw, err := json.Marshal(ev)
+	if err != nil {
+		return
+	}
+	select {
+	case c.send <- raw:
+	default:
+	}
+}
+
 func (c *Client) close() {
 	c.once.Do(func() {
 		close(c.done)
@@ -310,18 +322,24 @@ func (h *Hub) WSHandler(verify TicketVerifier) http.Handler {
 					}
 					switch ev.Type {
 					case EventPing:
-						h.DeliverLocal([]string{uid}, Event{
+						// Answer only the socket that pinged: the user's other sockets did not ask (N sockets pinging
+						// would otherwise cost N² pongs).
+						client.deliver(Event{
 							Type:         EventPong,
 							SentAtUnixMs: h.now().UTC().UnixMilli(),
 						})
 					case EventTyping:
+						if ev.PeerUID == "" || ev.ConversationID == "" || ev.PeerUID == uid || h.typing == nil {
+							continue
+						}
+						// The interval is charged before the authorizer runs, so frames it rejects cannot make it run
+						// (and read) once per frame.
 						now := h.now()
 						if !lastTyping.IsZero() && now.Sub(lastTyping) < typingMinInterval {
 							continue
 						}
-						if ev.PeerUID != "" && ev.ConversationID != "" && ev.PeerUID != uid &&
-							h.typing != nil && h.typing(r.Context(), uid, ev.PeerUID, ev.ConversationID) {
-							lastTyping = now
+						lastTyping = now
+						if h.typing(r.Context(), uid, ev.PeerUID, ev.ConversationID) {
 							h.Broadcast(r.Context(), []string{ev.PeerUID}, Event{
 								Type:           EventTyping,
 								ConversationID: ev.ConversationID,

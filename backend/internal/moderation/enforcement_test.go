@@ -3,6 +3,7 @@ package moderation
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -178,5 +179,35 @@ func TestRestrictionCache(t *testing.T) {
 	src.err = nil
 	if _, err := c.Get(context.Background(), "u"); err != nil || src.n != 4 {
 		t.Fatalf("an error must not be cached: reads=%d err=%v", src.n, err)
+	}
+}
+
+type keyedCountingSource struct{ reads map[string]int }
+
+func (k *keyedCountingSource) Restrictions(_ context.Context, uid string) (Restrictions, error) {
+	k.reads[uid]++
+	return Restrictions{}, nil
+}
+
+// TestRestrictionCacheFullEvictsOldestNotAll pins that reaching maxCachedRestrictions evicts the least recently used
+// entry rather than dropping the whole cache (which made every cached account reread at once).
+func TestRestrictionCacheFullEvictsOldestNotAll(t *testing.T) {
+	now := enfT0
+	src := &keyedCountingSource{reads: map[string]int{}}
+	c := NewRestrictionCache(src, func() time.Time { return now })
+	ctx := context.Background()
+	uid := func(i int) string { return fmt.Sprintf("u%06d", i) }
+	for i := 0; i <= maxCachedRestrictions; i++ { // one past the cap
+		_, _ = c.Get(ctx, uid(i))
+	}
+	for i := 1; i <= maxCachedRestrictions; i++ {
+		_, _ = c.Get(ctx, uid(i))
+		if src.reads[uid(i)] != 1 {
+			t.Fatalf("%s read %d times, want 1: only the oldest entry may be evicted", uid(i), src.reads[uid(i)])
+		}
+	}
+	_, _ = c.Get(ctx, uid(0))
+	if src.reads[uid(0)] != 2 {
+		t.Fatalf("evicted oldest read %d times, want 2", src.reads[uid(0)])
 	}
 }
