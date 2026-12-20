@@ -815,6 +815,8 @@ void main() {
       await chooseDefaultSchedule(tester);
       expect(find.text(kScheduleImagesNote), findsOneWidget);
 
+      await tester.ensureVisible(willSendLine());
+      await tester.pumpAndSettle();
       await tester.tap(willSendLine());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove schedule'));
@@ -832,6 +834,8 @@ void main() {
       await type(tester, 'my draft');
       await chooseDefaultSchedule(tester);
       expect(willSendLine(), findsOneWidget);
+      await tester.ensureVisible(willSendLine());
+      await tester.pumpAndSettle();
       await tester.tap(willSendLine());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Scheduled posts'));
