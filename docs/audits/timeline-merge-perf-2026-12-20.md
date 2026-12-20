@@ -80,3 +80,45 @@ The differential and property tests pass unchanged. The raw output is in
 - *What remains at Home scale.* The remaining time is reading each cached post once to find where runs end, which the sorting version also did. Removing it would need the caller to promise that each source is already sorted (a new `Source` field). That changes the API, so it is left out.
 
 The `time.Time.Compare` form of `Compare` was also tried. It made no measurable difference and was not kept.
+
+## Milestone 4 result
+
+**Why M4.1 was done.** After Milestone 3, a CPU profile of a fully cached Home showed where the time went. The setup was 2,000 followees whose author-recent entries are all complete, the production `posts.Cache` with its LRU and single mutex, the real `GetHomeTimeline` handler and 16 concurrent callers on 4 CPUs.
+
+| Function | Share of Home CPU |
+|---|---:|
+| `posts.Cache.AuthorRecent` → `cache.LRU.Get`, mostly mutex lock and unlock slow paths | 43% |
+| `Merge` | 17% |
+
+Home took the LRU's lock once per followee on every request.
+
+**Change.** The batched path answers exactly what per-key lookups answer and falls back to `AuthorRecent` for any other `Reader`.
+- `cache.LRU.GetMany` locks once per 256 keys.
+- `posts.Cache.AuthorRecentMany` keeps stale entries evicted, not served.
+- The new optional `posts.AuthorRecentBatcher` interface carries it, and `homeSources` uses it when the reader implements it.
+
+**Measured** on the same machine:
+
+| Workload | Per author | Batched | Change |
+|---|---:|---:|---:|
+| Cached Home, 2,000 followees, 16 callers (whole request, n=8) | 1.53 ms | 0.645 ms | −57.8% (p=0.000) |
+| `BenchmarkLRUHomeLookups2kGet` / `…GetMany` (2,000 lookups, 16 goroutines) | 817 µs | 192 µs | −77% |
+
+Bytes and allocations per Home request did not change.
+
+**Checks.**
+- `TestHomeBatchedAuthorRecentMatchesPerAuthor` runs a cold open, a cached reopen and a refresh through both paths. It requires equal responses (token bytes aside, since they are sealed with a random nonce), equal per-step chunk query counts, and one batch call per request. Two planted bugs failed it: every lookup missing, and entries served without posts.
+- A compile-time assertion keeps the posts service implementing the batch, so Home cannot silently fall back.
+
+**B7 withdrawn.** The group security sheet's `ListView(shrinkWrap: true)` builds at most the 32 members of a group (`MaxGroupMembers`, `kMaxGroupMembers`) plus three rows. `shrinkWrap` is what sizes the bottom sheet to its content, and with `shrinkWrap` a `ListView.builder` would lay out every child anyway. There is nothing to gain, so nothing was changed.
+
+**End-to-end regression check** (`loadtest/scenarios/timeline_read.js`, defaults: 200 viewers following 10–45 authors, 2 min). This was run against the local emulators with the API configured as the loadtest README says, plus `RATE_LIMIT_GRAPH_FOLLOW_PER_MIN=100000` so setup can seed the follows. The emulator data was cleared before each run. With so few followees per viewer this scenario cannot show the 2k-author gain; it checks only that nothing regressed. Main was run twice to measure the noise between two runs of the same build.
+
+| k6 p95 | main | main again | M4 |
+|---|---:|---:|---:|
+| `home_refresh` | 26.76 ms | 29.87 ms | 29.86 ms |
+| `home_older` | 19.91 ms | 26.05 ms | 23.81 ms |
+| `user_timeline` (not touched by M4) | 12.08 ms | 18.52 ms | 15.42 ms |
+| failed requests | 0 / 9,330 | 0 / 9,349 | 0 / 9,331 |
+
+All three runs passed every threshold. M4 lies within the main-vs-main spread on every RPC. Server-side, a refresh answered from cache alone (`query_waves_min=0`) had p95 3 ms in all three runs.
