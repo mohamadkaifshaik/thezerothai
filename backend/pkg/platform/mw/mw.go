@@ -86,7 +86,8 @@ func Recover(log *slog.Logger) connect.UnaryInterceptorFunc {
 		return func(ctx context.Context, req connect.AnyRequest) (resp connect.AnyResponse, err error) {
 			defer func() {
 				if r := recover(); r != nil {
-					reportError(ctx, log, req.Spec().Procedure, fmt.Errorf("panic: %v", r))
+					// The panic's type only, as RecoverGo and RecoverHTTP log: its value can carry a uid (audit L2).
+					reportError(ctx, log, req.Spec().Procedure, fmt.Errorf("panic: %T", r))
 					err = connect.NewError(connect.CodeInternal, errors.New("internal error"))
 				}
 			}()

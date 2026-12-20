@@ -47,6 +47,7 @@ jobs:
       cancel-in-progress: false
     name: Build image, deploy --no-traffic --tag candidate, smoke test
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     environment: prod
     permissions:
       contents: read
@@ -233,6 +234,7 @@ jobs:
     # always runs; the Flutter build step itself would fail loudly if it ever
     # went missing, which is the desired behavior (no silent skip).
     runs-on: ubuntu-latest
+    timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -376,6 +378,7 @@ jobs:
     environment: prod
     needs: [build-and-stage, build-android]
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # audit M11: a hung job stops here instead of at GitHub's 360 min
     permissions:
       contents: read
     steps:
@@ -428,6 +431,7 @@ jobs:
     needs: build-and-stage
     # N1: hashFiles() cannot be used in a job-level `if:` — see build-android.
     runs-on: macos-latest
+    timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
     permissions:
       contents: read # no id-token: this job builds third-party code and never touches GCP
     steps:
