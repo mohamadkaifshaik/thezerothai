@@ -27,6 +27,9 @@ type Cache struct {
 	deleted map[string]time.Time
 	ttl     time.Duration
 	now     func() time.Time // overridable for tests
+	// lastSweep (guarded by mu) is when sweepOwn last ran; sweeps counts its runs (tests).
+	lastSweep time.Time
+	sweeps    int
 }
 
 // NewCache builds the cache. ttl is config.CacheTTL (default 60 s); entry counts that are <= 0 use the D15
@@ -178,8 +181,13 @@ type ownWrite struct {
 	removeID string
 }
 
-// ownLogSweepAt bounds the own-write log: above this many authors, expired entries are swept on every record.
+// ownLogSweepAt bounds the own-write log: above this many authors, expired entries are swept, at most once per
+// ttl/ownLogSweepEvery. Sweeping on every record made each write scan both maps under c.mu once more than this many
+// authors had written within the ttl; the log now holds at most about ttl*(1+1/ownLogSweepEvery) of writes.
 const ownLogSweepAt = 1_024
+
+// ownLogSweepEvery divides the ttl into the shortest interval between two sweeps.
+const ownLogSweepEvery = 4
 
 // recordOwn appends w to authorID's own-write log, pruning entries older than ttl. Caller holds c.mu.
 func (c *Cache) recordOwn(authorID string, w ownWrite) {
@@ -194,13 +202,15 @@ func (c *Cache) recordOwn(authorID string, w ownWrite) {
 	if w.post == nil {
 		c.deleted[w.removeID] = w.at
 	}
-	if len(c.ownLog) > ownLogSweepAt || len(c.deleted) > ownLogSweepAt {
+	if (len(c.ownLog) > ownLogSweepAt || len(c.deleted) > ownLogSweepAt) && now.Sub(c.lastSweep) >= c.ttl/ownLogSweepEvery {
 		c.sweepOwn(now)
 	}
 }
 
 // sweepOwn drops every expired own-write record. Caller holds c.mu.
 func (c *Cache) sweepOwn(now time.Time) {
+	c.lastSweep = now
+	c.sweeps++
 	for a, ws := range c.ownLog {
 		keep := ws[:0:0]
 		for _, o := range ws {
