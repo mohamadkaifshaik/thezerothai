@@ -275,10 +275,7 @@ func TestTicksFor_CacheIsBounded(t *testing.T) {
 			batch = append(batch, fmt.Sprintf("u%d-%d", i, j))
 		}
 		ticksFor(t, s, batch...)
-		s.mu.Lock()
-		n := len(s.cache)
-		s.mu.Unlock()
-		if n > tickCacheMax {
+		if n := s.cache.Len(); n > tickCacheMax {
 			t.Fatalf("cache holds %d entries, bound is %d", n, tickCacheMax)
 		}
 	}
@@ -308,4 +305,27 @@ func TestTicksFor_ConcurrentCallers(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+// TestTicksFor_FullCacheEvictsOldestNotAll pins that reaching tickCacheMax evicts the least recently used entries
+// rather than dropping the whole cache (which made every cached account miss, and reread, at once).
+func TestTicksFor_FullCacheEvictsOldestNotAll(t *testing.T) {
+	clk := newTickClock()
+	g := &fakeTickGetter{recs: map[string]TickRecord{}}
+	s := NewTickSource(g.get, clk.now, nil)
+	uids := make([]string, tickCacheMax+1)
+	for i := range uids {
+		uids[i] = fmt.Sprintf("u%06d", i)
+	}
+	ticksFor(t, s, uids[:tickCacheMax]...) // fills the cache exactly
+	ticksFor(t, s, uids[tickCacheMax])     // one more: evicts u000000 only
+	before := g.callCount()
+	ticksFor(t, s, uids[1:]...)
+	if got := g.callCount() - before; got != 0 {
+		t.Fatalf("rereads after one eviction = %d calls, want 0 (the other %d entries stay cached)", got, tickCacheMax)
+	}
+	ticksFor(t, s, uids[0])
+	if got := g.callCount() - before; got != 1 {
+		t.Fatalf("the evicted oldest entry made %d calls, want 1", got)
+	}
 }

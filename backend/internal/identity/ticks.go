@@ -3,19 +3,20 @@ package identity
 import (
 	"context"
 	"fmt"
-	"sync"
 	"time"
 
 	"cloud.google.com/go/firestore"
 
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ticks"
 )
 
 const (
 	// tickTTL is how long a users/{uid} tick read is served from this instance's cache (global constraint: 60 s).
 	tickTTL = 60 * time.Second
-	// tickCacheMax bounds the tick cache. Entries are a few dozen bytes, so 50,000 are a few MiB. When a read would take
-	// the cache past it, the whole map is dropped: simple, and the next responses just reread.
+	// tickCacheMax bounds the tick cache. Entries are a few dozen bytes, so 50,000 are a few MiB. Past it the least
+	// recently used entries are evicted, one per new entry (never the whole cache at once, which made every account miss
+	// and reread together).
 	tickCacheMax = 50_000
 	// tickGetChunk is the most users/{uid} refs FirestoreTickGetter sends in one GetAll.
 	tickGetChunk = 100
@@ -44,8 +45,9 @@ type TickSource struct {
 	now      func() time.Time
 	override func(uid string) bool // dev only: true shows the blue tick without a subscription; nil in prod
 
-	mu    sync.Mutex
-	cache map[string]tickEntry
+	// cache bounds memory by LRU eviction only (no TTL of its own): freshness is fetchedAt against now, so the
+	// injected clock decides it.
+	cache *cache.LRU[string, tickEntry]
 }
 
 // NewTickSource builds a TickSource. get reads the records of the given distinct, non-empty uids (FirestoreTickGetter in
@@ -54,7 +56,7 @@ func NewTickSource(get func(ctx context.Context, uids []string) (map[string]Tick
 	if now == nil {
 		now = time.Now
 	}
-	return &TickSource{get: get, now: now, override: override, cache: make(map[string]tickEntry)}
+	return &TickSource{get: get, now: now, override: override, cache: cache.New[string, tickEntry](tickCacheMax, 0)}
 }
 
 // TicksFor returns the tick of every distinct non-empty uid in uids (TickNone included). Uids cached within the last
@@ -67,7 +69,6 @@ func (t *TickSource) TicksFor(ctx context.Context, uids []string) (map[string]ti
 	var miss []string
 	missing := make(map[string]struct{})
 
-	t.mu.Lock()
 	for _, uid := range uids {
 		if uid == "" {
 			continue
@@ -78,31 +79,25 @@ func (t *TickSource) TicksFor(ctx context.Context, uids []string) (map[string]ti
 		if _, ok := missing[uid]; ok {
 			continue
 		}
-		if e, ok := t.cache[uid]; ok && now.Sub(e.fetchedAt) < tickTTL {
+		if e, ok := t.cache.Get(uid); ok && now.Sub(e.fetchedAt) < tickTTL {
 			recs[uid] = e.rec
 			continue
 		}
 		missing[uid] = struct{}{}
 		miss = append(miss, uid)
 	}
-	t.mu.Unlock()
 
 	if len(miss) > 0 {
-		// The read runs outside the lock: concurrent misses of the same uid may both read, which is harmless.
+		// The read holds no lock: concurrent misses of the same uid may both read, which is harmless.
 		got, err := t.get(ctx, miss)
 		if err != nil {
 			return nil, err
 		}
-		t.mu.Lock()
-		if len(t.cache)+len(miss) > tickCacheMax {
-			t.cache = make(map[string]tickEntry)
-		}
 		for _, uid := range miss {
 			rec := got[uid] // absent: no users doc, cached as inactive so a deleted author is not reread every response
-			t.cache[uid] = tickEntry{rec: rec, fetchedAt: now}
+			t.cache.Set(uid, tickEntry{rec: rec, fetchedAt: now})
 			recs[uid] = rec
 		}
-		t.mu.Unlock()
 	}
 
 	out := make(map[string]ticks.Tick, len(recs))
