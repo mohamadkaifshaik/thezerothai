@@ -1,12 +1,13 @@
 part of 'composer_screen.dart';
 
 // The phone composer (full screen under 600 dp): the author and audience on
-// top, the text, the quick chips with the counter, the post settings as
-// pills, and the attachment tray with the recent photos at the bottom.
+// top, then the text and the post settings as pills, scrolling together.
+// Below them a bar (the keyboard/tray toggle, quick chips and the counter)
+// rides on one bottom panel that holds the keyboard or the attachment tray
+// with the recent photos, never both.
 
 const _phoneGutter = 16.0;
 const _trayCircle = 56.0;
-const _trayCompactCircle = 44.0;
 const _recentTile = 104.0;
 
 /// The poll glyph of the phone composer (bars, no frame).
@@ -76,26 +77,17 @@ class _PhoneIdentityRow extends StatelessWidget {
 
 /// The quick chips (trending tags, hashtag, mention) and the counter at the
 /// end, as in the design: a stroke ring over `used/limit`.
-/// A phone tall enough, at a text size small enough, for the full tray and
-/// a settings row of its own. Otherwise the tray starts folded and the
-/// settings pills share the chips' row, so the text keeps its room.
-bool _phoneRoomy(BuildContext context) {
-  final size = MediaQuery.sizeOf(context);
-  final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-  return size.height >= 680 && scale <= 1.3;
-}
-
 class _PhoneQuickRow extends StatelessWidget {
   const _PhoneQuickRow({
     required this.trends,
     required this.onInsert,
     required this.remaining,
     required this.limit,
-    this.settings = const [],
+    this.leading,
   });
 
-  /// Settings pills that follow the chips when the phone is short on room.
-  final List<Widget> settings;
+  /// The keyboard/tray toggle at the start of the bar.
+  final Widget? leading;
 
   /// Trending tags are offered (search and trends on, a new post).
   final bool trends;
@@ -147,36 +139,27 @@ class _PhoneQuickRow extends StatelessWidget {
         onPressed: insert == null ? null : () => insert('@'),
       ),
     ];
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(_phoneGutter, 8, 12, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
+    // The bar that rides on the keyboard (or the tray): white, ruled above.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppComposerTray.sheet(context),
+        border: Border(top: BorderSide(color: AppPostDetail.rule(context))),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 12, 6),
+        child: Row(
+          children: [
+            ?leading,
+            Expanded(
+              child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Row(
-                  // The settings lead: who can reply matters more than a
-                  // typing shortcut.
-                  children: [
-                    for (final pill in settings) ...[
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: constraints.maxWidth,
-                        ),
-                        child: pill,
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    ...chips,
-                  ],
-                ),
+                child: Row(children: chips),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          _PhoneCounter(remaining: remaining, limit: limit),
-        ],
+            const SizedBox(width: 8),
+            _PhoneCounter(remaining: remaining, limit: limit),
+          ],
+        ),
       ),
     );
   }
@@ -304,44 +287,6 @@ class _CounterRingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_CounterRingPainter old) =>
       old.used != used || old.fill != fill || old.track != track;
-}
-
-/// The post settings under the chips: who can reply, the schedule and the
-/// label, each a pill. Scrolls sideways when they do not fit.
-class _PhoneSettingsRow extends StatelessWidget {
-  const _PhoneSettingsRow({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: AppPostDetail.rule(context))),
-      ),
-      // A pill never grows past the screen: a long choice at large text
-      // ends in an ellipsis instead of running off the edge.
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
-            children: [
-              for (final (i, child) in children.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: math.max(0, constraints.maxWidth - 24),
-                  ),
-                  child: child,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The colours of a settings pill: outlined, or tinted when it holds a
@@ -705,204 +650,282 @@ class _TrayTile extends StatelessWidget {
   }
 }
 
-/// The attachment tray at the bottom of the phone composer. Open, it shows
-/// every tool as a labelled circle and the recent photos; it folds to one row
-/// of small circles while the keyboard is up (and on short screens or at
-/// large text), and the handle or "More" opens it again (closing the
-/// keyboard).
-class _PhoneTray extends StatefulWidget {
-  const _PhoneTray({
+/// The phone composer's bottom panel, as in a chat app: one slot that holds
+/// the keyboard or the attachment tray, never both. The page does not shrink
+/// for the keyboard (the Scaffold leaves the inset to this panel), so the
+/// bar above the slot sits on the keyboard, and swapping the keyboard for
+/// the tray, or back, moves nothing above it.
+///
+/// The tray takes the keyboard's last height (until a keyboard has shown,
+/// about 40% of the screen). It shows where no
+/// keyboard is up until the person closes it (its handle, or Back); a
+/// keyboard rising replaces it, and the tray stays under the keyboard until
+/// the keyboard has settled, so the slot never jumps.
+class _PhoneBottomPanel extends StatefulWidget {
+  const _PhoneBottomPanel({
+    super.key,
+    required this.focusNode,
+    required this.opened,
+    required this.bar,
     required this.tools,
     required this.recent,
-    this.building = false,
   });
 
-  final List<_TrayTool> tools;
+  /// The text field's focus: the keyboard button gives it the keyboard.
+  final FocusNode focusNode;
 
-  /// A poll (or another block that needs the room) is open in the body:
-  /// the tray folds when it appears.
-  final bool building;
+  /// Whether a tray opened with + is up: the screen lets Back close it.
+  final ValueNotifier<bool> opened;
+
+  /// The bar above the slot, given the keyboard/tray toggle to lead with.
+  final Widget Function(Widget toggle) bar;
+  final List<_TrayTool> tools;
 
   /// The recent photos strip, or null.
   final Widget? recent;
 
   @override
-  State<_PhoneTray> createState() => _PhoneTrayState();
+  State<_PhoneBottomPanel> createState() => _PhoneBottomPanelState();
 }
 
-class _PhoneTrayState extends State<_PhoneTray> {
-  bool? _open;
-  bool _keyboardWasUp = false;
+class _PhoneBottomPanelState extends State<_PhoneBottomPanel> {
+  /// The keyboard's height the last time it settled. The composer opens
+  /// with the keyboard up, so this is known from the first moment.
+  double? _keyboardHeight;
+
+  /// The tray is chosen: it fills the slot while no keyboard is up.
+  bool _tray = true;
+
+  /// A keyboard is coming over the tray: the slot keeps the tray's height
+  /// until the keyboard has settled.
+  bool _hold = false;
+  double _inset = 0;
+  Timer? _settle;
+
+  bool get _hasTray => widget.tools.isNotEmpty || widget.recent != null;
+
+  /// The person opened the tray with +, over the keyboard (not the tray
+  /// that rests in the slot while no keyboard is up).
+  bool _openedValue = false;
+  bool get _opened => _openedValue;
+
+  // Told to the screen after the frame: this can change while it builds.
+  set _opened(bool value) {
+    if (_openedValue == value) return;
+    _openedValue = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.opened.value = _openedValue;
+    });
+  }
+
+  /// System Back: closes a tray opened with +. True when it did.
+  bool closeTray() {
+    if (!_opened || !_tray) return false;
+    _close();
+    return true;
+  }
+
+  void _close() => setState(() {
+    _tray = false;
+    _hold = false;
+    _opened = false;
+  });
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final up = MediaQuery.viewInsetsOf(context).bottom > 0;
-    if (up && !_keyboardWasUp) _open = false;
-    _keyboardWasUp = up;
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final rising = inset > _inset;
+    _inset = inset;
+    if (rising) {
+      // The keyboard came up (the text was tapped, or the keyboard button):
+      // it takes the tray's place.
+      if (_tray) {
+        _tray = false;
+        _hold = true;
+      }
+      _opened = false;
+      _settleIn(const Duration(milliseconds: 180));
+    } else if (inset == 0 && !_tray) {
+      _hold = false;
+    }
+  }
+
+  void _settleIn(Duration delay) {
+    _settle?.cancel();
+    _settle = Timer(delay, () {
+      if (!mounted) return;
+      if (_inset > 0) _keyboardHeight = _inset;
+      if (_hold) setState(() => _hold = false);
+    });
   }
 
   @override
-  void didUpdateWidget(_PhoneTray old) {
-    super.didUpdateWidget(old);
-    if (widget.building && !old.building) _open = false;
+  void dispose() {
+    _settle?.cancel();
+    super.dispose();
   }
 
-  void _toggle(bool open) {
-    if (!open) {
-      setState(() => _open = false);
-      return;
+  void _showTray() {
+    // The text keeps its focus and cursor; only the keyboard goes.
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
+    setState(() {
+      _tray = true;
+      _hold = false;
+      _opened = true;
+    });
+  }
+
+  void _showKeyboard() {
+    final node = widget.focusNode;
+    if (node.hasFocus) {
+      unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
+    } else {
+      node.requestFocus();
     }
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _open = true);
+    setState(() {
+      _tray = false;
+      _hold = true;
+      _opened = false;
+    });
+    // With no software keyboard (a hardware one), the tray still goes.
+    _settleIn(const Duration(milliseconds: 600));
   }
 
   @override
   Widget build(BuildContext context) {
-    final open = _open ?? _phoneRoomy(context);
-    final theme = Theme.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppComposerTray.sheet(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: const [
-          BoxShadow(
-            color: AppComposerTray.sheetShadow,
-            blurRadius: 24,
-            offset: Offset(0, -6),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              button: true,
-              label: open ? 'Hide attachments' : 'Show all attachments',
-              excludeSemantics: true,
-              onTap: () => _toggle(!open),
-              child: InkWell(
-                onTap: () => _toggle(!open),
-                // A full-width, 44dp target around the 5px bar.
-                child: SizedBox(
-                  height: 44,
-                  width: double.infinity,
-                  child: Center(
-                    child: Container(
-                      width: 40,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: AppPostDetail.controlBorder(context),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
+    final media = MediaQuery.of(context);
+    // The navigation bar's room, which a keyboard covers.
+    final pad = media.padding.bottom;
+    final saved =
+        _keyboardHeight ?? (media.size.height * 0.4).clamp(240.0, 360.0) + pad;
+    final trayUp = _hasTray && (_tray || _hold);
+    final height = trayUp ? math.max(saved, _inset) : math.max(_inset, pad);
+    final animate = _inset == 0 && !media.disableAnimations;
+    final keyboard = !_tray;
+    final toggle = !_hasTray
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: IconButton(
+              tooltip: keyboard ? 'Show attachments' : 'Show keyboard',
+              onPressed: keyboard ? _showTray : _showKeyboard,
+              icon: keyboard
+                  ? const DzIcon(DzIcons.plus, size: 22)
+                  : const Icon(Icons.keyboard_outlined, size: 22),
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                backgroundColor: keyboard
+                    ? AppComposerTray.tone(context, ComposerTrayTone.blue).$1
+                    : Theme.of(context).colorScheme.onSurface,
+                foregroundColor: keyboard
+                    ? AppComposerTray.tone(context, ComposerTrayTone.blue).$2
+                    : Theme.of(context).colorScheme.surface,
               ),
             ),
-            if (open)
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.45,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _grid(context),
-                      ?widget.recent,
-                      const SizedBox(height: 10),
-                    ],
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        widget.bar(toggle),
+        AnimatedContainer(
+          duration: animate ? const Duration(milliseconds: 200) : Duration.zero,
+          curve: Curves.easeOutCubic,
+          height: height,
+          color: trayUp ? AppComposerTray.sheet(context) : null,
+          child: trayUp
+              ? ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: height,
+                    maxHeight: height,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: pad),
+                      child: _trayBody(context),
+                    ),
                   ),
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            for (final tool in widget.tools)
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  end: 4,
-                                ),
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  onTap: tool.blockedReason == null
-                                      ? null
-                                      : () => _showBlockedReason(
-                                          context,
-                                          tool.blockedReason!,
-                                        ),
-                                  child: tool.button(
-                                    _trayCircleStyle(
-                                      context,
-                                      tool.tone,
-                                      _trayCompactCircle,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _toggle(true),
-                      icon: const DzIcon(DzIcons.chevronUp, size: 16),
-                      label: const Text('More'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurface,
-                        minimumSize: const Size(0, 44),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+                )
+              : null,
         ),
-      ),
+      ],
     );
   }
 
-  /// Three or four tiles a row, whichever leaves no lonely tile.
-  Widget _grid(BuildContext context) {
-    final tools = widget.tools;
-    final n = tools.length;
-    final perRow = n <= 4 ? n : (n % 4 == 0 || n > 6 ? 4 : 3);
-    final rows = <List<_TrayTool>>[
-      for (var i = 0; i < n; i += perRow)
-        tools.sublist(i, math.min(i + perRow, n)),
-    ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-      child: Column(
-        children: [
-          for (final (i, row) in rows.indexed) ...[
-            if (i > 0) const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (var j = 0; j < perRow; j++)
-                  Expanded(
-                    child: j < row.length
-                        ? _TrayTile(tool: row[j])
-                        : const SizedBox.shrink(),
+  Widget _trayBody(BuildContext context) {
+    return Column(
+      children: [
+        Semantics(
+          button: true,
+          label: 'Hide attachments',
+          excludeSemantics: true,
+          onTap: _close,
+          child: InkWell(
+            onTap: _close,
+            // A full-width target around the 5px bar (the toggle and Back
+            // close the tray too).
+            child: SizedBox(
+              height: 28,
+              width: double.infinity,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: AppPostDetail.controlBorder(context),
+                    borderRadius: BorderRadius.circular(3),
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _trayGrid(widget.tools),
+                ?widget.recent,
+                const SizedBox(height: 10),
               ],
             ),
-          ],
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
+}
+
+/// Three or four tiles a row, whichever leaves no lonely tile.
+Widget _trayGrid(List<_TrayTool> tools) {
+  final n = tools.length;
+  if (n == 0) return const SizedBox.shrink();
+  final perRow = n <= 4 ? n : (n % 4 == 0 || n > 6 ? 4 : 3);
+  final rows = <List<_TrayTool>>[
+    for (var i = 0; i < n; i += perRow)
+      tools.sublist(i, math.min(i + perRow, n)),
+  ];
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+    child: Column(
+      children: [
+        for (final (i, row) in rows.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var j = 0; j < perRow; j++)
+                Expanded(
+                  child: j < row.length
+                      ? _TrayTile(tool: row[j])
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 /// The device's recent photos under the tray's tools: tap to attach (a
@@ -1365,7 +1388,6 @@ extension _ComposerPhonePage on _ComposerViewState {
     required bool attachBusy,
     required Widget post,
   }) {
-    final roomy = _phoneRoomy(context);
     final cubit = context.read<ComposerCubit>();
     final scheduling = snapshot.scheduling;
     final submitting = state.isSubmitting;
@@ -1520,135 +1542,155 @@ extension _ComposerPhonePage on _ComposerViewState {
         if (submitting && scheduling)
           const ExcludeSemantics(child: LinearProgressIndicator(minHeight: 2)),
         Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (scheduling)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: ScheduleLine(
-                      publishAt: state.scheduledAt!,
-                      enabled: !submitting,
-                      onTap: () => _openSchedule(context),
-                    ),
-                  ),
-                if (scheduling && state.hasAttachments)
-                  const Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(
-                      AppSpacing.md,
-                      0,
-                      AppSpacing.md,
-                      AppSpacing.sm,
-                    ),
-                    child: ScheduleImagesNote(compact: true),
-                  ),
-                _PhoneIdentityRow(
-                  avatarUrl: widget.avatarUrl,
-                  avatarName: widget.avatarName,
-                  handle: widget.handle,
-                  audience: audience,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    _phoneGutter,
-                    8,
-                    _phoneGutter,
-                    8,
-                  ),
-                  child: _questionArea(
-                    context,
-                    state,
-                    isQuote,
-                    scrolls: true,
-                    mobilePost: true,
-                  ),
-                ),
-                Padding(
-                  padding: inset,
-                  // The hint lays itself out as a row's child.
-                  child: Row(
-                    children: [
-                      DraftProblemHint(
-                        problem: state.draft.problem,
-                        limit: state.draft.maxCodePoints,
+          // Tab goes through the whole post, below the fold too, before the
+          // bar and the tray.
+          child: FocusTraversalGroup(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (scheduling)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: ScheduleLine(
+                        publishAt: state.scheduledAt!,
+                        enabled: !submitting,
+                        onTap: () => _openSchedule(context),
                       ),
-                    ],
+                    ),
+                  if (scheduling && state.hasAttachments)
+                    const Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        AppSpacing.md,
+                        0,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      child: ScheduleImagesNote(compact: true),
+                    ),
+                  _PhoneIdentityRow(
+                    avatarUrl: widget.avatarUrl,
+                    avatarName: widget.avatarName,
+                    handle: widget.handle,
+                    audience: audience,
                   ),
-                ),
-                if (media && state.hasAttachments)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
                       _phoneGutter,
-                      4,
+                      8,
                       _phoneGutter,
                       8,
                     ),
-                    child: AttachmentGrid(
-                      enabled: !submitting,
+                    child: _questionArea(
+                      context,
+                      state,
+                      isQuote,
+                      scrolls: true,
                       mobilePost: true,
                     ),
                   ),
-                if (isQuote)
                   Padding(
                     padding: inset,
-                    child: _QuotePreview(
-                      preview: widget.quotePreview,
-                      inTextColumn: true,
+                    // The hint lays itself out as a row's child.
+                    child: Row(
+                      children: [
+                        DraftProblemHint(
+                          problem: state.draft.problem,
+                          limit: state.draft.maxCodePoints,
+                        ),
+                      ],
                     ),
                   ),
-                if (poll != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      _phoneGutter,
-                      4,
-                      _phoneGutter,
-                      12,
+                  if (media && state.hasAttachments)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        _phoneGutter,
+                        4,
+                        _phoneGutter,
+                        8,
+                      ),
+                      child: AttachmentGrid(
+                        enabled: !submitting,
+                        mobilePost: true,
+                      ),
                     ),
-                    child: ComposerPollBuilder(
-                      poll: poll,
-                      durationClamped: state.pollDurationClamped,
-                      enabled: !submitting,
-                      onChoiceChanged: cubit.pollChoiceChanged,
-                      onChoiceAdded: cubit.pollChoiceAdded,
-                      onChoiceRemoved: cubit.pollChoiceRemoved,
-                      onLengthChanged: cubit.pollDurationChanged,
-                      onRemove: cubit.pollRemoved,
+                  if (isQuote)
+                    Padding(
+                      padding: inset,
+                      child: _QuotePreview(
+                        preview: widget.quotePreview,
+                        inTextColumn: true,
+                      ),
                     ),
-                  ),
-                if (state.hasPlan)
-                  _PlanPreview(
-                    preview: widget.planPreview,
-                    onRemove: submitting ? null : cubit.removePlan,
-                  ),
-              ],
+                  if (poll != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        _phoneGutter,
+                        4,
+                        _phoneGutter,
+                        12,
+                      ),
+                      child: ComposerPollBuilder(
+                        poll: poll,
+                        durationClamped: state.pollDurationClamped,
+                        enabled: !submitting,
+                        onChoiceChanged: cubit.pollChoiceChanged,
+                        onChoiceAdded: cubit.pollChoiceAdded,
+                        onChoiceRemoved: cubit.pollChoiceRemoved,
+                        onLengthChanged: cubit.pollDurationChanged,
+                        onRemove: cubit.pollRemoved,
+                      ),
+                    ),
+                  if (state.hasPlan)
+                    _PlanPreview(
+                      preview: widget.planPreview,
+                      onRemove: submitting ? null : cubit.removePlan,
+                    ),
+                  // The post's settings scroll with the text, so they never
+                  // cover what is being typed.
+                  if (settings.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        _phoneGutter,
+                        4,
+                        _phoneGutter,
+                        12,
+                      ),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: settings,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-        _PhoneQuickRow(
-          trends: trends,
-          onInsert: submitting
+        _PhoneBottomPanel(
+          key: _phonePanel,
+          opened: _phoneTrayOpened,
+          focusNode: _questionFocus,
+          tools: tools,
+          recent: recent == null
               ? null
-              : (token, {trailingSpace = false}) =>
-                    _insertText(context, token, trailingSpace: trailingSpace),
-          remaining: state.draft.remaining,
-          limit: state.draft.maxCodePoints,
-          settings: roomy ? const [] : settings,
-        ),
-        if (roomy && settings.isNotEmpty) _PhoneSettingsRow(children: settings),
-        if (tools.isNotEmpty || recent != null)
-          _PhoneTray(
-            tools: tools,
-            building: poll != null,
-            recent: recent == null
+              : _RecentPhotosStrip(
+                  source: recent,
+                  block: rules.photo,
+                  submitting: submitting,
+                  camera: camera,
+                ),
+          bar: (toggle) => _PhoneQuickRow(
+            leading: toggle,
+            trends: trends,
+            onInsert: submitting
                 ? null
-                : _RecentPhotosStrip(
-                    source: recent,
-                    block: rules.photo,
-                    submitting: submitting,
-                    camera: camera,
-                  ),
+                : (token, {trailingSpace = false}) =>
+                      _insertText(context, token, trailingSpace: trailingSpace),
+            remaining: state.draft.remaining,
+            limit: state.draft.maxCodePoints,
           ),
+        ),
       ],
     );
   }

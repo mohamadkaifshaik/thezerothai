@@ -473,10 +473,15 @@ class _ComposerView extends StatefulWidget {
 class _ComposerViewState extends State<_ComposerView> {
   late final _controller = TextEditingController(text: widget.initialText);
   final _questionFocus = FocusNode();
+
+  /// The phone page's keyboard/tray panel: Back closes its tray first.
+  final _phonePanel = GlobalKey<_PhoneBottomPanelState>();
+  final _phoneTrayOpened = ValueNotifier<bool>(false);
   final _questionKey = GlobalKey();
 
   @override
   void dispose() {
+    _phoneTrayOpened.dispose();
     _questionFocus.dispose();
     _controller.dispose();
     super.dispose();
@@ -849,7 +854,7 @@ class _ComposerViewState extends State<_ComposerView> {
       focusNode: _questionFocus,
       // The phone page opens on the attachment tray, as in the design; the
       // keyboard comes up when the text is tapped.
-      autofocus: !mobilePost,
+      autofocus: true,
       enabled: !state.isSubmitting,
       expands: !scrolls,
       maxLines: null,
@@ -1254,11 +1259,18 @@ class _ComposerViewState extends State<_ComposerView> {
             ),
           );
         }
-        return PopScope(
-          canPop: snapshot.canLeaveFreely,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _requestClose(context);
-          },
+        return ValueListenableBuilder<bool>(
+          // A tray opened with + takes Back first, even on an empty post.
+          valueListenable: _phoneTrayOpened,
+          builder: (context, trayOpened, child) => PopScope(
+            canPop: snapshot.canLeaveFreely && !trayOpened,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (_phonePanel.currentState?.closeTray() ?? false) return;
+              _requestClose(context);
+            },
+            child: child!,
+          ),
           child: SubmitShortcut(
             // Ctrl/Cmd+Enter posts, exactly when the Post button is on.
             canSubmit: () => _ComposerSnapshot(cubit).canSubmit,
@@ -1266,8 +1278,12 @@ class _ComposerViewState extends State<_ComposerView> {
             child: Scaffold(
               backgroundColor: mobilePost && light ? AppPalette.pearl : null,
               // The keyboard shrinks the body, so the field and the bottom bar
-              // (photos, counter) stay above it.
+              // (photos, counter) stay above it. The phone page keeps the
+              // keyboard's room itself: its bottom panel holds the keyboard
+              // or the tray, and pads for the navigation bar.
+              resizeToAvoidBottomInset: !mobilePost,
               body: SafeArea(
+                bottom: !mobilePost,
                 child: AppMainColumn(
                   child: mobilePost
                       ? _phonePage(

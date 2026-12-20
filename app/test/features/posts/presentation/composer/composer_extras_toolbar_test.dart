@@ -209,18 +209,18 @@ void main() {
       expect(gif(), findsNothing);
     });
 
-    testWidgets('phone: chips, then settings, then the tool tray in order', (
+    testWidgets('phone: settings, then chips, then the tool tray in order', (
       tester,
     ) async {
       await open(tester);
-      // The typing shortcuts sit above the settings row, and the settings
-      // above the tray.
+      // The settings sit in the page, above the typing shortcuts; the
+      // shortcuts sit on the tray.
       final hashtag = tester.getCenter(find.byTooltip('Add hashtag'));
       final mention = tester.getCenter(find.byTooltip('Mention someone'));
       final schedule = tester.getCenter(find.byTooltip('Schedule post'));
       expect(mention.dy, hashtag.dy);
       expect(mention.dx, greaterThan(hashtag.dx));
-      expect(schedule.dy, greaterThan(hashtag.dy));
+      expect(schedule.dy, lessThan(hashtag.dy));
       // The tray reads like text: left to right, then the next row.
       final tools = [
         find.byTooltip('Add photos'),
@@ -230,7 +230,7 @@ void main() {
         find.byTooltip('Write an article'),
       ].map(tester.getCenter).toList();
       for (final tool in tools) {
-        expect(tool.dy, greaterThan(schedule.dy));
+        expect(tool.dy, greaterThan(hashtag.dy));
       }
       for (var i = 1; i < tools.length; i++) {
         final (a, b) = (tools[i - 1], tools[i]);
@@ -550,6 +550,8 @@ void main() {
       tester,
     ) async {
       await openBuilder(tester);
+      await tester.ensureVisible(find.text('1 day, 0 hours, 0 minutes'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('1 day, 0 hours, 0 minutes'));
       await tester.pumpAndSettle();
       expect(find.text('Days'), findsOneWidget);
@@ -730,13 +732,6 @@ void main() {
         expect(size, const Size.square(56));
       }
       handle.dispose();
-    });
-
-    testWidgets('a folded tray keeps 44dp targets', (tester) async {
-      await open(tester, size: const Size(360, 640));
-      for (final b in [gif(), poll()]) {
-        expect(tester.getSize(inner(b)), const Size.square(44));
-      }
     });
 
     testWidgets('360dp, x2.0, toolbar, hint and over-limit counter', (

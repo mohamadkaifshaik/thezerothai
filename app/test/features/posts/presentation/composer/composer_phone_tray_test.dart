@@ -128,7 +128,8 @@ void main() {
     WidgetTester tester, {
     RecentPhotosSource? recent,
     CameraPhotoService? camera,
-    Size size = const Size(390, 844),
+    // Tall enough for the whole tray, the recent photos included.
+    Size size = const Size(390, 960),
     double textScale = 1,
   }) async {
     whenListen(
@@ -212,73 +213,152 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // The keyboard, as the phone reports it: a bottom inset.
+  Future<void> keyboard(WidgetTester tester, double height) async {
+    tester.view.viewInsets = FakeViewPadding(bottom: height);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+  }
+
+  // The bar that rides on the keyboard or the tray: where its # chip is.
+  double barY(WidgetTester tester) =>
+      tester.getCenter(find.byTooltip('Add hashtag')).dy;
+
   group('identity and header', () {
-    testWidgets('shows the handle and a back arrow', (tester) async {
+    testWidgets('opens ready to type, with the handle and a back arrow', (
+      tester,
+    ) async {
       await open(tester);
       expect(find.text('@kaif.dev'), findsOneWidget);
       expect(find.byTooltip('Close'), findsOneWidget);
-      // The phone composer waits for a tap before raising the keyboard, so
-      // the tray is in view.
       final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.focusNode?.hasFocus ?? false, isFalse);
+      expect(field.focusNode?.hasFocus, isTrue);
     });
   });
 
-  group('tray', () {
-    testWidgets('open on a tall phone, with named tiles', (tester) async {
+  group('keyboard and tray share one panel', () {
+    testWidgets('no keyboard: the tray rests in the panel, with named tiles', (
+      tester,
+    ) async {
       await open(tester);
       for (final label in ['Gallery', 'Video', 'GIF', 'Poll', 'Article']) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.bySemanticsLabel('Hide attachments'), findsOneWidget);
+      expect(find.byTooltip('Show keyboard'), findsOneWidget);
     });
 
-    testWidgets('the handle folds and unfolds it', (tester) async {
+    testWidgets('the keyboard takes the tray\'s place; the bar sits on it', (
+      tester,
+    ) async {
+      await open(tester, size: const Size(390, 844));
+      await keyboard(tester, 300);
+      expect(find.text('Gallery'), findsNothing);
+      expect(find.byTooltip('Show attachments'), findsOneWidget);
+      // The bar rides on the keyboard, and the text stays above the bar.
+      final bar = tester.getRect(find.byTooltip('Add hashtag'));
+      expect(bar.bottom, lessThanOrEqualTo(844 - 300));
+      expect(bar.bottom, greaterThan(844 - 300 - 56));
+      expect(
+        tester.getRect(find.byType(TextField)).bottom,
+        lessThanOrEqualTo(bar.top),
+      );
+    });
+
+    testWidgets('+ swaps the keyboard for the tray, and back, in place', (
+      tester,
+    ) async {
+      await open(tester, size: const Size(390, 844));
+      await keyboard(tester, 300);
+      final y = barY(tester);
+
+      // + : the tray comes in at the keyboard's height as it goes.
+      await tester.tap(find.byTooltip('Show attachments'));
+      await tester.pump();
+      expect(find.text('Gallery'), findsOneWidget);
+      expect(barY(tester), y);
+      await keyboard(tester, 0);
+      expect(barY(tester), y, reason: 'the tray keeps the keyboard height');
+      expect(find.text('Gallery'), findsOneWidget);
+      // The text keeps its focus (and cursor) while the tray is up.
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.focusNode?.hasFocus, isTrue);
+
+      // The keyboard button: the keyboard comes back over the same space.
+      await tester.tap(find.byTooltip('Show keyboard'));
+      await tester.pump();
+      expect(barY(tester), y);
+      await keyboard(tester, 300);
+      expect(barY(tester), y);
+      expect(find.text('Gallery'), findsNothing);
+      expect(find.byTooltip('Show attachments'), findsOneWidget);
+    });
+
+    testWidgets('tapping the text brings the keyboard over the tray', (
+      tester,
+    ) async {
+      await open(tester, size: const Size(390, 844));
+      await keyboard(tester, 300);
+      await tester.tap(find.byTooltip('Show attachments'));
+      await keyboard(tester, 0);
+      final y = barY(tester);
+      await tester.tap(find.byType(TextField));
+      await keyboard(tester, 300);
+      expect(barY(tester), y);
+      expect(find.text('Gallery'), findsNothing);
+    });
+
+    testWidgets('the handle closes the panel; + opens it again', (
+      tester,
+    ) async {
       await open(tester);
       await tester.tap(find.bySemanticsLabel('Hide attachments'));
       await tester.pumpAndSettle();
       expect(find.text('Gallery'), findsNothing);
-      // Folded, the tools stay one tap away.
-      expect(find.byTooltip('Add photos'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Show all attachments'));
+      // Closed, the bar rests at the bottom and the page reads in full.
+      expect(barY(tester), greaterThan(960 - 60));
+      await tester.tap(find.byTooltip('Show attachments'));
       await tester.pumpAndSettle();
       expect(find.text('Gallery'), findsOneWidget);
     });
 
-    testWidgets('starts folded on a short phone and at large text', (
+    testWidgets('Back closes a tray opened with +, then asks to leave', (
       tester,
     ) async {
-      await open(tester, size: const Size(360, 640));
-      expect(find.bySemanticsLabel('Show all attachments'), findsOneWidget);
-      await open(tester, textScale: 1.5);
-      expect(find.bySemanticsLabel('Show all attachments'), findsOneWidget);
-    });
-
-    testWidgets('folds when a poll is added', (tester) async {
-      await open(tester);
-      await tester.tap(find.byTooltip('Add poll'));
+      await open(tester, size: const Size(390, 844));
+      await keyboard(tester, 300);
+      await tester.tap(find.byTooltip('Show attachments'));
+      await keyboard(tester, 0);
+      expect(find.text('Gallery'), findsOneWidget);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Gallery'), findsNothing);
-      expect(find.bySemanticsLabel('Show all attachments'), findsOneWidget);
+      expect(find.byType(ComposerScreen), findsOneWidget);
+      // Nothing typed: the next Back leaves.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('home page'), findsOneWidget);
     });
 
-    testWidgets('a short phone puts the settings in the chips row', (
+    testWidgets('the post settings sit under the text, in the page', (
       tester,
     ) async {
-      await open(tester, size: const Size(360, 640));
-      final reply = tester.getCenter(find.text('Everyone can reply'));
-      final hashtag = tester.getCenter(find.byTooltip('Add hashtag'));
-      expect(reply.dy, hashtag.dy);
-      expect(reply.dx, lessThan(hashtag.dx));
+      await open(tester);
+      final reply = tester.getRect(find.text('Everyone can reply'));
+      expect(
+        reply.top,
+        greaterThan(tester.getRect(find.byType(TextField)).bottom),
+      );
+      expect(
+        reply.bottom,
+        lessThan(tester.getRect(find.byTooltip('Add hashtag')).top),
+      );
     });
   });
 
   group('label pill', () {
     testWidgets('picks a label from the sheet and shows it', (tester) async {
       await open(tester);
-      // The last pill of the settings row: scrolled into view first.
-      await tester.ensureVisible(find.bySemanticsLabel('Add a label'));
-      await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Add a label'));
       await tester.pumpAndSettle();
       expect(find.text('Label this post'), findsOneWidget);

@@ -501,7 +501,7 @@ void main() {
   });
 
   testWidgets(
-    'dark mode, text scale 2.0, narrow: no overflow with 44dp tools',
+    'dark mode, text scale 2.0, narrow: no overflow with 56dp tools',
     (tester) async {
       await open(
         tester,
@@ -513,7 +513,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final add = tester.getSize(find.byType(AddPhotoButton));
-      expect(add, const Size.square(44));
+      expect(add, const Size.square(56));
       final tile = find.byType(AttachmentTile).first;
       expect(tester.getSize(tile), const Size(120, 150));
       final clip = tester.widget<ClipRRect>(
