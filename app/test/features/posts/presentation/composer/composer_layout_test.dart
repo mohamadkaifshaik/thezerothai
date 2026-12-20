@@ -207,21 +207,33 @@ void main() {
       );
     });
 
-    testWidgets('section 5 geometry at the reference phone size', (
+    testWidgets('phone composer geometry at the reference phone size', (
       tester,
     ) async {
       await open(tester);
       final avatar = find.byType(AppAvatar);
-      expect(tester.getSize(avatar), const Size.square(40));
-      expect(tester.getTopLeft(avatar), const Offset(16, 87));
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.style?.fontSize, 18);
-      expect(field.style?.height, closeTo(26 / 18, 0.001));
-      expect(field.decoration?.border, InputBorder.none);
+      expect(tester.getSize(avatar), const Size.square(44));
+      expect(tester.getTopLeft(avatar).dx, 16);
+      // The identity row sits under the header, the field under it.
+      final field = find.byType(TextField);
       expect(
-        tester.getSize(find.byTooltip('Add hashtag')),
-        const Size.square(44),
+        tester.getTopLeft(field).dy,
+        greaterThan(tester.getBottomLeft(avatar).dy),
       );
+      expect(tester.getTopLeft(field).dx, 16);
+      final style = tester.widget<TextField>(field).style;
+      expect(style?.fontSize, 20);
+      expect(style?.height, closeTo(28 / 20, 0.001));
+      expect(
+        tester.widget<TextField>(field).decoration?.border,
+        InputBorder.none,
+      );
+      // Chips are 40 high inside a 48dp target.
+      final hashtag = find.ancestor(
+        of: find.text('Hashtag'),
+        matching: find.byType(OutlinedButton),
+      );
+      expect(tester.getSize(hashtag).height, 48);
     });
   });
 

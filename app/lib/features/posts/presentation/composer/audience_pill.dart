@@ -6,8 +6,8 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../domain/compose_audience.dart';
 
 /// The audience pill of the composer (`composer.md` §2): "Everyone ▾"
-/// or the community's name. The mobile new-post screen uses a filled pill,
-/// and the other layouts use an accent outline.
+/// or the community's name. The phone composer uses an outlined pill with a
+/// globe, and the other layouts use an accent outline.
 /// A 48dp-high tap target around the pill opens "Choose audience". Spoken
 /// as one button: "Choose audience, <label>". A long community name ends in an
 /// ellipsis; the pill never grows past its parent.
@@ -29,20 +29,16 @@ class AudiencePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = onTap != null;
-    final fill = !mobilePost
-        ? null
-        : theme.brightness == Brightness.light
-        ? (enabled ? AppPostDetail.inkLight : AppPostDetail.disabledLight)
-        : (enabled
-              ? context.appColors.strongPillFill
-              : context.appColors.disabledPillFill);
-    final color = mobilePost && enabled
-        ? (theme.brightness == Brightness.light
-              ? AppPalette.white
-              : context.appColors.strongPillLabel)
-        : enabled
-        ? context.appColors.accentText
-        : theme.colorScheme.onSurfaceVariant;
+    final light = theme.brightness == Brightness.light;
+    // The phone composer: an outlined pill on the page, with a globe (or a
+    // people glyph for a community) before the label.
+    final fill = mobilePost ? AppComposerTray.sheet(context) : null;
+    final color = !enabled
+        ? theme.colorScheme.onSurfaceVariant
+        : mobilePost
+        ? (light ? AppPostDetail.inkLight : theme.colorScheme.onSurface)
+        : context.appColors.accentText;
+    final outline = mobilePost ? AppPostDetail.rule(context) : color;
     final radius = BorderRadius.circular(AppRadius.pill);
     return Align(
       alignment: AlignmentDirectional.centerStart,
@@ -66,12 +62,12 @@ class AudiencePill extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: radius,
                     color: fill,
-                    border: Border.all(color: fill ?? color),
+                    border: Border.all(color: outline),
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: mobilePost
-                          ? 30
+                          ? 34
                           : AppSize.pillCompact - AppSpacing.xs,
                     ),
                     child: Padding(
@@ -82,6 +78,16 @@ class AudiencePill extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (mobilePost) ...[
+                            Icon(
+                              audience.isCommunity
+                                  ? Icons.groups_outlined
+                                  : Icons.language,
+                              size: 16,
+                              color: color,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           Flexible(
                             child: Text(
                               audience.label,
@@ -89,7 +95,7 @@ class AudiencePill extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelLarge?.copyWith(
                                 color: color,
-                                fontSize: mobilePost ? 13 : null,
+                                fontSize: mobilePost ? 14 : null,
                                 fontWeight: mobilePost
                                     ? FontWeight.w600
                                     : FontWeight.w700,

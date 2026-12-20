@@ -539,9 +539,13 @@ void main() {
     );
 
     Future<void> openEditor(WidgetTester tester) async {
-      await tester.tap(
-        find.bySemanticsLabel(RegExp('(Add|Edit) description for photo')),
+      // On a short phone at large text the tile can sit below the fold.
+      final alt = find.bySemanticsLabel(
+        RegExp('(Add|Edit) description for photo'),
       );
+      await tester.ensureVisible(alt);
+      await tester.pumpAndSettle();
+      await tester.tap(alt);
       await tester.pumpAndSettle();
     }
 
@@ -811,9 +815,13 @@ void main() {
     Finder inEditor(Finder f) => find.descendant(of: editor, matching: f);
 
     Future<void> openEditor(WidgetTester tester) async {
-      await tester.tap(
-        find.bySemanticsLabel(RegExp('(Add|Edit) description for photo')),
+      // On a short phone at large text the tile can sit below the fold.
+      final alt = find.bySemanticsLabel(
+        RegExp('(Add|Edit) description for photo'),
       );
+      await tester.ensureVisible(alt);
+      await tester.pumpAndSettle();
+      await tester.tap(alt);
       await tester.pumpAndSettle();
     }
 
