@@ -63,6 +63,8 @@ dependencies:
   image: ^4.13.1
   file_selector: ^1.1.0
   image_picker: ^1.2.4
+  # The composer's recent-photos strip (Android and iOS). Apache-2.0.
+  photo_manager: ^3.12.0
   blurhash_dart: ^1.2.1
   http: ^1.7.0
   firebase_crashlytics: ^5.4.1

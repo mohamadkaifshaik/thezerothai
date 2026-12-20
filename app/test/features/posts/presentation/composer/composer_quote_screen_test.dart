@@ -167,7 +167,7 @@ void main() {
     await open(tester, quote: quoted, withPreview: preview);
 
     expect(find.byIcon(Icons.close), findsNothing);
-    expect(findDz(DzIcons.close), findsOneWidget);
+    expect(findDz(DzIcons.back), findsOneWidget);
     expect(find.text('TRENDING TAGS'), findsNothing);
     // The card lines up with the comment, past the avatar, under it.
     final field = tester.getRect(find.byType(TextField));

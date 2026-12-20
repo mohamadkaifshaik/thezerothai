@@ -17,6 +17,8 @@ class ScheduleButton extends StatelessWidget {
     required this.onPressed,
     this.tooltip = 'Schedule post',
     this.outlineIcon,
+    this.label,
+    this.style,
   });
 
   /// A schedule is set.
@@ -28,13 +30,41 @@ class ScheduleButton extends StatelessWidget {
   final String tooltip;
   final Widget? outlineIcon;
 
+  /// A word after the icon (the phone composer's Schedule pill).
+  final String? label;
+
+  /// The button's look where it is not a plain toolbar icon.
+  final ButtonStyle? style;
+
   @override
   Widget build(BuildContext context) {
+    final word = label;
+    final glyph = outlineIcon ?? const Icon(Icons.schedule_send_outlined);
     return IconButton(
       tooltip: tooltip,
+      style: style,
       isSelected: scheduled,
-      icon: outlineIcon ?? const Icon(Icons.schedule_send_outlined),
-      selectedIcon: outlineIcon == null
+      icon: word == null
+          ? glyph
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                glyph,
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    word,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: IconTheme.of(context).color,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+      selectedIcon: outlineIcon == null && word == null
           ? Icon(Icons.schedule_send, color: context.appColors.accentText)
           : null,
       onPressed: enabled ? onPressed : null,

@@ -3,7 +3,8 @@ import 'dart:async';
 import '../features/premium/domain/subscription_repository.dart';
 import '../features/premium/presentation/bloc/subscription_cubit.dart';
 
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb, setEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../features/articles/data/article_local_drafts.dart';
@@ -73,6 +74,7 @@ import '../features/graph/data/suggestions_repository.dart';
 import '../features/graph/presentation/bloc/suggestions_cubit.dart';
 import '../features/media/data/image/gif_source.dart';
 import '../features/media/data/image/image_picker_service.dart';
+import '../features/media/data/image/recent_photos_source.dart';
 import '../features/media/data/image/image_processor_factory.dart';
 import '../features/media/data/upload/media_repository.dart';
 import '../features/media/domain/image_processor.dart';
@@ -161,6 +163,7 @@ class AppWidget extends StatefulWidget {
     required this.postsGate,
     required this.mediaRepository,
     this.imagePicker,
+    this.recentPhotos,
     this.imageProcessor,
     this.networkTypeService,
     this.gifSource,
@@ -338,6 +341,9 @@ class AppWidget extends StatefulWidget {
   /// Photo picker and on-device resize/compress; injectable for tests.
   /// Defaults to the platform picker.
   final ImagePickerService? imagePicker;
+
+  /// The composer's recent photos (tests); the platform's by default.
+  final RecentPhotosSource? recentPhotos;
 
   ///
   /// [imageProcessor] defaults to [createPlatformImageProcessor] (on the web,
@@ -677,6 +683,17 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
       widget.ownPrivacyStore ?? OwnPrivacyStore();
   late final ImagePickerService _imagePicker =
       widget.imagePicker ?? PlatformImagePickerService();
+  // The composer's camera tile and recent-photos strip: phones only.
+  late final CameraPhotoService? _camera = switch (_imagePicker) {
+    final CameraPhotoService camera when _phonePlatform => camera,
+    _ => null,
+  };
+  static bool get _phonePlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+  late final RecentPhotosSource? _recentPhotos =
+      widget.recentPhotos ?? createRecentPhotosSource();
   // Post photos are sized when processed: standard when high-quality uploads
   // are not allowed on the current connection (Settings > Data usage).
   late final ImageProcessor _imageProcessor = QualityAwareImageProcessor(
@@ -1309,6 +1326,12 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         RepositoryProvider.value(value: widget.timelineRepository),
         RepositoryProvider.value(value: widget.mediaRepository),
         RepositoryProvider<ImagePickerService>.value(value: _imagePicker),
+        if (_camera != null)
+          RepositoryProvider<CameraPhotoService>.value(value: _camera),
+        if (_recentPhotos != null)
+          RepositoryProvider<RecentPhotosSource>.value(
+            value: _recentPhotos,
+          ),
         RepositoryProvider<RecentSearchesStore>.value(value: _recentSearches),
         RepositoryProvider<ArticleLocalDrafts>.value(
           value: _articleLocalDrafts,
