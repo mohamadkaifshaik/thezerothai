@@ -33,15 +33,16 @@ const (
 	fieldReady             = "media_ready"
 	fieldRejected          = "media_rejected"
 	fieldVisionUnits       = "vision_units"
-	fieldAttemptsExhausted = "attempts_exhausted"  // "assessed" or "claims" (A5.4 pre-check)
-	fieldConverged         = "finalize_converged"  // a lost finalize race answered with the winner's result
-	fieldBusy              = "finalize_busy"       // another call holds the screening claim (M-3): MEDIA_NOT_READY, no Vision units
-	fieldJoined            = "finalize_joined"     // answered with the result of a same-instance call already finalizing this image
-	fieldScreenOutcome     = "screen_outcome"      // ready, rejected_policy, rejected_invalid, assessed (an attempt consumed), unassessed (a retry consumed) or no_time (a retry consumed: under minVisionBudget of the request was left), deadline_contended (a retry consumed: the GIF decode expired while another screening ran)
-	fieldScreenClaims      = "screen_claims"       // the doc's screenAttempts after this call's claim
-	fieldScreenAssessed    = "screen_assessed"     // the doc's screenAssessed after this call
-	fieldUnitsRefused      = "units_daily_refused" // media_vision_units_daily refused the call before the claim (A5.5)
-	fieldGifBusy           = "gif_busy"            // the GIF or video slot stayed busy for GifQueueWait: no claim, no write (A5.1)
+	fieldAttemptsExhausted = "attempts_exhausted"    // "assessed" or "claims" (A5.4 pre-check)
+	fieldConverged         = "finalize_converged"    // a lost finalize race answered with the winner's result
+	fieldBusy              = "finalize_busy"         // another call holds the screening claim (M-3): MEDIA_NOT_READY, no Vision units
+	fieldJoined            = "finalize_joined"       // answered with the result of a same-instance call already finalizing this image
+	fieldScreenOutcome     = "screen_outcome"        // ready, rejected_policy, rejected_invalid, assessed (an attempt consumed), unassessed (a retry consumed) or no_time (a retry consumed: under minVisionBudget of the request was left), deadline_contended (a retry consumed: the GIF decode expired while another screening ran)
+	fieldScreenClaims      = "screen_claims"         // the doc's screenAttempts after this call's claim
+	fieldScreenAssessed    = "screen_assessed"       // the doc's screenAssessed after this call
+	fieldUnitsRefused      = "units_daily_refused"   // media_vision_units_daily refused the call before the claim (A5.5)
+	fieldMonthRefused      = "units_monthly_refused" // the monthly Vision ceiling (MEDIA_VISION_UNITS_PER_MONTH) refused the call before any charge
+	fieldGifBusy           = "gif_busy"              // the GIF or video slot stayed busy for GifQueueWait: no claim, no write (A5.1)
 )
 
 // mediaIDPattern is the media id shape (19-digit zero-padded Snowflake decimal, like post ids).
@@ -105,6 +106,9 @@ type Deps struct {
 	// units a day this instance allows (A5.5). 0 means 60 and 12.
 	VisionUnitsPerDay           int64
 	VisionUnitsPerDayNewAccount int64
+	// VisionUnitsPerMonth is MEDIA_VISION_UNITS_PER_MONTH: the project-wide ceiling on the month's Vision units (admin/vision-{yyyymm}),
+	// the bill guard the per-uid caps cannot be (they are per instance and per account). 0 turns it off. See monthCeiling.
+	VisionUnitsPerMonth int64
 	// SharedCaps, when set (RATE_LIMIT_SHARED_DAILY_CAPS), also counts the Vision-units cap across every instance, so it
 	// holds per uid per day rather than per instance lifetime. Nil keeps it in memory.
 	SharedCaps ratelimit.SharedCounter
@@ -142,6 +146,8 @@ type service struct {
 	// unitsCap and unitsCapNew are the per-uid Vision-units daily cap (media_vision_units_daily, A5.5), established and new-account tiers; in memory
 	// per instance, reset by a restart.
 	unitsCap, unitsCapNew *ratelimit.DailyCap
+	// month is this instance's cached view of the month's Vision counter, for the monthly ceiling (VisionUnitsPerMonth).
+	month monthUsage
 	// sheets is Deps.Sheets, or localSheets when that is nil.
 	sheets SheetMaker
 }
