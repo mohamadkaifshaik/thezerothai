@@ -23,10 +23,11 @@ enum StartupStage {
 
 /// One sequential bootstrap. A retry never replays earlier stages or wiring.
 class StartupSteps {
-  StartupSteps._(this._update, this._timeout);
+  StartupSteps._(this._update, this._timeout, this._storageTimeout);
 
   final void Function(String? message, VoidCallback? retry) _update;
   final Duration _timeout;
+  final Duration _storageTimeout;
   bool _disposed = false;
   Completer<void>? _retry;
 
@@ -82,15 +83,12 @@ class StartupSteps {
     }
   }
 
-  /// The storage stage waits for its whole fallback chain (the on-disk cache,
-  /// then the in-memory one) plus a margin: with the shell's shorter timeout
-  /// the stage timed out exactly when the fallback was about to answer, so a
-  /// stalled web worker showed an error instead of starting on the session
-  /// cache (audit M6).
+  /// The storage stage has its own deadline (audit M6): with the shell's
+  /// 10 s it timed out exactly when the cache fallback chain (6 s on disk,
+  /// then 4 s in memory) was about to answer, so a stalled web worker showed
+  /// an error instead of starting on the session cache.
   Duration _timeoutOf(StartupStage stage) =>
-      stage == StartupStage.storage && _timeout < kStorageStageTimeout
-      ? kStorageStageTimeout
-      : _timeout;
+      stage == StartupStage.storage ? _storageTimeout : _timeout;
 
   void _dispose() {
     _disposed = true;
@@ -106,11 +104,16 @@ class StartupShell extends StatefulWidget {
     super.key,
     required this.start,
     this.timeout = const Duration(seconds: 10),
+    this.storageTimeout,
     this.onFirstFrame,
   });
 
   final Future<Widget> Function(StartupSteps) start;
   final Duration timeout;
+
+  /// The storage stage's deadline; null means [kStorageStageTimeout], the
+  /// whole cache fallback chain plus a margin.
+  final Duration? storageTimeout;
   final VoidCallback? onFirstFrame;
 
   @override
@@ -118,7 +121,11 @@ class StartupShell extends StatefulWidget {
 }
 
 class _StartupShellState extends State<StartupShell> {
-  late final _steps = StartupSteps._(_update, widget.timeout);
+  late final _steps = StartupSteps._(
+    _update,
+    widget.timeout,
+    widget.storageTimeout ?? kStorageStageTimeout,
+  );
   Widget? _app;
   String? _message;
   VoidCallback? _retry;

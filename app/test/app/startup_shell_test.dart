@@ -92,6 +92,7 @@ void main() {
       await tester.pumpWidget(
         StartupShell(
           timeout: timeout,
+          storageTimeout: timeout,
           start: (steps) async {
             await steps.run(
               StartupStage.firebase,
@@ -202,6 +203,7 @@ void main() {
       await tester.pumpWidget(
         StartupShell(
           timeout: timeout,
+          storageTimeout: timeout,
           start: (steps) async {
             await steps.run(
               StartupStage.storage,
