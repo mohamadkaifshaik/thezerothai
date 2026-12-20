@@ -63,6 +63,23 @@ func (c *LRU[K, V]) GetOrSet(key K, mk func() V) V {
 	return v
 }
 
+// getManyBatch bounds how many keys GetMany answers under one lock hold, so a long key list does not keep other
+// callers of the cache waiting for all of it.
+const getManyBatch = 256
+
+// GetMany looks up every key as Get would (hit, miss, expiry, recency) and writes the answers to vals and oks, which
+// must be at least len(keys) long. It takes the lock once per getManyBatch keys instead of once per key.
+func (c *LRU[K, V]) GetMany(keys []K, vals []V, oks []bool) {
+	for start := 0; start < len(keys); start += getManyBatch {
+		end := min(start+getManyBatch, len(keys))
+		c.mu.Lock()
+		for i := start; i < end; i++ {
+			vals[i], oks[i] = c.getLocked(keys[i])
+		}
+		c.mu.Unlock()
+	}
+}
+
 func (c *LRU[K, V]) getLocked(key K) (V, bool) {
 
 	el, ok := c.items[key]

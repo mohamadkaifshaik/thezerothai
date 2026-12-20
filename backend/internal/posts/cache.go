@@ -144,6 +144,25 @@ func (c *Cache) AuthorRecent(authorID string) (Recent, bool) {
 	return r, true
 }
 
+// AuthorRecentMany is AuthorRecent for many authors: entries[i] and oks[i] answer authorIDs[i] exactly as
+// AuthorRecent(authorIDs[i]) would, stale entries included (evicted, not served). The LRU is locked once per batch of
+// keys, not once per author (Home looks up every followee on each request).
+func (c *Cache) AuthorRecentMany(authorIDs []string) (entries []Recent, oks []bool) {
+	entries, oks = make([]Recent, len(authorIDs)), make([]bool, len(authorIDs))
+	c.recent.GetMany(authorIDs, entries, oks)
+	if c.ttl <= 0 {
+		return entries, oks
+	}
+	now := c.now()
+	for i, ok := range oks {
+		if ok && now.Sub(entries[i].LoadedAt) >= c.ttl {
+			c.recent.Delete(authorIDs[i])
+			entries[i], oks[i] = Recent{}, false
+		}
+	}
+	return entries, oks
+}
+
 // StoreAuthorRecent stores an author's newest root posts (newest first), keeping at most MaxRecent and marking
 // the entry truncated when posts were dropped.
 //

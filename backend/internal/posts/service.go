@@ -390,6 +390,11 @@ func (s *service) AuthorRecent(authorID string) (Recent, bool) {
 	return s.cache.AuthorRecent(authorID)
 }
 
+// AuthorRecentMany implements AuthorRecentBatcher.
+func (s *service) AuthorRecentMany(authorIDs []string) ([]Recent, []bool) {
+	return s.cache.AuthorRecentMany(authorIDs)
+}
+
 // StoreAuthorRecent implements Reader.
 func (s *service) StoreAuthorRecent(authorID string, newest []*Post, truncated bool, loadedAt time.Time) {
 	s.cache.StoreAuthorRecent(authorID, newest, truncated, loadedAt)

@@ -156,8 +156,9 @@ func (s *Server) homeSources(ctx context.Context, authors []string, tok request,
 
 	var uncovered []string
 	var pseudo Source
-	for _, a := range authors {
-		rec, ok := s.deps.Posts.AuthorRecent(a)
+	recents, oks := s.authorRecents(authors)
+	for i, a := range authors {
+		rec, ok := recents[i], oks[i]
 		if !ok || !covers(rec, after) {
 			uncovered = append(uncovered, a)
 			continue
@@ -211,6 +212,19 @@ func (s *Server) homeSources(ctx context.Context, authors []string, tok request,
 		}
 	}
 	return out, nil
+}
+
+// authorRecents looks up every author's author-recent entry: in one batched call when the posts reader supports it
+// (one cache lock per batch of keys; Home looks up every followee on each request), else one AuthorRecent per author.
+func (s *Server) authorRecents(authors []string) ([]posts.Recent, []bool) {
+	if b, ok := s.deps.Posts.(posts.AuthorRecentBatcher); ok {
+		return b.AuthorRecentMany(authors)
+	}
+	recents, oks := make([]posts.Recent, len(authors)), make([]bool, len(authors))
+	for i, a := range authors {
+		recents[i], oks[i] = s.deps.Posts.AuthorRecent(a)
+	}
+	return recents, oks
 }
 
 // maxRefillRounds bounds the refill reads of one request (each round is one parallel query round trip).
