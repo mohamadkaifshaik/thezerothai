@@ -117,7 +117,7 @@ func TestUpdateGroupSettings_MuteSilencesPushOnly(t *testing.T) {
 	r.send(t, alice, gid, "hello")
 	var pushed []string
 	for _, e := range r.events.got {
-		pushed = append(pushed, e.RecipientUID)
+		pushed = append(pushed, e.RecipientUIDs...)
 	}
 	if !slices.Equal(pushed, []string{gCarol}) {
 		t.Errorf("pushed = %v, want carol only", pushed)
