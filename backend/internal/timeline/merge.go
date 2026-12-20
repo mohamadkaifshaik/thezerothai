@@ -62,6 +62,8 @@ func PositionOf(p *posts.Post) posts.Position {
 //
 // Merge is pure: successive calls with Window{Before: Last} are a strict descending prefix of the true merge,
 // with no duplicates or gaps (property-tested).
+//
+//nolint:dupl // merge_diff_test.go keeps a frozen copy as the reference a faster rewrite is checked against
 func Merge(sources []Source, limit int, keep func(*posts.Post) bool) Page {
 	if limit < 1 {
 		limit = 1

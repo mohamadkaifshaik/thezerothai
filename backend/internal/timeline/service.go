@@ -266,6 +266,8 @@ func (s *Server) readChunks(ctx context.Context, cs []chunkState, w posts.Window
 // markRefills sets need on every filled chunk whose last post is newer than the cut: the limit-th newest post known
 // so far (chunks and the author-recent pseudo source together), or every filled chunk when fewer than limit are known.
 // Only such a chunk can hold an unseen post above the cut, so at most limit chunks are refilled. It returns how many.
+//
+//nolint:dupl // merge_diff_test.go keeps a frozen copy as the reference a faster rewrite is checked against
 func markRefills(cs []chunkState, extra []Source, limit int) int {
 	var all []posts.Position
 	for _, src := range extra {
