@@ -390,6 +390,10 @@ func (s *service) AuthorRecent(authorID string) (Recent, bool) {
 	return s.cache.AuthorRecent(authorID)
 }
 
+// The posts service is the Reader timeline is wired with: it must keep implementing the batch, or Home silently falls
+// back to one cache lock per followee.
+var _ AuthorRecentBatcher = (*service)(nil)
+
 // AuthorRecentMany implements AuthorRecentBatcher.
 func (s *service) AuthorRecentMany(authorIDs []string) ([]Recent, []bool) {
 	return s.cache.AuthorRecentMany(authorIDs)
