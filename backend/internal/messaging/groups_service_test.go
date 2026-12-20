@@ -408,6 +408,41 @@ func TestListGroupMessages_SinceReturnsChangesAndHidesBlocked(t *testing.T) {
 	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
 }
 
+// Audit M2: more than a page of changes inside the 2 s overlap (one erasure stamp) still pages through, and each poll advances.
+func TestListGroupMessages_SincePagesThroughABurst(t *testing.T) {
+	r := newGroupRig(t)
+	gid := r.create(t, bob).GetId()
+	first, err := r.svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.now = r.now.Add(time.Minute)
+	const burst = groupSincePage + 50
+	for i := range burst {
+		r.groups.msgs[gid][fmt.Sprintf("%032x", i+1)] = GroupMsgDoc{
+			Event: groupEvText, SenderID: bob, Text: "x", CreatedAt: r.now, UpdatedAt: r.now,
+		}
+	}
+	r.now = r.now.Add(time.Minute)
+	seen := map[string]bool{}
+	tok := first.GetSinceToken()
+	for poll := range 4 {
+		resp, err := r.svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid, SinceToken: tok})
+		if err != nil {
+			t.Fatalf("poll %d: %v", poll+1, err)
+		}
+		for _, m := range resp.GetMessages() {
+			seen[m.GetId()] = true
+		}
+		tok = resp.GetSinceToken()
+	}
+	for i := range burst {
+		if id := fmt.Sprintf("%032x", i+1); !seen[id] {
+			t.Fatalf("message %s never returned: since polls did not advance past a full page", id)
+		}
+	}
+}
+
 func TestRenameGroup_AnyMember(t *testing.T) {
 	r := newGroupRig(t)
 	gid := r.create(t, bob).GetId()
