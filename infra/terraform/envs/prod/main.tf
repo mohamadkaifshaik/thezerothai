@@ -688,6 +688,13 @@ module "monitoring" {
   # F2 creator insights: daily budget alert on the extra dailyStats writes (docs/runbooks/creator-insights-rollout.md).
   enable_creator_insights_staging_alert = true # cost-approved: KK 2026-12-12 (creator insights staging budget)
 
+  # Audit H2: a monthly spend budget that emails at 5%, 25% and 100% of it and on a forecast overrun. Free. The amount is in the
+  # billing account's own currency: check it under Billing > Account management before you apply, and change the currency (and the
+  # amount, for example 1700 for INR) if it is not USD. Applying needs Billing Account Costs Manager on the billing account.
+  billing_account         = var.billing_account
+  monthly_budget_amount   = 20
+  monthly_budget_currency = "USD"
+
   depends_on = [module.cloud_run_api]
 }
 
