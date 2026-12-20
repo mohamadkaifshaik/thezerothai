@@ -8,7 +8,10 @@ import (
 	"image/draw"
 	"image/png"
 	"math"
+	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 )
 
 var (
@@ -265,7 +268,35 @@ func RenderProfileCard(p *ProfilePreview) ([]byte, error) {
 	return encodePNG(img)
 }
 
+// cardBases holds each badge's finished base canvas (background, card, stripe, brand mark, badge), read-only once stored
+// (audit P8). Drawing a base is about 1.1 million per-pixel calls; a copy of the stored one is one memmove. Badges come
+// from a fixed set of labels; maxCardBases still bounds the map should that change.
+var (
+	cardBases     sync.Map // badge -> *image.RGBA
+	cardBaseCount atomic.Int32
+)
+
+const maxCardBases = 64
+
+// newCardCanvas returns a fresh copy of badge's base canvas, pixel for pixel what drawCardBase draws.
 func newCardCanvas(badge string) *image.RGBA {
+	if v, ok := cardBases.Load(badge); ok {
+		return cloneRGBA(v.(*image.RGBA))
+	}
+	base := drawCardBase(badge)
+	if cardBaseCount.Load() < maxCardBases {
+		if _, loaded := cardBases.LoadOrStore(badge, base); !loaded {
+			cardBaseCount.Add(1)
+		}
+	}
+	return cloneRGBA(base)
+}
+
+func cloneRGBA(src *image.RGBA) *image.RGBA {
+	return &image.RGBA{Pix: slices.Clone(src.Pix), Stride: src.Stride, Rect: src.Rect}
+}
+
+func drawCardBase(badge string) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, ogImageWidth, ogImageHeight))
 	draw.Draw(img, img.Bounds(), &image.Uniform{colNavyBg}, image.Point{}, draw.Src)
 
