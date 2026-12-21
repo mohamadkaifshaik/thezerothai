@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -27,6 +28,10 @@ import (
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1/mediav1connect"
 	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1/postsv1connect"
 )
+
+// errPasswordChanged is GetIDToken's error when Firebase refuses the vault's password: it was changed outside Seed
+// Studio (in the app, or by a password reset), and Set password in the Accounts tab puts one both know.
+var errPasswordChanged = errors.New("Seed Studio's saved password no longer works")
 
 // PersonaClient bundles authenticated Connect-RPC clients for one persona.
 type PersonaClient struct {
@@ -105,6 +110,9 @@ func (a *AuthManager) authClient(ctx context.Context, prof EnvProfile) (*fbauth.
 // and stores its generated password + UID in the local vault.
 func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, row AccountRow) (VaultAccount, error) {
 	acc, exists := a.vault.GetAccount(prof.Name, row.AccountKey)
+	// The accounts are the founder's real accounts, used daily in the app: an existing account's password is never
+	// pushed again (one changed in the app stays; Set password changes both). Only a password generated here is.
+	pushPassword := !exists || acc.Password == ""
 	if !exists {
 		pw, err := generateRandomPassword()
 		if err != nil {
@@ -167,11 +175,12 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 			return VaultAccount{}, fmt.Errorf("create firebase user %s: %w", acc.Email, err)
 		}
 	} else {
-		// Ensure email is verified and password matches our local vault so signInWithPassword works.
 		params := (&fbauth.UserToUpdate{}).
 			EmailVerified(true).
-			Password(acc.Password).
 			DisplayName(acc.DisplayName)
+		if pushPassword {
+			params = params.Password(acc.Password)
+		}
 		// The sheet's email changed for an account this vault created: move the Firebase user to it too, or the
 		// next signInWithPassword (which uses the vault's email) fails. Refuse an email someone else already has.
 		if !strings.EqualFold(u.Email, acc.Email) {
@@ -247,6 +256,9 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
+		if passwordRefused(body) {
+			return "", VaultAccount{}, fmt.Errorf("%w: %s's password was changed outside Seed Studio (in the app?). Use Set password in the Accounts tab to set one both know", errPasswordChanged, acc.Email)
+		}
 		return "", VaultAccount{}, fmt.Errorf("signInWithPassword HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var parsed struct {
@@ -270,6 +282,21 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 	}
 	_ = a.vault.UpsertAccount(prof.Name, acc)
 	return acc.IDToken, acc, nil
+}
+
+// passwordRefused reports a signInWithPassword error body whose reason is the password (INVALID_PASSWORD, or
+// INVALID_LOGIN_CREDENTIALS where email enumeration protection merges it with an unknown email).
+func passwordRefused(body []byte) bool {
+	var parsed struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &parsed) != nil {
+		return false
+	}
+	m := parsed.Error.Message
+	return strings.HasPrefix(m, "INVALID_PASSWORD") || strings.HasPrefix(m, "INVALID_LOGIN_CREDENTIALS")
 }
 
 // GetAppCheckToken exchanges a Firebase Console App Check debug token for a real signed
