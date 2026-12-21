@@ -34,18 +34,27 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.navBarSelected,
     required this.navBarUnselected,
     required this.rule,
+    required this.bookmark,
+    required this.verified,
     required this.controlBorder,
     required this.tealTint,
     required this.sunkenFill,
   });
 
-  /// Like heart and liked state: X's pink in both themes, as in the viewers
-  /// ([AppEngagement.liked]).
+  /// Like heart and liked state: rose, deep on light, soft on dark
+  /// ([AppEngagement.liked] on the viewers).
   final Color like;
 
-  /// Repost icon and reposted state: X's green in both themes
-  /// ([AppEngagement.reposted]).
+  /// Repost icon and reposted state: the brand teal (tealText on light,
+  /// Electric Teal on dark).
   final Color repost;
+
+  /// Bookmark icon when saved: amber, deep on light, warm gold on dark.
+  final Color bookmark;
+
+  /// A Plus subscriber's verified tick: blue (a brand's tick is Electric
+  /// Teal with a glow).
+  final Color verified;
 
   /// Live broadcast indicator (danger family).
   final Color live;
@@ -129,6 +138,8 @@ class AppColors extends ThemeExtension<AppColors> {
   static const AppColors dark = AppColors(
     like: AppEngagement.liked,
     repost: AppEngagement.reposted,
+    bookmark: AppEngagement.bookmarked,
+    verified: AppPalette.verifiedBlue,
     live: AppPalette.dangerOnDark,
     recommendation: AppPalette.tealElectric,
     positive: AppPalette.tealElectric,
@@ -159,8 +170,10 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static const AppColors light = AppColors(
-    like: AppEngagement.liked,
-    repost: AppEngagement.reposted,
+    like: AppPalette.roseOnLight,
+    repost: AppPalette.tealText,
+    bookmark: AppPalette.amberOnLight,
+    verified: AppPalette.verifiedBlueOnLight,
     live: AppPalette.danger,
     recommendation: AppPalette.tealText,
     positive: AppPalette.tealText,
@@ -218,6 +231,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? navBarSelected,
     Color? navBarUnselected,
     Color? rule,
+    Color? bookmark,
+    Color? verified,
     Color? controlBorder,
     Color? tealTint,
     Color? sunkenFill,
@@ -249,6 +264,8 @@ class AppColors extends ThemeExtension<AppColors> {
       navBarSelected: navBarSelected ?? this.navBarSelected,
       navBarUnselected: navBarUnselected ?? this.navBarUnselected,
       rule: rule ?? this.rule,
+      bookmark: bookmark ?? this.bookmark,
+      verified: verified ?? this.verified,
       controlBorder: controlBorder ?? this.controlBorder,
       tealTint: tealTint ?? this.tealTint,
       sunkenFill: sunkenFill ?? this.sunkenFill,
@@ -290,6 +307,8 @@ class AppColors extends ThemeExtension<AppColors> {
       navBarSelected: mix(navBarSelected, other.navBarSelected),
       navBarUnselected: mix(navBarUnselected, other.navBarUnselected),
       rule: mix(rule, other.rule),
+      bookmark: mix(bookmark, other.bookmark),
+      verified: mix(verified, other.verified),
       controlBorder: mix(controlBorder, other.controlBorder),
       tealTint: mix(tealTint, other.tealTint),
       sunkenFill: mix(sunkenFill, other.sunkenFill),

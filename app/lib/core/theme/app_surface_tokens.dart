@@ -24,14 +24,14 @@ abstract final class AppPickerLayout {
   static const double rowGap = 12;
 }
 
-/// A post's active actions everywhere: feed cards, the post page, replies
-/// and both viewers. X's pink and green, which X keeps in both its light and
-/// dark themes (sampled in the X app on the device, on white and on black);
-/// bookmarked is the app's teal.
+/// A post's active actions on dark surfaces (the dark theme and both
+/// viewers' black panels): a warm rose like, the brand's Electric Teal
+/// repost and an amber bookmark. Light surfaces use the deeper pairs on
+/// [AppColors] (`like`, `repost`, `bookmark`), so every state clears 3:1.
 abstract final class AppEngagement {
-  static const Color liked = Color(0xFFF91880);
-  static const Color reposted = Color(0xFF00BA7C);
-  static const Color bookmarked = AppPalette.tealElectric;
+  static const Color liked = AppPalette.roseOnDark;
+  static const Color reposted = AppPalette.tealElectric;
+  static const Color bookmarked = AppPalette.amberOnDark;
 }
 
 /// The photo viewer's bottom panel, as X's phone app draws it over black
@@ -78,8 +78,9 @@ abstract final class AppPhotoPanel {
   /// (the video viewer's full screen).
   static const double sideActionsWidth = 340;
 
-  /// The verified badge keeps its own blue (not an accent).
-  static const Color verified = Color(0xFF1D9BF0);
+  /// A Plus subscriber's verified tick on the black panel: blue (a brand's
+  /// tick is Electric Teal).
+  static const Color verified = AppPalette.verifiedBlue;
 
   /// Sizes (dp): the author's avatar, the viewer's avatar, the reply pill's
   /// height, and the action glyphs.

@@ -240,7 +240,7 @@ class PostActionBar extends StatelessWidget {
             shape: countedShape,
             count: thread ? null : shown(repostCount),
             active: reposted,
-            activeColor: colors.repost,
+            activeColor: viewer ? AppEngagement.reposted : colors.repost,
             onPressed: actions.onRepostFrom != null
                 ? () => actions.onRepostFrom!(buttonContext)
                 : actions.onRepost,
@@ -260,7 +260,7 @@ class PostActionBar extends StatelessWidget {
           threadCountStyle: thread || threadReply,
           active: liked,
           fillsWhenActive: true,
-          activeColor: colors.like,
+          activeColor: viewer ? AppEngagement.liked : colors.like,
           onPressed: actions.onLike,
         ),
     ];
@@ -278,7 +278,9 @@ class PostActionBar extends StatelessWidget {
             shape: squareShape,
             active: bookmarked,
             fillsWhenActive: true,
-            activeColor: AppEngagement.bookmarked,
+            activeColor: viewer
+                ? AppEngagement.bookmarked
+                : colors.bookmark,
             onPressed: actions.onBookmark,
           );
     final shareShown =
