@@ -514,6 +514,7 @@ class _ProfilePostsState extends State<_ProfilePosts> {
                         : null,
                     scrollViewKey: scrollKey,
                     newPostsPillTop: AppSpacing.sm,
+                    endLabel: FeedEndMarker.profileEnd,
                     viewerUserId: viewerUserId,
                     headerSlivers: [
                       if (page.showsPinned)

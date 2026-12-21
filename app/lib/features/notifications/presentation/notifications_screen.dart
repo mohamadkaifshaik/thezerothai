@@ -96,15 +96,14 @@ enum NotificationsTab {
 }
 
 /// The tabs the caller sees: Plans only with `beacons` on (the screen itself
-/// needs `notifications`).
+/// needs `notifications`). One order on every width band, so rotating a
+/// tablet or resizing a window never reorders the tabs under the viewer.
 List<NotificationsTab> notificationsTabsFor(BuildContext context) {
   final plans = isFeatureEnabled(context, kFeatureBeacons);
-  final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
   return [
     NotificationsTab.all,
-    if (plans && !phone) NotificationsTab.plans,
     NotificationsTab.mentions,
-    if (plans && phone) NotificationsTab.plans,
+    if (plans) NotificationsTab.plans,
   ];
 }
 

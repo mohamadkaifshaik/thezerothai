@@ -5,6 +5,7 @@ import '../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../domain/profile_extras_rules.dart';
 import '../domain/social_links.dart';
 import 'profile_edit_error_messages.dart';
+import '../../../core/widgets/states/app_tap_area.dart';
 
 /// Result returned when the user saves changes in [EditLinksScreen].
 class EditedLinksResult {
@@ -161,28 +162,30 @@ class _EditLinksScreenState extends State<EditLinksScreen> {
                       ),
                     ),
                   ),
-                  FilledButton(
-                    key: const ValueKey('edit-links-save'),
-                    onPressed: canSave ? _save : null,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: AppPalette.tealElectric,
-                      foregroundColor: AppPalette.navy,
-                      disabledBackgroundColor: AppPalette.tealElectric
-                          .withValues(alpha: 0.35),
-                      disabledForegroundColor: AppPalette.navy.withValues(
-                        alpha: 0.6,
+                  AppTapArea(
+                    child: FilledButton(
+                      key: const ValueKey('edit-links-save'),
+                      onPressed: canSave ? _save : null,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: AppPalette.tealElectric,
+                        foregroundColor: AppPalette.navy,
+                        disabledBackgroundColor: AppPalette.tealElectric
+                            .withValues(alpha: 0.35),
+                        disabledForegroundColor: AppPalette.navy.withValues(
+                          alpha: 0.6,
+                        ),
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
                       ),
-                      shape: const StadiumBorder(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
+                      child: const Text(
+                        'Save',
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    ),
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],

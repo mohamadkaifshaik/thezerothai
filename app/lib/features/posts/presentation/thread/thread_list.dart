@@ -587,30 +587,32 @@ class _RepliesHeading extends StatelessWidget {
                 child: Text(label, style: AppTextStyles.dzButtonS(theme)),
               ),
               if (showSort)
-                OutlinedButton(
-                  onPressed: onToggle,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    backgroundColor: theme.brightness == Brightness.light
-                        ? AppPalette.white
-                        : theme.colorScheme.surface,
-                    foregroundColor: theme.colorScheme.onSurface,
-                    side: BorderSide(
-                      color: AppPostDetail.controlBorder(context),
+                AppTapArea(
+                  child: OutlinedButton(
+                    onPressed: onToggle,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: theme.brightness == Brightness.light
+                          ? AppPalette.white
+                          : theme.colorScheme.surface,
+                      foregroundColor: theme.colorScheme.onSurface,
+                      side: BorderSide(
+                        color: AppPostDetail.controlBorder(context),
+                      ),
+                      shape: const StadiumBorder(),
+                      textStyle: AppTextStyles.dzMeta(theme)
+                          .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
                     ),
-                    shape: const StadiumBorder(),
-                    textStyle: AppTextStyles.dzMeta(theme)
-                        .copyWith(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(top ? 'Top' : 'Newest'),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.keyboard_arrow_down, size: 14),
-                    ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(top ? 'Top' : 'Newest'),
+                        const SizedBox(width: 6),
+                        const Icon(Icons.keyboard_arrow_down, size: 14),
+                      ],
+                    ),
                   ),
                 ),
             ],

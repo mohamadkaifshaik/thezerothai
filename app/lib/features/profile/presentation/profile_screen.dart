@@ -63,6 +63,7 @@ import '../../../shared/widgets/post/gates/protected_posts_view.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../core/session/user_ids.dart';
+import '../../timeline/presentation/widgets/feed_end_marker.dart';
 
 part 'profile_scroll_scaffold.dart';
 part 'profile_tabs_body.dart';

@@ -807,21 +807,23 @@ class _PhoneBottomPanelState extends State<_PhoneBottomPanel> {
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
-            child: IconButton(
-              tooltip: keyboard ? 'Show attachments' : 'Show keyboard',
-              onPressed: keyboard ? _showTray : _showKeyboard,
-              icon: keyboard
-                  ? const DzIcon(DzIcons.plus, size: 22)
-                  : const Icon(Icons.keyboard_outlined, size: 22),
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(44),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: keyboard
-                    ? AppComposerTray.tone(context, ComposerTrayTone.blue).$1
-                    : Theme.of(context).colorScheme.onSurface,
-                foregroundColor: keyboard
-                    ? AppComposerTray.tone(context, ComposerTrayTone.blue).$2
-                    : Theme.of(context).colorScheme.surface,
+            child: AppTapArea(
+              child: IconButton(
+                tooltip: keyboard ? 'Show attachments' : 'Show keyboard',
+                onPressed: keyboard ? _showTray : _showKeyboard,
+                icon: keyboard
+                    ? const DzIcon(DzIcons.plus, size: 22)
+                    : const Icon(Icons.keyboard_outlined, size: 22),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: keyboard
+                      ? AppComposerTray.tone(context, ComposerTrayTone.blue).$1
+                      : Theme.of(context).colorScheme.onSurface,
+                  foregroundColor: keyboard
+                      ? AppComposerTray.tone(context, ComposerTrayTone.blue).$2
+                      : Theme.of(context).colorScheme.surface,
+                ),
               ),
             ),
           );

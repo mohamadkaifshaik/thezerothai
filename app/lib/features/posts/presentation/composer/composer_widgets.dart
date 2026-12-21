@@ -106,14 +106,16 @@ class _ComposerHeader extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 9),
           child: Row(
             children: [
-              IconButton(
-                tooltip: 'Close',
-                onPressed: onClose,
-                icon: const DzIcon(DzIcons.back, size: 24),
-                style: IconButton.styleFrom(
-                  foregroundColor: ink,
-                  minimumSize: const Size.square(44),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              AppTapArea(
+                child: IconButton(
+                  tooltip: 'Close',
+                  onPressed: onClose,
+                  icon: const DzIcon(DzIcons.back, size: 24),
+                  style: IconButton.styleFrom(
+                    foregroundColor: ink,
+                    minimumSize: const Size.square(44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
