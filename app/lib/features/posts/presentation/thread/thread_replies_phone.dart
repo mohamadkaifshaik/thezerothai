@@ -195,9 +195,7 @@ class _ThreadReplyTile extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final view = line.view;
-    final muted = light
-        ? AppPostDetail.mutedLight
-        : theme.colorScheme.onSurfaceVariant;
+    final muted = theme.colorScheme.onSurfaceVariant;
     final accent = light ? AppPalette.tealText : theme.colorScheme.primary;
     final small = AppTextStyles.dzMeta(theme)
         .copyWith(color: muted, letterSpacing: 0);

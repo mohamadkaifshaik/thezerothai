@@ -93,7 +93,7 @@ class _ComposerHeader extends StatelessWidget {
   Widget _mobileHeader(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
@@ -106,14 +106,16 @@ class _ComposerHeader extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 9),
           child: Row(
             children: [
-              IconButton(
-                tooltip: 'Close',
-                onPressed: onClose,
-                icon: const DzIcon(DzIcons.back, size: 24),
-                style: IconButton.styleFrom(
-                  foregroundColor: ink,
-                  minimumSize: const Size.square(44),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              AppTapArea(
+                child: IconButton(
+                  tooltip: 'Close',
+                  onPressed: onClose,
+                  icon: const DzIcon(DzIcons.back, size: 24),
+                  style: IconButton.styleFrom(
+                    foregroundColor: ink,
+                    minimumSize: const Size.square(44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -359,7 +361,6 @@ class _QuotePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
     final quoted = preview;
     return Padding(
       padding: inTextColumn
@@ -374,9 +375,7 @@ class _QuotePreview extends StatelessWidget {
           ? Text(
               'Quoting a post',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: inTextColumn && light
-                    ? AppPostDetail.mutedLight
-                    : theme.colorScheme.onSurfaceVariant,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             )
           : EmbeddedPostCard(embedded: quoted, maxTextLines: 4),

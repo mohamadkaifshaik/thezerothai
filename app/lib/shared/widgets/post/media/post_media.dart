@@ -566,11 +566,19 @@ class _MediaStripState extends State<_MediaStrip> {
             top: 0,
             height: height,
             child: ExcludeSemantics(
-              child: GestureDetector(
-                // Translucent: the drag still reaches the row below, so a
-                // thin tile scrolls it; only a tap is taken here.
-                behavior: HitTestBehavior.translucent,
-                onTap: () => open(i),
+              // A pointer shows the tile opens (web and desktop).
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                // Translucent like the detector, so a drag still reaches the
+                // row below.
+                opaque: false,
+                hitTestBehavior: HitTestBehavior.translucent,
+                child: GestureDetector(
+                  // Translucent: the drag still reaches the row below, so a
+                  // thin tile scrolls it; only a tap is taken here.
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () => open(i),
+                ),
               ),
             ),
           ),

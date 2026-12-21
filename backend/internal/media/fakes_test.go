@@ -21,19 +21,21 @@ type fakeRepo struct {
 	docs   map[string]*Doc
 	idem   map[string]fakeIdem
 	vision map[string]int64
-	// visionAdds counts AddVisionUnits calls, failed or not.
-	visionAdds int
-	resolves   int
-	claims     int // ClaimScreening calls, won or lost
-	releases   int // ReleaseScreening calls
-	getMany    int // GetMany calls
-	retires    int // Retire calls, won or lost
+	// visionAdds counts AddVisionUnits calls, failed or not; visionReads counts VisionUnits calls.
+	visionAdds  int
+	visionReads int
+	resolves    int
+	claims      int // ClaimScreening calls, won or lost
+	releases    int // ReleaseScreening calls
+	getMany     int // GetMany calls
+	retires     int // Retire calls, won or lost
 	// failures
-	createErr    error
-	addVisionErr error // AddVisionUnits fails (the usage counter write: it must never block or publish anything)
-	retireErr    error
-	resolveFn    func(id string) error
-	claimFn      func(id string) error // ClaimScreening answers this error first (a lost claim race), counted in claims
+	createErr     error
+	addVisionErr  error // AddVisionUnits fails (the usage counter write: it must never block or publish anything)
+	readVisionErr error // VisionUnits fails (the monthly ceiling then admits on the last answer it has, or on none)
+	retireErr     error
+	resolveFn     func(id string) error
+	claimFn       func(id string) error // ClaimScreening answers this error first (a lost claim race), counted in claims
 }
 
 type fakeIdem struct {
@@ -180,6 +182,19 @@ func (r *fakeRepo) AddVisionUnits(ctx context.Context, month string, n int64) er
 	}
 	r.vision[month] += n
 	return nil
+}
+
+func (r *fakeRepo) VisionUnits(ctx context.Context, month string) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.visionReads++
+	if r.readVisionErr != nil {
+		return 0, r.readVisionErr
+	}
+	return r.vision[month], nil
 }
 
 func (r *fakeRepo) ListByOwner(_ context.Context, uid, after string, limit int) ([]*Doc, error) {

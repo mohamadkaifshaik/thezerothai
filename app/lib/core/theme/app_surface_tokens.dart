@@ -392,6 +392,9 @@ abstract final class AppCommunitiesLayout {
 /// the dzeroth-mobile, tablet and desktop mocks (dz.css `.empty`, `.card`,
 /// `.display`). Colours come from the theme, gradients from [AppGradients].
 abstract final class AppStudioLayout {
+  /// The header's vertical padding on a phone (every Creator Studio state).
+  static const double headerPaddingPhone = 14;
+
   // Creator Studio stat cards (phone 16 dp, tablet / desktop 18 x 20 dp).
   static const double pagePaddingPhone = 20;
   static const double pagePaddingWide = 16;

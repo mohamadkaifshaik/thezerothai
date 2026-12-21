@@ -4,6 +4,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/moderation/v1/moderation.pb.dart' as pb;
 import '../../domain/enforcement_copy.dart';
 import 'console_copy.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// What the resolve dialog answers.
 typedef ResolveChoice = ({pb.CaseAction action, String ruleCode, String note});
@@ -21,8 +22,9 @@ typedef EnforceChoice = ({
 Future<ResolveChoice?> showResolveDialog(
   BuildContext context, {
   required pb.ReportTargetType targetType,
-}) => showDialog<ResolveChoice>(
+}) => showAppMaterialDialog<ResolveChoice>(
   context: context,
+  maxWidth: AppSize.dialogMax,
   builder: (_) => _ResolveDialog(
     takedown: targetType == pb.ReportTargetType.REPORT_TARGET_TYPE_POST,
   ),
@@ -30,8 +32,9 @@ Future<ResolveChoice?> showResolveDialog(
 
 /// Asks what to enforce against the account behind a case.
 Future<EnforceChoice?> showEnforceDialog(BuildContext context) =>
-    showDialog<EnforceChoice>(
+    showAppMaterialDialog<EnforceChoice>(
       context: context,
+      maxWidth: AppSize.dialogMax,
       builder: (_) => const _EnforceDialog(),
     );
 
@@ -39,8 +42,9 @@ Future<EnforceChoice?> showEnforceDialog(BuildContext context) =>
 Future<String?> showAppealDecisionDialog(
   BuildContext context, {
   required pb.AppealDecision decision,
-}) => showDialog<String>(
+}) => showAppMaterialDialog<String>(
   context: context,
+  maxWidth: AppSize.dialogMax,
   builder: (_) => _NoteDialog(
     title: decision == pb.AppealDecision.APPEAL_DECISION_OVERTURN
         ? 'Overturn and lift the decision?'

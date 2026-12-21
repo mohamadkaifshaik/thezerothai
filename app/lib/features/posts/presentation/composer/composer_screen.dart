@@ -83,6 +83,7 @@ import 'send_conflict_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 part 'composer_exit_guard.dart';
 part 'composer_phone.dart';
@@ -876,9 +877,7 @@ class _ComposerViewState extends State<_ComposerView> {
             // One prompt on every layout (desktop said "Start a thought…").
             : 'What’s your plan?',
         hintStyle: textStyle?.copyWith(
-          color: mobilePost && light
-              ? AppPostDetail.mutedLight
-              : theme.colorScheme.onSurfaceVariant,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
         isCollapsed: mobilePost,
         // On the phone page the text lines up with the avatar's edge; the

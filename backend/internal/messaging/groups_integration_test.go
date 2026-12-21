@@ -202,9 +202,17 @@ func TestGroups_EraserFirestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.tick(time.Second)
-	if _, err := svc.SendGroupMessage(ctx, alice, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(4), GroupId: gid, Text: "secret"}); err != nil {
+	secret, err := svc.SendGroupMessage(ctx, alice, &messagingv1.SendGroupMessageRequest{IdempotencyKey: skey(4), GroupId: gid, Text: "secret"})
+	if err != nil {
 		t.Fatal(err)
 	}
+	// bob's device has synced up to here.
+	synced, err := svc.ListGroupMessages(context.Background(), bob, &messagingv1.ListGroupMessagesRequest{GroupId: gid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.tick(time.Minute)
+	e.repo.now = e.now // the eraser stamps updatedAt with the repo's clock; the since token was cut with the test's
 
 	er := NewEraser(e.repo, nil)
 	var cp []byte
@@ -227,6 +235,20 @@ func TestGroups_EraserFirestore(t *testing.T) {
 	kept, found, err := e.repo.GetGroup(context.Background(), gid)
 	if err != nil || !found || kept.isMember(alice) || kept.CreatedBy != DeletedUID || len(kept.Admins) != 1 || kept.Admins[0] != bob {
 		t.Fatalf("group = %+v, %v, %v; want alice gone, bob admin, creator DeletedUID", kept, found, err)
+	}
+	// Audit M1: the tombstone reaches a device that syncs by since token.
+	since, err := svc.ListGroupMessages(context.Background(), bob, &messagingv1.ListGroupMessagesRequest{GroupId: gid, SinceToken: synced.GetSinceToken()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tombstoned bool
+	for _, m := range since.GetMessages() {
+		if m.GetId() == secret.GetMessage().GetId() {
+			tombstoned = m.GetText() == "" && m.GetSenderId() == ""
+		}
+	}
+	if !tombstoned {
+		t.Fatalf("since = %+v, want alice's message with its text and sender gone", since.GetMessages())
 	}
 	rows, err := e.repo.ListGroupMessages(context.Background(), gid, GroupMsgQuery{Limit: 50})
 	if err != nil {

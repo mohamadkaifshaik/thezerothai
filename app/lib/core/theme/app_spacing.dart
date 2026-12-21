@@ -75,19 +75,12 @@ abstract final class AppPostDetail {
   static const authorFillLight = Color(0xFFCCFBF1);
   static const authorInkLight = Color(0xFF115E59);
 
-  static Color rule(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? ruleLight
-        : theme.colorScheme.outlineVariant;
-  }
+  /// [AppColors.rule] of the current theme.
+  static Color rule(BuildContext context) => context.appColors.rule;
 
-  static Color controlBorder(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? controlBorderLight
-        : theme.colorScheme.outline;
-  }
+  /// [AppColors.controlBorder] of the current theme.
+  static Color controlBorder(BuildContext context) =>
+      context.appColors.controlBorder;
 
   /// The phone "Post your reply" bar (the photo viewer's, in the app's
   /// theme): white in light, a raised surface in dark.
@@ -579,6 +572,10 @@ abstract final class AppSize {
 
   /// Max width of a dialog, and of the composer dialogs.
   static const double dialogMax = 560;
+
+  /// A form dialog whose fields scroll inside it (Edit links): its height
+  /// before the window and the keyboard shorten it.
+  static const double formDialogHeight = 640;
   static const double composerDialogMax = 600;
 
   /// Tallest the composer dialogs grow: `min(85 % of H, this)`.

@@ -62,8 +62,11 @@ func (d *DailyCap) AllowNCtx(ctx context.Context, key string, n int64) bool {
 }
 
 // AllowNUpToCtx is AllowNUpTo, counted on the shared counter too when d has one. Order: the local counter first (a
-// cheap refusal needs no round trip), then the shared one; a shared refusal gives the local units back. A shared error
-// is logged with the cap's name only (never the key) and the call is admitted on the local answer.
+// cheap refusal needs no round trip), then the shared one. A shared refusal gives the local units back and is remembered
+// for the rest of the IST day, so the same key's later calls of that size are refused locally: without that, every call
+// from a capped key would reach Firestore (a Reserve is 1 read and up to 2 writes) and a capped client retrying all day
+// would cost more writes than the free tier has (audit H4). A shared error is logged with the cap's name only (never the
+// key) and the call is admitted on the local answer.
 func (d *DailyCap) AllowNUpToCtx(ctx context.Context, key string, n, limit int64) bool {
 	if !d.AllowNUpTo(key, n, limit) {
 		return false
@@ -80,7 +83,7 @@ func (d *DailyCap) AllowNUpToCtx(ctx context.Context, key string, n, limit int64
 		return true
 	}
 	if !ok {
-		d.Refund(key, n)
+		d.refusedShared(key, n)
 		return false
 	}
 	return true

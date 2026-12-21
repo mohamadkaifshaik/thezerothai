@@ -67,7 +67,7 @@ class _AppRoundActionState extends State<AppRoundAction> {
     final fill = light
         ? AppPalette.white
         : theme.colorScheme.surfaceContainerHigh;
-    final ink = light ? AppPalette.navy : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     // The disc stays at the drawn 44 dp; its tap area (and accessibility
     // node) is 48 dp around it.
     return AppTapArea(

@@ -12,6 +12,7 @@ import '../../domain/handle_rules.dart';
 import '../../domain/onboarding_steps.dart';
 import '../bloc/onboarding_state.dart';
 import '../profile_photo_step_screen.dart' show ProfilePhotoCircle;
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 class CreateProfilePhoneView extends StatelessWidget {
   const CreateProfilePhoneView({
@@ -183,24 +184,26 @@ class CreateProfilePhoneView extends StatelessWidget {
               runSpacing: 8,
               children: [
                 for (final handle in suggestions)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      backgroundColor: dark
-                          ? colors.primaryContainer
-                          : AppThread.highlight,
-                      foregroundColor: accent,
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+                  AppTapArea(
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        backgroundColor: dark
+                            ? colors.primaryContainer
+                            : AppThread.highlight,
+                        foregroundColor: accent,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        shape: const StadiumBorder(),
+                        visualDensity: VisualDensity.standard,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        textStyle: _profileText(14, 17, FontWeight.w600),
                       ),
-                      shape: const StadiumBorder(),
-                      visualDensity: VisualDensity.standard,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      textStyle: _profileText(14, 17, FontWeight.w600),
+                      onPressed: editable ? () => onHandleChosen(handle) : null,
+                      child: Text('@$handle'),
                     ),
-                    onPressed: editable ? () => onHandleChosen(handle) : null,
-                    child: Text('@$handle'),
                   ),
               ],
             ),
@@ -325,17 +328,19 @@ class CreateProfilePhoneView extends StatelessWidget {
                 )
               : const Text('Continue'),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: colors.onSurfaceVariant,
-            minimumSize: const Size(0, 40),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.standard,
-            textStyle: _profileText(14, 17, FontWeight.w600),
+        AppTapArea(
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: colors.onSurfaceVariant,
+              minimumSize: const Size(0, 40),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
+              textStyle: _profileText(14, 17, FontWeight.w600),
+            ),
+            onPressed: onSignOut,
+            child: const Text('Sign out'),
           ),
-          onPressed: onSignOut,
-          child: const Text('Sign out'),
         ),
       ],
     ),

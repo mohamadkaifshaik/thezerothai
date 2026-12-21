@@ -12,6 +12,7 @@ import '../../domain/data_usage.dart';
 import '../bloc/data_usage_cubit.dart';
 import '../data_usage_messages.dart';
 import 'unsent_posts_row.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 class DataUsagePhone extends StatelessWidget {
   const DataUsagePhone({super.key, required this.onBack, this.onOpenDrafts});
@@ -347,24 +348,29 @@ class _SegmentRow extends StatelessWidget {
                   ),
               ],
             ),
-            child: TextButton(
-              onPressed: onPressed,
-              style: TextButton.styleFrom(
-                backgroundColor: selected ? selectedFill : Colors.transparent,
-                disabledBackgroundColor: selected
-                    ? selectedFill
-                    : Colors.transparent,
-                foregroundColor: label,
-                disabledForegroundColor: selected || dark
-                    ? label
-                    : AppPalette.mutedOnDark,
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: RoundedRectangleBorder(borderRadius: segmentRadius),
-                textStyle: _text(ink, 13, 16, FontWeight.w700),
+            child: AppTapArea(
+              child: TextButton(
+                onPressed: onPressed,
+                style: TextButton.styleFrom(
+                  backgroundColor: selected ? selectedFill : Colors.transparent,
+                  disabledBackgroundColor: selected
+                      ? selectedFill
+                      : Colors.transparent,
+                  foregroundColor: label,
+                  disabledForegroundColor: selected || dark
+                      ? label
+                      : AppPalette.mutedOnDark,
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(borderRadius: segmentRadius),
+                  textStyle: _text(ink, 13, 16, FontWeight.w700),
+                ),
+                child: Text(title, textAlign: TextAlign.center),
               ),
-              child: Text(title, textAlign: TextAlign.center),
             ),
           ),
         ),
@@ -541,22 +547,26 @@ class _StorageCardState extends State<_StorageCard> {
                 ],
               ),
               const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: widget.storage == null || _clearing ? null : _clear,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: ink,
-                  minimumSize: const Size(0, 44),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  side: BorderSide(
-                    color: dark
-                        ? theme.colorScheme.outline
-                        : AppPalette.uiBorderOnLight,
+              AppTapArea(
+                child: OutlinedButton(
+                  onPressed: widget.storage == null || _clearing
+                      ? null
+                      : _clear,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ink,
+                    minimumSize: const Size(0, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    side: BorderSide(
+                      color: dark
+                          ? theme.colorScheme.outline
+                          : AppPalette.uiBorderOnLight,
+                    ),
+                    textStyle: _text(ink, 14, 17, FontWeight.w700),
                   ),
-                  textStyle: _text(ink, 14, 17, FontWeight.w700),
-                ),
-                child: const Text(
-                  'Clear image cache',
-                  textAlign: TextAlign.center,
+                  child: const Text(
+                    'Clear image cache',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ),
             ],

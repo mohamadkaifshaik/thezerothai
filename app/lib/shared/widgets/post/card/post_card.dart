@@ -289,11 +289,8 @@ class PostCard extends StatelessWidget {
     String spokenTime,
   ) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPalette.navy : theme.colorScheme.onSurface;
-    final muted = light
-        ? AppPalette.mutedOnLight
-        : theme.colorScheme.onSurfaceVariant;
+    final ink = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurfaceVariant;
     final style = TextStyle(
       fontFamily: AppFonts.body,
       fontSize: 15,

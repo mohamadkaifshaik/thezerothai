@@ -44,10 +44,9 @@ class InboxControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
     final colors = theme.colorScheme;
-    final ink = light ? AppPalette.navy : colors.onSurface;
-    final muted = light ? AppPalette.mutedOnLight : colors.onSurfaceVariant;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
     // The shared 44 dp search pill (the Explore header's look).
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -179,9 +178,7 @@ class PhoneInboxRequests extends StatelessWidget {
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: light
-                        ? AppPalette.navy
-                        : theme.colorScheme.onSurface,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
               ),

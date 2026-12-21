@@ -71,15 +71,17 @@ func (s *service) FinalizeUpload(ctx context.Context, uid string, items []Finali
 		}()
 	}
 	wg.Wait()
-	// The Vision counter is a cost meter only (scripts/cost-vision.sh reads it): record what was actually spent even when another item failed.
-	// It never gates anything, so a failed write is logged and the screened image is still published.
+	// The Vision counter (scripts/cost-vision.sh and the monthly ceiling read it): record what was actually spent even when another item failed.
+	// A failed write is logged and the screened image is still published.
 	if units > 0 {
 		// Detached from the request (H-1): a client that hangs up after Vision answered must not hide the spend from the meter.
 		vctx, vcancel := context.WithTimeout(context.WithoutCancel(ctx), claimReleaseTimeout)
 		defer vcancel()
-		if err := s.Repo.AddVisionUnits(vctx, monthKey(s.Now()), units); err != nil {
+		month := monthKey(s.Now())
+		if err := s.Repo.AddVisionUnits(vctx, month, units); err != nil {
 			s.Log.WarnContext(ctx, "vision_counter_write_failed", append([]any{"units", units, "error", logger.CauseChain(err)}, logger.TraceAttrs(ctx)...)...)
 		}
+		s.noteMonthUnits(month, units) // spent either way: the ceiling counts it even when the write failed
 	}
 	logger.SetRequestField(ctx, fieldVisionUnits, units)
 	if firstEr != nil {
@@ -251,6 +253,10 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 	// 1a. The per-uid Vision-units cap (media_vision_units_daily, A5.5) is charged with this screening's units BEFORE the claim, so a refusal writes
 	// nothing. What is known not to have been billed (unbilled: never sent, or a 429 or 5xx answer) is refunded when the call ends (refundUnits); timeouts, resets and answered calls are not.
 	units := s.screenUnits(d)
+	// 1a'. The project-wide monthly ceiling (MEDIA_VISION_UNITS_PER_MONTH) comes first: a refusal there charges nothing and writes nothing.
+	if err := s.monthCeiling(ctx, units); err != nil {
+		return Result{}, 0, err
+	}
 	unitsCap, err := s.chargeUnits(ctx, uid, units)
 	if err != nil {
 		return Result{}, 0, err
@@ -317,8 +323,8 @@ func (s *service) finalizeOne(ctx context.Context, uid string, d *Doc, blurhash 
 	defer s.recoverWorker(ctx, finalizeWorkerOp, uid, &err)
 
 	// 2. Moderate: every image is screened, always. Nothing below publishes unless screen returned no error and no
-	// blocking verdict; every other outcome is a rejection or a retryable "unavailable" (fail closed). There is no
-	// spend cap here: the per-uid units cap above and the Vision project's own request quota bound the bill.
+	// blocking verdict; every other outcome is a rejection or a retryable "unavailable" (fail closed). The monthly ceiling and the per-uid
+	// units cap above, and the Vision project's own request quota, bound the bill.
 	res, err := s.screen(ctx, d, gens, releaseSlot)
 	// One "possibly billed" definition for the per-uid cap and the month's counter (H-1, L-1): every call that is not known to be unbilled counts, answered or not,
 	// so a deadline or a hung-up client (a call that may have been billed) stays counted, as it does in the per-uid cap.

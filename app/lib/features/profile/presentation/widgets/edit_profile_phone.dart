@@ -22,9 +22,7 @@ Widget _editProfilePhoneHeader(
   required bool saving,
 }) {
   final theme = Theme.of(context);
-  final ink = theme.brightness == Brightness.light
-      ? AppPalette.navy
-      : theme.colorScheme.onSurface;
+  final ink = theme.colorScheme.onSurface;
   final rule = AppPostDetail.rule(context);
   return Column(
     children: [
@@ -95,8 +93,8 @@ Widget _editProfileHandle(
   final theme = Theme.of(context);
   final colors = theme.colorScheme;
   final light = theme.brightness == Brightness.light;
-  final ink = light ? AppPalette.navy : colors.onSurface;
-  final muted = light ? AppPostDetail.mutedLight : colors.onSurfaceVariant;
+  final ink = colors.onSurface;
+  final muted = colors.onSurfaceVariant;
   final rule = AppPostDetail.rule(context);
   final noteInk = light ? _editProfileNoteInk : colors.onSurfaceVariant;
   return Material(
@@ -140,9 +138,7 @@ Widget _editProfileNotice(BuildContext context) {
   final noteInk = light ? _editProfileNoteInk : colors.onSurfaceVariant;
   return DecoratedBox(
     decoration: BoxDecoration(
-      color: light
-          ? AppPostDetail.repliesBackgroundLight
-          : colors.surfaceContainerHigh,
+      color: colors.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Padding(

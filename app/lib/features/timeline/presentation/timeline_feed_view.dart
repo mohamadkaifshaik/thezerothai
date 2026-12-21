@@ -39,6 +39,7 @@ import '../../../shared/widgets/post/card/timeline_gap_row.dart';
 import '../../../shared/widgets/primitives/layout/nested_refresh.dart';
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
+import 'widgets/feed_end_marker.dart';
 
 /// How often the foreground tick fires: it re-renders relative times
 /// ("5m", no RPC) and asks the cubit for a throttled refresh, which sends at
@@ -62,6 +63,7 @@ class TimelineFeedView extends StatefulWidget {
     required this.viewerUserId,
     required this.emptyTitle,
     this.emptySubtitle,
+    this.endLabel = FeedEndMarker.caughtUp,
     this.emptyAction,
     this.headerSlivers = const [],
     this.showPending = true,
@@ -106,6 +108,10 @@ class TimelineFeedView extends StatefulWidget {
   final String? viewerUserId;
   final String emptyTitle;
   final String? emptySubtitle;
+
+  /// The line under the last row once there is no next page (the finite
+  /// feed's end, [FeedEndMarker]). Null shows no marker.
+  final String? endLabel;
 
   /// An optional call to action under the empty state (a pill button).
   final Widget? emptyAction;
@@ -262,22 +268,27 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
   /// the new posts directly, as a pull does.
   void _onRetap() {
     if (!mounted || !widget.active) return;
-    final position = _scrollPosition;
-    if (position != null && position.pixels > 1) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        position.jumpTo(0);
-      } else {
-        unawaited(
-          position.animateTo(
-            0,
-            duration: AppMotion.expoOutShort,
-            curve: Curves.easeOutCubic,
-          ),
-        );
-      }
-      return;
-    }
+    if (_scrollToTop()) return;
     unawaited(context.read<TimelineCubit>().refresh());
+  }
+
+  /// Scrolls the feed to its first row (a jump with reduced motion). False
+  /// when it is already there.
+  bool _scrollToTop() {
+    final position = _scrollPosition;
+    if (position == null || position.pixels <= 1) return false;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(0);
+    } else {
+      unawaited(
+        position.animateTo(
+          0,
+          duration: AppMotion.expoOutShort,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    }
+    return true;
   }
 
   void _tick() {
@@ -288,9 +299,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     if (_minuteOf(now) != _minuteOf(_now)) setState(() => _now = now);
     final cubit = context.read<TimelineCubit>();
     unawaited(cubit.refreshIfStale());
-    unawaited(
-      cubit.refreshCounters(onScreen: _keyboardRows.visibleIndices()),
-    );
+    unawaited(cubit.refreshCounters(onScreen: _keyboardRows.visibleIndices()));
   }
 
   static int _minuteOf(DateTime t) =>
@@ -453,17 +462,22 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                 _inset(
                   inset,
                   SliverToBoxAdapter(
-                    child: BlocSelector<TimelineCubit, TimelineState, AppException?>(
-                      selector: (s) => s.notice,
-                      builder: (context, notice) => notice == null
-                          ? const SizedBox.shrink()
-                          : AppNoticeBanner(
-                              message: timelineNoticeMessage(notice),
-                              onRetry: noticeCanRetry(notice)
-                                  ? cubit.refresh
-                                  : null,
-                            ),
-                    ),
+                    child:
+                        BlocSelector<
+                          TimelineCubit,
+                          TimelineState,
+                          AppException?
+                        >(
+                          selector: (s) => s.notice,
+                          builder: (context, notice) => notice == null
+                              ? const SizedBox.shrink()
+                              : AppNoticeBanner(
+                                  message: timelineNoticeMessage(notice),
+                                  onRetry: noticeCanRetry(notice)
+                                      ? cubit.refresh
+                                      : null,
+                                ),
+                        ),
                   ),
                 ),
                 if (widget.showPending)
@@ -697,10 +711,13 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     return BlocSelector<
       TimelineCubit,
       TimelineState,
-      ({bool loadingMore, bool loadMoreFailed})
+      ({bool loadingMore, bool loadMoreFailed, bool atEnd})
     >(
-      selector: (s) =>
-          (loadingMore: s.loadingMore, loadMoreFailed: s.loadMoreFailed),
+      selector: (s) => (
+        loadingMore: s.loadingMore,
+        loadMoreFailed: s.loadMoreFailed,
+        atEnd: !s.hasMore && s.entries.isNotEmpty,
+      ),
       builder: (context, footer) {
         if (footer.loadingMore) {
           return const Padding(
@@ -720,6 +737,13 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
                 child: const Text("Couldn't load more posts. Retry"),
               ),
             ),
+          );
+        }
+        final endLabel = widget.endLabel;
+        if (footer.atEnd && endLabel != null) {
+          return FeedEndMarker(
+            label: endLabel,
+            onBackToTop: _scrollToTop,
           );
         }
         return const SizedBox(height: AppSpacing.lg);

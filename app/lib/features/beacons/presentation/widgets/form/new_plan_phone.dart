@@ -235,23 +235,25 @@ bool _light(BuildContext context) =>
 class _PlanColors {
   _PlanColors(BuildContext context)
     : light = _light(context),
-      scheme = Theme.of(context).colorScheme;
+      scheme = Theme.of(context).colorScheme,
+      app = context.appColors;
 
   final bool light;
   final ColorScheme scheme;
+  final AppColors app;
 
-  Color get ink => light ? AppPalette.navy : scheme.onSurface;
-  Color get muted => light ? AppPalette.mutedOnLight : scheme.onSurfaceVariant;
+  Color get ink => scheme.onSurface;
+  Color get muted => scheme.onSurfaceVariant;
   Color get surface => light ? AppPalette.white : scheme.surfaceContainerLow;
-  Color get outline => light ? AppPalette.uiBorderOnLight : scheme.outline;
-  Color get rule => light ? AppPostDetail.ruleLight : scheme.outlineVariant;
+  Color get outline => scheme.outline;
+  Color get rule => app.rule;
   Color get teal => light ? AppPalette.tealText : scheme.primary;
   Color get tealBorder => light ? AppPalette.teal : scheme.primary;
-  Color get tealFill => light ? AppThread.highlight : scheme.primaryContainer;
+  Color get tealFill => app.tealTint;
   Color get stepper => light
       ? AppPostDetail.repliesBackgroundLight
       : scheme.surfaceContainerHighest;
-  Color get selectedFill => light ? AppPalette.navy : scheme.onSurface;
+  Color get selectedFill => scheme.onSurface;
   Color get selectedInk => light ? AppPalette.white : scheme.surface;
 }
 

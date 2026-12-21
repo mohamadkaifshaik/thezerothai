@@ -181,8 +181,7 @@ class _QuickChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     final button = OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
@@ -310,7 +309,7 @@ class _CounterRingPainter extends CustomPainter {
   }
   return (
     fill: AppComposerTray.sheet(context),
-    ink: light ? AppPostDetail.inkLight : theme.colorScheme.onSurface,
+    ink: theme.colorScheme.onSurface,
     line: AppPostDetail.controlBorder(context),
   );
 }
@@ -807,21 +806,23 @@ class _PhoneBottomPanelState extends State<_PhoneBottomPanel> {
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
-            child: IconButton(
-              tooltip: keyboard ? 'Show attachments' : 'Show keyboard',
-              onPressed: keyboard ? _showTray : _showKeyboard,
-              icon: keyboard
-                  ? const DzIcon(DzIcons.plus, size: 22)
-                  : const Icon(Icons.keyboard_outlined, size: 22),
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(44),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                backgroundColor: keyboard
-                    ? AppComposerTray.tone(context, ComposerTrayTone.blue).$1
-                    : Theme.of(context).colorScheme.onSurface,
-                foregroundColor: keyboard
-                    ? AppComposerTray.tone(context, ComposerTrayTone.blue).$2
-                    : Theme.of(context).colorScheme.surface,
+            child: AppTapArea(
+              child: IconButton(
+                tooltip: keyboard ? 'Show attachments' : 'Show keyboard',
+                onPressed: keyboard ? _showTray : _showKeyboard,
+                icon: keyboard
+                    ? const DzIcon(DzIcons.plus, size: 22)
+                    : const Icon(Icons.keyboard_outlined, size: 22),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: keyboard
+                      ? AppComposerTray.tone(context, ComposerTrayTone.blue).$1
+                      : Theme.of(context).colorScheme.onSurface,
+                  foregroundColor: keyboard
+                      ? AppComposerTray.tone(context, ComposerTrayTone.blue).$2
+                      : Theme.of(context).colorScheme.surface,
+                ),
               ),
             ),
           );
@@ -1058,10 +1059,7 @@ class _RecentPhotosStripState extends State<_RecentPhotosStrip> {
     final access = _access;
     if (access == null) return const SizedBox(height: _recentTile + 44);
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    final muted = light
-        ? AppPostDetail.mutedLight
-        : theme.colorScheme.onSurfaceVariant;
+    final muted = theme.colorScheme.onSurfaceVariant;
     if (access == RecentPhotosAccess.denied) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(_phoneGutter, 0, _phoneGutter, 4),
@@ -1194,7 +1192,7 @@ class _RecentCameraTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final fill = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final fill = theme.colorScheme.onSurface;
     final ink = light ? AppPalette.white : theme.colorScheme.surface;
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 4),

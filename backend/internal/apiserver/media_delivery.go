@@ -57,8 +57,10 @@ const (
 	// mediaSignCacheSize is the per-instance count of signed URLs kept (about 1 KiB each). A cold feed page signs
 	// 100-200 references, so 8192 keeps a few dozen viewers' worth of pages warm and saves the signBlob round trips.
 	mediaSignCacheSize = 8192
-	// mediaSignConcurrency bounds the signBlob calls one response makes at once.
-	mediaSignConcurrency = 8
+	// mediaSignConcurrency bounds the signBlob calls one response makes at once. 16 (was 8, audit P2): a cold feed page of
+	// 100-200 references took 13-25 rounds of one signBlob round trip each on a new instance; IAM's per-project quota
+	// (60,000 a minute) leaves ample room. MediaDeliveryCold100 measures it.
+	mediaSignConcurrency = 16
 	// fieldMediaSignFailed is the request-log field counting references blanked because they could not be signed.
 	fieldMediaSignFailed = "media_sign_failed"
 )

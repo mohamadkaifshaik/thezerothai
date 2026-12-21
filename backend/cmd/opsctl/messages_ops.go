@@ -115,7 +115,7 @@ func postLogHash(postID, key string, out io.Writer) error {
 	}
 	if key == "" {
 		return fmt.Errorf("polls loghash needs %s in the environment: the project's cursor-hmac-key secret "+
-			"(gcloud secrets versions access latest --secret=cursor-hmac-key --project=<project> | tr -d '\r')", cursorKeyEnv)
+			"(gcloud secrets versions access latest --secret=cursor-hmac-key --project=<project> | tr -d '\\r')", cursorKeyEnv)
 	}
 	if err := logger.SetConversationKey([]byte(key)); err != nil {
 		return err

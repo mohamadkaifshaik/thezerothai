@@ -69,7 +69,11 @@ func (n messageNotifier) MessageSent(ctx context.Context, e messaging.MessageEve
 	if e.Group {
 		msgID = "" // group pushes stay generic (the iOS extension decrypts one-to-one pushes only)
 	}
-	n.emitAndBroadcast(ctx, typ, realtime.EventMessage, e.ActorUID, []string{e.RecipientUID}, e.ConversationID, msgID, e.At)
+	recipients := e.RecipientUIDs
+	if len(recipients) == 0 {
+		recipients = []string{e.RecipientUID}
+	}
+	n.emitAndBroadcast(ctx, typ, realtime.EventMessage, e.ActorUID, recipients, e.ConversationID, msgID, e.At)
 }
 
 func (n messageNotifier) ConversationSynced(ctx context.Context, e messaging.SyncEvent) {

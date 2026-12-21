@@ -369,11 +369,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     String? error,
     ValueChanged<String>? onSubmitted,
   }) {
-    final dark = SettingsPhoneStyle.isDark(context);
     final colors = Theme.of(context).colorScheme;
     final ink = SettingsPhoneStyle.ink(context);
-    final outline = dark ? colors.outline : AppPalette.uiBorderOnLight;
-    final danger = dark ? colors.error : AppPalette.danger;
+    final outline = colors.outline;
+    final danger = colors.error;
     OutlineInputBorder border(Color color, {double width = 1}) =>
         OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),

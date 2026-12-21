@@ -47,6 +47,7 @@ import 'widgets/search/search_status_views.dart';
 export 'widgets/search/search_status_views.dart'
     show kSearchUnavailableTitle, kSearchUnavailableBody;
 import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../shared/widgets/primitives/buttons/app_back_button.dart';
 
 /// Copy of the results screen (our own wording).
 const kSearchPostsHintTitle = 'Search posts by #hashtag';
@@ -278,9 +279,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
           context.pushReplacement(searchResultsLocation(canonical)),
     );
     return Scaffold(
-      backgroundColor: phone && theme.brightness == Brightness.light
-          ? AppThread.canvas
-          : null,
       body: SafeArea(
         bottom: false,
         child: AppMainColumn(
@@ -294,22 +292,13 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
                     constraints: const BoxConstraints(minHeight: 52),
                     child: Row(
                       children: [
-                        IconButton(
-                          tooltip: 'Back',
+                        AppBackButton(
                           onPressed: _back,
-                          style: IconButton.styleFrom(
-                            fixedSize: const Size.square(44),
-                            minimumSize: const Size.square(44),
-                            padding: EdgeInsets.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
                           icon: DzIcon(
                             DzIcons.back,
                             size: 22,
                             strokeWidth: 2,
-                            color: theme.brightness == Brightness.light
-                                ? AppPostDetail.inkLight
-                                : theme.colorScheme.onSurface,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(width: 6),

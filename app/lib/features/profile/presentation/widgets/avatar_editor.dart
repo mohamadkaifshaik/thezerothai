@@ -45,9 +45,7 @@ class AvatarEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final canvas = Theme.of(context).brightness == Brightness.light
-        ? AppThread.canvas
-        : Theme.of(context).scaffoldBackgroundColor;
+    final canvas = Theme.of(context).scaffoldBackgroundColor;
     // No photo: the person's initials on their tint, as everywhere else
     // (the phone artboard's "D0" placeholder was the brand mark, not theirs).
     final avatar = AppAvatar(
