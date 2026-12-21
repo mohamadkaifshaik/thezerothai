@@ -29,7 +29,7 @@ void main() {
     final swapped = AppColors.light.copyWith(rule: AppPalette.hairlineDark);
     expect(swapped.rule, AppPalette.hairlineDark);
     expect(swapped.sunkenFill, AppColors.light.sunkenFill);
-    final mid = AppColors.light.lerp(AppColors.dark, 1) as AppColors;
+    final mid = AppColors.light.lerp(AppColors.dark, 1);
     expect(mid.controlBorder, AppColors.dark.controlBorder);
     expect(mid.tealTint, AppColors.dark.tealTint);
   });
