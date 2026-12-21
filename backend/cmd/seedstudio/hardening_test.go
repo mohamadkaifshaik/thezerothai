@@ -153,8 +153,8 @@ func TestDevAllowlistSnippetRespectsLimits(t *testing.T) {
 	if n := count("community_creators"); n != maxCommunityCreator {
 		t.Errorf("community_creators lists %d, want %d", n, maxCommunityCreator)
 	}
-	if n := count("seed_account_uids"); n != 25 {
-		t.Errorf("seed_account_uids lists %d, want all 25", n)
+	if strings.Contains(snippet, "seed_account_uids") {
+		t.Errorf("the snippet still sets seed_account_uids:\n%s", snippet)
 	}
 	if strings.Contains(snippet, "_allowlist = ") || strings.Contains(snippet, "feature_articles") {
 		t.Errorf("snippet prints a dev allowlist or an undeclared variable:\n%s", snippet)

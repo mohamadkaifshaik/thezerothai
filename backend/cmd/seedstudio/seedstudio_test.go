@@ -155,7 +155,7 @@ func TestVaultAllowlistAndProdGate(t *testing.T) {
 	_ = v.UpsertAccount(EnvDev, VaultAccount{AccountKey: "acc02", Email: "b@b.c", UID: "uid2", Handle: "a2"})
 
 	snippet := v.DevAllowlistSnippet(EnvDev)
-	if !strings.Contains(snippet, `suggested_user_ids = "uid1,uid2"`) || !strings.Contains(snippet, `community_creators = "uid1,uid2"`) || !strings.Contains(snippet, `seed_account_uids = "uid1,uid2"`) {
+	if !strings.Contains(snippet, `suggested_user_ids = "uid1,uid2"`) || !strings.Contains(snippet, `community_creators = "uid1,uid2"`) {
 		t.Fatalf("unexpected allowlist snippet:\n%s", snippet)
 	}
 
