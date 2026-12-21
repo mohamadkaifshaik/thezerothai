@@ -268,8 +268,6 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 		if n >= int64(p.MaxOpenPerUser) {
 			return ErrOpenLimit
 		}
-		b := store.NewFirestoreTxBatch(tx)
-		quota.Touch(b, r.quotas.Ref(p.UID), qrec) // counts nothing; it makes racing creates conflict (above)
 		in := p.Beacon
 		doc := beaconDoc{
 			OrganiserID: p.UID, CommunityID: in.CommunityID, Activity: string(in.Activity), Title: in.Title, Details: in.Details,
@@ -278,6 +276,7 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 			Status: string(StatusOpen), CreatedAt: now, UpdatedAt: now, ExpireAt: in.StartAt.UTC().Add(ExpireAfterStart),
 			AreaID: in.Area.AreaID, CityID: in.Area.CityID, NearAreaIDs: in.Area.NearAreaIDs,
 		}
+		clearPrevious := false
 		if schedule := in.Recurrence; schedule != nil {
 			if in.CommunityID == "" || !schedule.matches(in.StartAt) || p.precheck == nil {
 				return ErrNotFound
@@ -295,8 +294,15 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 					return ErrNotFound
 				}
 				doc.SeriesID = prev.SeriesID
-				b.Update(r.ref(p.previousID), []firestore.Update{{Path: "recurrenceDue", Value: firestore.Delete}})
+				clearPrevious = true
 			}
+		}
+		// Every read above (the recurrence prechecks included) comes before the first write: the Go client refuses a
+		// transactional read after a write.
+		b := store.NewFirestoreTxBatch(tx)
+		quota.Touch(b, r.quotas.Ref(p.UID), qrec) // counts nothing; it makes racing creates conflict (above)
+		if clearPrevious {
+			b.Update(r.ref(p.previousID), []firestore.Update{{Path: "recurrenceDue", Value: firestore.Delete}})
 		}
 		b.Create(r.ref(p.ID), doc)
 		b.Set(r.membershipRef(p.UID, p.ID), membershipDoc{
