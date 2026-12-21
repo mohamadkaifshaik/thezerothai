@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -221,11 +222,12 @@ func TestSendGroupMessage_UnreadPushesAndReplay(t *testing.T) {
 	if stored.Unread[bob] != 1 || stored.Unread[gCarol] != 1 || stored.Unread[alice] != 0 || stored.Last.Snippet != "hello all" {
 		t.Errorf("group = %+v, want unread 1 for bob and carol, 0 for alice, the preview", stored)
 	}
-	if len(r.events.got) != 2 {
-		t.Errorf("pushes = %+v, want bob and carol", r.events.got)
+	// One event for the whole group (audit P1), naming bob and carol.
+	if len(r.events.got) != 1 || !slices.Equal(slices.Sorted(slices.Values(r.events.got[0].RecipientUIDs)), []string{bob, gCarol}) {
+		t.Errorf("pushes = %+v, want one event for bob and carol", r.events.got)
 	}
 	writes := r.groups.writes
-	if _, err := r.svc.SendGroupMessage(verifiedCtx(), alice, req); err != nil || r.groups.writes != writes || len(r.events.got) != 2 {
+	if _, err := r.svc.SendGroupMessage(verifiedCtx(), alice, req); err != nil || r.groups.writes != writes || len(r.events.got) != 1 {
 		t.Errorf("replay: err %v, writes +%d, pushes %d; want no write and no push", err, r.groups.writes-writes, len(r.events.got))
 	}
 
@@ -406,6 +408,41 @@ func TestListGroupMessages_SinceReturnsChangesAndHidesBlocked(t *testing.T) {
 
 	_, err = r.svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid, SinceToken: "junk"})
 	_ = wantReason(t, err, connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_VALIDATION)
+}
+
+// Audit M2: more than a page of changes inside the 2 s overlap (one erasure stamp) still pages through, and each poll advances.
+func TestListGroupMessages_SincePagesThroughABurst(t *testing.T) {
+	r := newGroupRig(t)
+	gid := r.create(t, bob).GetId()
+	first, err := r.svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.now = r.now.Add(time.Minute)
+	const burst = groupSincePage + 50
+	for i := range burst {
+		r.groups.msgs[gid][fmt.Sprintf("%032x", i+1)] = GroupMsgDoc{
+			Event: groupEvText, SenderID: bob, Text: "x", CreatedAt: r.now, UpdatedAt: r.now,
+		}
+	}
+	r.now = r.now.Add(time.Minute)
+	seen := map[string]bool{}
+	tok := first.GetSinceToken()
+	for poll := range 4 {
+		resp, err := r.svc.ListGroupMessages(context.Background(), alice, &messagingv1.ListGroupMessagesRequest{GroupId: gid, SinceToken: tok})
+		if err != nil {
+			t.Fatalf("poll %d: %v", poll+1, err)
+		}
+		for _, m := range resp.GetMessages() {
+			seen[m.GetId()] = true
+		}
+		tok = resp.GetSinceToken()
+	}
+	for i := range burst {
+		if id := fmt.Sprintf("%032x", i+1); !seen[id] {
+			t.Fatalf("message %s never returned: since polls did not advance past a full page", id)
+		}
+	}
 }
 
 func TestRenameGroup_AnyMember(t *testing.T) {

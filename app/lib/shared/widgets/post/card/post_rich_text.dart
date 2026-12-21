@@ -52,7 +52,11 @@ class PostRichText extends StatefulWidget {
 class _PostRichTextState extends State<PostRichText> {
   late List<PostSpan> _spans;
   bool _expanded = false;
-  final List<TapGestureRecognizer> _recognizers = [];
+  /// One recognizer per tappable span, index-aligned with [_spans] (null for
+  /// plain text). Built with the spans, not in build: a rebuild during a press
+  /// (the minute tick, a counter merge, a relayout) used to dispose the
+  /// recognizer tracking the pointer, and the tap was lost (audit L15).
+  List<TapGestureRecognizer?> _recognizers = const [];
   _RichTextLayoutKey? _layoutKey;
   bool _cachedOverflows = false;
   int _cachedCutCount = 0;
@@ -63,6 +67,7 @@ class _PostRichTextState extends State<PostRichText> {
   void initState() {
     super.initState();
     _spans = parsePostText(widget.text, widget.mentions);
+    _buildRecognizers();
   }
 
   @override
@@ -72,7 +77,27 @@ class _PostRichTextState extends State<PostRichText> {
         !_sameMentions(old.mentions, widget.mentions)) {
       _spans = parsePostText(widget.text, widget.mentions);
       _expanded = false;
+      _buildRecognizers();
     }
+  }
+
+  /// The callbacks read [widget] when tapped, so a new parent callback needs
+  /// no new recognizer; only new spans do.
+  void _buildRecognizers() {
+    _disposeRecognizers();
+    _recognizers = [
+      for (final span in _spans)
+        switch (span.kind) {
+          PostSpanKind.plain => null,
+          PostSpanKind.link => _tap(() => widget.onOpenLink(span.url!)),
+          PostSpanKind.mention => _tap(
+            () => widget.onOpenMention(span.userId!, span.handle!),
+          ),
+          PostSpanKind.hashtag => _tap(
+            () => widget.onHashtagTap(span.text.substring(1)),
+          ),
+        },
+    ];
   }
 
   bool _sameMentions(List<pb.Mention> a, List<pb.Mention> b) {
@@ -94,20 +119,16 @@ class _PostRichTextState extends State<PostRichText> {
 
   void _disposeRecognizers() {
     for (final r in _recognizers) {
-      r.dispose();
+      r?.dispose();
     }
-    _recognizers.clear();
+    _recognizers = const [];
   }
 
-  TapGestureRecognizer _tap(VoidCallback onTap) {
-    final recognizer = TapGestureRecognizer()..onTap = onTap;
-    _recognizers.add(recognizer);
-    return recognizer;
-  }
+  TapGestureRecognizer _tap(VoidCallback onTap) =>
+      TapGestureRecognizer()..onTap = onTap;
 
   @override
   Widget build(BuildContext context) {
-    _disposeRecognizers();
     // Mentions, hashtags and links are small accent text: the contrast-safe
     // accent text colour (darker blue on light), not the fill accent.
     final accentText = context.appColors.accentText;
@@ -121,22 +142,20 @@ class _PostRichTextState extends State<PostRichText> {
     );
 
     final parts = <TextSpan>[
-      for (final span in _spans)
+      for (final (i, span) in _spans.indexed)
         switch (span.kind) {
           PostSpanKind.plain => TextSpan(text: span.text),
           PostSpanKind.link => TextSpan(
             text: span.text,
             style: linkStyle,
             semanticsLabel: 'Link: ${span.text}',
-            recognizer: _tap(() => widget.onOpenLink(span.url!)),
+            recognizer: _recognizers[i],
           ),
           PostSpanKind.mention => TextSpan(
             text: span.text,
             style: tappableStyle,
             semanticsLabel: 'Mention ${span.text}',
-            recognizer: _tap(
-              () => widget.onOpenMention(span.userId!, span.handle!),
-            ),
+            recognizer: _recognizers[i],
           ),
           // Without search a hashtag has nowhere to go: plain text.
           PostSpanKind.hashtag when !widget.hashtagSearch => TextSpan(
@@ -146,7 +165,7 @@ class _PostRichTextState extends State<PostRichText> {
             text: span.text,
             style: tappableStyle,
             semanticsLabel: 'Search ${span.text}',
-            recognizer: _tap(() => widget.onHashtagTap(span.text.substring(1))),
+            recognizer: _recognizers[i],
           ),
         },
     ];

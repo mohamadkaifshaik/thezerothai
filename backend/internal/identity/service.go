@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/singleflight"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
@@ -25,8 +26,11 @@ import (
 // service is the default Service implementation: business rules + validation over a Repo, backed by an
 // instance Cache. It holds no Firestore-specific knowledge (that's repo_firestore.go).
 type service struct {
-	repo                 Repo
-	cache                *Cache
+	repo  Repo
+	cache *Cache
+	// profileFlight shares one users/{uid} read among concurrent cache misses for the same uid (audit P5): a client's
+	// parallel startup RPCs on a cold instance each missed the cache and each read the document.
+	profileFlight        singleflight.Group
 	handleChangeCooldown time.Duration
 	now                  func() time.Time
 	blockChecker         BlockChecker
@@ -191,7 +195,7 @@ func (s *service) loadProfile(ctx context.Context, uid string, useNegative bool)
 	if useNegative && s.cache.GetNotFound(uid) {
 		return Profile{}, notFoundErr()
 	}
-	p, err := s.repo.GetProfile(ctx, uid)
+	p, err := s.readProfile(ctx, uid, useNegative)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			s.cache.SetNotFound(uid)
@@ -201,6 +205,23 @@ func (s *service) loadProfile(ctx context.Context, uid string, useNegative bool)
 	}
 	s.cache.SetProfile(p)
 	return p, nil
+}
+
+// readProfile reads users/{uid}. On the per-request path (shared) concurrent misses for one uid share a single read. GetMe
+// (not shared) always reads for itself: a read that started before another instance's CreateProfile committed must not
+// answer it. A follower whose shared read failed only because the leader's request was cancelled reads again itself.
+func (s *service) readProfile(ctx context.Context, uid string, shared bool) (Profile, error) {
+	if !shared {
+		return s.repo.GetProfile(ctx, uid)
+	}
+	v, err, _ := s.profileFlight.Do(uid, func() (any, error) { return s.repo.GetProfile(ctx, uid) })
+	if err != nil && errors.Is(err, context.Canceled) && ctx.Err() == nil {
+		return s.repo.GetProfile(ctx, uid)
+	}
+	if err != nil {
+		return Profile{}, err
+	}
+	return v.(Profile), nil
 }
 
 // CreateProfile: see repo_firestore.go for the transaction. Idempotent by uid: a

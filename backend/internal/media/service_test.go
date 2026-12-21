@@ -50,6 +50,7 @@ type envOpts struct {
 	maxRetries   *int         // MEDIA_MAX_SCREEN_RETRIES (nil = 5)
 	unitsPerDay  int64        // MEDIA_VISION_UNITS_PER_DAY (0 = 60)
 	newUnitsDay  int64        // MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT (0 = 12)
+	unitsMonth   int64        // MEDIA_VISION_UNITS_PER_MONTH (0 = off)
 	gifSlots     int          // GIF_SCREEN_SLOTS (0 = 2)
 	log          *slog.Logger // nil = the default logger
 	sheets       SheetMaker   // nil = the in-process localSheets
@@ -67,7 +68,7 @@ func newEnv(t *testing.T, o envOpts) *env {
 	}
 	svc, err := New(Deps{
 		Repo: e.repo, Signer: e.sign, Objects: objs, Moderator: e.mod,
-		Log: o.log, GifQueueWait: o.gifWait, GifScreenSlots: o.gifSlots, GifDecodeTimeout: o.gifDecode, GifMaxFrames: o.gifMaxFrames, GifMaxFrameAreaSum: o.gifMaxArea, MediaMaxScreenAttempts: o.maxAttempts, MediaMaxScreenRetries: o.maxRetries, VisionUnitsPerDay: o.unitsPerDay, VisionUnitsPerDayNewAccount: o.newUnitsDay, Sheets: o.sheets,
+		Log: o.log, GifQueueWait: o.gifWait, GifScreenSlots: o.gifSlots, GifDecodeTimeout: o.gifDecode, GifMaxFrames: o.gifMaxFrames, GifMaxFrameAreaSum: o.gifMaxArea, MediaMaxScreenAttempts: o.maxAttempts, MediaMaxScreenRetries: o.maxRetries, VisionUnitsPerDay: o.unitsPerDay, VisionUnitsPerDayNewAccount: o.newUnitsDay, VisionUnitsPerMonth: o.unitsMonth, Sheets: o.sheets,
 		Directory: fakeDirectory{created: createdFor(o), err: o.dirErr}, IDs: &seqIDs{},
 		PublicBaseURL:    "https://cdn.test/media",
 		NewAccountWindow: 24 * time.Hour, ScreenThumb: o.screenThumb,

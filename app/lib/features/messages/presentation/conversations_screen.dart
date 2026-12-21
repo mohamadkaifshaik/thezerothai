@@ -300,15 +300,17 @@ class _ConversationsViewState extends State<ConversationsList>
   void _onTickerMode() {
     if (_tickerMode?.value.enabled != true) return;
     // Shown again (a group was open over the list): its row may have moved.
-    // One ListGroups page, as the groups block did before.
+    // One ListGroups page, merged into the pages already loaded (audit M12).
     final groups = _groups;
-    if (groups != null) unawaited(groups.load());
-    if (!_pushWhileCovered) return;
+    if (groups != null) unawaited(groups.refresh());
+    final push = _pushWhileCovered;
     _pushWhileCovered = false;
     // After the frame: the notifier fires while the tree is being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(context.read<ConversationsCubit>().refreshOnPush());
+      // Relative times ("2m") were refreshed only on app resume (audit L16).
+      setState(() => _now = DateTime.now());
+      if (push) unawaited(context.read<ConversationsCubit>().refreshOnPush());
     });
   }
 

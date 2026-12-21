@@ -36,6 +36,7 @@ jobs:
     name: lint (terraform fmt, tflint)
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -62,14 +63,14 @@ jobs:
           done
 
       - name: checkov (dev)
-        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+        uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
         with:
           directory: infra/terraform/envs/dev
           soft_fail: true # don't block PRs on checkov MEDIUM+ findings yet; surfaced in the PR checks tab
           framework: terraform
 
       - name: checkov (prod)
-        uses: bridgecrewio/checkov-action@fbad74212186c2f7e34d7c9ca11520926da12d14 # v12.3150.0
+        uses: bridgecrewio/checkov-action@172e92467db810283fc976574dcdd08a704bc432 # v12.3151.0
         with:
           directory: infra/terraform/envs/prod
           soft_fail: true
@@ -79,6 +80,7 @@ jobs:
     name: plan (${{ matrix.env }})
     if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     # M-A (security review of PR #449): the plan WIF providers (modules/iam) accept only a token whose OIDC
     # `environment` claim is `tf-plan`, and that GitHub Environment has the founder as required reviewer. So this job
     # waits for the founder's approval before it can get any GCP identity. Dependabot and fork PRs never get a GCP
