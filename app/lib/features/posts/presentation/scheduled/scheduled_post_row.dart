@@ -10,6 +10,7 @@ import '../../../../shared/widgets/primitives/layout/app_card.dart';
 import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../post_error_messages.dart';
 import '../shared/unsent_post_layout.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 /// One card of the Scheduled list (the dzeroth-mobile, tablet and desktop
 /// Scheduled mocks): the raised card, the teal clock line "Will send on
@@ -438,23 +439,25 @@ class UnsentScheduledRow extends StatelessWidget {
               child: InkWell(onTap: edit, child: content),
             ),
       action: postNow != null
-          ? FilledButton(
-              onPressed: postNow,
-              style: FilledButton.styleFrom(
-                backgroundColor: context.appColors.strongPillFill,
-                foregroundColor: context.appColors.strongPillLabel,
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                visualDensity: VisualDensity.standard,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                shape: const StadiumBorder(),
-                textStyle: const TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+          ? AppTapArea(
+              child: FilledButton(
+                onPressed: postNow,
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.appColors.strongPillFill,
+                  foregroundColor: context.appColors.strongPillLabel,
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(
+                    fontFamily: AppFonts.body,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
+                child: const Text('Post now'),
               ),
-              child: const Text('Post now'),
             )
           : dismiss != null
           ? TextButton(onPressed: dismiss, child: const Text('Dismiss'))

@@ -20,6 +20,7 @@ import '../scheduled/scheduled_posts_screen.dart';
 import 'draft_dialogs.dart';
 import 'draft_row.dart';
 import '../shared/unsent_post_layout.dart';
+import '../../../../shared/widgets/primitives/buttons/app_back_button.dart';
 
 const kDraftsEmptyTitle = 'No unsent posts';
 const kDraftsEmptyBody = 'Save a post from the composer and it will wait here.';
@@ -256,13 +257,8 @@ class _UnsentHeader extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 60),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Back',
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size.square(44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: colors.onSurface,
-                    ),
+                  AppBackButton(
+                    foregroundColor: colors.onSurface,
                     onPressed: onBack,
                     icon: CustomPaint(
                       size: const Size.square(22),

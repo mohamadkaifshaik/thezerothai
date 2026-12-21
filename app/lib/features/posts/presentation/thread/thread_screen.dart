@@ -65,6 +65,8 @@ import '../drafts/draft_problem_hint.dart';
 import '../shared/post_unavailable_view.dart';
 import '../../../../core/session/user_ids.dart';
 import '../../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
+import '../../../../shared/widgets/primitives/buttons/app_back_button.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 part 'thread_context.dart';
 part 'thread_footer.dart';
@@ -141,19 +143,21 @@ class PostPageHeader extends StatelessWidget {
   Widget _backToPostButton(BuildContext context, String rootId) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 170),
-      child: TextButton.icon(
-        key: const ValueKey('back-to-root-post'),
-        onPressed: () => navigateBackToRootPost(context, rootId),
-        style: TextButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          minimumSize: const Size(0, 36),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        icon: const Icon(Icons.turn_left_rounded, size: 16),
-        label: const Text(
-          'Back to Post',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+      child: AppTapArea(
+        child: TextButton.icon(
+          key: const ValueKey('back-to-root-post'),
+          onPressed: () => navigateBackToRootPost(context, rootId),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            minimumSize: const Size(0, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: const Icon(Icons.turn_left_rounded, size: 16),
+          label: const Text(
+            'Back to Post',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
     );
@@ -211,15 +215,8 @@ class PostPageHeader extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             child: Row(
               children: [
-                IconButton(
-                  tooltip: 'Back',
+                AppBackButton(
                   onPressed: () => leavePostScreen(context),
-                  style: IconButton.styleFrom(
-                    fixedSize: const Size.square(44),
-                    minimumSize: const Size.square(44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: EdgeInsets.zero,
-                  ),
                   icon: DzIcon(
                     Directionality.of(context) == TextDirection.ltr
                         ? DzIcons.back

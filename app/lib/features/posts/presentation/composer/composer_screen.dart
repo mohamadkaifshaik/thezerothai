@@ -83,6 +83,7 @@ import 'send_conflict_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 part 'composer_exit_guard.dart';
 part 'composer_phone.dart';

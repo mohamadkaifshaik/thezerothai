@@ -18,6 +18,7 @@ import 'bloc/area_picker_cubit.dart';
 import 'bloc/location_settings_cubit.dart';
 import 'location_error_messages.dart';
 import 'widgets/location_settings_scope.dart';
+import '../../../core/widgets/states/app_tap_area.dart';
 
 class OnboardingAreaScreen extends StatelessWidget {
   const OnboardingAreaScreen({super.key});
@@ -64,9 +65,8 @@ class _AreaStepState extends State<_AreaStep> {
 
   void showError(AppException? error) {
     if (error == null) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(locationErrorMessage(error))));
   }
 
   Future<void> save(AreaRef area) async {
@@ -358,19 +358,21 @@ class _AreaStepState extends State<_AreaStep> {
                           textAlign: TextAlign.center,
                         ),
                       ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          foregroundColor: muted,
-                          minimumSize: const Size(0, 40),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.standard,
-                          textStyle: _areaText(14, 17, FontWeight.w600),
+                      AppTapArea(
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: muted,
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.standard,
+                            textStyle: _areaText(14, 17, FontWeight.w600),
+                          ),
+                          onPressed: saving
+                              ? null
+                              : () => leave(AppRouter.homePath),
+                          child: const Text('Skip for now'),
                         ),
-                        onPressed: saving
-                            ? null
-                            : () => leave(AppRouter.homePath),
-                        child: const Text('Skip for now'),
                       ),
                     ],
                   ),
@@ -422,22 +424,24 @@ class _AreaSuggestion extends StatelessWidget {
         : colors.onSurface;
     return Semantics(
       selected: selected,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: ink,
-          backgroundColor: fill,
-          disabledForegroundColor: ink,
-          disabledBackgroundColor: fill,
-          side: BorderSide(color: selected ? fill : colors.outline),
-          minimumSize: const Size(0, 38),
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          visualDensity: VisualDensity.standard,
-          shape: const StadiumBorder(),
-          textStyle: _areaText(14, 17, FontWeight.w600),
+      child: AppTapArea(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: ink,
+            backgroundColor: fill,
+            disabledForegroundColor: ink,
+            disabledBackgroundColor: fill,
+            side: BorderSide(color: selected ? fill : colors.outline),
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            shape: const StadiumBorder(),
+            textStyle: _areaText(14, 17, FontWeight.w600),
+          ),
+          onPressed: onPressed,
+          child: Text(name),
         ),
-        onPressed: onPressed,
-        child: Text(name),
       ),
     );
   }
