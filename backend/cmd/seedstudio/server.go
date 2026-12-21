@@ -64,6 +64,9 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/accounts", s.handleListAccounts)
 	mux.HandleFunc("POST /api/accounts/pause", s.handlePauseAccount)
+	// Daily use in the app: an account's sign-in details, and its password set in Firebase and the vault together.
+	mux.HandleFunc("POST /api/accounts/signin", s.handleSignInDetails)
+	mux.HandleFunc("POST /api/accounts/password", s.handleSetPassword)
 
 	// Direct daily publishing (Quick Composer): media/video/cover upload + post + article.
 	mux.HandleFunc("POST /api/media/upload", s.handleQuickMediaUpload)

@@ -174,3 +174,6 @@ input[type="text"], input[type="number"], input[type="datetime-local"], select, 
   background: var(--surface); border: 1px solid var(--border);
   border-radius: 12px; padding: 22px; width: 480px; max-width: 94vw;
 }
+
+.signin-dialog { background: var(--surface); color: inherit; border: 1px solid var(--surface-2); border-radius: 12px; padding: 20px; max-width: 520px; }
+.signin-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }

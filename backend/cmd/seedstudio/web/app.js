@@ -127,9 +127,17 @@ async function loadAccountsAndAllowlist() {
       <td>${esc(a.niche)}</td>
       <td><code>${esc(a.uid || "—")}</code></td>
       <td>${a.paused ? "Paused" : a.uid ? "Active" : "Pending"}</td>
-      <td><button class="btn btn-sm btn-secondary" data-key="${esc(a.accountKey)}" data-paused="${a.paused ? "1" : "0"}">${a.paused ? "Resume" : "Pause"}</button></td>
+      <td>
+        <button class="btn btn-sm btn-secondary" data-act="pause" data-key="${esc(a.accountKey)}" data-paused="${a.paused ? "1" : "0"}">${a.paused ? "Resume" : "Pause"}</button>
+        ${a.uid ? `<button class="btn btn-sm btn-ghost" data-act="signin">Sign-in details</button>
+        <button class="btn btn-sm btn-ghost" data-act="password">Set password</button>` : ""}
+      </td>
     `;
-    tr.querySelector("button").addEventListener("click", async (ev) => {
+    const signin = tr.querySelector('[data-act="signin"]');
+    if (signin) signin.addEventListener("click", () => showSignIn(a.accountKey));
+    const setPw = tr.querySelector('[data-act="password"]');
+    if (setPw) setPw.addEventListener("click", () => setPassword(a.accountKey));
+    tr.querySelector('[data-act="pause"]').addEventListener("click", async (ev) => {
       const key = ev.target.dataset.key;
       const paused = ev.target.dataset.paused === "0";
       await api("/api/accounts/pause", {
@@ -146,6 +154,55 @@ async function loadAccountsAndAllowlist() {
   const allow = await api("/api/dev/allowlist");
   $("allowlistSnippet").textContent = allow.snippet;
 }
+
+// Sign-in details: the account's email and password, to sign in to the app with it (the accounts are the
+// founder's real accounts, used daily). Shown in a dialog, never logged.
+async function showSignIn(accountKey) {
+  try {
+    const res = await api("/api/accounts/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountKey }),
+    });
+    $("signinAccount").textContent = res.accountKey;
+    $("signinEmail").value = res.email;
+    $("signinPassword").value = res.password;
+    $("signinDialog").showModal();
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+// Set password: Firebase and the vault change together, so the app and Seed Studio keep agreeing.
+async function setPassword(accountKey) {
+  const pw = prompt(`New password for ${accountKey} (at least 8 characters). Sign in to the app with it afterwards.`);
+  if (pw === null) return;
+  if (pw.length < 8) {
+    showToast("Use at least 8 characters (the app's rule).", true);
+    return;
+  }
+  try {
+    await api("/api/accounts/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountKey, password: pw }),
+    });
+    showToast(`Password of ${accountKey} changed in Firebase and Seed Studio`);
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+for (const [btn, field] of [["btnCopySigninEmail", "signinEmail"], ["btnCopySigninPassword", "signinPassword"]]) {
+  $(btn).addEventListener("click", async () => {
+    await navigator.clipboard.writeText($(field).value);
+    showToast("Copied");
+  });
+}
+$("btnCloseSignin").addEventListener("click", () => {
+  $("signinPassword").value = "";
+  $("signinDialog").close();
+});
 
 $("btnCopyAllowlist").addEventListener("click", async () => {
   await navigator.clipboard.writeText($("allowlistSnippet").textContent);

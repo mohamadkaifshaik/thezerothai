@@ -306,6 +306,14 @@
     </div>
   </div>
 
+  <dialog id="signinDialog" class="signin-dialog">
+    <h3>Sign-in details: <code id="signinAccount"></code></h3>
+    <p>Sign in to the app with these. If you change the password in the app, set it here too.</p>
+    <div class="form-row"><label>Email:</label><input id="signinEmail" type="text" readonly /> <button id="btnCopySigninEmail" class="btn btn-sm btn-secondary" type="button">Copy</button></div>
+    <div class="form-row"><label>Password:</label><input id="signinPassword" type="text" readonly /> <button id="btnCopySigninPassword" class="btn btn-sm btn-secondary" type="button">Copy</button></div>
+    <button id="btnCloseSignin" class="btn btn-primary" type="button">Close</button>
+  </dialog>
+
   <script src="/app.js"></script>
 </body>
 </html>
