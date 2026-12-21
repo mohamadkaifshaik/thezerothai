@@ -52,7 +52,8 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Bookmark icon when saved: amber, deep on light, warm gold on dark.
   final Color bookmark;
 
-  /// A person's verified tick (a brand's tick is Electric Teal with a glow).
+  /// A Plus subscriber's verified tick: blue (a brand's tick is Electric
+  /// Teal with a glow).
   final Color verified;
 
   /// Live broadcast indicator (danger family).
@@ -138,7 +139,7 @@ class AppColors extends ThemeExtension<AppColors> {
     like: AppEngagement.liked,
     repost: AppEngagement.reposted,
     bookmark: AppEngagement.bookmarked,
-    verified: AppPalette.teal,
+    verified: AppPalette.verifiedBlue,
     live: AppPalette.dangerOnDark,
     recommendation: AppPalette.tealElectric,
     positive: AppPalette.tealElectric,
@@ -172,7 +173,7 @@ class AppColors extends ThemeExtension<AppColors> {
     like: AppPalette.roseOnLight,
     repost: AppPalette.tealText,
     bookmark: AppPalette.amberOnLight,
-    verified: AppPalette.tealText,
+    verified: AppPalette.verifiedBlueOnLight,
     live: AppPalette.danger,
     recommendation: AppPalette.tealText,
     positive: AppPalette.tealText,

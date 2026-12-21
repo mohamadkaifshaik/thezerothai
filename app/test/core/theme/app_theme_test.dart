@@ -119,7 +119,14 @@ void main() {
         textOnEveryStep(app.like, 'like');
         textOnEveryStep(app.repost, 'repost');
         textOnEveryStep(app.bookmark, 'bookmark');
-        textOnEveryStep(app.verified, 'verified');
+        // The Plus tick is an icon with no text: 3:1 on every step.
+        for (final step in steps.entries) {
+          expect(
+            contrast(app.verified, step.value),
+            greaterThanOrEqualTo(3),
+            reason: 'verified on ${step.key}',
+          );
+        }
         textOnEveryStep(app.live, 'live');
         textOnEveryStep(app.recommendation, 'recommendation');
         textOnEveryStep(app.positive, 'positive');
@@ -295,7 +302,7 @@ void main() {
     expect(app.like, AppEngagement.liked);
     expect(app.repost, AppEngagement.reposted);
     expect(app.bookmark, AppEngagement.bookmarked);
-    expect(app.verified, AppPalette.teal);
+    expect(app.verified, AppPalette.verifiedBlue);
     expect(app.live, AppPalette.dangerOnDark);
     expect(app.recommendation, AppPalette.tealElectric);
   });
@@ -331,7 +338,7 @@ void main() {
     expect(app.like, AppPalette.roseOnLight);
     expect(app.repost, AppPalette.tealText);
     expect(app.bookmark, AppPalette.amberOnLight);
-    expect(app.verified, AppPalette.tealText);
+    expect(app.verified, AppPalette.verifiedBlueOnLight);
     expect(app.live, AppPalette.danger);
     expect(app.recommendation, AppPalette.tealText);
   });

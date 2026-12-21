@@ -40,9 +40,8 @@ VerifiedKind? verifiedKindOf({required bool brand, required bool subscriber}) =>
     ? VerifiedKind.person
     : null;
 
-/// The verified tick after a name: the theme's teal
-/// ([AppColors.verified]; [AppPhotoPanel.verified] on dark bands) for a
-/// subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
+/// The verified tick after a name: blue ([AppColors.verified], deeper on
+/// light; [AppPhotoPanel.verified] on dark bands) for a Plus subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
 /// [AppShadows.primaryGlowColor] glow for a brand in both light and dark
 /// themes. It keeps the glyph's [size] in layout (so name rows stay at their
 /// numbers) while taps land within [minTapTarget] of it, and a tap opens a
@@ -84,7 +83,7 @@ class VerifiedBadge extends StatelessWidget {
   }
 }
 
-/// The glyph alone: the Teal family for a person; for a brand the theme's teal with a
+/// The glyph alone: blue for a person; for a brand the theme's teal with a
 /// glow scaled to the glyph (the 26 px blur of the large glows would swamp a
 /// 16 px tick), centred behind it.
 class _Tick extends StatelessWidget {
