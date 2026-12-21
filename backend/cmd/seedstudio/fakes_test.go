@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -164,6 +165,7 @@ type fakeIdentity struct {
 	mu            sync.Mutex
 	createProfile int
 	updateProfile int
+	refuseAuth    bool // UpdateProfile answers UNAUTHENTICATED, as the API does for a token cut by a password change
 }
 
 func newFakeIdentity(t *testing.T) *fakeIdentity {
@@ -190,6 +192,9 @@ func (f *fakeIdentity) UpdateProfile(context.Context, *connect.Request[identityv
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.updateProfile++
+	if f.refuseAuth {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("you were signed out on this device, please sign in again"))
+	}
 	return connect.NewResponse(&identityv1.UpdateProfileResponse{}), nil
 }
 

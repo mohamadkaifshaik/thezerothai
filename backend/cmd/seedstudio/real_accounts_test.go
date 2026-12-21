@@ -9,6 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
 )
 
 // The seed accounts are the founder's real accounts, used daily in the app: Seed Studio must not undo what is
@@ -246,5 +251,78 @@ func TestSyncAccountFillsANewProfile(t *testing.T) {
 	}
 	if n := api.updates(); n != 1 {
 		t.Fatalf("UpdateProfile calls = %d, want 1", n)
+	}
+}
+
+// A first sync that created the account but failed before its profile was written (here: a missing avatar file)
+// leaves the profile to fill: the retry fills it, as for any account the sync creates.
+func TestSyncAccountFillsTheProfileAfterAFailedFirstSync(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+	media := t.TempDir()
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "new bio", AvatarFile: "missing.jpg"}
+	if _, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, media, false); err == nil {
+		t.Fatal("first sync: want the missing avatar to fail it")
+	}
+
+	row = AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "new bio"}
+	kept, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, media, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept || api.updates() != 1 {
+		t.Fatalf("retry: profileKept = %v, UpdateProfile calls = %d; want false, 1", kept, api.updates())
+	}
+
+	// Filled once, the profile is the founder's: the next sync keeps it.
+	if kept, err = r.syncAccount(context.Background(), v.ActiveProfile(), &row, media, false); err != nil || !kept {
+		t.Fatalf("third sync: profileKept = %v, err = %v; want true, nil", kept, err)
+	}
+}
+
+// An account deleted in Firebase but still in the vault is created again, and gets its profile.
+func TestSyncAccountFillsARecreatedAccount(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+	seedVaultAccount(t, v, "u-gone", "vault-pw")
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "new bio"}
+	kept, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept || api.updates() != 1 {
+		t.Fatalf("profileKept = %v, UpdateProfile calls = %d; want false, 1", kept, api.updates())
+	}
+}
+
+// The app's password change ends the account's other sessions, so the API refuses Seed Studio's cached ID token
+// (UNAUTHENTICATED) long before it expires. The refused token is dropped: the next try signs in again and explains
+// that the password changed outside Seed Studio, instead of failing with the same token for up to an hour.
+func TestRefusedTokenIsDroppedSoTheNextTryExplains(t *testing.T) {
+	f := newFakeFirebase(t)
+	v := newEmulatorVault(t, f)
+	api := newFakeIdentity(t)
+	api.refuseAuth = true
+	pointAPIAt(t, v, api)
+	f.addUser("u1", "a@example.com", "changed-in-app")
+	if err := v.UpsertAccount(EnvEmulator, VaultAccount{AccountKey: "acc01", Email: "a@example.com", UID: "u1",
+		Password: "vault-pw", IDToken: "cut-token", TokenExpiry: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	am := NewAuthManager(v)
+	pc, err := am.ClientFor(context.Background(), v.ActiveProfile(), "acc01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pc.Identity.UpdateProfile(context.Background(), connect.NewRequest(&identityv1.UpdateProfileRequest{})); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("UpdateProfile: %v, want UNAUTHENTICATED", err)
+	}
+	if acc, _ := v.GetAccount(EnvEmulator, "acc01"); acc.IDToken != "" {
+		t.Fatal("the refused ID token is still cached")
+	}
+	if _, _, err := am.GetIDToken(context.Background(), v.ActiveProfile(), "acc01"); !errors.Is(err, errPasswordChanged) {
+		t.Fatalf("next try: %v, want errPasswordChanged", err)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Vault manages local-only credentials, environment profiles, and synced ID mappings
@@ -237,6 +238,21 @@ func (v *Vault) SetAccountPaused(env EnvName, key string, paused bool) error {
 		return fmt.Errorf("account %q not found in %s", key, env)
 	}
 	acc.Paused = paused
+	v.data.Accounts[env][key] = acc
+	return v.saveLocked()
+}
+
+// DropAccountToken forgets the account's cached ID token if it is still token (a newer one is kept), so the next
+// call signs in again.
+func (v *Vault) DropAccountToken(env EnvName, key, token string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	acc, ok := v.data.Accounts[env][key]
+	if !ok || acc.IDToken != token {
+		return nil
+	}
+	acc.IDToken = ""
+	acc.TokenExpiry = time.Time{}
 	v.data.Accounts[env][key] = acc
 	return v.saveLocked()
 }

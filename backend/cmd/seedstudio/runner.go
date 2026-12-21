@@ -249,10 +249,6 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 }
 
 func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow, mediaRoot string, overwriteProfile bool) (profileKept bool, err error) {
-	// An account the vault already held is the founder's, used daily in the app: its profile is theirs to edit there.
-	prior, held := r.vault.GetAccount(prof.Name, a.AccountKey)
-	existing := held && prior.UID != ""
-
 	acc, err := r.auth.EnsureFirebaseUser(ctx, prof, *a)
 	if err != nil {
 		return false, err
@@ -278,7 +274,9 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 		_ = r.vault.UpsertAccount(prof.Name, acc)
 	}
 
-	if existing && !overwriteProfile {
+	// An account whose profile was already filled is the founder's, used daily in the app: its profile is theirs to
+	// edit there. Only an account this sync created (or whose first sync failed before its profile) gets the sheet's.
+	if !acc.ProfilePending && !overwriteProfile {
 		return true, nil
 	}
 
@@ -327,6 +325,15 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 				}
 			} else {
 				return false, fmt.Errorf("UpdateProfile @%s: %w", a.Handle, err)
+			}
+		}
+	}
+	if acc.ProfilePending {
+		// Filled: from now on the profile is the founder's. Read again so the token saved by ClientFor is kept.
+		if cur, ok := r.vault.GetAccount(prof.Name, a.AccountKey); ok {
+			cur.ProfilePending = false
+			if err := r.vault.UpsertAccount(prof.Name, cur); err != nil {
+				return false, err
 			}
 		}
 	}

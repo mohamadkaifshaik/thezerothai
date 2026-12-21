@@ -174,6 +174,7 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 		if err != nil {
 			return VaultAccount{}, fmt.Errorf("create firebase user %s: %w", acc.Email, err)
 		}
+		acc.ProfilePending = true
 	} else {
 		params := (&fbauth.UserToUpdate{}).
 			EmailVerified(true).
@@ -369,7 +370,13 @@ func (a *AuthManager) ClientFor(ctx context.Context, prof EnvProfile, accountKey
 			if appCheckTok != "" {
 				req.Header().Set("X-Firebase-AppCheck", appCheckTok)
 			}
-			return next(ctx, req)
+			resp, err := next(ctx, req)
+			if connect.CodeOf(err) == connect.CodeUnauthenticated {
+				// The API refused this token: most likely the app changed the password, which ends the account's
+				// other sessions. Drop it, so the next call signs in again (and explains a changed password).
+				_ = a.vault.DropAccountToken(prof.Name, accountKey, idToken)
+			}
+			return resp, err
 		}
 	})
 
