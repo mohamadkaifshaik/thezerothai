@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/post/card/post_keyboard_actions.dart';
 
 /// Where `j` and `k` leave the selected row: a little below the top of the
 /// feed, so the header above it never covers it.
@@ -81,7 +82,10 @@ class FeedKeyboardRows {
 }
 
 /// One feed row that `j` / `k` can select: it takes the focus, draws a focus
-/// ring and opens with Enter. Not a Tab stop (the card's own buttons are).
+/// ring and opens with Enter. While selected, `l` likes, `r` replies and `b`
+/// bookmarks it through its own action bar's callbacks (a key whose button
+/// the post does not offer does nothing). Not a Tab stop (the card's own
+/// buttons are).
 class KeyboardFeedRow extends StatefulWidget {
   const KeyboardFeedRow({
     super.key,
@@ -106,6 +110,7 @@ class _KeyboardFeedRowState extends State<KeyboardFeedRow> {
     skipTraversal: true,
   );
   bool _focused = false;
+  final PostKeyboardActionsSlot _actions = PostKeyboardActionsSlot();
 
   @override
   void initState() {
@@ -169,7 +174,20 @@ class _KeyboardFeedRowState extends State<KeyboardFeedRow> {
       widget.onOpen();
       return KeyEventResult.handled;
     }
-    return KeyEventResult.ignored;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final actions = _actions.actions;
+    final VoidCallback? action = switch (event.character) {
+      'l' => actions?.onLike,
+      'r' => actions?.onReply,
+      'b' => actions?.onBookmark,
+      _ => null,
+    };
+    if (action == null) return KeyEventResult.ignored;
+    action();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -188,7 +206,7 @@ class _KeyboardFeedRowState extends State<KeyboardFeedRow> {
                 )
               : null,
         ),
-        child: widget.child,
+        child: PostKeyboardActionsScope(slot: _actions, child: widget.child),
       ),
     );
   }

@@ -194,6 +194,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
   late DateTime _now = DateTime.now();
   final FeedKeyboardRows _keyboardRows = FeedKeyboardRows();
   ShellFeedSignal? _feedSignal;
+  ShellKeyboardSignal? _topSignal;
 
   @override
   void initState() {
@@ -214,6 +215,7 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
     _ticker?.cancel();
     widget.retapSignal?.removeListener(_onRetap);
     _feedSignal?.removeListener(_onFeedKey);
+    _topSignal?.removeListener(_onTopKey);
     _controller
       ..removeListener(_onScroll)
       ..dispose();
@@ -223,11 +225,26 @@ class _TimelineFeedViewState extends State<TimelineFeedView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final signal = ShellKeyboardScope.maybeOf(context)?.feed;
+    final scope = ShellKeyboardScope.maybeOf(context);
+    final signal = scope?.feed;
     if (!identical(signal, _feedSignal)) {
       _feedSignal?.removeListener(_onFeedKey);
       _feedSignal = signal?..addListener(_onFeedKey);
     }
+    final top = scope?.top;
+    if (!identical(top, _topSignal)) {
+      _topSignal?.removeListener(_onTopKey);
+      _topSignal = top?..addListener(_onTopKey);
+    }
+  }
+
+  /// `.` of the shell: what tapping Home again does, for the feed on screen.
+  void _onTopKey() {
+    final signal = _topSignal;
+    if (signal == null || signal.claimed || !mounted || !widget.active) return;
+    if (!shellKeyboardCanAnswer(context)) return;
+    signal.claim();
+    _onRetap();
   }
 
   /// `j` / `k` of the shell: the next or previous post of this feed, when it
