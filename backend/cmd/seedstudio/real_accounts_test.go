@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -166,5 +168,83 @@ func TestSetPasswordNeedsProdUnlocked(t *testing.T) {
 	}
 	if acc, _ := v.GetAccount(EnvProd, "acc01"); f.updateCount() != 0 || acc.Password != "vault-pw" {
 		t.Fatal("a locked prod password changed")
+	}
+}
+
+// newSyncRunner is a Runner on an emulator vault whose Auth emulator is f and whose API is a fakeIdentity.
+func newSyncRunner(t *testing.T, f *fakeFirebase) (*Runner, *Vault, *fakeIdentity) {
+	t.Helper()
+	v := newEmulatorVault(t, f)
+	api := newFakeIdentity(t)
+	pointAPIAt(t, v, api)
+	q, err := OpenDripQueue(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewRunner(v, NewAuthManager(v), q), v, api
+}
+
+// An account the vault already holds keeps the profile edited in the app: no avatar upload, no UpdateProfile.
+func TestSyncAccountKeepsAnExistingProfile(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+	f.addUser("u1", "a@example.com", "vault-pw")
+	seedVaultAccount(t, v, "u1", "vault-pw")
+	media := t.TempDir()
+	if err := os.WriteFile(filepath.Join(media, "a.jpg"), []byte("jpeg"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "new bio", AvatarFile: "a.jpg"}
+	kept, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, media, false)
+	if err != nil {
+		t.Fatalf("syncAccount: %v (an avatar upload was attempted?)", err)
+	}
+	if !kept {
+		t.Fatal("profileKept = false for an existing account")
+	}
+	if n := api.updates(); n != 0 {
+		t.Fatalf("UpdateProfile calls = %d, want 0", n)
+	}
+}
+
+// Overwrite profiles replaces an existing account's profile from the sheet.
+func TestSyncAccountOverwritesWhenAsked(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+	f.addUser("u1", "a@example.com", "vault-pw")
+	seedVaultAccount(t, v, "u1", "vault-pw")
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "new bio"}
+	kept, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, t.TempDir(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept {
+		t.Fatal("profileKept = true although overwrite was asked")
+	}
+	if n := api.updates(); n != 1 {
+		t.Fatalf("UpdateProfile calls = %d, want 1", n)
+	}
+}
+
+// A new account gets its profile from the sheet.
+func TestSyncAccountFillsANewProfile(t *testing.T) {
+	f := newFakeFirebase(t)
+	r, v, api := newSyncRunner(t, f)
+
+	row := AccountRow{AccountKey: "acc01", Email: "a@example.com", Handle: "h", DisplayName: "D", Bio: "new bio"}
+	kept, err := r.syncAccount(context.Background(), v.ActiveProfile(), &row, t.TempDir(), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept {
+		t.Fatal("profileKept = true for a new account")
+	}
+	if row.UID == "" {
+		t.Fatal("the account was not created")
+	}
+	if n := api.updates(); n != 1 {
+		t.Fatalf("UpdateProfile calls = %d, want 1", n)
 	}
 }

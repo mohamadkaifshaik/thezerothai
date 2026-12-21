@@ -357,6 +357,7 @@ async function runSync(dryRun) {
         posts: $("chkPosts").checked,
         articles: $("chkArticles").checked,
         interactions: $("chkInteractions").checked,
+        overwriteProfiles: $("chkOverwriteProfiles").checked,
         mediaRootDir: $("excelMediaRoot").value.trim(),
         dryRun,
       }),

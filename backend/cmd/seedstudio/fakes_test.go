@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -8,6 +9,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"connectrpc.com/connect"
+
+	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
+	"github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1/identityv1connect"
 )
 
 // fakeUser is one account the fake Auth emulator knows.
@@ -147,4 +153,60 @@ func newEmulatorVault(t *testing.T, f *fakeFirebase) *Vault {
 		t.Fatal(err)
 	}
 	return v
+}
+
+// fakeIdentity plays the API's IdentityService only (any other service, media uploads included, answers 404). It
+// counts CreateProfile and UpdateProfile calls.
+type fakeIdentity struct {
+	identityv1connect.UnimplementedIdentityServiceHandler
+	srv *httptest.Server
+
+	mu            sync.Mutex
+	createProfile int
+	updateProfile int
+}
+
+func newFakeIdentity(t *testing.T) *fakeIdentity {
+	t.Helper()
+	f := &fakeIdentity{}
+	path, h := identityv1connect.NewIdentityServiceHandler(f)
+	mux := http.NewServeMux()
+	mux.Handle(path, h)
+	f.srv = httptest.NewServer(mux)
+	t.Cleanup(f.srv.Close)
+	return f
+}
+
+func (f *fakeIdentity) CreateProfile(_ context.Context, req *connect.Request[identityv1.CreateProfileRequest]) (*connect.Response[identityv1.CreateProfileResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.createProfile++
+	return connect.NewResponse(&identityv1.CreateProfileResponse{
+		Profile: &identityv1.Profile{PublicId: "p-" + req.Msg.GetHandle()},
+	}), nil
+}
+
+func (f *fakeIdentity) UpdateProfile(context.Context, *connect.Request[identityv1.UpdateProfileRequest]) (*connect.Response[identityv1.UpdateProfileResponse], error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.updateProfile++
+	return connect.NewResponse(&identityv1.UpdateProfileResponse{}), nil
+}
+
+func (f *fakeIdentity) updates() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.updateProfile
+}
+
+// pointAPIAt makes the vault's emulator profile call api for the app's API.
+func pointAPIAt(t *testing.T, v *Vault, api *fakeIdentity) {
+	t.Helper()
+	_, profiles, _ := v.Profiles()
+	emu := profiles[EnvEmulator]
+	emu.APIURL = api.srv.URL
+	emu.PaceMillis = 0
+	if err := v.SetEnv(EnvEmulator, &emu, ""); err != nil {
+		t.Fatal(err)
+	}
 }

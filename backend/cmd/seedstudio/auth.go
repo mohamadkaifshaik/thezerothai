@@ -31,7 +31,7 @@ import (
 
 // errPasswordChanged is GetIDToken's error when Firebase refuses the vault's password: it was changed outside Seed
 // Studio (in the app, or by a password reset), and Set password in the Accounts tab puts one both know.
-var errPasswordChanged = errors.New("Seed Studio's saved password no longer works")
+var errPasswordChanged = errors.New("the password saved in Seed Studio no longer works")
 
 // PersonaClient bundles authenticated Connect-RPC clients for one persona.
 type PersonaClient struct {

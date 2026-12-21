@@ -88,14 +88,18 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 				logEvt(sheetAccounts, a.AccountKey, "info", fmt.Sprintf("would provision @%s (%s)", a.Handle, a.Email))
 				continue
 			}
-			if err := r.syncAccount(ctx, prof, a, mediaRoot); err != nil {
+			if kept, err := r.syncAccount(ctx, prof, a, mediaRoot, opts.OverwriteProfiles); err != nil {
 				a.Status = "error"
 				a.LastError = err.Error()
 				logEvt(sheetAccounts, a.AccountKey, "error", err.Error())
 			} else {
 				a.Status = "active"
 				a.LastError = ""
-				logEvt(sheetAccounts, a.AccountKey, "ok", fmt.Sprintf("@%s ready (uid=%s)", a.Handle, a.UID))
+				msg := fmt.Sprintf("@%s ready (uid=%s)", a.Handle, a.UID)
+				if kept {
+					msg += ` (profile kept: edits made in the app are not overwritten; tick "Overwrite profiles" to replace them)`
+				}
+				logEvt(sheetAccounts, a.AccountKey, "ok", msg)
 			}
 			r.pace(prof)
 		}
@@ -244,16 +248,20 @@ func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook
 	}
 }
 
-func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow, mediaRoot string) error {
+func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow, mediaRoot string, overwriteProfile bool) (profileKept bool, err error) {
+	// An account the vault already held is the founder's, used daily in the app: its profile is theirs to edit there.
+	prior, held := r.vault.GetAccount(prof.Name, a.AccountKey)
+	existing := held && prior.UID != ""
+
 	acc, err := r.auth.EnsureFirebaseUser(ctx, prof, *a)
 	if err != nil {
-		return err
+		return false, err
 	}
 	a.UID = acc.UID
 
 	pc, err := r.auth.ClientFor(ctx, prof, a.AccountKey)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	// CreateProfile is idempotent by uid.
@@ -263,11 +271,15 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 		DisplayName:    a.DisplayName,
 	}))
 	if err != nil {
-		return fmt.Errorf("CreateProfile @%s: %w", a.Handle, err)
+		return false, fmt.Errorf("CreateProfile @%s: %w", a.Handle, err)
 	}
 	if cpResp.Msg.Profile != nil && cpResp.Msg.Profile.PublicId != "" {
 		acc.PublicID = cpResp.Msg.Profile.PublicId
 		_ = r.vault.UpsertAccount(prof.Name, acc)
+	}
+
+	if existing && !overwriteProfile {
+		return true, nil
 	}
 
 	// Optional profile updates (bio, location, website, avatar).
@@ -293,13 +305,13 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 	if a.AvatarFile != "" {
 		avatarPath, err := resolveMediaPath(mediaRoot, a.AvatarFile)
 		if err != nil {
-			return fmt.Errorf("avatar: %w", err)
+			return false, fmt.Errorf("avatar: %w", err)
 		}
 		mediaID, err := UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_AVATAR,
 			avatarPath,
 			deterministicIdempotencyKey(prof.Name, "avatar", a.AccountKey+"|"+a.AvatarFile))
 		if err != nil {
-			return fmt.Errorf("upload avatar: %w", err)
+			return false, fmt.Errorf("upload avatar: %w", err)
 		}
 		upd.AvatarMediaId = &mediaID
 		dirty = true
@@ -314,11 +326,11 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 					_, _ = pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd))
 				}
 			} else {
-				return fmt.Errorf("UpdateProfile @%s: %w", a.Handle, err)
+				return false, fmt.Errorf("UpdateProfile @%s: %w", a.Handle, err)
 			}
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *CommunityRow, mediaRoot string) error {

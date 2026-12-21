@@ -216,14 +216,17 @@ type QueueItem struct {
 
 // SyncOptions selects which Excel tabs to sync in a run.
 type SyncOptions struct {
-	Accounts     bool   `json:"accounts"`
-	Communities  bool   `json:"communities"`
-	Lists        bool   `json:"lists"`
-	Posts        bool   `json:"posts"`
-	Articles     bool   `json:"articles"`
-	Interactions bool   `json:"interactions"`
-	MediaRootDir string `json:"mediaRootDir,omitempty"`
-	DryRun       bool   `json:"dryRun,omitempty"`
+	Accounts     bool `json:"accounts"`
+	Communities  bool `json:"communities"`
+	Lists        bool `json:"lists"`
+	Posts        bool `json:"posts"`
+	Articles     bool `json:"articles"`
+	Interactions bool `json:"interactions"`
+	// OverwriteProfiles lets an Accounts sync replace the bio, location, website and avatar of accounts that already
+	// exist. Off by default: those accounts are used daily in the app, and a sync must not undo edits made there.
+	OverwriteProfiles bool   `json:"overwriteProfiles,omitempty"`
+	MediaRootDir      string `json:"mediaRootDir,omitempty"`
+	DryRun            bool   `json:"dryRun,omitempty"`
 }
 
 // SyncEvent is streamed to the dashboard during a sync run.
