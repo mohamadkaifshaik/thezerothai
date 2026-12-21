@@ -164,7 +164,10 @@ class ProtectedPostBox extends StatelessWidget {
                         ),
                         if (verified != null) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          VerifiedBadge(kind: verified),
+                          VerifiedBadge(
+                            kind: verified,
+                            nameStyle: theme.textTheme.titleSmall,
+                          ),
                         ],
                         if (author.displayName.isNotEmpty &&
                             author.handle.isNotEmpty) ...[

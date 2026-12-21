@@ -116,6 +116,14 @@ class InboxChatRow extends StatelessWidget {
     ].join(', ');
     final lightInbox = phoneInbox && theme.brightness == Brightness.light;
     final ink = lightInbox ? AppPalette.navy : colors.onSurface;
+    // The name's style, which its verified tick follows.
+    final nameStyle = phoneInbox
+        ? theme.textTheme.bodyLarge?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          )
+        : theme.textTheme.titleSmall;
     final secondary = lightInbox
         ? AppPalette.mutedOnLight
         : colors.onSurfaceVariant;
@@ -171,18 +179,15 @@ class InboxChatRow extends StatelessWidget {
                                   title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: phoneInbox
-                                      ? theme.textTheme.bodyLarge?.copyWith(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          color: ink,
-                                        )
-                                      : theme.textTheme.titleSmall,
+                                  style: nameStyle,
                                 ),
                               ),
                               if (verified != null) ...[
                                 const SizedBox(width: AppSpacing.xs),
-                                VerifiedBadge(kind: verified!),
+                                VerifiedBadge(
+                                  kind: verified!,
+                                  nameStyle: nameStyle,
+                                ),
                               ],
                             ],
                           ),

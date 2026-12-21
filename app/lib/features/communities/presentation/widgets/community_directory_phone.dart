@@ -300,7 +300,15 @@ class CommunityDirectoryMemberRow extends StatelessWidget {
                       ),
                       if (verified != null) ...[
                         const SizedBox(width: 4),
-                        VerifiedBadge(kind: verified),
+                        VerifiedBadge(
+                          kind: verified,
+                          nameStyle: theme.textTheme.bodyLarge?.copyWith(
+                            fontSize: 15,
+                            height: 18 / 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0,
+                          ),
+                        ),
                       ],
                     ],
                   ),

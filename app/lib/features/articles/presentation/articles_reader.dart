@@ -372,7 +372,7 @@ extension _ArticlesReader on _ArticlesScreenState {
       children: [
         Flexible(child: name),
         const SizedBox(width: AppSpacing.xs),
-        VerifiedBadge(kind: tick),
+        VerifiedBadge(kind: tick, nameStyle: name.style),
       ],
     );
   }

@@ -152,7 +152,10 @@ class _GraphListScreenState extends State<GraphListScreen> {
               AppBackHeader(
                 title: named ? name : '@${widget.handle}',
                 subtitle: named ? '@${widget.handle}' : null,
-                titleTrailing: tick == null ? null : VerifiedBadge(kind: tick),
+                titleTrailing: tick == null
+                    ? null
+                    // Sized from the title's style (the header provides it).
+                    : VerifiedBadge(kind: tick, nameStyle: const TextStyle()),
                 onBack: _back,
               ),
               ?tabs,

@@ -215,7 +215,12 @@ class _PeerCardState extends State<_PeerCard> {
               ),
               if (verified != null) ...[
                 const SizedBox(width: AppSpacing.xs),
-                VerifiedBadge(kind: verified),
+                VerifiedBadge(
+                  kind: verified,
+                  nameStyle: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ],
           ),

@@ -133,7 +133,8 @@ class AppBackHeader extends StatelessWidget {
       children: [
         Flexible(child: text),
         const SizedBox(width: AppSpacing.xs),
-        trailing,
+        // The title's style, so a verified tick can size itself from it.
+        DefaultTextStyle.merge(style: style, child: trailing),
       ],
     );
   }

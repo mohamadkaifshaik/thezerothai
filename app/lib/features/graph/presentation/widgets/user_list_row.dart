@@ -128,6 +128,10 @@ class UserListRow extends StatelessWidget {
       watchUserSummary(context, item.user.userId),
     );
     final theme = Theme.of(context);
+    // The name's style, which its verified tick follows.
+    final nameStyle = exploreSuggestion
+        ? AppTextStyles.dzTab(theme, selected: true).copyWith(height: 18 / 15)
+        : theme.textTheme.titleSmall;
     final onFollowed = this.onFollowed;
     final onGone = this.onGone;
     final onDismiss = this.onDismiss;
@@ -258,17 +262,15 @@ class UserListRow extends StatelessWidget {
                                 name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: exploreSuggestion
-                                    ? AppTextStyles.dzTab(
-                                        theme,
-                                        selected: true,
-                                      ).copyWith(height: 18 / 15)
-                                    : theme.textTheme.titleSmall,
+                                style: nameStyle,
                               ),
                             ),
                             if (verified != null) ...[
                               const SizedBox(width: AppSpacing.xs),
-                              VerifiedBadge(kind: verified),
+                              VerifiedBadge(
+                                kind: verified,
+                                nameStyle: nameStyle,
+                              ),
                             ],
                             if (badge) ...[
                               const SizedBox(width: AppSpacing.xs),

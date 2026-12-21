@@ -257,7 +257,10 @@ class _AuthorRow extends StatelessWidget {
                               Flexible(child: nameText),
                               if (verified != null) ...[
                                 const SizedBox(width: AppSpacing.xs),
-                                VerifiedBadge(kind: verified),
+                                VerifiedBadge(
+                                  kind: verified,
+                                  nameStyle: nameText.style,
+                                ),
                               ],
                             ],
                           ),
@@ -269,7 +272,10 @@ class _AuthorRow extends StatelessWidget {
                           Flexible(child: nameText),
                           if (verified != null) ...[
                             const SizedBox(width: AppSpacing.xs),
-                            VerifiedBadge(kind: verified),
+                            VerifiedBadge(
+                              kind: verified,
+                              nameStyle: nameText.style,
+                            ),
                           ],
                           if (author.handle.isNotEmpty) ...[
                             const SizedBox(width: AppSpacing.xs),

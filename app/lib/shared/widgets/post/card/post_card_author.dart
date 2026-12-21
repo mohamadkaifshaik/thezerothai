@@ -13,7 +13,7 @@ List<Widget> _nameWithBadges(
 }) {
   final nameStyle = style ?? theme.textTheme.titleSmall;
   Widget badge(Widget glyph) =>
-      onBaseline ? _CentredOnLine(style: nameStyle, child: glyph) : glyph;
+      onBaseline ? CentredOnTextLine(style: nameStyle, child: glyph) : glyph;
   return [
     Flexible(
       child: Text(
@@ -25,107 +25,13 @@ List<Widget> _nameWithBadges(
     ),
     if (verified != null) ...[
       const SizedBox(width: AppSpacing.xs),
-      badge(VerifiedBadge(kind: verified)),
+      badge(VerifiedBadge(kind: verified, nameStyle: nameStyle)),
     ],
     if (protected) ...[
       const SizedBox(width: AppSpacing.xs),
       badge(const ProtectedBadge()),
     ],
   ];
-}
-
-/// Gives a badge the baseline that centres it on a line of [style] text, for
-/// a row aligned on the text baseline. An icon's own baseline is the bottom
-/// of its glyph, which sat the tick above the name.
-class _CentredOnLine extends StatelessWidget {
-  const _CentredOnLine({required this.style, required this.child});
-
-  final TextStyle? style;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => _CentredOnLineBox(
-    style: DefaultTextStyle.of(context).style.merge(style),
-    textScaler: MediaQuery.textScalerOf(context),
-    child: child,
-  );
-}
-
-class _CentredOnLineBox extends SingleChildRenderObjectWidget {
-  const _CentredOnLineBox({
-    required this.style,
-    required this.textScaler,
-    required super.child,
-  });
-
-  final TextStyle style;
-  final TextScaler textScaler;
-
-  @override
-  _RenderCentredOnLine createRenderObject(BuildContext context) =>
-      _RenderCentredOnLine(style, textScaler);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderCentredOnLine renderObject,
-  ) {
-    renderObject
-      ..style = style
-      ..textScaler = textScaler;
-  }
-}
-
-class _RenderCentredOnLine extends RenderProxyBox {
-  _RenderCentredOnLine(this._style, this._textScaler);
-
-  TextStyle _style;
-  set style(TextStyle value) {
-    if (value == _style) return;
-    _style = value;
-    _line = null;
-    markNeedsLayout();
-  }
-
-  TextScaler _textScaler;
-  set textScaler(TextScaler value) {
-    if (value == _textScaler) return;
-    _textScaler = value;
-    _line = null;
-    markNeedsLayout();
-  }
-
-  /// The line's height and its baseline from the top.
-  ({double height, double baseline})? _line;
-
-  ({double height, double baseline}) get _metrics => _line ??= () {
-    final painter = TextPainter(
-      text: TextSpan(text: ' ', style: _style),
-      textDirection: TextDirection.ltr,
-      textScaler: _textScaler,
-    )..layout();
-    final line = (
-      height: painter.height,
-      baseline: painter.computeDistanceToActualBaseline(
-        TextBaseline.alphabetic,
-      ),
-    );
-    painter.dispose();
-    return line;
-  }();
-
-  double _baselineFor(double height) =>
-      _metrics.baseline - _metrics.height / 2 + height / 2;
-
-  @override
-  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
-      _baselineFor(size.height);
-
-  @override
-  double? computeDryBaseline(
-    BoxConstraints constraints,
-    TextBaseline baseline,
-  ) => _baselineFor(getDryLayout(constraints).height);
 }
 
 /// The opened post's author: the name (and badges) over the handle, with no

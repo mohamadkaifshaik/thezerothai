@@ -16,6 +16,13 @@ class ThreadPeerHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // The name's style, which its verified tick follows.
+    final nameStyle = encrypted
+        ? theme.textTheme.titleMedium?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          )
+        : theme.textTheme.titleMedium;
     final hasName = peer.displayName.isNotEmpty;
     final name = hasName ? peer.displayName : '@${peer.handle}';
     final canOpen = peer.handle.isNotEmpty;
@@ -58,17 +65,12 @@ class ThreadPeerHeader extends StatelessWidget {
                         name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: encrypted
-                            ? theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                              )
-                            : theme.textTheme.titleMedium,
+                        style: nameStyle,
                       ),
                     ),
                     if (verified != null) ...[
                       const SizedBox(width: AppSpacing.xs),
-                      VerifiedBadge(kind: verified),
+                      VerifiedBadge(kind: verified, nameStyle: nameStyle),
                     ],
                   ],
                 ),

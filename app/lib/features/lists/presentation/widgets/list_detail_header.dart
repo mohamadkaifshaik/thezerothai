@@ -171,7 +171,13 @@ class ListDetailHeader extends StatelessWidget {
                     if (ownerTick != null) ...[
                       const SizedBox(width: AppSpacing.xs),
                       // The hero is dark in every theme.
-                      VerifiedBadge(kind: ownerTick, onDark: true),
+                      VerifiedBadge(
+                        kind: ownerTick,
+                        onDark: true,
+                        nameStyle: theme.textTheme.titleSmall?.copyWith(
+                          color: AppPalette.pearl,
+                        ),
+                      ),
                     ],
                     const SizedBox(width: AppSpacing.xs),
                     Flexible(
@@ -390,7 +396,12 @@ class _PhoneListHero extends StatelessWidget {
                       start: AppSpacing.xs,
                     ),
                     // The hero is navy in every theme.
-                    child: VerifiedBadge(kind: ownerTick, onDark: true),
+                    child: VerifiedBadge(
+                      kind: ownerTick,
+                      onDark: true,
+                      nameStyle: _metadata,
+                      inTextSpan: true,
+                    ),
                   ),
                 ),
                 TextSpan(text: tail),

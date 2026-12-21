@@ -5,6 +5,7 @@ import '../../../core/widgets/states/app_tap_area.dart';
 import '../../../features/posts/presentation/post_subscription_policy.dart';
 import '../../../features/premium/presentation/plus_upsell.dart';
 import '../primitives/overlays/app_sheet.dart';
+import 'centred_on_text_line.dart';
 
 /// Which tick an account shows after its name.
 enum VerifiedKind {
@@ -44,32 +45,82 @@ VerifiedKind? verifiedKindOf({required bool brand, required bool subscriber}) =>
 /// blue in both themes; [AppPhotoPanel.verified] on dark bands) for a Plus
 /// subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
 /// [AppShadows.primaryGlowColor] glow for a brand in both light and dark
-/// themes. It keeps the glyph's [size] in layout (so name rows stay at their
+/// themes. It keeps the glyph's size in layout (so name rows stay at their
 /// numbers) while taps land within [minTapTarget] of it, and a tap opens a
 /// sheet that says what the tick means.
+///
+/// Given the [nameStyle] of the name it follows, the tick is as tall as that
+/// name's font size (never below [size]) and grows with the reader's text
+/// size (up to [maxTextScale] in a row), so a 30 sp profile name gets a 30 dp tick and a 15 sp feed name
+/// keeps 16 dp. Inside a `WidgetSpan` set [inTextSpan]: the span already
+/// scales its child with the text. In a row aligned on the text baseline set
+/// [onBaseline], so the tick centres on the name's line instead of standing
+/// on its baseline.
 class VerifiedBadge extends StatelessWidget {
   const VerifiedBadge({
     super.key,
     required this.kind,
     this.size = AppIconSize.sm,
     this.onDark = false,
+    this.nameStyle,
+    this.inTextSpan = false,
+    this.onBaseline = false,
   });
 
   /// The smallest tap area, centred on the glyph.
   static const double minTapTarget = 32;
 
+  /// How far a tick in a row grows with the reader's text size: past 1.5x
+  /// the name keeps growing but the tick stops, so a name row (name, tick,
+  /// handle, time) still fits a 320 dp phone at 2x text.
+  static const double maxTextScale = 1.5;
+
   final VerifiedKind kind;
 
-  /// The glyph's size (and the badge's size in layout).
+  /// The glyph's size without a [nameStyle], and its least size with one.
   final double size;
 
   /// Kept for callers marking badges on dark bands; brand ticks now use
   /// [AppPalette.tealElectric] in both themes.
   final bool onDark;
 
+  /// The style of the name the tick follows (merged over the ambient
+  /// [DefaultTextStyle]); null keeps the fixed [size].
+  final TextStyle? nameStyle;
+
+  /// The tick sits in a `WidgetSpan` of the name's text, which scales it.
+  final bool inTextSpan;
+
+  /// The tick sits in a row aligned on the text baseline.
+  final bool onBaseline;
+
+  /// The glyph's size for a name in [nameStyle]: its font size (scaled by
+  /// the reader's text size outside a text span), never below [min].
+  static double sizeFor(
+    BuildContext context,
+    TextStyle? nameStyle, {
+    double min = AppIconSize.sm,
+    bool inTextSpan = false,
+  }) {
+    if (nameStyle == null) return min;
+    final fontSize = DefaultTextStyle.of(context).style
+        .merge(nameStyle)
+        .fontSize;
+    if (fontSize == null) return min;
+    final shown = inTextSpan
+        ? fontSize
+        : MediaQuery.textScalerOf(context)
+              .clamp(maxScaleFactor: maxTextScale)
+              .scale(fontSize);
+    return shown < min ? min : shown;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AppTapArea(
+    final glyph = nameStyle == null
+        ? size
+        : sizeFor(context, nameStyle, min: size, inTextSpan: inTextSpan);
+    final badge = AppTapArea(
       minSize: const Size.square(minTapTarget),
       child: Semantics(
         button: true,
@@ -77,10 +128,13 @@ class VerifiedBadge extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => showVerifiedSheet(context, kind),
-          child: _Tick(kind: kind, size: size, onDark: onDark),
+          child: _Tick(kind: kind, size: glyph, onDark: onDark),
         ),
       ),
     );
+    return onBaseline
+        ? CentredOnTextLine(style: nameStyle, child: badge)
+        : badge;
   }
 }
 

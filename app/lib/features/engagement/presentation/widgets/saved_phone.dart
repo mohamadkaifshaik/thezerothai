@@ -335,7 +335,11 @@ class SavedPhoneRow extends StatelessWidget {
                                 padding: const EdgeInsetsDirectional.only(
                                   start: AppSpacing.xs,
                                 ),
-                                child: VerifiedBadge(kind: verified),
+                                child: VerifiedBadge(
+                                  kind: verified,
+                                  nameStyle: textStyle,
+                                  inTextSpan: true,
+                                ),
                               ),
                             ),
                           if (metadata.isNotEmpty)

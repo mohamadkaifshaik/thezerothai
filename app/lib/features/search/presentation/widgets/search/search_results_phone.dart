@@ -236,7 +236,13 @@ class SearchResultsPhonePeople extends StatelessWidget {
         ),
         if (verified != null) ...[
           const SizedBox(width: AppSpacing.xs),
-          VerifiedBadge(kind: verified),
+          VerifiedBadge(
+            kind: verified,
+            nameStyle: AppTextStyles.dzButtonS(theme).copyWith(
+              color: light ? AppPostDetail.inkLight : null,
+              height: 17 / 14,
+            ),
+          ),
         ],
       ],
     );
@@ -328,7 +334,11 @@ class SearchResultsPhonePost extends StatelessWidget {
                                 padding: const EdgeInsetsDirectional.only(
                                   start: AppSpacing.xs,
                                 ),
-                                child: VerifiedBadge(kind: verified),
+                                child: VerifiedBadge(
+                                  kind: verified,
+                                  nameStyle: bodyStyle,
+                                  inTextSpan: true,
+                                ),
                               ),
                             ),
                           metadata,
