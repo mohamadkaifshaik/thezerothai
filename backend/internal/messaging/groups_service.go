@@ -704,16 +704,22 @@ func (s *service) deleteEmptyGroup(ctx context.Context, gid string) {
 // groupDeletePages bounds the synchronous delete of an empty group (500 documents a page).
 const groupDeletePages = 10
 
-// groupPush sends the generic message push to every other member who has not muted the group (best effort).
+// groupPush sends the generic message push to every other member who has not muted the group (best effort), as one
+// event: a 32-member group was 31 serial Pub/Sub publishes on the send path, now one emit (audit P1).
 func (s *service) groupPush(ctx context.Context, uid, gid string, g GroupDoc, at time.Time) {
 	if s.d.Events == nil {
 		return
 	}
+	var recipients []string
 	for _, m := range g.Members {
 		if m != uid && !slices.Contains(g.Muted, m) {
-			s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUID: m, ConversationID: gid, At: at, Group: true})
+			recipients = append(recipients, m)
 		}
 	}
+	if len(recipients) == 0 {
+		return
+	}
+	s.d.Events.MessageSent(ctx, MessageEvent{ActorUID: uid, RecipientUIDs: recipients, ConversationID: gid, At: at, Group: true})
 }
 
 // groupSynced sends the silent sync nudge of a changed group to every member (best effort).

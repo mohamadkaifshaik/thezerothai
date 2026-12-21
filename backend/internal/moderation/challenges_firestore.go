@@ -2,6 +2,7 @@ package moderation
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -44,7 +45,9 @@ func (r *FirestoreRepo) SyncReviewerPool(ctx context.Context, uid string, reliab
 }
 
 // sampleReviewers queries top-20 active reviewers from reviewers/{uid} and picks up to 5 excluding author & challenger.
-func (r *FirestoreRepo) sampleReviewers(ctx context.Context, exclude ...string) []string {
+// The query needs the reviewers (active, reliabilityWeight DESC) composite index; an error is returned, never read as
+// "no reviewers" (audit H5): a challenge created with none could never be voted on and would block the post forever.
+func (r *FirestoreRepo) sampleReviewers(ctx context.Context, exclude ...string) ([]string, error) {
 	iter := r.client.Collection(reviewersCollection).
 		Where("active", "==", true).
 		OrderBy("reliabilityWeight", firestore.Desc).
@@ -54,18 +57,18 @@ func (r *FirestoreRepo) sampleReviewers(ctx context.Context, exclude ...string) 
 	var out []string
 	for len(out) < maxSampledReviewers {
 		snap, err := iter.Next()
-		if err == iterator.Done {
+		if errors.Is(err, iterator.Done) {
 			break
 		}
 		if err != nil {
-			break
+			return nil, fmt.Errorf("moderation: sample reviewers: %w", err)
 		}
 		uid := snap.Ref.ID
 		if !slices.Contains(exclude, uid) {
 			out = append(out, uid)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // AppendModLog writes one sanitized entry to posts/{postID}/modLog/{entryID}.
@@ -87,12 +90,20 @@ func (r *FirestoreRepo) CreateChallenge(ctx context.Context, c Challenge) (Chall
 		Limit(1).
 		Documents(ctx)
 	defer existingIter.Stop()
-	if _, err := existingIter.Next(); err == nil {
+	switch _, err := existingIter.Next(); {
+	case err == nil:
 		return Challenge{}, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT,
 			"an active challenge already exists for this post")
+	case !errors.Is(err, iterator.Done):
+		// A failed check is not "none exists" (audit H5): creating then could duplicate an open challenge.
+		return Challenge{}, fmt.Errorf("moderation: check open challenges: %w", err)
 	}
 
-	c.AssignedReviewers = r.sampleReviewers(ctx, c.PostAuthorID, c.ChallengerID)
+	reviewers, err := r.sampleReviewers(ctx, c.PostAuthorID, c.ChallengerID)
+	if err != nil {
+		return Challenge{}, err
+	}
+	c.AssignedReviewers = reviewers
 	ref := r.client.Collection(challengesCollection).Doc(c.ID)
 	if _, err := ref.Create(ctx, c); err != nil {
 		return Challenge{}, err
@@ -129,6 +140,11 @@ func (r *FirestoreRepo) RespondToChallenge(ctx context.Context, challengeID, aut
 			return apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_MODERATION_CONFLICT, "challenge is no longer awaiting author response")
 		}
 		c.ApplyAuthorResponse(accept, note, now)
+		if c.Stage == ChallengeStagePeerValidation && len(c.AssignedReviewers) < peerValidationQuorum {
+			// Too few reviewers were sampled to ever reach quorum (audit H5): the challenge would stay open forever and
+			// block every later challenge on the post. An operator decides instead.
+			c.Stage = ChallengeStageOperatorReview
+		}
 		updated = c
 		return tx.Set(ref, c)
 	})

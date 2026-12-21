@@ -32,6 +32,21 @@ func TestMessageNotifier(t *testing.T) {
 	messageNotifier{slot: &emitterSlot{}}.MessageSent(context.Background(), messaging.MessageEvent{ActorUID: "uid-a", RecipientUID: "uid-b"}) // no panic
 }
 
+// Audit P1: a group message is one event naming every recipient (the emitter splits it into chunks), not one per member.
+func TestMessageNotifier_GroupIsOneEvent(t *testing.T) {
+	rec := &recordingEmitter{}
+	members := []string{"uid-b", "uid-c", "uid-d"}
+	messageNotifier{slot: &emitterSlot{em: rec}}.MessageSent(context.Background(), messaging.MessageEvent{
+		ActorUID: "uid-a", RecipientUIDs: members, ConversationID: "0123456789abcdef0123456789abcdef", At: time.Now(), Group: true,
+	})
+	if len(rec.events) != 1 {
+		t.Fatalf("events = %d, want 1", len(rec.events))
+	}
+	if e := rec.events[0]; e.Type != notifications.TypeGroupMessage || len(e.RecipientIDs) != 3 || e.RecipientIDs[2] != "uid-d" || e.MessageID != "" {
+		t.Errorf("event = %+v, want one group_message event for the three members", e)
+	}
+}
+
 type capturingPublisher struct{ data [][]byte }
 
 func (p *capturingPublisher) Publish(_ context.Context, b []byte) error {

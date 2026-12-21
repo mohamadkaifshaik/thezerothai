@@ -59,5 +59,31 @@ Only a function at the top of such a profile is worth optimizing, and only a pur
 
 ## Baselines taken
 
-None yet in this file: the audit sandbox could not download Go modules or run Flutter. The first Bench workflow run on main
-after this lands is the Go baseline; its artifact name is the commit.
+### Go, main at 3e791f9 (all audit milestones merged), 2026-12-21
+
+Bench workflow run 50725303376 on a GitHub-hosted ubuntu-latest runner (Intel Xeon 6975P-C, 4 vCPU, Go 1.26.12), `-count=10`.
+The raw runs are the artifact `bench-3e791f964d5311445e2f480237cc2872945a30e8` (kept until 2027-03-21): download it before then
+to compare a later change with benchstat. Medians of run A:
+
+| Benchmark | sec/op | B/op | allocs/op |
+| --- | --- | --- | --- |
+| timeline MergeHome2k | 843.1µs | 458.6Ki | 15 |
+| timeline MergeHome5k | 2.281ms | 1.331Mi | 18 |
+| timeline MarkRefills5k | 2.260ms | 1.330Mi | 17 |
+| timeline TimelineMerge | 11.54µs | 544 | 3 |
+| apiserver MediaDeliveryCold100 (2 ms fake signer) | 15.77ms | 132.0Ki | 1,956 |
+| apiserver MediaDeliveryWarm100 | 172.4µs | 61.08Ki | 838 |
+| apiserver PublicIDPlans | 281.1µs | 202.0Ki | 884 |
+| apiserver PublicIDsInterceptor_OutsideCohort | 33.98ns | 0 | 0 |
+| webpreview RenderPostCard | 10.26ms | 3.797Mi | 4,999 |
+
+Noise floor: the A/A run B against run A on the same runner moved sec/op by up to +3.1% (RenderPostCard) with p=0.000, and
+memory and allocations by nothing. So on a hosted runner, treat a sec/op change under about 5% as noise unless it repeats in
+a second pair of runs; B/op and allocs/op are exact.
+
+No "before" numbers exist for the Milestone 3 and 4 changes: these benchmarks landed in Milestone 2, after the audit, and the
+sandbox could not run Go. MediaDeliveryCold100 matches the arithmetic of the Milestone 3 change (100 signs, 16 at a time,
+2 ms each is about 7 rounds, 14 ms).
+
+Not taken: k6 end to end, live Firestore and Vision cost, and the app's startup, frame and web size numbers. Each needs the
+emulators, the GCP project or a Flutter profile build, which the audit had no access to.

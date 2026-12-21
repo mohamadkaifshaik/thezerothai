@@ -304,6 +304,14 @@
       ]
     },
     {
+      "collectionGroup": "reviewers",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "active", "order": "ASCENDING" },
+        { "fieldPath": "reliabilityWeight", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "enforcements",
       "queryScope": "COLLECTION",
       "fields": [
