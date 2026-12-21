@@ -116,6 +116,7 @@ type PostRow struct {
 	PostType         string   `json:"postType"` // text|media|video|gif|poll|reply|quote
 	Text             string   `json:"text"`
 	MediaFiles       []string `json:"mediaFiles"`
+	MediaIDs         []string `json:"mediaIds,omitempty"` // already-uploaded media (Quick Composer); used instead of MediaFiles
 	AltTexts         []string `json:"altTexts"`
 	PollChoices      []string `json:"pollChoices"`
 	PollDurationMins int32    `json:"pollDurationMins"`
@@ -136,6 +137,7 @@ type ArticleRow struct {
 	AccountKey   string `json:"accountKey"`
 	Title        string `json:"title"`
 	CoverFile    string `json:"coverFile"`
+	CoverMediaID string `json:"coverMediaId,omitempty"` // already-uploaded cover (Quick Composer); used instead of CoverFile
 	BodyMarkdown string `json:"bodyMarkdown"`
 	Caption      string `json:"caption"`
 	ScheduledAt  string `json:"scheduledAt"`

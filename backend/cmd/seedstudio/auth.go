@@ -148,6 +148,22 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 			EmailVerified(true).
 			Password(acc.Password).
 			DisplayName(acc.DisplayName)
+		// The sheet's email changed for an account this vault created: move the Firebase user to it too, or the
+		// next signInWithPassword (which uses the vault's email) fails. Refuse an email someone else already has.
+		if !strings.EqualFold(u.Email, acc.Email) {
+			existing, lookupErr := fbClient.GetUserByEmail(ctx, acc.Email)
+			switch {
+			case lookupErr == nil && existing != nil && existing.UID != u.UID:
+				return VaultAccount{}, fmt.Errorf("cannot change %s's email to %s: it already belongs to Firebase user %s", u.UID, acc.Email, existing.UID)
+			case lookupErr != nil && !fbauth.IsUserNotFound(lookupErr):
+				return VaultAccount{}, fmt.Errorf("look up firebase user by email %s: %w", acc.Email, lookupErr)
+			}
+			params = params.Email(acc.Email)
+			// The cached ID token names the old email; sign in again with the new one.
+			acc.IDToken = ""
+			acc.RefreshToken = ""
+			acc.TokenExpiry = time.Time{}
+		}
 		u, err = fbClient.UpdateUser(ctx, u.UID, params)
 		if err != nil {
 			return VaultAccount{}, fmt.Errorf("update firebase user %s: %w", acc.Email, err)

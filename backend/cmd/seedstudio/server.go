@@ -273,9 +273,19 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 	s.mu.RLock()
 	wb := s.lastWorkbook
 	raw := s.lastExcelRaw
+	issues := s.lastIssues
 	s.mu.RUnlock()
 	if wb == nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Upload an Excel (.xlsx) workbook first."})
+		return
+	}
+	// A real sync never runs a workbook that failed validation: a bad row would be half-applied to the environment.
+	// Dry runs still go through so the founder can preview the rest.
+	if n := countErrors(issues); n > 0 && !opts.DryRun {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":  fmt.Sprintf("The workbook has %d validation error(s). Fix them in Excel and upload it again before syncing.", n),
+			"issues": issues,
+		})
 		return
 	}
 
@@ -422,12 +432,15 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		ParentRowID:      body.ParentPostID,
 		ScheduledAt:      body.ScheduledAt,
 		Mode:             body.Mode,
+		MediaIDs:         body.MediaIDs,
 	}
 	if row.PostType == "" {
 		row.PostType = "text"
 	}
 
-	if body.ScheduledAt != "" && body.Mode != "now" && len(body.MediaIDs) == 0 {
+	// A scheduled post goes through syncPost (native SchedulePost or the drip queue) with or without media; the
+	// already-uploaded media IDs travel on the row.
+	if body.ScheduledAt != "" && body.Mode != "now" {
 		status, msg, err := s.runner.syncPost(r.Context(), prof, &row, "")
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -437,7 +450,7 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	postID, err := s.runner.publishPostNow(r.Context(), prof, &row, "", body.MediaIDs)
+	postID, err := s.runner.publishPostNow(r.Context(), prof, &row, "", nil)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
@@ -469,8 +482,9 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		BodyMarkdown: body.BodyMarkdown,
 		Caption:      body.Caption,
 		ScheduledAt:  body.ScheduledAt,
+		CoverMediaID: body.CoverMediaID,
 	}
-	if body.ScheduledAt != "" && body.CoverMediaID == "" {
+	if body.ScheduledAt != "" {
 		status, msg, err := s.runner.syncArticle(r.Context(), prof, &row, "")
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -479,7 +493,7 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg})
 		return
 	}
-	artID, postID, err := s.runner.publishArticleNow(r.Context(), prof, &row, "", body.CoverMediaID)
+	artID, postID, err := s.runner.publishArticleNow(r.Context(), prof, &row, "", "")
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
@@ -548,6 +562,17 @@ func applyToQueueItem(w http.ResponseWriter, r *http.Request, fn func(id string)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// countErrors counts the issues of severity "error" (warnings do not block a sync).
+func countErrors(issues []ValidationIssue) int {
+	n := 0
+	for _, i := range issues {
+		if i.Severity == "error" {
+			n++
+		}
+	}
+	return n
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

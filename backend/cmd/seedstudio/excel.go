@@ -360,6 +360,7 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 
 	accountKeys := map[string]bool{}
 	handles := map[string]bool{}
+	emails := map[string]bool{}
 	for _, a := range wb.Accounts {
 		if a.AccountKey == "" {
 			add(sheetAccounts, a.RowNum, "account_key", "error", "account_key is required")
@@ -370,6 +371,12 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 		}
 		if a.Email == "" || !strings.Contains(a.Email, "@") {
 			add(sheetAccounts, a.RowNum, "email", "error", "valid email is required")
+		} else {
+			low := strings.ToLower(a.Email)
+			if emails[low] {
+				add(sheetAccounts, a.RowNum, "email", "error", "duplicate email "+a.Email)
+			}
+			emails[low] = true
 		}
 		if !reHandle.MatchString(a.Handle) {
 			add(sheetAccounts, a.RowNum, "handle", "error", "handle must be 3-15 chars of [A-Za-z0-9_]")
@@ -418,8 +425,11 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 
 	postKeys := map[string]bool{}
 	for _, p := range wb.Posts {
+		// row_id seeds the idempotency keys, so a repeated row_id would silently get the first row's result.
 		if p.RowID == "" {
 			add(sheetPosts, p.RowNum, "row_id", "error", "row_id is required")
+		} else if postKeys[p.RowID] {
+			add(sheetPosts, p.RowNum, "row_id", "error", "duplicate row_id "+p.RowID)
 		} else {
 			postKeys[p.RowID] = true
 		}
@@ -457,9 +467,15 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 		}
 	}
 
+	articleKeys := map[string]bool{}
 	for _, a := range wb.Articles {
 		if a.RowID == "" {
 			add(sheetArticles, a.RowNum, "row_id", "error", "row_id is required")
+		} else if articleKeys[a.RowID] || postKeys[a.RowID] {
+			// Articles share the vault's post-ID map with Posts, so their row_ids must not collide either.
+			add(sheetArticles, a.RowNum, "row_id", "error", "duplicate row_id "+a.RowID)
+		} else {
+			articleKeys[a.RowID] = true
 		}
 		if a.AccountKey == "" || (len(accountKeys) > 0 && !accountKeys[a.AccountKey]) {
 			add(sheetArticles, a.RowNum, "account_key", "error", "unknown account_key "+a.AccountKey)
@@ -489,9 +505,14 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 		}
 	}
 
+	interactionKeys := map[string]bool{}
 	for _, in := range wb.Interactions {
 		if in.RowID == "" {
 			add(sheetInteractions, in.RowNum, "row_id", "error", "row_id is required")
+		} else if interactionKeys[in.RowID] {
+			add(sheetInteractions, in.RowNum, "row_id", "error", "duplicate row_id "+in.RowID)
+		} else {
+			interactionKeys[in.RowID] = true
 		}
 		switch in.Action {
 		case "follow", "like", "repost", "vote_poll", "join_community":
@@ -617,18 +638,21 @@ func splitPipe(s string) []string {
 	return out
 }
 
+// parseScheduleTime reads a schedule time from the workbook or the dashboard. RFC3339 carries its own zone; the
+// zone-less layouts are what the founder types in Excel, so they are read in the machine's local time zone (time.Parse
+// would read them as UTC and shift every post by the local offset).
 func parseScheduleTime(s string) (time.Time, error) {
 	s = strings.TrimSpace(s)
-	layouts := []string{
-		time.RFC3339,
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t.UTC(), nil
+	}
+	localLayouts := []string{
 		"2006-01-02 15:04:05",
 		"2006-01-02 15:04",
+		"2006-01-02T15:04:05",
 		"2006-01-02T15:04",
 	}
-	for _, layout := range layouts {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t.UTC(), nil
-		}
+	for _, layout := range localLayouts {
 		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
 			return t.UTC(), nil
 		}

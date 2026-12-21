@@ -47,6 +47,22 @@ func OpenDripQueue(dir string) (*DripQueue, error) {
 	if err := json.Unmarshal(raw, &q.data); err != nil {
 		return nil, fmt.Errorf("parse queue: %w", err)
 	}
+	// An item still "running" was cut off by a crash or shutdown mid-call, so it may or may not have reached the API.
+	// Mark it failed rather than leave it stuck: the founder checks the account and presses Retry (the idempotency
+	// key makes a retry of a call that did land a no-op).
+	interrupted := false
+	for i := range q.data.Items {
+		if q.data.Items[i].Status == "running" {
+			q.data.Items[i].Status = "failed"
+			q.data.Items[i].LastError = "interrupted while running (Seed Studio stopped); check the account, then Retry"
+			interrupted = true
+		}
+	}
+	if interrupted {
+		if err := q.saveLocked(); err != nil {
+			return nil, err
+		}
+	}
 	return q, nil
 }
 
@@ -112,11 +128,19 @@ func (q *DripQueue) SetPaused(paused bool) error {
 	return q.saveLocked()
 }
 
+// errNotPending is returned for an item whose status does not allow the requested change.
+var errNotPending = errors.New("not pending")
+
+// Cancel stops a pending item. A running or done item is left alone: marking a done item cancelled would let
+// Enqueue's dedupe accept the same row again and post it twice.
 func (q *DripQueue) Cancel(id string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for i := range q.data.Items {
 		if q.data.Items[i].ID == id {
+			if st := q.data.Items[i].Status; st != "pending" {
+				return fmt.Errorf("queue item %q is %s; only a pending item can be cancelled", id, st)
+			}
 			q.data.Items[i].Status = "cancelled"
 			return q.saveLocked()
 		}
@@ -124,11 +148,16 @@ func (q *DripQueue) Cancel(id string) error {
 	return fmt.Errorf("queue item %q not found", id)
 }
 
+// Retry puts a failed or cancelled item back in the queue, due now. A running item is not reset, so it cannot be
+// started a second time while its first call is still in flight.
 func (q *DripQueue) Retry(id string) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for i := range q.data.Items {
 		if q.data.Items[i].ID == id {
+			if st := q.data.Items[i].Status; st != "failed" && st != "cancelled" {
+				return fmt.Errorf("queue item %q is %s; only a failed or cancelled item can be retried", id, st)
+			}
 			q.data.Items[i].Status = "pending"
 			q.data.Items[i].LastError = ""
 			q.data.Items[i].DueAt = time.Now().UTC()
@@ -156,6 +185,13 @@ func (q *DripQueue) RunNow(ctx context.Context, id string) (QueueItem, error) {
 	if fn == nil {
 		q.mu.Unlock()
 		return QueueItem{}, fmt.Errorf("queue executor not configured")
+	}
+	// Only a pending item may start. The worker picks its due IDs and runs them later, so without this check a
+	// "Run Now" click, a second worker pass or a Cancel in between would run (or re-run) the same item.
+	if st := q.data.Items[idx].Status; st != "pending" {
+		item := q.data.Items[idx]
+		q.mu.Unlock()
+		return item, fmt.Errorf("queue item %q is %s: %w", id, st, errNotPending)
 	}
 	item := q.data.Items[idx]
 	q.data.Items[idx].Status = "running"
@@ -210,8 +246,9 @@ func (q *DripQueue) ProcessDue(ctx context.Context, activeEnv EnvName, isAccount
 		if ctx.Err() != nil {
 			break
 		}
-		_, _ = q.RunNow(ctx, id)
-		ran++
+		if _, err := q.RunNow(ctx, id); !errors.Is(err, errNotPending) {
+			ran++
+		}
 	}
 	return ran
 }

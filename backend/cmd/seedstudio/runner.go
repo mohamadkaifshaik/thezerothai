@@ -34,6 +34,13 @@ func NewRunner(vault *Vault, auth *AuthManager, queue *DripQueue) *Runner {
 	return r
 }
 
+// maxPreUploadedQueueDelay bounds how far ahead the local drip queue may hold media that the Quick Composer already
+// uploaded: MediaService sweeps unattached media as orphans after 7 days (internal/media.OrphanAfter), so a queued
+// post due later would fail when it finally runs. A day of margin is left for the sweep's grace and clock skew.
+const maxPreUploadedQueueDelay = 6 * 24 * time.Hour
+
+var errPreUploadedTooFar = fmt.Errorf("media uploaded in the dashboard can only be scheduled up to 6 days ahead (unattached media expires after 7 days); schedule it from Excel with media_files instead")
+
 func (r *Runner) pace(prof EnvProfile) {
 	if prof.PaceMillis > 0 {
 		time.Sleep(time.Duration(prof.PaceMillis) * time.Millisecond)
@@ -479,6 +486,9 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 		}
 
 		if due.After(time.Now()) {
+			if len(p.MediaIDs) > 0 && due.After(time.Now().Add(maxPreUploadedQueueDelay)) {
+				return "", "", errPreUploadedTooFar
+			}
 			cp := *p
 			item, err := r.queue.Enqueue(QueueItem{
 				Env:         prof.Name,
@@ -510,9 +520,12 @@ func (r *Runner) schedulePostNative(ctx context.Context, prof EnvProfile, p *Pos
 	if err != nil {
 		return "", err
 	}
-	mediaIDs, err := r.uploadPostMediaFiles(ctx, prof, pc, p.RowID, p.MediaFiles, mediaRoot)
-	if err != nil {
-		return "", err
+	mediaIDs := p.MediaIDs
+	if len(mediaIDs) == 0 {
+		mediaIDs, err = r.uploadPostMediaFiles(ctx, prof, pc, p.RowID, p.MediaFiles, mediaRoot)
+		if err != nil {
+			return "", err
+		}
 	}
 	resp, err := pc.Posts.SchedulePost(ctx, connect.NewRequest(&postsv1.SchedulePostRequest{
 		IdempotencyKey: deterministicIdempotencyKey(prof.Name, "sched_post", p.RowID),
@@ -534,6 +547,9 @@ func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow
 		return "", err
 	}
 	mediaIDs := preUploadedMediaIDs
+	if len(mediaIDs) == 0 {
+		mediaIDs = p.MediaIDs
+	}
 	if len(mediaIDs) == 0 && len(p.MediaFiles) > 0 {
 		mediaIDs, err = r.uploadPostMediaFiles(ctx, prof, pc, p.RowID, p.MediaFiles, mediaRoot)
 		if err != nil {
@@ -619,6 +635,9 @@ func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow
 			return "", "", err
 		}
 		if due.After(time.Now()) {
+			if a.CoverMediaID != "" && due.After(time.Now().Add(maxPreUploadedQueueDelay)) {
+				return "", "", errPreUploadedTooFar
+			}
 			cp := *a
 			item, err := r.queue.Enqueue(QueueItem{
 				Env:         prof.Name,
@@ -677,6 +696,9 @@ func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *Arti
 	}
 
 	coverID := preUploadedCoverID
+	if coverID == "" {
+		coverID = a.CoverMediaID
+	}
 	if coverID == "" && a.CoverFile != "" {
 		coverID, err = UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST,
 			resolveMediaPath(mediaRoot, a.CoverFile),
