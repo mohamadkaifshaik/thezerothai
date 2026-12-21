@@ -387,7 +387,11 @@ class _ProfileHeaderBody extends StatelessWidget {
                                 const TextSpan(text: '  '),
                                 WidgetSpan(
                                   alignment: PlaceholderAlignment.middle,
-                                  child: VerifiedBadge(kind: kind),
+                                  child: VerifiedBadge(
+                                    kind: kind,
+                                    nameStyle: theme.textTheme.titleLarge,
+                                    inTextSpan: true,
+                                  ),
                                 ),
                               ],
                               if (profile.isPrivate) ...[

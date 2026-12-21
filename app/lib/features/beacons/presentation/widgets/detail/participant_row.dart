@@ -48,6 +48,16 @@ class ParticipantRow extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final phoneRoster = rosterRole != null;
     final phoneStyle = phoneRequest || phoneRoster;
+    // The name's style, which its verified tick follows.
+    final nameStyle = phoneStyle
+        ? TextStyle(
+            fontFamily: AppFonts.body,
+            fontSize: 15,
+            height: 18 / 15,
+            fontWeight: FontWeight.w700,
+            color: theme.colorScheme.onSurface,
+          )
+        : theme.textTheme.titleSmall;
     final light = theme.brightness == Brightness.light;
     final divider = phoneStyle && light
         ? AppPalette.lightContainerHighest
@@ -131,20 +141,15 @@ class ParticipantRow extends StatelessWidget {
                                     title,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: phoneStyle
-                                        ? TextStyle(
-                                            fontFamily: AppFonts.body,
-                                            fontSize: 15,
-                                            height: 18 / 15,
-                                            fontWeight: FontWeight.w700,
-                                            color: theme.colorScheme.onSurface,
-                                          )
-                                        : theme.textTheme.titleSmall,
+                                    style: nameStyle,
                                   ),
                                 ),
                                 if (verified != null) ...[
                                   const SizedBox(width: AppSpacing.xs),
-                                  VerifiedBadge(kind: verified),
+                                  VerifiedBadge(
+                                    kind: verified,
+                                    nameStyle: nameStyle,
+                                  ),
                                 ],
                               ],
                             ),
