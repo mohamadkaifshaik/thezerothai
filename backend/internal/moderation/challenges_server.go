@@ -2,7 +2,9 @@ package moderation
 
 import (
 	"context"
+	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 
@@ -27,6 +29,9 @@ type ChallengeStore interface {
 }
 
 var _ ChallengeStore = (*FirestoreRepo)(nil)
+
+// maxChallengeNoteRunes bounds RespondToChallenge's response_note, which is shown publicly as the author's response.
+const maxChallengeNoteRunes = 500
 
 // ChallengeServer adapts ChallengeStore to moderationv1connect.ChallengeServiceHandler.
 type ChallengeServer struct {
@@ -136,6 +141,10 @@ func (s *ChallengeServer) RespondToChallenge(ctx context.Context, req *connect.R
 	}
 	if !postIDPattern.MatchString(m.GetChallengeId()) {
 		return nil, apierr.Validation("challenge_id", "challenge_id must be a 19-digit id")
+	}
+	// The note is shown publicly as the author's response: bounded like other user text (audit L13).
+	if n := utf8.RuneCountInString(m.GetResponseNote()); n > maxChallengeNoteRunes || !utf8.ValidString(m.GetResponseNote()) {
+		return nil, apierr.Validation("response_note", fmt.Sprintf("response_note must be valid text of at most %d characters", maxChallengeNoteRunes))
 	}
 	updated, err := s.store.RespondToChallenge(ctx, m.GetChallengeId(), uid, m.GetAcceptProposedLabel(), m.GetResponseNote(), s.now())
 	if err != nil {
