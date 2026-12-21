@@ -172,4 +172,32 @@ void main() {
       expect(barTaps, isEmpty);
     });
   }
+
+  for (final size in const [
+    Size(360, 800),
+    Size(390, 844),
+    Size(768, 1024),
+    Size(1024, 768),
+    Size(1440, 900),
+  ]) {
+    testWidgets('. takes the Home feed back to its top at '
+        '${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+      await open(tester, size: size);
+      for (var i = 0; i < 6; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+        await tester.pumpAndSettle();
+      }
+      final row0 = find.byWidgetPredicate(
+        (w) => w is KeyboardFeedRow && w.index == 0,
+      );
+      expect(row0, findsNothing, reason: 'j scrolled the first post away');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.period, character: '.');
+      await tester.pumpAndSettle();
+      expect(row0, findsOneWidget);
+      expect(tester.getRect(row0).top, greaterThanOrEqualTo(0));
+      expect(barTaps, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
