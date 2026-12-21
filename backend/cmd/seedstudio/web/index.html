@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dzeroth Seed Studio — Local Admin Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot"></span>
+      <strong>Dzeroth Seed Studio</strong>
+      <span class="tag">Local Only · 127.0.0.1</span>
+    </div>
+    <div class="env-controls">
+      <label for="envSelect">Environment:</label>
+      <select id="envSelect">
+        <option value="emulator">Local Emulators</option>
+        <option value="dev">Dev</option>
+        <option value="prod">Production</option>
+      </select>
+      <span id="envBadge" class="badge badge-emu">EMULATOR</span>
+      <button id="btnEnvSettings" class="btn btn-ghost">Settings</button>
+    </div>
+  </header>
+
+  <div id="prodBanner" class="prod-banner hidden">
+    <span><strong>PRODUCTION LOCKED:</strong> Type project ID <code id="prodExpectedId"></code> to unlock writes:</span>
+    <input id="prodConfirmInput" type="text" placeholder="dzeroth-prod" />
+    <button id="btnConfirmProd" class="btn btn-danger">Unlock Prod Writes</button>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="overview">Overview</button>
+    <button class="tab" data-tab="excel">Excel Sync</button>
+    <button class="tab" data-tab="composer">Quick Composer (Posts / Media / Articles)</button>
+    <button class="tab" data-tab="accounts">Accounts (20) &amp; Dev Allowlist</button>
+    <button class="tab" data-tab="queue">Drip Queue <span id="queueBadge" class="pill">0</span></button>
+  </nav>
+
+  <main class="container">
+    <!-- OVERVIEW TAB -->
+    <section id="tab-overview" class="panel">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Provisioned Accounts</div><div id="statAccounts" class="stat-val">0</div></div>
+        <div class="stat-card"><div class="stat-label">Communities</div><div id="statCommunities" class="stat-val">0</div></div>
+        <div class="stat-card"><div class="stat-label">Curated Lists</div><div id="statLists" class="stat-val">0</div></div>
+        <div class="stat-card"><div class="stat-label">Published Posts</div><div id="statPosts" class="stat-val">0</div></div>
+        <div class="stat-card"><div class="stat-label">Published Articles</div><div id="statArticles" class="stat-val">0</div></div>
+        <div class="stat-card"><div class="stat-label">Pending Drip Queue</div><div id="statQueue" class="stat-val">0</div></div>
+      </div>
+
+      <div class="card">
+        <h3>Quick Start Workflow</h3>
+        <ol class="steps-list">
+          <li>Download the ready-to-edit 20-account workbook in <strong>Excel Sync</strong> (<code>dzeroth-seed-template.xlsx</code>).</li>
+          <li>Customize your 20 personas, niche communities, lists, posts, and articles in Microsoft Excel.</li>
+          <li>Upload the workbook, run <strong>Validate</strong>, and click <strong>Sync Selected</strong> to provision accounts &amp; communities.</li>
+          <li>For <strong>Dev</strong>, open <strong>Accounts &amp; Dev Allowlist</strong> to copy the generated <code>terraform.tfvars</code> snippet for all 20 UIDs. In <strong>Prod</strong>, all 20 accounts are normal verified users with full access.</li>
+          <li>Any day after setup, use <strong>Quick Composer</strong> to switch between your 20 personas and publish photos, videos, polls, or Markdown articles in seconds.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- EXCEL SYNC TAB -->
+    <section id="tab-excel" class="panel hidden">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h3>1. Master Excel Workbook (.xlsx)</h3>
+            <p class="muted">Edit personas, communities, lists, posts, articles, and interactions in Microsoft Excel.</p>
+          </div>
+          <div class="btn-group">
+            <a href="/api/template" class="btn btn-secondary">Download 20-Account Template (.xlsx)</a>
+            <a id="btnExportExcel" href="/api/excel/export" class="btn btn-ghost">Export Synced Excel</a>
+          </div>
+        </div>
+
+        <div class="form-row" style="margin-top: 14px;">
+          <label>Local Media Folder (optional base path for relative filenames in Excel):</label>
+          <input id="excelMediaRoot" type="text" placeholder="e.g. C:\Users\skmk1\Documents\dzeroth-media" />
+        </div>
+
+        <div class="upload-zone" id="excelDropZone">
+          <input id="excelFileInput" type="file" accept=".xlsx" />
+          <p>Drop your <strong>.xlsx</strong> file here or click to choose</p>
+        </div>
+
+        <div id="excelSummary" class="hidden" style="margin-top: 14px;">
+          <div id="excelCounts" class="counts-bar"></div>
+          <div id="excelIssues"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Sync Tabs to <span id="syncEnvLabel">EMULATOR</span></h3>
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="chkAccounts" checked /> Accounts</label>
+          <label><input type="checkbox" id="chkCommunities" checked /> Communities</label>
+          <label><input type="checkbox" id="chkLists" checked /> Lists</label>
+          <label><input type="checkbox" id="chkPosts" checked /> Posts</label>
+          <label><input type="checkbox" id="chkArticles" checked /> Articles</label>
+          <label><input type="checkbox" id="chkInteractions" checked /> Interactions</label>
+        </div>
+        <div class="btn-group" style="margin-top: 14px;">
+          <button id="btnDryRun" class="btn btn-secondary">Dry Run Preview</button>
+          <button id="btnSyncRun" class="btn btn-primary">Sync Selected Now</button>
+        </div>
+        <pre id="syncLog" class="log-box hidden"></pre>
+      </div>
+    </section>
+
+    <!-- QUICK COMPOSER TAB -->
+    <section id="tab-composer" class="panel hidden">
+      <div class="two-col">
+        <!-- POST + MEDIA/VIDEO COMPOSER -->
+        <div class="card">
+          <h3>Publish Post / Media / Video / Poll</h3>
+          <div class="form-row">
+            <label>Act as Persona:</label>
+            <select id="postAccountSelect"></select>
+          </div>
+          <div class="form-row">
+            <label>Community (optional):</label>
+            <select id="postCommunitySelect">
+              <option value="">Public Timeline (no community)</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Post Type:</label>
+            <select id="postTypeSelect">
+              <option value="text">Text / Media / Video</option>
+              <option value="poll">Poll (2–4 choices)</option>
+              <option value="reply">Reply to Post ID</option>
+              <option value="quote">Quote Post ID</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label>Text <span id="postCharCount" class="muted">(0 / 280)</span>:</label>
+            <textarea id="postText" rows="4" maxlength="280" placeholder="Write a post, add #hashtags or @mentions..."></textarea>
+          </div>
+
+          <div id="pollFields" class="hidden">
+            <div class="form-row">
+              <label>Poll Choices (2–4, separated by <code>|</code>):</label>
+              <input id="pollChoices" type="text" placeholder="Option A | Option B | Option C" />
+            </div>
+            <div class="form-row">
+              <label>Poll Duration (minutes, default 1440 = 1 day):</label>
+              <input id="pollDuration" type="number" value="1440" min="5" max="10080" />
+            </div>
+          </div>
+
+          <div id="parentField" class="hidden">
+            <div class="form-row">
+              <label>Parent / Quoted Post ID (19-digit ID or Excel row_id):</label>
+              <input id="parentPostId" type="text" placeholder="post_001 or 19-digit post id" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <label>Attach Photos (JPG/PNG), GIF, or MP4 Video (uploads directly to Dzeroth):</label>
+            <div class="inline-upload">
+              <input id="postMediaInput" type="file" accept=".jpg,.jpeg,.png,.gif,.mp4" multiple />
+              <button id="btnUploadPostMedia" class="btn btn-secondary" type="button">Upload Selected Media</button>
+            </div>
+            <div id="attachedMediaList" class="chip-list"></div>
+          </div>
+
+          <div class="form-row">
+            <label>Schedule (optional, leave empty to publish now):</label>
+            <input id="postScheduleAt" type="datetime-local" />
+          </div>
+
+          <button id="btnPublishPost" class="btn btn-primary" type="button">Publish Post</button>
+        </div>
+
+        <!-- ARTICLE COMPOSER -->
+        <div class="card">
+          <h3>Publish Long-Form Article (Markdown)</h3>
+          <div class="form-row">
+            <label>Author Persona:</label>
+            <select id="artAccountSelect"></select>
+          </div>
+          <div class="form-row">
+            <label>Article Title (max 100 chars):</label>
+            <input id="artTitle" type="text" maxlength="100" placeholder="Why small communities win..." />
+          </div>
+          <div class="form-row">
+            <label>Cover Image (optional JPG/PNG):</label>
+            <div class="inline-upload">
+              <input id="artCoverInput" type="file" accept=".jpg,.jpeg,.png" />
+              <button id="btnUploadCover" class="btn btn-secondary" type="button">Upload Cover</button>
+            </div>
+            <div id="artCoverChip" class="chip-list"></div>
+          </div>
+          <div class="form-row">
+            <div class="row-between">
+              <label>Article Body (Markdown — headings, lists, quotes, bold/italic, links):</label>
+              <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+                + Insert Inline Image
+                <input id="artInlineImgInput" type="file" accept=".jpg,.jpeg,.png" style="display:none;" />
+              </label>
+            </div>
+            <textarea id="artBody" rows="8" placeholder="# Heading&#10;&#10;Write your article in **Markdown**...&#10;&#10;- Bullet point 1&#10;- Bullet point 2"></textarea>
+          </div>
+          <div class="form-row">
+            <label>Timeline Preview Caption (optional):</label>
+            <input id="artCaption" type="text" maxlength="280" placeholder="Short note shown with the article card in the feed" />
+          </div>
+          <div class="form-row">
+            <label>Schedule (optional, leave empty to publish now):</label>
+            <input id="artScheduleAt" type="datetime-local" />
+          </div>
+          <button id="btnPublishArticle" class="btn btn-primary" type="button">Publish Article</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCOUNTS & DEV ALLOWLIST TAB -->
+    <section id="tab-accounts" class="panel hidden">
+      <div class="card">
+        <div class="row-between">
+          <h3>Managed Starter Accounts</h3>
+          <button id="btnRefreshAccounts" class="btn btn-secondary">Refresh</button>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Key</th><th>Handle</th><th>Display Name</th><th>Niche</th><th>Firebase UID</th><th>Status</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="accountsTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h3>Dev Allowlist &amp; Suggested Users Snippet</h3>
+            <p class="muted">Adds all 20 provisioned accounts to <code>infra/terraform/envs/dev/terraform.tfvars</code> in dev. In prod, they have full access like every real user.</p>
+          </div>
+          <button id="btnCopyAllowlist" class="btn btn-secondary">Copy Snippet</button>
+        </div>
+        <pre id="allowlistSnippet" class="log-box"></pre>
+      </div>
+    </section>
+
+    <!-- DRIP QUEUE TAB -->
+    <section id="tab-queue" class="panel hidden">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h3>Local Drip Queue</h3>
+            <p class="muted">Handles scheduled community posts, polls, GIFs, replies, quotes, articles, and delayed interactions while Seed Studio is open.</p>
+          </div>
+          <div class="btn-group">
+            <button id="btnToggleQueue" class="btn btn-secondary">Pause Worker</button>
+            <button id="btnRefreshQueue" class="btn btn-ghost">Refresh</button>
+          </div>
+        </div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Due (UTC)</th><th>Kind</th><th>Account</th><th>Summary</th><th>Status</th><th>Result / Error</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="queueTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ENV SETTINGS MODAL -->
+  <div id="envModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="row-between">
+        <h3>Environment Settings (<span id="modalEnvName"></span>)</h3>
+        <button id="btnCloseModal" class="btn btn-ghost">Close</button>
+      </div>
+      <div class="form-row"><label>API Base URL:</label><input id="cfgApiUrl" type="text" /></div>
+      <div class="form-row"><label>Firebase Project ID:</label><input id="cfgProjectId" type="text" /></div>
+      <div class="form-row"><label>Firebase Web API Key (required for dev/prod):</label><input id="cfgWebApiKey" type="text" /></div>
+      <div class="form-row"><label>Firebase App Check App ID (for dev/prod):</label><input id="cfgAppCheckId" type="text" placeholder="1:123456:web:abcdef" /></div>
+      <div class="form-row"><label>Firebase App Check Debug Token (registered in Firebase Console):</label><input id="cfgAppCheckDebug" type="text" placeholder="UUID debug token (stored locally only)" /></div>
+      <div class="form-row"><label>Auth Emulator URL (emulator only):</label><input id="cfgAuthEmu" type="text" /></div>
+      <div class="form-row"><label>Client Header:</label><input id="cfgClientHeader" type="text" /></div>
+      <div class="form-row"><label>Request Pacing (ms between calls):</label><input id="cfgPaceMs" type="number" /></div>
+      <button id="btnSaveEnvCfg" class="btn btn-primary">Save Settings</button>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,846 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	articlesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/articles/v1"
+	communitiesv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/communities/v1"
+	engagementv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/engagement/v1"
+	graphv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/graph/v1"
+	identityv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/identity/v1"
+	listsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/lists/v1"
+	mediav1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1"
+	postsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/posts/v1"
+)
+
+// Runner executes Excel syncs, Quick Composer actions, and drip queue items against Dzeroth's Connect-RPC API.
+type Runner struct {
+	vault *Vault
+	auth  *AuthManager
+	queue *DripQueue
+}
+
+func NewRunner(vault *Vault, auth *AuthManager, queue *DripQueue) *Runner {
+	r := &Runner{vault: vault, auth: auth, queue: queue}
+	queue.SetExecutor(r.ExecuteQueueItem)
+	return r
+}
+
+func (r *Runner) pace(prof EnvProfile) {
+	if prof.PaceMillis > 0 {
+		time.Sleep(time.Duration(prof.PaceMillis) * time.Millisecond)
+	}
+}
+
+// SyncWorkbook runs the selected tabs of a parsed Workbook against the active environment.
+func (r *Runner) SyncWorkbook(ctx context.Context, wb *Workbook, opts SyncOptions, emit func(SyncEvent)) {
+	prof := r.vault.ActiveProfile()
+	logEvt := func(sheet, key, status, msg string) {
+		if emit != nil {
+			emit(SyncEvent{
+				Timestamp: time.Now().Format("15:04:05"),
+				Sheet:     sheet,
+				Key:       key,
+				Status:    status,
+				Message:   msg,
+			})
+		}
+	}
+
+	mediaRoot := opts.MediaRootDir
+	if mediaRoot == "" {
+		_, _, mediaRoot = r.vault.Profiles()
+	}
+
+	// 1. Accounts
+	if opts.Accounts {
+		for i := range wb.Accounts {
+			a := &wb.Accounts[i]
+			if !a.Enabled {
+				a.Status = "skipped"
+				logEvt(sheetAccounts, a.AccountKey, "skipped", "disabled in sheet")
+				continue
+			}
+			if opts.DryRun {
+				logEvt(sheetAccounts, a.AccountKey, "info", fmt.Sprintf("would provision @%s (%s)", a.Handle, a.Email))
+				continue
+			}
+			if err := r.syncAccount(ctx, prof, a, mediaRoot); err != nil {
+				a.Status = "error"
+				a.LastError = err.Error()
+				logEvt(sheetAccounts, a.AccountKey, "error", err.Error())
+			} else {
+				a.Status = "active"
+				a.LastError = ""
+				logEvt(sheetAccounts, a.AccountKey, "ok", fmt.Sprintf("@%s ready (uid=%s)", a.Handle, a.UID))
+			}
+			r.pace(prof)
+		}
+	}
+
+	// 2. Communities
+	if opts.Communities {
+		for i := range wb.Communities {
+			c := &wb.Communities[i]
+			if opts.DryRun {
+				logEvt(sheetCommunities, c.CommunityKey, "info", fmt.Sprintf("would sync community %q (owner=%s)", c.Name, c.OwnerKey))
+				continue
+			}
+			if err := r.syncCommunity(ctx, prof, c, mediaRoot); err != nil {
+				c.Status = "error"
+				c.LastError = err.Error()
+				logEvt(sheetCommunities, c.CommunityKey, "error", err.Error())
+			} else {
+				c.Status = "active"
+				c.LastError = ""
+				logEvt(sheetCommunities, c.CommunityKey, "ok", fmt.Sprintf("%q ready (id=%s)", c.Name, c.CommunityID))
+			}
+			r.pace(prof)
+		}
+	}
+
+	// 3. Lists
+	if opts.Lists {
+		for i := range wb.Lists {
+			l := &wb.Lists[i]
+			if opts.DryRun {
+				logEvt(sheetLists, l.ListKey, "info", fmt.Sprintf("would sync list %q (%d members)", l.Name, len(l.MemberKeys)))
+				continue
+			}
+			if err := r.syncList(ctx, prof, l); err != nil {
+				l.Status = "error"
+				l.LastError = err.Error()
+				logEvt(sheetLists, l.ListKey, "error", err.Error())
+			} else {
+				l.Status = "active"
+				l.LastError = ""
+				logEvt(sheetLists, l.ListKey, "ok", fmt.Sprintf("%q ready (id=%s)", l.Name, l.ListID))
+			}
+			r.pace(prof)
+		}
+	}
+
+	// 4. Posts
+	if opts.Posts {
+		for i := range wb.Posts {
+			p := &wb.Posts[i]
+			if p.Status == "published" || p.Status == "scheduled" || p.Status == "queued" {
+				logEvt(sheetPosts, p.RowID, "skipped", "already "+p.Status)
+				continue
+			}
+			if opts.DryRun {
+				logEvt(sheetPosts, p.RowID, "info", fmt.Sprintf("would process %s post by %s (mode=%s)", p.PostType, p.AccountKey, p.Mode))
+				continue
+			}
+			status, msg, err := r.syncPost(ctx, prof, p, mediaRoot)
+			if err != nil {
+				p.Status = "error"
+				p.LastError = err.Error()
+				logEvt(sheetPosts, p.RowID, "error", err.Error())
+			} else {
+				p.Status = status
+				p.LastError = ""
+				logEvt(sheetPosts, p.RowID, status, msg)
+			}
+			r.pace(prof)
+		}
+	}
+
+	// 5. Articles
+	if opts.Articles {
+		for i := range wb.Articles {
+			a := &wb.Articles[i]
+			if a.Status == "published" || a.Status == "queued" {
+				logEvt(sheetArticles, a.RowID, "skipped", "already "+a.Status)
+				continue
+			}
+			if opts.DryRun {
+				logEvt(sheetArticles, a.RowID, "info", fmt.Sprintf("would publish article %q by %s", a.Title, a.AccountKey))
+				continue
+			}
+			status, msg, err := r.syncArticle(ctx, prof, a, mediaRoot)
+			if err != nil {
+				a.Status = "error"
+				a.LastError = err.Error()
+				logEvt(sheetArticles, a.RowID, "error", err.Error())
+			} else {
+				a.Status = status
+				a.LastError = ""
+				logEvt(sheetArticles, a.RowID, status, msg)
+			}
+			r.pace(prof)
+		}
+	}
+
+	// 6. Interactions
+	if opts.Interactions {
+		for i := range wb.Interactions {
+			in := &wb.Interactions[i]
+			if in.Status == "done" || in.Status == "queued" {
+				logEvt(sheetInteractions, in.RowID, "skipped", "already "+in.Status)
+				continue
+			}
+			if opts.DryRun {
+				logEvt(sheetInteractions, in.RowID, "info", fmt.Sprintf("would run %s by %s -> %s", in.Action, in.ActorKey, in.TargetKeyOrID))
+				continue
+			}
+			if in.DelayMins > 0 {
+				due := time.Now().UTC().Add(time.Duration(in.DelayMins) * time.Minute)
+				cp := *in
+				_, err := r.queue.Enqueue(QueueItem{
+					Env:          prof.Name,
+					Kind:         "interaction",
+					AccountKey:   in.ActorKey,
+					SourceRowID:  in.RowID,
+					Summary:      fmt.Sprintf("%s -> %s", in.Action, in.TargetKeyOrID),
+					DueAt:        due,
+					InteractData: &cp,
+				})
+				if err != nil {
+					in.Status = "error"
+					in.LastError = err.Error()
+					logEvt(sheetInteractions, in.RowID, "error", err.Error())
+				} else {
+					in.Status = "queued"
+					logEvt(sheetInteractions, in.RowID, "queued", fmt.Sprintf("queued for %s", due.Format(time.RFC3339)))
+				}
+				continue
+			}
+			if err := r.executeInteraction(ctx, prof, in); err != nil {
+				in.Status = "error"
+				in.LastError = err.Error()
+				logEvt(sheetInteractions, in.RowID, "error", err.Error())
+			} else {
+				in.Status = "done"
+				in.ExecutedAt = time.Now().UTC().Format(time.RFC3339)
+				in.LastError = ""
+				logEvt(sheetInteractions, in.RowID, "ok", fmt.Sprintf("%s -> %s", in.Action, in.TargetKeyOrID))
+			}
+			r.pace(prof)
+		}
+	}
+}
+
+func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow, mediaRoot string) error {
+	acc, err := r.auth.EnsureFirebaseUser(ctx, prof, *a)
+	if err != nil {
+		return err
+	}
+	a.UID = acc.UID
+
+	pc, err := r.auth.ClientFor(ctx, prof, a.AccountKey)
+	if err != nil {
+		return err
+	}
+
+	// CreateProfile is idempotent by uid.
+	cpResp, err := pc.Identity.CreateProfile(ctx, connect.NewRequest(&identityv1.CreateProfileRequest{
+		IdempotencyKey: deterministicIdempotencyKey(prof.Name, "create_profile", a.AccountKey),
+		Handle:         a.Handle,
+		DisplayName:    a.DisplayName,
+	}))
+	if err != nil {
+		return fmt.Errorf("CreateProfile @%s: %w", a.Handle, err)
+	}
+	if cpResp.Msg.Profile != nil && cpResp.Msg.Profile.PublicId != "" {
+		acc.PublicID = cpResp.Msg.Profile.PublicId
+		_ = r.vault.UpsertAccount(prof.Name, acc)
+	}
+
+	// Optional profile updates (bio, location, website, avatar).
+	upd := &identityv1.UpdateProfileRequest{
+		IdempotencyKey: deterministicIdempotencyKey(prof.Name, "update_profile", a.AccountKey+"|"+a.Bio+"|"+a.Location+"|"+a.Website+"|"+a.AvatarFile),
+	}
+	dirty := false
+	if a.Bio != "" {
+		bio := a.Bio
+		upd.Bio = &bio
+		dirty = true
+	}
+	if a.Location != "" {
+		loc := a.Location
+		upd.Location = &loc
+		dirty = true
+	}
+	if a.Website != "" {
+		web := a.Website
+		upd.Website = &web
+		dirty = true
+	}
+	if a.AvatarFile != "" {
+		mediaID, err := UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_AVATAR,
+			resolveMediaPath(mediaRoot, a.AvatarFile),
+			deterministicIdempotencyKey(prof.Name, "avatar", a.AccountKey+"|"+a.AvatarFile))
+		if err != nil {
+			return fmt.Errorf("upload avatar: %w", err)
+		}
+		upd.AvatarMediaId = &mediaID
+		dirty = true
+	}
+	if dirty {
+		if _, err := pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd)); err != nil {
+			// If FEATURE_PROFILE_EXTRAS is off in dev, retry with bio + avatar only so basic sync succeeds.
+			if upd.Location != nil || upd.Website != nil {
+				upd.Location = nil
+				upd.Website = nil
+				if upd.Bio != nil || upd.AvatarMediaId != nil {
+					_, _ = pc.Identity.UpdateProfile(ctx, connect.NewRequest(upd))
+				}
+			} else {
+				return fmt.Errorf("UpdateProfile @%s: %w", a.Handle, err)
+			}
+		}
+	}
+	return nil
+}
+
+func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *CommunityRow, mediaRoot string) error {
+	ownerClient, err := r.auth.ClientFor(ctx, prof, c.OwnerKey)
+	if err != nil {
+		return err
+	}
+
+	commID := c.CommunityID
+	if commID == "" {
+		commID = r.vault.GetCommunityID(prof.Name, c.CommunityKey)
+	}
+
+	if commID == "" {
+		var rules []*communitiesv1.CommunityRule
+		for _, line := range strings.Split(strings.ReplaceAll(c.RulesRaw, "\r\n", "\n"), "\n") {
+			line = strings.TrimSpace(line)
+			if line == "" {
+				continue
+			}
+			parts := strings.SplitN(line, "|", 2)
+			title := strings.TrimSpace(parts[0])
+			body := ""
+			if len(parts) == 2 {
+				body = strings.TrimSpace(parts[1])
+			}
+			rules = append(rules, &communitiesv1.CommunityRule{Title: title, Text: body})
+		}
+		vis := communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PUBLIC
+		if strings.EqualFold(c.Visibility, "PRIVATE") {
+			vis = communitiesv1.CommunityVisibility_COMMUNITY_VISIBILITY_PRIVATE
+		}
+		resp, err := ownerClient.Communities.CreateCommunity(ctx, connect.NewRequest(&communitiesv1.CreateCommunityRequest{
+			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "create_community", c.CommunityKey),
+			Name:           c.Name,
+			Description:    c.Description,
+			Rules:          rules,
+			Visibility:     vis,
+		}))
+		if err != nil {
+			return fmt.Errorf("CreateCommunity %q: %w", c.Name, err)
+		}
+		commID = resp.Msg.Community.CommunityId
+		_ = r.vault.SetCommunityID(prof.Name, c.CommunityKey, commID)
+	}
+	c.CommunityID = commID
+
+	if c.AvatarFile != "" {
+		mediaID, err := UploadLocalMedia(ctx, ownerClient, mediav1.MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR,
+			resolveMediaPath(mediaRoot, c.AvatarFile),
+			deterministicIdempotencyKey(prof.Name, "comm_avatar", c.CommunityKey+"|"+c.AvatarFile))
+		if err != nil {
+			return fmt.Errorf("upload community avatar: %w", err)
+		}
+		_, err = ownerClient.Communities.UpdateCommunity(ctx, connect.NewRequest(&communitiesv1.UpdateCommunityRequest{
+			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "comm_upd_avatar", c.CommunityKey+"|"+mediaID),
+			CommunityId:    commID,
+			AvatarMediaId:  &mediaID,
+		}))
+		if err != nil {
+			return fmt.Errorf("UpdateCommunity avatar: %w", err)
+		}
+	}
+
+	// Join all listed members & moderators.
+	allMembers := append([]string{}, c.MemberKeys...)
+	allMembers = append(allMembers, c.ModeratorKeys...)
+	seen := map[string]bool{c.OwnerKey: true}
+	for _, mk := range allMembers {
+		if seen[mk] {
+			continue
+		}
+		seen[mk] = true
+		mc, err := r.auth.ClientFor(ctx, prof, mk)
+		if err != nil {
+			return fmt.Errorf("member %s auth: %w", mk, err)
+		}
+		if _, err := mc.Communities.JoinCommunity(ctx, connect.NewRequest(&communitiesv1.JoinCommunityRequest{
+			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "join_comm", c.CommunityKey+"|"+mk),
+			CommunityId:    commID,
+		})); err != nil {
+			return fmt.Errorf("JoinCommunity %s -> %s: %w", mk, c.CommunityKey, err)
+		}
+	}
+
+	// Appoint moderators.
+	for _, modKey := range c.ModeratorKeys {
+		if modKey == c.OwnerKey {
+			continue
+		}
+		modAcc, ok := r.vault.GetAccount(prof.Name, modKey)
+		if !ok || modAcc.UID == "" {
+			continue
+		}
+		targetID := modAcc.UID
+		if modAcc.PublicID != "" {
+			targetID = modAcc.PublicID
+		}
+		_, _ = ownerClient.Communities.SetMemberRole(ctx, connect.NewRequest(&communitiesv1.SetMemberRoleRequest{
+			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "mod_comm", c.CommunityKey+"|"+modKey),
+			CommunityId:    commID,
+			UserId:         targetID,
+			Action:         communitiesv1.MemberRoleAction_MEMBER_ROLE_ACTION_MAKE_MODERATOR,
+		}))
+	}
+	return nil
+}
+
+func (r *Runner) syncList(ctx context.Context, prof EnvProfile, l *ListRow) error {
+	ownerClient, err := r.auth.ClientFor(ctx, prof, l.OwnerKey)
+	if err != nil {
+		return err
+	}
+	listID := l.ListID
+	if listID == "" {
+		listID = r.vault.GetListID(prof.Name, l.ListKey)
+	}
+	if listID == "" {
+		isPriv := l.IsPrivate
+		resp, err := ownerClient.Lists.CreateList(ctx, connect.NewRequest(&listsv1.CreateListRequest{
+			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "create_list", l.ListKey),
+			Name:           l.Name,
+			Description:    l.Description,
+			IsPrivate:      &isPriv,
+		}))
+		if err != nil {
+			return fmt.Errorf("CreateList %q: %w", l.Name, err)
+		}
+		listID = resp.Msg.List.ListId
+		_ = r.vault.SetListID(prof.Name, l.ListKey, listID)
+	}
+	l.ListID = listID
+
+	for _, mk := range l.MemberKeys {
+		acc, ok := r.vault.GetAccount(prof.Name, mk)
+		if !ok || acc.UID == "" {
+			continue
+		}
+		targetID := acc.UID
+		if acc.PublicID != "" {
+			targetID = acc.PublicID
+		}
+		if _, err := ownerClient.Lists.AddListMember(ctx, connect.NewRequest(&listsv1.AddListMemberRequest{
+			IdempotencyKey: deterministicIdempotencyKey(prof.Name, "list_member", l.ListKey+"|"+mk),
+			ListId:         listID,
+			UserId:         targetID,
+		})); err != nil {
+			return fmt.Errorf("AddListMember %s -> %s: %w", mk, l.ListKey, err)
+		}
+	}
+	return nil
+}
+
+func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string) (string, string, error) {
+	// Decide whether to publish immediately, use native SchedulePost, or enqueue into the local drip queue.
+	if p.ScheduledAt != "" && p.Mode != "now" {
+		due, err := parseScheduleTime(p.ScheduledAt)
+		if err != nil {
+			return "", "", err
+		}
+		canNativeSchedule := p.Mode != "local_drip" &&
+			p.CommunityKey == "" &&
+			p.PostType != "poll" &&
+			p.PostType != "gif" &&
+			p.PostType != "reply" &&
+			p.PostType != "quote" &&
+			due.After(time.Now().Add(2*time.Minute)) &&
+			due.Before(time.Now().Add(60*24*time.Hour))
+
+		if canNativeSchedule {
+			schedID, err := r.schedulePostNative(ctx, prof, p, mediaRoot, due)
+			if err != nil {
+				return "", "", err
+			}
+			p.ScheduledID = schedID
+			return "scheduled", fmt.Sprintf("native SchedulePost %s for %s", schedID, due.Format(time.RFC3339)), nil
+		}
+
+		if due.After(time.Now()) {
+			cp := *p
+			item, err := r.queue.Enqueue(QueueItem{
+				Env:         prof.Name,
+				Kind:        "post",
+				AccountKey:  p.AccountKey,
+				SourceRowID: p.RowID,
+				Summary:     truncateSummary(p.Text, 64),
+				DueAt:       due,
+				PostPayload: &cp,
+			})
+			if err != nil {
+				return "", "", err
+			}
+			return "queued", fmt.Sprintf("local drip queue %s for %s", item.ID, due.Format(time.RFC3339)), nil
+		}
+	}
+
+	postID, err := r.publishPostNow(ctx, prof, p, mediaRoot, nil)
+	if err != nil {
+		return "", "", err
+	}
+	p.PostID = postID
+	p.PublishedAt = time.Now().UTC().Format(time.RFC3339)
+	return "published", fmt.Sprintf("published post %s", postID), nil
+}
+
+func (r *Runner) schedulePostNative(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string, publishAt time.Time) (string, error) {
+	pc, err := r.auth.ClientFor(ctx, prof, p.AccountKey)
+	if err != nil {
+		return "", err
+	}
+	mediaIDs, err := r.uploadPostMediaFiles(ctx, prof, pc, p.RowID, p.MediaFiles, mediaRoot)
+	if err != nil {
+		return "", err
+	}
+	resp, err := pc.Posts.SchedulePost(ctx, connect.NewRequest(&postsv1.SchedulePostRequest{
+		IdempotencyKey: deterministicIdempotencyKey(prof.Name, "sched_post", p.RowID),
+		Text:           p.Text,
+		MediaIds:       mediaIDs,
+		MediaAltTexts:  alignAltTexts(mediaIDs, p.AltTexts),
+		PublishAt:      timestamppb.New(publishAt),
+	}))
+	if err != nil {
+		return "", fmt.Errorf("SchedulePost %s: %w", p.RowID, err)
+	}
+	return resp.Msg.ScheduledPost.ScheduledId, nil
+}
+
+// publishPostNow publishes a post immediately; preUploadedMediaIDs is optional (used by Quick Composer browser uploads).
+func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow, mediaRoot string, preUploadedMediaIDs []string) (string, error) {
+	pc, err := r.auth.ClientFor(ctx, prof, p.AccountKey)
+	if err != nil {
+		return "", err
+	}
+	mediaIDs := preUploadedMediaIDs
+	if len(mediaIDs) == 0 && len(p.MediaFiles) > 0 {
+		mediaIDs, err = r.uploadPostMediaFiles(ctx, prof, pc, p.RowID, p.MediaFiles, mediaRoot)
+		if err != nil {
+			return "", err
+		}
+	}
+
+	req := &postsv1.CreatePostRequest{
+		IdempotencyKey: deterministicIdempotencyKey(prof.Name, "create_post", p.RowID),
+		Text:           p.Text,
+		MediaIds:       mediaIDs,
+		MediaAltTexts:  alignAltTexts(mediaIDs, p.AltTexts),
+	}
+
+	if p.CommunityKey != "" {
+		cid := p.CommunityKey
+		if len(cid) != 19 {
+			cid = r.vault.GetCommunityID(prof.Name, p.CommunityKey)
+		}
+		if cid == "" {
+			return "", fmt.Errorf("community %q not found in vault (sync Communities first)", p.CommunityKey)
+		}
+		req.CommunityId = cid
+	}
+	if p.PostType == "poll" && len(p.PollChoices) >= 2 {
+		dur := p.PollDurationMins
+		if dur < 5 {
+			dur = 1440
+		}
+		req.Poll = &postsv1.PollDraft{
+			Choices:         p.PollChoices,
+			DurationMinutes: dur,
+		}
+	}
+	if p.PostType == "reply" && p.ParentRowID != "" {
+		pid := p.ParentRowID
+		if len(pid) != 19 {
+			pid = r.vault.GetPostID(prof.Name, p.ParentRowID)
+		}
+		if pid == "" {
+			return "", fmt.Errorf("parent post %q not found in vault", p.ParentRowID)
+		}
+		req.ReplyToPostId = pid
+	}
+	if p.PostType == "quote" && p.ParentRowID != "" {
+		pid := p.ParentRowID
+		if len(pid) != 19 {
+			pid = r.vault.GetPostID(prof.Name, p.ParentRowID)
+		}
+		if pid == "" {
+			return "", fmt.Errorf("quoted post %q not found in vault", p.ParentRowID)
+		}
+		req.QuoteOfPostId = pid
+	}
+
+	resp, err := pc.Posts.CreatePost(ctx, connect.NewRequest(req))
+	if err != nil {
+		return "", fmt.Errorf("CreatePost %s: %w", p.RowID, err)
+	}
+	postID := resp.Msg.Post.Post.PostId
+	_ = r.vault.SetPostID(prof.Name, p.RowID, postID)
+	return postID, nil
+}
+
+func (r *Runner) uploadPostMediaFiles(ctx context.Context, prof EnvProfile, pc *PersonaClient, rowID string, files []string, mediaRoot string) ([]string, error) {
+	var ids []string
+	for idx, mf := range files {
+		fullPath := resolveMediaPath(mediaRoot, mf)
+		id, err := UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST, fullPath,
+			deterministicIdempotencyKey(prof.Name, "post_media", fmt.Sprintf("%s|%d|%s", rowID, idx, mf)))
+		if err != nil {
+			return nil, fmt.Errorf("upload media %q: %w", mf, err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, nil
+}
+
+func (r *Runner) syncArticle(ctx context.Context, prof EnvProfile, a *ArticleRow, mediaRoot string) (string, string, error) {
+	if a.ScheduledAt != "" {
+		due, err := parseScheduleTime(a.ScheduledAt)
+		if err != nil {
+			return "", "", err
+		}
+		if due.After(time.Now()) {
+			cp := *a
+			item, err := r.queue.Enqueue(QueueItem{
+				Env:         prof.Name,
+				Kind:        "article",
+				AccountKey:  a.AccountKey,
+				SourceRowID: a.RowID,
+				Summary:     truncateSummary(a.Title, 64),
+				DueAt:       due,
+				ArticleData: &cp,
+			})
+			if err != nil {
+				return "", "", err
+			}
+			return "queued", fmt.Sprintf("article queued %s for %s", item.ID, due.Format(time.RFC3339)), nil
+		}
+	}
+	artID, postID, err := r.publishArticleNow(ctx, prof, a, mediaRoot, "")
+	if err != nil {
+		return "", "", err
+	}
+	a.ArticleID = artID
+	a.PostID = postID
+	a.PublishedAt = time.Now().UTC().Format(time.RFC3339)
+	return "published", fmt.Sprintf("published article %s (post %s)", artID, postID), nil
+}
+
+func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *ArticleRow, mediaRoot, preUploadedCoverID string) (string, string, error) {
+	pc, err := r.auth.ClientFor(ctx, prof, a.AccountKey)
+	if err != nil {
+		return "", "", err
+	}
+
+	mdSource := a.BodyMarkdown
+	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(mdSource)), ".md") && !strings.Contains(mdSource, "\n") {
+		mdPath := resolveMediaPath(mediaRoot, mdSource)
+		raw, err := os.ReadFile(mdPath)
+		if err != nil {
+			return "", "", fmt.Errorf("read markdown file %q: %w", mdPath, err)
+		}
+		mdSource = string(raw)
+	}
+
+	imgIdx := 0
+	bodyJSON, err := MarkdownToArticleBodyJSON(mdSource, func(src string) (string, error) {
+		// If already a valid media ID (16-64 chars, no path separators), use it directly.
+		if !strings.ContainsAny(src, `/\.`) && len(src) >= 16 && len(src) <= 64 {
+			return src, nil
+		}
+		imgIdx++
+		fullPath := resolveMediaPath(mediaRoot, src)
+		return UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST, fullPath,
+			deterministicIdempotencyKey(prof.Name, "art_img", fmt.Sprintf("%s|%d|%s", a.RowID, imgIdx, filepath.Base(src))))
+	})
+	if err != nil {
+		return "", "", fmt.Errorf("convert article markdown: %w", err)
+	}
+
+	coverID := preUploadedCoverID
+	if coverID == "" && a.CoverFile != "" {
+		coverID, err = UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST,
+			resolveMediaPath(mediaRoot, a.CoverFile),
+			deterministicIdempotencyKey(prof.Name, "art_cover", a.RowID+"|"+a.CoverFile))
+		if err != nil {
+			return "", "", fmt.Errorf("upload article cover: %w", err)
+		}
+	}
+
+	saveResp, err := pc.Articles.SaveArticle(ctx, connect.NewRequest(&articlesv1.SaveArticleRequest{
+		Article: &articlesv1.Article{
+			Title:        a.Title,
+			BodyJson:     bodyJSON,
+			CoverMediaId: coverID,
+		},
+		ExpectedRevision: 0,
+	}))
+	if err != nil {
+		return "", "", fmt.Errorf("SaveArticle %s: %w", a.RowID, err)
+	}
+	saved := saveResp.Msg.Article
+
+	pubResp, err := pc.Articles.PublishArticle(ctx, connect.NewRequest(&articlesv1.PublishArticleRequest{
+		ArticleId:        saved.ArticleId,
+		ExpectedRevision: saved.Revision,
+		IdempotencyKey:   deterministicIdempotencyKey(prof.Name, "pub_art", a.RowID),
+		Caption:          a.Caption,
+	}))
+	if err != nil {
+		return "", "", fmt.Errorf("PublishArticle %s: %w", a.RowID, err)
+	}
+	artID := pubResp.Msg.Article.ArticleId
+	postID := ""
+	if pubResp.Msg.Post != nil && pubResp.Msg.Post.Post != nil {
+		postID = pubResp.Msg.Post.Post.PostId
+	}
+	_ = r.vault.SetArticleID(prof.Name, a.RowID, artID)
+	if postID != "" {
+		_ = r.vault.SetPostID(prof.Name, a.RowID, postID)
+	}
+	return artID, postID, nil
+}
+
+func (r *Runner) executeInteraction(ctx context.Context, prof EnvProfile, in *InteractionRow) error {
+	pc, err := r.auth.ClientFor(ctx, prof, in.ActorKey)
+	if err != nil {
+		return err
+	}
+	key := deterministicIdempotencyKey(prof.Name, "interact", in.RowID)
+
+	switch in.Action {
+	case "follow":
+		targetID := in.TargetKeyOrID
+		if acc, ok := r.vault.GetAccount(prof.Name, in.TargetKeyOrID); ok {
+			if acc.PublicID != "" {
+				targetID = acc.PublicID
+			} else if acc.UID != "" {
+				targetID = acc.UID
+			}
+		}
+		_, err = pc.Graph.Follow(ctx, connect.NewRequest(&graphv1.FollowRequest{
+			IdempotencyKey: key,
+			UserId:         targetID,
+		}))
+		return err
+
+	case "like":
+		pid := r.resolvePostID(prof.Name, in.TargetKeyOrID)
+		_, err = pc.Engagement.LikePost(ctx, connect.NewRequest(&engagementv1.LikePostRequest{
+			IdempotencyKey: key,
+			PostId:         pid,
+		}))
+		return err
+
+	case "repost":
+		pid := r.resolvePostID(prof.Name, in.TargetKeyOrID)
+		_, err = pc.Engagement.RepostPost(ctx, connect.NewRequest(&engagementv1.RepostPostRequest{
+			IdempotencyKey: key,
+			PostId:         pid,
+		}))
+		return err
+
+	case "vote_poll":
+		pid := r.resolvePostID(prof.Name, in.TargetKeyOrID)
+		_, err = pc.Engagement.VotePoll(ctx, connect.NewRequest(&engagementv1.VotePollRequest{
+			IdempotencyKey: key,
+			PostId:         pid,
+			ChoiceIndex:    in.PollChoiceIndex,
+		}))
+		return err
+
+	case "join_community":
+		cid := in.TargetKeyOrID
+		if len(cid) != 19 {
+			cid = r.vault.GetCommunityID(prof.Name, in.TargetKeyOrID)
+		}
+		_, err = pc.Communities.JoinCommunity(ctx, connect.NewRequest(&communitiesv1.JoinCommunityRequest{
+			IdempotencyKey: key,
+			CommunityId:    cid,
+		}))
+		return err
+
+	default:
+		return fmt.Errorf("unsupported interaction action %q", in.Action)
+	}
+}
+
+func (r *Runner) resolvePostID(env EnvName, keyOrID string) string {
+	if len(keyOrID) == 19 {
+		return keyOrID
+	}
+	if id := r.vault.GetPostID(env, keyOrID); id != "" {
+		return id
+	}
+	return keyOrID
+}
+
+// ExecuteQueueItem runs one item from the local drip queue.
+func (r *Runner) ExecuteQueueItem(ctx context.Context, item *QueueItem) (string, error) {
+	_, profiles, mediaRoot := r.vault.Profiles()
+	prof := profiles[item.Env]
+	switch item.Kind {
+	case "post":
+		if item.PostPayload == nil {
+			return "", fmt.Errorf("missing post payload")
+		}
+		return r.publishPostNow(ctx, prof, item.PostPayload, mediaRoot, nil)
+	case "article":
+		if item.ArticleData == nil {
+			return "", fmt.Errorf("missing article payload")
+		}
+		artID, _, err := r.publishArticleNow(ctx, prof, item.ArticleData, mediaRoot, "")
+		return artID, err
+	case "interaction":
+		if item.InteractData == nil {
+			return "", fmt.Errorf("missing interaction payload")
+		}
+		if err := r.executeInteraction(ctx, prof, item.InteractData); err != nil {
+			return "", err
+		}
+		return "ok", nil
+	default:
+		return "", fmt.Errorf("unknown queue kind %q", item.Kind)
+	}
+}
+
+func alignAltTexts(mediaIDs, alts []string) []string {
+	if len(mediaIDs) == 0 || len(alts) == 0 {
+		return nil
+	}
+	out := make([]string, len(mediaIDs))
+	for i := range mediaIDs {
+		if i < len(alts) {
+			out[i] = alts[i]
+		}
+	}
+	return out
+}
+
+func truncateSummary(s string, maxLen int) string {
+	s = strings.TrimSpace(strings.ReplaceAll(s, "\n", " "))
+	r := []rune(s)
+	if len(r) <= maxLen {
+		return s
+	}
+	return string(r[:maxLen-1]) + "…"
+}

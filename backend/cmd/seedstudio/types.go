@@ -1,0 +1,229 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// EnvName identifies one of the three supported target environments.
+type EnvName string
+
+const (
+	EnvEmulator EnvName = "emulator"
+	EnvDev      EnvName = "dev"
+	EnvProd     EnvName = "prod"
+)
+
+// EnvProfile configures how Seed Studio talks to a Dzeroth environment.
+type EnvProfile struct {
+	Name            EnvName `json:"name"`
+	APIURL          string  `json:"apiUrl"`
+	ProjectID       string  `json:"projectId"`
+	WebAPIKey          string  `json:"webApiKey"`
+	AppCheckAppID      string  `json:"appCheckAppId,omitempty"`
+	AppCheckDebugToken string  `json:"appCheckDebugToken,omitempty"`
+	AuthEmulatorURL    string  `json:"authEmulatorUrl,omitempty"`
+	ClientHeader    string  `json:"clientHeader"`
+	PaceMillis      int     `json:"paceMillis"`
+}
+
+// VaultAccount holds local-only credentials and runtime state for one managed account.
+// Passwords and tokens are stored strictly in .seedstudio/vault.json (git-ignored), never in Excel.
+type VaultAccount struct {
+	AccountKey   string    `json:"accountKey"`
+	Email        string    `json:"email"`
+	Password     string    `json:"password"`
+	UID          string    `json:"uid,omitempty"`
+	PublicID     string    `json:"publicId,omitempty"`
+	Handle       string    `json:"handle,omitempty"`
+	DisplayName  string    `json:"displayName,omitempty"`
+	Niche        string    `json:"niche,omitempty"`
+	Paused       bool      `json:"paused,omitempty"`
+	IDToken      string    `json:"idToken,omitempty"`
+	RefreshToken string    `json:"refreshToken,omitempty"`
+	TokenExpiry  time.Time `json:"tokenExpiry,omitempty"`
+	LastSyncAt   time.Time `json:"lastSyncAt,omitempty"`
+}
+
+// VaultFile is the root structure of .seedstudio/vault.json.
+type VaultFile struct {
+	ActiveEnv    EnvName                             `json:"activeEnv"`
+	Profiles     map[EnvName]EnvProfile              `json:"profiles"`
+	Accounts     map[EnvName]map[string]VaultAccount `json:"accounts"`
+	Communities  map[EnvName]map[string]string       `json:"communities"` // community_key -> community_id
+	Lists        map[EnvName]map[string]string       `json:"lists"`       // list_key -> list_id
+	Posts        map[EnvName]map[string]string       `json:"posts"`       // row_id -> post_id
+	Articles     map[EnvName]map[string]string       `json:"articles"`    // row_id -> article_id
+	MediaRootDir string                              `json:"mediaRootDir,omitempty"`
+}
+
+// AccountRow represents one row in the Excel "Accounts" sheet.
+type AccountRow struct {
+	RowNum      int    `json:"rowNum"`
+	AccountKey  string `json:"accountKey"`
+	Email       string `json:"email"`
+	Handle      string `json:"handle"`
+	DisplayName string `json:"displayName"`
+	Bio         string `json:"bio"`
+	Location    string `json:"location"`
+	Website     string `json:"website"`
+	AvatarFile  string `json:"avatarFile"`
+	Niche       string `json:"niche"`
+	Enabled     bool   `json:"enabled"`
+	UID         string `json:"uid"`
+	Status      string `json:"status"`
+	LastError   string `json:"lastError"`
+}
+
+// CommunityRow represents one row in the Excel "Communities" sheet.
+type CommunityRow struct {
+	RowNum        int      `json:"rowNum"`
+	CommunityKey  string   `json:"communityKey"`
+	Name          string   `json:"name"`
+	Description   string   `json:"description"`
+	RulesRaw      string   `json:"rulesRaw"`
+	AvatarFile    string   `json:"avatarFile"`
+	Visibility    string   `json:"visibility"`
+	OwnerKey      string   `json:"ownerKey"`
+	ModeratorKeys []string `json:"moderatorKeys"`
+	MemberKeys    []string `json:"memberKeys"`
+	CommunityID   string   `json:"communityId"`
+	Status        string   `json:"status"`
+	LastError     string   `json:"lastError"`
+}
+
+// PostRow represents one row in the Excel "Posts" sheet.
+type PostRow struct {
+	RowNum           int      `json:"rowNum"`
+	RowID            string   `json:"rowId"`
+	AccountKey       string   `json:"accountKey"`
+	CommunityKey     string   `json:"communityKey"`
+	PostType         string   `json:"postType"` // text|media|video|gif|poll|reply|quote
+	Text             string   `json:"text"`
+	MediaFiles       []string `json:"mediaFiles"`
+	AltTexts         []string `json:"altTexts"`
+	PollChoices      []string `json:"pollChoices"`
+	PollDurationMins int32    `json:"pollDurationMins"`
+	ParentRowID      string   `json:"parentRowId"`
+	ScheduledAt      string   `json:"scheduledAt"`
+	Mode             string   `json:"mode"` // now|auto_schedule|local_drip
+	PostID           string   `json:"postId"`
+	ScheduledID      string   `json:"scheduledId"`
+	Status           string   `json:"status"`
+	PublishedAt      string   `json:"publishedAt"`
+	LastError        string   `json:"lastError"`
+}
+
+// ArticleRow represents one row in the Excel "Articles" sheet.
+type ArticleRow struct {
+	RowNum       int    `json:"rowNum"`
+	RowID        string `json:"rowId"`
+	AccountKey   string `json:"accountKey"`
+	Title        string `json:"title"`
+	CoverFile    string `json:"coverFile"`
+	BodyMarkdown string `json:"bodyMarkdown"`
+	Caption      string `json:"caption"`
+	ScheduledAt  string `json:"scheduledAt"`
+	ArticleID    string `json:"articleId"`
+	PostID       string `json:"postId"`
+	Status       string `json:"status"`
+	PublishedAt  string `json:"publishedAt"`
+	LastError    string `json:"lastError"`
+}
+
+// ListRow represents one row in the Excel "Lists" sheet.
+type ListRow struct {
+	RowNum      int      `json:"rowNum"`
+	ListKey     string   `json:"listKey"`
+	OwnerKey    string   `json:"ownerKey"`
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	IsPrivate   bool     `json:"isPrivate"`
+	MemberKeys  []string `json:"memberKeys"`
+	ListID      string   `json:"listId"`
+	Status      string   `json:"status"`
+	LastError   string   `json:"lastError"`
+}
+
+// InteractionRow represents one row in the Excel "Interactions" sheet.
+type InteractionRow struct {
+	RowNum          int    `json:"rowNum"`
+	RowID           string `json:"rowId"`
+	ActorKey        string `json:"actorKey"`
+	Action          string `json:"action"` // follow|like|repost|vote_poll|join_community
+	TargetKeyOrID   string `json:"targetKeyOrId"`
+	PollChoiceIndex int32  `json:"pollChoiceIndex"`
+	DelayMins       int    `json:"delayMins"`
+	Status          string `json:"status"`
+	ExecutedAt      string `json:"executedAt"`
+	LastError       string `json:"lastError"`
+}
+
+// Workbook holds all parsed sheets from an uploaded .xlsx file.
+type Workbook struct {
+	Accounts     []AccountRow     `json:"accounts"`
+	Communities  []CommunityRow   `json:"communities"`
+	Posts        []PostRow        `json:"posts"`
+	Articles     []ArticleRow     `json:"articles"`
+	Lists        []ListRow        `json:"lists"`
+	Interactions []InteractionRow `json:"interactions"`
+}
+
+// ValidationIssue describes one pre-flight error or warning for an Excel row.
+type ValidationIssue struct {
+	Sheet    string `json:"sheet"`
+	RowNum   int    `json:"rowNum"`
+	Field    string `json:"field"`
+	Severity string `json:"severity"` // "error" | "warning"
+	Message  string `json:"message"`
+}
+
+// QueueItem is a persisted item in the local drip queue (.seedstudio/queue.json).
+type QueueItem struct {
+	ID            string          `json:"id"`
+	Env           EnvName         `json:"env"`
+	Kind          string          `json:"kind"` // "post" | "article" | "interaction"
+	AccountKey    string          `json:"accountKey"`
+	SourceRowID   string          `json:"sourceRowId,omitempty"`
+	Summary       string          `json:"summary"`
+	DueAt         time.Time       `json:"dueAt"`
+	Status        string          `json:"status"` // "pending" | "running" | "done" | "failed" | "cancelled"
+	ResultID      string          `json:"resultId,omitempty"`
+	LastError     string          `json:"lastError,omitempty"`
+	Attempts      int             `json:"attempts"`
+	CreatedAt     time.Time       `json:"createdAt"`
+	ExecutedAt    *time.Time      `json:"executedAt,omitempty"`
+	PostPayload   *PostRow        `json:"postPayload,omitempty"`
+	ArticleData   *ArticleRow     `json:"articleData,omitempty"`
+	InteractData  *InteractionRow `json:"interactData,omitempty"`
+}
+
+// SyncOptions selects which Excel tabs to sync in a run.
+type SyncOptions struct {
+	Accounts     bool   `json:"accounts"`
+	Communities  bool   `json:"communities"`
+	Lists        bool   `json:"lists"`
+	Posts        bool   `json:"posts"`
+	Articles     bool   `json:"articles"`
+	Interactions bool   `json:"interactions"`
+	MediaRootDir string `json:"mediaRootDir,omitempty"`
+	DryRun       bool   `json:"dryRun,omitempty"`
+}
+
+// SyncEvent is streamed to the dashboard during a sync run.
+type SyncEvent struct {
+	Timestamp string `json:"timestamp"`
+	Sheet     string `json:"sheet"`
+	Key       string `json:"key"`
+	Status    string `json:"status"` // "info" | "ok" | "queued" | "skipped" | "error"
+	Message   string `json:"message"`
+}
+
+// deterministicIdempotencyKey produces a valid Dzeroth idempotency_key (16-64 chars of [A-Za-z0-9_-]).
+func deterministicIdempotencyKey(env EnvName, scope, id string) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("seedstudio|%s|%s|%s", env, scope, strings.TrimSpace(id))))
+	return "ss_" + hex.EncodeToString(sum[:16])
+}
