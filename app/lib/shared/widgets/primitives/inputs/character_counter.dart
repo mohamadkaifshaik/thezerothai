@@ -68,8 +68,6 @@ class CharacterCounter extends StatelessWidget {
         ? (compactFraction && light
               ? AppPalette.composerLimitInk
               : theme.colorScheme.error)
-        : compactFraction && light
-        ? AppPostDetail.mutedLight
         : theme.colorScheme.onSurfaceVariant;
     final text = Text(
       shown,

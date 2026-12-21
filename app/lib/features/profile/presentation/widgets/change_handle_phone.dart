@@ -26,8 +26,8 @@ class _ChangeHandlePhone extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPalette.navy : colors.onSurface;
-    final muted = light ? AppPalette.mutedOnLight : colors.onSurfaceVariant;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
     final warningInk = light ? AppPalette.text2 : colors.onSurface;
     final accent = context.appColors.accentText;
     final error = light ? AppPalette.danger : colors.error;
@@ -116,9 +116,7 @@ class _ChangeHandlePhone extends StatelessWidget {
                     const SizedBox(height: 20),
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: light
-                            ? AppPostDetail.repliesBackgroundLight
-                            : colors.surfaceContainer,
+                        color: context.appColors.sunkenFill,
                         borderRadius: BorderRadius.circular(18),
                       ),
                       child: Padding(

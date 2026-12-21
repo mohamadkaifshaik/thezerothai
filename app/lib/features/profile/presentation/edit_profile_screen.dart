@@ -244,10 +244,6 @@ class _EditProfileViewState extends State<_EditProfileView> {
             }
           },
           child: Scaffold(
-            backgroundColor:
-                !wide && Theme.of(context).brightness == Brightness.light
-                ? AppThread.canvas
-                : null,
             body: SafeArea(
               bottom: false,
               child: AppMainColumn(

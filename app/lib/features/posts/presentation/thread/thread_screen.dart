@@ -184,7 +184,7 @@ class PostPageHeader extends StatelessWidget {
       );
     }
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

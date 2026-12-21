@@ -148,9 +148,7 @@ class OwnDeviceRow extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
-                                      color: light
-                                          ? AppPalette.navy
-                                          : theme.colorScheme.onSurface,
+                                      color: theme.colorScheme.onSurface,
                                     ),
                                   ),
                                   if (subtitle != null)
@@ -238,9 +236,7 @@ class OwnDeviceRow extends StatelessWidget {
                                 onPressed: onRemove,
                                 style: phone
                                     ? TextButton.styleFrom(
-                                        foregroundColor: light
-                                            ? AppPalette.navy
-                                            : theme.colorScheme.onSurface,
+                                        foregroundColor: theme.colorScheme.onSurface,
                                         minimumSize: const Size(0, 36),
                                         tapTargetSize:
                                             MaterialTapTargetSize.padded,

@@ -1037,9 +1037,6 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     required EncryptionStatusCubit? statusCubit,
   }) {
     return Scaffold(
-      backgroundColor: Theme.of(context).brightness == Brightness.light
-          ? AppThread.canvas
-          : null,
       body: SafeArea(
         child: AppMainColumn(
           child: MultiBlocListener(

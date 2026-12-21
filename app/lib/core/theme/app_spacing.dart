@@ -75,19 +75,12 @@ abstract final class AppPostDetail {
   static const authorFillLight = Color(0xFFCCFBF1);
   static const authorInkLight = Color(0xFF115E59);
 
-  static Color rule(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? ruleLight
-        : theme.colorScheme.outlineVariant;
-  }
+  /// [AppColors.rule] of the current theme.
+  static Color rule(BuildContext context) => context.appColors.rule;
 
-  static Color controlBorder(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? controlBorderLight
-        : theme.colorScheme.outline;
-  }
+  /// [AppColors.controlBorder] of the current theme.
+  static Color controlBorder(BuildContext context) =>
+      context.appColors.controlBorder;
 
   /// The phone "Post your reply" bar (the photo viewer's, in the app's
   /// theme): white in light, a raised surface in dark.
