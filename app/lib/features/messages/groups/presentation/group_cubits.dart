@@ -58,6 +58,9 @@ class GroupListCubit extends Cubit<GroupListState> {
   final GroupChats _chats;
   int _generation = 0;
 
+  /// Pages in [state]: 1 after [load], one more per [loadMore].
+  int _pages = 0;
+
   /// The first page again (on open, a push, a refresh); later pages load on
   /// scroll ([loadMore]).
   Future<void> load() async {
@@ -68,6 +71,7 @@ class GroupListCubit extends Cubit<GroupListState> {
       if (isClosed || generation != _generation) return;
       final previews = await _previews(resp.groups);
       if (isClosed || generation != _generation) return;
+      _pages = 1;
       emit(
         GroupListState(
           loading: false,
@@ -104,6 +108,7 @@ class GroupListCubit extends Cubit<GroupListState> {
       ];
       final previews = await _previews(added);
       if (isClosed || generation != _generation) return;
+      _pages++;
       emit(
         state.copyWith(
           loadingMore: false,
@@ -115,6 +120,36 @@ class GroupListCubit extends Cubit<GroupListState> {
     } on Object catch (e) {
       if (isClosed || generation != _generation) return;
       emit(state.copyWith(loadingMore: false, error: groupErrorMessage(e)));
+    }
+  }
+
+  /// The first page again, merged into what is loaded (audit M12). Coming
+  /// back to the inbox used [load], which replaced every loaded page with
+  /// page 1: the list shrank and the scroll jumped. With one page loaded this
+  /// is [load]. A failure keeps the list as it is.
+  Future<void> refresh() async {
+    if (_pages <= 1 || state.loading) return load();
+    final generation = ++_generation;
+    try {
+      final resp = await _chats.listGroups();
+      if (isClosed || generation != _generation) return;
+      final previews = await _previews(resp.groups);
+      if (isClosed || generation != _generation) return;
+      final fresh = {for (final g in resp.groups) g.id};
+      emit(
+        state.copyWith(
+          loadingMore: false,
+          groups: [
+            ...resp.groups,
+            for (final g in state.groups)
+              if (!fresh.contains(g.id)) g,
+          ],
+          previews: {...state.previews, ...previews},
+        ),
+      );
+    } on Object catch (_) {
+      if (isClosed || generation != _generation) return;
+      emit(state.copyWith(loadingMore: false));
     }
   }
 

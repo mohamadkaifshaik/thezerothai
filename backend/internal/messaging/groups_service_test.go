@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -221,11 +222,12 @@ func TestSendGroupMessage_UnreadPushesAndReplay(t *testing.T) {
 	if stored.Unread[bob] != 1 || stored.Unread[gCarol] != 1 || stored.Unread[alice] != 0 || stored.Last.Snippet != "hello all" {
 		t.Errorf("group = %+v, want unread 1 for bob and carol, 0 for alice, the preview", stored)
 	}
-	if len(r.events.got) != 2 {
-		t.Errorf("pushes = %+v, want bob and carol", r.events.got)
+	// One event for the whole group (audit P1), naming bob and carol.
+	if len(r.events.got) != 1 || !slices.Equal(slices.Sorted(slices.Values(r.events.got[0].RecipientUIDs)), []string{bob, gCarol}) {
+		t.Errorf("pushes = %+v, want one event for bob and carol", r.events.got)
 	}
 	writes := r.groups.writes
-	if _, err := r.svc.SendGroupMessage(verifiedCtx(), alice, req); err != nil || r.groups.writes != writes || len(r.events.got) != 2 {
+	if _, err := r.svc.SendGroupMessage(verifiedCtx(), alice, req); err != nil || r.groups.writes != writes || len(r.events.got) != 1 {
 		t.Errorf("replay: err %v, writes +%d, pushes %d; want no write and no push", err, r.groups.writes-writes, len(r.events.got))
 	}
 

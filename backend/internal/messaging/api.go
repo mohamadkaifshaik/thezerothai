@@ -189,6 +189,9 @@ type MessageEvent struct {
 	At        time.Time
 	// Group: ConversationID is a group chat's id (the push type differs, so the app routes it to the group).
 	Group bool
+	// RecipientUIDs, when set (a group send), is every recipient of the one message: one event, so the push is one emit
+	// split by the emitter into chunks, not one synchronous publish per member (audit P1). RecipientUID is then unused.
+	RecipientUIDs []string
 }
 
 // SyncEvent describes an MLS commit or welcome for the silent push seam. RecipientUIDs holds the peer (and the actor

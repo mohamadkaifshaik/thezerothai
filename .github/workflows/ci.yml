@@ -56,6 +56,7 @@ jobs:
   changes:
     name: changes (which job groups this change needs)
     runs-on: ubuntu-latest
+    timeout-minutes: 5 # audit M11: a hung job stops here instead of at GitHub's 360 min
     outputs:
       go_checks: ${{ steps.groups.outputs.go_checks }}
       go_unit: ${{ steps.groups.outputs.go_unit }}
@@ -103,6 +104,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.go_checks != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,6 +174,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.go_unit != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # audit M11: a hung job stops here instead of at GitHub's 360 min
     strategy:
       fail-fast: false # report every failing shard, not just the first
       matrix:
@@ -206,6 +209,7 @@ jobs:
     needs: [changes, go-unit-shard]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       # A skipped shard group passes only when `changes` skipped it on purpose; a failed `changes` job fails this one.
       - name: Every go unit test shard succeeded
@@ -256,6 +260,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.flutter != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -273,6 +278,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.flutter != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # audit M11: a hung job stops here instead of at GitHub's 360 min
     strategy:
       fail-fast: false # report every failing shard, not just the first
       matrix:
@@ -298,6 +304,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.crypto != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -348,6 +355,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.crypto_web != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -391,6 +399,7 @@ jobs:
     needs: [changes, build-crypto-web]
     if: needs.changes.outputs.crypto_web != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -447,6 +456,7 @@ jobs:
     needs: [changes, build-crypto-web]
     if: needs.changes.outputs.crypto_web != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -492,6 +502,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.android != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 45 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -603,6 +614,7 @@ jobs:
     needs: [changes, go-checks, go-unit-shard, go-unit, flutter-analyze, flutter-test, crypto, build-crypto-web, crypto-web-integration, crypto-web-vault, android-build]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 40 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - name: Every make ci job succeeded
         env:
@@ -623,6 +635,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.int != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # audit M11: a hung job stops here instead of at GitHub's 360 min
     strategy:
       fail-fast: false # report every failing shard, not just the first
       matrix:
@@ -703,6 +716,7 @@ jobs:
     needs: [changes, test-int-shard, e2ee-smoke]
     if: always() # as make-ci above: fail, never skip, when a shard did not succeed; skipped shards pass only if `changes` said so
     runs-on: ubuntu-latest
+    timeout-minutes: 25 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - name: Every test-int shard and the e2ee smoke succeeded
         id: shards
@@ -831,6 +845,7 @@ jobs:
     needs: [changes]
     if: always() # required check: runs (cheaply) even when `changes` turned its checks off, and fails if `changes` failed
     runs-on: ubuntu-latest
+    timeout-minutes: 20 # audit M11: a hung job stops here instead of at GitHub's 360 min
     steps:
       - name: Does this change need the promotion script checks
         id: gate

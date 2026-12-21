@@ -17,6 +17,9 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <!-- Audit A3: CanvasKit and the Firebase JS SDK load from www.gstatic.com once flutter_bootstrap.js runs. Opening the
+       connection now (DNS, TCP, TLS) takes it off that critical path on a cold load. crossorigin: CanvasKit is a CORS fetch. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Socialising Platform.">
 
