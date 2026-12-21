@@ -100,47 +100,51 @@ class _GifTileState extends State<_GifTile> with AutoplayTileState<_GifTile> {
           : null,
       excludeSemantics: true,
       onTap: canPlay ? _toggle : null,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: canPlay ? _toggle : null,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // Only now is the full URL requested; the still shows meanwhile.
-            _playing
-                ? _networkImage(
-                    media.url,
-                    colors,
-                    media: media,
-                    placeholder: still,
-                    onExpiredError: widget.onExpiredError,
-                    onRetry: widget.onRetry,
-                  )
-                : still,
-            if (!_playing && canPlay)
-              Center(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: colors.surface.withValues(alpha: 0.8),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.outlineVariant),
-                  ),
-                  child: SizedBox.square(
-                    dimension: AppSpacing.minTapTarget,
-                    child: Icon(
-                      Icons.play_arrow_rounded,
-                      size: AppIconSize.lg,
-                      color: colors.onSurface,
+      child: MouseRegion(
+        // A pointer shows it can be tapped (web and desktop).
+        cursor: canPlay ? SystemMouseCursors.click : MouseCursor.defer,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: canPlay ? _toggle : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Only now is the full URL requested; the still shows meanwhile.
+              _playing
+                  ? _networkImage(
+                      media.url,
+                      colors,
+                      media: media,
+                      placeholder: still,
+                      onExpiredError: widget.onExpiredError,
+                      onRetry: widget.onRetry,
+                    )
+                  : still,
+              if (!_playing && canPlay)
+                Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surface.withValues(alpha: 0.8),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: colors.outlineVariant),
+                    ),
+                    child: SizedBox.square(
+                      dimension: AppSpacing.minTapTarget,
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        size: AppIconSize.lg,
+                        color: colors.onSurface,
+                      ),
                     ),
                   ),
                 ),
+              const PositionedDirectional(
+                bottom: AppSpacing.sm,
+                end: AppSpacing.sm,
+                child: GifBadge(),
               ),
-            const PositionedDirectional(
-              bottom: AppSpacing.sm,
-              end: AppSpacing.sm,
-              child: GifBadge(),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

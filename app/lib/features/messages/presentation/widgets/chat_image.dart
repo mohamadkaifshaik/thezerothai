@@ -258,15 +258,19 @@ class _ChatImageViewState extends State<ChatImageView> {
       image: true,
       label: ChatImageCopy.label,
       button: bytes != null,
-      child: GestureDetector(
-        onTap: bytes != null
-            ? _openFull
-            : (_error != null && _error != ChatImageCopy.expired
-                  ? _load
-                  : null),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox(width: box.width, height: box.height, child: child),
+      child: MouseRegion(
+        // A pointer shows it can be tapped (web and desktop).
+        cursor: bytes != null ? SystemMouseCursors.click : MouseCursor.defer,
+        child: GestureDetector(
+          onTap: bytes != null
+              ? _openFull
+              : (_error != null && _error != ChatImageCopy.expired
+                    ? _load
+                    : null),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(width: box.width, height: box.height, child: child),
+          ),
         ),
       ),
     );

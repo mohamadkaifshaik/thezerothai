@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
@@ -13,6 +14,7 @@ import 'group_copy.dart';
 import 'group_cubits.dart';
 import 'group_member_picker.dart';
 import 'group_sender_colors.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
 /// The member list gets a search field past this many members.
 const kGroupMemberSearchFrom = 8;
@@ -68,8 +70,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     required int maxLength,
     bool multiline = false,
     String? helper,
-  }) => showDialog<String>(
+  }) => showAppMaterialDialog<String>(
     context: context,
+    maxWidth: AppSize.dialogMax,
     builder: (context) => _TextEditDialog(
       title: title,
       initial: initial,
@@ -118,8 +121,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         m.user.userId.isEmpty) {
       return;
     }
-    final choice = await showModalBottomSheet<String>(
+    // A bottom sheet on a phone, a dialog on the tablet and desktop layouts.
+    final choice = await showAppSheet<String>(
       context: context,
+      semanticLabel: 'Member actions',
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -151,7 +156,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   Future<void> _leave(GroupThreadCubit cubit) async {
-    final ok = await showDialog<bool>(
+    final ok = await showAppMaterialDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Leave group?'),
@@ -186,10 +191,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   }
 
   void _security(GroupThread thread) {
-    showModalBottomSheet<void>(
+    showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
+      semanticLabel: 'Group security',
       builder: (context) =>
           _SecuritySheet(thread: thread, ownUserId: widget.ownUserId),
     );
