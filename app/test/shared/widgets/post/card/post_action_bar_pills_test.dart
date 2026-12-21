@@ -154,10 +154,10 @@ void main() {
     expect(save.fill, 1);
     // The app's teal when saved, as everywhere.
     expect(save.color, AppEngagement.bookmarked);
-    expect(AppEngagement.bookmarked, AppPalette.tealElectric);
+    expect(AppEngagement.bookmarked, AppPalette.amberOnDark);
   });
 
-  testWidgets('the wide viewer keeps its teal saved bookmark', (tester) async {
+  testWidgets('the wide viewer keeps its amber saved bookmark', (tester) async {
     await _pump(
       tester,
       bookmarked: true,
@@ -166,7 +166,7 @@ void main() {
     );
     final save = tester.widget<DzIcon>(findDz(DzIcons.save));
     expect(save.color, AppPhotoPanel.bookmarked);
-    expect(AppPhotoPanel.bookmarked, AppPalette.tealElectric);
+    expect(AppPhotoPanel.bookmarked, AppPalette.amberOnDark);
   });
 
   testWidgets('the ink (hover, keyboard focus) paints on the grey shape, '
