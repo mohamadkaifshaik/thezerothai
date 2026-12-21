@@ -55,9 +55,9 @@ func (r *Runner) pace(prof EnvProfile) {
 	}
 }
 
-// SyncWorkbook runs the selected tabs of a parsed Workbook against the active environment.
-func (r *Runner) SyncWorkbook(ctx context.Context, wb *Workbook, opts SyncOptions, emit func(SyncEvent)) {
-	prof := r.vault.ActiveProfile()
+// SyncWorkbook runs the selected tabs of a parsed Workbook against prof: the profile the caller checked the prod lock
+// on, so switching environments while it runs never moves it.
+func (r *Runner) SyncWorkbook(ctx context.Context, prof EnvProfile, wb *Workbook, opts SyncOptions, emit func(SyncEvent)) {
 	logEvt := func(sheet, key, status, msg string) {
 		if emit != nil {
 			emit(SyncEvent{
@@ -291,8 +291,12 @@ func (r *Runner) syncAccount(ctx context.Context, prof EnvProfile, a *AccountRow
 		dirty = true
 	}
 	if a.AvatarFile != "" {
+		avatarPath, err := resolveMediaPath(mediaRoot, a.AvatarFile)
+		if err != nil {
+			return fmt.Errorf("avatar: %w", err)
+		}
 		mediaID, err := UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_AVATAR,
-			resolveMediaPath(mediaRoot, a.AvatarFile),
+			avatarPath,
 			deterministicIdempotencyKey(prof.Name, "avatar", a.AccountKey+"|"+a.AvatarFile))
 		if err != nil {
 			return fmt.Errorf("upload avatar: %w", err)
@@ -363,8 +367,12 @@ func (r *Runner) syncCommunity(ctx context.Context, prof EnvProfile, c *Communit
 	c.CommunityID = commID
 
 	if c.AvatarFile != "" {
+		avatarPath, err := resolveMediaPath(mediaRoot, c.AvatarFile)
+		if err != nil {
+			return fmt.Errorf("community avatar: %w", err)
+		}
 		mediaID, err := UploadLocalMedia(ctx, ownerClient, mediav1.MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR,
-			resolveMediaPath(mediaRoot, c.AvatarFile),
+			avatarPath,
 			deterministicIdempotencyKey(prof.Name, "comm_avatar", c.CommunityKey+"|"+c.AvatarFile))
 		if err != nil {
 			return fmt.Errorf("upload community avatar: %w", err)
@@ -625,7 +633,10 @@ func (r *Runner) publishPostNow(ctx context.Context, prof EnvProfile, p *PostRow
 func (r *Runner) uploadPostMediaFiles(ctx context.Context, prof EnvProfile, pc *PersonaClient, rowID string, files []string, mediaRoot string) ([]string, error) {
 	var ids []string
 	for idx, mf := range files {
-		fullPath := resolveMediaPath(mediaRoot, mf)
+		fullPath, err := resolveMediaPath(mediaRoot, mf)
+		if err != nil {
+			return nil, fmt.Errorf("media %q: %w", mf, err)
+		}
 		id, err := UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST, fullPath,
 			deterministicIdempotencyKey(prof.Name, "post_media", fmt.Sprintf("%s|%d|%s", rowID, idx, mf)))
 		if err != nil {
@@ -680,7 +691,10 @@ func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *Arti
 
 	mdSource := a.BodyMarkdown
 	if strings.HasSuffix(strings.ToLower(strings.TrimSpace(mdSource)), ".md") && !strings.Contains(mdSource, "\n") {
-		mdPath := resolveMediaPath(mediaRoot, mdSource)
+		mdPath, err := resolveMediaPath(mediaRoot, mdSource)
+		if err != nil {
+			return "", "", fmt.Errorf("markdown file: %w", err)
+		}
 		raw, err := os.ReadFile(mdPath)
 		if err != nil {
 			return "", "", fmt.Errorf("read markdown file %q: %w", mdPath, err)
@@ -695,7 +709,10 @@ func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *Arti
 			return src, nil
 		}
 		imgIdx++
-		fullPath := resolveMediaPath(mediaRoot, src)
+		fullPath, err := resolveMediaPath(mediaRoot, src)
+		if err != nil {
+			return "", fmt.Errorf("article image: %w", err)
+		}
 		return UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST, fullPath,
 			deterministicIdempotencyKey(prof.Name, "art_img", fmt.Sprintf("%s|%d|%s", a.RowID, imgIdx, filepath.Base(src))))
 	})
@@ -708,8 +725,12 @@ func (r *Runner) publishArticleNow(ctx context.Context, prof EnvProfile, a *Arti
 		coverID = a.CoverMediaID
 	}
 	if coverID == "" && a.CoverFile != "" {
+		coverPath, perr := resolveMediaPath(mediaRoot, a.CoverFile)
+		if perr != nil {
+			return "", "", fmt.Errorf("article cover: %w", perr)
+		}
 		coverID, err = UploadLocalMedia(ctx, pc, mediav1.MediaPurpose_MEDIA_PURPOSE_POST,
-			resolveMediaPath(mediaRoot, a.CoverFile),
+			coverPath,
 			deterministicIdempotencyKey(prof.Name, "art_cover", a.RowID+"|"+a.CoverFile))
 		if err != nil {
 			return "", "", fmt.Errorf("upload article cover: %w", err)

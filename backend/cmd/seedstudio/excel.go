@@ -394,8 +394,8 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 			add(sheetAccounts, a.RowNum, "bio", "error", "bio exceeds 160 chars")
 		}
 		if a.AvatarFile != "" {
-			if _, err := os.Stat(resolveMediaPath(mediaRootDir, a.AvatarFile)); err != nil {
-				add(sheetAccounts, a.RowNum, "avatar_file", "error", "avatar file not found: "+a.AvatarFile)
+			if msg := checkMediaFile(mediaRootDir, a.AvatarFile); msg != "" {
+				add(sheetAccounts, a.RowNum, "avatar_file", "error", "avatar: "+msg)
 			}
 		}
 	}
@@ -417,8 +417,8 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 			add(sheetCommunities, c.RowNum, "owner_key", "error", "unknown owner_key "+c.OwnerKey)
 		}
 		if c.AvatarFile != "" {
-			if _, err := os.Stat(resolveMediaPath(mediaRootDir, c.AvatarFile)); err != nil {
-				add(sheetCommunities, c.RowNum, "avatar_file", "error", "community avatar not found: "+c.AvatarFile)
+			if msg := checkMediaFile(mediaRootDir, c.AvatarFile); msg != "" {
+				add(sheetCommunities, c.RowNum, "avatar_file", "error", "community avatar: "+msg)
 			}
 		}
 	}
@@ -456,8 +456,8 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 			}
 		}
 		for _, mf := range p.MediaFiles {
-			if _, err := os.Stat(resolveMediaPath(mediaRootDir, mf)); err != nil {
-				add(sheetPosts, p.RowNum, "media_files", "error", "media file not found: "+mf)
+			if msg := checkMediaFile(mediaRootDir, mf); msg != "" {
+				add(sheetPosts, p.RowNum, "media_files", "error", "media file: "+msg)
 			}
 		}
 		if p.ScheduledAt != "" {
@@ -487,8 +487,8 @@ func ValidateWorkbook(wb *Workbook, mediaRootDir string) []ValidationIssue {
 			add(sheetArticles, a.RowNum, "body_markdown", "error", "body_markdown is required")
 		}
 		if a.CoverFile != "" {
-			if _, err := os.Stat(resolveMediaPath(mediaRootDir, a.CoverFile)); err != nil {
-				add(sheetArticles, a.RowNum, "cover_file", "error", "cover file not found: "+a.CoverFile)
+			if msg := checkMediaFile(mediaRootDir, a.CoverFile); msg != "" {
+				add(sheetArticles, a.RowNum, "cover_file", "error", "cover: "+msg)
 			}
 		}
 	}
@@ -593,12 +593,59 @@ func WriteBackWorkbook(origBytes []byte, wb *Workbook) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-func resolveMediaPath(root, p string) string {
+// resolveMediaPath is the local file a workbook cell names, inside the media folder root. A relative path is taken from
+// root; an absolute one must already be inside it. A path that leaves root (".." or a symlink out of it) is refused, so a
+// workbook from someone else cannot make Seed Studio read and upload any file on this machine. With no media folder set,
+// no local file is read.
+func resolveMediaPath(root, p string) (string, error) {
 	p = strings.TrimSpace(p)
-	if p == "" || filepath.IsAbs(p) || root == "" {
-		return p
+	root = strings.TrimSpace(root)
+	if p == "" {
+		return "", fmt.Errorf("empty file path")
 	}
-	return filepath.Join(root, p)
+	if root == "" {
+		return "", fmt.Errorf("set the media folder before using local file %q", p)
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("media folder %q: %w", root, err)
+	}
+	full := p
+	if !filepath.IsAbs(full) {
+		full = filepath.Join(absRoot, full)
+	}
+	full = filepath.Clean(full)
+	if !withinDir(realPath(absRoot), realPath(full)) {
+		return "", fmt.Errorf("%q is outside the media folder %s", p, root)
+	}
+	return full, nil
+}
+
+// realPath is p with its symlinks resolved, or p itself when it cannot be (a missing file is reported by the reader).
+func realPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
+}
+
+// withinDir reports whether path is dir or inside it (both absolute and clean).
+func withinDir(dir, path string) bool {
+	rel, err := filepath.Rel(dir, path)
+	return err == nil && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// checkMediaFile is the validation of one local file cell: "" when it resolves inside the media folder and exists,
+// otherwise the reason.
+func checkMediaFile(root, p string) string {
+	full, err := resolveMediaPath(root, p)
+	if err != nil {
+		return err.Error()
+	}
+	if _, err := os.Stat(full); err != nil {
+		return "file not found: " + p
+	}
+	return ""
 }
 
 func isEmptyRow(row []string) bool {

@@ -8,11 +8,18 @@ import (
 	"time"
 )
 
-// syncJob is one Excel sync running in the background, so a long run survives a closed tab or a browser timeout.
-// The dashboard polls GET /api/excel/sync/status for its events.
+// Job kinds. Only one job of any kind runs at a time: a reset never overlaps a sync.
+const (
+	jobSync  = "sync"
+	jobReset = "reset"
+)
+
+// syncJob is one long job (an Excel sync or an environment reset) running in the background, so a long run survives a
+// closed tab or a browser timeout. The dashboard polls GET /api/excel/sync/status for its events.
 type syncJob struct {
 	mu       sync.Mutex
 	id       string
+	kind     string
 	env      EnvName
 	dryRun   bool
 	started  time.Time
@@ -38,6 +45,7 @@ func (j *syncJob) snapshot(since int) map[string]any {
 	copy(evs, j.events[since:])
 	return map[string]any{
 		"id":       j.id,
+		"kind":     j.kind,
 		"env":      j.env,
 		"dryRun":   j.dryRun,
 		"running":  j.finished == nil,
@@ -54,27 +62,44 @@ func (j *syncJob) running() bool {
 	return j.finished == nil
 }
 
-// startSyncJob runs SyncWorkbook in the background. Only one sync runs at a time.
-func (s *Server) startSyncJob(wb *Workbook, raw []byte, opts SyncOptions) (*syncJob, error) {
+// startJob claims the job slot for a new job of kind on env. It fails while any job is running.
+func (s *Server) startJob(kind string, env EnvName, dryRun bool) (*syncJob, context.Context, error) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.job != nil && s.job.running() {
-		s.mu.Unlock()
-		return nil, fmt.Errorf("a sync is already running; wait for it or cancel it first")
+		return nil, nil, fmt.Errorf("a %s is already running; wait for it or cancel it first", s.job.kind)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &syncJob{
-		id:      fmt.Sprintf("sync_%d", time.Now().UnixNano()),
-		env:     s.vault.ActiveEnv(),
-		dryRun:  opts.DryRun,
+		id:      fmt.Sprintf("%s_%d", kind, time.Now().UnixNano()),
+		kind:    kind,
+		env:     env,
+		dryRun:  dryRun,
 		started: time.Now().UTC(),
 		cancel:  cancel,
 	}
 	s.job = job
-	s.mu.Unlock()
+	return job, ctx, nil
+}
+
+// finish marks the job done.
+func (j *syncJob) finish() {
+	now := time.Now().UTC()
+	j.mu.Lock()
+	j.finished = &now
+	j.mu.Unlock()
+}
+
+// startSyncJob runs SyncWorkbook on prof in the background. Only one job runs at a time.
+func (s *Server) startSyncJob(prof EnvProfile, wb *Workbook, raw []byte, opts SyncOptions) (*syncJob, error) {
+	job, ctx, err := s.startJob(jobSync, prof.Name, opts.DryRun)
+	if err != nil {
+		return nil, err
+	}
 
 	go func() {
-		defer cancel()
-		s.runner.SyncWorkbook(ctx, wb, opts, job.add)
+		defer job.cancel()
+		s.runner.SyncWorkbook(ctx, prof, wb, opts, job.add)
 		if ctx.Err() != nil {
 			job.add(SyncEvent{Timestamp: time.Now().Format("15:04:05"), Status: "error", Message: "sync cancelled; rows already done stay done"})
 		}
@@ -90,10 +115,7 @@ func (s *Server) startSyncJob(wb *Workbook, raw []byte, opts SyncOptions) (*sync
 				job.add(SyncEvent{Timestamp: time.Now().Format("15:04:05"), Status: "error", Message: "could not write statuses back to the workbook: " + err.Error()})
 			}
 		}
-		now := time.Now().UTC()
-		job.mu.Lock()
-		job.finished = &now
-		job.mu.Unlock()
+		job.finish()
 	}()
 	return job, nil
 }
@@ -122,7 +144,7 @@ func (s *Server) handleSyncStatus(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSyncCancel(w http.ResponseWriter, r *http.Request) {
 	job := s.currentJob()
 	if job == nil || !job.running() {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "no sync is running"})
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "nothing is running"})
 		return
 	}
 	job.cancel()
@@ -136,10 +158,7 @@ func (s *Server) QueueEnv() EnvName {
 	if prof.Name != EnvProd {
 		return prof.Name
 	}
-	s.mu.RLock()
-	unlocked := s.prodConfirmed != "" && s.prodConfirmed == prof.ProjectID
-	s.mu.RUnlock()
-	if !unlocked {
+	if !s.prodUnlocked(prof) {
 		return ""
 	}
 	return EnvProd

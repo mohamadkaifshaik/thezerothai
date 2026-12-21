@@ -48,6 +48,11 @@ type AuthManager struct {
 	vault      *Vault
 	httpClient *http.Client
 
+	// fbMu serializes building Firebase Admin Auth clients: the emulator host is a process environment variable
+	// (FIREBASE_AUTH_EMULATOR_HOST) that auth.NewClient reads once, so two environments provisioning at the same time
+	// could otherwise build a client against the other one's backend.
+	fbMu sync.Mutex
+
 	mu            sync.Mutex
 	appCheckToken string
 	appCheckExp   time.Time
@@ -61,16 +66,39 @@ func NewAuthManager(vault *Vault) *AuthManager {
 	}
 }
 
-func (a *AuthManager) firebaseApp(ctx context.Context, prof EnvProfile) (*firebase.App, error) {
+// authClient builds the Firebase Admin Auth client of prof. The emulator profile always targets the Auth emulator
+// (its URL, or the default 127.0.0.1:9099), so it can never fall through to a real project; dev and prod never do.
+// The client keeps the endpoint it was built with, so the lock covers only the build.
+func (a *AuthManager) authClient(ctx context.Context, prof EnvProfile) (*fbauth.Client, error) {
+	a.fbMu.Lock()
+	defer a.fbMu.Unlock()
+	var (
+		app *firebase.App
+		err error
+	)
 	if prof.Name == EnvEmulator {
-		if prof.AuthEmulatorURL != "" {
-			host := strings.TrimPrefix(strings.TrimPrefix(prof.AuthEmulatorURL, "http://"), "https://")
-			_ = os.Setenv("FIREBASE_AUTH_EMULATOR_HOST", host)
+		host := strings.TrimPrefix(strings.TrimPrefix(strings.TrimRight(prof.AuthEmulatorURL, "/"), "http://"), "https://")
+		if host == "" {
+			host = "127.0.0.1:9099"
 		}
-		return firebase.NewApp(ctx, &firebase.Config{ProjectID: prof.ProjectID}, option.WithoutAuthentication())
+		if err := os.Setenv("FIREBASE_AUTH_EMULATOR_HOST", host); err != nil {
+			return nil, fmt.Errorf("set auth emulator host: %w", err)
+		}
+		app, err = firebase.NewApp(ctx, &firebase.Config{ProjectID: prof.ProjectID}, option.WithoutAuthentication())
+	} else {
+		if err := os.Unsetenv("FIREBASE_AUTH_EMULATOR_HOST"); err != nil {
+			return nil, fmt.Errorf("unset auth emulator host: %w", err)
+		}
+		app, err = firebase.NewApp(ctx, &firebase.Config{ProjectID: prof.ProjectID})
 	}
-	_ = os.Unsetenv("FIREBASE_AUTH_EMULATOR_HOST")
-	return firebase.NewApp(ctx, &firebase.Config{ProjectID: prof.ProjectID})
+	if err != nil {
+		return nil, fmt.Errorf("init firebase app: %w", err)
+	}
+	c, err := app.Auth(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("init firebase auth: %w", err)
+	}
+	return c, nil
 }
 
 // EnsureFirebaseUser creates or updates the email/password Firebase Auth account (with EmailVerified=true)
@@ -104,13 +132,9 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 		}
 	}
 
-	app, err := a.firebaseApp(ctx, prof)
+	fbClient, err := a.authClient(ctx, prof)
 	if err != nil {
-		return VaultAccount{}, fmt.Errorf("init firebase app: %w", err)
-	}
-	fbClient, err := app.Auth(ctx)
-	if err != nil {
-		return VaultAccount{}, fmt.Errorf("init firebase auth: %w", err)
+		return VaultAccount{}, err
 	}
 
 	// Only ever update a Firebase user this vault created (matched by its stored UID). An email that already
@@ -161,7 +185,6 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 			params = params.Email(acc.Email)
 			// The cached ID token names the old email; sign in again with the new one.
 			acc.IDToken = ""
-			acc.RefreshToken = ""
 			acc.TokenExpiry = time.Time{}
 		}
 		u, err = fbClient.UpdateUser(ctx, u.UID, params)
@@ -227,10 +250,9 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 		return "", VaultAccount{}, fmt.Errorf("signInWithPassword HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 	var parsed struct {
-		IDToken      string `json:"idToken"`
-		RefreshToken string `json:"refreshToken"`
-		ExpiresIn    string `json:"expiresIn"`
-		LocalID      string `json:"localId"`
+		IDToken   string `json:"idToken"`
+		ExpiresIn string `json:"expiresIn"`
+		LocalID   string `json:"localId"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return "", VaultAccount{}, fmt.Errorf("parse signInWithPassword: %w", err)
@@ -239,8 +261,9 @@ func (a *AuthManager) GetIDToken(ctx context.Context, prof EnvProfile, accountKe
 	if secs <= 0 {
 		secs = 3600
 	}
+	// Only the short-lived ID token is kept: an expired one is replaced by signing in again with the vault password,
+	// so the long-lived refresh token is never written to disk.
 	acc.IDToken = parsed.IDToken
-	acc.RefreshToken = parsed.RefreshToken
 	acc.TokenExpiry = time.Now().Add(time.Duration(secs) * time.Second)
 	if acc.UID == "" && parsed.LocalID != "" {
 		acc.UID = parsed.LocalID

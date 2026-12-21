@@ -54,7 +54,7 @@ func TestNativeScheduleKeepsAMargin(t *testing.T) {
 }
 
 func TestResetRefusesProdAndNeedsConfirmation(t *testing.T) {
-	_, v, q, h := newTestServer(t)
+	srv, v, q, h := newTestServer(t)
 	_ = v.UpsertAccount(EnvEmulator, VaultAccount{AccountKey: "acc01", Email: "a@b.c"}) // never provisioned: no UID
 	_ = v.SetCommunityID(EnvEmulator, "c1", "1234567890123456789")
 	_ = v.SetPostID(EnvEmulator, "p1", "1234567890123456780")
@@ -67,8 +67,12 @@ func TestResetRefusesProdAndNeedsConfirmation(t *testing.T) {
 		t.Fatalf("wrong confirmation: expected 400, got %d", rec.Code)
 	}
 	rec := postJSON(t, h, "/api/reset", `{"confirm":"emulator"}`)
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusAccepted {
 		t.Fatalf("reset: %d %s", rec.Code, rec.Body.String())
+	}
+	waitForSync(t, srv) // the reset runs as a background job
+	if job := srv.currentJob(); job == nil || job.kind != jobReset {
+		t.Fatalf("job = %+v, want the reset", job)
 	}
 	if st := v.Stats(EnvEmulator); st["communities"] != 0 || st["posts"] != 0 || len(v.ListAccounts(EnvEmulator)) != 0 {
 		t.Fatalf("emulator not cleared: %v", st)

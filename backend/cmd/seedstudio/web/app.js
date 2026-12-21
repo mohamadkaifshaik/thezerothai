@@ -321,23 +321,53 @@ $("btnSyncCancel").addEventListener("click", async () => {
   }
 });
 
-// A sync started before this tab was opened (or before a reload) is picked up again.
+// A sync or reset started before this tab was opened (or before a reload) is picked up again.
 (async () => {
   try {
     const st = await api("/api/excel/sync/status");
-    if (st.running) {
+    if (st.running && st.kind === "reset") {
+      $("resetLog").textContent = "Reset in progress...\n";
+      await followReset();
+    } else if (st.running) {
       $("syncLog").textContent = "Sync in progress...\n";
       await followSync(st.dryRun);
     }
-  } catch (_) { /* no sync yet */ }
+  } catch (_) { /* no job yet */ }
 })();
+
+// Polls the background reset until it finishes. The reset itself keeps running if the tab closes.
+async function followReset() {
+  const log = $("resetLog");
+  log.classList.remove("hidden");
+  let next = 0;
+  let failed = 0;
+  try {
+    for (;;) {
+      const st = await api(`/api/excel/sync/status?since=${next}`);
+      if (st.events && st.events.length) {
+        failed += st.events.filter((e) => e.status === "error").length;
+        log.textContent += (log.textContent.endsWith("\n") || !log.textContent ? "" : "\n") + formatEvents(st.events);
+        log.scrollTop = log.scrollHeight;
+      }
+      next = st.next || next;
+      if (!st.running) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await refreshState();
+    loadAccountsAndAllowlist();
+    showToast(failed ? "Reset finished with errors; see the log" : "Environment reset");
+  } catch (e) {
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+  }
+}
 
 $("btnReset").addEventListener("click", async () => {
   const log = $("resetLog");
   try {
     const pv = await api("/api/reset/preview");
     if (!pv.allowed) {
-      showToast("Production cannot be reset from Seed Studio.", true);
+      showToast(pv.reason || "This environment cannot be reset from Seed Studio.", true);
       return;
     }
     const s = pv.stats || {};
@@ -346,16 +376,13 @@ $("btnReset").addEventListener("click", async () => {
       `and cancels ${pv.queuePending || 0} pending queue item(s). It cannot be undone.\n\nType "${pv.env}" to confirm.`);
     if (typed === null) return;
     log.classList.remove("hidden");
-    log.textContent = "Resetting...";
-    const res = await api("/api/reset", {
+    log.textContent = "Resetting...\n";
+    await api("/api/reset", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ confirm: typed.trim() }),
     });
-    log.textContent = formatEvents(res.events);
-    await refreshState();
-    loadAccountsAndAllowlist();
-    showToast(res.failed ? `${res.failed} account(s) could not be deleted; see the log` : "Environment reset");
+    await followReset();
   } catch (e) {
     log.classList.remove("hidden");
     log.textContent += "\nERROR: " + e.message;

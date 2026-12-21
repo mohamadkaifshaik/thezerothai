@@ -19,22 +19,48 @@ import (
 // can never be reset from here.
 
 func (s *Server) handleResetPreview(w http.ResponseWriter, r *http.Request) {
-	env := s.vault.ActiveEnv()
-	_, items := s.queue.Snapshot(env)
+	prof := s.vault.ActiveProfile()
+	_, items := s.queue.Snapshot(prof.Name)
 	pending := 0
 	for _, it := range items {
 		if it.Status == "pending" {
 			pending++
 		}
 	}
+	reason := s.resetRefusal(prof)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"env":          env,
-		"allowed":      env != EnvProd,
-		"stats":        s.vault.Stats(env),
+		"env":          prof.Name,
+		"allowed":      reason == "",
+		"reason":       reason,
+		"stats":        s.vault.Stats(prof.Name),
 		"queuePending": pending,
 	})
 }
 
+// resetRefusal is why prof may not be reset ("" when it may). Never prod, and never a profile that points at prod's
+// project or API: the name alone is not enough, since the dev or emulator profile can be edited to prod's values.
+func (s *Server) resetRefusal(prof EnvProfile) string {
+	if prof.Name == EnvProd {
+		return "Production cannot be reset from Seed Studio."
+	}
+	_, profiles, _ := s.vault.Profiles()
+	prodProf := profiles[EnvProd]
+	if prodProf.ProjectID != "" && strings.EqualFold(strings.TrimSpace(prof.ProjectID), strings.TrimSpace(prodProf.ProjectID)) {
+		return fmt.Sprintf("The %s profile uses production's project ID %q; fix it in Environment Settings before resetting.", prof.Name, prodProf.ProjectID)
+	}
+	if u := normalizeURL(prodProf.APIURL); u != "" && normalizeURL(prof.APIURL) == u {
+		return fmt.Sprintf("The %s profile points at production's API %q; fix it in Environment Settings before resetting.", prof.Name, prodProf.APIURL)
+	}
+	return ""
+}
+
+// normalizeURL is a URL compared loosely: trimmed, lower case, without a trailing slash.
+func normalizeURL(u string) string {
+	return strings.TrimRight(strings.ToLower(strings.TrimSpace(u)), "/")
+}
+
+// handleReset checks the confirmation and starts the reset as a background job (one job at a time, so never during a
+// sync); the dashboard follows it on GET /api/excel/sync/status like a sync, and closing the tab does not stop it.
 func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Confirm string `json:"confirm"`
@@ -44,29 +70,43 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prof := s.vault.ActiveProfile()
-	if prof.Name == EnvProd {
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "Production cannot be reset from Seed Studio."})
+	if reason := s.resetRefusal(prof); reason != "" {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": reason})
 		return
 	}
 	if strings.TrimSpace(body.Confirm) != string(prof.Name) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": fmt.Sprintf("Type %q to confirm the reset.", prof.Name)})
 		return
 	}
-	if job := s.currentJob(); job != nil && job.running() {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "A sync is running; wait for it or cancel it first."})
+	job, ctx, err := s.startJob(jobReset, prof.Name, false)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
 		return
 	}
+	go func() {
+		defer job.cancel()
+		s.runReset(ctx, prof, job.add)
+		job.finish()
+	}()
+	writeJSON(w, http.StatusAccepted, job.snapshot(0))
+}
 
-	cancelled := s.queue.CancelPendingForEnv(prof.Name)
-	var events []SyncEvent
+// runReset deletes every vault account of prof's environment and, once none is left, forgets the environment's
+// mappings. A cancel stops before the next account; the accounts already deleted stay deleted.
+func (s *Server) runReset(ctx context.Context, prof EnvProfile, emit func(SyncEvent)) {
 	logEvt := func(key, status, msg string) {
-		events = append(events, SyncEvent{Timestamp: time.Now().Format("15:04:05"), Sheet: "Reset", Key: key, Status: status, Message: msg})
+		emit(SyncEvent{Timestamp: time.Now().Format("15:04:05"), Sheet: "Reset", Key: key, Status: status, Message: msg})
 	}
+	cancelled := s.queue.CancelPendingForEnv(prof.Name)
 	logEvt("queue", "ok", fmt.Sprintf("cancelled %d pending queue item(s)", cancelled))
 
 	failed := 0
 	for _, acc := range s.vault.ListAccounts(prof.Name) {
-		if err := s.deleteSeedAccount(r.Context(), prof, acc); err != nil {
+		if ctx.Err() != nil {
+			logEvt("reset", "error", "reset cancelled; the accounts deleted so far stay deleted, run it again for the rest")
+			return
+		}
+		if err := s.deleteSeedAccount(ctx, prof, acc); err != nil {
 			failed++
 			logEvt(acc.AccountKey, "error", err.Error())
 			continue
@@ -75,18 +115,15 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Keep the mappings while any account is left, so a retry still knows what is there.
-	if failed == 0 {
-		if err := s.vault.ResetEnv(prof.Name); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error(), "events": events})
-			return
-		}
-		logEvt("vault", "ok", "cleared this environment's accounts, communities, lists, posts and articles")
+	if failed > 0 {
+		logEvt("vault", "error", fmt.Sprintf("%d account(s) could not be deleted; the vault keeps this environment's mappings so you can run the reset again", failed))
+		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"events": events,
-		"failed": failed,
-		"stats":  s.vault.Stats(prof.Name),
-	})
+	if err := s.vault.ResetEnv(prof.Name); err != nil {
+		logEvt("vault", "error", err.Error())
+		return
+	}
+	logEvt("vault", "ok", "cleared this environment's accounts, communities, lists, posts and articles")
 }
 
 // deleteSeedAccount asks the API to delete one vault account and drops it from the vault. An account that was never

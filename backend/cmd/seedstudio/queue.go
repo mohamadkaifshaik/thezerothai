@@ -121,6 +121,18 @@ func (q *DripQueue) Snapshot(env EnvName) (bool, []QueueItem) {
 	return q.data.Paused, out
 }
 
+// Item returns a copy of one queue item.
+func (q *DripQueue) Item(id string) (QueueItem, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, it := range q.data.Items {
+		if it.ID == id {
+			return it, true
+		}
+	}
+	return QueueItem{}, false
+}
+
 func (q *DripQueue) SetPaused(paused bool) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()

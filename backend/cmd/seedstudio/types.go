@@ -45,19 +45,18 @@ type EnvProfile struct {
 // VaultAccount holds local-only credentials and runtime state for one managed account.
 // Passwords and tokens are stored strictly in .seedstudio/vault.json (git-ignored), never in Excel.
 type VaultAccount struct {
-	AccountKey   string    `json:"accountKey"`
-	Email        string    `json:"email"`
-	Password     string    `json:"password"`
-	UID          string    `json:"uid,omitempty"`
-	PublicID     string    `json:"publicId,omitempty"`
-	Handle       string    `json:"handle,omitempty"`
-	DisplayName  string    `json:"displayName,omitempty"`
-	Niche        string    `json:"niche,omitempty"`
-	Paused       bool      `json:"paused,omitempty"`
-	IDToken      string    `json:"idToken,omitempty"`
-	RefreshToken string    `json:"refreshToken,omitempty"`
-	TokenExpiry  time.Time `json:"tokenExpiry,omitempty"`
-	LastSyncAt   time.Time `json:"lastSyncAt,omitempty"`
+	AccountKey  string    `json:"accountKey"`
+	Email       string    `json:"email"`
+	Password    string    `json:"password"`
+	UID         string    `json:"uid,omitempty"`
+	PublicID    string    `json:"publicId,omitempty"`
+	Handle      string    `json:"handle,omitempty"`
+	DisplayName string    `json:"displayName,omitempty"`
+	Niche       string    `json:"niche,omitempty"`
+	Paused      bool      `json:"paused,omitempty"`
+	IDToken     string    `json:"idToken,omitempty"`
+	TokenExpiry time.Time `json:"tokenExpiry,omitempty"`
+	LastSyncAt  time.Time `json:"lastSyncAt,omitempty"`
 }
 
 // VaultFile is the root structure of .seedstudio/vault.json.

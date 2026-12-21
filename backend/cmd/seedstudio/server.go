@@ -112,15 +112,20 @@ func isLoopbackHost(hostport string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-func (s *Server) requireWriteUnlocked(w http.ResponseWriter) bool {
+// requireWriteUnlocked is the prod lock of a write to the active environment. It returns the profile it checked, so the
+// handler writes with exactly that one even if the environment is switched while it runs.
+func (s *Server) requireWriteUnlocked(w http.ResponseWriter) (EnvProfile, bool) {
 	prof := s.vault.ActiveProfile()
+	return prof, s.requireWriteUnlockedFor(w, prof)
+}
+
+// requireWriteUnlockedFor is the prod lock of a write to prof, whichever environment is active: a prod profile is
+// writable only once the founder typed its project ID in this session. Otherwise it writes the 403 and returns false.
+func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile) bool {
 	if prof.Name != EnvProd {
 		return true
 	}
-	s.mu.RLock()
-	confirmed := s.prodConfirmed
-	s.mu.RUnlock()
-	if confirmed != prof.ProjectID || prof.ProjectID == "" {
+	if !s.prodUnlocked(prof) {
 		writeJSON(w, http.StatusForbidden, map[string]any{
 			"error": fmt.Sprintf("Production writes are locked. Confirm project ID %q in the Environment bar first.", prof.ProjectID),
 		})
@@ -129,11 +134,18 @@ func (s *Server) requireWriteUnlocked(w http.ResponseWriter) bool {
 	return true
 }
 
+// prodUnlocked reports whether prod writes to prof are unlocked: the confirmed project ID is prof's (and not empty).
+func (s *Server) prodUnlocked(prof EnvProfile) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return prof.ProjectID != "" && s.prodConfirmed == prof.ProjectID
+}
+
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	active, profiles, mediaRoot := s.vault.Profiles()
 	paused, items := s.queue.Snapshot(active)
+	prodOK := s.prodUnlocked(profiles[EnvProd])
 	s.mu.RLock()
-	prodOK := s.prodConfirmed == profiles[EnvProd].ProjectID && profiles[EnvProd].ProjectID != ""
 	hasWB := s.lastWorkbook != nil
 	s.mu.RUnlock()
 
@@ -274,7 +286,8 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	if !opts.DryRun && !s.requireWriteUnlocked(w) {
+	prof := s.vault.ActiveProfile()
+	if !opts.DryRun && !s.requireWriteUnlockedFor(w, prof) {
 		return
 	}
 	s.mu.RLock()
@@ -298,7 +311,7 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 
 	// The sync runs in the background (a big workbook with media can take many minutes); the dashboard polls
 	// /api/excel/sync/status for its events.
-	job, err := s.startSyncJob(wb, raw, opts)
+	job, err := s.startSyncJob(prof, wb, raw, opts)
 	if err != nil {
 		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
 		return
@@ -346,7 +359,8 @@ func (s *Server) handlePauseAccount(w http.ResponseWriter, r *http.Request) {
 // handleQuickMediaUpload lets the user drag-and-drop any photo, GIF, or MP4 video right in the dashboard
 // for the chosen persona and immediately get back a READY Dzeroth media_id.
 func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) {
-	if !s.requireWriteUnlocked(w) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 101<<20)
@@ -378,7 +392,6 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	prof := s.vault.ActiveProfile()
 	pc, err := s.auth.ClientFor(r.Context(), prof, accountKey)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -397,7 +410,8 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
-	if !s.requireWriteUnlocked(w) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -417,7 +431,6 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	prof := s.vault.ActiveProfile()
 	row := PostRow{
 		RowID:            fmt.Sprintf("quick_%d", time.Now().UnixNano()),
 		AccountKey:       body.AccountKey,
@@ -457,7 +470,8 @@ func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
-	if !s.requireWriteUnlocked(w) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -472,7 +486,6 @@ func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	prof := s.vault.ActiveProfile()
 	row := ArticleRow{
 		RowID:        fmt.Sprintf("quick_art_%d", time.Now().UnixNano()),
 		AccountKey:   body.AccountKey,
@@ -520,14 +533,22 @@ func (s *Server) handleToggleQueue(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRunQueueItem(w http.ResponseWriter, r *http.Request) {
-	if !s.requireWriteUnlocked(w) {
-		return
-	}
 	var body struct {
 		ID string `json:"id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	// The item runs against its own environment (ExecuteQueueItem), not the active one, so that is the lock to check:
+	// a prod item stays locked even while dev is active.
+	queued, found := s.queue.Item(body.ID)
+	if !found {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("queue item %q not found", body.ID)})
+		return
+	}
+	_, profiles, _ := s.vault.Profiles()
+	if !s.requireWriteUnlockedFor(w, profiles[queued.Env]) {
 		return
 	}
 	item, err := s.queue.RunNow(r.Context(), body.ID)
