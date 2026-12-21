@@ -296,7 +296,12 @@ class _ProfileViewState extends State<_ProfileView> {
                   ),
                   if (tick != null) ...[
                     const SizedBox(width: AppSpacing.xs),
-                    VerifiedBadge(kind: tick),
+                    VerifiedBadge(
+                      kind: tick,
+                      nameStyle: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ],
               ),

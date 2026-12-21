@@ -324,7 +324,11 @@ class NotificationRow extends StatelessWidget {
                                               const EdgeInsetsDirectional.only(
                                                 start: AppSpacing.xs,
                                               ),
-                                          child: VerifiedBadge(kind: verified),
+                                          child: VerifiedBadge(
+                                            kind: verified,
+                                            nameStyle: body,
+                                            inTextSpan: true,
+                                          ),
                                         ),
                                       ),
                                     if (subjectTail.isNotEmpty)

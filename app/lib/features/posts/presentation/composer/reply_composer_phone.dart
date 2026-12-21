@@ -452,7 +452,14 @@ class _ReplyTargetPost extends StatelessWidget {
                         ),
                         if (verified != null) ...[
                           const SizedBox(width: AppSpacing.xs),
-                          VerifiedBadge(kind: verified),
+                          VerifiedBadge(
+                            kind: verified,
+                            nameStyle: base.copyWith(
+                              color: ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            onBaseline: true,
+                          ),
                         ],
                         if (meta.isNotEmpty)
                           Flexible(

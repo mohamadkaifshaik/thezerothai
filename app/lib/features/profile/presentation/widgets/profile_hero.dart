@@ -500,7 +500,12 @@ class _ProfileHero extends StatelessWidget {
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
                     // On the navy band in both themes.
-                    child: VerifiedBadge(kind: kind, onDark: true),
+                    child: VerifiedBadge(
+                      kind: kind,
+                      onDark: true,
+                      nameStyle: TextStyle(fontSize: m.nameSize),
+                      inTextSpan: true,
+                    ),
                   ),
                 ],
                 if (profile.isPrivate) ...[

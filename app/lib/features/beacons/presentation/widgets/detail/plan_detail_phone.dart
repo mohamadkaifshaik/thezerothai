@@ -94,7 +94,10 @@ class PlanDetailPhone extends StatelessWidget {
                             ),
                             if (verified != null) ...[
                               const SizedBox(width: AppSpacing.xs),
-                              VerifiedBadge(kind: verified),
+                              VerifiedBadge(
+                                kind: verified,
+                                nameStyle: _valueStyle(theme),
+                              ),
                             ],
                           ],
                         ),

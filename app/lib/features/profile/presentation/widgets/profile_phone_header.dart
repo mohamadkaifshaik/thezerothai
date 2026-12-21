@@ -373,7 +373,13 @@ class _ProfilePhoneHeader extends StatelessWidget {
                   const TextSpan(text: '  '),
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
-                    child: VerifiedBadge(kind: kind),
+                    child: VerifiedBadge(
+                      kind: kind,
+                      nameStyle: const TextStyle(
+                        fontSize: AppProfilePhone.nameSize,
+                      ),
+                      inTextSpan: true,
+                    ),
                   ),
                 ],
                 if (profile.isPrivate) ...[

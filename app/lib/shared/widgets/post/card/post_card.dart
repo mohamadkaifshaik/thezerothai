@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -77,6 +76,7 @@ import '../menus/post_moderation_control.dart';
 import '../menus/post_pin_control.dart';
 import 'post_views_stat.dart';
 import '../../user/protected_badge.dart';
+import '../../user/centred_on_text_line.dart';
 import '../../user/verified_badge.dart';
 import '../../user/follow_button.dart';
 import '../gates/protected_post_box.dart';
@@ -786,8 +786,7 @@ class PostCard extends StatelessWidget {
         ),
       if ((isRepost ? embedded!.contentLabel : _post.contentLabel) !=
               pb.ContentLabel.CONTENT_LABEL_UNSPECIFIED ||
-          (!showsMedia &&
-              (isRepost ? embedded!.madeWithAi : _post.madeWithAi)))
+          (!showsMedia && (isRepost ? embedded!.madeWithAi : _post.madeWithAi)))
         Padding(
           padding: const EdgeInsets.only(top: AppSpacing.xs),
           child: Wrap(
@@ -795,9 +794,7 @@ class PostCard extends StatelessWidget {
             runSpacing: AppSpacing.xs,
             children: [
               PostContentLabelBadge(
-                label: isRepost
-                    ? embedded!.contentLabel
-                    : _post.contentLabel,
+                label: isRepost ? embedded!.contentLabel : _post.contentLabel,
               ),
               if (!showsMedia &&
                   (isRepost ? embedded!.madeWithAi : _post.madeWithAi))

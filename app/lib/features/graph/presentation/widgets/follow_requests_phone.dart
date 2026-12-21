@@ -186,7 +186,15 @@ class _PhoneRequestRow extends StatelessWidget {
             // The name gives way first; the tick and the lock stay.
             if (verified != null) ...[
               const SizedBox(width: 4),
-              VerifiedBadge(kind: verified),
+              VerifiedBadge(
+                kind: verified,
+                nameStyle: _requestText(
+                  15,
+                  colors.onSurface,
+                  weight: FontWeight.w700,
+                  height: 18 / 15,
+                ),
+              ),
             ],
             if (user.isPrivate && !gone) ...[
               const SizedBox(width: 4),

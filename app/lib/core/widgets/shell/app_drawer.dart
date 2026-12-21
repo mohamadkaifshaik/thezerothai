@@ -268,7 +268,11 @@ class _AccountHeader extends StatelessWidget {
                             ),
                             if (tick != null) ...[
                               const SizedBox(width: AppSpacing.xs),
-                              VerifiedBadge(kind: tick),
+                              VerifiedBadge(
+                                kind: tick,
+                                nameStyle: theme.textTheme.headlineSmall
+                                    ?.copyWith(fontWeight: FontWeight.w600),
+                              ),
                             ],
                           ],
                         ),

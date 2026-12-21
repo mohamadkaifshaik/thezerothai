@@ -230,7 +230,10 @@ class PlanSummary extends StatelessWidget {
                                   ),
                                   if (organiserTick != null) ...[
                                     const SizedBox(width: AppSpacing.xs),
-                                    VerifiedBadge(kind: organiserTick),
+                                    VerifiedBadge(
+                                      kind: organiserTick,
+                                      nameStyle: theme.textTheme.titleSmall,
+                                    ),
                                   ],
                                 ],
                               ),
