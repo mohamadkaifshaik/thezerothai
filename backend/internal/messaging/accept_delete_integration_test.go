@@ -549,14 +549,23 @@ func TestAcceptVsSend_Race(t *testing.T) {
 			e.tick(time.Minute)
 			var wg sync.WaitGroup
 			var accErr, sendErr error
-			svcA := e.newService()
+			svcA, svcS := e.newService(), e.newService()
+			sendReq := toUser(skey(500), bob, "racing")
 			wg.Add(2)
 			go func() { defer wg.Done(); accErr = e.accept(svcA, bob, id) }()
 			go func() {
 				defer wg.Done()
-				_, sendErr = e.sendOn(e.newService(), alice, toUser(skey(500), bob, "racing"))
+				_, sendErr = e.sendOn(svcS, alice, sendReq)
 			}()
 			wg.Wait()
+			// A lost transaction is UNAVAILABLE busy ("outcome unknown, retry"): the client retries accept (idempotent by
+			// state) and send (same idempotency key), and the invariants below must hold after that retry.
+			if outcome(accErr) == "busy" {
+				accErr = e.accept(svcA, bob, id)
+			}
+			if outcome(sendErr) == "busy" {
+				_, sendErr = e.sendOn(svcS, alice, sendReq)
+			}
 			if accErr != nil || sendErr != nil {
 				t.Fatalf("accept = %v, send = %v", accErr, sendErr)
 			}
