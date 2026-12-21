@@ -89,7 +89,7 @@ func (f ProfileField) storedPaths() []string {
 	case ProfileFieldWebsite:
 		return []string{"website"}
 	case ProfileFieldLocation:
-		return []string{"location"}
+		return []string{"location", "locationCityId"}
 	case ProfileFieldAvatar:
 		return []string{"avatarUrl", "avatarThumbUrl"}
 	case ProfileFieldBio:
@@ -170,7 +170,7 @@ func (r *FirestoreRepo) ClearProfileFields(ctx context.Context, uid string, fiel
 			return ErrStatusConflict
 		}
 		stored := map[string]string{
-			"website": d.Website, "location": d.Location, "bio": d.Bio,
+			"website": d.Website, "location": d.Location, "locationCityId": d.LocationCityID, "bio": d.Bio,
 			"avatarUrl": d.AvatarURL, "avatarThumbUrl": d.AvatarThumbURL,
 			"profileStatus": d.ProfileStatus,
 		}

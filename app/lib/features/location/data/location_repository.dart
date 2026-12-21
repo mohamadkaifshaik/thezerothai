@@ -52,6 +52,7 @@ class LocationRepository {
   final _changes = StreamController<LocationSettingsData>.broadcast();
   Future<LocationSettingsData>? _memo;
   LocationSettingsData? _lastWrite;
+  Future<void>? _writeTail;
   AreaCatalog? _catalog;
   int _seenEpoch;
 
@@ -68,6 +69,8 @@ class LocationRepository {
   void _sync() {
     if (_epoch.value == _seenEpoch) return;
     _seenEpoch = _epoch.value;
+    _pendingCatalog = null;
+    _writeTail = null;
     _lastWrite = null;
     _memo = null;
     _retryKey = null;
@@ -83,9 +86,31 @@ class LocationRepository {
     return _retryKey = _uuid.v4();
   }
 
-  void _settled() {
-    _retryKey = null;
-    _retryBody = null;
+  // Keep a withdrawal behind an earlier grant, even if two screens submit
+  // simultaneously. An account switch discards work that has not yet started.
+  Future<LocationSettingsData> _write(
+    Future<pb.LocationSettings> Function() send,
+  ) async {
+    _sync();
+    final epoch = _seenEpoch;
+    final previous = _writeTail;
+    final done = Completer<void>();
+    _writeTail = done.future;
+    try {
+      if (previous != null) await previous;
+      if (!_epoch.allows(epoch)) return const LocationSettingsData();
+      final settings = await send();
+      if (!_epoch.allows(epoch)) return const LocationSettingsData();
+      _retryKey = null;
+      _retryBody = null;
+      final data = _lastWrite = _map(settings);
+      _memo = Future.value(data);
+      if (!_changes.isClosed) _changes.add(data);
+      return data;
+    } finally {
+      if (identical(_writeTail, done.future)) _writeTail = null;
+      done.complete();
+    }
   }
 
   /// The caller's settings; one read per session unless [refresh].
@@ -130,9 +155,7 @@ class LocationRepository {
   Future<LocationSettingsData> setArea(
     String areaId, {
     ConsentGrantData? consent,
-  }) async {
-    _sync();
-    final epoch = _seenEpoch;
+  }) => _write(() async {
     final key = _keyFor(
       'set|$areaId|${consent?.copyVersion}|${consent?.adultConfirmed}',
     );
@@ -150,39 +173,38 @@ class LocationRepository {
         ),
       ),
     );
-    _settled();
-    return _publish(_map(response.settings), epoch);
-  }
+    return response.settings;
+  });
 
   /// Withdraws: deletes the area and logs the withdrawal.
-  Future<LocationSettingsData> clearArea() async {
-    _sync();
-    final epoch = _seenEpoch;
+  Future<LocationSettingsData> clearArea() => _write(() async {
     final key = _keyFor('clear');
     final response = await guardApiCall(
       () => _apiClient.location.clearArea(
         pb.ClearAreaRequest(idempotencyKey: key),
       ),
     );
-    _settled();
-    return _publish(_map(response.settings), epoch);
-  }
+    return response.settings;
+  });
 
-  LocationSettingsData _publish(LocationSettingsData data, int epoch) {
-    if (epoch == _epoch.value) {
-      _lastWrite = data;
-      _memo = Future.value(data);
-      if (!_changes.isClosed) _changes.add(data);
-    }
-    return data;
-  }
+  Future<AreaCatalog>? _pendingCatalog;
 
   /// The whole catalogue, paged to the end; cached by `version` (a
   /// `not_modified` answer keeps the cache). The last catalogue is also kept
   /// on the device when a [AreaCatalogCache] is given: it seeds
   /// `known_version` after a restart and answers when the network fails
   /// (the picker works offline).
-  Future<AreaCatalog> catalog() async {
+  Future<AreaCatalog> catalog() {
+    _sync();
+    final pending = _pendingCatalog;
+    if (pending != null) return pending;
+    final epoch = _epoch.value;
+    return _pendingCatalog = _loadCatalog().whenComplete(() {
+      if (epoch == _epoch.value) _pendingCatalog = null;
+    });
+  }
+
+  Future<AreaCatalog> _loadCatalog() async {
     await _readCatalogCache();
     final cached = _catalog;
     try {
@@ -208,6 +230,9 @@ class LocationRepository {
 
   Future<AreaCatalog> _fetchCatalog(AreaCatalog? cached) async {
     final areas = <AreaEntry>[];
+    final visited = <String>{};
+    final ids = <String>{};
+    const invalid = UnknownApiException('Could not refresh places. Try again.');
     var token = '';
     var version = 0;
     do {
@@ -222,8 +247,26 @@ class LocationRepository {
           ),
         ),
       );
-      if (response.notModified && cached != null) return cached;
-      version = response.version.toInt();
+      final pageVersion = response.version.toInt();
+      if (response.notModified) {
+        if (token.isNotEmpty ||
+            cached == null ||
+            cached.version != pageVersion) {
+          throw invalid;
+        }
+        return cached;
+      }
+      if (pageVersion <= 0 ||
+          (token.isNotEmpty && version != pageVersion) ||
+          areas.length + response.areas.length > 800 ||
+          (response.areas.isEmpty && response.nextPageToken.isNotEmpty) ||
+          response.areas.any(
+            (area) => area.areaId.isEmpty || !ids.add(area.areaId),
+          ) ||
+          !visited.add(response.nextPageToken)) {
+        throw invalid;
+      }
+      version = pageVersion;
       areas.addAll(response.areas.map(_entry));
       token = response.nextPageToken;
     } while (token.isNotEmpty);

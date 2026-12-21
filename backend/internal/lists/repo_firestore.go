@@ -28,12 +28,6 @@ const (
 	rpcCreateList = "CreateList"
 	rpcUpdateList = "UpdateList"
 	rpcDeleteList = "DeleteList"
-
-	// txTimeout bounds one list transaction (all attempts); maxTxRuns bounds the outer re-runs after the SDK's own attempts
-	// lost the lock race. A list doc has one writer (its owner), so contention is a double tap, not a hot document.
-	txTimeout = 5 * time.Second
-	maxTxRuns = 3
-	txBackoff = 20 * time.Millisecond
 )
 
 // listDoc is lists/{listId}. memberIds is always written as an array (never null) and stays indexed: the
@@ -101,13 +95,7 @@ func (r *FirestoreRepo) ready() error {
 // run is one list transaction with bounded re-runs. A same-key request that committed first leaves AlreadyExists on this
 // one's idempotency Create; the transaction is run once more, finds the record and replays it.
 func (r *FirestoreRepo) run(ctx context.Context, fn store.TxnFunc) (int, error) {
-	cfg := store.TxnRetry{Timeout: txTimeout, MaxRuns: maxTxRuns, Backoff: txBackoff}
-	attempts, err := store.RunTransactionRetry(ctx, r.client, cfg, fn)
-	if status.Code(err) == codes.AlreadyExists {
-		again, err2 := store.RunTransactionRetry(ctx, r.client, cfg, fn)
-		return attempts + again, err2
-	}
-	return attempts, err
+	return store.RunIdempotentTransaction(ctx, r.client, fn)
 }
 
 // headerResult is the Result map of an idempotency record: the list id only (security review L-3). A record outlives the

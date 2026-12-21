@@ -7,6 +7,34 @@ import (
 	"time"
 )
 
+// BenchmarkRollup measures local aggregation under a dense, all-category
+// workload. The emulator tests exercise publication and lease correctness.
+func BenchmarkRollup(b *testing.B) {
+	for _, n := range []int{1000, 10000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+			repo := newMemRepo()
+			s := NewService(Deps{Repo: repo, Now: func() time.Time { return now }})
+			for i := range n {
+				uid := fmt.Sprintf("creator-%06d", i)
+				repo.profiles[uid] = optedIn(uid, fmt.Sprintf("city-%02d", i%100), fmt.Sprintf("state-%02d", i%10))
+				points := int64(i%31 + 1)
+				repo.daily[uid] = DailyScore{UID: uid, Day: ISTDay(now), UpdatedAt: now, Breakdown: ScoreBreakdown{
+					PostsPoints: points, ArticlesPoints: points, PlansPoints: points, VideosPoints: points, TotalPoints: 4 * points,
+				}}
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for b.Loop() {
+				res, err := s.RunRollup(b.Context())
+				if err != nil || res.UserRanksWritten != n*len(allCategories)*len(allScopes)*len(allWindows) {
+					b.Fatalf("rollup %+v: %v", res, err)
+				}
+			}
+		})
+	}
+}
+
 func TestRankCandidates_CompetitionRanksAndTieOrder(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	cands := []rollupCandidate{
@@ -171,6 +199,29 @@ func TestRollup_LeaseKeepsRunsApart(t *testing.T) {
 	}
 }
 
+func TestRollup_CancelledRunDoesNotPublishOrHoldLease(t *testing.T) {
+	s, r := rollupFixture(t, 1, []int{2})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := s.RunRollup(ctx); err == nil || r.meta != nil || len(r.leases) != 0 || r.snapshotWrites != 0 {
+		t.Fatalf("cancelled run err=%v meta=%v leases=%d writes=%d", err, r.meta, len(r.leases), r.snapshotWrites)
+	}
+}
+
+func TestRollup_RankPagesIncludeZeroScoreCreators(t *testing.T) {
+	s, r := rollupFixture(t, 1, []int{2})
+	for i := range 500 {
+		uid := fmt.Sprintf("empty%03d", i)
+		r.profiles[uid] = optedIn(uid, "in.hyd", "IN-TG")
+	}
+	if _, err := s.RunRollup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(r.rolledUp) != 501 || len(r.userRanks) != 16 || !r.rolledUp["empty499"] {
+		t.Fatalf("creators=%d ranks=%d", len(r.rolledUp), len(r.userRanks))
+	}
+}
+
 func TestRollup_OneRankDocumentPerCreator(t *testing.T) {
 	svc, repo := rollupFixture(t, 1, []int{6, 4})
 	if _, err := svc.RunRollup(context.Background()); err != nil {
@@ -186,9 +237,9 @@ func TestRollup_OneRankDocumentPerCreator(t *testing.T) {
 	if len(grouped) != 2 {
 		t.Fatalf("rank documents = %d, want one per creator", len(grouped))
 	}
-	// City, State and Country x week and month for "all" and "posts" (the only pillars with points).
-	if n := len(grouped["c00"].Ranks); n != 12 {
-		t.Fatalf("c00 ranks = %d, want 12", n)
+	// City, State, Country and Global x week and month for "all" and "posts" (the only pillars with points).
+	if n := len(grouped["c00"].Ranks); n != 16 {
+		t.Fatalf("c00 ranks = %d, want 16", n)
 	}
 }
 

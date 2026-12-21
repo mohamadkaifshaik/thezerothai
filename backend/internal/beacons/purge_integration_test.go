@@ -14,6 +14,7 @@ import (
 
 	"cloud.google.com/go/firestore"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/outbox"
 )
 
 // seedParticipant writes beacons/{id}/beaconParticipants/{uid} and the matching users/{uid}/beaconMemberships/{id} row.
@@ -326,5 +327,83 @@ func TestExport_WritesOrganisedBeaconsAndMemberships(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), host) {
 		t.Fatal("export names another user's uid")
+	}
+}
+
+func TestAttendanceAndSeatReplay(t *testing.T) {
+	e := newRepoEnv(t)
+	ctx := context.Background()
+	b := e.create(t, "host", "create", e.beaconAt("host", "", e.now.Add(time.Minute))).Beacon
+	for _, uid := range []string{"guest", "other"} {
+		if _, err := e.request(uid, "join", b.ID, "hi", 5, e.now); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.respond("host", uid, b.ID, uid, true, e.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type response struct {
+		at  time.Time
+		err error
+	}
+	ob := outbox.New(e.client, outbox.Config{})
+	awards := 0
+	var attendance time.Time
+	if err := ob.Handle(CheckInKind, NewCheckInHandler(e.repo, func(_ context.Context, owner, guest, id string, at time.Time) error {
+		if owner != "host" || guest != "guest" || id != b.ID {
+			return errors.New("wrong attendance")
+		}
+		awards++
+		attendance = at
+		return nil
+	})); err != nil {
+		t.Fatal(err)
+	}
+	ch := make(chan response, 2)
+	for i := range 2 {
+		go func() {
+			p := e.state("guest", rpcCheckIn, fmt.Sprint(i), b.ID, "guest", e.now.Add(time.Duration(i)*time.Second))
+			at, err := e.repo.CheckIn(ctx, p, ob)
+			ch <- response{at, err}
+		}()
+	}
+	x, y := <-ch, <-ch
+	if x.err != nil || y.err != nil || x.at.IsZero() || !x.at.Equal(y.at) {
+		t.Fatalf("check-in replay: %+v %+v", x, y)
+	}
+	key := outbox.Entry{Kind: CheckInKind, UID: "guest", Key: idempotency.Key("guest", rpcCheckIn, b.ID)}
+	for _, want := range []bool{true, false} {
+		if ok, err := ob.RunNow(ctx, key); err != nil || ok != want {
+			t.Fatalf("delivery %v %v", ok, err)
+		}
+	}
+	if awards != 1 || !attendance.Equal(x.at) {
+		t.Fatalf("awards=%d at=%v", awards, attendance)
+	}
+	rowsOut, err := e.repo.ExportMembershipsPage(ctx, "guest", "", 10)
+	if err != nil || len(rowsOut) != 1 || rowsOut[0].CheckedInAt == nil || !rowsOut[0].CheckedInAt.Equal(x.at) {
+		t.Fatalf("missing attendance in export %+v %v", rowsOut, err)
+	}
+	for range 2 {
+		if err := e.repo.releaseSeat(ctx, "guest", b.ID, e.repo.membershipRef("guest", b.ID)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := e.repo.GetBeacons(ctx, []string{b.ID})
+	if err != nil || rows[b.ID].AcceptedCount != 1 {
+		t.Fatalf("remaining seats %v %v", rows, err)
+	}
+	rev := b.Revision
+	title := "First"
+	p := UpdateParams{UID: "host", BeaconID: b.ID, Title: &title, ExpectedRevision: &rev, IdemKey: "edit", RequestHash: "first", Now: e.now}
+	if _, err = e.repo.Update(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = e.repo.Update(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	p.IdemKey = "stale"
+	if _, err = e.repo.Update(ctx, p); !errors.Is(err, errStaleRevision) {
+		t.Fatalf("stale edit %v", err)
 	}
 }

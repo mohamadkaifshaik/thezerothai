@@ -6,7 +6,7 @@
 //   - rankingsEvents/{eventKey} (35-day TTL deduplication ledger; notPersonal)
 //   - rankingsDaily/{uid}_{yyyymmdd} (45-day TTL per-creator daily breakdown; erased & exported on account deletion)
 //   - rankingsSnapshots/{boardKey} (materialized Top-10 public board snapshot; notPersonal)
-//   - rankingsUserRanks/{uid}_{boardKey} (35-day TTL cached rank per user/board; erased on account deletion)
+//   - rankingsUserRanks/{uid} (all board ranks grouped by creator, 35-day TTL). Erasure also removes legacy per-board docs.
 package rankings
 
 import (
@@ -92,7 +92,7 @@ type ActivePlanInfo struct {
 
 // ActivePlanReader resolves a creator's soonest open public plan (beacons module seam).
 type ActivePlanReader interface {
-	NextPublicPlanByOrganiser(ctx context.Context, organiserUID string, now time.Time) (*ActivePlanInfo, error)
+	PublicPlans(ctx context.Context, uids []string, now time.Time) (map[string]*ActivePlanInfo, error)
 }
 
 // PostMeta is the minimal post metadata needed by RecordContentSignal to validate video/article signals.

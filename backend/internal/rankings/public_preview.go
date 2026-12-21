@@ -72,6 +72,8 @@ func ParseScope(raw string) (Scope, bool) {
 		return ScopeDistrict, true
 	case ScopeState:
 		return ScopeState, true
+	case ScopeGlobal:
+		return ScopeGlobal, true
 	case ScopeCountry:
 		return ScopeCountry, true
 	default:
@@ -134,6 +136,11 @@ func (s *Service) GetPublicLeaderboard(ctx context.Context, scope Scope, geoCode
 	}
 
 	boardKey := BoardKey(scope, resolvedGeo, window, category)
+	meta, err := s.repo.GetRollupMeta(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx = withEdition(ctx, meta, nil)
 	snap, err := s.getSnapshotCached(ctx, boardKey)
 	if err != nil {
 		return nil, err
@@ -148,6 +155,7 @@ func (s *Service) GetPublicLeaderboard(ctx context.Context, scope Scope, geoCode
 		return nil, err
 	}
 
+	plans := s.livePlans(ctx, uids)
 	entries := make([]PublicLeaderboardEntry, 0, len(snap.Entries))
 	for _, e := range snap.Entries {
 		p := profiles[e.UID]
@@ -158,15 +166,7 @@ func (s *Service) GetPublicLeaderboard(ctx context.Context, scope Scope, geoCode
 		if avatarURL == "" {
 			avatarURL = p.AvatarURL
 		}
-		var activePlan *ActivePlanInfo
-		if e.ActiveBeaconID != "" {
-			activePlan = &ActivePlanInfo{
-				BeaconID: e.ActiveBeaconID,
-				Title:    e.ActivePlanTitle,
-				Venue:    e.ActivePlanVenue,
-				StartAt:  e.ActivePlanStart,
-			}
-		}
+		activePlan := plans[e.UID]
 		entries = append(entries, PublicLeaderboardEntry{
 			Rank:                 e.Rank,
 			PreviousRank:         e.PreviousRank,
@@ -247,7 +247,10 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 		return nil, err
 	}
 
-	ranks, _, _ := s.repo.GetUserRanks(ctx, uid) // one read for all three scopes; a failure only drops the ranks
+	ranks, _, err := s.currentRanks(ctx, uid, rp)
+	if err != nil {
+		return nil, err
+	}
 	lookupScope := func(scope Scope, geoCode, label string) *PublicScopeRank {
 		if geoCode == "" {
 			return nil
@@ -267,12 +270,7 @@ func (s *Service) GetPublicCreatorRank(ctx context.Context, handle string, windo
 		return out
 	}
 
-	var activePlan *ActivePlanInfo
-	if s.activePlans != nil {
-		if plan, err := s.activePlans.NextPublicPlanByOrganiser(ctx, uid, s.now()); err == nil {
-			activePlan = plan
-		}
-	}
+	activePlan := s.livePlans(ctx, []string{uid})[uid]
 
 	avatarURL := p.AvatarThumbURL
 	if avatarURL == "" {

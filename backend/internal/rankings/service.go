@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/sync/singleflight"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
@@ -44,6 +45,7 @@ type Deps struct {
 
 // Service implements rankings reads, opt-in region management, and engagement scoring.
 type Service struct {
+	boardLoads   singleflight.Group
 	repo         Repo
 	geo          *GeoResolver
 	directory    identity.Directory
@@ -104,6 +106,9 @@ var _ ScoreWriter = (*Service)(nil)
 
 // LeaderboardView is the hydrated domain response of GetLeaderboard.
 type LeaderboardView struct {
+	SnapshotID  string
+	ComputedAt  time.Time
+	Stale       bool
 	Scope       Scope
 	GeoCode     string
 	RegionLabel string
@@ -185,6 +190,9 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 	} else if prof != nil && prof.OptedIn {
 		resolvedGeo = prof.GeoCodeFor(scope)
 	}
+	if resolvedGeo == "" && scope == ScopeGlobal {
+		resolvedGeo = "GLOBAL"
+	}
 	if resolvedGeo == "" && scope == ScopeCountry {
 		resolvedGeo = DefaultCountryCode
 	}
@@ -196,6 +204,11 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		}
 	}
 
+	meta, err := s.repo.GetRollupMeta(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx = withEdition(ctx, meta, nil)
 	var snap BoardSnapshot
 	if resolvedGeo != "" {
 		snap, err = s.getSnapshotCached(ctx, BoardKey(scope, resolvedGeo, window, category))
@@ -228,7 +241,21 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 			// placeholder), and neither is their active plan.
 			continue
 		}
+		// Ignore embedded plan metadata in legacy snapshots.
+		e.ActiveBeaconID, e.ActivePlanTitle, e.ActivePlanVenue, e.ActivePlanStart = "", "", "", time.Time{}
 		entries = append(entries, HydratedEntry{SnapshotEntry: e, Profile: p})
+	}
+
+	visible := make([]string, 0, len(entries))
+	for _, e := range entries {
+		visible = append(visible, e.UID)
+	}
+	plans := s.livePlans(ctx, visible)
+	for i := range entries {
+		e := &entries[i]
+		if plan := plans[e.UID]; plan != nil {
+			e.ActiveBeaconID, e.ActivePlanTitle, e.ActivePlanVenue, e.ActivePlanStart = plan.BeaconID, plan.Title, plan.Venue, plan.StartAt
+		}
 	}
 
 	// Build caller's own rank summary.
@@ -244,26 +271,29 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		viewer.RegionLabel = prof.RegionLabelFor(scope)
 
 		viewerBoardKey := BoardKey(scope, viewer.GeoCode, window, category)
-		ranks, rolledUp, err := s.repo.GetUserRanks(ctx, callerUID)
-		if ur, ok := ranks[viewerBoardKey]; err == nil && ok {
-			viewer.Rank = ur.Rank
-			viewer.TotalPoints = ur.TotalPoints
-			viewer.PointsToTop10 = ur.PointsToTop
-			viewer.Breakdown = ur.Breakdown
-		} else if err == nil && rolledUp {
-			// Rolled up with no points on this board: zero, and the whole cutoff to go. No window reads.
-			if snap.CutoffScore > 0 && len(snap.Entries) > 0 {
-				viewer.PointsToTop10 = snap.CutoffScore + 1
-			}
+		ranks, rolledUp, err := s.currentRanks(ctx, callerUID, prof)
+		if err != nil {
+			return nil, err
+		}
+		if ur, ok := ranks[viewerBoardKey]; ok {
+			viewer.Rank, viewer.TotalPoints, viewer.PointsToTop10, viewer.Breakdown = ur.Rank, ur.TotalPoints, ur.PointsToTop, ur.Breakdown
 		} else {
-			// Not rolled up yet (opted in after the last run): sum the days since the region was set, at most the window.
-			if b, err := s.repo.GetCreatorWindowScore(ctx, callerUID, prof.RegionDays(RollingDays(s.now(), window.Days()))); err == nil {
-				pts := b.CategoryScore(category)
-				viewer.Breakdown = b
-				viewer.TotalPoints = pts
-				if snap.CutoffScore > pts {
-					viewer.PointsToTop10 = snap.CutoffScore - pts + 1
+			own := snap
+			if viewer.GeoCode != resolvedGeo {
+				own, err = s.getSnapshotCached(ctx, viewerBoardKey)
+				if err != nil {
+					return nil, err
 				}
+			}
+			if !rolledUp {
+				b, err := s.repo.GetCreatorWindowScore(ctx, callerUID, prof.RegionDays(RollingDays(s.now(), window.Days())))
+				if err != nil {
+					return nil, err
+				}
+				viewer.Breakdown, viewer.TotalPoints = b, b.CategoryScore(category)
+			}
+			if len(own.Entries) > 0 && own.CutoffScore > 0 && own.CutoffScore >= viewer.TotalPoints {
+				viewer.PointsToTop10 = own.CutoffScore - viewer.TotalPoints + 1
 			}
 		}
 	}
@@ -273,7 +303,11 @@ func (s *Service) GetLeaderboard(ctx context.Context, callerUID string, scope Sc
 		updatedAt = s.now().UTC()
 	}
 
-	return &LeaderboardView{
+	computed := snap.UpdatedAt
+	if meta != nil && !meta.LastSuccessAt.IsZero() {
+		computed = meta.LastSuccessAt
+	}
+	return &LeaderboardView{SnapshotID: pinned(ctx).generation, ComputedAt: computed, Stale: computed.IsZero() || s.now().Sub(computed) > 26*time.Hour,
 		Scope:       scope,
 		GeoCode:     resolvedGeo,
 		RegionLabel: regionLabel,
@@ -333,7 +367,7 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 	// The rollup's numbers, so the panel matches the board (one read). Only a creator not rolled up yet falls back
 	// to summing the days since their region was set.
 	var breakdown ScoreBreakdown
-	ranks, rolledUp, err := s.repo.GetUserRanks(ctx, creatorUID)
+	ranks, rolledUp, err := s.currentRanks(ctx, creatorUID, rp)
 	if err != nil {
 		return nil, err
 	}
@@ -349,12 +383,7 @@ func (s *Service) GetCreatorBreakdown(ctx context.Context, callerUID, creatorUID
 		}
 	}
 
-	var activePlan *ActivePlanInfo
-	if s.activePlans != nil {
-		if plan, err := s.activePlans.NextPublicPlanByOrganiser(ctx, creatorUID, s.now()); err == nil {
-			activePlan = plan
-		}
-	}
+	activePlan := s.livePlans(ctx, []string{creatorUID})[creatorUID]
 
 	regionLabel := ""
 	if optedIn {
@@ -554,9 +583,7 @@ func (s *Service) RevokeEngagement(ctx context.Context, in RevokeInput) error {
 	if s == nil || s.repo == nil {
 		return nil
 	}
-	if s.flags != nil && s.flags.GloballyOff(FlagName) {
-		return nil
-	}
+
 	keys, kinds, ok := RevokeKeysFor(in)
 	if !ok {
 		return nil
@@ -573,9 +600,7 @@ func (s *Service) RevokeContent(ctx context.Context, postID string) error {
 	if s == nil || s.repo == nil {
 		return nil
 	}
-	if s.flags != nil && s.flags.GloballyOff(FlagName) {
-		return nil
-	}
+
 	if _, err := s.repo.RevokeContentEvents(ctx, postID); err != nil {
 		slog.WarnContext(ctx, "rankings_revoke_content_failed", "err", err)
 		return err
@@ -591,11 +616,25 @@ func (s *Service) InvalidateBoardCache() {
 }
 
 func (s *Service) getSnapshotCached(ctx context.Context, boardKey string) (BoardSnapshot, error) {
+	key := pinned(ctx).generation + "/" + boardKey
+	result := s.boardLoads.DoChan(key, func() (any, error) { return s.loadBoard(ctx, boardKey, key) })
+	select {
+	case <-ctx.Done():
+		return BoardSnapshot{}, ctx.Err()
+	case r := <-result:
+		if r.Err != nil {
+			return BoardSnapshot{}, r.Err
+		}
+		return r.Val.(BoardSnapshot), nil
+	}
+}
+
+func (s *Service) loadBoard(ctx context.Context, boardKey, key string) (BoardSnapshot, error) {
 	s.cacheMu.RLock()
 	c := s.snapCache
 	s.cacheMu.RUnlock()
 	if c != nil {
-		if snap, ok := c.Get(boardKey); ok {
+		if snap, ok := c.Get(key); ok {
 			return snap, nil
 		}
 	}
@@ -606,7 +645,7 @@ func (s *Service) getSnapshotCached(ctx context.Context, boardKey string) (Board
 	if snap == nil {
 		empty := BoardSnapshot{BoardKey: boardKey}
 		if c != nil {
-			c.Set(boardKey, empty)
+			c.Set(key, empty)
 		}
 		return empty, nil
 	}
@@ -615,7 +654,7 @@ func (s *Service) getSnapshotCached(ctx context.Context, boardKey string) (Board
 		return BoardSnapshot{}, err
 	}
 	if c != nil {
-		c.Set(boardKey, filtered)
+		c.Set(key, filtered)
 	}
 	return filtered, nil
 }
@@ -638,7 +677,7 @@ func (s *Service) withoutWithdrawn(ctx context.Context, snap BoardSnapshot) (Boa
 	kept := make([]SnapshotEntry, 0, len(snap.Entries))
 	for _, e := range snap.Entries {
 		p, ok := profs[e.UID]
-		if !ok || !p.OptedIn {
+		if !ok || !p.OptedIn || e.RegionEpoch != p.RegionEpoch {
 			continue
 		}
 		p = s.canonicalProfile(p)
@@ -704,9 +743,12 @@ func (s *Service) canonicalProfilePtr(p *RankingProfile) *RankingProfile {
 	return &c
 }
 
-// removeFromBoards transactionally drops uid from every stored board of its region (3 scopes x 2 windows x 5
-// categories, at most 30 boards) and deletes its rank docs.
+// removeFromBoards transactionally drops uid from every stored board of its region (4 scopes x 2 windows x 5
+// categories, at most 40 boards) and deletes its rank docs.
 func (s *Service) removeFromBoards(ctx context.Context, uid string, p RankingProfile) {
+	if meta, err := s.repo.GetRollupMeta(ctx); err == nil {
+		ctx = withEdition(ctx, meta, nil)
+	}
 	for _, scope := range allScopes {
 		geo := p.GeoCodeFor(scope)
 		if geo == "" {
@@ -736,4 +778,34 @@ func (s *Service) hiddenByBlock(ctx context.Context, viewerUID string, uids []st
 		return nil, fmt.Errorf("rankings: block filter: %w", err)
 	}
 	return hidden, nil
+}
+
+// Plan previews are optional. Fail closed if freshness cannot be established.
+func (s *Service) livePlans(ctx context.Context, uids []string) map[string]*ActivePlanInfo {
+	if s.activePlans == nil || len(uids) == 0 {
+		return nil
+	}
+	plans, err := s.activePlans.PublicPlans(ctx, uids, s.now())
+	if err != nil {
+		slog.WarnContext(ctx, "rankings_plan_previews_unavailable", "count", len(uids))
+		return nil
+	}
+	return plans
+}
+
+// A move invalidates the previous region's ranks even on shared country and global boards.
+func (s *Service) currentRanks(ctx context.Context, uid string, profile *RankingProfile) (map[string]UserRankDoc, bool, error) {
+	if profile == nil || !profile.OptedIn {
+		return nil, false, nil
+	}
+	rows, ready, err := s.repo.GetUserRanks(ctx, uid)
+	if err != nil {
+		return nil, false, err
+	}
+	for _, row := range rows {
+		if row.RegionEpoch != profile.RegionEpoch {
+			return nil, false, nil
+		}
+	}
+	return rows, ready, nil
 }

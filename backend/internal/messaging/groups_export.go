@@ -19,8 +19,8 @@ import (
 // implements it): without it, or without any group, the section is byte-identical to the one before groups existed.
 type GroupExportSource interface {
 	ExportGroups(ctx context.Context, uid string) ([]ExportGroup, error)
-	// ExportGroupMessages is a page of the user's own messages in one group, by id after afterID.
-	ExportGroupMessages(ctx context.Context, uid, gid, afterID string) ([]GroupMsgRow, error)
+	// ExportGroupMessages is a page of the user's own messages in one group, ordered by descending creation time and id.
+	ExportGroupMessages(ctx context.Context, uid, gid string, after *GroupMsgRow) ([]GroupMsgRow, error)
 }
 
 var _ GroupExportSource = (*FirestoreRepo)(nil)
@@ -35,10 +35,9 @@ type ExportGroup struct {
 }
 
 type exportGroup struct {
-	Name     string            `json:"name"`
-	JoinedAt time.Time         `json:"joinedAt"`
-	Muted    bool              `json:"muted,omitempty"`
-	Messages []exportGroupItem `json:"messages"`
+	Name     string    `json:"name"`
+	JoinedAt time.Time `json:"joinedAt"`
+	Muted    bool      `json:"muted,omitempty"`
 }
 
 type exportGroupItem struct {
@@ -69,8 +68,18 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 				return fmt.Errorf("messaging: write messages export: %w", err)
 			}
 		}
-		item := exportGroup{Name: g.Name, JoinedAt: g.JoinedAt, Muted: g.Muted, Messages: []exportGroupItem{}}
-		after := ""
+		header, err := json.Marshal(exportGroup{Name: g.Name, JoinedAt: g.JoinedAt, Muted: g.Muted})
+		if err != nil {
+			return err
+		}
+		if _, err = w.Write(header[:len(header)-1]); err != nil {
+			return err
+		}
+		if _, err = io.WriteString(w, `,"messages":[`); err != nil {
+			return err
+		}
+		first := true
+		var after *GroupMsgRow
 		for {
 			page, err := src.ExportGroupMessages(ctx, uid, g.ID, after)
 			if err != nil {
@@ -80,8 +89,8 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 				if m.Event != groupEvText {
 					continue
 				}
-				row := exportGroupItem{At: m.CreatedAt, Unsent: m.Unsent}
-				if !m.Unsent {
+				row := exportGroupItem{At: m.CreatedAt, Unsent: m.Unsent || m.Removed}
+				if !row.Unsent {
 					t := m.Text
 					row.Text = &t
 				}
@@ -89,15 +98,23 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 					e := m.EditedAt
 					row.EditedAt = &e
 				}
-				item.Messages = append(item.Messages, row)
+				if !first {
+					if _, err := io.WriteString(w, ","); err != nil {
+						return err
+					}
+				}
+				first = false
+				if err := enc.Encode(row); err != nil {
+					return fmt.Errorf("messaging: stream group message: %w", err)
+				}
 			}
 			if len(page) < lifecyclePage {
 				break
 			}
-			after = page[len(page)-1].ID
+			last := page[len(page)-1]
+			after = &last
 		}
-		sort.SliceStable(item.Messages, func(i, j int) bool { return item.Messages[i].At.After(item.Messages[j].At) })
-		if err := enc.Encode(item); err != nil {
+		if _, err := io.WriteString(w, "]}"); err != nil {
 			return fmt.Errorf("messaging: write messages export: %w", err)
 		}
 	}
@@ -109,26 +126,40 @@ func (x *exporter) writeGroups(ctx context.Context, uid string, w io.Writer, enc
 
 // ExportGroups implements GroupExportSource: groups WHERE members array-contains uid (the automatic index).
 func (r *FirestoreRepo) ExportGroups(ctx context.Context, uid string) ([]ExportGroup, error) {
-	docs, err := r.client.Collection(groupsCollection).Where("members", "array-contains", uid).Documents(ctx).GetAll()
-	if err != nil {
-		return nil, redactErr(fmt.Errorf("messaging: export groups: %w", err), uid)
-	}
-	out := make([]ExportGroup, 0, len(docs))
-	for _, d := range docs {
-		g, _, err := decodeGroup(d, nil)
+	base := r.client.Collection(groupsCollection).Where("members", "array-contains", uid).OrderBy(firestore.DocumentID, firestore.Asc).Limit(lifecyclePage)
+	q := base
+	var out []ExportGroup
+	for {
+		docs, err := q.Documents(ctx).GetAll()
 		if err != nil {
-			return nil, err
+			return nil, redactErr(fmt.Errorf("messaging: export groups: %w", err), uid)
 		}
-		out = append(out, ExportGroup{ID: d.Ref.ID, Name: g.Name, JoinedAt: g.JoinedAt[uid], Muted: slices.Contains(g.Muted, uid)})
+
+		for _, d := range docs {
+			g, _, err := decodeGroup(d, nil)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, ExportGroup{ID: d.Ref.ID, Name: g.Name, JoinedAt: g.JoinedAt[uid], Muted: slices.Contains(g.Muted, uid)})
+		}
+		if len(docs) < lifecyclePage {
+			break
+		}
+		q = base.StartAfter(docs[len(docs)-1].Ref.ID)
 	}
 	return out, nil
 }
 
-// ExportGroupMessages implements GroupExportSource: messages WHERE senderId == uid ORDER BY __name__, lifecyclePage a page.
-func (r *FirestoreRepo) ExportGroupMessages(ctx context.Context, uid, gid, afterID string) ([]GroupMsgRow, error) {
-	q := r.groupRef(gid).Collection(groupMsgCollection).Where("senderId", "==", uid).OrderBy(firestore.DocumentID, firestore.Asc)
-	if afterID != "" {
-		q = q.StartAfter(afterID)
+// ExportGroupMessages implements GroupExportSource: messages WHERE senderId == uid ORDER BY createdAt DESC, __name__ DESC, lifecyclePage a page.
+func (r *FirestoreRepo) ExportGroupMessages(ctx context.Context, uid, gid string, after *GroupMsgRow) ([]GroupMsgRow, error) {
+	// Project at the storage boundary. The export worker never needs MLS
+	// payloads, commitments, keys, target ids or sender identifiers.
+	q := r.groupRef(gid).Collection(groupMsgCollection).
+		Where("senderId", "==", uid).
+		OrderBy("createdAt", firestore.Desc).OrderBy(firestore.DocumentID, firestore.Desc).
+		Select("event", "createdAt", "editedAt", "unsent", "removed", "text")
+	if after != nil {
+		q = q.StartAfter(after.CreatedAt, after.ID)
 	}
 	docs, err := q.Limit(lifecyclePage).Documents(ctx).GetAll()
 	if err != nil {

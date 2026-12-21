@@ -597,9 +597,10 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	challengeServer := moderation.NewChallengeServer(moderationRepo, postsSvc, featureFlags)
 	// post_delete (media, engagement): one message, one composite handler.
 	postDeleteJob := postDeleteChain{
-		media: mediaMod.jobs,
-		eng:   engagement.NewJobs(engagementRepo, postsRepo, postGone{postsRepo}, jobsPublisher),
-		pins:  identity.NewPinJobs(identityRepo, postGone{postsRepo}, identitySvc.(identity.Directory).Forget),
+		rankings: rankingDeleteJob{slot: rankSlot, gone: postGone{postsRepo}},
+		media:    mediaMod.jobs,
+		eng:      engagement.NewJobs(engagementRepo, postsRepo, postGone{postsRepo}, jobsPublisher),
+		pins:     identity.NewPinJobs(identityRepo, postGone{postsRepo}, identitySvc.(identity.Directory).Forget),
 		// The article rooted at a post deleted through posts.Delete goes with it (no orphan library entry).
 		articles: articles.NewPostDeleteJobs(fsClient, postGone{postsRepo}),
 		// A reply's or quote's count release that DeletePost could not apply inline is finished here.
@@ -746,10 +747,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		return nil, nil, err
 	}
 
-	// Beacons: all twelve BeaconService routes are mounted behind FEATURE_BEACONS (FEATURE_DISABLED feature=beacons) so the
-	// interceptor chain covers them. CreateBeacon, UpdateBeacon, CancelBeacon, GetBeacon and ListBeacons reach the service;
-	// the participation RPCs answer Unimplemented until PR 3. Community-audience beacons read membership through
-	// communities.Reader and gate on FEATURE_COMMUNITIES with the same registry.
+	// BeaconService uses the shared interceptor chain. Community plans also require the communities gate and membership.
 	// Location is built before beacons (plan areas and ListNearbyBeacons read its catalogue and Reader; location imports
 	// no other module); its lifecycle step and routes are registered after beacons, below.
 	locationMod, err := newLocationModule(fsClient, cfg, featureFlags, snowflakeNode)
@@ -771,7 +769,6 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 			NearbyKMin: cfg.Location.NearbyKMin,
 		},
 		Areas: locationMod.catalog, MyArea: locationMod.svc, // plan areas and ListNearbyBeacons (Location P2)
-		OnCheckIn: rankSlot.onCheckIn,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -831,7 +828,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Repo:        rankingsRepo,
 		Geo:         rankings.NewGeoResolver(locationMod.catalog),
 		Directory:   identitySvc.(identity.Directory),
-		ActivePlans: rankingsActivePlanAdapter{svc: beaconsSvc},
+		ActivePlans: rankingsActivePlanAdapter{repo: beaconsRepo, flags: featureFlags},
 		PostMeta:    rankingsPostMetaAdapter{viewer: postsSvc},
 		Flags:       featureFlags,
 		CacheTTL:    cfg.CacheTTL,
@@ -841,6 +838,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Blocks: graphSvc,
 	})
 	rankSlot.w = rankingsSvc
+	if err := ob.Handle(beacons.CheckInKind, beacons.NewCheckInHandler(beaconsRepo, rankSlot.onCheckIn)); err != nil {
+		return nil, nil, fmt.Errorf("outbox: %w", err)
+	}
 	rankingsHandler := rankings.NewHandler(rankingsSvc)
 	// The KeyService (keys_wiring.go), built after messaging: it asks the messaging send rules.
 	if err := registerKeys(routes, cfg, log, keysDeps{
@@ -885,7 +885,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		lifecycle: lifecycle, messagingRepo: messagingRepo, engagementRepo: engagementRepo, trendsRefresher: trendsRefresher,
 		mediaMod: mediaMod, rankingsSvc: rankingsSvc, ob: ob, postsRepo: postsRepo, featureFlags: featureFlags,
 		postsCache: postsCache, postsSvc: postsSvc, billingMod: billingMod, notifRepo: notifRepo, notifFanout: notifFanout,
-		beaconsRepo: beaconsRepo, realtimeHub: realtimeHub,
+		beaconsRepo: beaconsRepo, beaconsSvc: beaconsSvc, realtimeHub: realtimeHub,
 	})
 
 	registerWebPreview(routes, cfg, log, webPreviewDeps{

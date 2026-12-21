@@ -119,6 +119,7 @@ class BeaconsCubit extends Cubit<BeaconsState> {
       emit(
         state.copyWith(
           status: state.views.isEmpty ? BeaconsLoad.loading : null,
+          loadingMore: false,
           clearError: true,
         ),
       );
@@ -224,6 +225,7 @@ class BeaconsCubit extends Cubit<BeaconsState> {
 
   /// Appends the next page; nothing when there is none or one is in flight.
   Future<void> loadMore() async {
+    if (_inFlight > 0) return;
     if (!state.hasMore ||
         state.loadingMore ||
         state.status != BeaconsLoad.ready) {

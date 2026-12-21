@@ -25,6 +25,7 @@ const (
 // participantDoc is beacons/{beaconId}/beaconParticipants/{uid}. uid is repeated as a field so the lifecycle sweep and
 // collection-group reads see it; expireAt is the beacon's (its own TTL policy, R11).
 type participantDoc struct {
+	CheckedInAt time.Time `firestore:"checkedInAt,omitempty"`
 	UID         string    `firestore:"uid"`
 	State       string    `firestore:"state"`
 	Note        string    `firestore:"note"`
@@ -253,7 +254,7 @@ func (r *FirestoreRepo) Request(ctx context.Context, p RequestParams) (Participa
 				b.Set(r.membershipRef(p.UID, id), map[string]any{"pendingUntil": firestore.Delete}, firestore.MergeAll)
 			}
 		}
-		pd = participantDoc{UID: p.UID, State: PStateRequested, Note: p.Note, RequestedAt: p.Now.UTC(), ExpireAt: d.ExpireAt}
+		pd = participantDoc{UID: p.UID, CheckedInAt: pd.CheckedInAt, State: PStateRequested, Note: p.Note, RequestedAt: p.Now.UTC(), ExpireAt: d.ExpireAt}
 		b.Set(r.participantRef(p.BeaconID, p.UID), pd)
 		b.Set(r.membershipRef(p.UID, p.BeaconID), membershipDoc{
 			BeaconID: p.BeaconID, Role: RoleRequester, State: PStateRequested, PendingUntil: d.EndAt, CommunityID: d.CommunityID, StartAt: d.StartAt, EndAt: d.EndAt,

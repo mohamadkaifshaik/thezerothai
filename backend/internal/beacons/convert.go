@@ -10,6 +10,7 @@ import (
 	locationv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/location/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/internal/location"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 )
 
 // createInputFromProto converts a CreateBeaconRequest; the enum checks answer VALIDATION naming the field before the
@@ -32,6 +33,12 @@ func createInputFromProto(m *beaconsv1.CreateBeaconRequest) (CreateInput, error)
 		Title: m.GetTitle(), Details: m.GetDetails(), Venue: m.GetVenue(), DurationMin: int(m.GetDurationMinutes()),
 		OpenSpots: int(m.GetOpenSpots()), Cost: cost, ChatPref: chat, AreaID: m.GetAreaId(),
 	}
+	if m.Recurrence != nil {
+		in.Recurrence = RecurrenceFromProto(m.Recurrence)
+		if in.Recurrence == nil || in.Recurrence.Validate() != nil {
+			return CreateInput{}, apierr.Validation("recurrence", "invalid schedule")
+		}
+	}
 	if m.GetStartAt() != nil {
 		in.StartAt = m.GetStartAt().AsTime()
 	}
@@ -41,7 +48,7 @@ func createInputFromProto(m *beaconsv1.CreateBeaconRequest) (CreateInput, error)
 // updateInputFromProto converts an UpdateBeaconRequest: an unset optional field is nil (unchanged); a set cost of
 // UNSPECIFIED answers VALIDATION "cost" before the service runs.
 func updateInputFromProto(m *beaconsv1.UpdateBeaconRequest) (UpdateInput, error) {
-	in := UpdateInput{Key: m.GetIdempotencyKey(), BeaconID: m.GetBeaconId(), Title: m.Title, Details: m.Details, Venue: m.Venue, AreaID: m.AreaId}
+	in := UpdateInput{ExpectedRevision: m.ExpectedRevision, Key: m.GetIdempotencyKey(), BeaconID: m.GetBeaconId(), Title: m.Title, Details: m.Details, Venue: m.Venue, AreaID: m.AreaId}
 	if m.OpenSpots != nil {
 		n := int(m.GetOpenSpots())
 		in.OpenSpots = &n
@@ -103,9 +110,13 @@ func myRoleFromProto(r beaconsv1.MyBeaconsRole) string {
 // toView renders a View. The organiser row is the live profile; Beacon.area is View.Area (the service decided the label).
 func toView(v View) *beaconsv1.BeaconView {
 	b := v.Beacon
+	var ref *locationv1.LocationRef
+	zone := "UTC"
 	var area *locationv1.AreaSummary
 	if v.Area != nil {
 		area = location.ToSummary(*v.Area)
+		ref = location.Reference(*v.Area, v.CatalogVersion)
+		zone = "Asia/Kolkata"
 	}
 	return &beaconsv1.BeaconView{
 		Beacon: &beaconsv1.Beacon{
@@ -127,7 +138,7 @@ func toView(v View) *beaconsv1.BeaconView {
 			Hidden:          b.Hidden,
 			CreatedAt:       timestamppb.New(b.CreatedAt),
 			UpdatedAt:       timestamppb.New(b.UpdatedAt),
-			Area:            area,
+			Area:            area, Location: ref, DisplayTimezone: zone, Revision: b.Revision, SeriesId: b.SeriesID, Recurrence: RecurrenceToProto(b.Recurrence),
 		},
 		Viewer: toViewerState(v.Viewer),
 	}

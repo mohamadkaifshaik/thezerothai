@@ -101,6 +101,9 @@ func optInt(n *int) string {
 func createHash(b Beacon) string {
 	s := fmt.Sprintf("community=%s|activity=%s|title=%q|details=%q|venue=%q|start=%d|duration=%d|spots=%d|cost=%s|chat=%s",
 		b.CommunityID, b.Activity, b.Title, b.Details, b.Venue, b.StartAt.UnixMicro(), b.DurationMin, b.OpenSpots, b.Cost, b.ChatPref)
+	if r := b.Recurrence; r != nil {
+		s += fmt.Sprintf("|repeat=%s,%d,%s", r.Frequency, r.DayOfWeek, r.TimeUTC)
+	}
 	if b.Area.AreaID != "" {
 		s += "|area=" + b.Area.AreaID
 	}
@@ -352,6 +355,10 @@ func mapErr(ctx context.Context, op, uid, beaconID string, err error) error {
 	case errors.Is(err, ErrEnded):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:ended")
 		return stateConflict("ended")
+	case errors.Is(err, errStaleRevision):
+		return stateConflict("stale_revision")
+	case errors.Is(err, errOutsideWindow):
+		return stateConflict("outside_checkin_window")
 	case errors.Is(err, ErrCancelled):
 		logger.SetRequestField(ctx, fieldOutcome, "rejected:cancelled")
 		return stateConflict("cancelled")
@@ -442,7 +449,11 @@ func (s *service) view(b Beacon, organiser identity.Profile, viewer string) View
 func (s *service) viewWith(b Beacon, organiser identity.Profile, viewer, pstate string) View {
 	now := s.now()
 	b.Status = b.EffectiveStatus(now)
-	return View{Beacon: b, Organiser: organiser, Viewer: viewerState(b, viewer, pstate, now), Area: s.areaLabel(b)}
+	var version int64
+	if s.d.Areas != nil {
+		version = s.d.Areas.Version()
+	}
+	return View{CatalogVersion: version, Beacon: b, Organiser: organiser, Viewer: viewerState(b, viewer, pstate, now), Area: s.areaLabel(b)}
 }
 
 // normalizeCreate applies every field rule of CreateBeacon in order (0 reads) and returns the beacon to store.
@@ -499,6 +510,15 @@ func (s *service) CreateBeacon(ctx context.Context, uid string, in CreateInput) 
 	if err != nil {
 		return View{}, mapErr(ctx, "create", uid, "", err)
 	}
+	if r := in.Recurrence; r != nil {
+		if err := guard(ctx, func(uid, name string) bool { return s.d.Flags != nil && s.d.Flags.Enabled(uid, name) }, uid, EthicalEngagementFlagName); err != nil {
+			return View{}, err
+		}
+		if b.CommunityID == "" || !r.matches(b.StartAt) {
+			return View{}, apierr.Validation("recurrence", "choose a community and a matching UTC start")
+		}
+		b.Recurrence = r
+	}
 	if b.Area, err = s.createArea(ctx, uid, in.AreaID); err != nil {
 		return View{}, mapErr(ctx, "create", uid, "", err)
 	}
@@ -511,7 +531,7 @@ func (s *service) CreateBeacon(ctx context.Context, uid string, in CreateInput) 
 	if err != nil {
 		return View{}, mapErr(ctx, "create", uid, "", err)
 	}
-	res, err := s.d.Repo.Create(ctx, CreateParams{
+	res, err := s.d.Repo.Create(ctx, CreateParams{previousID: in.previousID, precheck: s.acceptable,
 		UID: uid, ID: s.d.IDs.Generate(), IdemKey: idempotency.Key(uid, rpcCreateBeacon, in.Key), RequestHash: createHash(b),
 		Beacon: b, MaxOpenPerUser: s.d.Limits.MaxOpenPerUser,
 	})
@@ -593,10 +613,14 @@ func (s *service) UpdateBeacon(ctx context.Context, uid string, in UpdateInput) 
 	if err := s.widenGate(ctx, uid, a.beacon, audience); err != nil {
 		return View{}, mapErr(ctx, "update", uid, in.BeaconID, err)
 	}
+	hash := updateHash(in.BeaconID, title, details, venue, in.OpenSpots, sched, audience, in.AreaID)
+	if in.ExpectedRevision != nil {
+		hash = idempotency.HashRequest(fmt.Sprintf("%s|rev=%d", hash, *in.ExpectedRevision))
+	}
 	res, err := s.d.Repo.Update(ctx, UpdateParams{
 		UID: uid, BeaconID: in.BeaconID, IdemKey: idempotency.Key(uid, rpcUpdateBeacon, in.Key),
-		RequestHash: updateHash(in.BeaconID, title, details, venue, in.OpenSpots, sched, audience, in.AreaID),
-		Title:       title, Details: details, Venue: venue, OpenSpots: in.OpenSpots,
+		RequestHash: hash, ExpectedRevision: in.ExpectedRevision,
+		Title: title, Details: details, Venue: venue, OpenSpots: in.OpenSpots,
 		StartAt: sched.start, DurationMin: sched.duration, Cost: sched.cost, AudienceCommunityID: audience, Area: area,
 		MaxEditRows: MaxEditRows, Now: now,
 	})

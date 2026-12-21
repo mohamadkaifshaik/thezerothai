@@ -7,8 +7,11 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // The catalogue limits (design section 2.2). A bigger catalogue needs a design change (client paging, wire size).
@@ -53,9 +56,10 @@ type areaEntry struct {
 
 // StaticCatalog is the parsed, validated catalogue. It is immutable after ParseCatalog and safe for concurrent use.
 type StaticCatalog struct {
-	version int64
-	areas   []Area // sorted by ID
-	byID    map[string]int
+	version    int64
+	areas      []Area // sorted by ID
+	byID       map[string]int
+	byCityName map[string]string
 }
 
 var _ Catalog = (*StaticCatalog)(nil)
@@ -114,8 +118,16 @@ func ParseCatalog(data []byte) (*StaticCatalog, error) {
 			return nil, err
 		}
 	}
-	c := &StaticCatalog{version: f.Version, areas: make([]Area, len(f.Areas)), byID: byID}
+	c := &StaticCatalog{byCityName: map[string]string{}, version: f.Version, areas: make([]Area, len(f.Areas)), byID: byID}
 	for i, e := range f.Areas {
+		if !e.Retired && e.Kind == KindCity {
+			key := strings.ToLower(norm.NFC.String(e.Name))
+			if _, has := c.byCityName[key]; has {
+				c.byCityName[key] = ""
+			} else {
+				c.byCityName[key] = e.ID
+			}
+		}
 		city := f.Areas[byID[e.City]]
 		c.areas[i] = Area{
 			ID: e.ID, Name: e.Name, Kind: e.Kind, CityID: e.City, CityName: city.Name,
@@ -293,4 +305,14 @@ func (c *StaticCatalog) Page(after string, limit int) ([]Area, bool) {
 	}
 	end := min(start+max(limit, 0), len(c.areas))
 	return c.areas[start:end], end < len(c.areas)
+}
+
+// ExactCity matches only a unique active official city name. Aliases include state
+// names and landmarks, so they are deliberately ineligible for unattended migration.
+func (c *StaticCatalog) ExactCity(label string) (Area, bool) {
+	id := c.byCityName[strings.ToLower(norm.NFC.String(strings.TrimSpace(label)))]
+	if id == "" {
+		return Area{}, false
+	}
+	return c.Lookup(id)
 }

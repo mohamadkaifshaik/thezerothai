@@ -287,6 +287,7 @@ message Profile {
   // Structured social profile links (X, Instagram, Facebook, YouTube, LinkedIn): at most 5 entries,
   // at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
   repeated SocialLink social_links = 26;
+  string location_city_id = 27;
 }
 
 // Supported social platforms for structured profile links.
@@ -464,6 +465,7 @@ message UpdateProfileRequest {
   repeated SocialLink social_links = 14;
   // Explicit partial-update flag for social_links. When false or unset, social_links is ignored and stored links are kept.
   optional bool update_social_links = 15;
+  optional string location_city_id = 16;
 }
 
 message UpdateProfileResponse {

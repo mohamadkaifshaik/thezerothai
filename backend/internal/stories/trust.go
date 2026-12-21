@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strings"
 	"unicode"
@@ -19,6 +18,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ratelimit"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/riskhash"
 )
 
 // The anti-brigading inputs of a vote. Only keyed, node-salted hashes are ever stored: the same device or network gives
@@ -60,29 +60,11 @@ func (h *VoteHasher) subnet(nodeID string, header http.Header) string {
 	if h == nil {
 		return ""
 	}
-	p, ok := subnetOf(ratelimit.ResolveClientIP(header, h.proxyHops).IP)
+	p, ok := riskhash.SubnetOf(ratelimit.ResolveClientIP(header, h.proxyHops).IP)
 	if !ok {
 		return ""
 	}
 	return h.sum("subnet", nodeID, p)
-}
-
-// subnetOf is the network prefix of ip: /24 for IPv4 (IPv4-mapped IPv6 included), /48 for IPv6.
-func subnetOf(ip string) (string, bool) {
-	addr, err := netip.ParseAddr(strings.TrimSpace(ip))
-	if err != nil {
-		return "", false
-	}
-	addr = addr.WithZone("").Unmap()
-	bits := 48
-	if addr.Is4() {
-		bits = 24
-	}
-	p, err := addr.Prefix(bits)
-	if err != nil {
-		return "", false
-	}
-	return p.String(), true
 }
 
 // validateDeviceToken bounds the optional install token (printable, at most MaxDeviceTokenBytes).

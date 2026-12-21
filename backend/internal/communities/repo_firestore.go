@@ -27,9 +27,6 @@ const (
 	membershipsCollection   = "communityMemberships"
 	rpcCreateCommunity      = "CreateCommunity"
 	rpcUpdateCommunity      = "UpdateCommunity"
-	txTimeout               = 5 * time.Second
-	maxTxRuns               = 3
-	txBackoff               = 20 * time.Millisecond
 	fieldCommunityTxn       = "community_txn_attempts"
 	eventCommunityContended = "communities_txn_contention"
 )
@@ -231,13 +228,7 @@ func (r *FirestoreRepo) ready() error {
 // run is one community transaction with bounded re-runs. A same-key request that committed first leaves AlreadyExists on this
 // one's idempotency Create; the transaction is run once more, finds the record and replays it.
 func (r *FirestoreRepo) run(ctx context.Context, fn store.TxnFunc) (int, error) {
-	cfg := store.TxnRetry{Timeout: txTimeout, MaxRuns: maxTxRuns, Backoff: txBackoff}
-	attempts, err := store.RunTransactionRetry(ctx, r.client, cfg, fn)
-	if status.Code(err) == codes.AlreadyExists {
-		again, err2 := store.RunTransactionRetry(ctx, r.client, cfg, fn)
-		return attempts + again, err2
-	}
-	return attempts, err
+	return store.RunIdempotentTransaction(ctx, r.client, fn)
 }
 
 // noteAttempts records the attempt count on the request line (`community_txn_attempts`, and the shared txn_attempts).

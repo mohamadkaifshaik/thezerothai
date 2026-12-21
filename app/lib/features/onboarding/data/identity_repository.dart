@@ -26,6 +26,7 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   String? profileStatus,
   String? avatarMediaId,
   String? location,
+  String? locationCityId,
   String? website,
   List<identity.SocialLink>? socialLinks,
   bool updateSocialLinks = false,
@@ -40,6 +41,7 @@ identity.UpdateProfileRequest buildUpdateProfileRequest({
   if (bio != null) request.bio = bio;
   if (profileStatus != null) request.profileStatus = profileStatus;
   if (location != null) request.location = location;
+  if (locationCityId != null) request.locationCityId = locationCityId;
   if (website != null) request.website = website;
   if (updateSocialLinks) {
     request.updateSocialLinks = true;
@@ -280,6 +282,7 @@ class IdentityRepository {
     String? profileStatus,
     String? avatarMediaId,
     String? location,
+    String? locationCityId,
     String? website,
     List<identity.SocialLink>? socialLinks,
     bool updateSocialLinks = false,
@@ -297,6 +300,7 @@ class IdentityRepository {
         profileStatus: profileStatus,
         avatarMediaId: avatarMediaId,
         location: location,
+        locationCityId: locationCityId,
         website: website,
         socialLinks: socialLinks,
         updateSocialLinks: updateSocialLinks,

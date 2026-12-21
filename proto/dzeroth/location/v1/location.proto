@@ -58,6 +58,87 @@ service LocationService {
   rpc ListAreas(ListAreasRequest) returns (ListAreasResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  rpc SearchLocations(SearchLocationsRequest) returns (SearchLocationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ResolveLocation(ResolveLocationRequest) returns (ResolveLocationResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListCountries(ListCountriesRequest) returns (ListCountriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListRegions(ListRegionsRequest) returns (ListRegionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListCities(ListCitiesRequest) returns (ListCitiesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message LocationRef {
+  string country_id = 1;
+  string region_id = 2;
+  string city_id = 3;
+  string area_id = 4;
+  int64 dataset_version = 5;
+}
+
+// Public catalogue metadata only. Device coordinates never cross this boundary.
+message LocationEntry {
+  LocationRef ref = 1;
+  string name = 2;
+  string slug = 3;
+  string iso3 = 4;
+  string timezone = 5;
+  repeated string aliases = 6;
+  string city_name = 7;
+}
+
+message SearchLocationsRequest {
+  string query = 1;
+  string region_id = 2;
+  int32 limit = 3;
+  string page_token = 4;
+}
+
+message SearchLocationsResponse {
+  repeated LocationEntry locations = 1;
+  string next_page_token = 2;
+}
+
+message ResolveLocationRequest {
+  string id = 1;
+}
+
+message ResolveLocationResponse {
+  LocationEntry location = 1;
+}
+
+message ListCountriesRequest {
+
+}
+
+message ListCountriesResponse {
+  repeated LocationEntry locations = 1;
+}
+
+message ListRegionsRequest {
+  string country_id = 1;
+}
+
+message ListRegionsResponse {
+  repeated LocationEntry locations = 1;
+}
+
+message ListCitiesRequest {
+  string region_id = 1;
+  int32 limit = 2;
+  string page_token = 3;
+}
+
+message ListCitiesResponse {
+  repeated LocationEntry locations = 1;
+  string next_page_token = 2;
 }
 
 enum AreaKind {

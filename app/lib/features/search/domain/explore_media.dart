@@ -7,10 +7,6 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/posts/v1/posts.pb.dart' show PostView;
 import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' show PostKind;
 
-/// How many top trends Explore draws from, for both the Trending rows and the
-/// grid's hashtag sources: the top 3.
-const kExploreTopTrends = 3;
-
 /// The visual treatment for a thumbnail in the media grid.
 enum ExploreMediaKind { photo, video }
 

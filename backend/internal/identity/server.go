@@ -213,11 +213,11 @@ func (s *Server) UpdateProfile(ctx context.Context, req *connect.Request[identit
 		return nil, err
 	}
 	params := UpdateProfileParams{
-		IdempotencyKey:    req.Msg.GetIdempotencyKey(),
-		DisplayName:       req.Msg.DisplayName,
-		Bio:               req.Msg.Bio,
-		AvatarMediaID:     req.Msg.AvatarMediaId,
-		Location:          req.Msg.Location,
+		IdempotencyKey: req.Msg.GetIdempotencyKey(),
+		DisplayName:    req.Msg.DisplayName,
+		Bio:            req.Msg.Bio,
+		AvatarMediaID:  req.Msg.AvatarMediaId,
+		Location:       req.Msg.Location, LocationCityID: req.Msg.LocationCityId,
 		Website:           req.Msg.Website,
 		UpdateSocialLinks: req.Msg.GetUpdateSocialLinks(),
 		ProfileStatus:     req.Msg.ProfileStatus,
@@ -480,6 +480,7 @@ func toProtoProfile(p Profile) *identityv1.Profile {
 		AvatarUrl:            p.AvatarURL,
 		AvatarThumbUrl:       p.AvatarThumbURL,
 		Location:             p.Location,
+		LocationCityId:       p.LocationCityID,
 		Website:              p.Website,
 		SocialLinks:          socialLinksToProto(p.SocialLinks()),
 		ProfileStatus:        p.ProfileStatus,

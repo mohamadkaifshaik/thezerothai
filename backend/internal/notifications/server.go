@@ -114,7 +114,20 @@ func (s *Server) UpdateNotificationPrefs(ctx context.Context, req *connect.Reque
 	}
 	ctx, cancel := context.WithTimeout(ctx, rpcDeadline)
 	defer cancel()
-	p, err := s.prefs.UpdatePrefs(ctx, uid, req.Msg.GetIdempotencyKey(), PrefsFromProto(req.Msg.GetPrefs()))
+	m := req.Msg.GetPrefs()
+	if t := m.GetPausedUntil(); t != nil && !t.IsValid() {
+		return nil, apierr.Validation("paused_until", "invalid timestamp")
+	}
+	switch m.GetDigestMode() {
+	case notificationsv1.DigestMode_DIGEST_MODE_UNSPECIFIED, notificationsv1.DigestMode_DIGEST_MODE_OFF:
+	case notificationsv1.DigestMode_DIGEST_MODE_DAILY, notificationsv1.DigestMode_DIGEST_MODE_WEEKLY:
+		if s.flags == nil || !s.flags.Enabled(uid, EthicalEngagementFlagName) {
+			return nil, flags.DisabledError().WithMeta("feature", EthicalEngagementFlagName)
+		}
+	default:
+		return nil, apierr.Validation("digest_mode", "unknown cadence")
+	}
+	p, err := s.prefs.UpdatePrefs(ctx, uid, req.Msg.GetIdempotencyKey(), PrefsFromProto(m))
 	if err != nil {
 		return nil, err
 	}

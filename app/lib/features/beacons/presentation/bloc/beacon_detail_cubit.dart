@@ -121,6 +121,13 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
     notFoundIsDone: true,
   );
 
+  Future<bool> checkIn() => _run(
+    BeaconAction.checkIn,
+    '',
+    (key) =>
+        _repository.checkInBeacon(idempotencyKey: key, beaconId: _beaconId),
+  );
+
   Future<bool> leave() => _run(
     BeaconAction.leave,
     '',

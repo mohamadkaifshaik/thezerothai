@@ -676,6 +676,10 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
     $0.Timestamp? nextRefreshAt,
     $core.int? scoredCreators,
     $core.int? minCreators,
+    $core.String? snapshotId,
+    $0.Timestamp? computedAt,
+    $core.int? scorePolicyVersion,
+    $core.bool? isStale,
   }) {
     final result = GetLeaderboardResponse._();
     if (scope != null) result.scope = scope;
@@ -689,6 +693,11 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
     if (nextRefreshAt != null) result.nextRefreshAt = nextRefreshAt;
     if (scoredCreators != null) result.scoredCreators = scoredCreators;
     if (minCreators != null) result.minCreators = minCreators;
+    if (snapshotId != null) result.snapshotId = snapshotId;
+    if (computedAt != null) result.computedAt = computedAt;
+    if (scorePolicyVersion != null)
+      result.scorePolicyVersion = scorePolicyVersion;
+    if (isStale != null) result.isStale = isStale;
     return result;
   }
 
@@ -724,6 +733,11 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aI(10, _omitFieldNames ? '' : 'scoredCreators')
     ..aI(11, _omitFieldNames ? '' : 'minCreators')
+    ..aOS(12, _omitFieldNames ? '' : 'snapshotId')
+    ..aOM<$0.Timestamp>(13, _omitFieldNames ? '' : 'computedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aI(14, _omitFieldNames ? '' : 'scorePolicyVersion')
+    ..aOB(15, _omitFieldNames ? '' : 'isStale')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -851,6 +865,44 @@ class GetLeaderboardResponse extends $pb.GeneratedMessage {
   $core.bool hasMinCreators() => $_has(10);
   @$pb.TagNumber(11)
   void clearMinCreators() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get snapshotId => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set snapshotId($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasSnapshotId() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearSnapshotId() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $0.Timestamp get computedAt => $_getN(12);
+  @$pb.TagNumber(13)
+  set computedAt($0.Timestamp value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasComputedAt() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearComputedAt() => $_clearField(13);
+  @$pb.TagNumber(13)
+  $0.Timestamp ensureComputedAt() => $_ensure(12);
+
+  @$pb.TagNumber(14)
+  $core.int get scorePolicyVersion => $_getIZ(13);
+  @$pb.TagNumber(14)
+  set scorePolicyVersion($core.int value) => $_setSignedInt32(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasScorePolicyVersion() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearScorePolicyVersion() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.bool get isStale => $_getBF(14);
+  @$pb.TagNumber(15)
+  set isStale($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasIsStale() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearIsStale() => $_clearField(15);
 }
 
 class GetCreatorBreakdownRequest extends $pb.GeneratedMessage {

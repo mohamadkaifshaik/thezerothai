@@ -572,3 +572,7 @@ func (c *fakeCommunities) MemberInTx(ctx context.Context, _ *firestore.Transacti
 	}
 	return communities.MemberNone, err
 }
+
+func (f *fakeRepo) CheckIn(_ context.Context, p StateParams, _ CancelOutbox) (time.Time, error) {
+	return p.Now, f.err
+}

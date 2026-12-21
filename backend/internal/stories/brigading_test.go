@@ -16,6 +16,7 @@ import (
 
 	sv "github.com/dzeroth/dzeroth/backend/gen/dzeroth/stories/v1"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/authn"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/riskhash"
 )
 
 type fakeFollows struct {
@@ -198,8 +199,8 @@ func TestVoteHasherSaltsPerNode(t *testing.T) {
 		"198.51.100.7": "198.51.100.0/24", "::ffff:198.51.100.7": "198.51.100.0/24",
 		"2001:db8:1234:5678::1": "2001:db8:1234::/48", "garbage": "",
 	} {
-		if got, _ := subnetOf(ip); got != want {
-			t.Errorf("subnetOf(%q) = %q, want %q", ip, got, want)
+		if got, _ := riskhash.SubnetOf(ip); got != want {
+			t.Errorf("riskhash.SubnetOf(%q) = %q, want %q", ip, got, want)
 		}
 	}
 }

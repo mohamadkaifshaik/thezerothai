@@ -14,6 +14,11 @@ import (
 var (
 	locationReadProcedures = []string{
 		locationv1connect.LocationServiceGetLocationSettingsProcedure,
+		locationv1connect.LocationServiceListCountriesProcedure,
+		locationv1connect.LocationServiceListRegionsProcedure,
+		locationv1connect.LocationServiceListCitiesProcedure,
+		locationv1connect.LocationServiceResolveLocationProcedure,
+		locationv1connect.LocationServiceSearchLocationsProcedure,
 		locationv1connect.LocationServiceListAreasProcedure,
 	}
 	locationWriteProcedures = []string{locationv1connect.LocationServiceSetAreaProcedure}

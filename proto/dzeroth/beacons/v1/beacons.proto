@@ -366,6 +366,10 @@ message Beacon {
   dzeroth.location.v1.AreaSummary area = 19;
   // Optional recurring schedule for community beacons (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
   BeaconRecurrence recurrence = 20;
+  int64 revision = 21;
+  string series_id = 22;
+  string display_timezone = 23;
+  dzeroth.location.v1.LocationRef location = 24;
 }
 
 enum RecurrenceFrequency {
@@ -473,6 +477,7 @@ message UpdateBeaconRequest {
   // off (FEATURE_DISABLED "location"). Allowed while the beacon is OPEN or FULL (also after it started); no notification.
   // Resending the stored id is not a change.
   optional string area_id = 12;
+  optional int64 expected_revision = 13;
 }
 
 message UpdateBeaconResponse {

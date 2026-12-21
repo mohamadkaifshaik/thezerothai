@@ -6,7 +6,7 @@ import '../../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 enum BeaconDetailStatus { loading, ready, error }
 
 /// One of the detail's writes, while it is in flight.
-enum BeaconAction { cancel, request, withdraw, leave }
+enum BeaconAction { checkIn, cancel, request, withdraw, leave }
 
 /// The `/plans/:id` screen: the server's view of one plan and the actions the
 /// viewer may take on it (R32, R35, R37).

@@ -61,6 +61,7 @@ class _Repo implements RankingsRepository {
             RankingScope.district => 'in.hyd',
             RankingScope.state => 'IN-TG',
             RankingScope.country => 'IN',
+            RankingScope.global => 'GLOBAL',
           };
     final sparse = scored < 3;
     return LeaderboardData(

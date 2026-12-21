@@ -57,18 +57,26 @@ func (h *Handler) GetLeaderboard(ctx context.Context, req *connect.Request[ranki
 		entries = append(entries, pbEntry)
 	}
 
+	var computed *timestamppb.Timestamp
+	if !view.ComputedAt.IsZero() {
+		computed = timestamppb.New(view.ComputedAt)
+	}
 	return connect.NewResponse(&rankingsv1.GetLeaderboardResponse{
-		Scope:          toProtoScope(view.Scope),
-		GeoCode:        view.GeoCode,
-		RegionLabel:    view.RegionLabel,
-		Window:         toProtoWindow(view.Window),
-		Category:       toProtoCategory(view.Category),
-		Entries:        entries,
-		ViewerRank:     toProtoViewerRank(view.Viewer),
-		UpdatedAt:      timestamppb.New(view.UpdatedAt),
-		NextRefreshAt:  timestamppb.New(view.NextRefreshAt),
-		ScoredCreators: view.ScoredCreators,
-		MinCreators:    view.MinCreators,
+		SnapshotId:         view.SnapshotID,
+		ComputedAt:         computed,
+		IsStale:            view.Stale,
+		ScorePolicyVersion: 1,
+		Scope:              toProtoScope(view.Scope),
+		GeoCode:            view.GeoCode,
+		RegionLabel:        view.RegionLabel,
+		Window:             toProtoWindow(view.Window),
+		Category:           toProtoCategory(view.Category),
+		Entries:            entries,
+		ViewerRank:         toProtoViewerRank(view.Viewer),
+		UpdatedAt:          timestamppb.New(view.UpdatedAt),
+		NextRefreshAt:      timestamppb.New(view.NextRefreshAt),
+		ScoredCreators:     view.ScoredCreators,
+		MinCreators:        view.MinCreators,
 	}), nil
 }
 
@@ -159,6 +167,8 @@ func fromProtoScope(s rankingsv1.RankingScope) Scope {
 	switch s {
 	case rankingsv1.RankingScope_RANKING_SCOPE_STATE:
 		return ScopeState
+	case rankingsv1.RankingScope_RANKING_SCOPE_GLOBAL:
+		return ScopeGlobal
 	case rankingsv1.RankingScope_RANKING_SCOPE_COUNTRY:
 		return ScopeCountry
 	default:
@@ -170,6 +180,8 @@ func toProtoScope(s Scope) rankingsv1.RankingScope {
 	switch s {
 	case ScopeState:
 		return rankingsv1.RankingScope_RANKING_SCOPE_STATE
+	case ScopeGlobal:
+		return rankingsv1.RankingScope_RANKING_SCOPE_GLOBAL
 	case ScopeCountry:
 		return rankingsv1.RankingScope_RANKING_SCOPE_COUNTRY
 	default:

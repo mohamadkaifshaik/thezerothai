@@ -250,9 +250,8 @@ func PrefsFromOff(off []string) Prefs {
 type PrefsRepo interface {
 	// GetPrefs reads the document; a missing document is DefaultPrefs, not an error.
 	GetPrefs(ctx context.Context, uid string) (Prefs, error)
-	// SetPrefs replaces the document. It reads first and writes nothing when the stored value already equals p
-	// (changed=false), so a replay of the same update costs one read.
-	SetPrefs(ctx context.Context, uid string, p Prefs, now time.Time) (changed bool, err error)
+	// MergePrefs atomically preserves settings absent in a legacy request.
+	MergePrefs(ctx context.Context, uid, key string, u PrefsUpdate, now time.Time) (Prefs, error)
 }
 
 // PrefsReader is what the fan-out needs: the recipient's preferences, cached.
@@ -265,7 +264,7 @@ type PrefsService interface {
 	// GetPrefs reads the caller's preferences from storage (a settings screen read, not the cache).
 	GetPrefs(ctx context.Context, uid string) (Prefs, error)
 	// UpdatePrefs replaces the caller's preferences and returns them; the fields u leaves unset keep their stored value.
-	// idempotencyKey is format-checked only: the operation is a replace, so a repeat finds the state the first call left.
+	// A replay returns current preferences without undoing a subsequent edit.
 	UpdatePrefs(ctx context.Context, uid, idempotencyKey string, u PrefsUpdate) (Prefs, error)
 }
 
@@ -365,18 +364,11 @@ func (s *PrefsStore) UpdatePrefs(ctx context.Context, uid, idempotencyKey string
 			return Prefs{}, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_PROFILE_REQUIRED, "profile required")
 		}
 	}
-	cur := DefaultPrefs()
-	if !u.HasCommunities || !u.HasQuiet || !u.HasPause || !u.HasDigest {
-		// One read for the fields this update leaves as they are (an older client sends none of them).
-		got, err := s.repo.GetPrefs(ctx, uid)
-		if err != nil {
-			return Prefs{}, logger.RedactErr(fmt.Errorf("notifications: update prefs read: %w", err), uid)
+	p, err := s.repo.MergePrefs(ctx, uid, idempotencyKey, u, now.Truncate(time.Microsecond))
+	if err != nil {
+		if errors.Is(err, errPrefsKeyReused) {
+			return Prefs{}, apierr.New(connect.CodeInvalidArgument, commonv1.ErrorReason_ERROR_REASON_IDEMPOTENCY_KEY_REUSED, "key already used for different preferences")
 		}
-		cur = got
-	}
-	p := u.merge(cur, now)
-	p.PausedUntil = utcMicros(p.PausedUntil)
-	if _, err := s.repo.SetPrefs(ctx, uid, p, now.Truncate(time.Microsecond)); err != nil {
 		if errors.Is(err, identity.ErrNotFound) {
 			return Prefs{}, apierr.New(connect.CodeFailedPrecondition, commonv1.ErrorReason_ERROR_REASON_PROFILE_REQUIRED, "profile required")
 		}
