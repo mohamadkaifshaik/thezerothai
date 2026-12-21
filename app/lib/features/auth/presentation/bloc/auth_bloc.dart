@@ -7,6 +7,7 @@ import '../../domain/app_user.dart';
 import '../../domain/auth_failure.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
+import 'verification_delivery_cubit.dart';
 
 /// How long sign-out waits for the `beforeSignOut` hook.
 const kBeforeSignOutTimeout = Duration(seconds: 3);
@@ -16,6 +17,8 @@ const kBeforeSignOutTimeout = Duration(seconds: 3);
 const kAuthUnknownTimeout = Duration(seconds: 10);
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
+  final verificationDelivery = VerificationDeliveryCubit();
+
   /// Provider configuration (Google web client id, Apple service id and
   /// redirect URI) lives on [AuthRepository], the single source shared with
   /// re-authentication.
@@ -375,6 +378,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   /// a failed sign-out and by any change of user.
   ({String uid, SessionEnd reason})? _intent;
 
+  // Two sign-out attempts can have identical UID and reason, even across
+  // different logins. Only the latest attempt can recover its session.
+  int _signOutAttempt = 0;
+
+  static const signOutFailure = AuthFailure.unknown(
+    'Sign-out failed. You’re still signed in.',
+  );
+
   void _onUserChanged(AuthUserChanged event, Emitter<AuthState> emit) {
     _unknownTimer?.cancel();
     final user = event.user;
@@ -386,10 +397,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _ => AuthStatus.authenticated,
     };
     final previous = state.user;
+    if (user == null) {
+      // An initial signed-out snapshot can race account creation.
+      if (previous != null || event.fromStreamError) {
+        verificationDelivery.reset();
+      }
+    } else {
+      if (user.emailVerified && previous?.emailVerified != true) {
+        verificationDelivery.reset();
+      }
+      verificationDelivery.bind(user.uid);
+    }
     var lastSessionEnd = state.lastSessionEnd;
     var byRemoval = state.signedOutByDeviceRemoval;
     var byOwnRemoval = state.signedOutAfterOwnRemoval;
     if (user?.uid != previous?.uid) {
+      _signOutAttempt++;
       final intent = _intent;
       _intent = null;
       final cut = _endingForCut;
@@ -429,6 +452,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         isSubmitting: false,
         submittingAction: null,
         isSigningOut: false,
+        failure: state.failure == signOutFailure ? null : state.failure,
         lastSessionEnd: lastSessionEnd,
         signedOutByDeviceRemoval: byRemoval,
         signedOutAfterOwnRemoval: byOwnRemoval,
@@ -458,7 +482,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailSignUpRequested event,
     Emitter<AuthState> emit,
   ) async {
-    if (state.isSubmitting) return;
+    if (state.isSubmitting ||
+        verificationDelivery.sending ||
+        state.user != null) {
+      return;
+    }
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -468,9 +496,11 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
     await _run(
       emit,
-      () => _authRepository.signUpWithEmail(
-        email: event.email,
-        password: event.password,
+      () => verificationDelivery.signUp(
+        () => _authRepository.signUpWithEmail(
+          email: event.email,
+          password: event.password,
+        ),
       ),
       keepSubmittingOnSuccess: _userSubscription != null,
     );
@@ -540,20 +570,21 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEmailVerificationResendRequested event,
     Emitter<AuthState> emit,
   ) async {
-    emit(
-      state.copyWith(
-        isSubmitting: true,
-        submittingAction: AuthSubmitAction.verification,
-        failure: null,
-      ),
-    );
-    await _run(emit, () => _authRepository.sendEmailVerification());
+    if (state.isSubmitting ||
+        state.isSigningOut ||
+        state.user == null ||
+        verificationDelivery.sending) {
+      return;
+    }
+    if (state.failure != null) emit(state.copyWith(failure: null));
+    await verificationDelivery.resend(_authRepository.sendEmailVerification);
   }
 
   Future<void> _onVerificationCheckRequested(
     AuthEmailVerificationCheckRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state.isSubmitting || verificationDelivery.sending) return;
     emit(
       state.copyWith(
         isSubmitting: true,
@@ -593,7 +624,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // is armed then (`uid == null`).
     final uid = state.user?.uid;
     if (uid != null && event.uid != null && event.uid != uid) return;
-    emit(state.copyWith(isSigningOut: true));
+    final attempt = ++_signOutAttempt;
+    emit(state.copyWith(isSigningOut: true, failure: null));
     // An intent is armed only for a signed-in user and an arming request; a
     // non-arming one ([AuthSignOutRequested.arm] false) signs out without
     // making the end explicit. An intent already armed is never cleared
@@ -615,26 +647,32 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         // Never block sign-out on bookkeeping.
       }
     }
-    if (uid != null && state.user?.uid != uid) {
-      if (intent != null && _intent == intent) _intent = null;
-      emit(state.copyWith(isSigningOut: false));
-      return;
-    }
+    if (emit.isDone || attempt != _signOutAttempt) return;
     try {
       await _authRepository.signOut();
-      if (uid == null || _userSubscription == null) {
+      if (!emit.isDone &&
+          attempt == _signOutAttempt &&
+          (uid == null || _userSubscription == null)) {
         emit(state.copyWith(isSigningOut: false));
       }
     } catch (_) {
+      if (emit.isDone || attempt != _signOutAttempt) rethrow;
       // Disarm only when the user is still signed in: a partial failure
       // (Firebase signed out, the Google sign-out failed) is still the
       // explicit end, and its null user must read so.
-      if (uid == null || _authRepository.currentUser?.uid == uid) {
-        emit(state.copyWith(isSigningOut: false));
+      final stillSignedIn =
+          uid != null && _authRepository.currentUser?.uid == uid;
+      if (uid == null || stillSignedIn) {
+        emit(
+          state.copyWith(
+            isSigningOut: false,
+            failure: stillSignedIn && intent?.reason == SessionEnd.userSignedOut
+                ? signOutFailure
+                : null,
+          ),
+        );
       }
-      if (intent != null &&
-          _intent == intent &&
-          _authRepository.currentUser?.uid == intent.uid) {
+      if (stillSignedIn && intent != null && _intent == intent) {
         _intent = null;
         _onSignOutFailed?.call(intent.uid);
       }
@@ -707,6 +745,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     if (_authRepository.onCheckOwnRemoval == checkOwnRemoval) {
       _authRepository.onCheckOwnRemoval = null;
     }
+    unawaited(verificationDelivery.close());
     return super.close();
   }
 }

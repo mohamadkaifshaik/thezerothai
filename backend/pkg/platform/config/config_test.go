@@ -60,7 +60,7 @@ func clearEnv(t *testing.T) {
 		"FEATURE_POLLS", "FEATURE_POLLS_ALLOWLIST", "FEATURE_POLLS_PERCENT", "FEATURE_DRAFTS", "FEATURE_DRAFTS_ALLOWLIST", "FEATURE_DRAFTS_PERCENT",
 		"FEATURE_GIF", "FEATURE_GIF_ALLOWLIST", "FEATURE_GIF_PERCENT",
 		"POLL_MAX_CHOICES", "POLL_CHOICE_MAX_CODEPOINTS", "POLL_MIN_DURATION", "POLL_MAX_DURATION", "POLL_VOTE_TTL_AFTER_CLOSE", "POLL_VIEWER_VOTES_KEPT",
-		"RATE_LIMIT_POLL_VOTE_PER_MIN", "GIF_MAX_FRAMES", "GIF_MAX_EDGE", "GIF_MAX_FRAME_AREA_SUM", "MEDIA_MAX_SCREEN_ATTEMPTS", "MEDIA_MAX_SCREEN_RETRIES", "MEDIA_VISION_UNITS_PER_DAY", "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", "RATE_LIMIT_MEDIA_FINALIZE_PER_MIN", "POLL_VOTE_CHANGES_MAX",
+		"RATE_LIMIT_POLL_VOTE_PER_MIN", "GIF_MAX_FRAMES", "GIF_MAX_EDGE", "GIF_MAX_FRAME_AREA_SUM", "MEDIA_MAX_SCREEN_ATTEMPTS", "MEDIA_MAX_SCREEN_RETRIES", "MEDIA_VISION_UNITS_PER_DAY", "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", "MEDIA_VISION_UNITS_PER_MONTH", "RATE_LIMIT_MEDIA_FINALIZE_PER_MIN", "POLL_VOTE_CHANGES_MAX",
 		"SUGGESTIONS_SAMPLE_FOLLOWEES", "SUGGESTIONS_EDGE_LIMIT", "SUGGESTIONS_HYDRATE_MAX", "SUGGESTIONS_MAX_RESULTS", "SUGGESTIONS_CACHE_TTL", "SUGGESTED_USER_IDS", "PROFILE_MEDIA_RETIRE", "MEDIA_ORPHAN_SWEEP",
 		"FEATURE_COMMUNITIES", "FEATURE_COMMUNITIES_ALLOWLIST", "FEATURE_COMMUNITIES_PERCENT", "COMMUNITY_CREATORS", "COMMUNITY_CREATION", "COMMUNITY_CREATE_MIN_ACCOUNT_AGE", "COMMUNITY_PRIVATE",
 		"FEATURE_CRASH_REPORTING", "FEATURE_CRASH_REPORTING_ALLOWLIST", "FEATURE_CRASH_REPORTING_PERCENT",
@@ -1198,5 +1198,41 @@ func TestLoad_PostsDailyCap(t *testing.T) {
 		if _, err := Load(); err == nil {
 			t.Errorf("Load() with %v: want an error", bad)
 		}
+	}
+}
+
+func TestEnvironmentResolution(t *testing.T) {
+	for _, tc := range []struct{ name, env, project, key, wantError string }{
+		{"absent", "", "", "", ""},
+		{"invalid", "Dev", "", "", "config: invalid ENV \"Dev\" (want local|dev|prod)"},
+		{"missing project", "dev", "", "", "config: one of FIREBASE_PROJECT_ID, GOOGLE_CLOUD_PROJECT, GCP_PROJECT_ID or GCP_PROJECT is required in env \"dev\""},
+		{"missing key", "dev", "demo", "", "config: CURSOR_HMAC_KEY is required in env \"dev\" (Secret Manager secret \"cursor-hmac-key\" wired to this env var)"},
+		{"dev", "dev", "demo", "test-key", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			clearEnv(t)
+			t.Setenv("ENV", tc.env)
+			t.Setenv("GOOGLE_CLOUD_PROJECT", tc.project)
+			t.Setenv("CURSOR_HMAC_KEY", tc.key)
+			t.Setenv("INTERNAL_OIDC_AUDIENCE", "https://api.example")
+			t.Setenv("INTERNAL_OIDC_ALLOWED_EMAILS", "service@example.com")
+			cfg, err := Load()
+			if tc.wantError != "" {
+				if err == nil || err.Error() != tc.wantError {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.env == "" {
+				if cfg.Env != "local" || cfg.AppCheck != AppCheckMonitor {
+					t.Fatal("local defaults changed")
+				}
+			} else if cfg.Env != "dev" || cfg.ProjectID != tc.project || string(cfg.CursorHMACKey) != tc.key || cfg.AppCheck != AppCheckEnforce || cfg.Degraded != DegradedOff || cfg.InternalOIDCAudience != "https://api.example" {
+				t.Fatal("resolved dev settings changed")
+			}
+		})
 	}
 }

@@ -132,3 +132,34 @@ variable "notification_push_failure_threshold" {
   type        = number
   default     = 50
 }
+
+variable "firestore_writes_alert_per_day" {
+  description = "Daily Firestore writes above which the near-quota alert fires (enable_ops_alerts). 16000 = 80% of the free 20k, the tighter Firestore quota (audit M10)."
+  type        = number
+  default     = 16000
+}
+
+variable "firestore_deletes_alert_per_day" {
+  description = "Daily Firestore deletes above which the near-quota alert fires (enable_ops_alerts). 16000 = 80% of the free 20k (audit M10)."
+  type        = number
+  default     = 16000
+}
+
+variable "billing_account" {
+  description = "Billing account ID (XXXXXX-XXXXXX-XXXXXX) for the monthly budget. Empty: no budget."
+  type        = string
+  default     = ""
+}
+
+variable "monthly_budget_amount" {
+  description = "Monthly spend budget for this project, in monthly_budget_currency units, after credits. 0: no budget. Emails go to the founder channels at 5%, 25% and 100% of it, and when the month is forecast to pass it (audit H2). Budgets are free."
+  type        = number
+  default     = 0
+}
+
+variable "monthly_budget_currency" {
+  description = "ISO 4217 code of monthly_budget_amount. It must be the billing account's own currency, or the apply fails."
+  type        = string
+  default     = "USD"
+}
+

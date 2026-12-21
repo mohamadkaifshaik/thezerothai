@@ -153,3 +153,39 @@ func (r *FirestoreRepo) CountNearby(ctx context.Context, q NearbyQuery) (int64, 
 	}
 	return out.N, nil
 }
+
+// NextOpenPublicPlans uses the organiser/status/endAt index, with a single bounded
+// query per group of organisers. End order and start order can differ, so compare
+// the live plans by start and break ties by ID. Never return a truncated answer.
+func (r *FirestoreRepo) NextOpenPublicPlans(ctx context.Context, uids []string, now time.Time) (map[string]Beacon, error) {
+	if err := r.readable(); err != nil {
+		return nil, err
+	}
+	out := make(map[string]Beacon)
+	for i := 0; i < len(uids); i += 10 {
+		owners := uids[i:min(i+10, len(uids))]
+		const page = 150
+		docs, err := r.client.Collection(beaconsCollection).Where("organiserId", "in", owners).Where("status", "==", string(StatusOpen)).Where("endAt", ">", now.UTC()).Limit(page + 1).Documents(ctx).GetAll()
+		if err != nil {
+			return nil, logger.RedactErr(fmt.Errorf("beacons: read upcoming plans: %w", err), owners...)
+		}
+		if len(docs) > page {
+			return nil, errors.New("beacons: upcoming plan query exceeded limit")
+		}
+		for _, doc := range docs {
+			var d beaconDoc
+			if err := doc.DataTo(&d); err != nil {
+				return nil, err
+			}
+			if d.Hidden || d.CommunityID != "" || d.AcceptedCount >= d.OpenSpots {
+				continue
+			}
+			b := d.beacon(doc.Ref.ID)
+			prev, ok := out[b.OrganiserID]
+			if !ok || b.StartAt.Before(prev.StartAt) || (b.StartAt.Equal(prev.StartAt) && b.ID < prev.ID) {
+				out[b.OrganiserID] = b
+			}
+		}
+	}
+	return out, nil
+}

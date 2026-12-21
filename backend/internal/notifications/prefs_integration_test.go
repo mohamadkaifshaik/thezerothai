@@ -85,7 +85,7 @@ func TestIntegration_PrefsSuppressedPushOnRedelivery(t *testing.T) {
 	if len(rows) != 1 || rows[0].Type != TypeFollow {
 		t.Fatalf("rows = %+v, want the follow row written despite the muted push", rows)
 	}
-	_, err = store.UpdatePrefs(ctx, "bob", goodKey, upd(DefaultPrefs()))
+	_, err = store.UpdatePrefs(ctx, "bob", goodKey+"2", upd(DefaultPrefs()))
 	mustNoErr(t, err)
 	out, err = rig.f.Deliver(ctx, ev)
 	mustNoErr(t, err)
@@ -147,4 +147,28 @@ func TestIntegration_PrefsErasedAndExported(t *testing.T) {
 	// Redelivered purge with nothing left is a clean no-op.
 	_, _, err = repo.PurgeUser(ctx, "alice", Checkpoint{})
 	mustNoErr(t, err)
+}
+
+func TestConcurrentPrefsMerge(t *testing.T) {
+	r := NewFirestoreRepo(newTestClient(t))
+	ctx := context.Background()
+	a, b := PrefsUpdate{Prefs: DefaultPrefs(), HasCommunities: true}, PrefsUpdate{Prefs: DefaultPrefs(), HasDigest: true}
+	a.Communities = false
+	b.Digest = DigestDaily
+	ch := make(chan error, 2)
+	for key, u := range map[string]PrefsUpdate{"communities": a, "digest": b} {
+		go func() { _, err := r.MergePrefs(ctx, "alice", key, u, t0); ch <- err }()
+	}
+	for range 2 {
+		if err := <-ch; err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := r.MergePrefs(ctx, "alice", "communities", a, t0)
+	if err != nil || got.Communities || got.Digest != DigestDaily {
+		t.Fatalf("lost partial update %+v, %v", got, err)
+	}
+	if _, err := r.MergePrefs(ctx, "alice", "communities", b, t0); err != errPrefsKeyReused {
+		t.Fatalf("key reuse %v", err)
+	}
 }

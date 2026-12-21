@@ -419,6 +419,14 @@ type Reader interface {
 	StoreAuthorRecent(authorID string, newest []*Post, truncated bool, loadedAt time.Time)
 }
 
+// AuthorRecentBatcher is implemented by a Reader that answers many author-recent lookups at once (the posts service:
+// one cache lock per batch of keys instead of one per author). AuthorRecentMany(ids) returns entries and oks of
+// len(ids), where entries[i], oks[i] are what AuthorRecent(ids[i]) would return. Callers fall back to AuthorRecent
+// when the Reader does not implement it.
+type AuthorRecentBatcher interface {
+	AuthorRecentMany(authorIDs []string) (entries []Recent, oks []bool)
+}
+
 // Recent is an author-recent cache entry: the author's newest root posts, newest first.
 type Recent struct {
 	Posts []*Post

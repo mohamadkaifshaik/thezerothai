@@ -283,7 +283,7 @@ void main() {
     await open(tester);
 
     expect(find.textContaining('pin up to 5'), findsOneWidget);
-    await tester.tap(find.text('Pin to Home'), warnIfMissed: false);
+    await tester.tap(find.text('Pin to Home'));
     await tester.pumpAndSettle();
     verifyNever(() => tabs.pin(any(), any(), title: any(named: 'title')));
   });

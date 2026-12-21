@@ -12,6 +12,7 @@ class UpdateProfileCall {
     this.profileStatus,
     this.avatarMediaId,
     this.location,
+    this.locationCityId,
     this.website,
     this.socialLinks,
     this.updateSocialLinks = false,
@@ -24,6 +25,7 @@ class UpdateProfileCall {
   final String? profileStatus;
   final String? avatarMediaId;
   final String? location;
+  final String? locationCityId;
   final String? website;
   final List<identity.SocialLink>? socialLinks;
   final bool updateSocialLinks;
@@ -32,6 +34,7 @@ class UpdateProfileCall {
   /// Any of the `profile_extras` fields was sent (even an empty one).
   bool get hasExtras =>
       location != null ||
+      locationCityId != null ||
       website != null ||
       updateSocialLinks ||
       pinnedPostId != null;
@@ -67,6 +70,7 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
     String? profileStatus,
     String? avatarMediaId,
     String? location,
+    String? locationCityId,
     String? website,
     List<identity.SocialLink>? socialLinks,
     bool updateSocialLinks = false,
@@ -83,6 +87,7 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
         profileStatus: profileStatus,
         avatarMediaId: avatarMediaId,
         location: location,
+        locationCityId: locationCityId,
         website: website,
         socialLinks: socialLinks,
         updateSocialLinks: updateSocialLinks,
@@ -98,7 +103,10 @@ class FakeIdentityRepository extends Fake implements IdentityRepository {
     if (bio != null) next.bio = bio;
     if (profileStatus != null) next.profileStatus = profileStatus;
     if (avatarMediaId != null) next.avatarThumbUrl = 'https://cdn.example/a';
-    if (location != null) next.location = location;
+    if (location != null) {
+      next.location = location;
+      next.locationCityId = locationCityId ?? '';
+    }
     if (website != null) next.website = website;
     if (updateSocialLinks) {
       next.socialLinks

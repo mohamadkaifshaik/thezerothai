@@ -525,10 +525,15 @@ class PlansList extends StatelessWidget {
                         child: const Text('See all plans'),
                       ),
                     )
-                  : const AppEmptyView(
+                  : AppEmptyView(
                       icon: Icons.event_outlined,
                       title: 'No plans yet',
                       subtitle: 'Create one and invite people along.',
+                      // The same next step the phone's empty page offers.
+                      action: AppPillButton(
+                        label: 'Create a plan',
+                        onPressed: () => _push(context, AppRouter.planNewPath),
+                      ),
                     ),
             ),
           ];

@@ -400,6 +400,52 @@ void main() {
       nextPageToken: next,
     )..requestCount = Int64(requests);
 
+    test('an old refresh cannot read the replacement account inbox', () async {
+      final pending = Completer<void>();
+      convGate = pending;
+      convAnswers.add(list([conv('old')]));
+      final refresh = repo.refreshConversations(Folder.FOLDER_INBOX);
+      await pumpEventQueue();
+      expect(convRequests, hasLength(1));
+      db.sessionEpoch.end();
+      await store.applyConversationsColdOpen(
+        Folder.FOLDER_INBOX,
+        items: [conv('new')],
+        sinceToken: 'replacement',
+        nextPageToken: '',
+        session: store.session,
+      );
+      pending.complete();
+      final result = await refresh;
+      expect(result.snapshot.conversations, isEmpty);
+      expect(result.snapshot.sinceToken, isEmpty);
+      final current = await store.readConversations(Folder.FOLDER_INBOX);
+      expect(current.conversations.single.id, 'new');
+      expect(current.sinceToken, 'replacement');
+    });
+
+    test(
+      'a deleted conversation stays absent when an earlier refresh lands',
+      () async {
+        convAnswers.add(list([conv('a')]));
+        await repo.refreshConversations(Folder.FOLDER_INBOX);
+        final pending = Completer<void>();
+        convGate = pending;
+        convAnswers.add(list([conv('a')], since: 'obsolete'));
+        final refresh = repo.refreshConversations(Folder.FOLDER_INBOX);
+        await pumpEventQueue();
+        await repo.deleteConversation(
+          idempotencyKey: 'delete',
+          conversationId: 'a',
+        );
+        pending.complete();
+        final result = await refresh;
+        expect(result.snapshot.conversations, isEmpty);
+        expect(result.snapshot.sinceToken, isNot('obsolete'));
+        expect(await repo.cachedConversation('a'), isNull);
+      },
+    );
+
     test('first open caches the folder and returns request_count', () async {
       convAnswers.add(list([conv('a'), conv('b', minutesAgo: 5)], requests: 3));
 

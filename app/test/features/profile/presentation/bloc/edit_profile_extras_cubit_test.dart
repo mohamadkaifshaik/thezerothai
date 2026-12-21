@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/location/domain/location_models.dart';
 import 'package:dzeroth/features/media/data/upload/media_uploader.dart';
 import 'package:dzeroth/features/profile/domain/profile_edit_feature_flag.dart';
 import 'package:dzeroth/features/profile/presentation/bloc/edit_profile_cubit.dart';
@@ -32,6 +33,38 @@ void main() {
     addTearDown(c.close);
     return c;
   }
+
+  const neighbourhood = AreaRef(
+    id: 'in.example.local',
+    name: 'Local',
+    type: AreaType.area,
+    cityId: 'in.pune',
+    cityName: 'Pune',
+  );
+
+  test('publishing a city sends only its label and canonical ID', () async {
+    final c = cubit(initial: editableProfile(location: 'Pune'));
+    c.citySelected(neighbourhood);
+    expect(c.isLocationChanged, isTrue);
+    await c.save();
+    expect(repo.calls.single.location, 'Pune');
+    expect(repo.calls.single.locationCityId, 'in.pune');
+  });
+
+  test(
+    'manual edits drop a picked ID and the extras gate blocks picks',
+    () async {
+      final off = cubit(extras: false);
+      off.citySelected(neighbourhood);
+      expect(off.isLocationChanged, isFalse);
+      final c = cubit();
+      c.citySelected(neighbourhood);
+      c.locationChanged('Delhi');
+      await c.save();
+      expect(repo.calls.single.location, 'Delhi');
+      expect(repo.calls.single.locationCityId, isNull);
+    },
+  );
 
   group('flag off', () {
     test(

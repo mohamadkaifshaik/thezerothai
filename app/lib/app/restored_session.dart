@@ -1,24 +1,85 @@
-import '../features/auth/data/auth_repository.dart';
+import 'dart:async';
 
-/// How long start-up waits for the auth SDK's first event.
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme/app_theme.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../shared/widgets/primitives/buttons/app_pill_button.dart';
+
+/// How long to wait before offering a retry, never a sign-out deadline.
 const Duration kRestoredSessionTimeout = Duration(seconds: 5);
 
-/// The uid the auth SDK restored from disk (null: signed out), and whether
-/// that answer is [definitive]: it came from the SDK's first real auth event.
-/// On the web the persisted user arrives with that event, so it is awaited
-/// (briefly). When it does not arrive in time, or the stream fails, the
-/// SDK's current user is used and the answer is NOT definitive: a null uid
-/// may then only mean "not restored yet" (a late event is still handled by
-/// the sign-in claim). The vault resolves pending sign-outs only on a
-/// definitive answer.
-Future<({String? uid, bool definitive})> readRestoredSession(
+/// Only an SDK event can authorize a cache claim. In particular, currentUser
+/// can still be null while the web SDK is loading a persisted account.
+///
+/// Each lookup releases its subscription before Retry becomes available.
+/// Retry starts another lookup without repeating Firebase initialization.
+/// [onWaiting] receives null to disable Retry once startup resumes.
+Future<String?> readRestoredSession(
   AuthRepository authRepository, {
+  required void Function(void Function()? retry) onWaiting,
   Duration timeout = kRestoredSessionTimeout,
 }) async {
-  try {
-    final user = await authRepository.authStateChanges().first.timeout(timeout);
-    return (uid: user?.uid, definitive: true);
-  } catch (_) {
-    return (uid: authRepository.currentUser?.uid, definitive: false);
+  while (true) {
+    try {
+      final events = StreamIterator(authRepository.authStateChanges());
+      try {
+        if (await events.moveNext().timeout(timeout)) {
+          return events.current?.uid;
+        }
+      } finally {
+        await events.cancel();
+      }
+    } catch (_) {
+      // Timeout, subscription and cancellation failures cannot confirm sign-out.
+    }
+    final retry = Completer<void>();
+    onWaiting(() {
+      if (!retry.isCompleted) retry.complete();
+    });
+    await retry.future;
+    onWaiting(null);
   }
+}
+
+/// No Navigator here: leave the initial deep link for the real router.
+class SessionRestoreApp extends StatelessWidget {
+  const SessionRestoreApp({super.key, required this.retry});
+
+  final VoidCallback? retry;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: appLightTheme,
+    darkTheme: appDarkTheme,
+    builder: (context, _) => Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    retry == null ? 'Checking your session…' : 'We couldn’t confirm your session yet. Try again to continue.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  AppPillButton(
+                    label: 'Retry',
+                    onPressed: retry,
+                    busy: retry == null,
+                    busySemanticsLabel: 'Checking your session',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

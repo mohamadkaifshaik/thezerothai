@@ -144,9 +144,9 @@ class PlansSession {
   /// pane beside it never left the screen, so it reloads what was loaded.
   /// Band A and phones reload on return instead.
   void refreshAfterWrite() {
-    if (_list case final list? when list.started) unawaited(list.refresh());
+    if (_list case final list? when list.started) unawaited(list.load());
     if (_yourPlans case final mine? when mine.started) {
-      unawaited(mine.refresh());
+      unawaited(mine.load());
     }
   }
 

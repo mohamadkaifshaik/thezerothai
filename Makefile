@@ -246,13 +246,22 @@ cost:
 	@echo "=== Cloud Vision units (ADR-0022) ==="
 	@bash scripts/cost-vision.sh "$${PROJECT_ID:-}"
 
+## bench: the Go benchmarks (audit Milestone 2), -count=$(COUNT) for benchstat. BENCH=<regexp> narrows them, BENCH_OUT=<file>
+## keeps the output. Compare two runs with: go run golang.org/x/perf/cmd/benchstat@latest old.txt new.txt (see
+## docs/audits/perf-baseline.md). Run main twice first: a difference smaller than that A/A spread is noise.
+BENCH ?= .
+COUNT ?= 10
+BENCH_PKGS ?= ./internal/timeline/ ./internal/apiserver/ ./internal/webpreview/ ./pkg/platform/cache/ ./pkg/platform/publicid/
+bench:
+	cd backend && go test -run '^$$' -bench '$(BENCH)' -benchmem -count=$(COUNT) $(BENCH_PKGS) $(if $(BENCH_OUT),| tee $(BENCH_OUT))
+
 ## loadtest: k6 against the emulators by default. make loadtest SCENARIO=identity_getme (loadtest/README.md)
 loadtest:
 	@if [ -z "$${SCENARIO:-}" ]; then echo "usage: make loadtest SCENARIO=<name>  (runs loadtest/scenarios/<name>.js)"; exit 1; fi
 	@if [ ! -f "loadtest/scenarios/$(SCENARIO).js" ]; then echo "loadtest/scenarios/$(SCENARIO).js not found"; exit 1; fi
 	k6 run "loadtest/scenarios/$(SCENARIO).js"
 
-.PHONY: crypto-test crypto-web
+.PHONY: bench crypto-test crypto-web
 
 ## crypto-test: the MLS core (crypto/dzmls): rustfmt check, clippy on the whole workspace (all targets), host tests, cargo deny when installed; then clippy on app/rust (Keys audit). Not part of ci yet.
 crypto-test:

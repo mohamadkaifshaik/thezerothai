@@ -267,15 +267,21 @@ void main() {
       }
     });
 
-    testWidgets('shown on a new post with a 44dp mobile target', (
-      tester,
-    ) async {
+    testWidgets('shown on a new post as a labelled 48dp pill', (tester) async {
       await open(tester);
       expect(scheduleIcon(), findsOneWidget);
+      final pill = find.byTooltip('Schedule post');
       expect(
-        tester.getSize(find.byTooltip('Schedule post')),
-        const Size.square(44),
+        find.descendant(of: pill, matching: find.text('Schedule')),
+        findsOneWidget,
       );
+      // The visible pill is 40 high; the button pads its target to 48.
+      expect(tester.getSize(pill).height, 40);
+      final target = tester.getSize(
+        find.ancestor(of: pill, matching: find.byType(IconButton)),
+      );
+      expect(target.height, greaterThanOrEqualTo(48));
+      expect(target.width, greaterThanOrEqualTo(48));
     });
 
     testWidgets('not offered when quoting', (tester) async {
@@ -501,8 +507,10 @@ void main() {
       await chooseDefaultSchedule(tester);
 
       await tester.tap(primaryButton('Schedule'));
+      await tester.tap(primaryButton('Schedule'));
       await tester.pump();
       await tester.pump();
+      expect(sent, hasLength(1));
 
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -807,6 +815,8 @@ void main() {
       await chooseDefaultSchedule(tester);
       expect(find.text(kScheduleImagesNote), findsOneWidget);
 
+      await tester.ensureVisible(willSendLine());
+      await tester.pumpAndSettle();
       await tester.tap(willSendLine());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remove schedule'));
@@ -824,6 +834,8 @@ void main() {
       await type(tester, 'my draft');
       await chooseDefaultSchedule(tester);
       expect(willSendLine(), findsOneWidget);
+      await tester.ensureVisible(willSendLine());
+      await tester.pumpAndSettle();
       await tester.tap(willSendLine());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Scheduled posts'));

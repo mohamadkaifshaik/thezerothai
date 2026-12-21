@@ -135,3 +135,23 @@ func TestRunTransactionRetry_PassesOptionsToEveryRun(t *testing.T) {
 		t.Errorf("options seen: with %v, without %v", with.got, without.got)
 	}
 }
+
+func TestIdempotentTransactionReplay(t *testing.T) {
+	exists := status.Error(codes.AlreadyExists, "receipt")
+	aborted := status.Error(codes.Aborted, "retry")
+	for _, tc := range []struct {
+		name   string
+		script []error
+		want   error
+	}{
+		{"first", []error{nil}, nil}, {"replay", []error{exists, nil}, nil}, {"bounded", []error{exists, exists}, exists}, {"contention", []error{aborted, exists, nil}, nil}, {"other", []error{context.Canceled}, context.Canceled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &scriptedRunner{script: tc.script}
+			n, err := RunIdempotentTransaction(t.Context(), r, func(context.Context, *firestore.Transaction) error { return nil })
+			if n != len(tc.script) || !errors.Is(err, tc.want) {
+				t.Fatalf("attempts %d err %v", n, err)
+			}
+		})
+	}
+}

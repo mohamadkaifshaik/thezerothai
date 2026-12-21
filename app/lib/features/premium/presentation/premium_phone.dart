@@ -194,6 +194,8 @@ class _PhoneBody extends StatelessWidget {
               ),
             ),
           ),
+          if (view?.lastCheck case final checked?)
+            Semantics(liveRegion: true, child: Text(checked, style: grey)),
           if (view != null && view.busy) ...[
             const SizedBox(height: AppSpacing.sm),
             const LinearProgressIndicator(
@@ -334,6 +336,9 @@ class _Footer extends StatelessWidget {
           view.hasStoreUi ? 'Restore purchases' : 'Recover subscription status',
           busy ? null : cubit.restore,
         ),
+      if (state.phase == SubscriptionPhase.pending ||
+          state.phase == SubscriptionPhase.verifying)
+        _Link('Get help', () => launchHelpPage(context)),
       if (view.canBuy) ...[
         _Link('Terms', () => launchTerms(context)),
         _Link('Privacy Policy', () => launchPrivacyPolicy(context)),

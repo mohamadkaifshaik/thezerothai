@@ -28,7 +28,7 @@
 import { check, sleep } from 'k6';
 import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
-import { mintUsers, rpcCall, graphCall } from '../lib/graph_common.js';
+import { API_URL, AUTH_EMULATOR_HOST, mintUsers, rpcCall, graphCall } from '../lib/graph_common.js';
 
 const NUM_USERS = parseInt(__ENV.NUM_USERS || '200', 10);
 const NUM_AUTHORS = parseInt(__ENV.NUM_AUTHORS || '60', 10);
@@ -41,6 +41,9 @@ const FIRST_PAGE_RATE = Number(__ENV.FIRST_PAGE_RATE || (FIRST_PAGE_ONLY ? 1 : 0
 const DURATION = __ENV.DURATION || '2m';
 const POSTS = 'dzeroth.posts.v1.PostService';
 const TIMELINE = 'dzeroth.timeline.v1.TimelineService';
+const semanticErrors = new Counter('home_first_page_semantic_errors');
+const populated = new Counter('home_first_page_seeded');
+const empty = new Counter('home_first_page_empty');
 const unexpected = new Counter('timeline_unexpected_responses');
 
 // NEW_POST_EVERY_S stretches the background poster's time unit: k6 arrival rates are integers per time unit, so
@@ -85,6 +88,11 @@ export const options = {
       'http_req_duration{rpc:new_post}': ['p(95)<500'],
     }),
     ...(FIRST_PAGE_RATE > 0 ? {
+      home_first_page_semantic_errors: ['count==0'],
+      ...(FIRST_PAGE_ONLY ? {
+        home_first_page_seeded: ['count>0'],
+        home_first_page_empty: ['count>0'],
+      } : {}),
       'http_reqs{rpc:home_first_page}': ['count>0'],
       'http_req_duration{rpc:home_first_page}': [`p(95)<${Number(__ENV.FIRST_PAGE_P95_MS || 400)}`],
     } : {}),
@@ -113,17 +121,36 @@ export function setup() {
   if (MAX_F >= NUM_USERS || MIN_F < 0 || MIN_F > MAX_F) {
     throw new Error('Expected 0 <= MIN_F <= MAX_F < NUM_USERS');
   }
-  const users = mintUsers(NUM_USERS, 'lttl');
+  if (FIRST_PAGE_ONLY && (!Number.isInteger(FIRST_PAGE_RATE) || FIRST_PAGE_RATE < 1 ||
+      NUM_AUTHORS < 1 || POSTS_PER_AUTHOR < 1)) {
+    throw new Error('First-page acceptance requires a positive rate and seeded posts');
+  }
+  if (FIRST_PAGE_RATE > 0 && (!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(API_URL) ||
+      !/^(localhost|127\.0\.0\.1|\[::1\]):\d+$/.test(AUTH_EMULATOR_HOST))) {
+    throw new Error('Run first-page checks only against an isolated local API and Auth emulator');
+  }
+  // Two new readers have deterministic visibility, independent of the graph
+  // fanout. Keep all regular readers and their original workload.
+  const users = mintUsers(NUM_USERS + (FIRST_PAGE_ONLY ? 2 : 0), 'lttl');
+  const probes = FIRST_PAGE_ONLY ? users.splice(NUM_USERS) : [];
+  let knownId;
   const run = Math.floor(Date.now() / 1000).toString(36);
   const authors = Math.min(NUM_AUTHORS, users.length);
   for (let a = 0; a < authors; a++) {
     for (let p = 0; p < POSTS_PER_AUTHOR; p++) {
-      retry(
+      const seeded = retry(
         () =>
           rpcCall(POSTS, 'CreatePost', { idempotencyKey: `ltt-seed-${run}-${a}-${p}-0123456789`, text: `seed ${a} ${p} ${run}` }, users[a].idToken, 'SeedPost'),
         `seed post ${a}/${p}`,
       );
+      if (FIRST_PAGE_ONLY && a === 0) knownId = seeded.json('post.post.postId');
     }
+  }
+  if (FIRST_PAGE_ONLY) {
+    if (!validId(knownId)) throw new Error('Seed post missing its canonical ID');
+    retry(() => graphCall('Follow', {
+      idempotencyKey: `ltt-probe-${run}-0123456789`, userId: users[0].uid,
+    }, probes[0].idToken, 'SeedFollow'), 'visible reader');
   }
   const state = [];
   for (let u = 0; u < users.length; u++) {
@@ -144,25 +171,59 @@ export function setup() {
   }
   const olderUsers = state.map((row, index) => row.older ? index : -1).filter(index => index >= 0);
   if (!FIRST_PAGE_ONLY && olderUsers.length === 0) throw new Error('Seed more posts or follows for the older-page scenario');
-  return { users, state, authors, olderUsers, run };
+  return { users: probes.concat(users), state, authors, olderUsers, run, knownId };
 }
 
 const sinceByUser = {}; // per VU: newest since_token seen for a user
 
 function expect(res, name, i) {
   const ok = check(res, { [`${name} 200`]: (r) => r.status === 200 });
+  unexpected.add(ok ? 0 : 1);
   if (!ok) {
-    unexpected.add(1);
     console.error(`${name} i=${i} status=${res.status} body=${String(res.body).slice(0, 200)}`);
   }
   return ok;
+}
+
+function validId(id) {
+  return typeof id === 'string' && /^\d{19}$/.test(id);
+}
+
+function validFirstPage(res, expected) {
+  let page;
+  try {
+    page = res.json();
+  } catch (_) {
+    return false;
+  }
+  if (!page || typeof page.sinceToken !== 'string' || !page.sinceToken.trim() ||
+      (page.nextPageToken !== undefined && typeof page.nextPageToken !== 'string') ||
+      (page.gapPageToken !== undefined && page.gapPageToken !== '') ||
+      (page.removedIds !== undefined && (!Array.isArray(page.removedIds) || page.removedIds.length))) return false;
+  // Connect omits a repeated field when the list is empty.
+  const rows = page.posts === undefined ? [] : page.posts;
+  if (!Array.isArray(rows) || rows.length > 20 || (!rows.length && page.nextPageToken)) return false;
+  const ids = rows.map(row => row && row.post && row.post.postId);
+  if (!ids.every(validId) || new Set(ids).size !== ids.length) return false;
+  if (expected === null) return ids.length === 0;
+  return expected === undefined || ids.includes(expected);
 }
 
 // Tokenless first-page latency. Cache temperature depends on the API instance.
 export function homeFirstPage(data) {
   const i = exec.scenario.iterationInTest;
   const user = data.users[i % data.users.length];
-  expect(rpcCall(TIMELINE, 'GetHomeTimeline', { pageSize: 20 }, user.idToken, 'home_first_page'), 'home_first_page', i);
+  const reader = i % data.users.length;
+  const expected = FIRST_PAGE_ONLY && reader === 0 ? data.knownId :
+    FIRST_PAGE_ONLY && reader === 1 ? null : undefined;
+  const res = rpcCall(TIMELINE, 'GetHomeTimeline', { pageSize: 20 }, user.idToken, 'home_first_page');
+  const valid = expect(res, 'home_first_page', i) &&
+    check(res, { 'valid first page and visibility': r => validFirstPage(r, expected) });
+  semanticErrors.add(valid ? 0 : 1);
+  if (FIRST_PAGE_ONLY) {
+    populated.add(valid && reader === 0 ? 1 : 0);
+    empty.add(valid && reader === 1 ? 1 : 0);
+  }
 }
 
 export function homeRefresh(data) {

@@ -188,11 +188,7 @@ void main() {
       .position;
 
   Future<void> scrollUp(WidgetTester tester, double dy) async {
-    await tester.drag(
-      find.byType(TimelineFeedView),
-      Offset(0, -dy),
-      warnIfMissed: false,
-    );
+    await tester.drag(find.byType(TimelineFeedView), Offset(0, -dy));
     await tester.pumpAndSettle();
   }
 

@@ -45,6 +45,7 @@ class DataExportState {
     this.jobFailed = false,
     this.refreshing = false,
     this.linkRefreshed = false,
+    this.unsaved = false,
   });
 
   final DataExportPhase phase;
@@ -63,12 +64,14 @@ class DataExportState {
   /// The link was stale and has been refreshed; on web the user must tap
   /// Download again (a popup opened after an await is blocked).
   final bool linkRefreshed;
+  final bool unsaved;
 
   DataExportState copyWith({
     DataExportPhase? phase,
     AccountExport? export,
     bool? refreshing,
     bool? linkRefreshed,
+    bool? unsaved,
   }) => DataExportState(
     phase: phase ?? this.phase,
     export: export ?? this.export,
@@ -77,6 +80,7 @@ class DataExportState {
     jobFailed: jobFailed,
     refreshing: refreshing ?? this.refreshing,
     linkRefreshed: linkRefreshed ?? this.linkRefreshed,
+    unsaved: unsaved ?? this.unsaved,
   );
 
   @override
@@ -91,7 +95,8 @@ class DataExportState {
       other.authFailure == authFailure &&
       other.jobFailed == jobFailed &&
       other.refreshing == refreshing &&
-      other.linkRefreshed == linkRefreshed;
+      other.linkRefreshed == linkRefreshed &&
+      other.unsaved == unsaved;
 
   @override
   int get hashCode => Object.hash(
@@ -105,6 +110,7 @@ class DataExportState {
     jobFailed,
     refreshing,
     linkRefreshed,
+    unsaved,
   );
 
   /// Redacted: never includes the signed URL.
@@ -134,6 +140,7 @@ class DataExportCubit extends Cubit<DataExportState> {
     bool? tapAfterRefresh,
   }) : assert(uid != '', 'uid must not be empty'),
        _uid = uid,
+       _epoch = database.sessionEpoch.value,
        _onUnexpectedError = onUnexpectedError,
        _account = accountCubit,
        _repository = accountRepository,
@@ -165,9 +172,53 @@ class DataExportCubit extends Cubit<DataExportState> {
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
 
   Timer? _timer;
-  String? _exportId;
-  DateTime? _requestedAt;
+  final int _epoch;
+  ExportJob? _job;
+
+  ExportJob _owner(String id, int generation) =>
+      (uid: _uid, epoch: _epoch, generation: generation, exportId: id);
+
+  bool _current(int generation) =>
+      _db.sessionEpoch.allows(_epoch) && _db.exportGeneration == generation;
+
+  bool _owns(ExportJob job) =>
+      !isClosed && _job == job && _current(job.generation);
+
   DateTime? _savedExpiresAt;
+  DateTime? _requestedAt;
+  bool _unsaved = false;
+  bool _saving = false;
+
+  void _show(DataExportState next) => emit(next.copyWith(unsaved: _unsaved));
+
+  Future<void> _save(ExportJob job) async {
+    _saving = true;
+    try {
+      await _db.saveExport(
+        exportId: job.exportId,
+        uid: job.uid,
+        requestedAt: _requestedAt!,
+        expiresAt: _savedExpiresAt!,
+        epoch: job.epoch,
+        generation: job.generation,
+      );
+      if (_job == job) _unsaved = _db.sessionOnly;
+    } catch (_, stack) {
+      if (_job == job && _current(job.generation)) {
+        _unsaved = true;
+        _onUnexpectedError?.call(StateError('Export storage failed.'), stack);
+      }
+    } finally {
+      if (_job == job) _saving = false;
+    }
+  }
+
+  Future<void> retrySaving() async {
+    final job = _job;
+    if (job == null || !_owns(job) || !_unsaved || _saving) return;
+    await _save(job);
+    if (_owns(job)) _show(state);
+  }
 
   /// An unexpected error was already reported in this poll budget.
   bool _reported = false;
@@ -188,33 +239,61 @@ class DataExportCubit extends Cubit<DataExportState> {
   /// Resumes a saved, non-expired export (screen opened again): waits with
   /// a fresh poll budget, first poll right away.
   Future<void> init() async {
-    final saved = await _db.savedExport(_uid);
-    if (isClosed || saved == null) return;
-    if (!_clock().isBefore(saved.expiresAt)) {
-      await _db.clearSavedExport();
+    if (isClosed || !_db.sessionEpoch.allows(_epoch)) return;
+    final generation = _db.exportGeneration;
+    final SavedAccountExport? saved;
+    try {
+      saved = await _db.savedExport(_uid);
+    } catch (_, stack) {
+      if (!isClosed && _current(generation)) {
+        _onUnexpectedError?.call(StateError('Export lookup failed.'), stack);
+      }
       return;
     }
-    if (state.phase != DataExportPhase.idle) return;
-    _exportId = saved.exportId;
-    _requestedAt = saved.requestedAt;
+    if (isClosed ||
+        !_current(generation) ||
+        saved == null ||
+        state.phase != DataExportPhase.idle) {
+      return;
+    }
+    final job = _owner(saved.exportId, generation);
+    if (!_clock().isBefore(saved.expiresAt)) {
+      try {
+        await _db.clearSavedExport(job);
+      } catch (_, stack) {
+        if (!isClosed && _current(generation)) {
+          _onUnexpectedError?.call(StateError('Export cleanup failed.'), stack);
+        }
+      }
+      return;
+    }
+    _job = job;
     _savedExpiresAt = saved.expiresAt;
-    emit(const DataExportState(phase: DataExportPhase.waiting));
+    _requestedAt = saved.requestedAt;
+    _unsaved = _db.sessionOnly;
+    _show(const DataExportState(phase: DataExportPhase.waiting));
     _polls = 0;
     _reported = false;
-    _schedule(Duration.zero);
+    _schedule(job, Duration.zero);
   }
 
   /// True when an export id is known, so a retry should [resume] polling
   /// rather than send a new RequestAccountExport.
-  bool get canResume => _exportId != null;
+  bool get canResume {
+    final job = _job;
+    return job != null && _owns(job);
+  }
 
   /// Retry for a known export: a fresh poll budget, no new request.
   void resume() {
-    if (isClosed || _exportId == null || _busy) return;
+    final job = _job;
+    if (job == null || !_owns(job) || _busy) return;
     _polls = 0;
     _reported = false;
-    emit(DataExportState(phase: DataExportPhase.waiting, export: state.export));
-    _schedule(Duration.zero);
+    _show(
+      DataExportState(phase: DataExportPhase.waiting, export: state.export),
+    );
+    _schedule(job, Duration.zero);
   }
 
   /// Requests an export (call straight from the tap handler: the account
@@ -223,48 +302,54 @@ class DataExportCubit extends Cubit<DataExportState> {
     required PasswordPrompt promptPassword,
     bool zip = false,
   }) async {
-    if (isClosed || state.phase == DataExportPhase.requesting) return;
+    if (isClosed ||
+        !_db.sessionEpoch.allows(_epoch) ||
+        state.phase == DataExportPhase.requesting) {
+      return;
+    }
     _timer?.cancel();
-    final epoch = _db.sessionEpoch.value;
-    emit(const DataExportState(phase: DataExportPhase.requesting));
+    var generation = _db.advanceExportGeneration();
+    _job = null;
+    _unsaved = false;
+    _busy = false;
+    _show(const DataExportState(phase: DataExportPhase.requesting));
     final accepted = await _account.requestExport(
       promptPassword: promptPassword,
       zip: zip,
     );
+    if (!_current(generation)) return;
     // Save BEFORE any isClosed check: the server has already started the
     // job, so the id must survive the screen having been closed meanwhile
     // (the SessionEpoch guard still drops it after a sign-out).
     if (accepted != null &&
         accepted.status != ExportStatus.EXPORT_STATUS_FAILED) {
-      final now = _clock();
-      _requestedAt = now;
-      _savedExpiresAt = now.add(exportLifetime);
-      await _db.saveExport(
-        exportId: accepted.exportId,
-        uid: _uid,
-        requestedAt: now,
-        expiresAt: now.add(exportLifetime),
-        epoch: epoch,
-      );
+      // A second screen may have resumed the previous row while the
+      // request was in flight, even if the server reuses its ID.
+      generation = _db.advanceExportGeneration();
+      final job = _owner(accepted.exportId, generation);
+      _job = job;
+      _requestedAt = _clock();
+      _savedExpiresAt = accepted.expiresAt ?? _requestedAt!.add(exportLifetime);
+      await _save(job);
     }
-    if (isClosed) return;
+    if (isClosed || !_current(generation)) return;
     // The returned export is the source of truth (it survives the account
     // cubit having been reset mid-RPC); its state only explains failures.
     if (accepted != null) {
-      _exportId = accepted.exportId;
       _polls = 0;
       _reported = false;
       _urlFetchedAt = null;
       if (accepted.status == ExportStatus.EXPORT_STATUS_FAILED) {
-        _exportId = null;
-        emit(
+        _show(
           const DataExportState(phase: DataExportPhase.failed, jobFailed: true),
         );
         return;
       }
-      emit(DataExportState(phase: DataExportPhase.waiting, export: accepted));
+      final job = _job!;
+      _show(DataExportState(phase: DataExportPhase.waiting, export: accepted));
       // A READY answer still needs a GetAccountExport for the URL.
       _schedule(
+        job,
         accepted.status == ExportStatus.EXPORT_STATUS_READY
             ? Duration.zero
             : delayForPoll(0),
@@ -273,7 +358,7 @@ class DataExportCubit extends Cubit<DataExportState> {
     }
     final result = _account.state;
     if (result.status == AccountStatus.failed) {
-      emit(
+      _show(
         DataExportState(
           phase: DataExportPhase.failed,
           error: result.error,
@@ -281,61 +366,68 @@ class DataExportCubit extends Cubit<DataExportState> {
         ),
       );
     } else {
-      emit(const DataExportState());
+      _show(const DataExportState());
     }
   }
 
-  void _schedule(Duration delay) {
+  void _schedule(ExportJob job, Duration delay) {
+    if (!_owns(job)) return;
     _timer?.cancel();
-    _timer = Timer(delay, _poll);
+    _timer = Timer(delay, () => _poll(job));
   }
 
-  Future<void> _forget() async {
-    _exportId = null;
-    await _db.clearSavedExport();
-  }
-
-  /// Keeps the saved row's expiry in line with the server's `expiresAt`.
-  Future<void> _syncExpiry(AccountExport export) async {
-    final expiresAt = export.expiresAt;
-    final requestedAt = _requestedAt;
-    final saved = _savedExpiresAt;
-    // drift stores DateTime as unix seconds: compare at that resolution.
-    if (expiresAt == null ||
-        requestedAt == null ||
-        (saved != null &&
-            expiresAt.millisecondsSinceEpoch ~/ 1000 ==
-                saved.millisecondsSinceEpoch ~/ 1000)) {
-      return;
+  Future<void> _forget(ExportJob job, DataExportPhase phase) async {
+    if (!_owns(job)) return;
+    try {
+      await _db.clearSavedExport(job);
+    } catch (_, stack) {
+      _onUnexpectedError?.call(StateError('Export cleanup failed.'), stack);
     }
-    _savedExpiresAt = expiresAt;
-    await _db.saveExport(
-      exportId: export.exportId,
-      uid: _uid,
-      requestedAt: requestedAt,
-      expiresAt: expiresAt,
-      epoch: _db.sessionEpoch.value,
+    if (!_owns(job)) return;
+    _job = null;
+    _unsaved = false;
+    _busy = false;
+    _show(
+      DataExportState(phase: phase, jobFailed: phase == DataExportPhase.failed),
     );
   }
 
-  Future<void> _poll() async {
-    final id = _exportId;
-    if (isClosed || id == null || _busy) return;
+  Future<void> _poll(ExportJob job) async {
+    if (!_owns(job) || _busy) return;
     _busy = true;
     _polls++;
     Duration? minNext;
     try {
-      final export = await _repository.getExport(exportId: id);
-      if (isClosed) return;
-      await _syncExpiry(export);
-      if (isClosed) return;
+      final export = await _repository.getExport(exportId: job.exportId);
+      if (!_owns(job)) return;
+      if (export.exportId != job.exportId) {
+        throw const UnknownApiException('Unexpected export ID');
+      }
       if (export.status == ExportStatus.EXPORT_STATUS_FAILED) {
-        await _forget();
-        if (isClosed) return;
-        emit(
-          const DataExportState(phase: DataExportPhase.failed, jobFailed: true),
-        );
+        await _forget(job, DataExportPhase.failed);
         return;
+      }
+      final expiry = export.expiresAt;
+      // Drift stores DateTime as unix seconds.
+      if (expiry != null &&
+          expiry.millisecondsSinceEpoch ~/ 1000 !=
+              (_savedExpiresAt?.millisecondsSinceEpoch ?? 0) ~/ 1000) {
+        _savedExpiresAt = expiry;
+        if (!_unsaved || _saving) {
+          try {
+            final updated = await _db.updateExportExpiry(job, expiry);
+            if (!_owns(job)) return;
+            if (!updated) _unsaved = true;
+          } catch (_, stack) {
+            if (!_owns(job)) return;
+            _unsaved = true;
+            _onUnexpectedError?.call(
+              StateError('Export expiry update failed.'),
+              stack,
+            );
+          }
+          _show(state);
+        }
       }
       if (export.status == ExportStatus.EXPORT_STATUS_READY) {
         // The server withholds the link unless the sign-in is recent, so a
@@ -343,20 +435,17 @@ class DataExportCubit extends Cubit<DataExportState> {
         // re-authenticates to get it. A URL that came with the poll (inside
         // the window) is kept so that tap can open it right away.
         _urlFetchedAt = _parse(export.downloadUrl) == null ? null : _clock();
-        emit(DataExportState(phase: DataExportPhase.ready, export: export));
+        _show(DataExportState(phase: DataExportPhase.ready, export: export));
         return;
       }
       if (state.export?.isZip != export.isZip) {
-        emit(DataExportState(phase: DataExportPhase.waiting, export: export));
+        _show(DataExportState(phase: DataExportPhase.waiting, export: export));
       }
     } on NotFoundException {
-      await _forget();
-      if (!isClosed) {
-        emit(const DataExportState(phase: DataExportPhase.expired));
-      }
+      await _forget(job, DataExportPhase.expired);
       return;
     } on AppException catch (error) {
-      if (isClosed) return;
+      if (!_owns(job)) return;
       if (error is UnknownApiException && !_reported) {
         _reported = true;
         _onUnexpectedError?.call(error, StackTrace.current);
@@ -367,15 +456,15 @@ class DataExportCubit extends Cubit<DataExportState> {
       } else if (error is! NetworkException && error is! UnknownApiException) {
         // Daily limits, quota and degraded mode will not fix themselves in
         // seconds: stop (retry via [resume] is the user's call).
-        emit(DataExportState(phase: DataExportPhase.failed, error: error));
+        _show(DataExportState(phase: DataExportPhase.failed, error: error));
         return;
       }
     } finally {
-      _busy = false;
+      if (_owns(job)) _busy = false;
     }
-    if (isClosed) return;
+    if (!_owns(job)) return;
     if (_polls >= maxPolls) {
-      emit(
+      _show(
         DataExportState(
           phase: DataExportPhase.checkBackLater,
           export: state.export,
@@ -385,7 +474,7 @@ class DataExportCubit extends Cubit<DataExportState> {
     }
     var next = delayForPoll(_polls);
     if (minNext != null && minNext > next) next = minNext;
-    _schedule(next);
+    _schedule(job, next);
   }
 
   bool _stale(AccountExport export) {
@@ -409,7 +498,9 @@ class DataExportCubit extends Cubit<DataExportState> {
   /// popup stays inside the user gesture.
   Future<Uri?> downloadUrl({required PasswordPrompt promptPassword}) async {
     final current = state.export;
-    if (isClosed ||
+    final job = _job;
+    if (job == null ||
+        !_owns(job) ||
         state.phase != DataExportPhase.ready ||
         current == null ||
         state.refreshing) {
@@ -419,15 +510,15 @@ class DataExportCubit extends Cubit<DataExportState> {
       final cached = _parse(current.downloadUrl);
       if (cached != null) return cached;
     }
-    emit(state.copyWith(refreshing: true, linkRefreshed: false));
+    _show(state.copyWith(refreshing: true, linkRefreshed: false));
     final reauthed = await _account.reauthenticate(
       promptPassword: promptPassword,
     );
-    if (isClosed) return null;
+    if (!_owns(job)) return null;
     if (!reauthed) {
       final result = _account.state;
       if (result.status == AccountStatus.failed) {
-        emit(
+        _show(
           DataExportState(
             phase: DataExportPhase.failed,
             export: current,
@@ -437,22 +528,25 @@ class DataExportCubit extends Cubit<DataExportState> {
         );
       } else {
         // Cancelled (or a double tap): the export is still ready.
-        emit(DataExportState(phase: DataExportPhase.ready, export: current));
+        _show(DataExportState(phase: DataExportPhase.ready, export: current));
       }
       return null;
     }
     try {
       final fresh = await _repository.getExport(exportId: current.exportId);
-      if (isClosed) return null;
+      if (!_owns(job)) return null;
+      if (fresh.exportId != job.exportId) {
+        throw const UnknownApiException('Unexpected export ID');
+      }
       final url = _parse(fresh.downloadUrl);
       if (fresh.status != ExportStatus.EXPORT_STATUS_READY || url == null) {
         // m5: nothing to open yet; go back to polling.
-        emit(DataExportState(phase: DataExportPhase.waiting, export: current));
+        _show(DataExportState(phase: DataExportPhase.waiting, export: current));
         resume();
         return null;
       }
       _urlFetchedAt = _clock();
-      emit(
+      _show(
         DataExportState(
           phase: DataExportPhase.ready,
           export: fresh,
@@ -461,13 +555,10 @@ class DataExportCubit extends Cubit<DataExportState> {
       );
       return _tapAfterRefresh ? null : url;
     } on NotFoundException {
-      await _forget();
-      if (!isClosed) {
-        emit(const DataExportState(phase: DataExportPhase.expired));
-      }
+      await _forget(job, DataExportPhase.expired);
     } on AppException catch (error) {
-      if (!isClosed) {
-        emit(
+      if (_owns(job)) {
+        _show(
           DataExportState(
             phase: DataExportPhase.failed,
             export: current,

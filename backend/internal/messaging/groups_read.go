@@ -190,7 +190,16 @@ func (s *service) ListGroupMessages(ctx context.Context, uid string, req *messag
 	if newest.IsZero() {
 		newest = now
 	}
-	resp.SinceToken = cursor.EncodeAt(s.d.CursorKey, groupMsgsSinceBinding(uid, gid), cursor.Cursor{CreatedAt: newest.Add(-groupSinceOverlap), DocID: sinceFloorID}, now)
+	since := cursor.Cursor{CreatedAt: newest.Add(-groupSinceOverlap), DocID: sinceFloorID}
+	if q.Since != nil && len(rows) == q.Limit {
+		// A full page of changes: more are waiting, so the next poll resumes exactly after the last row (updatedAt, id). The overlap
+		// floor would send it back up to 2 s, and with a page's worth of changes inside 2 s (an erasure rewrites up to 500 rows with
+		// one stamp) every poll would return the same page and never advance (audit M2). The next page that is not full sets the
+		// overlap floor again, which still catches a write stamped a little early by another instance.
+		last := rows[len(rows)-1]
+		since = cursor.Cursor{CreatedAt: last.UpdatedAt, DocID: last.ID}
+	}
+	resp.SinceToken = cursor.EncodeAt(s.d.CursorKey, groupMsgsSinceBinding(uid, gid), since, now)
 	if q.After == nil && q.Since == nil {
 		if resp.Group, err = s.groupProto(ctx, uid, gid, g, true); err != nil {
 			return nil, err

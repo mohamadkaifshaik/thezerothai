@@ -62,6 +62,11 @@ func PositionOf(p *posts.Post) posts.Position {
 //
 // Merge is pure: successive calls with Window{Before: Last} are a strict descending prefix of the true merge,
 // with no duplicates or gaps (property-tested).
+//
+// The order is that of a stable sort of every source's posts concatenated in source order, but Merge never sorts:
+// it splits each source into its newest-first runs (the author-recent pseudo source is one run per author, a chunk
+// result is one run) and merges them with a heap, stopping one kept post past the page. Equal positions come out in
+// run order, which is the stable sort's order (merge_diff_test.go pins Merge to the sorting implementation).
 func Merge(sources []Source, limit int, keep func(*posts.Post) bool) Page {
 	if limit < 1 {
 		limit = 1
@@ -85,23 +90,27 @@ func Merge(sources []Source, limit int, keep func(*posts.Post) bool) Page {
 			hasBound = true
 		}
 	}
-	all := make([]*posts.Post, 0, total)
-	for _, source := range sources {
-		for _, p := range source.Posts {
-			if !hasBound || Compare(PositionOf(p), bound) <= 0 {
-				all = append(all, p)
-			}
-		}
+	var below *posts.Position
+	if hasBound {
+		below = &bound
 	}
-	if len(all) == 0 {
+	var h runHeap
+	for _, s := range sources {
+		h = h.appendRuns(s.Posts, below)
+	}
+	if len(h) == 0 {
 		return Page{}
 	}
-	sort.SliceStable(all, func(i, j int) bool { return Compare(PositionOf(all[i]), PositionOf(all[j])) < 0 })
+	h.init()
 
-	newest := PositionOf(all[0])
-	out := Page{Newest: &newest, Items: make([]*posts.Post, 0, min(limit, len(all)))}
-	for i, p := range all {
-		if i > 0 && all[i-1].ID == p.ID {
+	first := h.pop()
+	newest := PositionOf(first)
+	out := Page{Newest: &newest, Items: make([]*posts.Post, 0, min(limit, total))}
+	var prev *posts.Post
+	for p := first; p != nil; p = h.pop() {
+		dup := prev != nil && prev.ID == p.ID
+		prev = p
+		if dup {
 			continue
 		}
 		if keep != nil && !keep(p) {
@@ -119,8 +128,99 @@ func Merge(sources []Source, limit int, keep func(*posts.Post) bool) Page {
 	if out.HasMore {
 		out.Last = PositionOf(out.Items[len(out.Items)-1])
 	} else {
-		out.Last = PositionOf(all[len(all)-1])
+		out.Last = PositionOf(prev) // every post at or above B was examined; prev is the oldest
 		out.HasMore = hasBound
 	}
 	return out
+}
+
+// runCursor is the unread rest of one newest-first run.
+type runCursor struct {
+	ps  []*posts.Post  // unread posts, newest first; never empty while in the heap
+	pos posts.Position // PositionOf(ps[0])
+	seq int            // the run's order across all sources: equal positions come out in this order
+}
+
+// runHeap is a min-heap of run cursors by (pos newest first, seq).
+type runHeap []runCursor
+
+func (h runHeap) less(i, j int) bool {
+	if c := Compare(h[i].pos, h[j].pos); c != 0 {
+		return c < 0
+	}
+	return h[i].seq < h[j].seq
+}
+
+// appendRuns splits ps into maximal newest-first runs, drops from each run the posts older than below (nil keeps all),
+// and appends the non-empty ones in order. It does not restore the heap order; call init after the last append.
+func (h runHeap) appendRuns(ps []*posts.Post, below *posts.Position) runHeap {
+	for len(ps) > 0 {
+		end, prev := 1, PositionOf(ps[0])
+		for end < len(ps) {
+			cur := PositionOf(ps[end])
+			if Compare(prev, cur) > 0 { // cur is newer than the post before it: a new run starts
+				break
+			}
+			prev, end = cur, end+1
+		}
+		run := ps[:end]
+		ps = ps[end:]
+		// prev is the run's oldest post: a run entirely at or above below needs no search, and one whose newest post is
+		// already older than below is dropped whole.
+		if below != nil && Compare(prev, *below) > 0 {
+			if Compare(PositionOf(run[0]), *below) > 0 {
+				continue
+			}
+			run = run[:sort.Search(len(run), func(i int) bool { return Compare(PositionOf(run[i]), *below) > 0 })]
+		}
+		if len(run) > 0 {
+			h = append(h, runCursor{ps: run, pos: PositionOf(run[0]), seq: len(h)})
+		}
+	}
+	return h
+}
+
+func (h runHeap) init() {
+	for i := len(h)/2 - 1; i >= 0; i-- {
+		h.down(i)
+	}
+}
+
+// pop returns the newest unread post and advances its run, or nil when every run is read.
+func (h *runHeap) pop() *posts.Post {
+	hh := *h
+	if len(hh) == 0 {
+		return nil
+	}
+	top := &hh[0]
+	p := top.ps[0]
+	if top.ps = top.ps[1:]; len(top.ps) > 0 {
+		top.pos = PositionOf(top.ps[0])
+	} else {
+		n := len(hh) - 1
+		hh[0] = hh[n]
+		hh = hh[:n]
+		*h = hh
+	}
+	hh.down(0)
+	return p
+}
+
+func (h runHeap) down(i int) {
+	n := len(h)
+	for {
+		l := 2*i + 1
+		if l >= n {
+			return
+		}
+		m := l
+		if r := l + 1; r < n && h.less(r, l) {
+			m = r
+		}
+		if !h.less(m, i) {
+			return
+		}
+		h[i], h[m] = h[m], h[i]
+		i = m
+	}
 }

@@ -1,76 +1,5 @@
 part of 'composer_screen.dart';
 
-class _ComposerTrendingTags extends StatelessWidget {
-  const _ComposerTrendingTags({required this.onTag});
-
-  final ValueChanged<String>? onTag;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
-    return TrendsLoader(
-      child: Builder(
-        builder: (context) {
-          final tags = context.watch<TrendsCubit>().state.trends.take(3);
-          if (tags.isEmpty) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'TRENDING TAGS',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: light
-                        ? AppPostDetail.mutedLight
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final trend in tags)
-                      TextButton(
-                        onPressed: onTag == null
-                            ? null
-                            : () => onTag!('#${trend.tag}'),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 34),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          backgroundColor: light
-                              ? AppPalette.composerDraftHover
-                              : theme.colorScheme.secondaryContainer,
-                          foregroundColor: light
-                              ? AppPostDetail.authorInkLight
-                              : theme.colorScheme.onSecondaryContainer,
-                          textStyle: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text('#${trend.tag}'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
 /// Close at the start; Drafts (when kept) and, full screen, the Post pill at
 /// the end. The dialogs carry Post in the footer and announce the title.
 class _ComposerHeader extends StatelessWidget {
@@ -164,7 +93,7 @@ class _ComposerHeader extends StatelessWidget {
   Widget _mobileHeader(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: AppPostDetail.rule(context))),
@@ -177,14 +106,16 @@ class _ComposerHeader extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 12, 9),
           child: Row(
             children: [
-              IconButton(
-                tooltip: 'Close',
-                onPressed: onClose,
-                icon: const DzIcon(DzIcons.close, size: 22),
-                style: IconButton.styleFrom(
-                  foregroundColor: ink,
-                  minimumSize: const Size.square(44),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              AppTapArea(
+                child: IconButton(
+                  tooltip: 'Close',
+                  onPressed: onClose,
+                  icon: const DzIcon(DzIcons.back, size: 24),
+                  style: IconButton.styleFrom(
+                    foregroundColor: ink,
+                    minimumSize: const Size.square(44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),
@@ -207,12 +138,16 @@ class _ComposerHeader extends StatelessWidget {
                   child: TextButton(
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: const StadiumBorder(),
+                      backgroundColor: light
+                          ? AppPostDetail.authorFillLight
+                          : theme.colorScheme.secondaryContainer,
                       foregroundColor: light
-                          ? AppPalette.tealText
-                          : context.appColors.accentText,
+                          ? AppPostDetail.authorInkLight
+                          : theme.colorScheme.onSecondaryContainer,
                       textStyle: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -244,11 +179,19 @@ class _ComposerHeader extends StatelessWidget {
 /// The "Add photos" action in the composer's bottom bar. Disabled while the
 /// post is sending or when the photo limit is reached.
 class AddPhotoButton extends StatelessWidget {
-  const AddPhotoButton({super.key, required this.block, this.outlineIcon});
+  const AddPhotoButton({
+    super.key,
+    required this.block,
+    this.outlineIcon,
+    this.style,
+  });
 
   /// Why photos are off for a rule (a poll or a GIF), or none.
   final ComposerBlock block;
   final Widget? outlineIcon;
+
+  /// See [ComposerGifButton.style].
+  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +210,7 @@ class AddPhotoButton extends StatelessWidget {
               : full
               ? '$kMaxPostImages photos is the limit'
               : 'Add photos',
+          style: style,
           icon: outlineIcon ?? const Icon(Icons.image_outlined),
           onPressed: submitting || full || busy || block != ComposerBlock.none
               ? null
@@ -417,7 +361,6 @@ class _QuotePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final light = theme.brightness == Brightness.light;
     final quoted = preview;
     return Padding(
       padding: inTextColumn
@@ -432,9 +375,7 @@ class _QuotePreview extends StatelessWidget {
           ? Text(
               'Quoting a post',
               style: theme.textTheme.bodyMedium?.copyWith(
-                color: inTextColumn && light
-                    ? AppPostDetail.mutedLight
-                    : theme.colorScheme.onSurfaceVariant,
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             )
           : EmbeddedPostCard(embedded: quoted, maxTextLines: 4),
@@ -443,10 +384,19 @@ class _QuotePreview extends StatelessWidget {
 }
 
 class _AddVideoButton extends StatelessWidget {
-  const _AddVideoButton({required this.enabled, this.mobileColor});
+  const _AddVideoButton({
+    required this.enabled,
+    this.mobileColor,
+    this.icon,
+    this.style,
+  });
 
   final bool enabled;
   final Color? mobileColor;
+
+  /// With [style]: the tray's look (its own glyph and circle).
+  final Widget? icon;
+  final ButtonStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -467,16 +417,19 @@ class _AddVideoButton extends StatelessWidget {
           : null,
     );
     final color = mobileColor;
-    final icon = color == null
-        ? const Icon(Icons.video_library_outlined)
-        : DzIcon(
-            DzIcons.video,
-            size: 22,
-            color: enabled ? color : Theme.of(context).disabledColor,
-          );
+    final icon =
+        this.icon ??
+        (color == null
+            ? const Icon(Icons.video_library_outlined)
+            : DzIcon(
+                DzIcons.video,
+                size: 22,
+                color: enabled ? color : Theme.of(context).disabledColor,
+              ));
     if (kIsWeb) {
       return IconButton(
         tooltip: 'Add video',
+        style: style,
         icon: icon,
         onPressed: enabled ? () => pick(true) : null,
       );
@@ -484,14 +437,16 @@ class _AddVideoButton extends StatelessWidget {
     return PopupMenuButton<bool>(
       tooltip: 'Add video',
       icon: icon,
-      style: color == null
-          ? null
-          : IconButton.styleFrom(
-              fixedSize: const Size.square(_mobileToolSize),
-              minimumSize: const Size.square(_mobileToolSize),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
+      style:
+          style ??
+          (color == null
+              ? null
+              : IconButton.styleFrom(
+                  fixedSize: const Size.square(_mobileToolSize),
+                  minimumSize: const Size.square(_mobileToolSize),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                )),
       enabled: enabled,
       onSelected: pick,
       itemBuilder: (_) => const [

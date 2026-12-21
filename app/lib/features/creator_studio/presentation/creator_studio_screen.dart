@@ -62,7 +62,9 @@ class CreatorStudioScreen extends StatelessWidget {
         children: [
           AppBackHeader(
             title: title,
-            verticalPadding: phone ? 14 : AppSpacing.sm,
+            verticalPadding: phone
+                ? AppStudioLayout.headerPaddingPhone
+                : AppSpacing.sm,
             subtitle: phone ? null : 'Your account',
             onBack: () => _back(context),
           ),
@@ -133,7 +135,9 @@ class _PendingPage extends StatelessWidget {
         children: [
           AppBackHeader(
             title: CreatorStudioScreen.title,
-            verticalPadding: phone ? 14 : AppSpacing.sm,
+            verticalPadding: phone
+                ? AppStudioLayout.headerPaddingPhone
+                : AppSpacing.sm,
             onBack: () => CreatorStudioScreen._back(context),
           ),
           Padding(
@@ -167,6 +171,7 @@ class _InsightsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
     return InsightsScope(
       child: AppMainColumn(
         showVerticalBorders: false,
@@ -175,51 +180,14 @@ class _InsightsPage extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AppFullBleed(
-                interactive: true,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: Theme.of(context).brightness == Brightness.light
-                            ? AppPalette.lightContainerHighest
-                            : colors.outlineVariant,
-                      ),
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 16, 12, 17),
-                    child: Row(
-                      spacing: 6,
-                      children: [
-                        IconButton(
-                          tooltip: 'Back',
-                          onPressed: () => CreatorStudioScreen._back(context),
-                          iconSize: 22,
-                          style: IconButton.styleFrom(
-                            fixedSize: const Size.square(44),
-                            minimumSize: const Size.square(44),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: const Icon(Icons.chevron_left),
-                        ),
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: const Text(
-                              CreatorStudioScreen.title,
-                              style: TextStyle(
-                                fontSize: 22,
-                                letterSpacing: -0.4,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              // The same header as the overview and the pending page, so it
+              // does not jump when the feature flags resolve.
+              AppBackHeader(
+                title: CreatorStudioScreen.title,
+                verticalPadding: phone
+                    ? AppStudioLayout.headerPaddingPhone
+                    : AppSpacing.sm,
+                onBack: () => CreatorStudioScreen._back(context),
               ),
               Expanded(
                 child: Builder(

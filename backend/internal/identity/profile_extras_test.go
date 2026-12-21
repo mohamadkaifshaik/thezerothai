@@ -607,3 +607,23 @@ func TestNormalizeWebsite_KeepsEverythingButTheSchemeCase(t *testing.T) {
 		t.Fatalf("normalizeWebsite = %q, %v", got, ok)
 	}
 }
+
+func TestPublicCitySelection(t *testing.T) {
+	e := newExtrasEnv(t, extrasRegistry(flags.On))
+	ctx := context.Background()
+	city := "in.pune"
+	got, err := e.update(ctx, UpdateProfileParams{LocationCityID: &city})
+	if err != nil || got.Location != "Pune" || got.LocationCityID != city {
+		t.Fatalf("city: %+v %v", got, err)
+	}
+	other := "Elsewhere"
+	_, err = e.update(ctx, UpdateProfileParams{LocationCityID: &city, Location: &other})
+	_ = wantValidation(t, err, "location_city_id")
+	got, err = e.update(ctx, UpdateProfileParams{Location: &other})
+	if err != nil || got.LocationCityID != "" || got.Location != other {
+		t.Fatalf("legacy change: %+v %v", got, err)
+	}
+	area := "in.hyd.gachibowli"
+	_, err = e.update(ctx, UpdateProfileParams{LocationCityID: &area})
+	_ = wantValidation(t, err, "location_city_id")
+}

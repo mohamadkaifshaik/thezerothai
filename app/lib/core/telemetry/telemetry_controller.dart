@@ -7,6 +7,10 @@ import 'telemetry_adapters.dart';
 import 'telemetry_inputs.dart';
 import 'telemetry_interfaces.dart';
 
+enum DeviceCleanupStage { reports, analytics, flags, lastAccount }
+
+enum DeviceCleanupOutcome { succeeded, recovered, failed, skipped }
+
 /// The one place that decides whether crash reports and usage statistics are
 /// collected.
 ///
@@ -71,6 +75,7 @@ class TelemetryController {
   late final StreamSubscription<void> _consentSub;
 
   String? _uid;
+  int _session = 0;
   TelemetryFlags _flags = TelemetryFlags.off;
 
   // What the adapters were last told; null until the first (bootstrap) apply,
@@ -100,6 +105,7 @@ class TelemetryController {
   /// cannot be read (a broken cache database) count as off until the next
   /// `GetMe`; start-up never fails here.
   Future<void> applyAtBootstrap(String? restoredUid) async {
+    _session++;
     _uid = restoredUid;
     TelemetryFlags? stored;
     if (restoredUid != null) {
@@ -122,6 +128,7 @@ class TelemetryController {
   /// previous account's flags until its own `GetMe`.
   void onAuthChanged(String? uid) {
     if (uid == _uid) return;
+    _session++;
     _uid = uid;
     _flags = TelemetryFlags.off;
     _decide();
@@ -188,14 +195,46 @@ class TelemetryController {
   /// In-app deletion of [uid] (the consent keys go through the consent
   /// store): drop the reports not yet sent, reset the analytics ID and forget
   /// the uid's flags and last-uid record. Allowed while off.
-  Future<void> forgetDevice(String uid) async {
-    await _enqueue(_crash.deleteUnsentReports);
-    await _enqueue(_analytics.resetDevice);
-    await _enqueue(() => _memory.forget(uid));
-    await _enqueue(() => _lastUid.forget(uid));
+  Future<Map<DeviceCleanupStage, DeviceCleanupOutcome>> forgetDevice(
+    String uid,
+  ) async {
+    final session = _session;
+    final stages = <DeviceCleanupStage, Future<void> Function()>{
+      DeviceCleanupStage.reports: _crash.deleteUnsentReports,
+      DeviceCleanupStage.analytics: _analytics.resetDevice,
+      DeviceCleanupStage.flags: () => _memory.forget(uid),
+      DeviceCleanupStage.lastAccount: () => _lastUid.forget(uid),
+    };
+    final results = <DeviceCleanupStage, DeviceCleanupOutcome>{};
+    // One queue entry keeps a new account's adapter writes behind cleanup.
+    await _enqueue(() async {
+      for (final retry in [false, true]) {
+        for (final entry in stages.entries) {
+          final stage = entry.key;
+          if (retry && results[stage] != DeviceCleanupOutcome.failed) continue;
+          if (_session != session || (_uid != null && _uid != uid)) {
+            results[stage] ??= DeviceCleanupOutcome.skipped;
+            continue;
+          }
+          try {
+            await entry.value();
+            results[stage] = retry
+                ? DeviceCleanupOutcome.recovered
+                : DeviceCleanupOutcome.succeeded;
+          } catch (_) {
+            // Never retain or report adapter exceptions containing account data.
+            results[stage] = DeviceCleanupOutcome.failed;
+          }
+        }
+      }
+    });
+    return Map.unmodifiable(results);
   }
 
-  Future<void> dispose() => _consentSub.cancel();
+  Future<void> dispose() {
+    _session++;
+    return _consentSub.cancel();
+  }
 
   /// F11: a different account than the last one on this device gets a fresh
   /// analytics ID. Queued right after the "off" decision of the switch and ahead

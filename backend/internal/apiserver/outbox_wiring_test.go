@@ -85,6 +85,16 @@ func (f *fakeOutboxSweeper) Sweep(ctx context.Context) (outbox.Result, error) {
 	return f.res, f.err
 }
 
+func TestOutboxExpiredBeforeStep(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var logs bytes.Buffer
+	step := outboxSweepStep{log: slog.New(slog.NewJSONHandler(&logs, nil))}
+	if err := step.run(ctx); err != nil || !strings.Contains(logs.String(), `"outcome":"skipped"`) {
+		t.Fatalf("%v %s", err, logs.String())
+	}
+}
+
 func TestOutboxSweepStep(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
@@ -95,8 +105,11 @@ func TestOutboxSweepStep(t *testing.T) {
 		wantLog  []string
 		wantRuns int
 	}{
-		{"ok", &fakeOutboxSweeper{res: outbox.Result{Due: 2, Done: 2}}, false, false, []string{`"msg":"outbox_sweep"`, `"done":2`, `"outcome":"ok"`}, 1},
-		{"readonly skips", &fakeOutboxSweeper{}, true, false, []string{`"outcome":"skipped_readonly"`}, 0},
+		{"ok", &fakeOutboxSweeper{res: outbox.Result{Due: 2, Done: 2}}, false, false, []string{`"msg":"outbox_sweep"`, `"done":2`, `"outcome":"completed"`}, 1},
+		{"empty", &fakeOutboxSweeper{}, false, false, []string{`"outcome":"empty"`}, 1},
+		{"expired during", &fakeOutboxSweeper{res: outbox.Result{Due: 3, Done: 1, Deferred: 2}}, false, false, []string{`"outcome":"partial"`, `"deferred":2`}, 1},
+		{"failed removal", &fakeOutboxSweeper{res: outbox.Result{Due: 1, WriteFailed: 1}}, false, false, []string{`"outcome":"partial"`, `"write_failed":1`}, 1},
+		{"readonly skips", &fakeOutboxSweeper{}, true, false, []string{`"outcome":"skipped"`, `"reason":"readonly"`}, 0},
 		{"due query failure", &fakeOutboxSweeper{err: errors.New("unavailable")}, false, true, []string{`"outcome":"error"`, `"rpc":"` + outboxSweepOp}, 1},
 		{"item errors logged at WARN with their scrubbed cause", &fakeOutboxSweeper{res: outbox.Result{Due: 3, Failed: 3, Errors: []outbox.ItemError{{Kind: "post_delete", Outcome: "failed", Cause: "pubsub down", Count: 3}}}}, false, false,
 			[]string{`"level":"WARN","msg":"outbox_item_error"`, `"kind":"post_delete"`, `"outcome":"failed"`, `"count":3`, `"cause":"pubsub down"`}, 1},

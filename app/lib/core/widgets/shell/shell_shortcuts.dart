@@ -52,24 +52,29 @@ class ShellFeedSignal extends ShellKeyboardSignal {
 }
 
 /// The signals of the shell's keyboard, for the widgets that answer them:
-/// a search field focuses itself on [search], a feed moves on [feed].
+/// a search field focuses itself on [search], a feed moves on [feed] and
+/// goes back to its top (or shows its new posts) on [top].
 class ShellKeyboardScope extends InheritedWidget {
   const ShellKeyboardScope({
     super.key,
     required this.search,
     required this.feed,
+    required this.top,
     required super.child,
   });
 
   final ShellKeyboardSignal search;
   final ShellFeedSignal feed;
+  final ShellKeyboardSignal top;
 
   static ShellKeyboardScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ShellKeyboardScope>();
 
   @override
   bool updateShouldNotify(ShellKeyboardScope oldWidget) =>
-      search != oldWidget.search || feed != oldWidget.feed;
+      search != oldWidget.search ||
+      feed != oldWidget.feed ||
+      top != oldWidget.top;
 }
 
 /// Whether [context] can answer a keyboard signal now: on screen, its
@@ -158,7 +163,9 @@ const kKeyboardShortcutsTitle = 'Keyboard shortcuts';
 ///
 /// - `n` a new post, `/` search, `?` this list,
 /// - `g` then a letter: a page of the rail ([goShortcuts]),
-/// - `j` and `k`: the next and previous post of the visible feed.
+/// - `j` and `k`: the next and previous post of the visible feed,
+/// - `.`: the visible feed's top, or its new posts when already there,
+/// - `l`, `r`, `b` on the selected post (handled by its feed row).
 ///
 /// Read from [HardwareKeyboard], so the keys work wherever the focus is in
 /// the shell (or nowhere).
@@ -188,8 +195,17 @@ class ShellShortcuts extends StatefulWidget {
 class _ShellShortcutsState extends State<ShellShortcuts> {
   final _search = ShellKeyboardSignal();
   final _feed = ShellFeedSignal();
+  final _top = ShellKeyboardSignal();
   Timer? _goTimer;
   bool _helpOpen = false;
+  bool _enabled = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _enabled = TickerMode.valuesOf(context).enabled;
+    if (!_enabled) _goTimer?.cancel();
+  }
 
   @override
   void initState() {
@@ -203,6 +219,7 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
     _goTimer?.cancel();
     _search.dispose();
     _feed.dispose();
+    _top.dispose();
     super.dispose();
   }
 
@@ -216,7 +233,7 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
   }
 
   bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent || !mounted) return false;
+    if (event is! KeyDownEvent || !mounted || !_enabled) return false;
     final route = ModalRoute.of(context);
     if (route != null && !route.isCurrent) return false;
     if (_helpOpen || _typing()) return false;
@@ -263,6 +280,8 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
         return _feed.requestStep(1);
       case 'k':
         return _feed.requestStep(-1);
+      case '.':
+        return _top.request();
     }
     return false;
   }
@@ -282,7 +301,12 @@ class _ShellShortcutsState extends State<ShellShortcuts> {
 
   @override
   Widget build(BuildContext context) =>
-      ShellKeyboardScope(search: _search, feed: _feed, child: widget.child);
+      ShellKeyboardScope(
+        search: _search,
+        feed: _feed,
+        top: _top,
+        child: widget.child,
+      );
 }
 
 /// The `?` list of the shell's shortcuts.
@@ -297,6 +321,10 @@ Future<void> showKeyboardShortcutsHelp(
     ('j', 'Next post'),
     ('k', 'Previous post'),
     ('Enter', 'Open the selected post'),
+    ('l', 'Like the selected post'),
+    ('r', 'Reply to the selected post'),
+    ('b', 'Bookmark the selected post'),
+    ('.', 'Back to top, or show new posts'),
     for (final go in goShortcuts) ('g then ${go.key}', 'Go to ${go.label}'),
     ('?', 'This list'),
     ('Esc', 'Close a dialog or sheet'),

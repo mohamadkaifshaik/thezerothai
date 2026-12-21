@@ -278,13 +278,16 @@ class CommunitiesRepository {
         });
   }
 
-  Future<pb.GetCommunityResponse> getCommunity(String communityId) {
+  Future<pb.GetCommunityResponse> getCommunity(
+    String communityId, {
+    bool Function()? publishIf,
+  }) {
     return _call(
       () => _apiClient.communities.getCommunity(
         pb.GetCommunityRequest(communityId: communityId),
       ),
     ).then((r) {
-      _seen(r.community);
+      if (publishIf?.call() ?? true) _seen(r.community);
       return r;
     });
   }

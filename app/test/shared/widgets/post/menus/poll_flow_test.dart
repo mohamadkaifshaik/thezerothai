@@ -238,7 +238,7 @@ void main() {
         find.descendant(of: choice(0), matching: find.byType(OutlinedButton)),
         findsNothing,
       );
-      await tester.tap(choice(0), warnIfMissed: false);
+      await tester.tap(choice(0));
       await tester.pumpAndSettle();
       expect(votes, isEmpty);
       expect(find.text('post detail page'), findsOneWidget);
@@ -342,7 +342,7 @@ void main() {
         find.descendant(of: choice(0), matching: find.byType(OutlinedButton)),
         findsNothing,
       );
-      await tester.tap(choice(0), warnIfMissed: false);
+      await tester.tap(choice(0));
       await tester.pumpAndSettle();
       expect(votes, hasLength(1), reason: 'nothing more is sent');
       // A tap on a read-only choice opens the post, like any row tap.

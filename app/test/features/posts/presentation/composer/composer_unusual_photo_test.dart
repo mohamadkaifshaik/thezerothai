@@ -155,6 +155,8 @@ void main() {
         await addPhotos(tester, ['n']);
         expect(find.textContaining('very narrow, so it will'), findsOneWidget);
 
+        await tester.ensureVisible(find.text('Keep photo'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Keep photo'));
         await tester.pumpAndSettle();
         expect(find.textContaining('very narrow'), findsNothing);
@@ -166,6 +168,8 @@ void main() {
     testWidgets('$where: Remove drops the photo', (tester) async {
       await open(tester, reply: reply);
       await addPhotos(tester, ['n']);
+      await tester.ensureVisible(find.text('Remove'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Remove'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Remove photo 1'), findsNothing);

@@ -8,6 +8,7 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:dzeroth/features/posts/data/posts_repository.dart';
 import 'package:dzeroth/features/posts/presentation/media_viewer/post_video_viewer.dart';
 import 'package:dzeroth/features/posts/presentation/media_viewer/photo_bottom_panel.dart';
+import 'package:dzeroth/features/posts/presentation/media_viewer/viewer_display_mode.dart';
 import 'package:dzeroth/features/settings/presentation/bloc/data_usage_cubit.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/identity/v1/identity.pb.dart' as identity;
@@ -56,6 +57,24 @@ class _Store implements DataUsageStore {
 class _Onboarding extends MockBloc<OnboardingEvent, OnboardingState>
     implements OnboardingBloc {}
 
+class _DelayedPlayer extends FakeVideoController {
+  _DelayedPlayer(super.url);
+  final seek = Completer<void>();
+  int plays = 0;
+  bool seeking = false;
+  @override
+  Future<void> seekTo(Duration position) {
+    seeking = true;
+    return seek.future;
+  }
+
+  @override
+  Future<void> play() {
+    plays++;
+    return super.play();
+  }
+}
+
 /// The video viewer on a phone (X's): the clip fills the stage, the panel
 /// has no reply bar, the controls stay put and a tap hides them.
 void main() {
@@ -93,6 +112,7 @@ void main() {
     Size size = phone,
     Set<String> features = const {'posts', 'replies'},
     bool autoplayScope = false,
+    ValueNotifier<bool>? visible,
     VideoDock? dock,
     VoidCallback? onClose,
     ThemeData? theme,
@@ -125,6 +145,14 @@ void main() {
           createController ??
           (url) => players[url] = FakeVideoController(Uri.parse(url)),
     );
+    if (visible != null) {
+      viewer = ValueListenableBuilder<bool>(
+        valueListenable: visible,
+        child: viewer,
+        builder: (_, enabled, child) =>
+            TickerMode(enabled: enabled, child: child!),
+      );
+    }
     if (autoplayScope) viewer = FeedAutoplayScope(child: viewer);
     if (usage != null) {
       viewer = BlocProvider<DataUsageCubit>.value(value: usage, child: viewer);
@@ -170,6 +198,106 @@ void main() {
     await tester.fling(find.byType(PageView), const Offset(0, -500), 2000);
     await tester.pumpAndSettle();
   }
+
+  for (final replace in [false, true]) {
+    testWidgets('late scrub cannot resume after replacement=$replace', (
+      tester,
+    ) async {
+      final first = _DelayedPlayer(
+        Uri.parse('https://media.example/clip0.mp4'),
+      );
+      await open(
+        tester,
+        clips(2),
+        createController: (url) => url.endsWith('clip0.mp4')
+            ? first
+            : FakeVideoController(Uri.parse(url)),
+      );
+      final slider = tester.widget<GestureDetector>(
+        find
+            .byWidgetPredicate(
+              (w) =>
+                  w is GestureDetector &&
+                  w.onHorizontalDragStart != null &&
+                  w.onTapUp != null,
+            )
+            .last,
+      );
+      slider.onHorizontalDragStart!(
+        DragStartDetails(globalPosition: const Offset(80, 0)),
+      );
+      slider.onHorizontalDragEnd!(DragEndDetails());
+      await tester.pump();
+      expect(first.seeking, isTrue);
+      if (replace) {
+        await swipeUp(tester);
+      } else {
+        await tester.tap(find.byTooltip('Play video'));
+        await tester.pump();
+        await tester.tap(find.byTooltip('Pause video'));
+        await tester.pump();
+      }
+      final plays = first.plays;
+      first.seek.complete();
+      await tester.pump();
+      expect(first.plays, plays);
+    });
+  }
+
+  for (final size in [phone, const Size(1200, 800)]) {
+    testWidgets('active viewer stops during service pause at ${size.width}', (
+      tester,
+    ) async {
+      final visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      await open(tester, clips(1), visible: visible, size: size);
+      final clip = player(0);
+      expect(clip.value.isPlaying, isTrue);
+      visible.value = false;
+      await tester.pump();
+      await tester.pump();
+      expect(clip.value.isPlaying, isFalse);
+      await clip.play(); // A late platform lifecycle event.
+      expect(clip.value.isPlaying, isFalse);
+      visible.value = true;
+      await tester.pump();
+      await tester.pump();
+      expect(clip.value.isPlaying, isTrue);
+      await clip.pause();
+      visible.value = false;
+      await tester.pump();
+      visible.value = true;
+      await tester.pump();
+      expect(clip.value.isPlaying, isFalse);
+    });
+  }
+
+  testWidgets('initialization finishing offstage cannot start the clip', (
+    tester,
+  ) async {
+    final visible = ValueNotifier(true);
+    addTearDown(visible.dispose);
+    final load = Completer<void>();
+    await open(
+      tester,
+      clips(1),
+      visible: visible,
+      createController: (url) => players[url] = FakeVideoController(
+        Uri.parse(url),
+        loaded: load.future,
+      ),
+    );
+    visible.value = false;
+    await tester.pump();
+    load.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(player(0).value.isPlaying, isFalse);
+    visible.value = true;
+    await tester.pump();
+    await tester.pump();
+    expect(player(0).value.isPlaying, isTrue);
+  });
 
   testWidgets('a clip whose link no longer works plays from a new one', (
     tester,
@@ -540,6 +668,86 @@ void main() {
         if (call.method == 'SystemChrome.setPreferredOrientations')
           call.arguments,
     ];
+
+    testWidgets('photo taking over video clears orientation once', (
+      tester,
+    ) async {
+      final video = ViewerDisplayMode();
+      final photo = ViewerDisplayMode();
+      await video.video(fullScreen: true);
+      photo.photo(controlsVisible: true);
+      video.release();
+      await tester.pump();
+      expect(orientations(), [
+        ['DeviceOrientation.landscapeLeft', 'DeviceOrientation.landscapeRight'],
+        [],
+      ]);
+      photo.release();
+      await tester.pump();
+      expect(orientations(), hasLength(2));
+    });
+
+    for (final action in ['exit', 'dispose', 'dock', 'reject']) {
+      testWidgets('late immersive request after $action restores chrome', (
+        tester,
+      ) async {
+        final gate = Completer<void>();
+        final dock = VideoDock(
+          pip: PictureInPicture(
+            channel: const MethodChannel('dzeroth/pip-viewer-test'),
+            supported: false,
+          ),
+        );
+        addTearDown(dock.dispose);
+        await open(tester, clips(1), dock: dock);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              system.add(call);
+              if (call.arguments == 'SystemUiMode.immersiveSticky') {
+                await gate.future;
+                if (action == 'reject') {
+                  throw PlatformException(code: 'unsupported');
+                }
+              }
+              return null;
+            });
+        await tester.tap(find.byTooltip('Full screen'));
+        await tester.pump();
+        expect(
+          system.any((c) => c.arguments == 'SystemUiMode.immersiveSticky'),
+          isTrue,
+        );
+        if (action == 'dispose') {
+          await tester.pumpWidget(const SizedBox());
+        } else if (action == 'dock') {
+          await tester.tap(find.byTooltip('Mini player'));
+        } else {
+          await tester.state<NavigatorState>(find.byType(Navigator)).maybePop();
+        }
+        await tester.pump();
+        expect(orientations(), isEmpty);
+        gate.complete();
+        await tester.pump();
+        expect(orientations(), [
+          if (action == 'dispose' || action == 'dock')
+            []
+          else
+            ['DeviceOrientation.portraitUp'],
+        ]);
+        expect(
+          system.where(
+            (c) => c.method == 'SystemChrome.setEnabledSystemUIOverlays',
+          ),
+          hasLength(1),
+        );
+        expect(
+          system
+              .lastWhere((c) => c.method.startsWith('SystemChrome.setEnabled'))
+              .method,
+          'SystemChrome.setEnabledSystemUIOverlays',
+        );
+      });
+    }
 
     testWidgets('a landscape clip has the button: landscape, bars hidden', (
       tester,

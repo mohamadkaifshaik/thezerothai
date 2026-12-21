@@ -67,19 +67,26 @@ void main() {
   group('structural: only the entry taps push premiumPath', () {
     final lib = _dartFiles('lib').where((f) => !_name(f).startsWith('gen/'));
 
+    // A conditional import can continue on another line. Strip the
+    // complete directive, while retaining any code after the semicolon.
+    bool namesRoute(String code) => RegExp(r'premiumPath|/premium\b').hasMatch(
+      code.replaceAll(
+        RegExp(r'^\s*(import|export|part)\s+[^;]*;', multiLine: true),
+        '',
+      ),
+    );
+
+    test('conditional imports are ignored but route literals still count', () {
+      const directive =
+          "import 'a.dart'\n if (dart.library.io) 'features/premium/data/io.dart';";
+      expect(namesRoute(directive), isFalse);
+      expect(namesRoute("$directive\ncontext.push('/premium');"), isTrue);
+    });
+
     test('the path is named only by the router and shell_entries.dart', () {
       final users = {
         for (final f in lib)
-          if (RegExp(r'premiumPath|/premium\b').hasMatch(
-            _code(f)
-                .split('\n')
-                .where(
-                  (line) =>
-                      !RegExp(r'^\s*(import|export|part)\s').hasMatch(line),
-                )
-                .join('\n'),
-          ))
-            _name(f),
+          if (namesRoute(_code(f))) _name(f),
       };
       expect(users, {
         'core/router/app_router.dart',
@@ -273,10 +280,7 @@ void main() {
 
     shellsTest('opening and leaving Home and the shell pages', (tester) async {
       final app = await pumpShellsApp(tester);
-      for (final path in [
-        AppRouter.creatorStudioPath,
-        AppRouter.homePath,
-      ]) {
+      for (final path in [AppRouter.creatorStudioPath, AppRouter.homePath]) {
         app.router.router.go(path);
         await tester.pumpAndSettle();
         expect(find.byType(PremiumDialog), findsNothing, reason: path);

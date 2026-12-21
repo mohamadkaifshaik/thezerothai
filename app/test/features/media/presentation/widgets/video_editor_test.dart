@@ -58,6 +58,7 @@ Future<_Harness> _open(
   Duration length = const Duration(seconds: 10),
   VideoProject? initial,
   bool opening = true,
+  ValueNotifier<bool>? visible,
   Future<void> Function(VideoProject)? onSaveCopy,
   Future<Uint8List?> Function(String, Duration)? frameAt,
   CoverEditor? editCover,
@@ -69,6 +70,14 @@ Future<_Harness> _open(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildAppTheme(brightness: Brightness.light),
+      builder: visible == null
+          ? null
+          : (_, child) => ValueListenableBuilder<bool>(
+              valueListenable: visible,
+              child: child,
+              builder: (_, enabled, child) =>
+                  TickerMode(enabled: enabled, child: child!),
+            ),
       home: Builder(
         builder: (context) => Scaffold(
           body: Center(
@@ -110,6 +119,25 @@ VoidCallback? _actionOf(WidgetTester tester, String label) {
 }
 
 void main() {
+  testWidgets('hidden editor stops its clip without abandoning the edit', (
+    tester,
+  ) async {
+    final visible = ValueNotifier(true);
+    addTearDown(visible.dispose);
+    final harness = await _open(tester, visible: visible);
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump();
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    visible.value = false;
+    await tester.pump();
+    await tester.pump();
+    expect(find.byTooltip('Play'), findsOneWidget);
+    visible.value = true;
+    await tester.pump();
+    expect(find.byTooltip('Play'), findsOneWidget);
+    expect(harness.closed, isFalse);
+  });
+
   testWidgets('shows X\'s Edit video screen: ✕, Next, strip and tools', (
     tester,
   ) async {
@@ -384,6 +412,43 @@ void main() {
     await _tap(tester, 'Edit cover');
     expect(opened, isFalse);
     expect(find.text("Couldn't open this frame. Try another."), findsOneWidget);
+  });
+
+  testWidgets('cancel caption input across a keyboard resize preserves trim', (
+    tester,
+  ) async {
+    const initial = VideoProject(
+      range: (
+        start: Duration(seconds: 1),
+        end: Duration(seconds: 8),
+        muted: false,
+      ),
+      captions: [
+        (
+          start: Duration(seconds: 2),
+          end: Duration(seconds: 4),
+          text: 'Original',
+        ),
+      ],
+    );
+    final h = await _open(tester, initial: initial);
+    await _tap(tester, 'Captions');
+    await _tap(tester, 'Review');
+    await tester.tap(find.text('Original'));
+    await tester.pumpAndSettle();
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    await tester.enterText(find.byType(TextFormField), 'Discard this');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(h.result!.range, initial.range);
+    expect(h.result!.captions, initial.captions);
   });
 
   testWidgets('Captions without a transcriber offers the file import', (

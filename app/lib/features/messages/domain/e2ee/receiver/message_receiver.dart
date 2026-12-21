@@ -27,12 +27,14 @@ import '../pipeline/pipeline_support.dart' show deviceGenerationOf;
 import 'receive_record.dart';
 import '../sync/sync_budget.dart';
 
+part 'deferred_retry.dart';
 part 'message_receiver_failures.dart';
 part 'message_receiver_pending.dart';
 part 'message_receiver_reconcile.dart';
 part 'message_receiver_sink.dart';
 part 'message_receiver_types.dart';
 part 'message_receiver_walks.dart';
+part 'walk_page_validation.dart';
 
 /// The contract's page size for `ListEpochMessages` (at most 50). A page
 /// with more messages is refused (§3.3).

@@ -12,7 +12,8 @@ extension _ArticlesLeave on _ArticlesScreenState {
   Future<void> _writeLocal() async {
     final record = _record;
     final store = _localDrafts;
-    if (record == null ||
+    if (_blockedDraft != null ||
+        record == null ||
         store == null ||
         !_dirty ||
         (record.published && !_updating) ||
@@ -28,6 +29,7 @@ extension _ArticlesLeave on _ArticlesScreenState {
   }
 
   Future<void> _clearLocal(String articleId) async {
+    if (_blockedDraft != null) return;
     try {
       await _localDrafts?.clear(articleId);
     } on Object {
@@ -46,12 +48,24 @@ extension _ArticlesLeave on _ArticlesScreenState {
     final LocalArticleDraft? local;
     try {
       local = await store.read(record.draft.id);
-    } on Object {
+      if (local != null &&
+          (local.draft.authorId != record.draft.authorId ||
+              local.draft.id != record.draft.id)) {
+        throw const UnreadableArticleDraft();
+      }
+    } catch (error) {
+      if (mounted && loadGeneration == _loadGeneration) {
+        setState(
+          () => _blockedDraft = error is UnreadableArticleDraft
+              ? error
+              : const UnreadableArticleDraft(),
+        );
+      }
       return;
     }
-    if (local == null || !mounted || loadGeneration != _loadGeneration) {
-      return;
-    }
+    if (!mounted || loadGeneration != _loadGeneration) return;
+    _blockedDraft = null;
+    if (local == null) return;
     final mine = local.draft;
     final same =
         _ArticlesScreenState._keyOf(

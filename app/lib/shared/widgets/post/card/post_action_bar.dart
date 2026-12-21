@@ -10,6 +10,7 @@ import '../../../../core/icons/dz_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/states/app_tap_area.dart';
 import '../menus/post_share_menu.dart';
+import 'post_keyboard_actions.dart';
 import 'post_views_stat.dart';
 
 /// Engagement callbacks for [PostActionBar]. Each one should add an event to
@@ -175,6 +176,8 @@ class PostActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The keyboard's l / r / b on a selected feed row run these same actions.
+    PostKeyboardActionsScope.maybeSlotOf(context)?.actions = actions;
     final colors = context.appColors;
     final viewer = style != PostActionBarStyle.feed;
     final spread = layout == PostActionBarLayout.spread;
@@ -237,7 +240,7 @@ class PostActionBar extends StatelessWidget {
             shape: countedShape,
             count: thread ? null : shown(repostCount),
             active: reposted,
-            activeColor: colors.repost,
+            activeColor: viewer ? AppEngagement.reposted : colors.repost,
             onPressed: actions.onRepostFrom != null
                 ? () => actions.onRepostFrom!(buttonContext)
                 : actions.onRepost,
@@ -257,7 +260,7 @@ class PostActionBar extends StatelessWidget {
           threadCountStyle: thread || threadReply,
           active: liked,
           fillsWhenActive: true,
-          activeColor: colors.like,
+          activeColor: viewer ? AppEngagement.liked : colors.like,
           onPressed: actions.onLike,
         ),
     ];
@@ -275,7 +278,9 @@ class PostActionBar extends StatelessWidget {
             shape: squareShape,
             active: bookmarked,
             fillsWhenActive: true,
-            activeColor: AppEngagement.bookmarked,
+            activeColor: viewer
+                ? AppEngagement.bookmarked
+                : colors.bookmark,
             onPressed: actions.onBookmark,
           );
     final shareShown =

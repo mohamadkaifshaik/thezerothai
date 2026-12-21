@@ -24,6 +24,883 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'location.pbenum.dart';
 
+class LocationRef extends $pb.GeneratedMessage {
+  factory LocationRef({
+    $core.String? countryId,
+    $core.String? regionId,
+    $core.String? cityId,
+    $core.String? areaId,
+    $fixnum.Int64? datasetVersion,
+  }) {
+    final result = LocationRef._();
+    if (countryId != null) result.countryId = countryId;
+    if (regionId != null) result.regionId = regionId;
+    if (cityId != null) result.cityId = cityId;
+    if (areaId != null) result.areaId = areaId;
+    if (datasetVersion != null) result.datasetVersion = datasetVersion;
+    return result;
+  }
+
+  LocationRef._();
+
+  factory LocationRef.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LocationRef()..mergeFromBuffer(data, registry);
+  factory LocationRef.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LocationRef()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LocationRef',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: LocationRef.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'countryId')
+    ..aOS(2, _omitFieldNames ? '' : 'regionId')
+    ..aOS(3, _omitFieldNames ? '' : 'cityId')
+    ..aOS(4, _omitFieldNames ? '' : 'areaId')
+    ..aInt64(5, _omitFieldNames ? '' : 'datasetVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LocationRef clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LocationRef copyWith(void Function(LocationRef) updates) =>
+      super.copyWith((message) => updates(message as LocationRef))
+          as LocationRef;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LocationRef() / LocationRef.new instead')
+  static LocationRef create() => LocationRef._();
+  static $pb.GeneratedMessage $_createMessage() => LocationRef._();
+  @$core.override
+  LocationRef createEmptyInstance() => LocationRef._();
+  @$core.pragma('dart2js:noInline')
+  static LocationRef getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LocationRef>(
+          LocationRef.$_createMessage);
+  static LocationRef? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get countryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set countryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCountryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCountryId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get regionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set regionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRegionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRegionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get cityId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set cityId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCityId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCityId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get areaId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set areaId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAreaId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAreaId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get datasetVersion => $_getI64(4);
+  @$pb.TagNumber(5)
+  set datasetVersion($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDatasetVersion() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDatasetVersion() => $_clearField(5);
+}
+
+/// Public catalogue metadata only. Device coordinates never cross this boundary.
+class LocationEntry extends $pb.GeneratedMessage {
+  factory LocationEntry({
+    LocationRef? ref,
+    $core.String? name,
+    $core.String? slug,
+    $core.String? iso3,
+    $core.String? timezone,
+    $core.Iterable<$core.String>? aliases,
+    $core.String? cityName,
+  }) {
+    final result = LocationEntry._();
+    if (ref != null) result.ref = ref;
+    if (name != null) result.name = name;
+    if (slug != null) result.slug = slug;
+    if (iso3 != null) result.iso3 = iso3;
+    if (timezone != null) result.timezone = timezone;
+    if (aliases != null) result.aliases.addAll(aliases);
+    if (cityName != null) result.cityName = cityName;
+    return result;
+  }
+
+  LocationEntry._();
+
+  factory LocationEntry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LocationEntry()..mergeFromBuffer(data, registry);
+  factory LocationEntry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LocationEntry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LocationEntry',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: LocationEntry.$_createMessage)
+    ..aOM<LocationRef>(1, _omitFieldNames ? '' : 'ref',
+        subBuilder: LocationRef.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'slug')
+    ..aOS(4, _omitFieldNames ? '' : 'iso3')
+    ..aOS(5, _omitFieldNames ? '' : 'timezone')
+    ..pPS(6, _omitFieldNames ? '' : 'aliases')
+    ..aOS(7, _omitFieldNames ? '' : 'cityName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LocationEntry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LocationEntry copyWith(void Function(LocationEntry) updates) =>
+      super.copyWith((message) => updates(message as LocationEntry))
+          as LocationEntry;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LocationEntry() / LocationEntry.new instead')
+  static LocationEntry create() => LocationEntry._();
+  static $pb.GeneratedMessage $_createMessage() => LocationEntry._();
+  @$core.override
+  LocationEntry createEmptyInstance() => LocationEntry._();
+  @$core.pragma('dart2js:noInline')
+  static LocationEntry getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LocationEntry>(
+          LocationEntry.$_createMessage);
+  static LocationEntry? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LocationRef get ref => $_getN(0);
+  @$pb.TagNumber(1)
+  set ref(LocationRef value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRef() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRef() => $_clearField(1);
+  @$pb.TagNumber(1)
+  LocationRef ensureRef() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get slug => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set slug($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSlug() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSlug() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get iso3 => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set iso3($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasIso3() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearIso3() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get timezone => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set timezone($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasTimezone() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearTimezone() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get aliases => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $core.String get cityName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set cityName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCityName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCityName() => $_clearField(7);
+}
+
+class SearchLocationsRequest extends $pb.GeneratedMessage {
+  factory SearchLocationsRequest({
+    $core.String? query,
+    $core.String? regionId,
+    $core.int? limit,
+    $core.String? pageToken,
+  }) {
+    final result = SearchLocationsRequest._();
+    if (query != null) result.query = query;
+    if (regionId != null) result.regionId = regionId;
+    if (limit != null) result.limit = limit;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  SearchLocationsRequest._();
+
+  factory SearchLocationsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchLocationsRequest()..mergeFromBuffer(data, registry);
+  factory SearchLocationsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchLocationsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchLocationsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: SearchLocationsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'query')
+    ..aOS(2, _omitFieldNames ? '' : 'regionId')
+    ..aI(3, _omitFieldNames ? '' : 'limit')
+    ..aOS(4, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchLocationsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchLocationsRequest copyWith(
+          void Function(SearchLocationsRequest) updates) =>
+      super.copyWith((message) => updates(message as SearchLocationsRequest))
+          as SearchLocationsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchLocationsRequest() / SearchLocationsRequest.new instead')
+  static SearchLocationsRequest create() => SearchLocationsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => SearchLocationsRequest._();
+  @$core.override
+  SearchLocationsRequest createEmptyInstance() => SearchLocationsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SearchLocationsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchLocationsRequest>(
+          SearchLocationsRequest.$_createMessage);
+  static SearchLocationsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get query => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set query($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuery() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuery() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get regionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set regionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRegionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRegionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get limit => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set limit($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLimit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLimit() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get pageToken => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set pageToken($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPageToken() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPageToken() => $_clearField(4);
+}
+
+class SearchLocationsResponse extends $pb.GeneratedMessage {
+  factory SearchLocationsResponse({
+    $core.Iterable<LocationEntry>? locations,
+    $core.String? nextPageToken,
+  }) {
+    final result = SearchLocationsResponse._();
+    if (locations != null) result.locations.addAll(locations);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  SearchLocationsResponse._();
+
+  factory SearchLocationsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchLocationsResponse()..mergeFromBuffer(data, registry);
+  factory SearchLocationsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SearchLocationsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SearchLocationsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: SearchLocationsResponse.$_createMessage)
+    ..pPM<LocationEntry>(1, _omitFieldNames ? '' : 'locations',
+        subBuilder: LocationEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchLocationsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SearchLocationsResponse copyWith(
+          void Function(SearchLocationsResponse) updates) =>
+      super.copyWith((message) => updates(message as SearchLocationsResponse))
+          as SearchLocationsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SearchLocationsResponse() / SearchLocationsResponse.new instead')
+  static SearchLocationsResponse create() => SearchLocationsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => SearchLocationsResponse._();
+  @$core.override
+  SearchLocationsResponse createEmptyInstance() => SearchLocationsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SearchLocationsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SearchLocationsResponse>(
+          SearchLocationsResponse.$_createMessage);
+  static SearchLocationsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<LocationEntry> get locations => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
+class ResolveLocationRequest extends $pb.GeneratedMessage {
+  factory ResolveLocationRequest({
+    $core.String? id,
+  }) {
+    final result = ResolveLocationRequest._();
+    if (id != null) result.id = id;
+    return result;
+  }
+
+  ResolveLocationRequest._();
+
+  factory ResolveLocationRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveLocationRequest()..mergeFromBuffer(data, registry);
+  factory ResolveLocationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveLocationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResolveLocationRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ResolveLocationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveLocationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveLocationRequest copyWith(
+          void Function(ResolveLocationRequest) updates) =>
+      super.copyWith((message) => updates(message as ResolveLocationRequest))
+          as ResolveLocationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResolveLocationRequest() / ResolveLocationRequest.new instead')
+  static ResolveLocationRequest create() => ResolveLocationRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ResolveLocationRequest._();
+  @$core.override
+  ResolveLocationRequest createEmptyInstance() => ResolveLocationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ResolveLocationRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResolveLocationRequest>(
+          ResolveLocationRequest.$_createMessage);
+  static ResolveLocationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+}
+
+class ResolveLocationResponse extends $pb.GeneratedMessage {
+  factory ResolveLocationResponse({
+    LocationEntry? location,
+  }) {
+    final result = ResolveLocationResponse._();
+    if (location != null) result.location = location;
+    return result;
+  }
+
+  ResolveLocationResponse._();
+
+  factory ResolveLocationResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveLocationResponse()..mergeFromBuffer(data, registry);
+  factory ResolveLocationResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ResolveLocationResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ResolveLocationResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ResolveLocationResponse.$_createMessage)
+    ..aOM<LocationEntry>(1, _omitFieldNames ? '' : 'location',
+        subBuilder: LocationEntry.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveLocationResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ResolveLocationResponse copyWith(
+          void Function(ResolveLocationResponse) updates) =>
+      super.copyWith((message) => updates(message as ResolveLocationResponse))
+          as ResolveLocationResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ResolveLocationResponse() / ResolveLocationResponse.new instead')
+  static ResolveLocationResponse create() => ResolveLocationResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ResolveLocationResponse._();
+  @$core.override
+  ResolveLocationResponse createEmptyInstance() => ResolveLocationResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ResolveLocationResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ResolveLocationResponse>(
+          ResolveLocationResponse.$_createMessage);
+  static ResolveLocationResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  LocationEntry get location => $_getN(0);
+  @$pb.TagNumber(1)
+  set location(LocationEntry value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasLocation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearLocation() => $_clearField(1);
+  @$pb.TagNumber(1)
+  LocationEntry ensureLocation() => $_ensure(0);
+}
+
+class ListCountriesRequest extends $pb.GeneratedMessage {
+  factory ListCountriesRequest() => ListCountriesRequest._();
+
+  ListCountriesRequest._();
+
+  factory ListCountriesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCountriesRequest()..mergeFromBuffer(data, registry);
+  factory ListCountriesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCountriesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCountriesRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ListCountriesRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCountriesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCountriesRequest copyWith(void Function(ListCountriesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListCountriesRequest))
+          as ListCountriesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCountriesRequest() / ListCountriesRequest.new instead')
+  static ListCountriesRequest create() => ListCountriesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListCountriesRequest._();
+  @$core.override
+  ListCountriesRequest createEmptyInstance() => ListCountriesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListCountriesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCountriesRequest>(
+          ListCountriesRequest.$_createMessage);
+  static ListCountriesRequest? _defaultInstance;
+}
+
+class ListCountriesResponse extends $pb.GeneratedMessage {
+  factory ListCountriesResponse({
+    $core.Iterable<LocationEntry>? locations,
+  }) {
+    final result = ListCountriesResponse._();
+    if (locations != null) result.locations.addAll(locations);
+    return result;
+  }
+
+  ListCountriesResponse._();
+
+  factory ListCountriesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCountriesResponse()..mergeFromBuffer(data, registry);
+  factory ListCountriesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCountriesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCountriesResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ListCountriesResponse.$_createMessage)
+    ..pPM<LocationEntry>(1, _omitFieldNames ? '' : 'locations',
+        subBuilder: LocationEntry.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCountriesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCountriesResponse copyWith(
+          void Function(ListCountriesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListCountriesResponse))
+          as ListCountriesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCountriesResponse() / ListCountriesResponse.new instead')
+  static ListCountriesResponse create() => ListCountriesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListCountriesResponse._();
+  @$core.override
+  ListCountriesResponse createEmptyInstance() => ListCountriesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListCountriesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCountriesResponse>(
+          ListCountriesResponse.$_createMessage);
+  static ListCountriesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<LocationEntry> get locations => $_getList(0);
+}
+
+class ListRegionsRequest extends $pb.GeneratedMessage {
+  factory ListRegionsRequest({
+    $core.String? countryId,
+  }) {
+    final result = ListRegionsRequest._();
+    if (countryId != null) result.countryId = countryId;
+    return result;
+  }
+
+  ListRegionsRequest._();
+
+  factory ListRegionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRegionsRequest()..mergeFromBuffer(data, registry);
+  factory ListRegionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRegionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRegionsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ListRegionsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'countryId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRegionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRegionsRequest copyWith(void Function(ListRegionsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListRegionsRequest))
+          as ListRegionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListRegionsRequest() / ListRegionsRequest.new instead')
+  static ListRegionsRequest create() => ListRegionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListRegionsRequest._();
+  @$core.override
+  ListRegionsRequest createEmptyInstance() => ListRegionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListRegionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListRegionsRequest>(
+          ListRegionsRequest.$_createMessage);
+  static ListRegionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get countryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set countryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCountryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCountryId() => $_clearField(1);
+}
+
+class ListRegionsResponse extends $pb.GeneratedMessage {
+  factory ListRegionsResponse({
+    $core.Iterable<LocationEntry>? locations,
+  }) {
+    final result = ListRegionsResponse._();
+    if (locations != null) result.locations.addAll(locations);
+    return result;
+  }
+
+  ListRegionsResponse._();
+
+  factory ListRegionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRegionsResponse()..mergeFromBuffer(data, registry);
+  factory ListRegionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRegionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRegionsResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ListRegionsResponse.$_createMessage)
+    ..pPM<LocationEntry>(1, _omitFieldNames ? '' : 'locations',
+        subBuilder: LocationEntry.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRegionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRegionsResponse copyWith(void Function(ListRegionsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListRegionsResponse))
+          as ListRegionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ListRegionsResponse() / ListRegionsResponse.new instead')
+  static ListRegionsResponse create() => ListRegionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListRegionsResponse._();
+  @$core.override
+  ListRegionsResponse createEmptyInstance() => ListRegionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListRegionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListRegionsResponse>(
+          ListRegionsResponse.$_createMessage);
+  static ListRegionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<LocationEntry> get locations => $_getList(0);
+}
+
+class ListCitiesRequest extends $pb.GeneratedMessage {
+  factory ListCitiesRequest({
+    $core.String? regionId,
+    $core.int? limit,
+    $core.String? pageToken,
+  }) {
+    final result = ListCitiesRequest._();
+    if (regionId != null) result.regionId = regionId;
+    if (limit != null) result.limit = limit;
+    if (pageToken != null) result.pageToken = pageToken;
+    return result;
+  }
+
+  ListCitiesRequest._();
+
+  factory ListCitiesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCitiesRequest()..mergeFromBuffer(data, registry);
+  factory ListCitiesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCitiesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCitiesRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ListCitiesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'regionId')
+    ..aI(2, _omitFieldNames ? '' : 'limit')
+    ..aOS(3, _omitFieldNames ? '' : 'pageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCitiesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCitiesRequest copyWith(void Function(ListCitiesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListCitiesRequest))
+          as ListCitiesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListCitiesRequest() / ListCitiesRequest.new instead')
+  static ListCitiesRequest create() => ListCitiesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListCitiesRequest._();
+  @$core.override
+  ListCitiesRequest createEmptyInstance() => ListCitiesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListCitiesRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListCitiesRequest>(
+          ListCitiesRequest.$_createMessage);
+  static ListCitiesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get regionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set regionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRegionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRegionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get limit => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set limit($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLimit() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLimit() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get pageToken => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set pageToken($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasPageToken() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearPageToken() => $_clearField(3);
+}
+
+class ListCitiesResponse extends $pb.GeneratedMessage {
+  factory ListCitiesResponse({
+    $core.Iterable<LocationEntry>? locations,
+    $core.String? nextPageToken,
+  }) {
+    final result = ListCitiesResponse._();
+    if (locations != null) result.locations.addAll(locations);
+    if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    return result;
+  }
+
+  ListCitiesResponse._();
+
+  factory ListCitiesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCitiesResponse()..mergeFromBuffer(data, registry);
+  factory ListCitiesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCitiesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCitiesResponse',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'dzeroth.location.v1'),
+      createEmptyInstance: ListCitiesResponse.$_createMessage)
+    ..pPM<LocationEntry>(1, _omitFieldNames ? '' : 'locations',
+        subBuilder: LocationEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCitiesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCitiesResponse copyWith(void Function(ListCitiesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListCitiesResponse))
+          as ListCitiesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListCitiesResponse() / ListCitiesResponse.new instead')
+  static ListCitiesResponse create() => ListCitiesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListCitiesResponse._();
+  @$core.override
+  ListCitiesResponse createEmptyInstance() => ListCitiesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListCitiesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCitiesResponse>(
+          ListCitiesResponse.$_createMessage);
+  static ListCitiesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<LocationEntry> get locations => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get nextPageToken => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set nextPageToken($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNextPageToken() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNextPageToken() => $_clearField(2);
+}
+
 /// One catalogue entry. Names are display text (1-40 code points); ids are permanent.
 class Area extends $pb.GeneratedMessage {
   factory Area({
@@ -1155,6 +2032,26 @@ class LocationServiceApi {
           $pb.ClientContext? ctx, ListAreasRequest request) =>
       _client.invoke<ListAreasResponse>(
           ctx, 'LocationService', 'ListAreas', request, ListAreasResponse());
+  $async.Future<SearchLocationsResponse> searchLocations(
+          $pb.ClientContext? ctx, SearchLocationsRequest request) =>
+      _client.invoke<SearchLocationsResponse>(ctx, 'LocationService',
+          'SearchLocations', request, SearchLocationsResponse());
+  $async.Future<ResolveLocationResponse> resolveLocation(
+          $pb.ClientContext? ctx, ResolveLocationRequest request) =>
+      _client.invoke<ResolveLocationResponse>(ctx, 'LocationService',
+          'ResolveLocation', request, ResolveLocationResponse());
+  $async.Future<ListCountriesResponse> listCountries(
+          $pb.ClientContext? ctx, ListCountriesRequest request) =>
+      _client.invoke<ListCountriesResponse>(ctx, 'LocationService',
+          'ListCountries', request, ListCountriesResponse());
+  $async.Future<ListRegionsResponse> listRegions(
+          $pb.ClientContext? ctx, ListRegionsRequest request) =>
+      _client.invoke<ListRegionsResponse>(ctx, 'LocationService', 'ListRegions',
+          request, ListRegionsResponse());
+  $async.Future<ListCitiesResponse> listCities(
+          $pb.ClientContext? ctx, ListCitiesRequest request) =>
+      _client.invoke<ListCitiesResponse>(
+          ctx, 'LocationService', 'ListCities', request, ListCitiesResponse());
 }
 
 const $core.bool _omitFieldNames =

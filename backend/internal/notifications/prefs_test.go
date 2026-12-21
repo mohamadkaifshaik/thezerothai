@@ -46,17 +46,21 @@ func (f *fakePrefsRepo) GetPrefs(_ context.Context, uid string) (Prefs, error) {
 	return DefaultPrefs(), nil
 }
 
-func (f *fakePrefsRepo) SetPrefs(_ context.Context, uid string, p Prefs, _ time.Time) (bool, error) {
+func (f *fakePrefsRepo) MergePrefs(ctx context.Context, uid, _ string, u PrefsUpdate, now time.Time) (Prefs, error) {
+	cur, err := f.GetPrefs(ctx, uid)
+	if err != nil {
+		return Prefs{}, err
+	}
 	if f.setErr != nil {
-		return false, f.setErr
+		return Prefs{}, f.setErr
 	}
-	cur, _ := f.GetPrefs(context.Background(), uid)
-	if cur == p {
-		return false, nil
+	p := u.merge(cur, now)
+	p.PausedUntil = utcMicros(p.PausedUntil)
+	if cur != p {
+		f.writes++
+		f.docs[uid] = p
 	}
-	f.writes++
-	f.docs[uid] = p
-	return true, nil
+	return p, nil
 }
 
 // prefFlags is a FlagChecker over "uid|flag" keys with the two flags the preference path reads.
@@ -419,6 +423,29 @@ func TestServer_PrefsFlagModes(t *testing.T) {
 		if err := call(s); connect.CodeOf(err) != connect.CodeUnimplemented {
 			t.Errorf("%s without a service: %v", name, err)
 		}
+	}
+}
+
+func TestServer_DigestGateAllowsWithdrawal(t *testing.T) {
+	repo := newFakePrefsRepo()
+	s := prefsServer(prefFlags(map[string][]string{"me": {FlagName, PrefsFlagName}}), repo)
+	set := func(mode notificationsv1.DigestMode) error {
+		p := PrefsToProto(DefaultPrefs(), t0)
+		p.DigestMode = mode
+		_, err := s.UpdateNotificationPrefs(authedCtx("me"), connect.NewRequest(&notificationsv1.UpdateNotificationPrefsRequest{IdempotencyKey: goodKey, Prefs: p}))
+		return err
+	}
+	for _, mode := range []notificationsv1.DigestMode{notificationsv1.DigestMode_DIGEST_MODE_DAILY, notificationsv1.DigestMode_DIGEST_MODE_WEEKLY} {
+		e := wantAPI(t, set(mode))
+		if e.Code != connect.CodeFailedPrecondition || e.Metadata["feature"] != EthicalEngagementFlagName || repo.reads != 0 || repo.writes != 0 {
+			t.Fatalf("disabled cadence reached storage or returned wrong error: %v", e)
+		}
+	}
+	p := DefaultPrefs()
+	p.Digest = DigestWeekly
+	repo.docs["me"] = p
+	if err := set(notificationsv1.DigestMode_DIGEST_MODE_OFF); err != nil || repo.docs["me"].Digest != DigestOff {
+		t.Fatalf("withdrawal: %v", err)
 	}
 }
 

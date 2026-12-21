@@ -21,6 +21,7 @@ import '../../domain/home_tab_entry.dart';
 import '../bloc/home_tabs_cubit.dart';
 import '../bloc/home_tabs_state.dart';
 import '../lists_error_messages.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 class ListsPhoneHeader extends StatelessWidget {
   const ListsPhoneHeader({super.key, required this.onBack, this.onDiscover});
@@ -573,21 +574,23 @@ class _DirectoryHeading extends StatelessWidget {
           ),
           Tooltip(
             message: tooltip,
-            child: FilledButton(
-              onPressed: onCreate,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 12.5),
-                backgroundColor: AppPalette.navy,
-                foregroundColor: AppPalette.white,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.standard,
-                side: theme.brightness == Brightness.dark
-                    ? const BorderSide(color: AppPalette.uiBorderOnDark)
-                    : BorderSide.none,
-                textStyle: _type(13, FontWeight.w700),
+            child: AppTapArea(
+              child: FilledButton(
+                onPressed: onCreate,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12.5),
+                  backgroundColor: AppPalette.navy,
+                  foregroundColor: AppPalette.white,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.standard,
+                  side: theme.brightness == Brightness.dark
+                      ? const BorderSide(color: AppPalette.uiBorderOnDark)
+                      : BorderSide.none,
+                  textStyle: _type(13, FontWeight.w700),
+                ),
+                child: const Text('New List'),
               ),
-              child: const Text('New List'),
             ),
           ),
         ],

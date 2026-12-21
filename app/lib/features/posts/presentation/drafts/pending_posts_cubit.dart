@@ -22,6 +22,10 @@ enum PendingPostStatus {
   posted,
 }
 
+/// Storage is independent of network progress. A temporary cache can
+/// accept a write even though the post cannot survive a restart.
+enum PendingPostStorage { unknown, full, textOnly, sessionOnly, saveFailed }
+
 /// A post the user just sent that the server has not confirmed yet. Lives in
 /// memory only: the status row on Home shows it while it sends, says
 /// "Posted" briefly once `CreatePost` succeeds (the repository has already
@@ -47,7 +51,7 @@ class PendingPost {
     this.needsVerify = false,
     this.holdSeconds = 0,
     this.waitingForConnection = true,
-    this.photosNotSaved = false,
+    this.storage = PendingPostStorage.unknown,
     this.wasQueued = false,
     this.video = false,
   });
@@ -102,9 +106,14 @@ class PendingPost {
   /// the server could not be reached and a retry is coming.
   final bool waitingForConnection;
 
-  /// The photos could not be kept on the device (too many unsent photos, or
-  /// the web): closing the app loses them, the text is kept.
-  final bool photosNotSaved;
+  final PendingPostStorage storage;
+
+  // After restart the row already explains that the photos were lost.
+  bool get photosNotSaved =>
+      keepsPhotos && storage == PendingPostStorage.textOnly;
+  bool get memoryOnly =>
+      storage == PendingPostStorage.saveFailed ||
+      storage == PendingPostStorage.sessionOnly;
 
   /// The attachment is a video: the row names the video, not photos.
   final bool video;
@@ -132,7 +141,7 @@ class PendingPost {
     bool? needsVerify,
     int? holdSeconds,
     bool? waitingForConnection,
-    bool? photosNotSaved,
+    PendingPostStorage? storage,
     bool? wasQueued,
   }) => PendingPost(
     localId: localId,
@@ -152,7 +161,7 @@ class PendingPost {
     needsVerify: needsVerify ?? this.needsVerify,
     holdSeconds: holdSeconds ?? this.holdSeconds,
     waitingForConnection: waitingForConnection ?? this.waitingForConnection,
-    photosNotSaved: photosNotSaved ?? this.photosNotSaved,
+    storage: storage ?? this.storage,
     wasQueued: wasQueued ?? this.wasQueued,
     video: video,
   );

@@ -29,6 +29,16 @@ abstract class LocationServiceBase extends $pb.GeneratedService {
       $pb.ServerContext ctx, $1.ClearAreaRequest request);
   $async.Future<$1.ListAreasResponse> listAreas(
       $pb.ServerContext ctx, $1.ListAreasRequest request);
+  $async.Future<$1.SearchLocationsResponse> searchLocations(
+      $pb.ServerContext ctx, $1.SearchLocationsRequest request);
+  $async.Future<$1.ResolveLocationResponse> resolveLocation(
+      $pb.ServerContext ctx, $1.ResolveLocationRequest request);
+  $async.Future<$1.ListCountriesResponse> listCountries(
+      $pb.ServerContext ctx, $1.ListCountriesRequest request);
+  $async.Future<$1.ListRegionsResponse> listRegions(
+      $pb.ServerContext ctx, $1.ListRegionsRequest request);
+  $async.Future<$1.ListCitiesResponse> listCities(
+      $pb.ServerContext ctx, $1.ListCitiesRequest request);
 
   $pb.GeneratedMessage createRequest($core.String methodName) {
     switch (methodName) {
@@ -40,6 +50,16 @@ abstract class LocationServiceBase extends $pb.GeneratedService {
         return $1.ClearAreaRequest();
       case 'ListAreas':
         return $1.ListAreasRequest();
+      case 'SearchLocations':
+        return $1.SearchLocationsRequest();
+      case 'ResolveLocation':
+        return $1.ResolveLocationRequest();
+      case 'ListCountries':
+        return $1.ListCountriesRequest();
+      case 'ListRegions':
+        return $1.ListRegionsRequest();
+      case 'ListCities':
+        return $1.ListCitiesRequest();
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }
@@ -57,6 +77,16 @@ abstract class LocationServiceBase extends $pb.GeneratedService {
         return clearArea(ctx, request as $1.ClearAreaRequest);
       case 'ListAreas':
         return listAreas(ctx, request as $1.ListAreasRequest);
+      case 'SearchLocations':
+        return searchLocations(ctx, request as $1.SearchLocationsRequest);
+      case 'ResolveLocation':
+        return resolveLocation(ctx, request as $1.ResolveLocationRequest);
+      case 'ListCountries':
+        return listCountries(ctx, request as $1.ListCountriesRequest);
+      case 'ListRegions':
+        return listRegions(ctx, request as $1.ListRegionsRequest);
+      case 'ListCities':
+        return listCities(ctx, request as $1.ListCitiesRequest);
       default:
         throw $core.ArgumentError('Unknown method: $methodName');
     }

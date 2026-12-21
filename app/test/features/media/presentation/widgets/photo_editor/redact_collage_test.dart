@@ -278,7 +278,7 @@ void main() {
       )) {
         expect(button.onPressed, isNull, reason: button.label);
       }
-      await tester.tap(find.text('Crop'), warnIfMissed: false);
+      await tester.tap(find.text('Crop'));
       await tester.pumpAndSettle();
       expect(find.byType(CropMode), findsNothing);
       expect(find.text('Edit image'), findsOneWidget);

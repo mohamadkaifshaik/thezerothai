@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:dzeroth/core/storage/cache_database_open.dart';
@@ -47,7 +49,100 @@ class _UnreadableFlagMemory extends InMemoryTelemetryFlagMemory {
       throw StateError('storage unavailable');
 }
 
+class _Cleanup {
+  final calls = <DeviceCleanupStage>[];
+  DeviceCleanupStage? fail;
+  Completer<void>? hold;
+  bool persistent = false;
+
+  Future<void> run(DeviceCleanupStage stage) async {
+    calls.add(stage);
+    if (stage == fail) {
+      await hold?.future;
+      if (!persistent) fail = null;
+      throw StateError('private-account');
+    }
+  }
+
+  TelemetryController controller(List<String> logged) => TelemetryController(
+    adapters: TelemetryAdapters(crash: _Crash(this), analytics: _Usage(this)),
+    memory: _Flags(this),
+    lastUid: _Last(this),
+    platformSupported: true,
+    debugLog: logged.add,
+  );
+}
+
+class _Crash extends FakeCrashReporter {
+  _Crash(this.plan) : super(CallLog());
+  final _Cleanup plan;
+  @override
+  Future<void> deleteUnsentReports() => plan.run(DeviceCleanupStage.reports);
+}
+
+class _Usage extends FakeUsageAnalytics {
+  _Usage(this.plan) : super(CallLog());
+  final _Cleanup plan;
+  @override
+  Future<void> resetDevice() => plan.run(DeviceCleanupStage.analytics);
+}
+
+class _Flags extends InMemoryTelemetryFlagMemory {
+  _Flags(this.plan);
+  final _Cleanup plan;
+  @override
+  Future<void> forget(String uid) => plan.run(DeviceCleanupStage.flags);
+}
+
+class _Last extends InMemoryTelemetryLastUidStore {
+  _Last(this.plan);
+  final _Cleanup plan;
+  @override
+  Future<void> forget(String uid) => plan.run(DeviceCleanupStage.lastAccount);
+}
+
 void main() {
+  for (final stage in DeviceCleanupStage.values) {
+    test('cleanup continues and retries only $stage', () async {
+      final plan = _Cleanup()..fail = stage;
+      final logs = <String>[];
+      final controller = plan.controller(logs);
+      addTearDown(controller.dispose);
+      final result = await controller.forgetDevice('private-account');
+      expect(plan.calls, [...DeviceCleanupStage.values, stage]);
+      expect(result[stage], DeviceCleanupOutcome.recovered);
+      expect(
+        result.values.where((r) => r == DeviceCleanupOutcome.succeeded),
+        hasLength(3),
+      );
+      expect(logs, isEmpty);
+      plan
+        ..fail = stage
+        ..persistent = true;
+      final partial = await controller.forgetDevice('private-account');
+      expect(partial[stage], DeviceCleanupOutcome.failed);
+      expect(logs, isEmpty);
+    });
+  }
+  test('switching account invalidates remaining cleanup and retry', () async {
+    final plan = _Cleanup()
+      ..fail = DeviceCleanupStage.reports
+      ..hold = Completer<void>();
+    final controller = plan.controller([]);
+    addTearDown(controller.dispose);
+    final pending = controller.forgetDevice('private-account');
+    await settle();
+    controller.onAuthChanged('other');
+    plan.hold!.complete();
+    final result = await pending;
+    expect(result[DeviceCleanupStage.reports], DeviceCleanupOutcome.failed);
+    expect(
+      result.values.where((v) => v == DeviceCleanupOutcome.skipped),
+      hasLength(3),
+    );
+    expect(plan.calls.where((v) => v == DeviceCleanupStage.flags), isEmpty);
+  });
+
   const both = {kFeatureCrashReporting, kFeatureAnalytics};
 
   test('2x2x2x2 matrix: collecting is on in exactly one cell', () async {

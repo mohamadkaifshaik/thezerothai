@@ -113,12 +113,20 @@ void main() {
         textOnEveryStep(app.accentText, 'accentText');
         textOnEveryStep(app.text2, 'text2');
         textOnEveryStep(colors.error, 'error (danger text)');
-        // Like and repost are X's exact pink and green in both themes, by
-        // the owner's decision (2026-12-05): an accepted exception to 4.5:1
-        // for the action icons and their counts, as in X. Every other state
-        // colour stays text-safe.
-        expect(app.like, AppEngagement.liked);
-        expect(app.repost, AppEngagement.reposted);
+        // Like, repost and bookmark were retuned to the app's own palette
+        // (owner's decision 2026-12-21, replacing X's pink and green): their
+        // icons and counts are now text-safe in both themes too.
+        textOnEveryStep(app.like, 'like');
+        textOnEveryStep(app.repost, 'repost');
+        textOnEveryStep(app.bookmark, 'bookmark');
+        // The Plus tick is an icon with no text: 3:1 on every step.
+        for (final step in steps.entries) {
+          expect(
+            contrast(app.verified, step.value),
+            greaterThanOrEqualTo(3),
+            reason: 'verified on ${step.key}',
+          );
+        }
         textOnEveryStep(app.live, 'live');
         textOnEveryStep(app.recommendation, 'recommendation');
         textOnEveryStep(app.positive, 'positive');
@@ -293,6 +301,8 @@ void main() {
     expect(app.hairline, AppPalette.hairlineDark);
     expect(app.like, AppEngagement.liked);
     expect(app.repost, AppEngagement.reposted);
+    expect(app.bookmark, AppEngagement.bookmarked);
+    expect(app.verified, AppPalette.verifiedBlue);
     expect(app.live, AppPalette.dangerOnDark);
     expect(app.recommendation, AppPalette.tealElectric);
   });
@@ -325,8 +335,10 @@ void main() {
     expect(app.uiBorder, AppPalette.uiBorderOnLight);
     expect(app.hairline, AppPalette.hairlineLight);
     expect(app.text2, AppPalette.text2);
-    expect(app.like, AppEngagement.liked);
-    expect(app.repost, AppEngagement.reposted);
+    expect(app.like, AppPalette.roseOnLight);
+    expect(app.repost, AppPalette.tealText);
+    expect(app.bookmark, AppPalette.amberOnLight);
+    expect(app.verified, AppPalette.verifiedBlueOnLight);
     expect(app.live, AppPalette.danger);
     expect(app.recommendation, AppPalette.tealText);
   });

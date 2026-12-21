@@ -132,3 +132,51 @@ func TestLRU_GetOrSet_ConcurrentFirstAccessSharesOneValue(t *testing.T) {
 		}
 	}
 }
+
+// TestLRU_GetManyMatchesGet pins that GetMany answers each key as Get would (hits, misses, expiry) and refreshes the
+// recency of every hit, across more keys than one lock batch.
+func TestLRU_GetManyMatchesGet(t *testing.T) {
+	now := time.Now()
+	c := New[int, int](1_000, time.Second)
+	c.now = func() time.Time { return now }
+	for k := range 600 {
+		c.Set(k, k*10)
+	}
+	now = now.Add(500 * time.Millisecond)
+	for k := 600; k < 900; k++ {
+		c.Set(k, k*10) // set later: still fresh after the first 600 expire below
+	}
+	now = now.Add(600 * time.Millisecond) // keys 0..599 are now expired
+	keys := []int{5, 650, -1, 899, 600, 5, 2_000}
+	for k := 600; k < 900; k++ {
+		keys = append(keys, k)
+	}
+	vals := make([]int, len(keys))
+	oks := make([]bool, len(keys))
+	c.GetMany(keys, vals, oks)
+	for i, k := range keys {
+		fresh := k >= 600 && k < 900
+		if oks[i] != fresh || (fresh && vals[i] != k*10) || (!fresh && vals[i] != 0) {
+			t.Fatalf("GetMany key %d = (%d, %v), want (%d, %v)", k, vals[i], oks[i], map[bool]int{true: k * 10}[fresh], fresh)
+		}
+	}
+	// Like Get, GetMany removes only the expired entries it reads: key 5 of the 600 expired ones.
+	if c.Len() != 899 {
+		t.Fatalf("Len after GetMany = %d, want 899", c.Len())
+	}
+}
+
+func TestLRU_GetManyRefreshesRecency(t *testing.T) {
+	c := New[string, int](3, 0)
+	c.Set("a", 1)
+	c.Set("b", 2)
+	c.Set("c", 3)
+	c.GetMany([]string{"a"}, make([]int, 1), make([]bool, 1)) // a becomes most recent
+	c.Set("d", 4)                                             // evicts b, the least recent
+	if _, ok := c.Get("b"); ok {
+		t.Fatal("b should have been evicted")
+	}
+	if _, ok := c.Get("a"); !ok {
+		t.Fatal("a was read by GetMany and should have survived")
+	}
+}

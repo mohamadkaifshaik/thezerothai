@@ -11,7 +11,7 @@ import '../../../../support/helpers/dz_finders.dart';
 import '../../../../support/rigs/theme_harness.dart';
 
 /// The photo viewer's action row (ZPhotoViewer): order, even spacing and the
-/// pink / green / teal states, with the feed's row unchanged.
+/// rose / teal / amber states, with the feed's row unchanged.
 PostActions _all() => PostActions(
   onReply: () {},
   onRepost: () {},
@@ -86,40 +86,44 @@ void main() {
     expect(count.style?.fontSize, 13);
   });
 
-  testWidgets('liked pink, reposted green, bookmarked teal and filled', (
+  testWidgets('liked rose, reposted teal, bookmarked amber and filled', (
     tester,
   ) async {
     await _pump(tester, liked: true, reposted: true, bookmarked: true);
-    expect(_icon(tester, DzIcons.like).color, const Color(0xFFF91880));
+    expect(_icon(tester, DzIcons.like).color, AppPalette.roseOnDark);
     expect(_icon(tester, DzIcons.like).fill, 1);
-    expect(_icon(tester, DzIcons.repost).color, const Color(0xFF00BA7C));
-    expect(_icon(tester, DzIcons.save).color, AppPalette.tealElectric);
+    expect(_icon(tester, DzIcons.repost).color, AppPalette.tealElectric);
+    expect(_icon(tester, DzIcons.save).color, AppPalette.amberOnDark);
     expect(findDz(DzIcons.save, filled: false), findsNothing);
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('the bookmarked colour is the teal accent, not blue '
-        '(${brightness.name})', (tester) async {
+    testWidgets('the bookmarked colour is amber on the panel and the theme\'s '
+        'pair on the feed (${brightness.name})', (tester) async {
       await _pump(tester, bookmarked: true, brightness: brightness);
-      // The photo viewer's dark panel: the dark theme's teal token.
+      // The photo viewer's dark panel: the dark pair whatever the theme.
       expect(_icon(tester, DzIcons.save).color, AppPhotoPanel.bookmarked);
-      expect(AppPhotoPanel.bookmarked, AppPalette.tealElectric);
-      expect(AppPhotoPanel.bookmarked, isNot(const Color(0xFF1D9BF0)));
-      // The feed's row: the same teal as the viewers.
+      expect(AppPhotoPanel.bookmarked, AppPalette.amberOnDark);
+      // The feed's row: the theme's pair (deep amber on light).
       await _pump(
         tester,
         style: PostActionBarStyle.feed,
         bookmarked: true,
         brightness: brightness,
       );
-      expect(_icon(tester, DzIcons.save).color, AppEngagement.bookmarked);
+      expect(
+        _icon(tester, DzIcons.save).color,
+        brightness == Brightness.light
+            ? AppColors.light.bookmark
+            : AppColors.dark.bookmark,
+      );
     });
   }
 
   testWidgets('the feed style keeps its own order; active colours match the '
       'viewers', (tester) async {
     await _pump(tester, style: PostActionBarStyle.feed, liked: true);
-    expect(_icon(tester, DzIcons.like).color, AppEngagement.liked);
+    expect(_icon(tester, DzIcons.like).color, AppColors.light.like);
     double x(Finder f) => tester.getCenter(f).dx;
     // The artboards put Save before Share at the trailing edge.
     expect(x(findDz(DzIcons.save)), lessThan(x(findDz(DzIcons.share))));

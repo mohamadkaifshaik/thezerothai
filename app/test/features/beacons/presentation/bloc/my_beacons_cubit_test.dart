@@ -94,6 +94,18 @@ void main() {
     },
   );
 
+  test('a refresh excludes pagination against the previous cursor', () async {
+    final c = MyBeaconsCubit(repository: beacons);
+    addTearDown(c.close);
+    await c.load();
+    final refresh = c.load();
+    await c.loadMore();
+    await refresh;
+    expect(calls.map((call) => call.token), ['', '']);
+    expect(c.state.loadingMore, isFalse);
+    expect(c.state.views.single.beacon.beaconId, kBeaconIdA);
+  });
+
   test('loadMore appends with the token and ends', () async {
     final c = MyBeaconsCubit(repository: beacons);
     await c.load();

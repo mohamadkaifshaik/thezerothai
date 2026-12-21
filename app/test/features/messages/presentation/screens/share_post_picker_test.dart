@@ -402,15 +402,19 @@ void main() {
               textScale: scale,
               brightness: brightness,
             );
-            await tester.tap(_person('User 1'));
-            await tester.pump();
-
             expect(tester.takeException(), isNull);
             // The phone's title case; the card's uppercase section label.
             expect(
               find.text(width < 600 ? 'Recent' : 'RECENT'),
               findsOneWidget,
             );
+            final row = find.widgetWithText(UserListRow, 'User 1');
+            await tester.ensureVisible(row);
+            await tester.pumpAndSettle();
+            await tester.tap(row.hitTestable());
+            await tester.pump();
+            expect(find.byKey(const ValueKey('share-chip-u1')), findsOneWidget);
+
             expect(find.text('Send in a message'), findsOneWidget);
             expect(find.byKey(kShareSendButtonKey), findsOneWidget);
             // The To: pill leads only in the card.
@@ -425,11 +429,7 @@ void main() {
   });
 
   group('on the tablet and desktop layout (ui_shell + ui_tablet on)', () {
-    const features = {
-      'messaging',
-      'graph',
-      'dm_post_share',
-    };
+    const features = {'messaging', 'graph', 'dm_post_share'};
     for (final width in [1024.0, 1440.0]) {
       testWidgets('placed by the modal host, inside the window, and sends '
           '[${width.toInt()}dp]', (tester) async {

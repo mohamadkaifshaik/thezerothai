@@ -261,7 +261,7 @@ void main() {
       expect(findDz(DzIcons.save, filled: false), findsNothing);
       expect(
         dzIconOf(tester, DzIcons.save, filled: true).color,
-        AppColors.dark.accentText,
+        AppColors.dark.bookmark,
       );
       expect(find.bySemanticsLabel('Bookmarked'), findsOneWidget);
       handle.dispose();

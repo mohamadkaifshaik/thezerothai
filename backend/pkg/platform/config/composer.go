@@ -41,6 +41,8 @@ const (
 	// mediaVisionUnitsDayCeiling and mediaVisionUnitsDayNewAccountCeiling bound the per-uid daily Vision-units caps (A5.5).
 	mediaVisionUnitsDayCeiling           = 200
 	mediaVisionUnitsDayNewAccountCeiling = 60
+	// mediaVisionUnitsMonthCeiling bounds MEDIA_VISION_UNITS_PER_MONTH, the project-wide monthly ceiling (0 turns it off).
+	mediaVisionUnitsMonthCeiling = 1_000_000
 )
 
 // ComposerConfig holds the poll and GIF limits of the composer extras. The VotePoll
@@ -88,6 +90,10 @@ type ComposerConfig struct {
 	// Charged before the claim.
 	MediaVisionUnitsPerDay           int
 	MediaVisionUnitsPerDayNewAccount int
+	// MediaVisionUnitsPerMonth is MEDIA_VISION_UNITS_PER_MONTH (default 900, 0..1,000,000; 0 = off): the project-wide ceiling on the month's
+	// Vision units (admin/vision-{yyyymm}, UTC month). Past it FinalizeUpload answers RESOURCE_EXHAUSTED until the month ends. The default sits
+	// under Cloud Vision's 1,000 free units a month, with room for the up-to-a-minute lag between instances.
+	MediaVisionUnitsPerMonth int
 }
 
 // loadComposer reads and validates the poll and GIF keys; the error names the key.
@@ -110,6 +116,7 @@ func loadComposer() (ComposerConfig, error) {
 		{&c.MediaMaxScreenRetries, "MEDIA_MAX_SCREEN_RETRIES", 5, 0, mediaScreenRetriesCeiling},
 		{&c.MediaVisionUnitsPerDay, "MEDIA_VISION_UNITS_PER_DAY", 30, 2, mediaVisionUnitsDayCeiling},
 		{&c.MediaVisionUnitsPerDayNewAccount, "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", 6, 2, mediaVisionUnitsDayNewAccountCeiling},
+		{&c.MediaVisionUnitsPerMonth, "MEDIA_VISION_UNITS_PER_MONTH", 900, 0, mediaVisionUnitsMonthCeiling},
 	} {
 		v, err := getInt(f.key, f.def)
 		if err != nil {

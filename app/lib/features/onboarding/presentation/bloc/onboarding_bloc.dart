@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:async' show unawaited;
 import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
@@ -20,30 +20,6 @@ import '../../domain/onboarding_steps.dart';
 import 'onboarding_event.dart';
 import 'onboarding_state.dart';
 
-/// `droppable()` of bloc_concurrency (not a dependency): while one event's
-/// handler runs, further events are dropped, not queued.
-EventTransformer<E> _droppable<E>() {
-  return (events, mapper) {
-    var running = false;
-    return events.concurrentAsyncExpand((event) {
-      if (running) return const Stream.empty();
-      running = true;
-      return mapper(event).transform(
-        StreamTransformer<E, E>.fromHandlers(
-          handleDone: (sink) {
-            running = false;
-            sink.close();
-          },
-        ),
-      );
-    });
-  };
-}
-
-EventTransformer<E> _debounceRestartable<E>(Duration duration) {
-  return (events, mapper) => events.debounce(duration).switchMap(mapper);
-}
-
 class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   OnboardingBloc({
     required IdentityRepository identityRepository,
@@ -56,6 +32,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     on<OnboardingUserAuthenticated>(_onUserAuthenticated);
     on<OnboardingUserSignedOut>((event, emit) {
       // Ends the in-flight GetMe of the signed-out user (see _loadMe).
+      _session++;
       _uid = null;
       _idempotencyKey = null;
       _flagsLoaded = false;
@@ -67,17 +44,19 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // A burst (several FEATURE_DISABLED answers, repeated Retry taps) collapses
     // into the one GetMe in flight: events arriving meanwhile are dropped. No
     // cool-down after it settles, so a Retry after a failure always runs.
-    on<OnboardingRefreshRequested>(
-      _onUserRefreshRequested,
-      transformer: _droppable(),
-    );
+    on<OnboardingRefreshRequested>(_onUserRefreshRequested);
     // The field's value lands in state at once, so Submit can never send a
     // handle the user has already typed past (onboarding audit P1-2); only
     // the server check waits for typing to pause.
     on<OnboardingHandleChanged>(_onHandleChanged);
     on<OnboardingHandleCheckRequested>(
       _onHandleCheckRequested,
-      transformer: _debounceRestartable(kHandleCheckDebounce),
+      // Capture ownership before the debounce timer starts.
+      transformer: (events, mapper) => events
+          .map((event) => (_session, event))
+          .debounce(kHandleCheckDebounce)
+          .where((entry) => entry.$1 == _session)
+          .switchMap((entry) => mapper(entry.$2)),
     );
     on<OnboardingDisplayNameChanged>((event, emit) {
       emit(state.copyWith(displayName: event.displayName));
@@ -144,19 +123,28 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   Uint8List? pendingAvatar;
   String? _idempotencyKey;
   String? _uid;
+  int _session = 0;
+  int? _refreshSession;
 
   /// The user each emitted state belongs to, captured AT EMISSION
   /// ([onChange] runs synchronously inside `emit`, before the stream
   /// delivers the state). A listener reads it later, when [_uid] may
   /// already be another user's.
-  final Expando<String> _stateUids = Expando<String>('onboardingStateUid');
+  final _owners = Expando<(String?, int)>('onboardingOwner');
 
   /// The user [state] was emitted for (null: signed out, or a state this
   /// bloc did not emit). Every state is emitted for [_uid] at that moment (a
   /// result for an earlier user is dropped), so a flag listener learns whose
   /// flags those are, which can differ from the auth bloc's user, or from
   /// this bloc's current user, after a switch.
-  String? uidOf(OnboardingState state) => _stateUids[state];
+  /// A previous session of the current UID cannot authorize a flag update.
+  String? uidOf(OnboardingState state) {
+    final owner = _owners[state];
+    if (owner == null || (owner.$1 == _uid && owner.$2 != _session)) {
+      return null;
+    }
+    return owner.$1;
+  }
 
   /// The user this bloc serves now (null: signed out). A state whose
   /// [uidOf] differs from it is another user's (Plan 6 Task 1.B,
@@ -179,7 +167,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   void onChange(Change<OnboardingState> change) {
     super.onChange(change);
     // Overwritten for a (const) state emitted again by another user.
-    _stateUids[change.nextState] = _uid;
+    _owners[change.nextState] = (_uid, _session);
   }
 
   /// Whether a `GetMe` answered for [_uid] this session, so
@@ -218,6 +206,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
         );
       }
     }
+    _session++;
     _uid = event.user.uid;
     await _loadMe(emit);
   }
@@ -228,14 +217,16 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   ) async {
     // Signed out (e.g. a FEATURE_DISABLED answer arriving after sign-out): no
     // session-less GetMe and nothing emitted into the signed-out state.
-    final uid = _uid;
-    if (uid == null) return;
+    final session = _session;
+    if (_uid == null || _refreshSession == session) return;
+    _refreshSession = session;
     // The banner's Retry shows its in-flight indicator from this flag.
     if (state.refreshFailed) emit(state.copyWith(refreshing: true));
     try {
       await _loadMe(emit);
     } finally {
-      if (!emit.isDone && _uid == uid && state.refreshing) {
+      if (_refreshSession == session) _refreshSession = null;
+      if (!emit.isDone && _session == session && state.refreshing) {
         emit(state.copyWith(refreshing: false));
       }
     }
@@ -246,13 +237,14 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
   /// cache (the cost-first directive), so a warm start never blocks on the
   /// network.
   Future<void> _loadMe(Emitter<OnboardingState> emit) async {
+    final session = _session;
     final uid = _uid;
     final cached = uid == null
         ? null
         : await _identityRepository.cachedOwnProfile(uid);
     // Handlers run concurrently: a sign-out (or another user's sign-in) while
     // an await below was pending must not be overwritten by this user's data.
-    bool stale() => emit.isDone || _uid != uid;
+    bool stale() => emit.isDone || _session != session;
     if (stale()) return;
     // Without a cached profile, or right after this session's CreateProfile
     // before any GetMe answered, a failed GetMe has nothing usable to show:
@@ -539,8 +531,8 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
     // deduplicated server-side instead of creating a second profile
     // (the idempotency rule).
     _idempotencyKey ??= _uuid.v4();
-    final uid = _uid;
-    bool stale() => emit.isDone || _uid != uid;
+    final session = _session;
+    bool stale() => emit.isDone || _session != session;
     emit(state.copyWith(isSubmitting: true, error: null));
     try {
       final profile = await _identityRepository.createProfile(
@@ -551,7 +543,7 @@ class OnboardingBloc extends Bloc<OnboardingEvent, OnboardingState> {
       if (stale()) return;
       _idempotencyKey = null;
       _profileCreated = true;
-      await _rememberSteps(uid);
+      await _rememberSteps(_uid);
       if (stale()) return;
       await _loadMeAfterCreate(emit, profile, stale);
     } on HandleTakenException catch (e) {

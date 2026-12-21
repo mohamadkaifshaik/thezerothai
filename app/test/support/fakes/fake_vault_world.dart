@@ -488,6 +488,12 @@ class _FakeTx implements VaultTx {
     _file.commits++;
   }
 
+  @override
+  Future<void> holdOutbox(String key, DateTime until, Duration delay) async {
+    // This fake has no outbox rows. A hold for an orphan is ignored.
+    if (ended) throw StateError('transaction ended');
+  }
+
   /// The setting keys this transaction writes.
   final Set<String> settingKeys = {};
 

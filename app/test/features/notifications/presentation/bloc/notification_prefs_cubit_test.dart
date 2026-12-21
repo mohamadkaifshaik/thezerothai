@@ -408,6 +408,45 @@ void main() {
   });
 
   group('M1: bound to the account', () {
+    for (final saving in [false, true]) {
+      for (final error in [
+        const FeatureDisabledException('off'),
+        const NetworkException('offline'),
+        StateError('unexpected'),
+      ]) {
+        test('late ${error.runtimeType} after a switch is ignored on '
+            '${saving ? "save" : "load"}', () async {
+          var current = 'uid-a';
+          final answer = Completer<NotificationPushPrefs>();
+          when(() => repo.getPushPrefs())
+              .thenAnswer((_) async => saving ? _server : answer.future);
+          when(
+            () => repo.updatePushPrefs(
+              idempotencyKey: any(named: 'idempotencyKey'),
+              prefs: any(named: 'prefs'),
+            ),
+          ).thenAnswer((_) => answer.future);
+          final cubit = NotificationPrefsCubit(
+            repository: repo,
+            uid: current,
+            currentUid: () => current,
+            onFeatureDisabled: () => disabledCalls++,
+          );
+          addTearDown(cubit.close);
+          if (saving) await cubit.load();
+          final request = saving
+              ? cubit.setGroup(NotificationPrefsGroup.plans, on: false)
+              : cubit.load();
+          final before = cubit.state;
+          current = 'uid-b';
+          answer.completeError(error);
+          await request;
+          expect(cubit.state, same(before));
+          expect(disabledCalls, 0);
+        });
+      }
+    }
+
     test('a load answer after an account switch is dropped', () async {
       var current = 'uid-a';
       final answer = Completer<NotificationPushPrefs>();

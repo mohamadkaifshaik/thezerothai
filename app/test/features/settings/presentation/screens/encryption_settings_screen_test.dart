@@ -283,9 +283,12 @@ void main() {
       },
     );
 
-    testWidgets('access unsupported: the same', (tester) async {
+    testWidgets('unsupported shows help without enrollment', (tester) async {
       device.vaultStatus.value = VaultStatus.unsupported;
       await pump(tester);
+      expect(find.text(kUnsupportedEncryptionBody), findsOneWidget);
+      expect(find.text('About encrypted messages'), findsOneWidget);
+      expect(find.text('Set up again'), findsNothing);
       expect(find.text(kEncryptionSettingsUnavailableTitle), findsOneWidget);
       expect(port.calls, isEmpty);
     });
@@ -806,8 +809,11 @@ void main() {
     testWidgets('a double tap on Continue starts one sign-in', (tester) async {
       await pump(tester, user: _googleUser);
       await openAndConfirmRemove(tester);
-      await tester.tap(find.text(kConfirmItsYouAction));
-      await tester.tap(find.text(kConfirmItsYouAction), warnIfMissed: false);
+      final action = find.text(kConfirmItsYouAction).hitTestable();
+      final point = tester.getCenter(action);
+      await tester.tap(action);
+      expect(action, findsNothing);
+      await tester.tapAt(point);
       await tester.pumpAndSettle();
       expect(port.calls.where((c) => c == 'reauthenticate'), hasLength(1));
       expect(port.removedDevices, ['ref-older']);

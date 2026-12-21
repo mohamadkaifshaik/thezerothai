@@ -740,35 +740,22 @@ class ThreadCubit extends Cubit<ThreadState> {
   void onPush() => _poller.onPush();
 
   /// Scroll older: the page below the oldest cached message.
-  Future<void> loadMore() async {
-    if (state.encrypted) {
-      if (isClosed ||
-          state.loadingMore ||
-          !state.encryptedHasMore ||
-          state.loadMoreFailed) {
-        return;
-      }
-      await _loadOlderEncrypted();
-      return;
-    }
+  Future<void> loadMore() => _page(retry: false);
+
+  Future<void> retryLoadMore() => _page(retry: true);
+
+  Future<void> _page({required bool retry}) async {
     if (isClosed ||
         state.loadingMore ||
         state.refreshing ||
-        !state.hasMore ||
-        state.loadMoreFailed) {
+        state.loadMoreFailed != retry) {
       return;
     }
-    await _loadMore();
-  }
-
-  /// The footer's inline retry.
-  Future<void> retryLoadMore() async {
-    if (isClosed || state.loadingMore) return;
     if (state.encrypted) {
-      await _loadOlderEncrypted();
+      if (state.encryptedHasMore) await _loadOlderEncrypted();
       return;
     }
-    await _loadMore();
+    if (state.hasMore) await _loadMore();
   }
 
   /// One more page from the vault; the stream re-emits the wider window.

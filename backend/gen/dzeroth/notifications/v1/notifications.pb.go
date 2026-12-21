@@ -1127,7 +1127,7 @@ func (x *GetNotificationPrefsResponse) GetPrefs() *NotificationPrefs {
 
 type UpdateNotificationPrefsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Format-validated (16-64 characters of [A-Za-z0-9_-]); the operation is a full replace, idempotent by state.
+	// Use a fresh key per change (16-64 characters of [A-Za-z0-9_-]). Reuse it only to retry that change.
 	IdempotencyKey string `protobuf:"bytes,1,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// Required: every group is sent, a missing one is off.
 	Prefs         *NotificationPrefs `protobuf:"bytes,2,opt,name=prefs,proto3" json:"prefs,omitempty"`

@@ -36,6 +36,7 @@ List<({String code, String name})> browsableRegions(RankingScope scope) {
         for (final c in kFeaturedRankingCities)
           if (seen.add(c.stateCode)) (code: c.stateCode, name: c.stateName),
       ];
+    case RankingScope.global:
     case RankingScope.country:
       return const [];
   }

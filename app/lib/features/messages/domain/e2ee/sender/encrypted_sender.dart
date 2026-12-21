@@ -24,6 +24,7 @@ import '../receiver/mls_control_processor.dart';
 import '../pipeline/pipeline_support.dart';
 import '../sync/sync_budget.dart';
 
+part 'retry_holds.dart';
 part 'encrypted_sender_rows.dart';
 part 'encrypted_sender_send.dart';
 part 'encrypted_sender_support.dart';
@@ -152,7 +153,7 @@ class EncryptedSender {
   final void Function(Object error, StackTrace stack)? _onUnexpectedError;
 
   // Memory of this run, by conversation id or local id. Nothing here is a
-  // fact a write relies on: after a restart a row is only resent sooner.
+  // fact a write relies on. Retry deadlines are restored from the vault.
 
   /// The drain running per conversation (single flight), and the
   /// conversations a trigger came for while theirs ran, each with the
@@ -462,12 +463,14 @@ class EncryptedSender {
         // priority otherwise, so a user's message is resent at live (ahead
         // of the background sweep), and a background drain's stays
         // background.
-        final wait = run.resendAfter;
-        if (wait != null) {
+        final retry = run.resendAfter;
+        if (retry != null) {
           final later = priority == BudgetPriority.user
               ? BudgetPriority.live
               : priority;
-          _schedule(wait, () => unawaited(drain(id, priority: later)));
+          _schedule(retry.delay, () {
+            if (retry.live()) unawaited(drain(id, priority: later));
+          });
         }
         await _forgetGone(id);
         // The calls that joined meanwhile: one more run, at their priority.

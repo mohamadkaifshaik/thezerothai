@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/rankings/data/rankings_board_store.dart';
 import 'package:dzeroth/features/rankings/data/rankings_repository.dart';
@@ -32,6 +34,7 @@ LeaderboardEntry _entry(int rank, String uid, {int prev = 0, int pts = 100}) =>
 class _Repo implements RankingsRepository {
   final List<String> geoCodes = [];
   final List<RankingScope> scopes = [];
+  Completer<ViewerRank>? save;
   AppException? error;
   DateTime? nextRefreshAt;
   int scored = 5;
@@ -58,6 +61,7 @@ class _Repo implements RankingsRepository {
             RankingScope.district => 'in.hyd',
             RankingScope.state => 'IN-TG',
             RankingScope.country => 'IN',
+            RankingScope.global => 'GLOBAL',
           };
     final sparse = scored < 3;
     return LeaderboardData(
@@ -82,7 +86,7 @@ class _Repo implements RankingsRepository {
 
   @override
   Future<ViewerRank> setRankingRegion({required String areaId}) async =>
-      const ViewerRank(optedIn: true);
+      save?.future ?? const ViewerRank(optedIn: true);
 
   @override
   Future<ViewerRank> clearRankingRegion() async => const ViewerRank();
@@ -111,7 +115,62 @@ Future<void> _pumpScreen(
 }
 
 void main() {
+  for (final fails in [true, false]) {
+    test(
+      'region write survives a cache hit and board switch (fails=$fails)',
+      () async {
+        final repo = _Repo()..save = Completer<ViewerRank>();
+        final c = RankingsCubit(repository: repo, uid: () => 'a');
+        addTearDown(c.close);
+        await c.load();
+        final pending = c.optInRegion('here');
+        await c.load();
+        await c.browseRegion('in.blr', label: 'Bengaluru');
+        expect(c.state.submittingRegion, isTrue);
+        if (fails) {
+          repo.save!.completeError(const NetworkException('down'));
+        } else {
+          repo.save!.complete(const ViewerRank());
+        }
+        expect(await pending, fails ? isNotNull : isNull);
+        expect(c.state.submittingRegion, isFalse);
+        expect(c.state.browseGeoCode, 'in.blr');
+        expect(repo.geoCodes.length, fails ? 2 : 3);
+      },
+    );
+  }
+
   group('stale-while-revalidate', () {
+    test(
+      'promotion cannot extend the server deadline or mask rollback',
+      () async {
+        final expiry = DateTime.now().add(const Duration(hours: 1));
+        final repo = _Repo()..nextRefreshAt = expiry;
+        final store = MemoryRankingsBoardStore();
+        var now = expiry.subtract(const Duration(seconds: 1));
+        RankingsCubit build() => RankingsCubit(
+          repository: repo,
+          store: store,
+          uid: () => 'u1',
+          now: () => now,
+        );
+        final seed = build();
+        await seed.load();
+        await seed.close();
+        final cubit = build();
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(repo.geoCodes, hasLength(1));
+        now = expiry;
+        repo.nextRefreshAt = expiry.add(const Duration(hours: 1));
+        await cubit.load();
+        expect(repo.geoCodes, hasLength(2));
+        now = now.subtract(const Duration(seconds: 2));
+        await cubit.load();
+        await cubit.load();
+        expect(repo.geoCodes, hasLength(3));
+      },
+    );
     test('a saved board that is still current needs no RPC', () async {
       final repo = _Repo()
         ..nextRefreshAt = DateTime.now().add(const Duration(hours: 3));

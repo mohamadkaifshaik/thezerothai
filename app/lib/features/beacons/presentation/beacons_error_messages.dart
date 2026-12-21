@@ -20,6 +20,8 @@ bool isNoteRequired(AppException error) =>
 /// profile.
 String beaconsErrorMessage(AppException error) {
   return switch (error) {
+    StateConflictException(reason: 'stale_revision') => 'This plan changed while you were editing. Reopen it to review the latest version.',
+    StateConflictException(reason: 'outside_checkin_window') => 'Check in from 15 minutes before the start until an hour after the plan ends.',
     StateConflictException(reason: 'full') => 'This plan is full.',
     StateConflictException(reason: 'ended') => 'This plan has already ended.',
     StateConflictException(reason: 'cancelled') =>

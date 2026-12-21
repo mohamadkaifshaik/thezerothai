@@ -65,7 +65,7 @@ func TestBillingWebhookMetricNamesAreLogged(t *testing.T) {
 	if err != nil {
 		t.Skipf("monitoring module not in this checkout: %v", err)
 	}
-	m := regexp.MustCompile(`(?s)resource "google_logging_metric" "billing_webhook_failed" \{.*?filter\s*=\s*"([^\n]*)"\n`).FindSubmatch(tf)
+	m := regexp.MustCompile(`(?s)resource "google_logging_metric" "billing_webhook_failed" \{.*?filter\s*=\s*"([^\r\n]*)"\r?\n`).FindSubmatch(tf)
 	if m == nil {
 		t.Fatal("billing_webhook_failed metric or its filter not found")
 	}

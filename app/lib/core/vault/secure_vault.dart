@@ -290,6 +290,7 @@ abstract interface class VaultTx {
   /// the stage rules.
   Future<void> putOutbox(OutboxItem item);
   Future<void> deleteOutbox(String idempotencyKey);
+  Future<void> holdOutbox(String key, DateTime until, Duration delay);
   Future<void> putSetting(String key, Uint8List value);
 }
 
@@ -373,5 +374,55 @@ void _releaseVaultName(String name) {
     _openVaultNames[name] = count;
   } else {
     _openVaultNames.remove(name);
+  }
+}
+
+/// Only this constant setting name is visible outside the sealed value.
+/// Values are UTC microseconds and the original wait for clock rollback.
+class OutboxRetryHolds {
+  static const settingKey = 'outbox_retry_holds';
+  static const limit = 1024;
+  final Map<String, List<int>> _rows = {};
+
+  OutboxRetryHolds.decode(Uint8List? bytes) {
+    if (bytes == null) return;
+    const corrupt = VaultCorruptException('vault_settings');
+    try {
+      final data = jsonDecode(utf8.decode(bytes));
+      if (data is! Map || data['version'] != 1) throw corrupt;
+      final rows = data['rows'];
+      if (rows is! Map || rows.length > limit) throw corrupt;
+      for (final entry in rows.entries) {
+        if (entry.value case [final int until, final int delay]
+            when delay > 0) {
+          _rows[entry.key as String] = [until, delay];
+        } else {
+          throw corrupt;
+        }
+      }
+    } on FormatException {
+      throw corrupt;
+    }
+  }
+
+  Uint8List encode() => utf8.encode(jsonEncode({'version': 1, 'rows': _rows}));
+
+  void hold(String key, DateTime until, Duration delay) {
+    if (_rows.length >= limit && !_rows.containsKey(key)) {
+      throw StateError('Retry hold capacity reached');
+    }
+    _rows[key] = [until.microsecondsSinceEpoch, delay.inMicroseconds];
+  }
+
+  bool remove(String key) => _rows.remove(key) != null;
+  void retain(Set<String> keys) =>
+      _rows.removeWhere((key, _) => !keys.contains(key));
+
+  Duration? remaining(String key, DateTime now) {
+    final row = _rows[key];
+    if (row == null) return null;
+    return Duration(
+      microseconds: (row.first - now.microsecondsSinceEpoch).clamp(0, row.last),
+    );
   }
 }

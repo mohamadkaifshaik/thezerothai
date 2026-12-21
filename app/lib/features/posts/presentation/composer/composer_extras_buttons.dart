@@ -14,6 +14,7 @@ class ComposerGifButton extends StatelessWidget {
     required this.enabled,
     this.onPressed,
     this.icon,
+    this.style,
   });
 
   final ComposerBlock block;
@@ -25,10 +26,15 @@ class ComposerGifButton extends StatelessWidget {
   /// Replaces the default glyph (the phone reply page's bordered "GIF").
   final Widget? icon;
 
+  /// The button's look where it is not a plain toolbar icon (the phone
+  /// composer's tray circle).
+  final ButtonStyle? style;
+
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: block.gifTooltip,
+      style: style,
       icon: icon ?? const Icon(Icons.gif_box_outlined),
       onPressed: enabled && block == ComposerBlock.none ? onPressed : null,
     );
@@ -46,6 +52,7 @@ class ComposerPollButton extends StatelessWidget {
     this.selected = false,
     this.onPressed,
     this.outlineIcon,
+    this.style,
   });
 
   final ComposerBlock block;
@@ -54,10 +61,14 @@ class ComposerPollButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget? outlineIcon;
 
+  /// See [ComposerGifButton.style].
+  final ButtonStyle? style;
+
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: block.pollTooltip,
+      style: style,
       isSelected: selected,
       icon: outlineIcon ?? const Icon(Icons.poll_outlined),
       selectedIcon: outlineIcon == null
@@ -78,6 +89,7 @@ class ComposerArticleButton extends StatelessWidget {
     required this.enabled,
     this.onPressed,
     this.outlineIcon,
+    this.style,
   });
 
   /// False while the post is being sent.
@@ -85,10 +97,14 @@ class ComposerArticleButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget? outlineIcon;
 
+  /// See [ComposerGifButton.style].
+  final ButtonStyle? style;
+
   @override
   Widget build(BuildContext context) {
     return IconButton(
       tooltip: 'Write an article',
+      style: style,
       icon: outlineIcon ?? const Icon(Icons.article_outlined),
       onPressed: enabled ? onPressed : null,
     );

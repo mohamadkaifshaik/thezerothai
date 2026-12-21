@@ -121,8 +121,24 @@ class AuthRepository implements AuthTokenProvider {
   /// the round trip; a longer server window is never assumed.
   static const kRecentSignInWindow = Duration(minutes: 3);
 
-  /// When this device last completed [reauthenticate], scoped to the signed-in uid.
-  ({String uid, DateTime at})? _lastReauth;
+  // Unlike _signInGeneration, this must survive the userChanges events
+  // caused by reauthentication itself and its forced token refresh.
+  int _reauthGeneration = 0;
+  String? _reauthUid;
+  DateTime? _lastReauth;
+
+  void _observeReauthOwner(String? uid) {
+    if (_reauthUid == uid) return;
+    _reauthUid = uid;
+    _resetReauth();
+  }
+
+  // An explicit sign-in can replace a session without an intervening null
+  // event, even when both sign-ins use the same UID.
+  void _resetReauth() {
+    _reauthGeneration++;
+    _lastReauth = null;
+  }
 
   /// True when DeleteAccount may skip the provider re-auth because the
   /// current sign-in is recent enough for the server. Google accounts only
@@ -131,6 +147,7 @@ class AuthRepository implements AuthTokenProvider {
   /// `REAUTH_REQUIRED` gets one re-auth + retry.
   bool get canSkipDeleteReauth {
     final user = _firebaseAuth.currentUser;
+    _observeReauthOwner(user?.uid);
     if (user == null) return false;
     final providers = user.providerData.map((p) => p.providerId).toSet();
     if (providers.contains('password') ||
@@ -138,8 +155,7 @@ class AuthRepository implements AuthTokenProvider {
         !providers.contains('google.com')) {
       return false;
     }
-    final reauthAt = _lastReauth?.uid == user.uid ? _lastReauth!.at : null;
-    final last = [reauthAt, user.metadata.lastSignInTime]
+    final last = [_lastReauth, user.metadata.lastSignInTime]
         .whereType<DateTime>()
         .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
     if (last == null) return false;
@@ -186,17 +202,25 @@ class AuthRepository implements AuthTokenProvider {
   ///
   /// Every event bumps the sign-in generation (fix round 1, R3).
   Stream<AppUser?> authStateChanges() {
-    return _firebaseAuth.userChanges().map((user) {
-      // Bumped once per event per subscriber (n2): two listeners bump twice,
-      // which only makes the stale-fetch guard stricter, never looser.
-      _signInGeneration++;
-      return _toAppUser(user);
-    });
+    return _firebaseAuth
+        .userChanges()
+        .map((user) {
+          // Bumped once per event per subscriber (n2): two listeners bump twice,
+          // which only makes the stale-fetch guard stricter, never looser.
+          _signInGeneration++;
+          return _toAppUser(user);
+        })
+        .handleError((Object error, StackTrace stack) {
+          // AuthBloc treats a stream error as a lost session.
+          _resetReauth();
+          Error.throwWithStackTrace(error, stack);
+        });
   }
 
   AppUser? get currentUser => _toAppUser(_firebaseAuth.currentUser);
 
   AppUser? _toAppUser(fb.User? user) {
+    _observeReauthOwner(user?.uid);
     if (user == null) return null;
     final isPasswordProvider = user.providerData.any(
       (p) => p.providerId == 'password',
@@ -210,7 +234,7 @@ class AuthRepository implements AuthTokenProvider {
     );
   }
 
-  Future<void> signUpWithEmail({
+  Future<({String uid, bool accepted})?> signUpWithEmail({
     required String email,
     required String password,
   }) async {
@@ -219,20 +243,19 @@ class AuthRepository implements AuthTokenProvider {
         email: email,
         password: password,
       );
-      await _sendFirstVerification(credential.user);
+      _resetReauth();
+      final user = credential.user;
+      if (user == null) return null;
+      // The account already exists. A mail failure must never invite a
+      // second attempt to create it.
+      try {
+        await user.sendEmailVerification();
+        return (uid: user.uid, accepted: true);
+      } catch (_) {
+        return (uid: user.uid, accepted: false);
+      }
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
-    }
-  }
-
-  /// The account exists once createUser returns, so a failed first
-  /// verification email must not fail sign-up: a retry would then hit
-  /// "already exists". The verify screen offers Resend.
-  Future<void> _sendFirstVerification(fb.User? user) async {
-    try {
-      await user?.sendEmailVerification();
-    } on Object catch (_) {
-      // Best effort; the user can resend from the verify screen.
     }
   }
 
@@ -245,6 +268,7 @@ class AuthRepository implements AuthTokenProvider {
         email: email,
         password: password,
       );
+      _resetReauth();
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
     }
@@ -253,7 +277,7 @@ class AuthRepository implements AuthTokenProvider {
 
   Future<void> sendEmailVerification() async {
     final user = _firebaseAuth.currentUser;
-    if (user == null) return;
+    if (user == null) throw const AuthFailure.cancelled();
     try {
       await user.sendEmailVerification();
     } on fb.FirebaseAuthException catch (e) {
@@ -377,6 +401,7 @@ class AuthRepository implements AuthTokenProvider {
     if (_isWeb) {
       try {
         await _firebaseAuth.signInWithPopup(fb.GoogleAuthProvider());
+        _resetReauth();
       } on fb.FirebaseAuthException catch (e) {
         throw _mapFirebaseAuthException(e);
       }
@@ -401,6 +426,7 @@ class AuthRepository implements AuthTokenProvider {
       }
       final credential = fb.GoogleAuthProvider.credential(idToken: idToken);
       await _firebaseAuth.signInWithCredential(credential);
+      _resetReauth();
     } on GoogleSignInException catch (e, stack) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         throw const AuthFailure.cancelled();
@@ -408,7 +434,8 @@ class AuthRepository implements AuthTokenProvider {
       throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
-    }    await _linkPendingCredential();
+    }
+    await _linkPendingCredential();
   }
 
   /// [webOptions] must be provided on web and Android (Apple's REST-based
@@ -432,6 +459,7 @@ class AuthRepository implements AuthTokenProvider {
         accessToken: appleCredential.authorizationCode,
       );
       await _firebaseAuth.signInWithCredential(oauthCredential);
+      _resetReauth();
     } on SignInWithAppleAuthorizationException catch (e, stack) {
       if (e.code == AuthorizationErrorCode.canceled) {
         throw const AuthFailure.cancelled();
@@ -439,7 +467,8 @@ class AuthRepository implements AuthTokenProvider {
       throw _reportUnexpected(e, stack);
     } on fb.FirebaseAuthException catch (e) {
       throw _mapFirebaseAuthException(e);
-    }    await _linkPendingCredential();
+    }
+    await _linkPendingCredential();
   }
 
   /// Re-authenticates the signed-in user with the provider they signed in
@@ -491,9 +520,20 @@ class AuthRepository implements AuthTokenProvider {
     String? password,
   }) async {
     final user = _firebaseAuth.currentUser;
+    _observeReauthOwner(user?.uid);
     if (user == null) {
       throw const AuthFailure.unknown('You are signed out.');
     }
+    final uid = user.uid;
+    final generation = _reauthGeneration;
+    void requireSameSession() {
+      // The SDK can switch accounts before its stream delivers the event.
+      _observeReauthOwner(_firebaseAuth.currentUser?.uid);
+      if (_reauthGeneration != generation || _reauthUid != uid) {
+        throw const AuthFailure.cancelled();
+      }
+    }
+
     String? appleCode;
     try {
       if (providerId == 'google.com') {
@@ -501,12 +541,14 @@ class AuthRepository implements AuthTokenProvider {
           await user.reauthenticateWithPopup(fb.GoogleAuthProvider());
         } else {
           await _ensureGoogleInitialized(serverClientId: _googleClientId);
+          requireSameSession();
           if (!_googleSignIn.supportsAuthenticate()) {
             throw const AuthFailure.unknown(
               'Google sign-in is not supported on this platform.',
             );
           }
           final account = await _googleSignIn.authenticate();
+          requireSameSession();
           final idToken = account.authentication.idToken;
           if (idToken == null) {
             throw const AuthFailure.unknown(
@@ -528,6 +570,7 @@ class AuthRepository implements AuthTokenProvider {
             nonce: hashedNonce,
             webAuthenticationOptions: _appleWebOptions,
           );
+          requireSameSession();
           // Only the native iOS/macOS code can be revoked (the Android/web
           // service-id flow belongs to another client). It is single use, so
           // it is deliberately NOT passed as `accessToken` to Firebase here.
@@ -546,7 +589,9 @@ class AuthRepository implements AuthTokenProvider {
           throw const AuthFailure.unknown('This account has no email.');
         }
         final resolvedPassword =
-            password ?? (promptPassword != null ? await promptPassword() : null);
+            password ??
+            (promptPassword != null ? await promptPassword() : null);
+        requireSameSession();
         if (resolvedPassword == null || resolvedPassword.isEmpty) {
           throw const AuthFailure.cancelled();
         }
@@ -561,6 +606,7 @@ class AuthRepository implements AuthTokenProvider {
           'This sign-in method cannot be re-confirmed.',
         );
       }
+      requireSameSession();
       await user.getIdToken(true);
     } on GoogleSignInException catch (e, stack) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
@@ -583,11 +629,12 @@ class AuthRepository implements AuthTokenProvider {
       // Plugin/channel failure: a friendly message, never raw SDK text.
       // Anything else propagates to the caller's catch-all (reported there).
       throw const AuthFailure.unknown('Sign-in failed. Please try again.');
+    } finally {
+      // Stale failures must not surface provider details in the next
+      // session. Stale successes must not release a code or stamp freshness.
+      requireSameSession();
     }
-    final uid = _firebaseAuth.currentUser?.uid;
-    if (uid != null) {
-      _lastReauth = (uid: uid, at: _clock());
-    }
+    _lastReauth = _clock();
     return ReauthResult(appleAuthorizationCode: appleCode);
   }
 
@@ -716,6 +763,7 @@ class AuthRepository implements AuthTokenProvider {
     // Recorded first: Firebase can emit the null user before delete()
     // returns, and that end must read as accountDeleted.
     _deletedAccountUid = user.uid;
+    _resetReauth();
     try {
       await user.delete();
     } on fb.FirebaseAuthException catch (e) {
@@ -734,7 +782,7 @@ class AuthRepository implements AuthTokenProvider {
   }
 
   Future<void> signOut() async {
-    _lastReauth = null;
+    _resetReauth();
     await Future.wait([
       _firebaseAuth.signOut(),
       if (_googleInitialized) _googleSignIn.signOut(),

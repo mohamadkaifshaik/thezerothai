@@ -185,6 +185,7 @@ void main() {
     double textScale = 1.0,
     bool disableAnimations = false,
     bool shareLinks = true,
+    ValueNotifier<bool>? visible,
     DataUsageCubit? usage,
     PostsRepository? postsRepository,
   }) async {
@@ -250,6 +251,14 @@ void main() {
       app = RepositoryProvider<PostsRepository>.value(
         value: postsRepository,
         child: app,
+      );
+    }
+    if (visible != null) {
+      app = ValueListenableBuilder<bool>(
+        valueListenable: visible,
+        child: app,
+        builder: (_, enabled, child) =>
+            TickerMode(enabled: enabled, child: child!),
       );
     }
     await tester.pumpWidget(
@@ -611,6 +620,51 @@ void main() {
     FeedAutoplay autoplayOf(WidgetTester tester) => FeedAutoplayScope.maybeOf(
       tester.element(find.byType(ExploreFeedTile).first),
     )!;
+
+    testWidgets('a playing grid settles with no frame callbacks while hidden', (
+      tester,
+    ) async {
+      final visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      await pumpGrid(
+        tester,
+        [
+          for (var n = 1; n <= 6; n++)
+            exploreMediaPost(n, contentType: 'video/mp4'),
+        ],
+        usage: await settings(),
+        visible: visible,
+      );
+      expect(playing(), isNotEmpty);
+      visible.value = false;
+      await tester.pumpAndSettle();
+      expect(playing(), isEmpty);
+      expect(tester.binding.transientCallbackCount, 0);
+      visible.value = true;
+      await tester.pumpAndSettle();
+      expect(playing(), isNotEmpty);
+    });
+
+    testWidgets('hidden preview and feed both stop playing', (tester) async {
+      final visible = ValueNotifier(true);
+      addTearDown(visible.dispose);
+      await pumpGrid(
+        tester,
+        [exploreMediaPost(1, contentType: 'video/mp4')],
+        usage: await settings(),
+        visible: visible,
+      );
+      final clip = (await openVideo(tester)).single;
+      expect(clip.value.isPlaying, isTrue);
+      visible.value = false;
+      await tester.pump();
+      await tester.pump();
+      expect(playing(), isEmpty);
+      visible.value = true;
+      await tester.pump();
+      await tester.pump();
+      expect(playing().single, same(clip));
+    });
 
     testWidgets('opening on a video loads and plays it, looped and silent', (
       tester,

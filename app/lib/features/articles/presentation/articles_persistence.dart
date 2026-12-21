@@ -7,6 +7,7 @@ extension _ArticlesPersistence on _ArticlesScreenState {
   /// Saves now; while a save is in flight, waits for it and saves again if
   /// edits arrived meanwhile.
   Future<bool> _save() async {
+    if (_blockedDraft != null) return false;
     if (_saveInFlight case final inFlight?) {
       await inFlight;
       if (!mounted) return false;

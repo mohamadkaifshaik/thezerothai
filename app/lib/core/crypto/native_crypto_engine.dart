@@ -11,29 +11,40 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
 /// The library the Android build bundles (app/rust, built by app/rust_builder).
 const _library = 'libdzmls_flutter.so';
 
-/// Loading the library is process-wide and happens once, on the first call of
-/// any engine. A failed load is remembered: every later call fails the same
-/// way.
-Future<void>? _loaded;
+// RustLib installs process state before awaiting its initializers. Once
+// initialization starts, retrying in this isolate is unsafe.
+final _native = _NativeLoad(() async {
+  final ExternalLibrary library;
+  try {
+    library = ExternalLibrary.open(_library);
+  } catch (_) {
+    throw const NativeLoadFailure(libraryUnavailable: true);
+  }
+  await RustLib.init(externalLibrary: library);
+});
 
-Future<void> _load() => _loaded ??= Future.sync(
-  () => RustLib.init(externalLibrary: ExternalLibrary.open(_library)),
-);
+class _NativeLoad {
+  _NativeLoad(this.initialize);
+  final Future<void> Function() initialize;
+  Future<void>? _attempt;
+  Future<void> ensureLoaded() => _attempt ??= Future.sync(initialize);
+}
 
 /// A [CryptoEngine] over the Rust core (`crypto/dzmls`) through
 /// flutter_rust_bridge, for Android.
 ///
 /// Every call runs on the bridge's Rust worker threads and completes a
 /// [Future], so no cryptography runs on the UI isolate. A core error becomes
-/// [MlsException] with its code. Anything else (the library failed to load,
-/// a Rust panic, an unexpected result) becomes [MlsErrorCode.internal] with a
+/// [MlsException] with its code. Loading errors become [NativeLoadFailure].
+/// A panic or unexpected result becomes [MlsErrorCode.internal] with a
 /// fixed message: panic text is never passed on. Nothing here logs or keeps
 /// arguments, results or state.
 class NativeCryptoEngine implements CryptoEngine {
-  static const _notLoaded = MlsException(
-    MlsErrorCode.internal,
-    'the mls library could not be loaded',
-  );
+  NativeCryptoEngine() : _loader = _native;
+  NativeCryptoEngine.forTesting(Future<void> Function() initialize)
+    : _loader = _NativeLoad(initialize);
+
+  final _NativeLoad _loader;
   static const _failed = MlsException(
     MlsErrorCode.internal,
     'the mls library failed',
@@ -45,9 +56,11 @@ class NativeCryptoEngine implements CryptoEngine {
 
   Future<T> _call<T>(Future<T> Function() call) async {
     try {
-      await _load();
+      await _loader.ensureLoaded();
+    } on NativeLoadFailure {
+      rethrow;
     } on Object {
-      throw _notLoaded;
+      throw const NativeLoadFailure();
     }
     try {
       return await call();

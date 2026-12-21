@@ -318,7 +318,11 @@ class NotificationsCubit extends Cubit<NotificationsState> {
       _highlightSet = true;
       nextHighlight = snapshot.seenAt;
     }
-    _serverSeenAt = snapshot.seenAt ?? _serverSeenAt;
+    final seen = snapshot.seenAt;
+    if (seen != null &&
+        (_serverSeenAt == null || seen.isAfter(_serverSeenAt!))) {
+      _serverSeenAt = seen;
+    }
     return state.copyWith(
       entries: snapshot.entries,
       hasMore: snapshot.hasMore,
@@ -397,15 +401,39 @@ class NotificationsCubit extends Cubit<NotificationsState> {
     return false;
   }
 
-  Future<void> _markSeenIfNeeded() async {
-    if (isClosed || _marking) return;
+  Timer? _seenRetry;
+
+  Future<void> _markSeenIfNeeded({bool retry = false}) async {
+    if (isClosed || _marking || _seenRetry != null) return;
     if (!_hasUnreadRows && _badge.state == 0) return;
+    final count = _badge.state;
     _marking = true;
     try {
       final seenAt = await _repository.markSeen(_uuid.v4());
       if (isClosed) return;
-      if (seenAt != null) _serverSeenAt = seenAt;
-      _badge.clear();
+      final advanced =
+          seenAt != null &&
+          (_serverSeenAt == null || seenAt.isAfter(_serverSeenAt!));
+      if (advanced) _serverSeenAt = seenAt;
+      final covered =
+          advanced &&
+          !state.entries.any((entry) {
+            final row = entry.value;
+            return row != null &&
+                row.hasCreatedAt() &&
+                row.createdAt.toDateTime().isAfter(seenAt);
+          });
+      if (covered) {
+        // A push during the RPC has no timestamp we can prove was covered.
+        _badge.seed(_badge.state - count);
+      }
+      if (!retry && (!covered || _badge.state > 0)) {
+        // The server reuses the prior watermark for MarkSeenMinInterval.
+        _seenRetry = Timer(const Duration(seconds: 10), () {
+          _seenRetry = null;
+          unawaited(_markSeenIfNeeded(retry: true));
+        });
+      }
     } on UnknownApiException catch (error, stack) {
       onUnexpectedError?.call(error, stack);
     } on AppException {
@@ -442,6 +470,7 @@ class NotificationsCubit extends Cubit<NotificationsState> {
 
   @override
   Future<void> close() {
+    _seenRetry?.cancel();
     _hidden?.changes.removeListener(_onHiddenActors);
     _pendingRefresh?.cancel();
     _pushDebounce?.cancel();

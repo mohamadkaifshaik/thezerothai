@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/feature_flags/feature_flags.dart';
+import '../../../core/network/network_type_service.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shell/home_retap_signal.dart';
@@ -76,6 +77,7 @@ class HomeScreen extends StatelessWidget {
     return BlocProvider<HomeTabsCubit>(
       create: (context) => HomeTabsCubit(
         tabs: context.read<HomeTabsRepository>(),
+        network: context.read<NetworkTypeService?>(),
         lists: context.read<ListsRepository>(),
         communities: context.read<CommunitiesRepository?>(),
       ),

@@ -186,7 +186,10 @@ void main() {
         // Edit profile (filled) is prominent; Share lives in the toolbar.
         final edit = find.widgetWithText(FilledButton, 'Edit profile');
         expect(edit, findsOneWidget);
-        expect(find.widgetWithText(OutlinedButton, 'Share profile'), findsNothing);
+        expect(
+          find.widgetWithText(OutlinedButton, 'Share profile'),
+          findsNothing,
+        );
         expect(find.byTooltip('Share profile'), findsOneWidget);
         final filled = tester.widget<FilledButton>(edit);
         expect(
@@ -326,7 +329,7 @@ void main() {
       // No post card: the grid replaces the rows.
       expect(find.textContaining('media post'), findsNothing);
 
-      await tester.tap(tiles.first, warnIfMissed: false);
+      await tester.tap(tiles.first);
       await tester.pumpAndSettle();
       expect(rig.uri.path, startsWith('/post/m'));
     });
@@ -359,11 +362,7 @@ void main() {
         flags: kProfileTabletFlags,
         textScale: 2,
       );
-      await tester.drag(
-        find.byType(NestedScrollView),
-        const Offset(0, -2000),
-        warnIfMissed: false,
-      );
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, -2000));
       await tester.pumpAndSettle();
       expect(
         tester.widget<AppTabBar>(find.byType(AppTabBar)).style,

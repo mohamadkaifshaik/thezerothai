@@ -47,6 +47,7 @@ enum RankingScope {
   RANKING_SCOPE_DISTRICT = 1;
   RANKING_SCOPE_STATE = 2;
   RANKING_SCOPE_COUNTRY = 3;
+  RANKING_SCOPE_GLOBAL = 4;
 }
 
 enum RankingWindow {
@@ -144,6 +145,10 @@ message GetLeaderboardResponse {
   // shown. entries is empty while scored_creators < min_creators.
   int32 scored_creators = 10;
   int32 min_creators = 11;
+  string snapshot_id = 12;
+  google.protobuf.Timestamp computed_at = 13;
+  int32 score_policy_version = 14;
+  bool is_stale = 15;
 }
 
 message GetCreatorBreakdownRequest {

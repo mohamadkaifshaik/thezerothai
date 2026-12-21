@@ -191,14 +191,17 @@ void main() {
         expect(row(), findsNothing);
       });
 
-      testWidgets('unsupported: absent at ${width.toInt()} dp', (tester) async {
+      testWidgets('unsupported: help only at ${width.toInt()} dp', (
+        tester,
+      ) async {
         await pumpAt(
           tester,
           width,
           flags: flagsOn,
           status: VaultStatus.unsupported,
         );
-        expect(row(), findsNothing);
+        expect(row(), findsOneWidget);
+        expect(port.calls, isEmpty);
       });
 
       testWidgets('no provider: absent at ${width.toInt()} dp', (tester) async {

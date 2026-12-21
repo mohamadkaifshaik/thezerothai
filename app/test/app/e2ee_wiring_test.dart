@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:dzeroth/app/e2ee_wiring.dart';
+import 'package:dzeroth/app/groups_wiring.dart';
 import 'package:dzeroth/core/feature_flags/public_ids_feature_flag.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/notifications/presentation/bloc/push_cubit.dart';
@@ -11,6 +12,68 @@ import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.d
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'a group push failure logs only its operation and retries once',
+    () async {
+      final calls = <String>[];
+      final errors = <String>[];
+      var live = true;
+      final pushes = GroupPushRefresh(
+        available: () => live,
+        refresh: (id) async {
+          calls.add(id);
+          if (calls.length == 1) throw StateError('private vault $id');
+        },
+        report: (e, s) => errors.add(e.toString()),
+      );
+      pushes.receive('secret');
+      await pumpEventQueue();
+      expect(errors.single, contains('groupPushRefresh'));
+      expect(errors.single, isNot(contains('secret')));
+      live = false;
+      pushes.receive('secret');
+      pushes.resume();
+      expect(calls, hasLength(1));
+      live = true;
+      pushes.resume();
+      pushes.resume();
+      pushes.receive('next');
+      expect(calls, ['secret', 'secret', 'next']);
+      live = false;
+      pushes.receive('old');
+      pushes.clearSession();
+      live = true;
+      pushes.resume();
+      expect(calls, hasLength(3));
+    },
+  );
+
+  test(
+    'a failed group retry waits for a new push before trying again',
+    () async {
+      var attempts = 0;
+      final pushes = GroupPushRefresh(
+        available: () => true,
+        refresh: (_) async {
+          attempts++;
+          throw StateError('unavailable');
+        },
+      );
+      pushes.receive('group');
+      await pumpEventQueue();
+      pushes.resume();
+      await pumpEventQueue();
+      pushes.resume();
+      expect(attempts, 2);
+      pushes.receive('group');
+      expect(attempts, 3);
+      pushes.clearSession();
+      await pumpEventQueue();
+      pushes.resume();
+      expect(attempts, 3);
+    },
+  );
+
   group('resumeE2ee (gate items 35-37)', () {
     test('engine, then one non-confirming session retry, then the device '
         'keys, then the pipeline', () {
@@ -287,23 +350,26 @@ void main() {
     expect(encryptedMessagingOver(null), isNull);
   });
 
-  test('forwardConnectivityReconnect fires only when online becomes true', () async {
-    final controller = StreamController<bool>.broadcast();
-    addTearDown(controller.close);
-    var calls = 0;
-    final sub = forwardConnectivityReconnect(
-      onlineChanges: controller.stream,
-      onReconnect: () => calls++,
-    );
-    addTearDown(sub.cancel);
+  test(
+    'forwardConnectivityReconnect fires only when online becomes true',
+    () async {
+      final controller = StreamController<bool>.broadcast();
+      addTearDown(controller.close);
+      var calls = 0;
+      final sub = forwardConnectivityReconnect(
+        onlineChanges: controller.stream,
+        onReconnect: () => calls++,
+      );
+      addTearDown(sub.cancel);
 
-    controller
-      ..add(false)
-      ..add(true)
-      ..add(false)
-      ..add(true);
-    await pumpEventQueue();
+      controller
+        ..add(false)
+        ..add(true)
+        ..add(false)
+        ..add(true);
+      await pumpEventQueue();
 
-    expect(calls, 2);
-  });
+      expect(calls, 2);
+    },
+  );
 }

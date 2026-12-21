@@ -77,6 +77,8 @@ func (g *GeoResolver) Pickable(areaID string) bool {
 // LabelFor returns the human-readable region name for a (scope, geoCode) pair.
 func (g *GeoResolver) LabelFor(scope Scope, geoCode string) (string, bool) {
 	switch scope {
+	case ScopeGlobal:
+		return "Global", strings.EqualFold(geoCode, "GLOBAL")
 	case ScopeCountry:
 		if strings.EqualFold(geoCode, DefaultCountryCode) {
 			return DefaultCountryName, true
@@ -110,6 +112,8 @@ func (g *GeoResolver) CanonicalGeo(scope Scope, raw string) (string, bool) {
 		return "", false
 	}
 	switch scope {
+	case ScopeGlobal:
+		return "GLOBAL", strings.EqualFold(raw, "GLOBAL")
 	case ScopeCountry:
 		if strings.EqualFold(raw, DefaultCountryCode) {
 			return DefaultCountryCode, true

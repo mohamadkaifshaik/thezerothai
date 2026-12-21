@@ -82,7 +82,23 @@ class FullStoryCubit extends Cubit<FullStoryState> {
 
   final Set<String> _inFlight = {};
 
+  int _generation = 0;
+  final _reported = <String>{};
+
+  pb.StoryNode _merge(pb.StoryNode node) {
+    final current = _inFlight.contains(node.nodeId) ? _find(node.nodeId) : null;
+    var merged = node;
+    if (current != null) {
+      merged = applyLocalVote(node, current.viewerVote);
+    }
+    if (_reported.contains(node.nodeId)) {
+      merged = merged.deepCopy()..reportedByViewer = true;
+    }
+    return merged;
+  }
+
   Future<void> load() async {
+    final generation = ++_generation;
     if (storyId.isEmpty) {
       emit(state.copyWith(status: FullStoryStatus.ready));
       return;
@@ -92,24 +108,27 @@ class FullStoryCubit extends Cubit<FullStoryState> {
     }
     try {
       final d = await _repository.getStory(postId: postId, storyId: storyId);
-      if (isClosed) return;
+      if (isClosed || generation != _generation) return;
       emit(
         state.copyWith(
           status: FullStoryStatus.ready,
+          featureOff: false,
           summary: d.summary,
-          published: d.published,
-          pending: d.pending,
+          published: d.published.map(_merge).toList(),
+          pending: d.pending.map(_merge).toList(),
         ),
       );
     } on FeatureDisabledException {
-      if (!isClosed) {
+      if (!isClosed && generation == _generation) {
         emit(state.copyWith(status: FullStoryStatus.failed, featureOff: true));
       }
     } catch (e) {
-      if (!isClosed) {
+      if (!isClosed && generation == _generation) {
         emit(
           state.copyWith(
-            status: FullStoryStatus.failed,
+            status: state.status == FullStoryStatus.ready
+                ? FullStoryStatus.ready
+                : FullStoryStatus.failed,
             message: _failureMessage(e),
           ),
         );
@@ -118,7 +137,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
   }
 
   /// Applies [vote] at once and sends it; the server's node replaces the
-  /// guess, and a refusal puts the old node back. A tap on the vote already
+  /// guess, and a refusal rolls back only the vote. A tap on the vote already
   /// cast does nothing (votes are replaced, not toggled off).
   Future<void> vote(String nodeId, StoryVote vote) async {
     final old = _find(nodeId);
@@ -133,7 +152,10 @@ class FullStoryCubit extends Cubit<FullStoryState> {
         vote: vote,
       );
       if (isClosed) return;
-      _replace(r.node);
+      _generation++;
+      final result = r.node.deepCopy();
+      if (_reported.contains(nodeId)) result.reportedByViewer = true;
+      _replace(result);
       if (r.hasStory()) emit(state.copyWith(summary: r.story));
       if (r.node.status != StoryNodeStatus.STORY_NODE_STATUS_PENDING &&
           r.node.status != old.status) {
@@ -144,7 +166,8 @@ class FullStoryCubit extends Cubit<FullStoryState> {
       // so, then reload, because [old] may be stale if a load landed while
       // the vote was in flight.
       if (isClosed) return;
-      _replace(old);
+      final current = _find(nodeId);
+      if (current != null) _replace(applyLocalVote(current, old.viewerVote));
       emit(state.copyWith(message: _failureMessage(e)));
       unawaited(load());
     } finally {
@@ -155,6 +178,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
   Future<void> report(String nodeId) async {
     final old = _find(nodeId);
     if (old == null || old.reportedByViewer) return;
+    _reported.add(nodeId);
     _replace(old.deepCopy()..reportedByViewer = true);
     try {
       await _repository.report(postId: postId, nodeId: nodeId);
@@ -163,7 +187,11 @@ class FullStoryCubit extends Cubit<FullStoryState> {
       }
     } catch (e) {
       if (isClosed) return;
-      _replace(old);
+      _reported.remove(nodeId);
+      final current = _find(nodeId);
+      if (current != null) {
+        _replace(current.deepCopy()..reportedByViewer = false);
+      }
       emit(state.copyWith(message: _failureMessage(e)));
       unawaited(load());
     }
@@ -174,6 +202,7 @@ class FullStoryCubit extends Cubit<FullStoryState> {
 
   /// The node the viewer just added (it waits in Pending Review).
   void added(pb.AddStoryNodeResponse r) {
+    _generation++;
     emit(
       state.copyWith(
         summary: r.story,

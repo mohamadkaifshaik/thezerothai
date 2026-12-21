@@ -125,7 +125,7 @@ void main() {
       findsOneWidget,
     );
     expect(confirmPill(tester).onPressed, isNull);
-    await tester.tap(find.text('Confirm'), warnIfMissed: false);
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
     expect(closed, isFalse, reason: 'a disabled Confirm does nothing');
   });

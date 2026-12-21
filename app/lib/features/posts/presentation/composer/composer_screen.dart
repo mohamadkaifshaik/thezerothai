@@ -1,6 +1,7 @@
 import '../post_subscription_policy.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -32,7 +33,8 @@ import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../../shared/widgets/post/card/embedded_post_card.dart';
 import '../../../beacons/domain/beacons_feature_flag.dart';
 import '../../../beacons/presentation/widgets/cards/post_beacon_embed.dart';
-import '../../../../shared/widgets/post/card/post_card.dart' show kPostAvatarGap;
+import '../../../../shared/widgets/post/card/post_card.dart'
+    show kPostAvatarGap;
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/widgets/verify_email_view.dart';
 import '../../../communities/data/communities_repository.dart';
@@ -40,6 +42,7 @@ import '../../../communities/domain/communities_feature_flag.dart';
 import '../../../engagement/domain/engagement_feature_flag.dart';
 import '../../../media/data/image/gif_source.dart';
 import '../../../media/data/image/image_picker_service.dart';
+import '../../../media/data/image/recent_photos_source.dart';
 import '../../../media/data/upload/media_repository.dart';
 import '../../../media/data/upload/media_uploader.dart';
 import '../../../media/domain/image_processor.dart';
@@ -78,7 +81,12 @@ import '../../../../shared/widgets/primitives/buttons/submit_shortcut.dart';
 import '../scheduled/schedule_dialog.dart';
 import 'send_conflict_dialog.dart';
 import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
+import '../../../../shared/widgets/primitives/overlays/sheet_option_row.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
+part 'composer_exit_guard.dart';
+part 'composer_phone.dart';
 part 'composer_widgets.dart';
 
 /// Shown when a picked draft could not be opened.
@@ -367,6 +375,7 @@ class ComposerScreen extends StatelessWidget {
                 planPreview: planPreview,
                 avatarUrl: viewerAuthorSnapshot(profile).avatarUrl,
                 avatarName: profile?.displayName ?? '',
+                handle: profile?.handle ?? '',
                 scheduleClock: scheduleClock,
                 initialText: initial?.text ?? '',
               ),
@@ -377,6 +386,7 @@ class ComposerScreen extends StatelessWidget {
               planPreview: planPreview,
               avatarUrl: viewerAuthorSnapshot(profile).avatarUrl,
               avatarName: profile?.displayName ?? '',
+              handle: profile?.handle ?? '',
               scheduleClock: scheduleClock,
               initialText: initial?.text ?? '',
             ),
@@ -433,6 +443,7 @@ class _ComposerView extends StatefulWidget {
     required this.mediaEnabled,
     required this.avatarUrl,
     required this.avatarName,
+    this.handle = '',
     this.quotePreview,
     this.planPreview,
     this.scheduleClock,
@@ -450,6 +461,9 @@ class _ComposerView extends StatefulWidget {
   final String avatarUrl;
   final String avatarName;
 
+  /// The viewer's handle, shown on the phone page.
+  final String handle;
+
   /// [ComposerScreen.scheduleClock].
   final DateTime Function()? scheduleClock;
 
@@ -460,10 +474,15 @@ class _ComposerView extends StatefulWidget {
 class _ComposerViewState extends State<_ComposerView> {
   late final _controller = TextEditingController(text: widget.initialText);
   final _questionFocus = FocusNode();
+
+  /// The phone page's keyboard/tray panel: Back closes its tray first.
+  final _phonePanel = GlobalKey<_PhoneBottomPanelState>();
+  final _phoneTrayOpened = ValueNotifier<bool>(false);
   final _questionKey = GlobalKey();
 
   @override
   void dispose() {
+    _phoneTrayOpened.dispose();
     _questionFocus.dispose();
     _controller.dispose();
     super.dispose();
@@ -649,19 +668,26 @@ class _ComposerViewState extends State<_ComposerView> {
   /// refusal of the time, shown under the pickers.
   Future<void> _openSchedule(BuildContext context, {String? notice}) async {
     final cubit = context.read<ComposerCubit>();
-    if (!cubit.canSchedule) {
+    final draft = _ComposerSnapshot(cubit);
+    if (!draft.canSchedule) {
       // Scheduling went off since this page was built.
       _scheduleAvailabilityMayHaveChanged(cubit);
       return;
     }
     final result = await showScheduleDialog(
       context,
-      initial: cubit.state.scheduledAt,
-      hasMedia: cubit.state.hasAttachments,
+      initial: draft.state.scheduledAt,
+      hasMedia: draft.state.hasAttachments,
       notice: notice,
       clock: widget.scheduleClock,
     );
-    if (!context.mounted) return;
+    if (!context.mounted || _left || cubit.isClosed || cubit.sessionEnded) {
+      return;
+    }
+    if (result is ScheduleChosen && !cubit.canSchedule) {
+      _scheduleAvailabilityMayHaveChanged(cubit);
+      return;
+    }
     switch (result) {
       case ScheduleChosen(:final publishAt):
         cubit.scheduleChanged(publishAt);
@@ -799,14 +825,15 @@ class _ComposerViewState extends State<_ComposerView> {
 
   TextStyle? _fieldStyle(BuildContext context, {required bool phone}) =>
       Theme.of(context).textTheme.bodyLarge?.copyWith(
-        fontSize: phone ? 18 : AppTypeTokens.replyFieldSizeDialog,
-        height: phone ? 26 / 18 : AppTypeTokens.replyFieldLineHeightDialog,
+        fontSize: phone ? 20 : AppTypeTokens.replyFieldSizeDialog,
+        height: phone ? 28 / 20 : AppTypeTokens.replyFieldLineHeightDialog,
         fontWeight: AppTypeTokens.weightBody,
       );
 
   /// The avatar and the post text. Fills the available height without a
   /// poll; with one it is the poll's question (two lines to start, growing),
-  /// inside the scroll view that also holds the builder.
+  /// inside the scroll view that also holds the builder. On the phone page
+  /// ([mobilePost]) only the field: the page lays out the rest.
   Widget _questionArea(
     BuildContext context,
     ComposerState state,
@@ -826,6 +853,8 @@ class _ComposerViewState extends State<_ComposerView> {
       key: _questionKey,
       controller: _controller,
       focusNode: _questionFocus,
+      // The phone page opens on the attachment tray, as in the design; the
+      // keyboard comes up when the text is tapped.
       autofocus: true,
       enabled: !state.isSubmitting,
       expands: !scrolls,
@@ -848,11 +877,12 @@ class _ComposerViewState extends State<_ComposerView> {
             // One prompt on every layout (desktop said "Start a thought…").
             : 'What’s your plan?',
         hintStyle: textStyle?.copyWith(
-          color: mobilePost && light
-              ? AppPostDetail.mutedLight
-              : theme.colorScheme.onSurfaceVariant,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
         isCollapsed: mobilePost,
+        // On the phone page the text lines up with the avatar's edge; the
+        // theme's field padding would indent it.
+        contentPadding: mobilePost ? EdgeInsets.zero : null,
         filled: false,
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
@@ -879,20 +909,18 @@ class _ComposerViewState extends State<_ComposerView> {
             )
           : null,
     );
-    if (mobilePost && !hasPoll) {
-      field = ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 140),
-        child: field,
-      );
-    }
-    if (mobilePost && light) {
-      field = ColoredBox(color: AppPalette.white, child: field);
+    if (mobilePost) {
+      return hasPoll
+          ? field
+          : ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 112),
+              child: field,
+            );
     }
     final audience = cubit.canChooseCommunity
         ? Builder(
             builder: (pill) => AudiencePill(
               audience: state.audience,
-              mobilePost: mobilePost,
               onTap: state.isSubmitting
                   ? null
                   : () => _chooseAudience(context, state, pill),
@@ -900,78 +928,27 @@ class _ComposerViewState extends State<_ComposerView> {
           )
         : null;
     return Padding(
-      padding: mobilePost
-          ? EdgeInsets.fromLTRB(16, audience == null ? 14 : 6, 16, 14)
-          : const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: EdgeInsets.only(
-              top: mobilePost && audience != null ? 8 : 0,
-            ),
-            child: ExcludeSemantics(
-              child: mobilePost
-                  ? AppAvatar(
-                      url: widget.avatarUrl,
-                      name: widget.avatarName.isEmpty
-                          ? 'D 0'
-                          : widget.avatarName,
-                      radius: 20,
-                      threadPost: true,
-                    )
-                  : AppAvatar.sized(
-                      url: widget.avatarUrl,
-                      size: AppAvatarSize.post,
-                      name: '',
-                    ),
+          ExcludeSemantics(
+            child: AppAvatar.sized(
+              url: widget.avatarUrl,
+              size: AppAvatarSize.post,
+              name: '',
             ),
           ),
-          SizedBox(width: mobilePost ? 12 : kPostAvatarGap),
+          const SizedBox(width: kPostAvatarGap),
           Expanded(
-            child: audience == null && !mobilePost
+            child: audience == null
                 ? field
                 : Column(
                     mainAxisSize: scrolls ? MainAxisSize.min : MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ?audience,
-                      if (audience != null && mobilePost)
-                        const SizedBox(height: 4),
+                      audience,
                       if (scrolls) field else Expanded(child: field),
-                      if (mobilePost &&
-                          widget.mediaEnabled &&
-                          state.hasAttachments)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: AttachmentGrid(
-                            enabled: !state.isSubmitting,
-                            mobilePost: true,
-                          ),
-                        ),
-                      // Under the comment and its photos, lined up with the
-                      // text like the post on the phone reply page.
-                      if (mobilePost && isQuote)
-                        _QuotePreview(
-                          preview: widget.quotePreview,
-                          inTextColumn: true,
-                        ),
-                      // A prompt for a new post; a quote keeps the quoted
-                      // post right under the comment.
-                      if (mobilePost &&
-                          !isQuote &&
-                          context.read<TrendsCubit?>() != null &&
-                          isFeatureEnabled(context, kFeatureSearch) &&
-                          isFeatureEnabled(context, kFeatureTrends))
-                        _ComposerTrendingTags(
-                          onTag: state.isSubmitting
-                              ? null
-                              : (tag) => _insertText(
-                                  context,
-                                  tag,
-                                  trailingSpace: true,
-                                ),
-                        ),
                     ],
                   ),
           ),
@@ -1032,17 +1009,34 @@ class _ComposerViewState extends State<_ComposerView> {
     if (picked != null && !cubit.isClosed) cubit.audienceChanged(picked);
   }
 
+  bool _promptOpen = false;
+
+  Future<void> _requestClose(BuildContext context) async {
+    if (_left || _promptOpen) return;
+    final cubit = context.read<ComposerCubit>();
+    final draft = _ComposerSnapshot(cubit);
+    if (draft.state.isSubmitting) return;
+    _promptOpen = true;
+    try {
+      await _confirmClose(context, cubit, draft);
+    } finally {
+      _promptOpen = false;
+    }
+  }
+
   /// Leaves the screen. What it asks depends on [ComposerCubit.leaveAction]:
   /// with unsent posts on and something typed, "Save post?" (Save keeps the
   /// row, Discard deletes it); with only media attached (or unsent posts off)
   /// the old "Discard this post?" because media is never kept. Never while the
   /// post is being sent.
-  Future<void> _requestClose(BuildContext context, ComposerState state) async {
-    if (_left || state.isSubmitting) return;
-    final cubit = context.read<ComposerCubit>();
+  Future<void> _confirmClose(
+    BuildContext context,
+    ComposerCubit cubit,
+    _ComposerSnapshot draft,
+  ) async {
     final gif =
         widget.mediaEnabled && context.read<AttachmentsCubit>().state.hasGif;
-    switch (cubit.leaveAction) {
+    switch (draft.leaveAction) {
       case LeaveAction.none:
         break;
       case LeaveAction.discardMedia:
@@ -1072,11 +1066,7 @@ class _ComposerViewState extends State<_ComposerView> {
       case LeaveAction.savePrompt:
         final choice = await showSavePostDialog(
           context,
-          mediaNote: !state.hasAttachments
-              ? null
-              : gif
-              ? kDraftsGifNote
-              : kDraftsPhotosNote,
+          mediaNote: draft.mediaNote(gif),
         );
         if (choice == null || !context.mounted) return;
         final messenger = ScaffoldMessenger.of(context);
@@ -1132,7 +1122,8 @@ class _ComposerViewState extends State<_ComposerView> {
         final isQuote = cubit.quoteOfPostId.isNotEmpty;
         // A time is only shown (and "Schedule" only written) while the
         // composer can still schedule: never a line the button cannot honour.
-        final scheduling = state.isScheduling && cubit.canSchedule;
+        final snapshot = _ComposerSnapshot(cubit);
+        final scheduling = snapshot.scheduling;
         // A GIF is held by the AttachmentsCubit like photos; the composer
         // state only knows "something is attached", so split it here.
         final (_, attachBusy) = widget.mediaEnabled
@@ -1189,7 +1180,7 @@ class _ComposerViewState extends State<_ComposerView> {
                 onPressed: () => context.push(AppRouter.articlesPath),
               )
             : null;
-        final schedule = cubit.canSchedule
+        final schedule = snapshot.canSchedule
             ? ScheduleButton(
                 scheduled: scheduling,
                 enabled:
@@ -1249,22 +1240,17 @@ class _ComposerViewState extends State<_ComposerView> {
               : AppButtonSize.regular,
           busy: state.isSubmitting,
           busySemanticsLabel: scheduling ? 'Scheduling post' : null,
-          onPressed: state.canSubmit ? cubit.submit : null,
+          onPressed: snapshot.canSubmit ? cubit.submit : null,
         );
         // Back (system gesture, browser) is blocked while the post is being
         // sent, and asks first when photos are attached. There is no cancel
         // for an upload in flight. Applies to the verify-email view too: it
         // replaces the composer, but the attachments are still held.
-        final canLeaveFreely =
-            state.status == ComposerStatus.posted ||
-            state.status == ComposerStatus.handedOff ||
-            state.sessionEnded ||
-            (!state.isSubmitting && cubit.leaveAction == LeaveAction.none);
         if (state.error is EmailNotVerifiedException) {
           return PopScope(
-            canPop: canLeaveFreely,
+            canPop: snapshot.canLeaveFreely,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) _requestClose(context, state);
+              if (!didPop) _requestClose(context);
             },
             child: VerifyEmailView(
               banner: createPostErrorMessage(state.error!),
@@ -1272,231 +1258,261 @@ class _ComposerViewState extends State<_ComposerView> {
             ),
           );
         }
-        return PopScope(
-          canPop: canLeaveFreely,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _requestClose(context, state);
-          },
+        return ValueListenableBuilder<bool>(
+          // A tray opened with + takes Back first, even on an empty post.
+          valueListenable: _phoneTrayOpened,
+          builder: (context, trayOpened, child) => PopScope(
+            canPop: snapshot.canLeaveFreely && !trayOpened,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (_phonePanel.currentState?.closeTray() ?? false) return;
+              _requestClose(context);
+            },
+            child: child!,
+          ),
           child: SubmitShortcut(
             // Ctrl/Cmd+Enter posts, exactly when the Post button is on.
-            canSubmit: () => cubit.state.canSubmit && !cubit.state.isSubmitting,
+            canSubmit: () => _ComposerSnapshot(cubit).canSubmit,
             onSubmit: cubit.submit,
             child: Scaffold(
               backgroundColor: mobilePost && light ? AppPalette.pearl : null,
               // The keyboard shrinks the body, so the field and the bottom bar
-              // (photos, counter) stay above it.
+              // (photos, counter) stay above it. The phone page keeps the
+              // keyboard's room itself: its bottom panel holds the keyboard
+              // or the tray, and pads for the navigation bar.
+              resizeToAvoidBottomInset: !mobilePost,
               body: SafeArea(
+                bottom: !mobilePost,
                 child: AppMainColumn(
-                  child: Column(
-                    children: [
-                      _ComposerHeader(
-                        title: isQuote ? 'Quote' : 'New post',
-                        mobilePost: mobilePost,
-                        onClose: state.isSubmitting
-                            ? null
-                            : () => _requestClose(context, state),
-                        onDrafts: cubit.draftsActive
-                            ? () => _openDrafts(context)
-                            : null,
-                        post: phone ? post : null,
-                      ),
-                      if (phone && !mobilePost) const Divider(height: 1),
-                      // The header announces "Scheduling post"; this bar is
-                      // only the picture of it.
-                      if (state.isSubmitting && scheduling)
-                        const ExcludeSemantics(
-                          child: LinearProgressIndicator(minHeight: 2),
-                        ),
-                      Expanded(
-                        child:
-                            !mobilePost &&
-                                poll == null &&
-                                !isQuote &&
-                                !scheduling
-                            ? _questionArea(
-                                context,
-                                state,
-                                isQuote,
-                                scrolls: false,
-                              )
-                            // Supplemental content shares the input's viewport
-                            // when the keyboard or large text limits its height.
-                            : SingleChildScrollView(
-                                child: Column(
-                                  children: [
-                                    if (scheduling)
-                                      ScheduleLine(
-                                        publishAt: state.scheduledAt!,
-                                        enabled: !state.isSubmitting,
-                                        onTap: () => _openSchedule(context),
-                                      ),
-                                    // Photos can be added after the schedule
-                                    // dialog showed the link-visibility note.
-                                    if (scheduling && state.hasAttachments)
-                                      const Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                          AppSpacing.md,
-                                          0,
-                                          AppSpacing.md,
-                                          AppSpacing.sm,
-                                        ),
-                                        child: ScheduleImagesNote(
-                                          compact: true,
-                                        ),
-                                      ),
-                                    _questionArea(
+                  child: mobilePost
+                      ? _phonePage(
+                          context,
+                          state,
+                          isQuote: isQuote,
+                          snapshot: snapshot,
+                          rules: rules,
+                          attachBusy: attachBusy,
+                          post: post,
+                        )
+                      : Column(
+                          children: [
+                            _ComposerHeader(
+                              title: isQuote ? 'Quote' : 'New post',
+                              mobilePost: mobilePost,
+                              onClose: state.isSubmitting
+                                  ? null
+                                  : () => _requestClose(context),
+                              onDrafts: cubit.draftsActive
+                                  ? () => _openDrafts(context)
+                                  : null,
+                              post: phone ? post : null,
+                            ),
+                            if (phone && !mobilePost) const Divider(height: 1),
+                            // The header announces "Scheduling post"; this bar is
+                            // only the picture of it.
+                            if (state.isSubmitting && scheduling)
+                              const ExcludeSemantics(
+                                child: LinearProgressIndicator(minHeight: 2),
+                              ),
+                            Expanded(
+                              child:
+                                  !mobilePost &&
+                                      poll == null &&
+                                      !isQuote &&
+                                      !scheduling
+                                  ? _questionArea(
                                       context,
                                       state,
                                       isQuote,
-                                      scrolls: true,
-                                      mobilePost: mobilePost,
-                                    ),
-                                    // The quoted post sits below the input
-                                    // and scrolls with it, so the keyboard
-                                    // never hides what is being typed. On a
-                                    // phone it is in the text column.
-                                    if (isQuote && !mobilePost)
-                                      _QuotePreview(
-                                        preview: widget.quotePreview,
-                                      ),
-                                    if (poll != null)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsetsDirectional.fromSTEB(
-                                              AppSpacing.md,
-                                              0,
-                                              AppSpacing.md,
-                                              AppSpacing.md,
+                                      scrolls: false,
+                                    )
+                                  // Supplemental content shares the input's viewport
+                                  // when the keyboard or large text limits its height.
+                                  : SingleChildScrollView(
+                                      child: Column(
+                                        children: [
+                                          if (scheduling)
+                                            ScheduleLine(
+                                              publishAt: state.scheduledAt!,
+                                              enabled: !state.isSubmitting,
+                                              onTap: () =>
+                                                  _openSchedule(context),
                                             ),
-                                        child: ComposerPollBuilder(
-                                          poll: poll,
-                                          durationClamped:
-                                              state.pollDurationClamped,
-                                          enabled: !state.isSubmitting,
-                                          onChoiceChanged:
-                                              cubit.pollChoiceChanged,
-                                          onChoiceAdded: cubit.pollChoiceAdded,
-                                          onChoiceRemoved:
-                                              cubit.pollChoiceRemoved,
-                                          onLengthChanged:
-                                              cubit.pollDurationChanged,
-                                          onRemove: cubit.pollRemoved,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                      ),
-                      if (state.hasPlan)
-                        _PlanPreview(
-                          preview: widget.planPreview,
-                          onRemove: state.isSubmitting
-                              ? null
-                              : cubit.removePlan,
-                        ),
-                      if (widget.mediaEnabled && !mobilePost)
-                        AttachmentGrid(enabled: !state.isSubmitting),
-                      if (cubit.canChooseContentLabel)
-                        _ContentLabelBar(
-                          selected: state.contentLabel,
-                          enabled: !state.isSubmitting,
-                          onChanged: cubit.contentLabelChanged,
-                        ),
-                      // A community post takes no reply policy:
-                      // the cubit hides this control while one is chosen.
-                      if (cubit.canChooseReplyAudience)
-                        _ReplyAudienceLink(
-                          audience: state.replyAudience,
-                          enabled: !state.isSubmitting,
-                          onChanged: cubit.replyAudienceChanged,
-                        ),
-                      Divider(
-                        height: 1,
-                        thickness: mobilePost ? 1 : null,
-                        color: mobilePost ? AppPostDetail.rule(context) : null,
-                      ),
-                      Padding(
-                        padding: mobilePost
-                            ? const EdgeInsets.fromLTRB(8, 4, 8, 10)
-                            : const EdgeInsetsDirectional.fromSTEB(
-                                AppSpacing.sm,
-                                AppSpacing.xs,
-                                AppSpacing.md,
-                                AppSpacing.xs,
-                              ),
-                        // Photos at the start, the counter at the end; the hint
-                        // (when there is one) takes the space between.
-                        child: Row(
-                          children: [
-                            // Scrolls sideways when the ring and the count leave
-                            // it too little room (large text on a small phone).
-                            Expanded(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: mobilePost
-                                    ? IconButtonTheme(
-                                        data: IconButtonThemeData(
-                                          style: IconButton.styleFrom(
-                                            foregroundColor: toolsColor,
-                                            disabledForegroundColor:
-                                                theme.disabledColor,
-                                            fixedSize: const Size.square(
-                                              _mobileToolSize,
+                                          // Photos can be added after the schedule
+                                          // dialog showed the link-visibility note.
+                                          if (scheduling &&
+                                              state.hasAttachments)
+                                            const Padding(
+                                              padding:
+                                                  EdgeInsetsDirectional.fromSTEB(
+                                                    AppSpacing.md,
+                                                    0,
+                                                    AppSpacing.md,
+                                                    AppSpacing.sm,
+                                                  ),
+                                              child: ScheduleImagesNote(
+                                                compact: true,
+                                              ),
                                             ),
-                                            minimumSize: const Size.square(
-                                              _mobileToolSize,
-                                            ),
-                                            padding: EdgeInsets.zero,
-                                            iconSize: 22,
-                                            tapTargetSize: MaterialTapTargetSize
-                                                .shrinkWrap,
-                                            visualDensity:
-                                                VisualDensity.standard,
+                                          _questionArea(
+                                            context,
+                                            state,
+                                            isQuote,
+                                            scrolls: true,
+                                            mobilePost: mobilePost,
                                           ),
-                                        ),
-                                        child: toolRow,
-                                      )
-                                    : toolRow,
+                                          // The quoted post sits below the input
+                                          // and scrolls with it, so the keyboard
+                                          // never hides what is being typed. On a
+                                          // phone it is in the text column.
+                                          if (isQuote && !mobilePost)
+                                            _QuotePreview(
+                                              preview: widget.quotePreview,
+                                            ),
+                                          if (poll != null)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsetsDirectional.fromSTEB(
+                                                    AppSpacing.md,
+                                                    0,
+                                                    AppSpacing.md,
+                                                    AppSpacing.md,
+                                                  ),
+                                              child: ComposerPollBuilder(
+                                                poll: poll,
+                                                durationClamped:
+                                                    state.pollDurationClamped,
+                                                enabled: !state.isSubmitting,
+                                                onChoiceChanged:
+                                                    cubit.pollChoiceChanged,
+                                                onChoiceAdded:
+                                                    cubit.pollChoiceAdded,
+                                                onChoiceRemoved:
+                                                    cubit.pollChoiceRemoved,
+                                                onLengthChanged:
+                                                    cubit.pollDurationChanged,
+                                                onRemove: cubit.pollRemoved,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                            ),
+                            if (state.hasPlan)
+                              _PlanPreview(
+                                preview: widget.planPreview,
+                                onRemove: state.isSubmitting
+                                    ? null
+                                    : cubit.removePlan,
                               ),
+                            if (widget.mediaEnabled && !mobilePost)
+                              AttachmentGrid(enabled: !state.isSubmitting),
+                            if (cubit.canChooseContentLabel)
+                              _ContentLabelBar(
+                                selected: state.contentLabel,
+                                enabled: !state.isSubmitting,
+                                onChanged: cubit.contentLabelChanged,
+                              ),
+                            // A community post takes no reply policy:
+                            // the cubit hides this control while one is chosen.
+                            if (cubit.canChooseReplyAudience)
+                              _ReplyAudienceLink(
+                                audience: state.replyAudience,
+                                enabled: !state.isSubmitting,
+                                onChanged: cubit.replyAudienceChanged,
+                              ),
+                            Divider(
+                              height: 1,
+                              thickness: mobilePost ? 1 : null,
+                              color: mobilePost
+                                  ? AppPostDetail.rule(context)
+                                  : null,
                             ),
-                            DraftProblemHint(
-                              problem: state.draft.problem,
-                              limit: state.draft.maxCodePoints,
-                            ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (mobilePost)
-                                  Padding(
-                                    padding: const EdgeInsetsDirectional.only(
-                                      start: 8,
-                                      end: 8,
+                            Padding(
+                              padding: mobilePost
+                                  ? const EdgeInsets.fromLTRB(8, 4, 8, 10)
+                                  : const EdgeInsetsDirectional.fromSTEB(
+                                      AppSpacing.sm,
+                                      AppSpacing.xs,
+                                      AppSpacing.md,
+                                      AppSpacing.xs,
                                     ),
-                                    child: CharacterCounter(
-                                      remaining: state.draft.remaining,
-                                      limit: state.draft.maxCodePoints,
-                                      compactFraction: true,
+                              // Photos at the start, the counter at the end; the hint
+                              // (when there is one) takes the space between.
+                              child: Row(
+                                children: [
+                                  // Scrolls sideways when the ring and the count leave
+                                  // it too little room (large text on a small phone).
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      child: mobilePost
+                                          ? IconButtonTheme(
+                                              data: IconButtonThemeData(
+                                                style: IconButton.styleFrom(
+                                                  foregroundColor: toolsColor,
+                                                  disabledForegroundColor:
+                                                      theme.disabledColor,
+                                                  fixedSize: const Size.square(
+                                                    _mobileToolSize,
+                                                  ),
+                                                  minimumSize:
+                                                      const Size.square(
+                                                        _mobileToolSize,
+                                                      ),
+                                                  padding: EdgeInsets.zero,
+                                                  iconSize: 22,
+                                                  tapTargetSize:
+                                                      MaterialTapTargetSize
+                                                          .shrinkWrap,
+                                                  visualDensity:
+                                                      VisualDensity.standard,
+                                                ),
+                                              ),
+                                              child: toolRow,
+                                            )
+                                          : toolRow,
                                     ),
-                                  )
-                                else
-                                  CharacterCounter.ring(
-                                    remaining: state.draft.remaining,
-                                    ringOf: kMaxPostCodePoints,
-                                    ringSize: phone
-                                        ? AppSize.counterRingPhone
-                                        : AppSize.counterRing,
                                   ),
-                                if (!phone) ...[
-                                  const SizedBox(width: AppSpacing.smd),
-                                  post,
+                                  DraftProblemHint(
+                                    problem: state.draft.problem,
+                                    limit: state.draft.maxCodePoints,
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (mobilePost)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 8,
+                                                end: 8,
+                                              ),
+                                          child: CharacterCounter(
+                                            remaining: state.draft.remaining,
+                                            limit: state.draft.maxCodePoints,
+                                            compactFraction: true,
+                                          ),
+                                        )
+                                      else
+                                        CharacterCounter.ring(
+                                          remaining: state.draft.remaining,
+                                          ringOf: kMaxPostCodePoints,
+                                          ringSize: phone
+                                              ? AppSize.counterRingPhone
+                                              : AppSize.counterRing,
+                                        ),
+                                      if (!phone) ...[
+                                        const SizedBox(width: AppSpacing.smd),
+                                        post,
+                                      ],
+                                    ],
+                                  ),
                                 ],
-                              ],
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),

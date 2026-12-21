@@ -34,29 +34,21 @@ class ServicePausedView extends StatelessWidget {
         type: MaterialType.transparency,
         child: DecoratedBox(
           decoration: const BoxDecoration(gradient: AppGradients.hero),
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: AppSize.contentMax,
-                  ),
-                  child: Semantics(
-                    liveRegion: true,
-                    container: true,
-                    child: AppEmptyView(
-                      centered: true,
-                      icon: Icons.pause_circle_outline,
-                      title: title,
-                      subtitle: ServicePausedException.userMessage,
-                      action: AppPillButton(
-                        label: 'Retry',
-                        onPressed: onRetry,
-                        busy: checking,
-                        busySemanticsLabel: 'Checking the service',
-                      ),
-                    ),
-                  ),
+          child: StatusViewport(
+            child: AppEmptyView(
+              centered: true,
+              icon: Icons.pause_circle_outline,
+              title: title,
+              subtitle: ServicePausedException.userMessage,
+              action: FocusScope(
+                autofocus: true,
+                child: AppPillButton(
+                  key: ValueKey(checking),
+                  autofocus: !checking,
+                  label: 'Retry',
+                  onPressed: onRetry,
+                  busy: checking,
+                  busySemanticsLabel: 'Checking the service',
                 ),
               ),
             ),
@@ -65,4 +57,26 @@ class ServicePausedView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A single scroll surface and live announcement for full-screen status copy.
+class StatusViewport extends StatelessWidget {
+  const StatusViewport({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Center(
+      child: SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSize.contentMax),
+          child: Semantics(
+            liveRegion: true,
+            container: true,
+            explicitChildNodes: true,
+            child: child,
+          ),
+        ),
+      ),
+    ),
+  );
 }

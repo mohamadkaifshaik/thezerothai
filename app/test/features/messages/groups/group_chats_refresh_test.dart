@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:dzeroth/features/messages/groups/data/groups_repository.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +53,23 @@ pb.GroupMessage msg(
   createdAt: Timestamp.fromDateTime(at),
 );
 
+class _PushCrypto extends Fake implements GroupCrypto {
+  bool committed = false;
+  int syncs = 0;
+  @override
+  Future<List<String>> joinFromWelcomes() async => gate?.future ?? ['another'];
+  Completer<List<String>>? gate;
+  @override
+  void clearSession() {}
+  @override
+  Future<bool> isJoined(String groupId) async => committed;
+  @override
+  Future<GroupSyncReport> sync(String groupId) async {
+    syncs++;
+    return const GroupSyncReport(joined: true);
+  }
+}
+
 void main() {
   late _Repo repo;
   late GroupChats chats;
@@ -64,6 +84,39 @@ void main() {
       encryptionRequired: () => false,
       newKey: () async => 'k',
     );
+  });
+
+  test('a welcome finishing after session reset cannot sync', () async {
+    final crypto = _PushCrypto()
+      ..committed = true
+      ..gate = Completer<List<String>>();
+    final service = GroupChats(
+      repository: repo,
+      crypto: crypto,
+      canEncrypt: () => true,
+      encryptionRequired: () => true,
+      newKey: () async => 'k',
+    );
+    final push = service.onPush(kGroupId);
+    service.clearSession();
+    crypto.gate!.complete([]);
+    await push;
+    expect(crypto.syncs, 0);
+  });
+  test('a push syncs only the committed target once', () async {
+    final crypto = _PushCrypto();
+    final service = GroupChats(
+      repository: repo,
+      crypto: crypto,
+      canEncrypt: () => true,
+      encryptionRequired: () => true,
+      newKey: () async => 'k',
+    );
+    await service.onPush(kGroupId);
+    expect(crypto.syncs, 0);
+    crypto.committed = true;
+    await service.onPush(kGroupId);
+    expect(crypto.syncs, 1);
   });
 
   Future<GroupThread> opened() async {

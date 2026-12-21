@@ -2,15 +2,17 @@ package beacons
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
 	"strconv"
 	"time"
 
-	"google.golang.org/api/iterator"
+	"cloud.google.com/go/firestore"
 
 	beaconsv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/beacons/v1"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/idempotency"
 )
 
 // EthicalEngagementFlagName is the wire name of FEATURE_ETHICAL_ENGAGEMENT (Phase 5).
@@ -77,6 +79,10 @@ func RecurrenceToProto(r *Recurrence) *beaconsv1.BeaconRecurrence {
 	if r == nil {
 		return nil
 	}
+	day := r.DayOfWeek
+	if day < 0 || day > 6 {
+		return nil
+	}
 	freq := beaconsv1.RecurrenceFrequency_RECURRENCE_FREQUENCY_UNSPECIFIED
 	switch r.Frequency {
 	case RecurrenceWeekly:
@@ -86,7 +92,7 @@ func RecurrenceToProto(r *Recurrence) *beaconsv1.BeaconRecurrence {
 	}
 	return &beaconsv1.BeaconRecurrence{
 		Frequency: freq,
-		DayOfWeek: int32(r.DayOfWeek), //nolint:gosec // validated 0..6
+		DayOfWeek: int32(day),
 		TimeUtc:   r.TimeUTC,
 	}
 }
@@ -112,33 +118,78 @@ func RecurrenceFromProto(m *beaconsv1.BeaconRecurrence) *Recurrence {
 
 // RecurringStore is the storage seam for RecurringSweep.
 type RecurringStore interface {
-	CountDueRecurringBeacons(ctx context.Context, now time.Time, limit int) (int, error)
+	MaterializeDue(ctx context.Context, now time.Time, limit int) (int, error)
 }
 
-// CountDueRecurringBeacons scans up to limit active recurring community beacons whose current
-// occurrence has ended and are ready for next-occurrence materialization.
-func (r *FirestoreRepo) CountDueRecurringBeacons(ctx context.Context, now time.Time, limit int) (int, error) {
-	if limit <= 0 {
+func (r Recurrence) matches(start time.Time) bool {
+	t := start.UTC()
+	return r.Validate() == nil && int(t.Weekday()) == r.DayOfWeek && t.Format("15:04") == r.TimeUTC && t.Second() == 0 && t.Nanosecond() == 0
+}
+
+// Keep the original fortnight parity even when the worker missed several runs.
+func (r Recurrence) nextAfter(anchor, after time.Time) (time.Time, error) {
+	if !r.matches(anchor) {
+		return time.Time{}, errors.New("beacons: invalid schedule anchor")
+	}
+	next, err := r.NextOccurrence(anchor)
+	if err != nil {
+		return time.Time{}, err
+	}
+	step := next.Sub(anchor)
+	return anchor.UTC().Add(max(1, after.Sub(anchor)/step+1) * step), nil
+}
+
+type OccurrenceStore struct {
+	Repo    *FirestoreRepo
+	Service Service
+	Flags   FlagChecker
+}
+
+// One indexed, bounded page. The transaction consumes the parent's marker and creates
+// the next plan with fresh membership. Defer failed items so they cannot starve the page.
+func (s OccurrenceStore) MaterializeDue(ctx context.Context, now time.Time, limit int) (int, error) {
+	if limit <= 0 || limit > RecurringSweepMax {
 		limit = RecurringSweepMax
 	}
-	iter := r.client.Collection(beaconsCollection).
-		Where("recurrence.frequency", "in", []string{string(RecurrenceWeekly), string(RecurrenceBiweekly)}).
-		Where("endAt", "<=", now.UTC()).
-		Limit(limit).
-		Documents(ctx)
-	defer iter.Stop()
+	docs, err := s.Repo.client.Collection(beaconsCollection).Where("recurrenceDue", "<=", now.UTC()).OrderBy("recurrenceDue", firestore.Asc).Limit(limit).Documents(ctx).GetAll()
+	if err != nil {
+		return 0, err
+	}
+	var failures []error
 	count := 0
-	for {
-		_, err := iter.Next()
-		if err == iterator.Done {
-			break
+	for _, snap := range docs {
+		var d beaconDoc
+		if err := snap.DataTo(&d); err != nil {
+			return count, err
+		}
+		if d.Recurrence == nil || d.Hidden || d.Status == string(StatusCancelled) || d.CommunityID == "" {
+			_, err := snap.Ref.Update(ctx, []firestore.Update{{Path: "recurrenceDue", Value: firestore.Delete}}, firestore.LastUpdateTime(snap.UpdateTime))
+			if err != nil {
+				failures = append(failures, err)
+			}
+			continue
+		}
+		start, err := d.Recurrence.nextAfter(d.StartAt, now.Add(MinStartLead+time.Minute))
+		if err == nil {
+			err = Guard(ctx, s.Flags, d.OrganiserID)
+		}
+		if err == nil {
+			_, err = s.Service.CreateBeacon(ctx, d.OrganiserID, CreateInput{
+				previousID: snap.Ref.ID, Key: idempotency.HashRequest("series:" + snap.Ref.ID), Recurrence: d.Recurrence,
+				CommunityID: d.CommunityID, Activity: Activity(d.Activity), Title: d.Title, Details: d.Details, Venue: d.Venue, AreaID: d.AreaID,
+				StartAt: start, DurationMin: d.DurationMin, OpenSpots: d.OpenSpots, Cost: Cost(d.Cost), ChatPref: ChatPref(d.ChatPref)})
 		}
 		if err != nil {
-			return count, err
+			failures = append(failures, err)
+			_, deferErr := snap.Ref.Update(ctx, []firestore.Update{{Path: "recurrenceDue", Value: now.Add(12 * time.Hour)}}, firestore.LastUpdateTime(snap.UpdateTime))
+			if deferErr != nil {
+				failures = append(failures, deferErr)
+			}
+			continue
 		}
 		count++
 	}
-	return count, nil
+	return count, errors.Join(failures...)
 }
 
 // RecurringSweep piggybacks on /internal/cron/daily-maintenance (0 new Cloud Scheduler jobs).
@@ -159,12 +210,12 @@ func (s RecurringSweep) Refresh(ctx context.Context) error {
 	if s.Now != nil {
 		now = s.Now
 	}
-	due, err := s.Store.CountDueRecurringBeacons(ctx, now(), RecurringSweepMax)
+	due, err := s.Store.MaterializeDue(ctx, now(), RecurringSweepMax)
 	if err != nil {
 		return err
 	}
 	if s.Log != nil {
-		s.Log.InfoContext(ctx, "ethical_recurring_beacons_sweep", "due", due)
+		s.Log.InfoContext(ctx, "ethical_recurring_beacons_sweep", "created", due)
 	}
 	return nil
 }

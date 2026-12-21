@@ -39,6 +39,7 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
   final String _beaconId;
   final Map<String, String> _keys = {};
   int _generation = 0;
+  BeaconAction? _acknowledged;
 
   Future<void> load() async {
     final generation = ++_generation;
@@ -51,6 +52,7 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
     try {
       final view = await _repository.getBeacon(_beaconId);
       if (isClosed || generation != _generation) return;
+      _acknowledged = null;
       emit(state.copyWith(status: BeaconDetailStatus.ready, view: view));
       await _loadFaces(view, generation);
     } on AppException catch (error) {
@@ -97,15 +99,16 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
   /// [BeaconDetailState.noteRequired] (and no [BeaconDetailState.actionError]).
   Future<bool> request(String note) {
     final normalized = note.trim();
-    return _run(
-      BeaconAction.request,
-      normalized,
-      (key) => _repository.requestToJoin(
+    return _run(BeaconAction.request, normalized, (key) async {
+      final viewer = await _repository.requestToJoin(
         idempotencyKey: key,
         beaconId: _beaconId,
         note: normalized,
-      ),
-    );
+      );
+      if (!isClosed) {
+        emit(state.copyWith(view: state.view!.deepCopy()..viewer = viewer));
+      }
+    });
   }
 
   Future<bool> withdraw() => _run(
@@ -116,6 +119,13 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
       beaconId: _beaconId,
     ),
     notFoundIsDone: true,
+  );
+
+  Future<bool> checkIn() => _run(
+    BeaconAction.checkIn,
+    '',
+    (key) =>
+        _repository.checkInBeacon(idempotencyKey: key, beaconId: _beaconId),
   );
 
   Future<bool> leave() => _run(
@@ -134,6 +144,18 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
     bool notFoundIsDone = false,
   }) async {
     if (state.busy != null || state.view == null) return false;
+    // The previous write succeeded. Until a fresh view arrives the only
+    // safe retry is GetBeacon, even when the user changes the note.
+    if (_acknowledged case final accepted?) {
+      emit(state.copyWith(busy: action));
+      try {
+        await load();
+        return action == accepted;
+      } finally {
+        if (!isClosed) emit(state.copyWith(clearBusy: true));
+      }
+    }
+    _generation++;
     final key = _keys.putIfAbsent('${action.name}|$payload', _uuid.v4);
     emit(
       state.copyWith(busy: action, clearActionError: true, noteRequired: false),
@@ -157,8 +179,22 @@ class BeaconDetailCubit extends Cubit<BeaconDetailState> {
       }
     }
     if (isClosed) return ok;
-    emit(state.copyWith(clearBusy: true));
-    await load();
-    return ok;
+    if (ok) {
+      _acknowledged = action;
+      if (action == BeaconAction.leave || action == BeaconAction.withdraw) {
+        emit(
+          state.copyWith(
+            view: state.view!.deepCopy()..clearViewer(),
+            faces: const [],
+          ),
+        );
+      }
+    }
+    try {
+      await load();
+      return ok;
+    } finally {
+      if (!isClosed) emit(state.copyWith(clearBusy: true));
+    }
   }
 }

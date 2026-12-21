@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:drift/native.dart';
 import 'package:dzeroth/app/session_wiring.dart';
+import 'package:dzeroth/core/network/api_client.dart';
+import 'package:dzeroth/features/graph/data/graph_repository.dart';
+import 'package:dzeroth/gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import 'package:dzeroth/core/storage/app_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/core/vault/vault_status.dart';
@@ -16,6 +19,7 @@ import 'package:dzeroth/features/timeline/data/timeline_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../support/fakes/fake_transport.dart';
 import '../support/fakes/fake_vault_world.dart';
 
 class _MockOnboarding extends MockBloc<OnboardingEvent, OnboardingState>
@@ -28,6 +32,7 @@ class _MockTimeline extends Mock implements TimelineRepository {}
 /// straight to B. In both, B must never read A's cache.
 void main() {
   late AppDatabase database;
+  late SessionCacheAccess access;
   late _MockOnboarding onboarding;
   late StreamController<AuthState> auth;
   late List<String> log;
@@ -53,8 +58,15 @@ void main() {
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 50));
 
-  void wire({AppUser? initialUser}) {
+  void wire({
+    AppUser? initialUser,
+    String? restoredUid,
+    Future<void> Function()? primeRelationships,
+  }) {
     subscription = wireAuthSession(
+      cacheAccess: access,
+      restoredUid: restoredUid,
+      primeRelationships: primeRelationships,
       authStates: auth.stream,
       onboardingBloc: onboarding,
       database: database,
@@ -68,6 +80,7 @@ void main() {
   setUpAll(() => registerFallbackValue(const OnboardingUserSignedOut()));
 
   setUp(() {
+    access = SessionCacheAccess();
     database = AppDatabase.forTesting(NativeDatabase.memory());
     onboarding = _MockOnboarding();
     auth = StreamController<AuthState>();
@@ -93,6 +106,173 @@ void main() {
     await database.close();
   });
 
+  group('restored relationship ownership', () {
+    late GraphRepository repository;
+    late int requests;
+
+    setUp(() async {
+      await database.claimCacheFor('a');
+      await database.upsertFollowing(
+        'shared',
+        epoch: database.sessionEpoch.cacheValue,
+      );
+      requests = 0;
+      repository = GraphRepository(
+        database: database,
+        apiClient: ApiClient.withTransport(
+          FakeTransport((procedure, input) async {
+            requests++;
+            return graph.GetRelationshipsResponse(
+              relationships: [
+                graph.Relationship(
+                  userId: 'shared',
+                  followState: graph.FollowState.FOLLOW_STATE_NONE,
+                ),
+              ],
+            );
+          }),
+        ),
+      );
+    });
+
+    for (final path in ['a', 'b', 'signed-out then b', 'signed-out then a']) {
+      test('restore A then $path', () async {
+        var primes = 0;
+        wire(
+          restoredUid: 'a',
+          primeRelationships: () async {
+            primes++;
+            await repository.primeFromDatabase();
+          },
+        );
+        if (path.startsWith('signed-out')) auth.add(signedOut);
+        final uid = path.endsWith('b') ? 'b' : 'a';
+        auth.add(signedIn(uid));
+        await settle();
+
+        expect(access.allows(uid), isTrue);
+        final warm = path == 'a';
+        expect(primes, warm ? 1 : 0);
+        final result = await repository.relationshipFor('shared');
+        expect(
+          result.followState,
+          warm
+              ? graph.FollowState.FOLLOW_STATE_FOLLOWING
+              : graph.FollowState.FOLLOW_STATE_NONE,
+        );
+        expect(requests, warm ? 0 : 1);
+      });
+    }
+
+    test(
+      'B can claim while A is warming and A cannot resume onboarding',
+      () async {
+        final read = Completer<void>();
+        final release = Completer<void>();
+        wire(
+          initialUser: user('a'),
+          restoredUid: 'a',
+          primeRelationships: () async {
+            await repository.primeFromDatabase();
+            read.complete();
+            await release.future;
+          },
+        );
+        await read.future;
+        expect(access.allows('a'), isFalse);
+        auth.add(signedIn('b'));
+        await settle();
+        expect(access.allows('b'), isTrue);
+        release.complete();
+        await settle();
+        expect(access.allows('b'), isTrue);
+        expect(log, [
+          'OnboardingUserSignedOut',
+          'authenticated:b stamp=b a=false',
+        ]);
+        expect(repository.cached('shared'), isNull);
+        await repository.relationshipFor('shared');
+        expect(requests, 1);
+      },
+    );
+
+    test('failed optional warm-up leaves a usable cold cache', () async {
+      wire(
+        restoredUid: 'a',
+        primeRelationships: () async => throw StateError('read failed'),
+      );
+      auth.add(signedIn('a'));
+      await settle();
+      expect(log.first, startsWith('error:'));
+      expect(log.last, 'authenticated:a stamp=a a=false');
+      expect(access.allows('a'), isTrue);
+      await repository.relationshipFor('shared');
+      expect(requests, 1);
+    });
+  });
+
+  test('a read-only cache owned by A cannot release B to onboarding', () async {
+    await database.claimCacheFor('a');
+    await seedProfile('a');
+    wire(initialUser: user('a'));
+    await settle();
+    log.clear();
+    await database.customStatement('PRAGMA query_only = ON');
+    auth.add(signedIn('b'));
+    await settle();
+
+    expect(await database.profileByUserId('a'), isNotNull);
+    expect(log.where((entry) => entry.startsWith('authenticated:')), isEmpty);
+    expect(access.allows('b'), isFalse);
+    expect(log.where((entry) => entry.startsWith('error:')), hasLength(2));
+    final retry = access.retry!;
+    await database.customStatement('PRAGMA query_only = OFF');
+    retry();
+    retry();
+    await settle();
+    expect(access.retry, isNull);
+    expect(access.allows('b'), isTrue);
+    expect(log.where((entry) => entry.startsWith('authenticated:')), [
+      'authenticated:b stamp=b a=false',
+    ]);
+  });
+
+  test('verification cannot bypass a failed claim', () async {
+    await database.claimCacheFor('a');
+    await database.customStatement('PRAGMA query_only = ON');
+    wire();
+    auth.add(
+      AuthState(status: AuthStatus.needsEmailVerification, user: user('b')),
+    );
+    await settle();
+    auth.add(signedIn('b'));
+    await settle();
+    expect(log.where((entry) => entry.startsWith('authenticated:')), isEmpty);
+    await database.customStatement('PRAGMA query_only = OFF');
+    access.retry!();
+    await settle();
+    expect(log.last, 'authenticated:b stamp=b a=false');
+    expect(access.allows('b'), isTrue);
+  });
+
+  test('an obsolete retry cannot reclaim the cache after a switch', () async {
+    await database.claimCacheFor('a');
+    await database.customStatement('PRAGMA query_only = ON');
+    wire();
+    auth.add(signedIn('b'));
+    await settle();
+    final retry = access.retry!;
+    await database.customStatement('PRAGMA query_only = OFF');
+    auth.add(signedIn('c'));
+    await settle();
+    retry();
+    await settle();
+    expect(await database.readSetting(kCacheOwnerKey), 'c');
+    expect(log.where((entry) => entry.startsWith('authenticated:')), [
+      'authenticated:c stamp=c a=false',
+    ]);
+  });
+
   test('A straight to B: signed out, A\'s cache gone and B stamped before B '
       'is authenticated', () async {
     await database.claimCacheFor('a');
@@ -107,6 +287,53 @@ void main() {
     expect(log, ['OnboardingUserSignedOut', 'authenticated:b stamp=b a=false']);
     expect(signedOutCalls, 1);
     expect(await database.profileByUserId('a'), isNull);
+  });
+
+  test(
+    'a delayed first claim cannot authenticate the second session of A',
+    () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      wire(
+        initialUser: user('a'),
+        restoredUid: 'a',
+        primeRelationships: () {
+          started.complete();
+          return release.future;
+        },
+      );
+      await started.future;
+      auth
+        ..add(signedOut)
+        ..add(signedIn('a'));
+      await settle();
+      expect(access.allows('a'), isTrue);
+      release.complete();
+      await settle();
+      expect(log, [
+        'OnboardingUserSignedOut',
+        'authenticated:a stamp=a a=false',
+      ]);
+    },
+  );
+
+  test('cancelling the bridge invalidates pending authentication', () async {
+    final started = Completer<void>();
+    final release = Completer<void>();
+    wire(
+      initialUser: user('a'),
+      restoredUid: 'a',
+      primeRelationships: () {
+        started.complete();
+        return release.future;
+      },
+    );
+    await started.future;
+    await subscription.cancel();
+    release.complete();
+    await settle();
+    expect(log, isEmpty);
+    expect(access.allows('a'), isFalse);
   });
 
   test('sign-out then a quick sign-in as another user runs in order', () async {

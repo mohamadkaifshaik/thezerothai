@@ -13,6 +13,8 @@ import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 import '../../../shared/widgets/primitives/inputs/app_labeled_field.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
+import '../../location/domain/location_feature_flag.dart';
+import '../../location/domain/location_models.dart';
 import '../../media/data/image/image_picker_service.dart';
 import '../../media/data/upload/media_repository.dart';
 import '../../media/data/upload/media_uploader.dart';
@@ -244,10 +246,6 @@ class _EditProfileViewState extends State<_EditProfileView> {
             }
           },
           child: Scaffold(
-            backgroundColor:
-                !wide && Theme.of(context).brightness == Brightness.light
-                ? AppThread.canvas
-                : null,
             body: SafeArea(
               bottom: false,
               child: AppMainColumn(
@@ -462,6 +460,23 @@ class _EditProfileViewState extends State<_EditProfileView> {
             controller: _location,
             enabled: !state.isSaving,
             hint: wide ? null : 'City or area',
+            suffixIcon: featureEnabledSnapshot(context, kFeatureLocation)
+                ? IconButton(
+                    tooltip: 'Choose a public city',
+                    icon: const Icon(Icons.location_city_outlined),
+                    onPressed: state.isSaving
+                        ? null
+                        : () async {
+                            final place = await context.push<AreaRef>(
+                              AppRouter.areaPickerPath,
+                            );
+                            if (!mounted || place == null || cubit.isClosed) {
+                              return;
+                            }
+                            cubit.citySelected(place);
+                          },
+                  )
+                : null,
             textInputAction: wide ? TextInputAction.next : TextInputAction.done,
             textCapitalization: TextCapitalization.words,
             remaining: state.locationRemainingChars,

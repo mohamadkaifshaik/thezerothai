@@ -1,11 +1,13 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/features/auth/data/auth_repository.dart';
+import 'package:dzeroth/features/auth/domain/app_user.dart';
 import 'package:dzeroth/features/auth/domain/auth_failure.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
 import 'package:dzeroth/features/auth/presentation/sign_in_screen.dart';
 import 'package:dzeroth/features/auth/presentation/sign_up_screen.dart';
+import 'package:dzeroth/features/auth/presentation/widgets/auth_gate.dart';
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,6 +46,58 @@ void main() {
       ),
     );
   }
+
+  testWidgets('keyboard signup can retry mail without recreating the account', (
+    tester,
+  ) async {
+    final authRepository = MockAuthRepository();
+    final authBloc = AuthBloc(authRepository: authRepository);
+    addTearDown(authBloc.close);
+    const user = AppUser(
+      uid: 'uid-1',
+      email: 'user@example.com',
+      emailVerified: false,
+      isPasswordProvider: true,
+    );
+    when(
+      () => authRepository.signUpWithEmail(
+        email: 'user@example.com',
+        password: 'password1',
+      ),
+    ).thenAnswer((_) async {
+      authBloc.add(const AuthUserChanged(user));
+      return (uid: user.uid, accepted: false);
+    });
+    when(authRepository.sendEmailVerification).thenAnswer((_) async {});
+
+    await tester.pumpWidget(
+      BlocProvider<AuthBloc>.value(
+        value: authBloc,
+        child: const MaterialApp(home: AuthGate(child: SignUpScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'user@example.com');
+    await tester.enterText(fields.at(1), 'password1');
+    await tester.enterText(fields.at(2), 'password1');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('We couldn’t request'), findsOneWidget);
+    await tester.ensureVisible(find.text('Resend email'));
+    await tester.tap(find.text('Resend email'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Verification email requested'), findsOneWidget);
+    verify(
+      () => authRepository.signUpWithEmail(
+        email: 'user@example.com',
+        password: 'password1',
+      ),
+    ).called(1);
+    verify(authRepository.sendEmailVerification).called(1);
+  });
 
   group('with a real AuthBloc (behavioral)', () {
     late MockAuthRepository authRepository;
@@ -89,7 +143,7 @@ void main() {
           email: 'user@example.com',
           password: 'password1',
         ),
-      ).thenAnswer((_) async {});
+      ).thenAnswer((_) async => (uid: 'uid-1', accepted: true));
 
       await tester.pumpWidget(wrap(authBloc));
       await tester.pumpAndSettle();

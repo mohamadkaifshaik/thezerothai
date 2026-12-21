@@ -37,6 +37,7 @@ class RankingsCubit extends Cubit<RankingsState> {
   final Duration _cacheTtl;
   final Map<String, ({LeaderboardData data, DateTime fetchedAt})> _cache = {};
   int _epoch = 0;
+  int _regionToken = 0;
 
   String _key(RankingsState s) =>
       '${s.scope.name}|${s.window.name}|${s.category.name}|${s.browseGeoCode}';
@@ -98,7 +99,10 @@ class RankingsCubit extends Cubit<RankingsState> {
 
     if (!forceRefresh) {
       final mem = _cache[k];
-      if (mem != null && now.difference(mem.fetchedAt) < _cacheTtl) {
+      if (mem != null &&
+          !now.isBefore(mem.fetchedAt) &&
+          now.difference(mem.fetchedAt) < _cacheTtl &&
+          (mem.data.nextRefreshAt == null || mem.data.isFreshAt(now))) {
         emit(_withData(mem.data));
         return;
       }
@@ -112,11 +116,12 @@ class RankingsCubit extends Cubit<RankingsState> {
       final saved = await _readStore(uid, k);
       if (reqEpoch != _epoch || isClosed) return;
       if (saved != null) {
-        final fresh = !forceRefresh && saved.isFreshAt(now);
+        final promotedAt = _now();
+        final fresh = !forceRefresh && saved.isFreshAt(promotedAt);
         emit(_withData(saved, refreshing: !fresh));
         showing = true;
         if (fresh) {
-          _cache[k] = (data: saved, fetchedAt: now);
+          _cache[k] = (data: saved, fetchedAt: promotedAt);
           return;
         }
       }
@@ -262,7 +267,11 @@ class RankingsCubit extends Cubit<RankingsState> {
   /// Runs a region write, then reloads. Returns friendly error text, or null
   /// on success.
   Future<String?> _regionWrite(Future<void> Function() write) async {
-    final reqEpoch = _epoch;
+    if (isClosed || state.submittingRegion) return null;
+    final token = ++_regionToken;
+    final uid = _uid?.call();
+    bool current() => !isClosed && token == _regionToken && uid == _uid?.call();
+    final initialBoard = _key(state);
     final cooldownUntil = state.data?.viewerRank.geoCooldownUntil;
     emit(state.copyWith(submittingRegion: true, clearError: true));
     String? err;
@@ -273,25 +282,34 @@ class RankingsCubit extends Cubit<RankingsState> {
     } catch (_) {
       err = 'Unable to update your ranking region. Try again.';
     }
-    if (reqEpoch != _epoch || isClosed) return err;
-    emit(state.copyWith(submittingRegion: false));
-    if (err != null) return err;
-    // The viewer's rank on every saved board is now out of date.
+    if (!current()) return null;
+    if (err != null) {
+      emit(state.copyWith(submittingRegion: false));
+      return err;
+    }
+    // Invalidate reads of the old viewer rank before clearing saved boards.
+    _epoch++;
     _cache.clear();
-    final uid = _uid?.call();
     if (uid != null && _store != null) {
       try {
         await _store.clear(uid);
       } catch (_) {}
     }
-    if (isClosed) return null;
-    await _switch(state.copyWith(browseGeoCode: '', browseLabel: ''));
+    if (!current()) return null;
+    _cache.clear();
+    final next = state.copyWith(submittingRegion: false);
+    await _switch(
+      _key(next) == initialBoard
+          ? next.copyWith(browseGeoCode: '', browseLabel: '')
+          : next,
+    );
     return null;
   }
 
   /// Sign-out: forget everything in memory. The device copy is wiped with
   /// the account's other settings.
   void reset() {
+    _regionToken++;
     _epoch++;
     _cache.clear();
     _hidden.clear();

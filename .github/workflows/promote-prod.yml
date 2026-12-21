@@ -119,6 +119,7 @@ jobs:
     # crypto-web is skipped on purpose for stage 10 only; any other non-success blocks the promotion.
     if: ${{ !cancelled() && (needs.crypto-web.result == 'success' || (needs.crypto-web.result == 'skipped' && github.event.inputs.stage != '100')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30 # audit M11: a hung job stops here instead of at GitHub's 360 min
     environment: prod # deployment policy restricts this to tag refs matching v* (GitHub Free-compatible)
     permissions:
       actions: read

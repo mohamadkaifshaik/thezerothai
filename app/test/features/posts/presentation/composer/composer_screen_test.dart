@@ -9,6 +9,7 @@ import 'package:dzeroth/shared/widgets/primitives/buttons/app_pill_button.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_event.dart';
 import 'package:dzeroth/features/auth/presentation/bloc/auth_state.dart';
+import 'package:dzeroth/features/auth/presentation/bloc/verification_delivery_cubit.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_state.dart';
@@ -40,6 +41,9 @@ void main() {
   setUp(() {
     repo = MockPostsRepository();
     authBloc = MockAuthBloc();
+    final delivery = VerificationDeliveryCubit();
+    addTearDown(delivery.close);
+    when(() => authBloc.verificationDelivery).thenReturn(delivery);
     onboardingBloc = MockOnboardingBloc();
     pending = PendingPostsCubit();
     whenListen(
@@ -111,9 +115,7 @@ void main() {
   }
 
   AppPillButton postButton(WidgetTester tester) =>
-      tester.widget<AppPillButton>(
-        find.widgetWithText(AppPillButton, 'Post'),
-      );
+      tester.widget<AppPillButton>(find.widgetWithText(AppPillButton, 'Post'));
 
   testWidgets('starts empty: Post disabled, counter 280', (tester) async {
     await open(tester);
@@ -165,7 +167,11 @@ void main() {
     await open(tester);
     await tester.enterText(find.byType(TextField), '  hello world  ');
     await tester.pump();
-    await tester.tap(find.widgetWithText(AppPillButton, 'Post'));
+    final submit = find.widgetWithText(AppPillButton, 'Post').hitTestable();
+    final point = tester.getCenter(submit);
+    await tester.tap(submit);
+    expect(submit, findsNothing);
+    await tester.tapAt(point);
     await tester.pumpAndSettle();
 
     verify(

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dzeroth/features/moderation/presentation/bloc/account_status_cubit.dart';
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/feature_flags/service_feature_gate.dart';
 import 'package:dzeroth/core/network/api_client.dart';
@@ -64,6 +67,58 @@ void main() {
     failAppeal = null;
   });
 
+  test('old status cannot reopen an appeal during reconciliation', () async {
+    final old = Completer<pb.GetMyEnforcementsResponse>();
+    final fresh = Completer<pb.GetMyEnforcementsResponse>();
+    var calls = 0;
+    final c = AccountStatusCubit(
+      repository: ModerationRepository(
+        apiClient: ApiClient.withTransport(
+          FakeTransport((_, input) async {
+            calls++;
+            if (calls == 1) {
+              return pb.GetMyEnforcementsResponse(enforcements: mine);
+            }
+            return calls == 2 ? old.future : fresh.future;
+          }),
+        ),
+        gate: ServiceFeatureGate(isEnabled: () => true),
+      ),
+    );
+    addTearDown(c.close);
+    await c.load();
+    final stale = c.load();
+    await pumpEventQueue();
+    final updated = posting(active: false)
+      ..appealState = pb.AppealState.APPEAL_STATE_PENDING;
+    final pending = c.replaced(updated);
+    old.complete(pb.GetMyEnforcementsResponse(enforcements: mine));
+    await stale;
+    expect(c.state.loading, isTrue);
+    expect(c.state.hasActive, isFalse);
+    fresh.complete(pb.GetMyEnforcementsResponse(enforcements: [updated]));
+    await pending;
+    expect(c.state.loading, isFalse);
+    expect(c.state.enforcements.single, updated);
+  });
+
+  test('a lagging list cannot roll a decision back to pending', () async {
+    final cubit = AccountStatusCubit(repository: repository());
+    addTearDown(cubit.close);
+    await cubit.load();
+    final pending = posting()
+      ..appealState = pb.AppealState.APPEAL_STATE_PENDING;
+    await cubit.replaced(pending);
+    expect(cubit.state.enforcements.single, pending);
+    final finalRow = posting(active: false)
+      ..appealState = pb.AppealState.APPEAL_STATE_OVERTURNED;
+    mine = [finalRow];
+    await cubit.load();
+    mine = [pending];
+    await cubit.load();
+    expect(cubit.state.enforcements.single, finalRow);
+  });
+
   test('own enforcements and the appeal pass with reports off', () async {
     final repo = repository();
     expect(await repo.myEnforcements(), hasLength(1));
@@ -84,6 +139,7 @@ void main() {
       failAppeal = connect.ConnectException(connect.Code.unavailable, 'down');
       await cubit.submit();
       expect(cubit.state.error, isA<AppException>());
+      cubit.textChanged('not spam ');
       await cubit.submit();
       expect(cubit.state.sent, isTrue);
       final sent = requests.whereType<pb.SubmitAppealRequest>().toList();
@@ -111,9 +167,9 @@ void main() {
     final cubit = AppealCubit(repository: repository(), enforcementId: 'e1');
     cubit.textChanged('   ');
     expect(cubit.state.canSubmit, isFalse);
-    cubit.textChanged('x' * (kMaxAppealCodePoints + 1));
+    cubit.textChanged('🙂' * (kMaxAppealCodePoints + 1));
     expect(cubit.state.canSubmit, isFalse);
-    cubit.textChanged('x' * kMaxAppealCodePoints);
+    cubit.textChanged('🙂' * kMaxAppealCodePoints);
     expect(cubit.state.canSubmit, isTrue);
   });
 

@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 enum RankingScope {
   district('City'),
   state('State'),
-  country('Country');
+  country('Country'),
+  global('Global');
 
   const RankingScope(this.label);
   final String label;
@@ -265,6 +266,9 @@ class LeaderboardData {
     required this.entries,
     required this.viewerRank,
     required this.updatedAt,
+    this.snapshotId = '',
+    this.scorePolicyVersion = 0,
+    this.isStale = false,
     this.nextRefreshAt,
     this.scoredCreators = 0,
     this.minCreators = 0,
@@ -281,6 +285,9 @@ class LeaderboardData {
 
   /// When the server expects the next daily refresh to be visible. Before
   /// then a cached board is as fresh as the server's.
+  final String snapshotId;
+  final int scorePolicyVersion;
+  final bool isStale;
   final DateTime? nextRefreshAt;
 
   /// Creators of the region with points on this board, and how many it needs
@@ -295,7 +302,10 @@ class LeaderboardData {
   /// Whether the board is still current at [now] (no newer refresh is due),
   /// so a cached copy does not need a network round trip.
   bool isFreshAt(DateTime now) =>
-      nextRefreshAt != null && now.isBefore(nextRefreshAt!);
+      !isStale &&
+      !now.isBefore(updatedAt) &&
+      nextRefreshAt != null &&
+      now.isBefore(nextRefreshAt!);
 
   LeaderboardData copyWith({
     ViewerRank? viewerRank,

@@ -73,6 +73,21 @@ const (
 	// LocationServiceListAreasProcedure is the fully-qualified name of the LocationService's ListAreas
 	// RPC.
 	LocationServiceListAreasProcedure = "/dzeroth.location.v1.LocationService/ListAreas"
+	// LocationServiceSearchLocationsProcedure is the fully-qualified name of the LocationService's
+	// SearchLocations RPC.
+	LocationServiceSearchLocationsProcedure = "/dzeroth.location.v1.LocationService/SearchLocations"
+	// LocationServiceResolveLocationProcedure is the fully-qualified name of the LocationService's
+	// ResolveLocation RPC.
+	LocationServiceResolveLocationProcedure = "/dzeroth.location.v1.LocationService/ResolveLocation"
+	// LocationServiceListCountriesProcedure is the fully-qualified name of the LocationService's
+	// ListCountries RPC.
+	LocationServiceListCountriesProcedure = "/dzeroth.location.v1.LocationService/ListCountries"
+	// LocationServiceListRegionsProcedure is the fully-qualified name of the LocationService's
+	// ListRegions RPC.
+	LocationServiceListRegionsProcedure = "/dzeroth.location.v1.LocationService/ListRegions"
+	// LocationServiceListCitiesProcedure is the fully-qualified name of the LocationService's
+	// ListCities RPC.
+	LocationServiceListCitiesProcedure = "/dzeroth.location.v1.LocationService/ListCities"
 )
 
 // LocationServiceClient is a client for the dzeroth.location.v1.LocationService service.
@@ -95,6 +110,11 @@ type LocationServiceClient interface {
 	// areas. page_token is signed and bound to the caller and the catalogue version; a version change mid-paging =>
 	// VALIDATION "page_token" (restart). Retired areas are included (retired = true) so old plans keep their label.
 	ListAreas(context.Context, *connect.Request[v1.ListAreasRequest]) (*connect.Response[v1.ListAreasResponse], error)
+	SearchLocations(context.Context, *connect.Request[v1.SearchLocationsRequest]) (*connect.Response[v1.SearchLocationsResponse], error)
+	ResolveLocation(context.Context, *connect.Request[v1.ResolveLocationRequest]) (*connect.Response[v1.ResolveLocationResponse], error)
+	ListCountries(context.Context, *connect.Request[v1.ListCountriesRequest]) (*connect.Response[v1.ListCountriesResponse], error)
+	ListRegions(context.Context, *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error)
+	ListCities(context.Context, *connect.Request[v1.ListCitiesRequest]) (*connect.Response[v1.ListCitiesResponse], error)
 }
 
 // NewLocationServiceClient constructs a client for the dzeroth.location.v1.LocationService service.
@@ -134,6 +154,41 @@ func NewLocationServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		searchLocations: connect.NewClient[v1.SearchLocationsRequest, v1.SearchLocationsResponse](
+			httpClient,
+			baseURL+LocationServiceSearchLocationsProcedure,
+			connect.WithSchema(locationServiceMethods.ByName("SearchLocations")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		resolveLocation: connect.NewClient[v1.ResolveLocationRequest, v1.ResolveLocationResponse](
+			httpClient,
+			baseURL+LocationServiceResolveLocationProcedure,
+			connect.WithSchema(locationServiceMethods.ByName("ResolveLocation")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCountries: connect.NewClient[v1.ListCountriesRequest, v1.ListCountriesResponse](
+			httpClient,
+			baseURL+LocationServiceListCountriesProcedure,
+			connect.WithSchema(locationServiceMethods.ByName("ListCountries")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listRegions: connect.NewClient[v1.ListRegionsRequest, v1.ListRegionsResponse](
+			httpClient,
+			baseURL+LocationServiceListRegionsProcedure,
+			connect.WithSchema(locationServiceMethods.ByName("ListRegions")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		listCities: connect.NewClient[v1.ListCitiesRequest, v1.ListCitiesResponse](
+			httpClient,
+			baseURL+LocationServiceListCitiesProcedure,
+			connect.WithSchema(locationServiceMethods.ByName("ListCities")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -143,6 +198,11 @@ type locationServiceClient struct {
 	setArea             *connect.Client[v1.SetAreaRequest, v1.SetAreaResponse]
 	clearArea           *connect.Client[v1.ClearAreaRequest, v1.ClearAreaResponse]
 	listAreas           *connect.Client[v1.ListAreasRequest, v1.ListAreasResponse]
+	searchLocations     *connect.Client[v1.SearchLocationsRequest, v1.SearchLocationsResponse]
+	resolveLocation     *connect.Client[v1.ResolveLocationRequest, v1.ResolveLocationResponse]
+	listCountries       *connect.Client[v1.ListCountriesRequest, v1.ListCountriesResponse]
+	listRegions         *connect.Client[v1.ListRegionsRequest, v1.ListRegionsResponse]
+	listCities          *connect.Client[v1.ListCitiesRequest, v1.ListCitiesResponse]
 }
 
 // GetLocationSettings calls dzeroth.location.v1.LocationService.GetLocationSettings.
@@ -165,6 +225,31 @@ func (c *locationServiceClient) ListAreas(ctx context.Context, req *connect.Requ
 	return c.listAreas.CallUnary(ctx, req)
 }
 
+// SearchLocations calls dzeroth.location.v1.LocationService.SearchLocations.
+func (c *locationServiceClient) SearchLocations(ctx context.Context, req *connect.Request[v1.SearchLocationsRequest]) (*connect.Response[v1.SearchLocationsResponse], error) {
+	return c.searchLocations.CallUnary(ctx, req)
+}
+
+// ResolveLocation calls dzeroth.location.v1.LocationService.ResolveLocation.
+func (c *locationServiceClient) ResolveLocation(ctx context.Context, req *connect.Request[v1.ResolveLocationRequest]) (*connect.Response[v1.ResolveLocationResponse], error) {
+	return c.resolveLocation.CallUnary(ctx, req)
+}
+
+// ListCountries calls dzeroth.location.v1.LocationService.ListCountries.
+func (c *locationServiceClient) ListCountries(ctx context.Context, req *connect.Request[v1.ListCountriesRequest]) (*connect.Response[v1.ListCountriesResponse], error) {
+	return c.listCountries.CallUnary(ctx, req)
+}
+
+// ListRegions calls dzeroth.location.v1.LocationService.ListRegions.
+func (c *locationServiceClient) ListRegions(ctx context.Context, req *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error) {
+	return c.listRegions.CallUnary(ctx, req)
+}
+
+// ListCities calls dzeroth.location.v1.LocationService.ListCities.
+func (c *locationServiceClient) ListCities(ctx context.Context, req *connect.Request[v1.ListCitiesRequest]) (*connect.Response[v1.ListCitiesResponse], error) {
+	return c.listCities.CallUnary(ctx, req)
+}
+
 // LocationServiceHandler is an implementation of the dzeroth.location.v1.LocationService service.
 type LocationServiceHandler interface {
 	// The caller's area (unset when none) and latest consent state. 1 read (+1 for the latest consent record when no
@@ -185,6 +270,11 @@ type LocationServiceHandler interface {
 	// areas. page_token is signed and bound to the caller and the catalogue version; a version change mid-paging =>
 	// VALIDATION "page_token" (restart). Retired areas are included (retired = true) so old plans keep their label.
 	ListAreas(context.Context, *connect.Request[v1.ListAreasRequest]) (*connect.Response[v1.ListAreasResponse], error)
+	SearchLocations(context.Context, *connect.Request[v1.SearchLocationsRequest]) (*connect.Response[v1.SearchLocationsResponse], error)
+	ResolveLocation(context.Context, *connect.Request[v1.ResolveLocationRequest]) (*connect.Response[v1.ResolveLocationResponse], error)
+	ListCountries(context.Context, *connect.Request[v1.ListCountriesRequest]) (*connect.Response[v1.ListCountriesResponse], error)
+	ListRegions(context.Context, *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error)
+	ListCities(context.Context, *connect.Request[v1.ListCitiesRequest]) (*connect.Response[v1.ListCitiesResponse], error)
 }
 
 // NewLocationServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -220,6 +310,41 @@ func NewLocationServiceHandler(svc LocationServiceHandler, opts ...connect.Handl
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	locationServiceSearchLocationsHandler := connect.NewUnaryHandler(
+		LocationServiceSearchLocationsProcedure,
+		svc.SearchLocations,
+		connect.WithSchema(locationServiceMethods.ByName("SearchLocations")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	locationServiceResolveLocationHandler := connect.NewUnaryHandler(
+		LocationServiceResolveLocationProcedure,
+		svc.ResolveLocation,
+		connect.WithSchema(locationServiceMethods.ByName("ResolveLocation")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	locationServiceListCountriesHandler := connect.NewUnaryHandler(
+		LocationServiceListCountriesProcedure,
+		svc.ListCountries,
+		connect.WithSchema(locationServiceMethods.ByName("ListCountries")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	locationServiceListRegionsHandler := connect.NewUnaryHandler(
+		LocationServiceListRegionsProcedure,
+		svc.ListRegions,
+		connect.WithSchema(locationServiceMethods.ByName("ListRegions")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	locationServiceListCitiesHandler := connect.NewUnaryHandler(
+		LocationServiceListCitiesProcedure,
+		svc.ListCities,
+		connect.WithSchema(locationServiceMethods.ByName("ListCities")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.location.v1.LocationService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LocationServiceGetLocationSettingsProcedure:
@@ -230,6 +355,16 @@ func NewLocationServiceHandler(svc LocationServiceHandler, opts ...connect.Handl
 			locationServiceClearAreaHandler.ServeHTTP(w, r)
 		case LocationServiceListAreasProcedure:
 			locationServiceListAreasHandler.ServeHTTP(w, r)
+		case LocationServiceSearchLocationsProcedure:
+			locationServiceSearchLocationsHandler.ServeHTTP(w, r)
+		case LocationServiceResolveLocationProcedure:
+			locationServiceResolveLocationHandler.ServeHTTP(w, r)
+		case LocationServiceListCountriesProcedure:
+			locationServiceListCountriesHandler.ServeHTTP(w, r)
+		case LocationServiceListRegionsProcedure:
+			locationServiceListRegionsHandler.ServeHTTP(w, r)
+		case LocationServiceListCitiesProcedure:
+			locationServiceListCitiesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -253,4 +388,24 @@ func (UnimplementedLocationServiceHandler) ClearArea(context.Context, *connect.R
 
 func (UnimplementedLocationServiceHandler) ListAreas(context.Context, *connect.Request[v1.ListAreasRequest]) (*connect.Response[v1.ListAreasResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.location.v1.LocationService.ListAreas is not implemented"))
+}
+
+func (UnimplementedLocationServiceHandler) SearchLocations(context.Context, *connect.Request[v1.SearchLocationsRequest]) (*connect.Response[v1.SearchLocationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.location.v1.LocationService.SearchLocations is not implemented"))
+}
+
+func (UnimplementedLocationServiceHandler) ResolveLocation(context.Context, *connect.Request[v1.ResolveLocationRequest]) (*connect.Response[v1.ResolveLocationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.location.v1.LocationService.ResolveLocation is not implemented"))
+}
+
+func (UnimplementedLocationServiceHandler) ListCountries(context.Context, *connect.Request[v1.ListCountriesRequest]) (*connect.Response[v1.ListCountriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.location.v1.LocationService.ListCountries is not implemented"))
+}
+
+func (UnimplementedLocationServiceHandler) ListRegions(context.Context, *connect.Request[v1.ListRegionsRequest]) (*connect.Response[v1.ListRegionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.location.v1.LocationService.ListRegions is not implemented"))
+}
+
+func (UnimplementedLocationServiceHandler) ListCities(context.Context, *connect.Request[v1.ListCitiesRequest]) (*connect.Response[v1.ListCitiesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.location.v1.LocationService.ListCities is not implemented"))
 }

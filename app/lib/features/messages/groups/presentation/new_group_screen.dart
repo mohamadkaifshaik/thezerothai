@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
@@ -96,62 +97,70 @@ class _NewGroupScreenState extends State<NewGroupScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          TextField(
-            controller: _name,
-            autofocus: true,
-            maxLength: kMaxGroupNameLength,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: kGroupNameLabel),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 8),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              widget.chats.createsEncrypted
-                  ? Icons.lock_outline
-                  : Icons.lock_open_outlined,
-            ),
-            title: Text(
-              widget.chats.createsEncrypted
-                  ? 'End-to-end encrypted. Everyone you add needs the app with encryption turned on.'
-                  : widget.chats.createBlocked
-                  ? kGroupCreateNeedsEncryption
-                  : kGroupPlainNote,
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.person_add_alt),
-            title: Text(
-              _members.isEmpty
-                  ? 'Add people'
-                  : '${_members.length} people added',
-            ),
-            subtitle: Text('Up to ${kMaxGroupMembers - 1} people besides you'),
-            onTap: _creating ? null : _pick,
-            trailing: _members.isEmpty
-                ? null
-                : TextButton(
-                    onPressed: _creating
-                        ? null
-                        : () => setState(() => _members = const []),
-                    child: const Text('Clear'),
-                  ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: theme.colorScheme.error),
+      body: // A readable column on tablet and desktop (the form does not stretch
+      // across a wide window).
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppSize.readableMax),
+          child: ListView(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            children: [
+              TextField(
+                controller: _name,
+                autofocus: true,
+                maxLength: kMaxGroupNameLength,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: kGroupNameLabel),
+                onChanged: (_) => setState(() {}),
               ),
-            ),
-        ],
+              const SizedBox(height: AppSpacing.sm),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(
+                  widget.chats.createsEncrypted
+                      ? Icons.lock_outline
+                      : Icons.lock_open_outlined,
+                ),
+                title: Text(
+                  widget.chats.createsEncrypted
+                      ? 'End-to-end encrypted. Everyone you add needs the app with encryption turned on.'
+                      : widget.chats.createBlocked
+                      ? kGroupCreateNeedsEncryption
+                      : kGroupPlainNote,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.person_add_alt),
+                title: Text(
+                  _members.isEmpty
+                      ? 'Add people'
+                      : '${_members.length} people added',
+                ),
+                subtitle: Text('Up to ${kMaxGroupMembers - 1} people besides you'),
+                onTap: _creating ? null : _pick,
+                trailing: _members.isEmpty
+                    ? null
+                    : TextButton(
+                        onPressed: _creating
+                            ? null
+                            : () => setState(() => _members = const []),
+                        child: const Text('Clear'),
+                      ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

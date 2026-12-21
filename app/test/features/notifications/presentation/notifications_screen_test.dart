@@ -906,7 +906,7 @@ void main() {
         ),
     ];
 
-    testWidgets('beacons on: All, Mentions, Plans in the phone order, equal '
+    testWidgets('beacons on: All, Mentions, Plans (one order on every band), equal '
         'width; Plans filters the loaded rows with no extra RPC', (
       tester,
     ) async {
@@ -975,8 +975,16 @@ void main() {
           textScale: 2,
         );
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Plans'));
+        final plans = find.text('Plans');
+        await tester.ensureVisible(plans);
         await tester.pumpAndSettle();
+        await tester.tap(plans.hitTestable());
+        await tester.pumpAndSettle();
+        final bar = tester.widget<AppTabBar>(find.byType(AppTabBar));
+        expect(
+          bar.selectedIndex,
+          bar.tabs.indexWhere((tab) => tab.label == 'Plans'),
+        );
         expect(tester.takeException(), isNull);
         expect(find.textContaining('asked to join'), findsOneWidget);
       });
@@ -1295,6 +1303,37 @@ void main() {
       }
     }
 
+    // UI batch 2: one tab order on every band, so rotating a tablet or
+    // resizing a window never reorders the tabs.
+    for (final size in const [
+      Size(360, 800),
+      Size(390, 844),
+      Size(768, 1024),
+      Size(1024, 768),
+      Size(1440, 900),
+    ]) {
+      testWidgets('${size.width.toInt()}x${size.height.toInt()}: '
+          'All, Mentions, Plans', (tester) async {
+        stubList(snapshotOfNotifs([notif('a')], seenAt: kNotifBase));
+        await open(
+          tester,
+          features: const {'notifications', 'beacons'},
+          size: size,
+        );
+        double x(String label) => tester
+            .getCenter(
+              find.descendant(
+                of: find.byType(AppTabBar),
+                matching: find.text(label),
+              ),
+            )
+            .dx;
+        expect(x('All'), lessThan(x('Mentions')));
+        expect(x('Mentions'), lessThan(x('Plans')));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('where the labels fit, the tabs keep their equal shares', (
       tester,
     ) async {
@@ -1308,8 +1347,13 @@ void main() {
       final bar = tester.getRect(find.byType(AppTabBar));
       final innerWidth =
           bar.width - 24; // AppTabTokens.rowPadding: 12 each side
+      // One tab order on every band: All, Mentions, Plans.
       expect(
         tester.getCenter(find.text('Mentions')).dx,
+        closeTo(bar.left + 12 + innerWidth * 3 / 6, 1),
+      );
+      expect(
+        tester.getCenter(find.text('Plans')).dx,
         closeTo(bar.left + 12 + innerWidth * 5 / 6, 1),
       );
     });

@@ -406,17 +406,17 @@ void main() {
       }
     });
 
-    testWidgets('liked is a pink filled heart', (tester) async {
+    testWidgets('liked is a rose filled heart', (tester) async {
       await open(tester, view(liked: true));
       expect(byActionIcon(Icons.favorite_border), findsNothing);
       expect(iconColor(tester, Icons.favorite), AppPhotoPanel.liked);
-      expect(AppPhotoPanel.liked, const Color(0xFFF91880));
+      expect(AppPhotoPanel.liked, AppPalette.roseOnDark);
     });
 
-    testWidgets('reposted is green', (tester) async {
+    testWidgets('reposted is Electric Teal', (tester) async {
       await open(tester, view(reposted: true));
       expect(iconColor(tester, Icons.repeat), AppPhotoPanel.reposted);
-      expect(AppPhotoPanel.reposted, const Color(0xFF00BA7C));
+      expect(AppPhotoPanel.reposted, AppPalette.tealElectric);
     });
 
     testWidgets('X order: reply, repost, like, then share, spread evenly', (

@@ -20,22 +20,24 @@ const exportPage = 100
 // ExportedBeacon is one row of the beacons part: a beacon the user organised. Participants belong to themselves and are
 // not exported.
 type ExportedBeacon struct {
-	BeaconID      string    `json:"beaconId"`
-	CommunityID   string    `json:"communityId"`
-	Activity      string    `json:"activity"`
-	Title         string    `json:"title"`
-	Details       string    `json:"details"`
-	Venue         string    `json:"venue"`
-	StartAt       time.Time `json:"startAt"`
-	EndAt         time.Time `json:"endAt"`
-	DurationMin   int       `json:"durationMinutes"`
-	OpenSpots     int       `json:"openSpots"`
-	AcceptedCount int       `json:"acceptedCount"`
-	Cost          string    `json:"cost"`
-	ChatPref      string    `json:"chatPreference"`
-	Status        string    `json:"status"`
-	CreatedAt     time.Time `json:"createdAt"`
-	UpdatedAt     time.Time `json:"updatedAt"`
+	SeriesID      string      `json:"seriesId,omitempty"`
+	Recurrence    *Recurrence `json:"recurrence,omitempty"`
+	BeaconID      string      `json:"beaconId"`
+	CommunityID   string      `json:"communityId"`
+	Activity      string      `json:"activity"`
+	Title         string      `json:"title"`
+	Details       string      `json:"details"`
+	Venue         string      `json:"venue"`
+	StartAt       time.Time   `json:"startAt"`
+	EndAt         time.Time   `json:"endAt"`
+	DurationMin   int         `json:"durationMinutes"`
+	OpenSpots     int         `json:"openSpots"`
+	AcceptedCount int         `json:"acceptedCount"`
+	Cost          string      `json:"cost"`
+	ChatPref      string      `json:"chatPreference"`
+	Status        string      `json:"status"`
+	CreatedAt     time.Time   `json:"createdAt"`
+	UpdatedAt     time.Time   `json:"updatedAt"`
 	// AreaID is the plan's catalogue area (Location P2), omitted when it has none.
 	AreaID string `json:"areaId,omitempty"`
 }
@@ -44,6 +46,7 @@ type ExportedBeacon struct {
 // Note, RequestedAt and RespondedAt come from the user's OWN participant row (beacons/{id}/beaconParticipants/{uid},
 // D03) and are omitted when there is none (an organiser row) or the field is unset; no other participant's row is read.
 type ExportedMembership struct {
+	CheckedInAt *time.Time `json:"checkedInAt,omitempty"`
 	BeaconID    string     `json:"beaconId"`
 	Role        string     `json:"role"`
 	State       string     `json:"state"`
@@ -85,7 +88,7 @@ func (r *FirestoreRepo) ExportBeaconsPage(ctx context.Context, uid, after string
 			BeaconID: s.Ref.ID, CommunityID: d.CommunityID, Activity: d.Activity, Title: d.Title, Details: d.Details, Venue: d.Venue,
 			StartAt: d.StartAt.UTC(), EndAt: d.EndAt.UTC(), DurationMin: d.DurationMin, OpenSpots: d.OpenSpots, AcceptedCount: d.AcceptedCount,
 			Cost: d.Cost, ChatPref: d.ChatPref, Status: d.Status, CreatedAt: d.CreatedAt.UTC(), UpdatedAt: d.UpdatedAt.UTC(),
-			AreaID: d.AreaID,
+			AreaID: d.AreaID, SeriesID: d.SeriesID, Recurrence: d.Recurrence,
 		})
 	}
 	return out, nil
@@ -144,6 +147,7 @@ func withOwnParticipation(uid string, rows []ExportedMembership, own map[string]
 		if !ok || (d.UID != "" && d.UID != uid) {
 			continue
 		}
+		rows[i].CheckedInAt = exportTime(d.CheckedInAt)
 		rows[i].Note = d.Note
 		rows[i].RequestedAt = exportTime(d.RequestedAt)
 		rows[i].RespondedAt = exportTime(d.RespondedAt)

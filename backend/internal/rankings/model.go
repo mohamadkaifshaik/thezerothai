@@ -13,6 +13,7 @@ const (
 	ScopeDistrict Scope = "district"
 	ScopeState    Scope = "state"
 	ScopeCountry  Scope = "country"
+	ScopeGlobal   Scope = "global"
 )
 
 // Window is the rolling aggregation window of a leaderboard.
@@ -96,8 +97,9 @@ func (b *ScoreBreakdown) Add(other ScoreBreakdown) {
 
 // RankingProfile is stored at rankingsProfiles/{uid}.
 type RankingProfile struct {
-	UID     string `firestore:"uid"`
-	OptedIn bool   `firestore:"optedIn"`
+	RegionEpoch string `firestore:"regionEpoch,omitempty"`
+	UID         string `firestore:"uid"`
+	OptedIn     bool   `firestore:"optedIn"`
 	// AreaID is the catalogue id the user picked (a city or a neighbourhood). The codes below are derived from it and are
 	// re-derived on read (Service.canonicalProfile), so a catalogue change (a retired id with a successor, a city moved to
 	// another state) re-buckets the profile without a backfill. Empty on profiles written before catalogue v3.
@@ -120,6 +122,8 @@ type RankingProfile struct {
 // GeoCodeFor returns the profile's geo code for scope.
 func (p RankingProfile) GeoCodeFor(scope Scope) string {
 	switch scope {
+	case ScopeGlobal:
+		return "GLOBAL"
 	case ScopeCountry:
 		return p.CountryCode
 	case ScopeState:
@@ -132,6 +136,8 @@ func (p RankingProfile) GeoCodeFor(scope Scope) string {
 // RegionLabelFor returns the profile's display label for scope.
 func (p RankingProfile) RegionLabelFor(scope Scope) string {
 	switch scope {
+	case ScopeGlobal:
+		return "Global"
 	case ScopeCountry:
 		return p.CountryName
 	case ScopeState:
@@ -143,6 +149,7 @@ func (p RankingProfile) RegionLabelFor(scope Scope) string {
 
 // DailyScore is stored at rankingsDaily/{uid}_{yyyymmdd}.
 type DailyScore struct {
+	RegionEpoch  string         `firestore:"regionEpoch,omitempty"`
 	UID          string         `firestore:"uid"`
 	Day          string         `firestore:"day"` // YYYYMMDD in IST
 	CountryCode  string         `firestore:"countryCode"`
@@ -155,6 +162,7 @@ type DailyScore struct {
 
 // SnapshotEntry is one Top-10 ranked creator in a materialized board snapshot.
 type SnapshotEntry struct {
+	RegionEpoch     string         `firestore:"regionEpoch,omitempty"`
 	Rank            int32          `firestore:"rank"`
 	PreviousRank    int32          `firestore:"previousRank"`
 	UID             string         `firestore:"uid"`
@@ -169,6 +177,7 @@ type SnapshotEntry struct {
 
 // BoardSnapshot is stored at rankingsSnapshots/{boardKey}.
 type BoardSnapshot struct {
+	Generation  string          `firestore:"generation,omitempty"`
 	BoardKey    string          `firestore:"boardKey"`
 	Scope       Scope           `firestore:"scope"`
 	GeoCode     string          `firestore:"geoCode"`
@@ -181,13 +190,15 @@ type BoardSnapshot struct {
 	// ScoredCreators is how many opted-in creators of the region have points on this board. Below
 	// MinCreatorsPerBoard the board is not published (no entries) so a lone creator never "tops" a region.
 	ScoredCreators int32 `firestore:"scoredCreators"`
-	// ContentHash covers everything but UpdatedAt: an unchanged board is not rewritten.
+	// ContentHash excludes publication metadata so unchanged content can be counted across editions.
 	ContentHash string `firestore:"contentHash,omitempty"`
 }
 
 // RollupMeta is rankingsMeta/rollup: what the last successful run published, so the next one can empty boards
 // that lost all their creators without listing the snapshots collection.
 type RollupMeta struct {
+	Slot          int       `firestore:"slot,omitempty"`
+	Generation    string    `firestore:"generation,omitempty"`
 	Boards        []string  `firestore:"boards"`
 	LastSuccessAt time.Time `firestore:"lastSuccessAt"`
 	Creators      int       `firestore:"creators"`
@@ -195,17 +206,18 @@ type RollupMeta struct {
 	BoardsSkipped int       `firestore:"boardsSkipped"`
 }
 
-// userRanksDoc is rankingsUserRanks/{uid}: every board rank of one creator in one document (one write per creator
-// per rollup instead of 30).
+// userRanksDoc contains one creator's ranks for one edition in a single document.
 type userRanksDoc struct {
-	UID       string                 `firestore:"uid"`
-	Ranks     map[string]UserRankDoc `firestore:"ranks"`
-	UpdatedAt time.Time              `firestore:"updatedAt"`
-	ExpireAt  time.Time              `firestore:"expireAt"`
+	Generation string                 `firestore:"generation,omitempty"`
+	UID        string                 `firestore:"uid"`
+	Ranks      map[string]UserRankDoc `firestore:"ranks"`
+	UpdatedAt  time.Time              `firestore:"updatedAt"`
+	ExpireAt   time.Time              `firestore:"expireAt"`
 }
 
 // UserRankDoc is one board rank of a creator, stored in the ranks map of rankingsUserRanks/{uid}.
 type UserRankDoc struct {
+	RegionEpoch string         `firestore:"regionEpoch,omitempty"`
 	UID         string         `firestore:"uid"`
 	BoardKey    string         `firestore:"boardKey"`
 	Scope       Scope          `firestore:"scope"`
@@ -246,16 +258,17 @@ type RecordEventParams struct {
 // LedgerEntry is a rankingsEvents/{eventKey} award: enough to revoke it later. Revoked entries stay until their TTL so
 // a re-like can score again (through the caps) without double counting.
 type LedgerEntry struct {
-	At         time.Time      `firestore:"at"`
-	ExpireAt   time.Time      `firestore:"expireAt"`
-	CreatorUID string         `firestore:"creatorUid,omitempty"`
-	ActorUID   string         `firestore:"actorUid,omitempty"`
-	ContentID  string         `firestore:"contentId,omitempty"`
-	SourceID   string         `firestore:"sourceId,omitempty"`
-	Kind       EventKind      `firestore:"kind,omitempty"`
-	Day        string         `firestore:"day,omitempty"`
-	Delta      ScoreBreakdown `firestore:"delta"`
-	Revoked    bool           `firestore:"revoked,omitempty"`
+	RegionEpoch string         `firestore:"regionEpoch,omitempty"`
+	At          time.Time      `firestore:"at"`
+	ExpireAt    time.Time      `firestore:"expireAt"`
+	CreatorUID  string         `firestore:"creatorUid,omitempty"`
+	ActorUID    string         `firestore:"actorUid,omitempty"`
+	ContentID   string         `firestore:"contentId,omitempty"`
+	SourceID    string         `firestore:"sourceId,omitempty"`
+	Kind        EventKind      `firestore:"kind,omitempty"`
+	Day         string         `firestore:"day,omitempty"`
+	Delta       ScoreBreakdown `firestore:"delta"`
+	Revoked     bool           `firestore:"revoked,omitempty"`
 }
 
 // CapState is what the caps of one award read in its transaction. Zero values mean the cap doc does not exist.

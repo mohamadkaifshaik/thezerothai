@@ -19,6 +19,7 @@ class DataExportPhone extends StatelessWidget {
     required this.onResume,
     required this.onRetry,
     this.failure,
+    this.warning,
   });
 
   final DataExportState state;
@@ -29,6 +30,7 @@ class DataExportPhone extends StatelessWidget {
   final VoidCallback onResume;
   final VoidCallback? onRetry;
   final Widget? failure;
+  final Widget? warning;
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +173,7 @@ class DataExportPhone extends StatelessWidget {
                         child: Text(notice, style: _text(muted, 13, 19)),
                       ),
                     ],
+                    ?warning,
                     if (failure case final failure?) ...[
                       const SizedBox(height: 16),
                       failure,

@@ -15,6 +15,7 @@ import '../../../communities/presentation/widgets/community_header.dart';
 import '../../../communities/presentation/widgets/community_join_control.dart';
 import '../../../communities/presentation/widgets/community_row.dart';
 import '../../../lists/data/home_tabs_repository.dart';
+import '../../../../core/widgets/states/app_tap_area.dart';
 
 /// The compact membership card for a Community pinned to Home.
 class PinnedCommunitySummary extends StatelessWidget {
@@ -128,35 +129,44 @@ class PinnedCommunitySummary extends StatelessWidget {
                       ? () => _changeMembership(context, community.name, joined)
                       : null,
                   excludeSemantics: true,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 6,
-                      ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: const StadiumBorder(),
-                      side: BorderSide(
-                        color: joined
-                            ? (light ? AppPalette.mutedOnDark : colors.outline)
+                  child: AppTapArea(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: const StadiumBorder(),
+                        side: BorderSide(
+                          color: joined
+                              ? (light
+                                    ? AppPalette.mutedOnDark
+                                    : colors.outline)
+                              : colors.onSurface,
+                        ),
+                        backgroundColor: joined ? null : colors.onSurface,
+                        disabledBackgroundColor: joined
+                            ? null
                             : colors.onSurface,
+                        foregroundColor: joined
+                            ? colors.onSurface
+                            : colors.surface,
+                        disabledForegroundColor: joined
+                            ? colors.onSurface
+                            : colors.surface,
+                        textStyle: AppTextStyles.dzButtonS(theme),
                       ),
-                      backgroundColor: joined ? null : colors.onSurface,
-                      disabledBackgroundColor: joined ? null : colors.onSurface,
-                      foregroundColor: joined
-                          ? colors.onSurface
-                          : colors.surface,
-                      disabledForegroundColor: joined
-                          ? colors.onSurface
-                          : colors.surface,
-                      textStyle: AppTextStyles.dzButtonS(theme),
+                      onPressed: canChange && !state.joinBusy
+                          ? () => _changeMembership(
+                              context,
+                              community.name,
+                              joined,
+                            )
+                          : null,
+                      child: Text(joined ? 'Joined' : 'Join'),
                     ),
-                    onPressed: canChange && !state.joinBusy
-                        ? () =>
-                              _changeMembership(context, community.name, joined)
-                        : null,
-                    child: Text(joined ? 'Joined' : 'Join'),
                   ),
                 ),
             ],

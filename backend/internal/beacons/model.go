@@ -87,6 +87,8 @@ const EligibilityEveryone = "everyone"
 
 // Beacon is one beacons/{beaconId} document as the module sees it.
 type Beacon struct {
+	SeriesID    string
+	Revision    int64
 	ID          string
 	OrganiserID string
 	// CommunityID is "" for a public beacon.
@@ -255,9 +257,10 @@ type ViewerState struct {
 // View is one beacon as the caller may see it: the beacon with its effective status, the organiser's live profile row and
 // the caller's state.
 type View struct {
-	Beacon    Beacon
-	Organiser identity.Profile
-	Viewer    ViewerState
+	CatalogVersion int64
+	Beacon         Beacon
+	Organiser      identity.Profile
+	Viewer         ViewerState
 	// Area is the plan area's catalogue entry for the label (Beacon.area), nil when the plan has none, the catalogue
 	// does not know the id or FEATURE_LOCATION is globally off. A retired area still resolves.
 	Area *location.Area
@@ -265,6 +268,8 @@ type View struct {
 
 // CreateInput is a CreateBeacon request after the transport layer. Exactly one of CommunityID and Public is set.
 type CreateInput struct {
+	Recurrence  *Recurrence
+	previousID  string
 	Key         string
 	CommunityID string
 	Public      bool
@@ -284,16 +289,17 @@ type CreateInput struct {
 // UpdateInput is an UpdateBeacon request: a nil field is unchanged. StartAt, DurationMin and Cost (F28) may change only
 // before the beacon starts; Audience (F28b) may only widen.
 type UpdateInput struct {
-	Key         string
-	BeaconID    string
-	Title       *string
-	Details     *string
-	Venue       *string
-	OpenSpots   *int
-	StartAt     *time.Time
-	DurationMin *int
-	Cost        *Cost
-	Audience    *AudienceInput
+	ExpectedRevision *int64
+	Key              string
+	BeaconID         string
+	Title            *string
+	Details          *string
+	Venue            *string
+	OpenSpots        *int
+	StartAt          *time.Time
+	DurationMin      *int
+	Cost             *Cost
+	Audience         *AudienceInput
 	// AreaID (Location P2): nil = unchanged, "" = remove the area, else a catalogue id.
 	AreaID *string
 }
@@ -412,6 +418,7 @@ type RespondParams struct {
 
 // StateParams is one Withdraw (TargetUID == UID), Leave (TargetUID == UID) or Remove (UID is the organiser) write.
 type StateParams struct {
+	precheck                                       func(context.Context, *firestore.Transaction, string, string, string) error
 	UID, BeaconID, TargetUID, IdemKey, RequestHash string
 	Now                                            time.Time
 }
@@ -441,6 +448,8 @@ type ParticipantQuery struct {
 // CreateParams is one CreateBeacon write. Beacon carries every field but Status, AcceptedCount and the timestamps, which
 // the repository sets.
 type CreateParams struct {
+	previousID                    string
+	precheck                      func(context.Context, *firestore.Transaction, string, string, string) error
 	UID, ID, IdemKey, RequestHash string
 	Beacon                        Beacon
 	MaxOpenPerUser                int
@@ -457,6 +466,7 @@ type CreateResult struct {
 // AudienceCommunityID (F28b) is the requested communityId ("" = public; nil = unchanged), compared with the stored one by
 // audienceMove inside the transaction: a narrowing or incompatible move refuses and writes nothing.
 type UpdateParams struct {
+	ExpectedRevision                    *int64
 	UID, BeaconID, IdemKey, RequestHash string
 	Title, Details, Venue               *string
 	OpenSpots                           *int
@@ -514,6 +524,7 @@ type ListQuery struct {
 // Repo is the storage of the write path and the raw reads (FirestoreRepo in production). Every mutation is one
 // transaction that reads the idempotency document first (a replay returns there) and writes it last.
 type Repo interface {
+	CheckIn(context.Context, StateParams, CancelOutbox) (time.Time, error)
 	Create(ctx context.Context, p CreateParams) (CreateResult, error)
 	Update(ctx context.Context, p UpdateParams) (UpdateResult, error)
 	Cancel(ctx context.Context, p CancelParams) (CancelResult, error)
@@ -652,8 +663,6 @@ type Deps struct {
 	// MyArea reads the caller's stored area for ListNearbyBeacons without an area_id (location.Reader, 1 read). Nil is
 	// "no area" (area_not_set).
 	MyArea location.Reader
-	// OnCheckIn is an optional best-effort callback fired on verified plan check-in (e.g. rankings scoring).
-	OnCheckIn func(ctx context.Context, organiserUID, attendeeUID, beaconID string, at time.Time)
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
 }

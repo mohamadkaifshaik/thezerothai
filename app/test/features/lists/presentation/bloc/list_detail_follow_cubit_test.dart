@@ -22,6 +22,7 @@ pb.ListInfo _h({int followers = 5, bool following = false}) => pb.ListInfo(
 );
 
 void main() {
+  late StreamController<pb.ListInfo> headers;
   late _MockLists lists;
   late ListDetailCubit cubit;
 
@@ -29,7 +30,9 @@ void main() {
     lists = _MockLists();
     final tabs = _MockTabs();
     when(() => lists.header('77')).thenReturn(_h());
-    when(() => lists.headerChanges).thenAnswer((_) => const Stream.empty());
+    headers = StreamController<pb.ListInfo>.broadcast(sync: true);
+    addTearDown(headers.close);
+    when(() => lists.headerChanges).thenAnswer((_) => headers.stream);
     when(() => tabs.changes).thenAnswer((_) => const Stream.empty());
     when(() => tabs.isPinned(any(), any())).thenReturn(false);
     when(() => tabs.isFull).thenReturn(false);
@@ -42,6 +45,23 @@ void main() {
   });
 
   tearDown(() => cubit.close());
+
+  test('rollback removes only the projected follow after a rename', () async {
+    final response = Completer<pb.ListInfo>();
+    when(
+      () => lists.followList(
+        idempotencyKey: any(named: 'idempotencyKey'),
+        listId: '77',
+      ),
+    ).thenAnswer((_) => response.future);
+    final write = cubit.toggleFollow();
+    final latest = _h(followers: 21)..name = 'New title';
+    headers.add(latest);
+    expect(cubit.state.header!.followerCount, 22);
+    response.completeError(const NetworkException('offline'));
+    expect(await write, isA<NetworkException>());
+    expect(cubit.state.header, latest);
+  });
 
   test(
     'follow moves the count at once, then takes the server header',

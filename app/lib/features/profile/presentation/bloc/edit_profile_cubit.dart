@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/identity/v1/identity.pb.dart' as identity;
 import '../../../../gen/dzeroth/media/v1/media.pb.dart' as media;
+import '../../../location/domain/location_models.dart';
 import '../../../media/data/image/image_picker_service.dart';
 import '../../../media/data/image/image_upload_slot.dart';
 import '../../../media/data/upload/media_uploader.dart';
@@ -25,6 +26,7 @@ class EditProfileState {
     required this.bio,
     this.profileStatus = '',
     this.location = '',
+    this.locationCityId = '',
     this.website = '',
     this.socialLinks = const [],
     this.extrasEnabled = false,
@@ -50,6 +52,7 @@ class EditProfileState {
 
   /// The location and website as typed (not yet trimmed).
   final String location;
+  final String locationCityId;
   final String website;
   final List<identity.SocialLink> socialLinks;
 
@@ -132,6 +135,7 @@ class EditProfileState {
     String? bio,
     String? profileStatus,
     String? location,
+    String? locationCityId,
     String? website,
     List<identity.SocialLink>? socialLinks,
     bool? extrasEnabled,
@@ -156,6 +160,7 @@ class EditProfileState {
     bio: bio ?? this.bio,
     profileStatus: profileStatus ?? this.profileStatus,
     location: location ?? this.location,
+    locationCityId: locationCityId ?? this.locationCityId,
     website: website ?? this.website,
     socialLinks: socialLinks ?? this.socialLinks,
     extrasEnabled: extrasEnabled ?? this.extrasEnabled,
@@ -223,6 +228,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
            bio: initial.bio,
            profileStatus: initial.profileStatus,
            location: initial.location,
+           locationCityId: initial.locationCityId,
            website: initial.website,
            socialLinks: List<identity.SocialLink>.unmodifiable(
              initial.socialLinks,
@@ -275,7 +281,9 @@ class EditProfileCubit extends Cubit<EditProfileState> {
   // With the flag on the field is typed in; without it the only change is the
   // removal of the saved value.
   bool get isLocationChanged => state.extrasEnabled
-      ? normalizeProfileLocation(state.location) != _initial.location
+      ? normalizeProfileLocation(state.location) != _initial.location ||
+            (state.locationCityId.isNotEmpty &&
+                state.locationCityId != _initial.locationCityId)
       : state.locationRemoved && hasSavedLocation;
   bool get isWebsiteChanged => state.extrasEnabled
       ? normalizeEditedProfileWebsite(state.website) !=
@@ -425,11 +433,24 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     );
   }
 
-  void locationChanged(String value) {
+  /// A public choice is independent of the private nearby setting. Only the
+  /// parent city of a neighbourhood can leave the picker in this flow.
+  void citySelected(AreaRef place) {
+    final city = place.type == AreaType.city;
+    final id = city ? place.id : place.cityId;
+    final name = city ? place.name : place.cityName;
+    if (id.isEmpty || name.isEmpty) return;
+    _setLocation(name, id);
+  }
+
+  void locationChanged(String value) => _setLocation(value, '');
+
+  void _setLocation(String value, String cityId) {
     if (state.isSaving || !state.extrasEnabled) return;
     emit(
       state.copyWith(
         location: value,
+        locationCityId: cityId,
         locationRejected: false,
         status: EditProfileStatus.editing,
         clearError: true,
@@ -489,6 +510,9 @@ class EditProfileCubit extends Cubit<EditProfileState> {
     final location = isLocationChanged
         ? (extras ? normalizeProfileLocation(state.location) : '')
         : null;
+    final cityId = extras && location != null && state.locationCityId.isNotEmpty
+        ? state.locationCityId
+        : null;
     final website = isWebsiteChanged
         ? (extras ? normalizeEditedProfileWebsite(state.website) : '')
         : null;
@@ -522,6 +546,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         profileStatus,
         avatarId,
         location,
+        cityId,
         website,
         if (updateSocialLinks)
           [
@@ -537,6 +562,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
         profileStatus: profileStatus,
         avatarMediaId: avatarId,
         location: location,
+        locationCityId: cityId,
         website: website,
         socialLinks: socialLinks,
         updateSocialLinks: updateSocialLinks,
@@ -568,6 +594,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
           ? state.copyWith(
               extrasEnabled: false,
               location: _initial.location,
+              locationCityId: _initial.locationCityId,
               website: _initial.website,
               socialLinks: List<identity.SocialLink>.unmodifiable(
                 _initial.socialLinks,
@@ -591,7 +618,7 @@ class EditProfileCubit extends Cubit<EditProfileState> {
           extrasDisabled: extrasOff,
           locationRejected:
               e is ValidationException &&
-              e.field == 'location' &&
+              (e.field == 'location' || e.field == 'location_city_id') &&
               location != null,
           websiteRejected:
               e is ValidationException &&

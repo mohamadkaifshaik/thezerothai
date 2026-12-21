@@ -485,7 +485,9 @@ class _RankingsScreenState extends State<RankingsScreen> {
     if (state.refreshing) {
       caption = 'Refreshing…';
     } else if (data != null && data.entries.isNotEmpty) {
-      caption = 'Updated ${_updatedLabel(data.updatedAt)}';
+      caption = data.isStale
+          ? 'Waiting for the next ranking update'
+          : 'Updated ${_updatedLabel(data.updatedAt)}';
     } else {
       caption = '';
     }
@@ -554,7 +556,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
     final wider = switch (state.scope) {
       RankingScope.district => RankingScope.state,
       RankingScope.state => RankingScope.country,
-      RankingScope.country => null,
+      RankingScope.country => RankingScope.global,
+      RankingScope.global => null,
     };
     Widget? widerAction(String prefix) => wider == null
         ? null
@@ -595,7 +598,8 @@ class _RankingsScreenState extends State<RankingsScreen> {
     }
     if (data != null &&
         data.geoCode.isEmpty &&
-        state.scope != RankingScope.country) {
+        state.scope != RankingScope.country &&
+        state.scope != RankingScope.global) {
       return AppEmptyView(
         icon: Icons.place_outlined,
         title: viewer.optedIn

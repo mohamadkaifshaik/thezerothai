@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectrpc/connect.dart' as connect;
 import 'package:dzeroth/core/network/api_client.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -33,6 +35,71 @@ void main() {
     final apiClient = ApiClient.withTransport(FakeTransport(handler));
     return GraphRepository(apiClient: apiClient, database: database);
   }
+
+  for (final block in [true, false]) {
+    test(
+      'late profile relationship cannot undo ${block ? "block" : "follow"}',
+      () async {
+        final slow = Completer<graph.GetProfileRelationshipResponse>();
+        final repo = buildRepository((procedure, input) async {
+          if (input is graph.GetProfileRelationshipRequest) return slow.future;
+          if (input is graph.BlockRequest) {
+            return graph.BlockResponse(
+              relationship: graph.Relationship(blocking: true),
+            );
+          }
+          if (input is graph.FollowRequest) {
+            return graph.FollowResponse(
+              relationship: graph.Relationship(
+                followState: graph.FollowState.FOLLOW_STATE_FOLLOWING,
+              ),
+            );
+          }
+          throw UnimplementedError(procedure);
+        });
+        final pending = repo.profileRelationshipFor('u');
+        final confirmed = block
+            ? await repo.block(userId: 'u', idempotencyKey: 'k')
+            : await repo.follow(userId: 'u', idempotencyKey: 'k');
+        slow.complete(
+          graph.GetProfileRelationshipResponse(
+            relationship: graph.Relationship(),
+            followedBy: true,
+          ),
+        );
+        final result = await pending;
+        expect(result.relationship, confirmed);
+        expect(repo.cached('u'), confirmed);
+        if (block) expect(result.followedBy, isFalse);
+      },
+    );
+  }
+
+  test('late batch fills other misses without replacing a new block', () async {
+    final slow = Completer<graph.GetRelationshipsResponse>();
+    final repo = buildRepository((procedure, input) async {
+      if (input is graph.GetRelationshipsRequest) return slow.future;
+      if (input is graph.BlockRequest) {
+        return graph.BlockResponse(
+          relationship: graph.Relationship(blocking: true),
+        );
+      }
+      throw UnimplementedError(procedure);
+    });
+    final pending = repo.relationshipsFor(['u', 'v']);
+    await repo.block(userId: 'u', idempotencyKey: 'k');
+    slow.complete(
+      graph.GetRelationshipsResponse(
+        relationships: [
+          graph.Relationship(userId: 'u'),
+          graph.Relationship(userId: 'v', muting: true),
+        ],
+      ),
+    );
+    final result = await pending;
+    expect(result['u']!.blocking, isTrue);
+    expect(result['v']!.muting, isTrue);
+  });
 
   group('relationshipsFor', () {
     test('never re-fetches an id already cached this session', () async {
@@ -213,6 +280,52 @@ void main() {
         );
       },
     );
+  });
+
+  test('a completed prime cannot serve another cache owner', () async {
+    when(() => database.cachedFollowingIds())
+        .thenAnswer((_) async => ['shared']);
+    var requests = 0;
+    final repository = buildRepository((procedure, input) async {
+      requests++;
+      return graph.GetRelationshipsResponse(
+        relationships: [
+          graph.Relationship(
+            userId: 'shared',
+            followState: graph.FollowState.FOLLOW_STATE_NONE,
+          ),
+        ],
+      );
+    });
+    await repository.primeFromDatabase();
+    expect(
+      (await repository.relationshipFor('shared')).followState,
+      graph.FollowState.FOLLOW_STATE_FOLLOWING,
+    );
+    expect(requests, 0);
+
+    // A first live account can replace the restored owner before AppWidget
+    // has seen a prior user. The database claim still ends the cache epoch.
+    database.sessionEpoch.end();
+    expect(repository.cached('shared'), isNull);
+    expect(
+      (await repository.relationshipFor('shared')).followState,
+      graph.FollowState.FOLLOW_STATE_NONE,
+    );
+    expect(requests, 1);
+  });
+
+  test('clearing the graph invalidates an unfinished prime', () async {
+    final read = Completer<List<String>>();
+    when(() => database.cachedFollowingIds()).thenAnswer((_) => read.future);
+    final repository = buildRepository(
+      (_, _) async => throw StateError('unused'),
+    );
+    final pending = repository.primeFromDatabase();
+    repository.clearCache();
+    read.complete(['shared']);
+    await pending;
+    expect(repository.cached('shared'), isNull);
   });
 
   test('clearCache wipes the session relationship cache', () async {

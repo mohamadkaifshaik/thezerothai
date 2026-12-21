@@ -53,4 +53,44 @@ abstract final class LocationService {
     dzerothlocationv1location.ListAreasResponse.new,
     idempotency: connect.Idempotency.noSideEffects,
   );
+
+  static const searchLocations = connect.Spec(
+    '/$name/SearchLocations',
+    connect.StreamType.unary,
+    dzerothlocationv1location.SearchLocationsRequest.new,
+    dzerothlocationv1location.SearchLocationsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  static const resolveLocation = connect.Spec(
+    '/$name/ResolveLocation',
+    connect.StreamType.unary,
+    dzerothlocationv1location.ResolveLocationRequest.new,
+    dzerothlocationv1location.ResolveLocationResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  static const listCountries = connect.Spec(
+    '/$name/ListCountries',
+    connect.StreamType.unary,
+    dzerothlocationv1location.ListCountriesRequest.new,
+    dzerothlocationv1location.ListCountriesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  static const listRegions = connect.Spec(
+    '/$name/ListRegions',
+    connect.StreamType.unary,
+    dzerothlocationv1location.ListRegionsRequest.new,
+    dzerothlocationv1location.ListRegionsResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
+
+  static const listCities = connect.Spec(
+    '/$name/ListCities',
+    connect.StreamType.unary,
+    dzerothlocationv1location.ListCitiesRequest.new,
+    dzerothlocationv1location.ListCitiesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
 }

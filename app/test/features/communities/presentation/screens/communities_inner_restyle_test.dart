@@ -601,8 +601,12 @@ void main() {
         textScale: 2,
         textDirection: TextDirection.rtl,
       );
-      await tester.tap(_inPage(find.text('Add a rule')));
+      final add = _inPage(find.widgetWithText(AppPillButton, 'Add a rule'));
+      await tester.ensureVisible(add);
       await tester.pumpAndSettle();
+      await tester.tap(add.hitTestable());
+      await tester.pumpAndSettle();
+      expect(_inPage(find.text('RULE 1')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

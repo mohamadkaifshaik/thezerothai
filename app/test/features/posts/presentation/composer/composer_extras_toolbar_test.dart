@@ -209,21 +209,40 @@ void main() {
       expect(gif(), findsNothing);
     });
 
-    testWidgets('mobile toolbar follows section 5 with app actions', (
+    testWidgets('phone: settings, then chips, then the tool tray in order', (
       tester,
     ) async {
       await open(tester);
-      final xs = [
-        tester.getCenter(find.byTooltip('Add photos')).dx,
-        tester.getCenter(find.byTooltip('Add video')).dx,
-        tester.getCenter(find.byTooltip('Add hashtag')).dx,
-        tester.getCenter(find.byTooltip('Mention someone')).dx,
-        tester.getCenter(find.byTooltip('Schedule post')).dx,
-        tester.getCenter(poll()).dx,
-        tester.getCenter(find.byTooltip('Write an article')).dx,
-        tester.getCenter(gif()).dx,
-      ];
-      expect(xs, orderedEquals([...xs]..sort()));
+      // The settings sit in the page, above the typing shortcuts; the
+      // shortcuts sit on the tray.
+      final hashtag = tester.getCenter(find.byTooltip('Add hashtag'));
+      final mention = tester.getCenter(find.byTooltip('Mention someone'));
+      final schedule = tester.getCenter(find.byTooltip('Schedule post'));
+      expect(mention.dy, hashtag.dy);
+      expect(mention.dx, greaterThan(hashtag.dx));
+      expect(schedule.dy, lessThan(hashtag.dy));
+      // The tray reads like text: left to right, then the next row.
+      final tools = [
+        find.byTooltip('Add photos'),
+        find.byTooltip('Add video'),
+        gif(),
+        poll(),
+        find.byTooltip('Write an article'),
+      ].map(tester.getCenter).toList();
+      for (final tool in tools) {
+        expect(tool.dy, greaterThan(hashtag.dy));
+      }
+      for (var i = 1; i < tools.length; i++) {
+        final (a, b) = (tools[i - 1], tools[i]);
+        expect(
+          b.dy > a.dy || (b.dy == a.dy && b.dx > a.dx),
+          isTrue,
+          reason: 'tool $i follows tool ${i - 1}',
+        );
+      }
+      for (final label in ['Gallery', 'Video', 'GIF', 'Poll', 'Article']) {
+        expect(find.text(label), findsOneWidget);
+      }
     });
 
     testWidgets('the Article button opens the editor; off without posts', (
@@ -531,6 +550,8 @@ void main() {
       tester,
     ) async {
       await openBuilder(tester);
+      await tester.ensureVisible(find.text('1 day, 0 hours, 0 minutes'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('1 day, 0 hours, 0 minutes'));
       await tester.pumpAndSettle();
       expect(find.text('Days'), findsOneWidget);
@@ -681,6 +702,7 @@ void main() {
               await tester.ensureVisible(poll());
               await tester.tap(poll());
               await tester.pumpAndSettle();
+              await tester.ensureVisible(find.text('Add a choice'));
               await tester.tap(find.text('Add a choice'));
               await tester.pumpAndSettle();
               await tester.ensureVisible(find.text('Add a choice'));
@@ -700,14 +722,14 @@ void main() {
   });
 
   group('accessibility and layout', () {
-    testWidgets('labelled, 44dp mobile targets', (tester) async {
+    testWidgets('labelled, 56dp tray targets', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester);
       expect(tester.getSemantics(inner(gif())).tooltip, 'Add a GIF');
       expect(tester.getSemantics(inner(poll())).tooltip, 'Add poll');
       for (final b in [gif(), poll()]) {
         final size = tester.getSize(inner(b));
-        expect(size, const Size.square(44));
+        expect(size, const Size.square(56));
       }
       handle.dispose();
     });

@@ -437,6 +437,37 @@ void main() {
   group('a foreground message push', () {
     final flags = {'notifications', 'messaging'};
 
+    testWidgets('a delayed push cannot enter a new session of the same user', (
+      tester,
+    ) async {
+      final lookup = Completer<pb.Conversation?>();
+      when(() => messagingRepo.cachedConversation(conv))
+          .thenAnswer((_) => lookup.future);
+      await pump(
+        tester,
+        auth: authed,
+        onboarding: ready(flags: flags),
+      );
+      await settle(tester);
+      messaging.foreground.add(
+        PushMessage(type: 'message', conversationId: conv),
+      );
+      await tester.pump();
+      verify(() => messagingRepo.cachedConversation(conv)).called(1);
+      authStates.add(const AuthState(status: AuthStatus.unauthenticated));
+      await tester.pump();
+      authStates.add(authed);
+      await tester.pump();
+      lookup.complete(cachedRow(unread: 0));
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('foreground-message-banner')),
+        findsNothing,
+      );
+      expect(messagesBadge(tester).state, 0);
+    });
+
     testWidgets('adds one to the Messages badge and leaves the notifications '
         'badge alone', (tester) async {
       await pump(

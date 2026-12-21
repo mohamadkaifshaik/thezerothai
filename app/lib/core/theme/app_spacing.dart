@@ -13,6 +13,57 @@ abstract final class AppFollowRequests {
   ];
 }
 
+/// The colour of one tile in the phone composer's attachment tray.
+enum ComposerTrayTone { blue, green, cyan, pink, amber, violet }
+
+/// The phone composer's attachment tray: a pastel circle per tile with its
+/// icon in a deeper shade of the same hue (at least 3:1 on the circle), and
+/// on dark a tinted circle with a lighter icon.
+abstract final class AppComposerTray {
+  static const _ink = {
+    ComposerTrayTone.blue: Color(0xFF2F6FDB),
+    ComposerTrayTone.green: Color(0xFF1E8A4C),
+    ComposerTrayTone.cyan: Color(0xFF13809E),
+    ComposerTrayTone.pink: Color(0xFFC42F5E),
+    ComposerTrayTone.amber: Color(0xFFA86F00),
+    ComposerTrayTone.violet: Color(0xFF7446D4),
+  };
+  static const _fill = {
+    ComposerTrayTone.blue: Color(0xFFE3ECFB),
+    ComposerTrayTone.green: Color(0xFFDDF3E4),
+    ComposerTrayTone.cyan: Color(0xFFDDF1F8),
+    ComposerTrayTone.pink: Color(0xFFFBE3EA),
+    ComposerTrayTone.amber: Color(0xFFFDF1D6),
+    ComposerTrayTone.violet: Color(0xFFECE5FB),
+  };
+
+  /// The tray's raised sheet: white on light, the raised surface on dark.
+  static Color sheet(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light
+        ? AppPalette.white
+        : theme.colorScheme.surfaceContainerHigh;
+  }
+
+  /// The soft shadow above the sheet.
+  static const sheetShadow = Color(0x140D1B24);
+
+  /// The circle and icon colours of a tile.
+  static (Color fill, Color ink) tone(
+    BuildContext context,
+    ComposerTrayTone tone,
+  ) {
+    final ink = _ink[tone]!;
+    if (Theme.of(context).brightness == Brightness.light) {
+      return (_fill[tone]!, ink);
+    }
+    return (
+      ink.withValues(alpha: 0.24),
+      Color.lerp(ink, AppPalette.white, 0.5)!,
+    );
+  }
+}
+
 abstract final class AppPostDetail {
   static const ruleLight = Color(0xFFE6EAEE);
   static const controlBorderLight = Color(0xFFCBD5E1);
@@ -24,19 +75,12 @@ abstract final class AppPostDetail {
   static const authorFillLight = Color(0xFFCCFBF1);
   static const authorInkLight = Color(0xFF115E59);
 
-  static Color rule(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? ruleLight
-        : theme.colorScheme.outlineVariant;
-  }
+  /// [AppColors.rule] of the current theme.
+  static Color rule(BuildContext context) => context.appColors.rule;
 
-  static Color controlBorder(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.brightness == Brightness.light
-        ? controlBorderLight
-        : theme.colorScheme.outline;
-  }
+  /// [AppColors.controlBorder] of the current theme.
+  static Color controlBorder(BuildContext context) =>
+      context.appColors.controlBorder;
 
   /// The phone "Post your reply" bar (the photo viewer's, in the app's
   /// theme): white in light, a raised surface in dark.
@@ -528,6 +572,10 @@ abstract final class AppSize {
 
   /// Max width of a dialog, and of the composer dialogs.
   static const double dialogMax = 560;
+
+  /// A form dialog whose fields scroll inside it (Edit links): its height
+  /// before the window and the keyboard shorten it.
+  static const double formDialogHeight = 640;
   static const double composerDialogMax = 600;
 
   /// Tallest the composer dialogs grow: `min(85 % of H, this)`.

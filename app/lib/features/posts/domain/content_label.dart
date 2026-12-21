@@ -4,12 +4,6 @@ import '../../../gen/dzeroth/posts/v1/posts.pbenum.dart' as pb;
 /// Wire name of `FEATURE_CONTENT_LABELS` in `GetMeResponse.enabled_features`.
 const kFeatureContentLabels = 'content_labels';
 
-/// Wire name of `FEATURE_CONTENT_DISCLOSURE` in `GetMeResponse.enabled_features`.
-const kFeatureContentDisclosure = 'content_disclosure';
-
-/// Wire name of `FEATURE_FEED_EXPLAINER` in `GetMeResponse.enabled_features`.
-const kFeatureFeedExplainer = 'feed_explainer';
-
 /// Wire name of `FEATURE_TRANSPARENT_REPLIES` in `GetMeResponse.enabled_features`.
 const kFeatureTransparentReplies = 'transparent_replies';
 

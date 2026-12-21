@@ -283,8 +283,13 @@ class GroupChats {
   /// uses them for the "Alex: ..." prefix of a group row.
   final Map<String, String> _names = {};
 
+  int _session = 0;
+
   /// Clears in-memory session caches on account switch or sign-out.
   void clearSession() {
+    _session++;
+    _syncRunning.clear();
+    _syncQueued.clear();
     _names.clear();
     _crypto?.clearSession();
   }
@@ -530,7 +535,11 @@ class GroupChats {
     if (queued != null) return queued;
     final running = _syncRunning[groupId];
     if (running == null) return _startSync(crypto, groupId);
+    final session = _session;
     final next = running.then<void>((_) {}, onError: (Object _) {}).then((_) {
+      if (session != _session) {
+        throw const GroupCryptoException(GroupCryptoFailure.unavailable);
+      }
       _syncQueued.remove(groupId);
       return _startSync(crypto, groupId);
     });
@@ -837,8 +846,10 @@ class GroupChats {
     final crypto = _crypto;
     if (crypto == null) return;
     try {
+      final session = _session;
       await crypto.joinFromWelcomes();
-      await _sync(crypto, groupId);
+      if (session != _session || !await crypto.isJoined(groupId)) return;
+      if (session == _session) await _sync(crypto, groupId);
     } on GroupCryptoException {
       // Not joined or not ready: the next open tries again.
     } on AppException {

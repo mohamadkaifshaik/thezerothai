@@ -595,6 +595,22 @@ extension _ThreadViewBuilders on _ThreadViewState {
       );
     }
 
+    Widget deviceNotice() {
+      const line = ThreadReadOnlyLine(text: kNotOnThisDeviceText);
+      if (encryption != EncryptionAccess.unsupported) return line;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          line,
+          TextButton(
+            onPressed: () =>
+                context.push<void>(AppRouter.encryptionSettingsPath),
+            child: const Text(kUnsupportedEncryptionHelp),
+          ),
+        ],
+      );
+    }
+
     final bannerBuilder = widget.bannerBuilder;
     // The sender's waiting note promises sends, so read-only mode (no Accept)
     // shows only the received-request banner.
@@ -621,10 +637,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
         case ThreadBottom.notOnThisDevice:
           return Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              const ThreadReadOnlyLine(text: kNotOnThisDeviceText),
-              banner,
-            ],
+            children: [deviceNotice(), banner],
           );
         case ThreadBottom.statusCard:
           return ConnectedThreadStatusBanner(child: banner);
@@ -635,7 +648,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
 
     switch (kind) {
       case ThreadBottom.notOnThisDevice:
-        return const ThreadReadOnlyLine(text: kNotOnThisDeviceText);
+        return deviceNotice();
       case ThreadBottom.statusCard:
         return ConstrainedBox(
           constraints: BoxConstraints(

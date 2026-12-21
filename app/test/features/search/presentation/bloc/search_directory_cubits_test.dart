@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:dzeroth/features/search/data/recent_searches_store.dart';
+import 'package:dzeroth/features/search/presentation/bloc/search_suggestions_cubit.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/search/data/search_repository.dart';
@@ -12,7 +17,37 @@ import '../../../../support/fakes/fake_search_repository.dart';
 import '../../../../support/fixtures/posts_fixtures.dart';
 import '../../../../support/rigs/search_directory_rig.dart';
 
+class _History extends Mock implements RecentSearchesStore {}
+
 void main() {
+  test('late reads after clear and close are ignored', () async {
+    final store = _History();
+    final c = SearchSuggestionsCubit(
+      repository: FakeSearchRepository(),
+      store: store,
+      uid: 'u',
+      trendsEnabled: false,
+    );
+    final first = Completer<List<String>>();
+    final last = Completer<List<String>>();
+    var reads = 0;
+    when(() => store.read('u'))
+        .thenAnswer((_) => ++reads == 1 ? first.future : last.future);
+    when(() => store.clear('u')).thenAnswer((_) async {});
+    when(() => store.add('u', 'x')).thenAnswer((_) async {});
+    final initial = c.loadRecents();
+    await c.clearRecents();
+    first.complete(['stale']);
+    await initial;
+    expect(c.state.recents, isEmpty);
+    final pending = c.remember('x');
+    await pumpEventQueue();
+    await c.close();
+    last.complete(['x']);
+    await pending;
+    expect(c.state.recents, isEmpty);
+  });
+
   group('SearchResultsCubit from_following', () {
     late FakeSearchRepository repo;
 

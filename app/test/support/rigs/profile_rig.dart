@@ -333,11 +333,7 @@ class W3ProfileRig {
           tester.getTopLeft(bar).dy <= appBarBottom(tester) + 0.5) {
         return;
       }
-      await tester.drag(
-        find.byType(NestedScrollView),
-        const Offset(0, -500),
-        warnIfMissed: false,
-      );
+      await tester.drag(find.byType(NestedScrollView), const Offset(0, -500));
       await tester.pumpAndSettle();
     }
     fail('the tab bar never pinned under the app bar');

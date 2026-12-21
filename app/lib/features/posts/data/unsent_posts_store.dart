@@ -153,6 +153,10 @@ class UnsentPostsStore {
        keepsPhotoBytes = keepsPhotoBytes ?? !kIsWeb && !_db.keepsNothing;
 
   final AppDatabase _db;
+
+  /// A successful write here still disappears when the app closes.
+  bool get sessionOnly => _db.sessionOnly;
+
   final DateTime Function() _now;
 
   /// False on the web (and with the keep-nothing database): photos are not
@@ -253,9 +257,10 @@ class UnsentPostsStore {
 
   /// Updates what the send knows (its key, how it ended, the media ids of its
   /// finished uploads) and keeps everything else, the photo bytes included.
-  /// No-op when the post is not stored. [mediaIds] is parallel to the stored
+  /// Returns false if the session ended or the post is no longer stored.
+  /// [mediaIds] is parallel to the stored
   /// photos; null leaves them as they are.
-  Future<void> updateSend(
+  Future<bool> updateSend(
     String uid,
     String postId, {
     required int epoch,
@@ -270,21 +275,23 @@ class UnsentPostsStore {
     List<String>? mediaIds,
   }) {
     return _db.transaction(() async {
-      if (!_db.sessionEpoch.allows(epoch)) return;
-      await (_db.update(
-        _db.unsentPostEntries,
-      )..where((t) => t.uid.equals(uid) & t.postId.equals(postId))).write(
-        UnsentPostEntriesCompanion(
-          sendKey: Value(key),
-          keyStartedAt: Value(keyStartedAt),
-          keyUsed: Value(keyUsed),
-          keyAmbiguous: Value(ambiguous),
-          errorText: Value(errorText),
-          canRetry: Value(canRetry),
-          needsVerify: Value(needsVerify),
-          clearFlags: Value(clearFlags),
-        ),
-      );
+      if (!_db.sessionEpoch.allows(epoch)) return false;
+      final changed =
+          await (_db.update(
+            _db.unsentPostEntries,
+          )..where((t) => t.uid.equals(uid) & t.postId.equals(postId))).write(
+            UnsentPostEntriesCompanion(
+              sendKey: Value(key),
+              keyStartedAt: Value(keyStartedAt),
+              keyUsed: Value(keyUsed),
+              keyAmbiguous: Value(ambiguous),
+              errorText: Value(errorText),
+              canRetry: Value(canRetry),
+              needsVerify: Value(needsVerify),
+              clearFlags: Value(clearFlags),
+            ),
+          );
+      if (changed != 1) return false;
       if (mediaIds != null) {
         for (var i = 0; i < mediaIds.length; i++) {
           await (_db.update(_db.unsentPostPhotoEntries)..where(
@@ -298,6 +305,7 @@ class UnsentPostsStore {
               );
         }
       }
+      return true;
     });
   }
 

@@ -13,11 +13,13 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     bool newPost = true,
+    bool enabled = true,
     bool searchElsewhere = true,
     Widget body = const SizedBox.expand(),
   }) async {
     await tester.pumpWidget(
       MaterialApp(
+        builder: (_, child) => TickerMode(enabled: enabled, child: child!),
         home: Scaffold(
           body: ShellShortcuts(
             onNewPost: newPost ? () => calls.add('new post') : null,
@@ -42,6 +44,21 @@ void main() {
       ),
     );
   }
+
+  testWidgets('hidden routes ignore global keys and forget pending chords', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await pump(tester, enabled: false);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    await pump(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyH);
+    expect(calls, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+    expect(calls, ['new post']);
+  });
 
   testWidgets('n opens a new post', (tester) async {
     await pump(tester);
@@ -108,6 +125,10 @@ void main() {
     expect(find.text('New post'), findsOneWidget);
     expect(find.text('Go to Messages'), findsOneWidget);
     expect(find.text('g then m'), findsOneWidget);
+    expect(find.text('Like the selected post'), findsOneWidget);
+    expect(find.text('Reply to the selected post'), findsOneWidget);
+    expect(find.text('Bookmark the selected post'), findsOneWidget);
+    expect(find.text('Back to top, or show new posts'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
     expect(calls, isEmpty);
@@ -172,6 +193,56 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
     expect(steps, [1, -1]);
   });
+
+  testWidgets('. asks the feed on screen for its top', (tester) async {
+    final tops = <String>[];
+    await pump(tester, body: _TopProbe(onTop: () => tops.add('top')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.period, character: '.');
+    expect(tops, ['top']);
+  });
+
+  testWidgets('. with Ctrl held is not a shortcut', (tester) async {
+    final tops = <String>[];
+    await pump(tester, body: _TopProbe(onTop: () => tops.add('top')));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.period, character: '.');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    expect(tops, isEmpty);
+  });
+}
+
+class _TopProbe extends StatefulWidget {
+  const _TopProbe({required this.onTop});
+
+  final VoidCallback onTop;
+
+  @override
+  State<_TopProbe> createState() => _TopProbeState();
+}
+
+class _TopProbeState extends State<_TopProbe> {
+  ShellKeyboardSignal? _signal;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _signal?.removeListener(_answer);
+    _signal = ShellKeyboardScope.maybeOf(context)?.top?..addListener(_answer);
+  }
+
+  void _answer() {
+    widget.onTop();
+    _signal!.claim();
+  }
+
+  @override
+  void dispose() {
+    _signal?.removeListener(_answer);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
 
 class _FeedProbe extends StatefulWidget {

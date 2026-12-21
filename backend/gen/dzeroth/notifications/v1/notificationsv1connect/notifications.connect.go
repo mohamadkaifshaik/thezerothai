@@ -109,11 +109,11 @@ type NotificationServiceClient interface {
 	// behaviour). Reads users/{caller}/settings/notifications (1 read). Rate limit: default per-minute bucket.
 	GetNotificationPrefs(context.Context, *connect.Request[v1.GetNotificationPrefsRequest]) (*connect.Response[v1.GetNotificationPrefsResponse], error)
 	// Replaces the caller's push preferences (every group of fields 1-5 is sent; false = push off for that group; the
-	// fields added later, 6-8, keep their stored value when unset, so an older client never clears them). Same flags as
+	// fields added later, 6-9, keep their stored value when unset, so an older client never clears them). Same flags as
 	// GetNotificationPrefs. The in-app list and the badge are never affected: a muted group still writes its row, only the
 	// FCM push is skipped. The fan-out reads the preference through a 60 s per-instance cache, so another instance can keep
-	// pushing for up to 60 s after the change. Idempotent by state (a full replace; an update equal to the stored value
-	// writes nothing); idempotency_key is format-validated (VALIDATION when malformed) but not stored. A caller without a
+	// pushing for up to 60 s after the change. The server binds each key to one update for 24 hours. A retry returns the
+	// current settings. A different update with the same key returns IDEMPOTENCY_KEY_REUSED. A caller without a
 	// profile => FAILED_PRECONDITION + PROFILE_REQUIRED. Rate limit: default per-minute bucket.
 	UpdateNotificationPrefs(context.Context, *connect.Request[v1.UpdateNotificationPrefsRequest]) (*connect.Response[v1.UpdateNotificationPrefsResponse], error)
 }
@@ -250,11 +250,11 @@ type NotificationServiceHandler interface {
 	// behaviour). Reads users/{caller}/settings/notifications (1 read). Rate limit: default per-minute bucket.
 	GetNotificationPrefs(context.Context, *connect.Request[v1.GetNotificationPrefsRequest]) (*connect.Response[v1.GetNotificationPrefsResponse], error)
 	// Replaces the caller's push preferences (every group of fields 1-5 is sent; false = push off for that group; the
-	// fields added later, 6-8, keep their stored value when unset, so an older client never clears them). Same flags as
+	// fields added later, 6-9, keep their stored value when unset, so an older client never clears them). Same flags as
 	// GetNotificationPrefs. The in-app list and the badge are never affected: a muted group still writes its row, only the
 	// FCM push is skipped. The fan-out reads the preference through a 60 s per-instance cache, so another instance can keep
-	// pushing for up to 60 s after the change. Idempotent by state (a full replace; an update equal to the stored value
-	// writes nothing); idempotency_key is format-validated (VALIDATION when malformed) but not stored. A caller without a
+	// pushing for up to 60 s after the change. The server binds each key to one update for 24 hours. A retry returns the
+	// current settings. A different update with the same key returns IDEMPOTENCY_KEY_REUSED. A caller without a
 	// profile => FAILED_PRECONDITION + PROFILE_REQUIRED. Rate limit: default per-minute bucket.
 	UpdateNotificationPrefs(context.Context, *connect.Request[v1.UpdateNotificationPrefsRequest]) (*connect.Response[v1.UpdateNotificationPrefsResponse], error)
 }

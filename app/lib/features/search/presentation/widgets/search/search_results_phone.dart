@@ -79,7 +79,7 @@ class _FilterChipLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Center(
@@ -125,9 +125,7 @@ class SearchResultsPhonePeople extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final muted = light
-        ? AppPostDetail.mutedLight
-        : theme.colorScheme.onSurfaceVariant;
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -262,8 +260,8 @@ class SearchResultsPhonePost extends StatelessWidget {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
     final scheme = theme.colorScheme;
-    final ink = light ? AppPostDetail.inkLight : scheme.onSurface;
-    final muted = light ? AppPostDetail.mutedLight : scheme.onSurfaceVariant;
+    final ink = scheme.onSurface;
+    final muted = scheme.onSurfaceVariant;
     final post = view.post;
     final author = applyUserSummaryOverlay(
       post.author,
@@ -345,9 +343,7 @@ class SearchResultsPhonePost extends StatelessWidget {
                         style: bodyStyle,
                         highlight: (
                           pattern: match,
-                          fill: light
-                              ? AppThread.highlight
-                              : scheme.primaryContainer,
+                          fill: context.appColors.tealTint,
                           ink: light
                               ? AppPalette.tealText
                               : scheme.onPrimaryContainer,

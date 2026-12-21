@@ -441,7 +441,9 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Change handle').last);
       await tester.pump();
 
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel').first);
+      await tester.pump(const Duration(milliseconds: 300));
+      final cancel = find.widgetWithText(AppPillButton, 'Cancel');
+      expect(tester.widget<AppPillButton>(cancel).onPressed, isNull);
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Change handle'), findsWidgets);
       expect(find.text('settings'), findsNothing);

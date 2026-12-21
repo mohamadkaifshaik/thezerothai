@@ -80,10 +80,17 @@ const Duration kCacheOpenTimeout = Duration(seconds: 6);
 /// to the pure-Dart session cache.
 const Duration kInMemoryCacheOpenTimeout = Duration(seconds: 4);
 
+/// The least start-up gives the storage stage: both fallbacks above, plus a
+/// margin for the session cache, so the stage never times out while a
+/// fallback can still answer.
+final Duration kStorageStageTimeout =
+    kCacheOpenTimeout + kInMemoryCacheOpenTimeout + const Duration(seconds: 3);
+
 Future<OpenedCacheDatabase> openCacheDatabase({
   required String? restoredUid,
   AppDatabase Function() openOnDisk = AppDatabase.new,
   QueryExecutor Function() inMemoryExecutor = inMemoryCacheExecutor,
+  AppDatabase Function() openSession = AppDatabase.keepingNothing,
   Duration onDiskTimeout = kCacheOpenTimeout,
   Duration inMemoryTimeout = kInMemoryCacheOpenTimeout,
 }) async {
@@ -97,7 +104,7 @@ Future<OpenedCacheDatabase> openCacheDatabase({
     unawaited(_closeFailed(onDisk));
     AppDatabase? inMemory;
     try {
-      final database = inMemory = AppDatabase(inMemoryExecutor());
+      final database = inMemory = AppDatabase.inMemory(inMemoryExecutor());
       await database.claimCacheFor(restoredUid).timeout(inMemoryTimeout);
       return OpenedCacheDatabase(
         database,
@@ -107,9 +114,20 @@ Future<OpenedCacheDatabase> openCacheDatabase({
     } catch (_) {
       unawaited(_closeFailed(inMemory));
     }
-    final nothing = AppDatabase.keepingNothing();
-    await nothing.claimCacheFor(restoredUid);
-    return OpenedCacheDatabase(nothing, failure: failure, failureStack: stack);
+    final session = openSession();
+    try {
+      await session.claimCacheFor(restoredUid);
+      return OpenedCacheDatabase(
+        session,
+        failure: failure,
+        failureStack: stack,
+      );
+    } catch (_) {
+      // There is no further fallback. Preserve the claim error for startup
+      // recovery and never expose an unclaimed session cache.
+      await _closeFailed(session);
+      rethrow;
+    }
   }
 }
 

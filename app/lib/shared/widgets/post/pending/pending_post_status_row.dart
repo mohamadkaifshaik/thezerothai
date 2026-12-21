@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../features/posts/presentation/drafts/pending_posts_cubit.dart';
+
+const kMemoryOnlyWarning =
+    'This post is only in memory. Closing the app will lose it.';
 
 /// What a row says when the photos of a waiting or failed post could not be
 /// saved on this device.
@@ -38,6 +42,7 @@ class PendingPostStatusRow extends StatefulWidget {
     super.key,
     required this.post,
     this.onRetry,
+    this.onRetrySaving,
     this.onEdit,
     this.onDismiss,
     this.onVerify,
@@ -46,6 +51,7 @@ class PendingPostStatusRow extends StatefulWidget {
 
   final PendingPost post;
   final VoidCallback? onRetry;
+  final VoidCallback? onRetrySaving;
   final VoidCallback? onEdit;
   final VoidCallback? onDismiss;
   final VoidCallback? onVerify;
@@ -54,7 +60,23 @@ class PendingPostStatusRow extends StatefulWidget {
   final VoidCallback? onUndo;
 
   /// The words for the status line.
-  static String statusText(PendingPost p, {int? seconds}) {
+  static String statusText(PendingPost p, {int? seconds}) =>
+      _withStorage(p, _status(p, seconds));
+
+  static String _withStorage(PendingPost p, String text) {
+    if (p.status == PendingPostStatus.posted) return text;
+    final suffix = p.memoryOnly
+        ? kMemoryOnlyWarning
+        : p.storage == PendingPostStorage.full &&
+              (p.status == PendingPostStatus.waiting ||
+                  p.status == PendingPostStatus.failed)
+        ? 'Saved on this device.'
+        : null;
+    if (suffix == null) return text;
+    return text.endsWith('.') ? '$text $suffix' : '$text. $suffix';
+  }
+
+  static String _status(PendingPost p, int? seconds) {
     switch (p.status) {
       case PendingPostStatus.holding:
         return 'Sending in ${seconds ?? p.holdSeconds}s';
@@ -81,7 +103,10 @@ class PendingPostStatusRow extends StatefulWidget {
   }
 
   /// What a screen reader announces when the status changes: the state only.
-  static String announcement(PendingPost p) {
+  static String announcement(PendingPost p) =>
+      _withStorage(p, _announcement(p));
+
+  static String _announcement(PendingPost p) {
     switch (p.status) {
       // Said once, when the row appears: the ticking numbers are not.
       case PendingPostStatus.holding:
@@ -92,7 +117,8 @@ class PendingPostStatusRow extends StatefulWidget {
       case PendingPostStatus.posted:
         return p.notice == null ? 'Posted' : 'Posted. ${p.notice}';
       case PendingPostStatus.failed:
-        return "Couldn't post. ${p.error ?? ''}".trim();
+        final base = "Couldn't post. ${p.error ?? ''}".trim();
+        return p.photosNotSaved ? '$base ${_notSavedSpoken(p)}' : base;
       case PendingPostStatus.sending:
         // A post that has waited keeps its waiting announcement while it is
         // tried again, so the live region says nothing new until it is
@@ -159,10 +185,25 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
     super.dispose();
   }
 
+  Future<void> _copyText() async {
+    String message;
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.post.text));
+      message = 'Post text copied.';
+    } catch (_) {
+      message = 'Couldn’t copy post text.';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
     final onRetry = widget.onRetry;
+    final onRetrySaving = widget.onRetrySaving;
     final onEdit = widget.onEdit;
     final onDismiss = widget.onDismiss;
     final onVerify = widget.onVerify;
@@ -324,9 +365,18 @@ class _PendingPostStatusRowState extends State<PendingPostStatusRow> {
               ),
             ],
             if (failed || waiting)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
                 children: [
+                  if (post.memoryOnly && post.text.isNotEmpty)
+                    action('Copy text', 'Copy text of $about', _copyText),
+                  if (post.storage == PendingPostStorage.saveFailed &&
+                      onRetrySaving != null)
+                    action(
+                      'Retry saving',
+                      'Retry saving $about on this device',
+                      onRetrySaving,
+                    ),
                   if (failed && post.needsVerify && onVerify != null)
                     action('Verify email', 'Verify email for $about', onVerify),
                   if (onEdit != null)

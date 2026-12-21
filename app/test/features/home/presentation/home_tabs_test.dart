@@ -45,7 +45,9 @@ import '../../../support/fakes/fake_push_opt_in_store.dart';
 import '../../../support/fakes/fake_transport.dart';
 import '../../../support/rigs/theme_harness.dart';
 import '../../../support/fixtures/timeline_fixtures.dart';
+
 import 'package:dzeroth/shared/widgets/primitives/buttons/app_round_action.dart';
+
 import '../../../support/helpers/dz_finders.dart';
 import '../../../support/helpers/ui_tooltip_finder.dart';
 
@@ -126,10 +128,11 @@ void main() {
         pageToken: any(named: 'pageToken'),
       ),
     ).thenAnswer((_) async => ListsPage(lists: ownLists));
-    when(() => lists.getList(any())).thenAnswer((i) async {
-      final id = i.positionalArguments.first as String;
-      return _info(id, 'Named $id');
-    });
+    when(() => lists.getList(any(), publishIf: any(named: 'publishIf')))
+        .thenAnswer((i) async {
+          final id = i.positionalArguments.first as String;
+          return _info(id, 'Named $id');
+        });
     for (final feed in [home, friends, mutuals]) {
       when(() => timeline.sinceRefresh(feed)).thenReturn(null);
       // A tab refreshed moments ago: the tick must not ask again.
@@ -588,7 +591,8 @@ void main() {
       when(() => timeline.sinceRefresh(FeedKey.list('L9'))).thenReturn(null);
       await openHome(tester);
 
-      verify(() => lists.getList('L9')).called(1);
+      verify(() => lists.getList('L9', publishIf: any(named: 'publishIf')))
+          .called(1);
     });
 
     testWidgets('a pinned community tab loads the community feed, not a List', (
@@ -689,7 +693,9 @@ void main() {
       expect(transport.calledProcedures, isEmpty);
       verifyNever(() => timeline.cached(friends));
       verifyNever(() => timeline.refresh(friends));
-      verifyNever(() => lists.getList(any()));
+      verifyNever(
+        () => lists.getList(any(), publishIf: any(named: 'publishIf')),
+      );
       verifyNever(
         () => lists.listUserLists(
           pageSize: any(named: 'pageSize'),

@@ -354,3 +354,124 @@ func getRank(ctx context.Context, repo *FirestoreRepo, uid, key string) (*UserRa
 	}
 	return &r, nil
 }
+
+func TestPublicationAndSameDayMove(t *testing.T) {
+	r, _ := newIntegrationRepo(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	uid := itUID("creator")
+	optIn(t, r, uid, now)
+	score := func(id string) RecordEventParams {
+		p, ok := ScoreDeltaFor(EngagementInput{CreatorUID: uid, ActorUID: itUID("fan"), ContentID: id, Kind: EventPostLike, At: now})
+		if !ok {
+			t.Fatal("score rejected")
+		}
+		if accepted, err := r.RecordScoreEvent(ctx, p); err != nil || !accepted {
+			t.Fatalf("score: %v %v", accepted, err)
+		}
+		return p
+	}
+	old := score("before")
+	svc := NewService(Deps{Repo: r, Now: func() time.Time { return now }, MinCreatorsPerBoard: 1})
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	meta, err := r.GetRollupMeta(ctx)
+	if err != nil || meta == nil || meta.Generation == "" {
+		t.Fatalf("missing generation %v", err)
+	}
+	key := BoardKey(ScopeGlobal, "GLOBAL", WindowWeek, CategoryAll)
+	snap, err := r.GetSnapshot(ctx, key)
+	if err != nil || snap == nil || len(snap.Entries) != 1 || snap.Generation != meta.Generation {
+		t.Fatalf("global board %v %v", snap, err)
+	}
+	if _, _, err := r.SetProfile(ctx, uid, itKey(t), "move", RankingProfile{UID: uid, CountryCode: "IN", StateCode: "IN-MH", DistrictCode: "in.pune"}, now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	fresh := score("after")
+	if n, err := r.RevokeContentEvents(ctx, old.ContentID); err != nil || n != 1 {
+		t.Fatalf("revoke: %d %v", n, err)
+	}
+	b, err := r.GetCreatorWindowScore(ctx, uid, []string{ISTDay(now)})
+	if err != nil || b.TotalPoints != fresh.Delta.TotalPoints {
+		t.Fatalf("post-move points %+v %v", b, err)
+	}
+	if _, err := svc.RunRollup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	oldCtx := withEdition(ctx, meta, nil)
+	previous, err := r.GetSnapshot(oldCtx, key)
+	if err != nil || previous == nil || previous.Generation != meta.Generation {
+		t.Fatalf("mixed generations %v %v", previous, err)
+	}
+	nowBoard, err := r.GetSnapshot(ctx, key)
+	if err != nil || nowBoard == nil || nowBoard.Generation == meta.Generation {
+		t.Fatalf("stale generation %v %v", nowBoard, err)
+	}
+}
+
+func TestInterruptedPublicationKeepsLastSuccessfulEdition(t *testing.T) {
+	r, _ := newIntegrationRepo(t)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	uid := itUID("reader")
+	key := BoardKey(ScopeGlobal, "GLOBAL", WindowWeek, CategoryAll)
+	snapshot := BoardSnapshot{BoardKey: key, Entries: []SnapshotEntry{{UID: uid, Rank: 1}}}
+	write := func(ctx context.Context, rank int32) {
+		t.Helper()
+		snapshot.Entries[0].Rank = rank
+		if err := r.PutSnapshot(ctx, snapshot); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.PutUserRanks(ctx, []UserRankDoc{{UID: uid, BoardKey: key, Rank: rank, UpdatedAt: now}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Legacy, unversioned documents remain readable during the first upgrade.
+	write(ctx, 1)
+	p := &publication{generation: itUID("worker"), slot: 1, docs: map[string]BoardSnapshot{}}
+	if got, err := r.AcquireLease(ctx, rollupLeaseName, p.generation, now, time.Minute); err != nil || !got {
+		t.Fatalf("acquire lease: %v %v", got, err)
+	}
+	staged := withEdition(ctx, nil, p)
+	write(staged, 2)
+	// A scheduler retry takes over after the original worker stops responding.
+	if got, err := r.AcquireLease(ctx, rollupLeaseName, "retry", now.Add(2*time.Minute), time.Minute); err != nil || !got {
+		t.Fatalf("take over lease: %v %v", got, err)
+	}
+	if err := r.PutUserRanks(staged, []UserRankDoc{{UID: uid, BoardKey: key}}); err == nil {
+		t.Fatal("stale worker could overwrite the replacement's slot")
+	}
+	if err := r.PutRollupMeta(staged, RollupMeta{Boards: []string{key}}); err == nil {
+		t.Fatal("stale worker could publish")
+	}
+	board, err := r.GetSnapshot(ctx, key)
+	if err != nil || board == nil || len(board.Entries) != 1 || board.Entries[0].Rank != 1 {
+		t.Fatalf("partial board exposed: %+v %v", board, err)
+	}
+	ranks, ok, err := r.GetUserRanks(ctx, uid)
+	if err != nil || !ok || ranks[key].Rank != 1 {
+		t.Fatalf("partial personal rank exposed: %+v %v", ranks, err)
+	}
+}
+
+func TestDeletedActorAwardErasure(t *testing.T) {
+	ctx := context.Background()
+	r, _ := newIntegrationRepo(t)
+	now := time.Now().UTC()
+	uid, actor := itUID("creator"), itUID("actor")
+	optIn(t, r, uid, now)
+	p, _ := ScoreDeltaFor(EngagementInput{CreatorUID: uid, ActorUID: actor, ContentID: "post", Kind: EventPostLike, At: now})
+	if ok, err := r.RecordScoreEvent(ctx, p); err != nil || !ok {
+		t.Fatalf("score %v %v", ok, err)
+	}
+	for range 2 {
+		if err := r.PurgeUser(ctx, actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	score, err := r.GetCreatorWindowScore(ctx, uid, []string{ISTDay(now)})
+	if err != nil || score.TotalPoints != 0 {
+		t.Fatalf("erased actor still counted %+v %v", score, err)
+	}
+}

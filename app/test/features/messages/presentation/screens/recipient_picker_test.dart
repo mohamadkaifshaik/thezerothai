@@ -343,6 +343,24 @@ void main() {
       expect(find.byType(RecipientPicker), findsNothing);
     });
 
+    testWidgets('editing the query discards a late handle lookup', (
+      tester,
+    ) async {
+      final rig = _Rig();
+      final reply = Completer<identity.Profile>();
+      when(() => rig.identityRepo.getProfile(handle: 'zed_9'))
+          .thenAnswer((_) => reply.future);
+      await rig.open(tester);
+      await rig.type(tester, 'zed_9');
+      await tester.tap(find.byKey(kRecipientHandleRowKey));
+      await tester.pump();
+      await rig.type(tester, 'user2');
+      reply.complete(identity.Profile(userId: 'u-zed', handle: 'zed_9'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DraftThreadScreen), findsNothing);
+      expect(find.byType(RecipientPicker), findsOneWidget);
+    });
+
     testWidgets('an unknown handle says so, once, and stays', (tester) async {
       final rig = _Rig();
       when(() => rig.identityRepo.getProfile(handle: 'nobody'))

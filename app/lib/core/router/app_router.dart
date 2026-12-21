@@ -401,15 +401,17 @@ class AppRouter {
   // sign-in and onboarding. Web sign-in is popup-only, so the page does not reload in
   // between. Only ever a value [deepLinkTarget] returned.
   String? _pendingTarget;
+  String? _pendingForUid;
+  bool _spendScheduled = false;
 
   /// The auth page (`/sign-in` or `/sign-up`) a cold open asked for while the
   /// session was still unknown; cleared once any auth page or a session is
   /// reached.
   String? _pendingAuthRoute;
 
-  // True once a signed-in visitor has settled on a page: from then on a link
-  // is never stashed again, so signing out and in (maybe as someone else)
-  // goes Home instead of replaying the old location.
+  // A logout refresh can present the same private location more than
+  // once. Keep it separate from an explicitly requested destination.
+  String? _lastPrivatePath;
   bool _landed = false;
 
   static final _deepLinkPatterns = [
@@ -485,43 +487,77 @@ class AppRouter {
   String get _landingPath => _pendingTarget ?? homePath;
 
   String? _redirect(BuildContext context, GoRouterState state) {
-    final result = _resolve(state);
-    // Bookkeeping that is safe to repeat: go_router can call a redirect more
-    // than once for the same location (one auth change and one onboarding
-    // change each refresh it), so landing never consumes the target. Leaving
-    // a shareable location stashes it until the visitor has landed; settling
-    // on any other non-hop page forgets it.
     final from = state.uri.path;
     final hop = _isHopPath(from);
-    if (result != null) {
-      var target = deepLinkTarget(state.uri);
-      if (target == null && from == welcomePath) {
-        final nextParam = state.uri.queryParameters['next'];
-        if (nextParam != null && nextParam.isNotEmpty) {
-          final parsed = Uri.tryParse(nextParam);
-          if (parsed != null) target = deepLinkTarget(parsed);
-        }
-      }
-      if (target != null && !_landed) {
+    final auth = _authBloc.state.status;
+    final signedOut =
+        auth == AuthStatus.unauthenticated || auth == AuthStatus.unknown;
+    // A destination waiting for profile creation belongs to this login.
+    // It cannot follow a sign-out or account switch through an auth hop.
+    final uid = signedOut ? null : _authBloc.state.user?.uid;
+    if (_pendingForUid != null && _pendingForUid != uid) {
+      _pendingTarget = null;
+    }
+    final result = _resolve(state);
+
+    if (signedOut &&
+        from == welcomePath &&
+        state.uri.queryParameters.containsKey('next')) {
+      final next = Uri.tryParse(state.uri.queryParameters['next']!);
+      _pendingTarget = next == null ? null : deepLinkTarget(next);
+    } else if (!hop && result != null) {
+      final target = deepLinkTarget(state.uri);
+      if (signedOut && from == _lastPrivatePath) {
+        // The route being left is never a new login intent. A second
+        // refresh of it must not overwrite a newer link either.
+        if (_pendingTarget == from) _pendingTarget = null;
+      } else {
         _pendingTarget = target;
-      } else if (!hop) {
-        _pendingTarget = null;
       }
     } else if (!hop) {
-      // Only a settled, ready session counts: while GetMe is loading the
-      // visitor may still be bounced to onboarding and must keep the target.
-      // A cached profile shows before this start's GetMe answers
-      // (flagsPending): not settled yet, since that answer can still send
-      // the visitor to a sign-up step the app was closed in.
-      if (_authBloc.state.status == AuthStatus.authenticated &&
-          _onboardingBloc.state.status == OnboardingStatus.ready &&
-          !_onboardingBloc.state.flagsPending) {
-        _landed = true;
+      final settled = _settled(auth);
+      if (auth == AuthStatus.authenticated) {
+        _lastPrivatePath = from;
+        if (settled) _landed = true;
       }
-      if (from != _pendingTarget) _pendingTarget = null;
+      if (from != _pendingTarget) {
+        _pendingTarget = null;
+      } else if (settled) {
+        _spendAfterFrame(from);
+      }
     }
+    _pendingForUid = _pendingTarget == null ? null : uid;
     return result;
   }
+
+  /// Arriving on the target in a settled session spends it, so a link lands
+  /// once and a later welcome or sign-in hop goes Home. Not at once: go_router
+  /// can run the redirect again for the same hop before the frame reports the
+  /// new location (an auth change and an onboarding change each refresh it),
+  /// and that second run must still lead to the target.
+  void _spendAfterFrame(String target) {
+    if (_spendScheduled) return;
+    _spendScheduled = true;
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      _spendScheduled = false;
+      if (_pendingTarget == target) {
+        _pendingTarget = null;
+        _pendingForUid = null;
+      }
+    });
+    binding.ensureVisualUpdate();
+  }
+
+  /// Only a settled, ready session counts: while GetMe is loading the visitor
+  /// may still be bounced to onboarding and must keep the target. A cached
+  /// profile shows before this start's GetMe answers (flagsPending): not
+  /// settled yet, since that answer can still send the visitor to a sign-up
+  /// step the app was closed in.
+  bool _settled(AuthStatus auth) =>
+      auth == AuthStatus.authenticated &&
+      _onboardingBloc.state.status == OnboardingStatus.ready &&
+      !_onboardingBloc.state.flagsPending;
 
   String? _resolve(GoRouterState state) {
     final authState = _authBloc.state;

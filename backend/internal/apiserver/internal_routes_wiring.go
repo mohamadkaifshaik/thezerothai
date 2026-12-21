@@ -42,6 +42,7 @@ type internalRouteDeps struct {
 	notifRepo       *notifications.FirestoreRepo
 	notifFanout     *notifications.Fanout
 	beaconsRepo     *beacons.FirestoreRepo
+	beaconsSvc      beacons.Service
 	realtimeHub     *realtime.Hub
 }
 
@@ -77,7 +78,7 @@ func registerInternalRoutes(routes *routeTable, cfg config.Config, log *slog.Log
 			Now:         time.Now,
 		},
 		beacons.RecurringSweep{
-			Store:       d.beaconsRepo,
+			Store:       beacons.OccurrenceStore{Repo: d.beaconsRepo, Service: d.beaconsSvc, Flags: featureFlags},
 			GloballyOff: func() bool { return featureFlags.GloballyOff(beacons.EthicalEngagementFlagName) },
 			ReadOnly:    cfg.Degraded == config.DegradedReadonly,
 			Log:         log,

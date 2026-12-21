@@ -93,11 +93,26 @@ class EncryptionSettingsScreen extends StatelessWidget {
                   padding:
                       const EdgeInsets.all(AppSpacing.md) +
                       shellBottomInsets(context),
-                  children: const [
+                  children: [
                     HeadlineMessage(
                       title: kEncryptionSettingsUnavailableTitle,
-                      body: kEncryptionSettingsUnavailableBody,
+                      body: access == EncryptionAccess.unsupported
+                          ? kUnsupportedEncryptionBody
+                          : kEncryptionSettingsUnavailableBody,
                     ),
+                    if (access == EncryptionAccess.unsupported) ...[
+                      TextButton(
+                        onPressed: () =>
+                            context.push(AppRouter.encryptionAboutPath),
+                        child: const Text('About encrypted messages'),
+                      ),
+                      if (isFeatureEnabled(context, kFeatureSignInMethods))
+                        TextButton(
+                          onPressed: () =>
+                              context.push(AppRouter.signInMethodsPath),
+                          child: const Text('Sign-in methods'),
+                        ),
+                    ],
                   ],
                 ),
               },

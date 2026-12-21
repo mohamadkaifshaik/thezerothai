@@ -102,11 +102,17 @@ class SearchSuggestionsCubit extends Cubit<SearchSuggestionsState> {
 
   Timer? _timer;
   int _generation = 0;
+  int _history = 0;
 
   /// The field gained focus: read the recents (0 RPCs).
-  Future<void> loadRecents() async {
+  Future<void> loadRecents() => _readHistory(++_history);
+
+  Future<void> _readHistory(int revision) async {
+    if (isClosed || revision != _history) return;
     final recents = await _store.read(uid);
-    if (!isClosed) emit(state.copyWith(recents: recents));
+    if (!isClosed && revision == _history) {
+      emit(state.copyWith(recents: recents));
+    }
   }
 
   /// The text changed.
@@ -177,18 +183,23 @@ class SearchSuggestionsCubit extends Cubit<SearchSuggestionsState> {
 
   /// Puts [canonical] first in the recents. A `SearchQuery.canonical` string.
   Future<void> remember(String canonical) async {
+    final revision = ++_history;
     await _store.add(uid, canonical);
-    if (!isClosed) emit(state.copyWith(recents: await _store.read(uid)));
+    await _readHistory(revision);
   }
 
   Future<void> removeRecent(String query) async {
+    final revision = ++_history;
     await _store.remove(uid, query);
-    if (!isClosed) emit(state.copyWith(recents: await _store.read(uid)));
+    await _readHistory(revision);
   }
 
   Future<void> clearRecents() async {
+    final revision = ++_history;
     await _store.clear(uid);
-    if (!isClosed) emit(state.copyWith(recents: const []));
+    if (!isClosed && revision == _history) {
+      emit(state.copyWith(recents: const []));
+    }
   }
 
   @override

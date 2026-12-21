@@ -12,13 +12,22 @@ abstract interface class ImagePickerService {
   Future<Uint8List?> pickAvatar();
 }
 
+/// Takes one photo with the device camera. Kept apart from
+/// [ImagePickerService] so the many picker fakes need no camera; the app
+/// provides one only where a camera can be opened (Android and iOS).
+abstract interface class CameraPhotoService {
+  /// The photo taken, or null when the camera was closed without one.
+  Future<Uint8List?> takePhoto();
+}
+
 /// `image_picker` implementation. The picker downsizes natively (which keeps
 /// the Dart decode cheap) and, on iOS, hands back JPEG for HEIC photos. It
 /// is not asked to re-encode (`imageQuality`), so JPEG is compressed once,
 /// by the processor, which also does the EXIF strip. HEIC from other
 /// sources (Android, web) is not decodable by the pure-Dart processor and
 /// shows as "Can't use this".
-class PlatformImagePickerService implements ImagePickerService {
+class PlatformImagePickerService
+    implements ImagePickerService, CameraPhotoService {
   PlatformImagePickerService({ImagePicker? picker})
     : _picker = picker ?? ImagePicker();
 
@@ -45,6 +54,16 @@ class PlatformImagePickerService implements ImagePickerService {
       );
     }
     return [for (final file in files.take(limit)) await file.readAsBytes()];
+  }
+
+  @override
+  Future<Uint8List?> takePhoto() async {
+    final file = await _picker.pickImage(
+      source: ImageSource.camera,
+      maxWidth: _maxEdge,
+      maxHeight: _maxEdge,
+    );
+    return file?.readAsBytes();
   }
 
   @override

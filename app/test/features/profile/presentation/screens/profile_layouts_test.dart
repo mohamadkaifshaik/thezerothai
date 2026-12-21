@@ -607,7 +607,6 @@ void main() {
 
       expect(find.byType(ProfileMediaStrip), findsNothing);
     });
-
   });
 
   group('the hero starts at the top of the screen', () {
@@ -627,7 +626,6 @@ void main() {
         await tester.drag(
           find.byType(NestedScrollView),
           const Offset(0, -2000),
-          warnIfMissed: false,
         );
         await tester.pumpAndSettle();
         expect(

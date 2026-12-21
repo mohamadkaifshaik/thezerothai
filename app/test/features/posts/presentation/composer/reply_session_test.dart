@@ -175,7 +175,7 @@ void main() {
     expect(find.text('from the old account'), findsNothing, reason: 'cleared');
     expect(tester.widget<AppPillButton>(reply()).onPressed, isNull);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
-    await tester.tap(reply(), warnIfMissed: false);
+    await tester.tap(reply());
     await tester.pumpAndSettle();
     verifyNothingSent();
     expect(find.text('focal'), findsOneWidget, reason: 'the thread stays');

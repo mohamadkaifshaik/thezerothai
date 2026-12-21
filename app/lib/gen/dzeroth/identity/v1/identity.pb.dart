@@ -51,6 +51,7 @@ class Profile extends $pb.GeneratedMessage {
     DefaultReplyPolicy? defaultReplyPolicy,
     $1.VerificationTier? verificationTier,
     $core.Iterable<SocialLink>? socialLinks,
+    $core.String? locationCityId,
   }) {
     final result = Profile._();
     if (userId != null) result.userId = userId;
@@ -79,6 +80,7 @@ class Profile extends $pb.GeneratedMessage {
       result.defaultReplyPolicy = defaultReplyPolicy;
     if (verificationTier != null) result.verificationTier = verificationTier;
     if (socialLinks != null) result.socialLinks.addAll(socialLinks);
+    if (locationCityId != null) result.locationCityId = locationCityId;
     return result;
   }
 
@@ -125,6 +127,7 @@ class Profile extends $pb.GeneratedMessage {
         enumValues: $1.VerificationTier.values)
     ..pPM<SocialLink>(26, _omitFieldNames ? '' : 'socialLinks',
         subBuilder: SocialLink.$_createMessage)
+    ..aOS(27, _omitFieldNames ? '' : 'locationCityId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -402,6 +405,15 @@ class Profile extends $pb.GeneratedMessage {
   /// at most 1 per platform. Always empty while FEATURE_PROFILE_EXTRAS is globally off.
   @$pb.TagNumber(26)
   $pb.PbList<SocialLink> get socialLinks => $_getList(23);
+
+  @$pb.TagNumber(27)
+  $core.String get locationCityId => $_getSZ(24);
+  @$pb.TagNumber(27)
+  set locationCityId($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(27)
+  $core.bool hasLocationCityId() => $_has(24);
+  @$pb.TagNumber(27)
+  void clearLocationCityId() => $_clearField(27);
 }
 
 /// A single structured social profile link on a user's profile.
@@ -1289,6 +1301,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     DefaultReplyPolicy? defaultReplyPolicy,
     $core.Iterable<SocialLink>? socialLinks,
     $core.bool? updateSocialLinks,
+    $core.String? locationCityId,
   }) {
     final result = UpdateProfileRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1306,6 +1319,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
       result.defaultReplyPolicy = defaultReplyPolicy;
     if (socialLinks != null) result.socialLinks.addAll(socialLinks);
     if (updateSocialLinks != null) result.updateSocialLinks = updateSocialLinks;
+    if (locationCityId != null) result.locationCityId = locationCityId;
     return result;
   }
 
@@ -1340,6 +1354,7 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
     ..pPM<SocialLink>(14, _omitFieldNames ? '' : 'socialLinks',
         subBuilder: SocialLink.$_createMessage)
     ..aOB(15, _omitFieldNames ? '' : 'updateSocialLinks')
+    ..aOS(16, _omitFieldNames ? '' : 'locationCityId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1516,6 +1531,15 @@ class UpdateProfileRequest extends $pb.GeneratedMessage {
   $core.bool hasUpdateSocialLinks() => $_has(13);
   @$pb.TagNumber(15)
   void clearUpdateSocialLinks() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.String get locationCityId => $_getSZ(14);
+  @$pb.TagNumber(16)
+  set locationCityId($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(16)
+  $core.bool hasLocationCityId() => $_has(14);
+  @$pb.TagNumber(16)
+  void clearLocationCityId() => $_clearField(16);
 }
 
 class UpdateProfileResponse extends $pb.GeneratedMessage {
