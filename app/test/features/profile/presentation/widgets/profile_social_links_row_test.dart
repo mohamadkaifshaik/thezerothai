@@ -35,7 +35,9 @@ void main() {
         ),
       );
 
-      expect(find.text('dzeroth.com'), findsOneWidget);
+      // Icon only: the host is not rendered as text.
+      expect(find.text('dzeroth.com'), findsNothing);
+      expect(find.bySemanticsLabel('Website · dzeroth.com'), findsOneWidget);
       expect(find.bySemanticsLabel('X · x.com'), findsOneWidget);
       expect(
         find.bySemanticsLabel('Instagram · instagram.com'),
@@ -44,8 +46,35 @@ void main() {
       // Legacy bio fallback must NOT appear when socialLinks is populated.
       expect(find.bySemanticsLabel('YouTube · youtube.com'), findsNothing);
 
-      await tester.tap(find.text('dzeroth.com'));
+      await tester.tap(find.byIcon(Icons.link_rounded));
       expect(opened, [Uri.parse('https://dzeroth.com')]);
+    });
+
+    testWidgets('website chip has the same 48 x 48 tap area as the icons', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme,
+          home: Scaffold(
+            body: ProfileSocialLinksRow(
+              websiteUri: Uri.parse('https://dzeroth.com'),
+              onOpen: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      final tapArea = tester.getSize(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.link_rounded),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+      expect(tapArea.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+      expect(tapArea.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
     });
 
     testWidgets('falls back to legacy uris when socialLinks is empty', (

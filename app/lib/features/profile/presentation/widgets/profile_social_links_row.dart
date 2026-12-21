@@ -59,9 +59,10 @@ ProfileSocialPlatform socialPlatformFromProto(
 
 /// Horizontal single-row strip for a profile's website and social links.
 ///
-/// When [websiteUri] is provided, renders it as a tappable pill chip showing
-/// [websiteLabel] (or its host). Followed by compact circular brand-icon
-/// buttons for each entry in [socialLinks]. When [socialLinks] is empty, falls
+/// When [websiteUri] is provided, renders it as a tappable link-icon chip
+/// whose tooltip and semantics label carry [websiteLabel] (or its host).
+/// Followed by compact circular brand-icon buttons for each entry in
+/// [socialLinks]. When [socialLinks] is empty, falls
 /// back to [uris] (e.g. legacy bio links) so existing profiles keep clickable
 /// links.
 class ProfileSocialLinksRow extends StatelessWidget {
@@ -194,7 +195,9 @@ class _WebsitePillChip extends StatelessWidget {
             onTap: onTap,
             borderRadius: BorderRadius.circular(AppRadius.pill),
             child: ConstrainedBox(
+              // 48 x 48 like the social icon buttons beside it.
               constraints: const BoxConstraints(
+                minWidth: AppSpacing.minTapTarget,
                 minHeight: AppSpacing.minTapTarget,
               ),
               child: Center(
@@ -209,24 +212,9 @@ class _WebsitePillChip extends StatelessWidget {
                       horizontal: 12,
                       vertical: 8,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.link_rounded, size: 16, color: fgColor),
-                        const SizedBox(width: 6),
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: AppFonts.body,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: fgColor,
-                          ),
-                        ),
-                      ],
-                    ),
+                    // Icon only: a long URL must never take over the row.
+                    // The host stays in the tooltip and semantics label.
+                    child: Icon(Icons.link_rounded, size: 18, color: fgColor),
                   ),
                 ),
               ),
