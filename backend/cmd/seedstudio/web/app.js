@@ -7,6 +7,12 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 
+// Escape text before it goes into innerHTML: handles, post text, file names and server error messages
+// can all hold markup, and this page can change prod data.
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+
 function showToast(msg, isErr = false) {
   const t = $("toast");
   t.textContent = msg;
@@ -115,13 +121,13 @@ async function loadAccountsAndAllowlist() {
   state.accounts.forEach((a) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td><code>${a.accountKey}</code></td>
-      <td>@${a.handle || ""}</td>
-      <td>${a.displayName || ""}</td>
-      <td>${a.niche || ""}</td>
-      <td><code>${a.uid || "—"}</code></td>
+      <td><code>${esc(a.accountKey)}</code></td>
+      <td>@${esc(a.handle)}</td>
+      <td>${esc(a.displayName)}</td>
+      <td>${esc(a.niche)}</td>
+      <td><code>${esc(a.uid || "—")}</code></td>
       <td>${a.paused ? "Paused" : a.uid ? "Active" : "Pending"}</td>
-      <td><button class="btn btn-sm btn-secondary" data-key="${a.accountKey}" data-paused="${a.paused ? "1" : "0"}">${a.paused ? "Resume" : "Pause"}</button></td>
+      <td><button class="btn btn-sm btn-secondary" data-key="${esc(a.accountKey)}" data-paused="${a.paused ? "1" : "0"}">${a.paused ? "Resume" : "Pause"}</button></td>
     `;
     tr.querySelector("button").addEventListener("click", async (ev) => {
       const key = ev.target.dataset.key;
@@ -231,13 +237,13 @@ $("excelFileInput").addEventListener("change", async (ev) => {
     const res = await api("/api/excel/upload", { method: "POST", body: fd });
     $("excelSummary").classList.remove("hidden");
     $("excelCounts").innerHTML = Object.entries(res.counts)
-      .map(([k, v]) => `<span><strong>${k}:</strong> ${v}</span>`).join("");
+      .map(([k, v]) => `<span><strong>${esc(k)}:</strong> ${esc(v)}</span>`).join("");
     const issuesEl = $("excelIssues");
     if (!res.issues || res.issues.length === 0) {
       issuesEl.innerHTML = `<div class="issue-item" style="border-left:3px solid #22c55e;">Validation passed with 0 errors.</div>`;
     } else {
       issuesEl.innerHTML = res.issues.map((i) =>
-        `<div class="issue-item issue-${i.severity}"><strong>[${i.sheet} row ${i.rowNum}]</strong> ${i.field}: ${i.message}</div>`
+        `<div class="issue-item issue-${esc(i.severity)}"><strong>[${esc(i.sheet)} row ${esc(i.rowNum)}]</strong> ${esc(i.field)}: ${esc(i.message)}</div>`
       ).join("");
     }
     showToast("Excel parsed & validated");
@@ -295,7 +301,7 @@ function renderAttachedMedia() {
   state.attachedMedia.forEach((m, idx) => {
     const chip = document.createElement("span");
     chip.className = "chip";
-    chip.innerHTML = `${m.filename} (<code>${m.mediaId.slice(0, 8)}…</code>) <button type="button">&times;</button>`;
+    chip.innerHTML = `${esc(m.filename)} (<code>${esc(m.mediaId.slice(0, 8))}…</code>) <button type="button">&times;</button>`;
     chip.querySelector("button").addEventListener("click", () => {
       state.attachedMedia.splice(idx, 1);
       renderAttachedMedia();
@@ -373,7 +379,7 @@ $("btnUploadCover").addEventListener("click", async () => {
     showToast("Uploading cover image...");
     const res = await api("/api/media/upload", { method: "POST", body: fd });
     state.coverMedia = res;
-    $("artCoverChip").innerHTML = `<span class="chip">${res.filename} (<code>${res.mediaId.slice(0, 8)}…</code>)</span>`;
+    $("artCoverChip").innerHTML = `<span class="chip">${esc(res.filename)} (<code>${esc(res.mediaId.slice(0, 8))}…</code>)</span>`;
     showToast("Cover uploaded (READY)");
   } catch (e) {
     showToast(e.message, true);
@@ -439,14 +445,14 @@ async function loadQueue() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td><code>${new Date(it.dueAt).toISOString().slice(0, 16).replace("T", " ")}</code></td>
-      <td>${it.kind}</td>
-      <td><code>${it.accountKey}</code></td>
-      <td>${it.summary || ""}</td>
-      <td>${it.status}</td>
-      <td>${it.lastError ? `<span style="color:#fca5a5">${it.lastError}</span>` : (it.resultId || "—")}</td>
+      <td>${esc(it.kind)}</td>
+      <td><code>${esc(it.accountKey)}</code></td>
+      <td>${esc(it.summary)}</td>
+      <td>${esc(it.status)}</td>
+      <td>${it.lastError ? `<span style="color:#fca5a5">${esc(it.lastError)}</span>` : esc(it.resultId || "—")}</td>
       <td>
-        ${it.status === "pending" ? `<button class="btn btn-sm btn-primary" data-act="run" data-id="${it.id}">Run Now</button> <button class="btn btn-sm btn-ghost" data-act="cancel" data-id="${it.id}">Cancel</button>` : ""}
-        ${it.status === "failed" ? `<button class="btn btn-sm btn-secondary" data-act="retry" data-id="${it.id}">Retry</button>` : ""}
+        ${it.status === "pending" ? `<button class="btn btn-sm btn-primary" data-act="run" data-id="${esc(it.id)}">Run Now</button> <button class="btn btn-sm btn-ghost" data-act="cancel" data-id="${esc(it.id)}">Cancel</button>` : ""}
+        ${it.status === "failed" ? `<button class="btn btn-sm btn-secondary" data-act="retry" data-id="${esc(it.id)}">Retry</button>` : ""}
       </td>
     `;
     tr.querySelectorAll("button").forEach((b) => {

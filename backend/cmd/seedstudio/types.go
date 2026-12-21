@@ -19,15 +19,15 @@ const (
 
 // EnvProfile configures how Seed Studio talks to a Dzeroth environment.
 type EnvProfile struct {
-	Name            EnvName `json:"name"`
-	APIURL          string  `json:"apiUrl"`
-	ProjectID       string  `json:"projectId"`
+	Name               EnvName `json:"name"`
+	APIURL             string  `json:"apiUrl"`
+	ProjectID          string  `json:"projectId"`
 	WebAPIKey          string  `json:"webApiKey"`
 	AppCheckAppID      string  `json:"appCheckAppId,omitempty"`
 	AppCheckDebugToken string  `json:"appCheckDebugToken,omitempty"`
 	AuthEmulatorURL    string  `json:"authEmulatorUrl,omitempty"`
-	ClientHeader    string  `json:"clientHeader"`
-	PaceMillis      int     `json:"paceMillis"`
+	ClientHeader       string  `json:"clientHeader"`
+	PaceMillis         int     `json:"paceMillis"`
 }
 
 // VaultAccount holds local-only credentials and runtime state for one managed account.
@@ -183,22 +183,22 @@ type ValidationIssue struct {
 
 // QueueItem is a persisted item in the local drip queue (.seedstudio/queue.json).
 type QueueItem struct {
-	ID            string          `json:"id"`
-	Env           EnvName         `json:"env"`
-	Kind          string          `json:"kind"` // "post" | "article" | "interaction"
-	AccountKey    string          `json:"accountKey"`
-	SourceRowID   string          `json:"sourceRowId,omitempty"`
-	Summary       string          `json:"summary"`
-	DueAt         time.Time       `json:"dueAt"`
-	Status        string          `json:"status"` // "pending" | "running" | "done" | "failed" | "cancelled"
-	ResultID      string          `json:"resultId,omitempty"`
-	LastError     string          `json:"lastError,omitempty"`
-	Attempts      int             `json:"attempts"`
-	CreatedAt     time.Time       `json:"createdAt"`
-	ExecutedAt    *time.Time      `json:"executedAt,omitempty"`
-	PostPayload   *PostRow        `json:"postPayload,omitempty"`
-	ArticleData   *ArticleRow     `json:"articleData,omitempty"`
-	InteractData  *InteractionRow `json:"interactData,omitempty"`
+	ID           string          `json:"id"`
+	Env          EnvName         `json:"env"`
+	Kind         string          `json:"kind"` // "post" | "article" | "interaction"
+	AccountKey   string          `json:"accountKey"`
+	SourceRowID  string          `json:"sourceRowId,omitempty"`
+	Summary      string          `json:"summary"`
+	DueAt        time.Time       `json:"dueAt"`
+	Status       string          `json:"status"` // "pending" | "running" | "done" | "failed" | "cancelled"
+	ResultID     string          `json:"resultId,omitempty"`
+	LastError    string          `json:"lastError,omitempty"`
+	Attempts     int             `json:"attempts"`
+	CreatedAt    time.Time       `json:"createdAt"`
+	ExecutedAt   *time.Time      `json:"executedAt,omitempty"`
+	PostPayload  *PostRow        `json:"postPayload,omitempty"`
+	ArticleData  *ArticleRow     `json:"articleData,omitempty"`
+	InteractData *InteractionRow `json:"interactData,omitempty"`
 }
 
 // SyncOptions selects which Excel tabs to sync in a run.

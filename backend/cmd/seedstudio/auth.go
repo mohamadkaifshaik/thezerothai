@@ -113,14 +113,27 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 		return VaultAccount{}, fmt.Errorf("init firebase auth: %w", err)
 	}
 
+	// Only ever update a Firebase user this vault created (matched by its stored UID). An email that already
+	// belongs to someone else — a real user, or a typo that hits one — must never have its password reset
+	// or be marked verified, so refuse instead of adopting it.
 	var u *fbauth.UserRecord
 	if acc.UID != "" {
 		u, err = fbClient.GetUser(ctx, acc.UID)
+		if err != nil && !fbauth.IsUserNotFound(err) {
+			return VaultAccount{}, fmt.Errorf("look up firebase user %s: %w", acc.UID, err)
+		}
 	}
 	if u == nil {
-		u, err = fbClient.GetUserByEmail(ctx, acc.Email)
+		existing, lookupErr := fbClient.GetUserByEmail(ctx, acc.Email)
+		switch {
+		case lookupErr == nil && existing != nil:
+			return VaultAccount{}, fmt.Errorf("email %s already belongs to Firebase user %s, which this Seed Studio vault did not create; refusing to change its password", acc.Email, existing.UID)
+		case lookupErr != nil && !fbauth.IsUserNotFound(lookupErr):
+			return VaultAccount{}, fmt.Errorf("look up firebase user by email %s: %w", acc.Email, lookupErr)
+		}
+		err = nil
 	}
-	if err != nil || u == nil {
+	if u == nil {
 		params := (&fbauth.UserToCreate{}).
 			Email(acc.Email).
 			Password(acc.Password).

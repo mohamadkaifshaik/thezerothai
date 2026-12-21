@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -71,7 +72,37 @@ func (s *Server) Handler() http.Handler {
 
 	sub, _ := fs.Sub(webAssets, "web")
 	mux.Handle("/", http.FileServer(http.FS(sub)))
-	return mux
+	return localOnly(mux)
+}
+
+// localOnly guards the dashboard against other websites open in the founder's browser. Binding to 127.0.0.1
+// is not enough on its own: a page can send cross-site POSTs to localhost (CSRF), and DNS rebinding lets a
+// page read and write the API under its own host name. So every request must name a loopback host, and
+// state-changing requests must come from the dashboard itself (Go's CrossOriginProtection checks
+// Sec-Fetch-Site / Origin).
+func localOnly(next http.Handler) http.Handler {
+	protected := http.NewCrossOriginProtection().Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopbackHost(r.Host) {
+			http.Error(w, "seedstudio only answers requests to localhost or 127.0.0.1", http.StatusForbidden)
+			return
+		}
+		protected.ServeHTTP(w, r)
+	})
+}
+
+// isLoopbackHost reports whether a request's Host header (with or without a port) names this machine.
+func isLoopbackHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func (s *Server) requireWriteUnlocked(w http.ResponseWriter) bool {

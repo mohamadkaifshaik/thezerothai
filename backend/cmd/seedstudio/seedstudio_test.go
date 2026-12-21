@@ -171,9 +171,76 @@ func TestVaultAllowlistAndProdGate(t *testing.T) {
 	_ = v.SetEnv(EnvProd, nil, "")
 
 	req := httptest.NewRequest(http.MethodPost, "/api/compose/post", strings.NewReader(`{"accountKey":"acc01","text":"hi"}`))
+	req.Host = "127.0.0.1:4100"
 	rec := httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 when prod is locked, got %d: %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestLocalOnlyRejectsOtherHostsAndCrossSiteWrites(t *testing.T) {
+	dir := t.TempDir()
+	v, err := OpenVault(dir)
+	if err != nil {
+		t.Fatalf("OpenVault: %v", err)
+	}
+	q, err := OpenDripQueue(dir)
+	if err != nil {
+		t.Fatalf("OpenDripQueue: %v", err)
+	}
+	auth := NewAuthManager(v)
+	srv := NewServer(v, auth, q, NewRunner(v, auth, q))
+	h := srv.Handler()
+
+	for _, host := range []string{"127.0.0.1:4100", "localhost:4100", "[::1]:4100", "localhost"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/state", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("GET /api/state with Host %q: expected 200, got %d", host, rec.Code)
+		}
+	}
+
+	// DNS rebinding: a page on another domain resolving to 127.0.0.1 sends its own Host name.
+	for _, host := range []string{"attacker.example:4100", "attacker.example", "10.0.0.5:4100"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/state", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("GET /api/state with Host %q: expected 403, got %d", host, rec.Code)
+		}
+	}
+
+	// CSRF: another site's page posting to localhost is refused before it can change the environment.
+	req := httptest.NewRequest(http.MethodPost, "/api/env", strings.NewReader(`{"activeEnv":"prod"}`))
+	req.Host = "127.0.0.1:4100"
+	req.Header.Set("Content-Type", "text/plain")
+	req.Header.Set("Sec-Fetch-Site", "cross-site")
+	req.Header.Set("Origin", "https://attacker.example")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("cross-site POST /api/env: expected 403, got %d", rec.Code)
+	}
+	if got := v.ActiveEnv(); got != EnvEmulator {
+		t.Fatalf("cross-site POST changed the active env to %q", got)
+	}
+
+	// The dashboard's own same-origin request still works.
+	req = httptest.NewRequest(http.MethodPost, "/api/env", strings.NewReader(`{"activeEnv":"dev"}`))
+	req.Host = "127.0.0.1:4100"
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.Header.Set("Origin", "http://127.0.0.1:4100")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("same-origin POST /api/env: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if got := v.ActiveEnv(); got != EnvDev {
+		t.Fatalf("expected active env dev after same-origin POST, got %q", got)
 	}
 }
