@@ -40,8 +40,9 @@ VerifiedKind? verifiedKindOf({required bool brand, required bool subscriber}) =>
     ? VerifiedKind.person
     : null;
 
-/// The verified tick after a name: blue ([AppColors.verified], deeper on
-/// light; [AppPhotoPanel.verified] on dark bands) for a Plus subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
+/// The verified tick after a name: blue ([AppColors.verified], the same
+/// blue in both themes; [AppPhotoPanel.verified] on dark bands) for a Plus
+/// subscriber, the bright teal ([AppPalette.tealElectric]) with a soft
 /// [AppShadows.primaryGlowColor] glow for a brand in both light and dark
 /// themes. It keeps the glyph's [size] in layout (so name rows stay at their
 /// numbers) while taps land within [minTapTarget] of it, and a tap opens a

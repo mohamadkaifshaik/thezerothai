@@ -146,11 +146,10 @@ abstract final class AppPalette {
   static const Color roseOnLight = Color(0xFFBE123C);
   static const Color roseOnDark = Color(0xFFFB7185);
 
-  /// A Plus subscriber's verified tick: blue (a brand's tick is Electric
-  /// Teal). The bright blue on Navy and black, a deeper blue on light
-  /// surfaces so the tick clears 3:1 there too.
+  /// A Plus subscriber's verified tick: the same blue on Pearl, Navy and
+  /// black, by the owner's choice (2026-12-21); a brand's tick is Electric
+  /// Teal.
   static const Color verifiedBlue = Color(0xFF1D9BF0);
-  static const Color verifiedBlueOnLight = Color(0xFF0369A1);
   static const Color notificationFollowTile = Color(0xFFE2EFFB);
   static const Color notificationFollowInk = Color(0xFF1D4ED8);
   static const Color notificationReplyTile = Color(0xFFEEF1F4);

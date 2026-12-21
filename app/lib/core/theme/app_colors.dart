@@ -173,7 +173,7 @@ class AppColors extends ThemeExtension<AppColors> {
     like: AppPalette.roseOnLight,
     repost: AppPalette.tealText,
     bookmark: AppPalette.amberOnLight,
-    verified: AppPalette.verifiedBlueOnLight,
+    verified: AppPalette.verifiedBlue,
     live: AppPalette.danger,
     recommendation: AppPalette.tealText,
     positive: AppPalette.tealText,
