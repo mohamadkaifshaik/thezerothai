@@ -364,6 +364,14 @@ var snippetFlags = []string{
 	"feature_profile_tabs", "feature_search", "feature_trends",
 }
 
+// snippetFlagNotes are the prerequisites envs/dev/terraform.tfvars.example gives for turning a snippet flag on, printed
+// above the flag so following the snippet never turns one on too early.
+var snippetFlagNotes = map[string]string{
+	"feature_profile_tabs": "# profile_tabs: only once both posts indexes are READY and `opsctl backfill-has-media` has run in dev; leave it off until then.\n",
+	"feature_polls":        "# polls: never ahead of engagement (turn engagement on first).\n",
+	"feature_gif":          "# gif: never ahead of media (turn media on first).\n",
+}
+
 // DevAllowlistSnippet generates copy-pasteable Terraform tfvars lines for envs/<env>/terraform.tfvars with the
 // provisioned starter account UIDs. Every list is cut to its variable's limit, with a note saying what was left out.
 func (v *Vault) DevAllowlistSnippet(env EnvName) string {
@@ -397,6 +405,9 @@ func (v *Vault) DevAllowlistSnippet(env EnvName) string {
 		b.WriteString("# Dev feature flags: the dev allowlists are capped at 3-6 uids (scripts/promotion/flag-ceiling.json),\n")
 		b.WriteString("# so turn these on in dev for the starter accounts to have full access like prod. Skip any already on.\n")
 		for _, f := range snippetFlags {
+			if note, ok := snippetFlagNotes[f]; ok {
+				b.WriteString(note)
+			}
 			fmt.Fprintf(&b, "%s = \"on\"\n", f)
 		}
 	}

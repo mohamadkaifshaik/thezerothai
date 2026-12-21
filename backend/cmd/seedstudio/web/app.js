@@ -173,12 +173,27 @@ async function showSignIn(accountKey) {
   }
 }
 
-// Set password: Firebase and the vault change together, so the app and Seed Studio keep agreeing.
-async function setPassword(accountKey) {
-  const pw = prompt(`New password for ${accountKey} (at least 8 characters). Sign in to the app with it afterwards.`);
-  if (pw === null) return;
+// Set password: Firebase and the vault change together, so the app and Seed Studio keep agreeing. The password is typed
+// into hidden fields of a dialog (never a prompt box, which shows it in plain text) and cleared when the dialog closes.
+function setPassword(accountKey) {
+  $("passwordAccount").textContent = accountKey;
+  $("passwordNew").value = "";
+  $("passwordRepeat").value = "";
+  $("passwordDialog").dataset.account = accountKey;
+  $("passwordDialog").showModal();
+  $("passwordNew").focus();
+}
+
+$("passwordForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const accountKey = $("passwordDialog").dataset.account;
+  const pw = $("passwordNew").value;
   if (pw.length < 8) {
     showToast("Use at least 8 characters (the app's rule).", true);
+    return;
+  }
+  if (pw !== $("passwordRepeat").value) {
+    showToast("The two passwords don't match.", true);
     return;
   }
   try {
@@ -187,11 +202,18 @@ async function setPassword(accountKey) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ accountKey, password: pw }),
     });
+    $("passwordDialog").close();
     showToast(`Password of ${accountKey} changed in Firebase and Seed Studio`);
   } catch (e) {
     showToast(e.message, true);
   }
-}
+});
+
+$("btnPasswordCancel").addEventListener("click", () => $("passwordDialog").close());
+$("passwordDialog").addEventListener("close", () => {
+  $("passwordNew").value = "";
+  $("passwordRepeat").value = "";
+});
 
 for (const [btn, field] of [["btnCopySigninEmail", "signinEmail"], ["btnCopySigninPassword", "signinPassword"]]) {
   $(btn).addEventListener("click", async () => {

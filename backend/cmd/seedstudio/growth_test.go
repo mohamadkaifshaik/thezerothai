@@ -123,3 +123,22 @@ func TestExcelSyncRunsInTheBackground(t *testing.T) {
 		t.Fatalf("since=1: %+v %v", st, err)
 	}
 }
+
+// The dev snippet warns before each flag that has a prerequisite, so following it never turns one on too early.
+func TestDevSnippetWarnsBeforeFlagsWithPrerequisites(t *testing.T) {
+	v, err := OpenVault(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = v.UpsertAccount(EnvDev, VaultAccount{AccountKey: "acc01", Email: "a@b.c", UID: "uid1"})
+	s := v.DevAllowlistSnippet(EnvDev)
+	for flag, note := range snippetFlagNotes {
+		i, j := strings.Index(s, note), strings.Index(s, flag+` = "on"`)
+		if i < 0 || j < 0 || i > j {
+			t.Errorf("%s: note missing or after the flag:\n%s", flag, s)
+		}
+	}
+	if !strings.Contains(s, "backfill-has-media") {
+		t.Errorf("profile_tabs prerequisite missing:\n%s", s)
+	}
+}
