@@ -200,7 +200,7 @@ func TestFoldWithSelf(t *testing.T) {
 	shard := viewShards.ShardRef(post, 3)
 	data := map[string]any{"replyCount": int64(2), "selfReplyCount": int64(1)}
 	rec := &recUpdates{}
-	shardcount.StageDeltaFold(dropOnParent{Batch: rec, parent: post.Path}, post, []shardcount.Shard{{Ref: shard, Data: data}}, append(counterFoldsOf(data), selfFolds...)...)
+	shardcount.StageDeltaFold(dropOnParent{Batch: rec, parent: post.Path}, post, []shardcount.Shard{{Ref: shard, Data: data}}, append(counterFoldsOf(data), markerFolds...)...)
 	if len(rec.paths) != 2 || rec.paths[0] != shard.Path || rec.paths[1] != post.Path {
 		t.Fatalf("updates on %v, want the shard then the post", rec.paths)
 	}

@@ -188,7 +188,7 @@ func (r *FirestoreRepo) Like(ctx context.Context, p LikeParams) (bool, error) {
 		b := store.NewFirestoreTxBatch(tx)
 		now := r.now().UTC()
 		b.Create(r.likeRef(p.PostID, p.UID), likeDoc{PostID: p.PostID, UID: p.UID, CreatedAt: now})
-		done := r.w.Writer.StageLikeCount(b, p.PostID, 1, p.Known)
+		done := r.w.Writer.StageLikeCount(b, p.PostID, p.UID, 1, p.Known)
 		r.stageEngagementStat(b, p.AuthorID, p.UID, 1, p.Known)
 		b.Set(r.userLikesRef(p.UID), map[string]any{
 			"recent": firestore.ArrayUnion(p.PostID), "updatedAt": now,
@@ -247,7 +247,7 @@ func (r *FirestoreRepo) Unlike(ctx context.Context, uid, postID string, known in
 	committed := func() {}
 	res, err := store.CommitWithRetry(ctx, r.newBatch, r.retryConfig(), func(b store.Batch) {
 		b.Delete(r.likeRef(postID, uid), firestore.Exists)
-		committed = r.w.Writer.StageLikeCount(b, postID, -1, known)
+		committed = r.w.Writer.StageLikeCount(b, postID, uid, -1, known)
 		r.stageEngagementStat(b, authorID, uid, -1, known)
 		remove(b)
 	})
@@ -305,7 +305,7 @@ func (r *FirestoreRepo) Repost(ctx context.Context, p RepostParams) (RepostResul
 			b := store.NewFirestoreTxBatch(tx)
 			b.Create(r.repostRef(p.Original.ID, p.UID), repostDoc{PostID: p.Original.ID, UID: p.UID, RepostPostID: id, CreatedAt: createdAt.UTC()})
 			r.w.Writer.StageRepost(b, np)
-			done := r.w.Writer.StageRepostCount(b, p.Original.ID, 1, p.Original.RepostCount)
+			done := r.w.Writer.StageRepostCount(b, p.Original.ID, p.UID, 1, p.Original.RepostCount)
 			r.stageEngagementStat(b, p.Original.AuthorID, p.UID, 1, p.Original.RepostCount)
 			r.w.Counters.AddPostsCount(b, p.UID, 1)
 			b.Set(r.userLikesRef(p.UID), map[string]any{
@@ -407,7 +407,7 @@ func (r *FirestoreRepo) commitUndo(ctx context.Context, uid, originalID string, 
 		b.Delete(r.repostRef(originalID, uid), firestore.LastUpdateTime(readAt))
 		r.w.Writer.StageDelete(b, repostPostID, false)
 		if withCount {
-			committed = r.w.Writer.StageRepostCount(b, originalID, -1, known)
+			committed = r.w.Writer.StageRepostCount(b, originalID, uid, -1, known)
 			r.stageEngagementStat(b, authorID, uid, -1, known)
 		}
 		r.w.Counters.AddPostsCount(b, uid, -1)
@@ -481,7 +481,7 @@ func (r *FirestoreRepo) release(ctx context.Context, originalID, uid string) err
 		b := store.NewFirestoreBatch(r.client)
 		committed := func() {}
 		if withCount {
-			committed = r.w.Writer.StageRepostCount(b, originalID, -1, known)
+			committed = r.w.Writer.StageRepostCount(b, originalID, uid, -1, known)
 		}
 		b.Set(r.userLikesRef(uid), upd, firestore.MergeAll)
 		err := b.Commit(ctx)

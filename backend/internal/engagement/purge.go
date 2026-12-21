@@ -49,7 +49,7 @@ func (r *FirestoreRepo) PurgeUser(ctx context.Context, uid string, cp Checkpoint
 	}
 	switch cp.Step {
 	case purgeStepLikes:
-		n, full, err := r.purgePage(ctx, uid, likesCollection, cold(r.w.Writer.StageLikeCount))
+		n, full, err := r.purgePage(ctx, uid, likesCollection, coldBy(uid, r.w.Writer.StageLikeCount))
 		if err != nil {
 			return cp, false, err
 		}
@@ -59,7 +59,7 @@ func (r *FirestoreRepo) PurgeUser(ctx context.Context, uid string, cp Checkpoint
 		}
 		return next, false, nil
 	case purgeStepReposts:
-		n, full, err := r.purgePage(ctx, uid, repostsCollection, cold(r.w.Writer.StageRepostCount))
+		n, full, err := r.purgePage(ctx, uid, repostsCollection, coldBy(uid, r.w.Writer.StageRepostCount))
 		if err != nil {
 			return cp, false, err
 		}
@@ -93,6 +93,12 @@ func (r *FirestoreRepo) PurgeUser(ctx context.Context, uid string, cp Checkpoint
 // Increment, exactly as before hot counters) and has no marker to record.
 func cold(stage func(b store.Batch, postID string, delta, known int64) func()) func(store.Batch, string, int64) {
 	return func(b store.Batch, postID string, delta int64) { stage(b, postID, delta, 0) }
+}
+
+// coldBy is cold for a counter stager that takes the actor (StageLikeCount, StageRepostCount): uid, the account being
+// purged, is the actor of every -1.
+func coldBy(uid string, stage func(b store.Batch, postID, actor string, delta, known int64) func()) func(store.Batch, string, int64) {
+	return func(b store.Batch, postID string, delta int64) { stage(b, postID, uid, delta, 0) }
 }
 
 // purgePage deletes up to purgePage docs of the user's likes, reposts or share markers with their post's counter

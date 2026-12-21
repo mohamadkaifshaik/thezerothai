@@ -14,7 +14,16 @@ const MaxSeedAccountUIDs = 50
 // but their activity is not organic, so it never counts toward what measures real activity:
 //   - rankings: their engagement earns no creator points, and they are on no leaderboard;
 //   - trends: their posts add nothing to a tag's count;
-//   - creator insights: their likes, reposts, replies, quotes and follows are not staged on anyone's daily stats.
+//   - creator insights: their likes, reposts, replies, quotes and follows are not staged on anyone's daily stats, on
+//     cold posts (identity.DailyStatsRepo drops them) and hot ones (posts marks them on the counter shard and the fold
+//     leaves them out).
+//
+// Not covered: the visible counts (a seed account's like still adds to likeCount) and what ranks by them, and the
+// follow graph behind the friends-of-friends suggestions.
+//
+// Changing the list is not retroactive. An account added after it engaged keeps its earlier points, trend counts and
+// stats, and its later undos are dropped too (an unlike leaves the +1 in place). An account removed from the list has its
+// later undos counted against engagements that never were, so its stats can read below zero for a day (readers clamp).
 //
 // Comma-separated uids, at most MaxSeedAccountUIDs, each a valid uid, de-duplicated in order. Empty (the default) means
 // no seed accounts. A Terraform variable, not a secret.

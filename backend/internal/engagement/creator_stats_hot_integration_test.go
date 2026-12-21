@@ -124,3 +124,33 @@ func TestCreatorStatsHot_DeletedPostLeavesNoStat(t *testing.T) {
 		t.Fatalf("a deleted post left %d stat docs (engagements %d)", docs, n)
 	}
 }
+
+// SEED_ACCOUNT_UIDS on a hot post: a seed account's like moves likeCount but, after the fold, nobody's
+// engagements; a real liker's like still counts; the seed account's hot unlike nets to 0 too.
+func TestCreatorStatsHot_SeedAccountLeftOut(t *testing.T) {
+	e := newRepoEnv(t)
+	stats := identity.NewDailyStatsRepo(e.client, nil).WithExcludedActors(map[string]struct{}{"seed": {}})
+	e.posts.SetWriters(posts.WriteDeps{Stats: stats})
+	e.posts.SetHotCounterThreshold(hotThreshold)
+	e.repo.w.Stats = stats
+	ctx := context.Background()
+	const pid, author = "0000000000000000074", "author-seeded"
+	e.seedPost(t, pid, author, hotThreshold, hotThreshold)
+
+	for _, uid := range []string{"seed", "liker"} {
+		if _, err := e.repo.Like(ctx, LikeParams{UID: uid, PostID: pid, Known: hotThreshold, AuthorID: author}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.fold(t, pid)
+	if n, _ := e.engagementsOf(t, author); n != 1 {
+		t.Fatalf("after the fold: engagements %d, want 1 (the real like only)", n)
+	}
+	if removed, err := e.repo.Unlike(ctx, "seed", pid, hotThreshold, author); err != nil || !removed {
+		t.Fatalf("seed hot unlike: %v %v", removed, err)
+	}
+	e.fold(t, pid)
+	if n, _ := e.engagementsOf(t, author); n != 1 {
+		t.Fatalf("after the seed account's unlike: engagements %d, want still 1", n)
+	}
+}

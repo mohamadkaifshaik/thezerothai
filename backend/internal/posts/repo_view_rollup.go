@@ -534,8 +534,10 @@ func (r *FirestoreRepo) postExists(ctx context.Context, post *firestore.Document
 // post is never counted twice: its writers staged nothing. The author's own hot replies and quotes are marked on the
 // shard (selfReplyCount, selfQuoteCount): drained here with the rest, never moved onto the post, and subtracted from the
 // stat. The author's own hot likes and reposts are not marked (the engagement seam does not say who the author is), so
-// they are counted: a known gap, as small as a creator liking their own post while it is hot. The stat's shard key is
-// the post id (a fold has no actor).
+// they are counted: a known gap, as small as a creator liking their own post while it is hot. A hot like, repost, reply
+// or quote by an actor the stats leave out (identity.ActorExcluder: SEED_ACCOUNT_UIDS) is marked the same way on its
+// excluded field (excludedFieldOf), drained, never moved onto the post, and subtracted. The stat's shard key is the post
+// id (a fold has no actor).
 func (r *FirestoreRepo) foldCounterShard(ctx context.Context, post, shard *firestore.DocumentRef, author string) error {
 	_, err := store.RunTransaction(ctx, r.client, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(shard)
@@ -548,7 +550,7 @@ func (r *FirestoreRepo) foldCounterShard(ctx context.Context, post, shard *fires
 		data := snap.Data()
 		b := store.NewFirestoreTxBatch(tx)
 		// The folds come from the shard as read in THIS transaction, so a poll.counts key written since the page read is folded too.
-		folds := slices.Concat(counterFoldsOf(data), selfFolds)
+		folds := slices.Concat(counterFoldsOf(data), markerFolds)
 		shardcount.StageDeltaFold(dropOnParent{Batch: b, parent: post.Path}, post, []shardcount.Shard{{Ref: shard, Data: data}}, folds...)
 		if n := engagementOfShard(data); n != 0 {
 			r.stageStats(b, author, post.ID, identity.DailyDelta{Engagements: n})
@@ -561,17 +563,60 @@ func (r *FirestoreRepo) foldCounterShard(ctx context.Context, post, shard *fires
 // engagementFields are the counters that count as creator engagements (F2): shares and poll votes do not.
 var engagementFields = []firestore.FieldPath{likeCountField, repostCountField, replyCountField, quoteCountField}
 
-// Self fields: a hot reply or quote by the parent's own author adds 1 here too (stageChildCounter). They are drained by
-// the fold like any shard field (selfFolds) but never written onto the post (dropOnParent), and engagementOfShard
-// subtracts them.
+// Marker fields: shard fields that say which part of an engagement counter must not reach the creator stat. They are
+// drained by the fold like any shard field (markerFolds) but never written onto the post (dropOnParent), and
+// engagementOfShard subtracts them.
+//
+// Self fields: a hot reply or quote by the parent's own author adds 1 here too (stageChildCounter).
+//
+// Excluded fields: a hot like, repost, reply or quote by an actor the creator stats leave out (identity.ActorExcluder,
+// the founder's seed accounts) adds its delta here too (stageCounter, stageChildCounter), so an undo takes it back.
 var (
-	selfReplyCountField = firestore.FieldPath{"selfReplyCount"}
-	selfQuoteCountField = firestore.FieldPath{"selfQuoteCount"}
-	selfFolds           = []shardcount.Fold{
-		{From: selfReplyCountField, To: selfReplyCountField},
-		{From: selfQuoteCountField, To: selfQuoteCountField},
+	selfReplyCountField      = firestore.FieldPath{"selfReplyCount"}
+	selfQuoteCountField      = firestore.FieldPath{"selfQuoteCount"}
+	excludedLikeCountField   = firestore.FieldPath{"excludedLikeCount"}
+	excludedRepostCountField = firestore.FieldPath{"excludedRepostCount"}
+	excludedReplyCountField  = firestore.FieldPath{"excludedReplyCount"}
+	excludedQuoteCountField  = firestore.FieldPath{"excludedQuoteCount"}
+	markerFields             = []firestore.FieldPath{
+		selfReplyCountField, selfQuoteCountField,
+		excludedLikeCountField, excludedRepostCountField, excludedReplyCountField, excludedQuoteCountField,
 	}
+	markerFolds = func() []shardcount.Fold {
+		out := make([]shardcount.Fold, len(markerFields))
+		for i, fp := range markerFields {
+			out[i] = shardcount.Fold{From: fp, To: fp}
+		}
+		return out
+	}()
 )
+
+// isMarkerField reports a marker field (never written onto the post).
+func isMarkerField(fp firestore.FieldPath) bool {
+	k := shardcount.Key(fp)
+	for _, m := range markerFields {
+		if shardcount.Key(m) == k {
+			return true
+		}
+	}
+	return false
+}
+
+// excludedFieldOf is the excluded field of an engagement counter (likeCount, repostCount, replyCount or quoteCount);
+// false for any other counter (shares and poll votes are no engagement).
+func excludedFieldOf(field firestore.FieldPath) (firestore.FieldPath, bool) {
+	switch shardcount.Key(field) {
+	case shardcount.Key(likeCountField):
+		return excludedLikeCountField, true
+	case shardcount.Key(repostCountField):
+		return excludedRepostCountField, true
+	case shardcount.Key(replyCountField):
+		return excludedReplyCountField, true
+	case shardcount.Key(quoteCountField):
+		return excludedQuoteCountField, true
+	}
+	return nil, false
+}
 
 // selfFieldOf is the self field of replyCount or quoteCount.
 func selfFieldOf(field firestore.FieldPath) firestore.FieldPath {
@@ -581,8 +626,8 @@ func selfFieldOf(field firestore.FieldPath) firestore.FieldPath {
 	return selfReplyCountField
 }
 
-// dropOnParent is a store.Batch that drops the self fields from Updates of the parent post (an Update left empty is not
-// staged): StageDeltaFold drains them off the shard, and they must not appear on the post.
+// dropOnParent is a store.Batch that drops the marker fields from Updates of the parent post (an Update left empty is
+// not staged): StageDeltaFold drains them off the shard, and they must not appear on the post.
 type dropOnParent struct {
 	store.Batch
 	parent string
@@ -594,7 +639,7 @@ func (d dropOnParent) Update(ref *firestore.DocumentRef, ups []firestore.Update,
 	}
 	kept := make([]firestore.Update, 0, len(ups))
 	for _, u := range ups {
-		if k := shardcount.Key(u.FieldPath); k != shardcount.Key(selfReplyCountField) && k != shardcount.Key(selfQuoteCountField) {
+		if !isMarkerField(u.FieldPath) {
 			kept = append(kept, u)
 		}
 	}
@@ -605,14 +650,17 @@ func (d dropOnParent) Update(ref *firestore.DocumentRef, ups []firestore.Update,
 }
 
 // engagementOfShard is the sum of one shard's engagement deltas (may be negative after undos), minus the author's own
-// hot replies and quotes (the self fields). Pure.
+// hot replies and quotes (the self fields) and the excluded actors' hot engagements (the excluded fields). Pure.
 func engagementOfShard(data map[string]any) int64 {
-	t := shardcount.Sum([]map[string]any{data}, slices.Concat(engagementFields, []firestore.FieldPath{selfReplyCountField, selfQuoteCountField})...)
+	t := shardcount.Sum([]map[string]any{data}, slices.Concat(engagementFields, markerFields)...)
 	var n int64
 	for _, fp := range engagementFields {
 		n += t.Get(fp)
 	}
-	return n - t.Get(selfReplyCountField) - t.Get(selfQuoteCountField)
+	for _, fp := range markerFields {
+		n -= t.Get(fp)
+	}
+	return n
 }
 
 // holdsCounters reports whether a shard holds a non-zero engagement value, poll counts included (a shard that holds only

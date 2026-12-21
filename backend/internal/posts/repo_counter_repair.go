@@ -111,14 +111,15 @@ type counterSet struct {
 //
 // Creator stats (F2): the drained replyCount / quoteCount deltas are hot engagements whose stat the next fold would have
 // staged; a repair does not stage them (opsctl has no stats writer), so they are an under-count of the repair day,
-// bounded by one rollup tick of hot writes. The self fields of a drained child counter (selfReplyCount, selfQuoteCount)
-// are drained with it, so a later fold never subtracts a self reply whose count is already gone.
+// bounded by one rollup tick of hot writes. The marker fields of a drained counter (selfReplyCount and selfQuoteCount
+// of a child counter, and the excluded field of any engagement counter: excludedFieldOf) are drained with it, so a later
+// fold never subtracts a self reply or an excluded actor's like whose count is already gone.
 func stageSetCounters(b store.Batch, post *firestore.DocumentRef, shards []shardcount.Shard, sets ...counterSet) {
 	if len(sets) == 0 {
 		return
 	}
 	ups := make([]firestore.Update, len(sets))
-	fields := make([]firestore.FieldPath, 0, len(sets)+2)
+	fields := make([]firestore.FieldPath, 0, 3*len(sets))
 	for i, s := range sets {
 		ups[i] = firestore.Update{FieldPath: s.field, Value: s.n}
 		fields = append(fields, s.field)
@@ -126,6 +127,9 @@ func stageSetCounters(b store.Batch, post *firestore.DocumentRef, shards []shard
 	for _, s := range sets {
 		if k := shardcount.Key(s.field); k == shardcount.Key(replyCountField) || k == shardcount.Key(quoteCountField) {
 			fields = append(fields, selfFieldOf(s.field))
+		}
+		if ex, ok := excludedFieldOf(s.field); ok {
+			fields = append(fields, ex)
 		}
 	}
 	b.Update(post, ups)

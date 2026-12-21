@@ -377,7 +377,7 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 			})
 			r.stageEngagementStat(b, p.Draft.ReplyToAuthorID, p.AuthorID, 1)
 		} else {
-			committed = r.stageChildCounter(b, p.ParentID, replyCountField, p.ParentReplyCount, p.Draft.ReplyToAuthorID == p.AuthorID)
+			committed = r.stageChildCounter(b, p.ParentID, replyCountField, p.AuthorID, p.ParentReplyCount, p.Draft.ReplyToAuthorID == p.AuthorID)
 			if !r.Hot(p.ParentReplyCount) {
 				r.stageEngagementStat(b, p.Draft.ReplyToAuthorID, p.AuthorID, 1)
 			}
@@ -391,7 +391,7 @@ func (r *FirestoreRepo) createAttempt(ctx context.Context, tx *firestore.Transac
 		}
 	}
 	if p.QuoteID != "" {
-		committed = r.stageChildCounter(b, p.QuoteID, quoteCountField, p.QuotedQuoteCount, p.Draft.EmbeddedAuthorID == p.AuthorID)
+		committed = r.stageChildCounter(b, p.QuoteID, quoteCountField, p.AuthorID, p.QuotedQuoteCount, p.Draft.EmbeddedAuthorID == p.AuthorID)
 		if !r.Hot(p.QuotedQuoteCount) {
 			r.stageEngagementStat(b, p.Draft.EmbeddedAuthorID, p.AuthorID, 1)
 		}

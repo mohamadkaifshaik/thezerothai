@@ -36,7 +36,9 @@ type searchDeps struct {
 	protectedAuthors *identity.ProtectedSetLoader
 	listsSvc         lists.Service
 	communitiesSvc   communities.Service
-	stories          posts.StorySummaries
+	// seedAccounts is SEED_ACCOUNT_UIDS as a set (config.SeedAccountsConfig.Set), shared with rankings and the stats.
+	seedAccounts map[string]struct{}
+	stories      posts.StorySummaries
 }
 
 // registerSearch mounts the SearchService and returns the trends refresher for the internal cron routes.
@@ -84,7 +86,7 @@ func registerSearch(routes *routeTable, cfg config.Config, log *slog.Logger, d s
 		MinAccountAge:     cfg.Search.TrendsMinAccountAge, MaxAuthorChecks: cfg.Search.TrendsMaxAuthorChecks,
 		Denylist: cfg.Search.TrendsDenylist, ReadOnly: cfg.Degraded == config.DegradedReadonly, Log: log,
 		// The founder's seed accounts (SEED_ACCOUNT_UIDS) make nothing trend.
-		SeedAccounts: cfg.SeedAccounts.Set(),
+		SeedAccounts: d.seedAccounts,
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return searchv1connect.NewSearchServiceHandler(searchServer, o...)

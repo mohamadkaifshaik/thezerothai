@@ -26,7 +26,7 @@ func TestStageChildCounter_Cold(t *testing.T) {
 				r := NewFirestoreRepo(&firestore.Client{})
 				r.SetHotCounterThreshold(tc.threshold)
 				b := &counterBatch{}
-				r.stageCounter(b, hotPID, field, 1, tc.known)()
+				r.stageCounter(b, hotPID, field, "", 1, tc.known)()
 				old := &counterBatch{}
 				bumpCount(old, r.ref(hotPID), field[0], 1) // what repo_create.go staged before
 				if len(b.sets) != 0 || !reflect.DeepEqual(b.updates, old.updates) || !reflect.DeepEqual(b.ups, old.ups) {
@@ -48,7 +48,7 @@ func TestStageChildCounter_Hot(t *testing.T) {
 			r := NewFirestoreRepo(&firestore.Client{})
 			r.SetHotCounterThreshold(50)
 			b := &counterBatch{}
-			r.stageCounter(b, hotPID, field, 1, 50)()
+			r.stageCounter(b, hotPID, field, "", 1, 50)()
 			if len(b.updates) != 0 || b.setsWith("/posts/"+hotPID+"/viewShards/") != 1 || b.setsWith("/viewDirty/c") != 1 {
 				t.Fatalf("hot child write staged sets %v updates %v; want a shard and a counter marker", b.sets, b.updates)
 			}

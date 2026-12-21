@@ -47,7 +47,9 @@ const hotPID = "0000000000000000001"
 // stagers are the three routed counter writers, by post field.
 func stagers(r *FirestoreRepo) map[string]func(store.Batch, string, int64, int64) func() {
 	return map[string]func(store.Batch, string, int64, int64) func(){
-		"likeCount": r.StageLikeCount, "repostCount": r.StageRepostCount, "shareCount": r.StageShareCount,
+		"likeCount":   func(b store.Batch, id string, d, k int64) func() { return r.StageLikeCount(b, id, "fan", d, k) },
+		"repostCount": func(b store.Batch, id string, d, k int64) func() { return r.StageRepostCount(b, id, "fan", d, k) },
+		"shareCount":  r.StageShareCount,
 	}
 }
 
@@ -108,7 +110,7 @@ func TestStageCounter_Hot(t *testing.T) {
 	w0 := viewWindow(time.Now())
 	r.StageShareCount(&counterBatch{}, hotPID, 1, 100)()
 	b := &counterBatch{}
-	r.StageLikeCount(b, hotPID, 1, 1000)()
+	r.StageLikeCount(b, hotPID, "fan", 1, 1000)()
 	if b.setsWith("/viewShards/") != 1 || (viewWindow(time.Now()) == w0 && b.setsWith("/viewDirty/c") != 0) {
 		t.Fatalf("committed marker: %v, want the shard only", b.sets)
 	}
@@ -136,13 +138,13 @@ func TestStageCounter_LateCommitAtTheBoundary(t *testing.T) {
 	r.now = func() time.Time { return clock }
 
 	b := &counterBatch{}
-	r.StageLikeCount(b, hotPID, 1, 10)()
+	r.StageLikeCount(b, hotPID, "fan", 1, 10)()
 	if want := "/viewDirty/" + counterMarkers.id(w, hotPID); b.setsWith(want) != 1 {
 		t.Fatalf("first write in W staged %v, want %s", b.sets, want)
 	}
 	clock = start.Add(ViewWindow - time.Second) // the last second of W; the commit lands after the boundary
 	b = &counterBatch{}
-	r.StageLikeCount(b, hotPID, 1, 10)()
+	r.StageLikeCount(b, hotPID, "fan", 1, 10)()
 	if b.setsWith("/viewShards/") != 1 || b.setsWith("/viewDirty/") != 0 {
 		t.Fatalf("late write in W staged %v, want the shard only (cW is committed)", b.sets)
 	}
@@ -151,7 +153,7 @@ func TestStageCounter_LateCommitAtTheBoundary(t *testing.T) {
 	}
 	clock = start.Add(ViewWindow)
 	b = &counterBatch{}
-	r.StageLikeCount(b, hotPID, 1, 10)()
+	r.StageLikeCount(b, hotPID, "fan", 1, 10)()
 	if want := "/viewDirty/" + counterMarkers.id(w+1, hotPID); b.setsWith(want) != 1 {
 		t.Fatalf("first write in W+1 staged %v, want %s", b.sets, want)
 	}

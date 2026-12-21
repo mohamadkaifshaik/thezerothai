@@ -23,6 +23,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/shardcount"
@@ -37,16 +38,18 @@ const CleanupPage = 100
 // batch (the identity.Counters pattern: posts appends, engagement commits). *FirestoreRepo implements it.
 type EngagementWriter interface {
 	// StageLikeCount appends the change of posts/{id}.likeCount by delta. known is the post's likeCount as the caller
-	// read it (0 when it has none: every clean-up path). Cold (HOT_COUNTER_THRESHOLD off, or known below it): one
+	// read it (0 when it has none: every clean-up path). actor is who liked or unliked ("" when unknown): on the hot path,
+	// an actor the creator stats leave out (identity.ActorExcluder) is marked on the shard too (excludedFieldOf), so the
+	// fold does not count it. Cold (HOT_COUNTER_THRESHOLD off, or known below it): one
 	// FieldValue.Increment(delta) Update of the post; it carries an implicit Exists precondition, so a post deleted in
 	// between fails the commit with NotFound. Hot: the delta goes to one random shard of posts/{id}/viewShards (field
 	// likeCount) plus the post's counter rollup marker, which carry NO precondition on the post: a caller that needs the
 	// post to exist calls GuardHot in its transaction first. committed must be called once the unit of work committed
 	// (it records the marker in the memo, as ViewWriter.StageViews); it is a no-op on the cold path, and a transaction
 	// body that re-runs keeps only its last one.
-	StageLikeCount(b store.Batch, postID string, delta, known int64) (committed func())
+	StageLikeCount(b store.Batch, postID, actor string, delta, known int64) (committed func())
 	// StageRepostCount is StageLikeCount for repostCount.
-	StageRepostCount(b store.Batch, postID string, delta, known int64) (committed func())
+	StageRepostCount(b store.Batch, postID, actor string, delta, known int64) (committed func())
 	// StageShareCount is StageLikeCount for shareCount (the postShares marker's counter, shares design D4).
 	StageShareCount(b store.Batch, postID string, delta, known int64) (committed func())
 	// GuardHot is the existence check of a hot counter write, which has lost the Update's implicit Exists: when a write
@@ -134,42 +137,59 @@ func (r *FirestoreRepo) GuardHot(tx *firestore.Transaction, postID string, known
 }
 
 // StageLikeCount implements EngagementWriter.
-func (r *FirestoreRepo) StageLikeCount(b store.Batch, postID string, delta, known int64) func() {
-	return r.stageCounter(b, postID, likeCountField, delta, known)
+func (r *FirestoreRepo) StageLikeCount(b store.Batch, postID, actor string, delta, known int64) func() {
+	return r.stageCounter(b, postID, likeCountField, actor, delta, known)
 }
 
 // StageRepostCount implements EngagementWriter.
-func (r *FirestoreRepo) StageRepostCount(b store.Batch, postID string, delta, known int64) func() {
-	return r.stageCounter(b, postID, repostCountField, delta, known)
+func (r *FirestoreRepo) StageRepostCount(b store.Batch, postID, actor string, delta, known int64) func() {
+	return r.stageCounter(b, postID, repostCountField, actor, delta, known)
 }
 
 // StageShareCount implements EngagementWriter.
 func (r *FirestoreRepo) StageShareCount(b store.Batch, postID string, delta, known int64) func() {
-	return r.stageCounter(b, postID, shareCountField, delta, known)
+	return r.stageCounter(b, postID, shareCountField, "", delta, known)
 }
 
 // stageCounter routes one counter change: cold is exactly the plain Increment it always was (bumpCount); hot is one
 // shard increment of the same field name on posts/{id}/viewShards plus the counter marker (repo_views.go), which the
 // rollup folds into the plain field with a delta fold on its next tick. A stale hot decision is harmless either way: the
-// plain field stays the source of truth and the fold only adds what the shards hold.
-func (r *FirestoreRepo) stageCounter(b store.Batch, postID string, field firestore.FieldPath, delta, known int64) func() {
+// plain field stays the source of truth and the fold only adds what the shards hold. On the hot path, an engagement by
+// an actor the creator stats leave out also moves the counter's excluded field by delta in the same shard write
+// (statExcluded): the fold subtracts it from the creator stat, as the cold path's StageDaily drops it.
+func (r *FirestoreRepo) stageCounter(b store.Batch, postID string, field firestore.FieldPath, actor string, delta, known int64) func() {
 	if !r.Hot(known) {
 		bumpCount(b, r.ref(postID), field[0], delta)
 		return func() {}
 	}
-	viewShards.StageIncrement(b, r.ref(postID), shardcount.Delta{Field: field, N: delta})
+	deltas := []shardcount.Delta{{Field: field, N: delta}}
+	if ex, ok := excludedFieldOf(field); ok && r.statExcluded(actor) {
+		deltas = append(deltas, shardcount.Delta{Field: ex, N: delta})
+	}
+	viewShards.StageIncrement(b, r.ref(postID), deltas...)
 	return r.stageMarkers(b, counterMarkers, []string{postID}, r.clock())
 }
 
-// stageChildCounter is stageCounter(+1) for a reply's replyCount or a quote's quoteCount. When the write is hot and self
-// (the parent's own author), the same shard write also adds 1 to the self field (selfFieldOf), which the counter fold
-// drains without moving it onto the post and subtracts from the creator stat (repo_view_rollup.go engagementOfShard).
-func (r *FirestoreRepo) stageChildCounter(b store.Batch, postID string, field firestore.FieldPath, known int64, self bool) func() {
+// stageChildCounter is stageCounter(+1) for a reply's replyCount or a quote's quoteCount, actor being the child's author.
+// When the write is hot and self (the parent's own author), the same shard write also adds 1 to the self field
+// (selfFieldOf), which the counter fold drains without moving it onto the post and subtracts from the creator stat
+// (repo_view_rollup.go engagementOfShard). A self child is never also marked excluded, so it is subtracted once.
+func (r *FirestoreRepo) stageChildCounter(b store.Batch, postID string, field firestore.FieldPath, actor string, known int64, self bool) func() {
 	if !self || !r.Hot(known) {
-		return r.stageCounter(b, postID, field, 1, known)
+		return r.stageCounter(b, postID, field, actor, 1, known)
 	}
 	viewShards.StageIncrement(b, r.ref(postID), shardcount.Delta{Field: field, N: 1}, shardcount.Delta{Field: selfFieldOf(field), N: 1})
 	return r.stageMarkers(b, counterMarkers, []string{postID}, r.clock())
+}
+
+// statExcluded reports whether actor's engagement is left out of the creator stats: the wired Stats writer says so
+// (identity.ActorExcluder, SEED_ACCOUNT_UIDS). False with no Stats, no actor, or a writer that excludes nobody.
+func (r *FirestoreRepo) statExcluded(actor string) bool {
+	if actor == "" || r.w.Stats == nil {
+		return false
+	}
+	ex, ok := r.w.Stats.(identity.ActorExcluder)
+	return ok && ex.ExcludesActor(actor)
 }
 
 // SetClockForTest fixes the hot path's clock ([FirestoreRepo.clock]). It exists so tests in other packages can keep

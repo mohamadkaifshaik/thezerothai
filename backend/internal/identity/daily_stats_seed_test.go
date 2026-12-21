@@ -29,3 +29,15 @@ func TestStageDaily_ExcludedActors(t *testing.T) {
 		t.Fatalf("sets = %d, want 1", len(b.sets))
 	}
 }
+
+// ExcludesActor answers for the hot counter fold, which stages its stat later and without the actor.
+func TestExcludesActor(t *testing.T) {
+	r := NewDailyStatsRepo(&firestore.Client{}, nil).WithExcludedActors(map[string]struct{}{"seed1": {}})
+	if !r.ExcludesActor("seed1") || r.ExcludesActor("fan") || r.ExcludesActor("") {
+		t.Fatal("ExcludesActor: want seed1 only")
+	}
+	var none *DailyStatsRepo
+	if none.ExcludesActor("seed1") || NewDailyStatsRepo(&firestore.Client{}, nil).ExcludesActor("seed1") {
+		t.Fatal("a nil repo, or one with no excluded actors, excludes nobody")
+	}
+}

@@ -40,6 +40,11 @@ ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created
 # window that allowed every minute ("* * * * *") ended 2026-12-22. Every minute costs +1,152 Firestore reads a day.
 # publish_scheduled_schedule = "*/5 * * * *"
 
+# seed_account_uids: the founder's starter accounts (Seed Studio's Accounts tab lists them). Their activity earns no
+# ranking points, adds nothing to trends and shows in no creator's insights; they are on no leaderboard. At most 50 uids,
+# not a secret. Set it before the seed accounts start posting or engaging in prod: nothing is removed retroactively.
+# seed_account_uids = "<uid-1>,<uid-2>,<uid-3>"
+
 # ---------------------------------------------------------------------------------------------------------------------
 # CREDIT MODE (ADR-0022) has ended: the always-warm instance and the raised Firestore-reads alert on 2026-12-22, the
 # request-flood alert on 2026-12-26. Their variables were removed, so delete min_instance_count,

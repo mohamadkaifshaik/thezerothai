@@ -196,10 +196,12 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// identity.StatsWriter in their own units of work. Nothing is staged while FEATURE_CREATOR_INSIGHTS is globally off.
 	// Stats are staged for every author, not only those who can see insights (history from day one); the stage report
 	// logs the extra writes by audience for the creator_insights_stats_staged metric.
+	// The founder's seed accounts (SEED_ACCOUNT_UIDS), one set shared by the creator stats, rankings and trends.
+	seedAccounts := cfg.SeedAccounts.Set()
 	dailyStats := identity.NewDailyStatsRepo(fsClient, func() bool { return featureFlags.GloballyOff(identity.CreatorInsightsFlag) }).
 		WithStageReport(func(uid string) bool { return featureFlags.Enabled(uid, identity.CreatorInsightsFlag) }, log).
-		// The founder's seed accounts (SEED_ACCOUNT_UIDS): their activity shows in nobody's insights.
-		WithExcludedActors(cfg.SeedAccounts.Set())
+		// The founder's seed accounts: their activity shows in nobody's insights (posts asks it for hot posts too).
+		WithExcludedActors(seedAccounts)
 	graphRepo.SetStats(dailyStats)
 	graphRepo.SetProfiles(identityRepo)
 	graphRepo.SetTxProfiles(identityRepo)
@@ -839,7 +841,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		// The graph's block contract on the leaderboard and the creator breakdown (a blocker never shows, nor their plan).
 		Blocks: graphSvc,
 		// The founder's seed accounts (SEED_ACCOUNT_UIDS) earn nobody points and are on no board.
-		SeedAccounts: cfg.SeedAccounts.Set(),
+		SeedAccounts: seedAccounts,
 	})
 	rankSlot.w = rankingsSvc
 	if err := ob.Handle(beacons.CheckInKind, beacons.NewCheckInHandler(beaconsRepo, rankSlot.onCheckIn)); err != nil {
@@ -864,6 +866,7 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		fsClient: fsClient, identitySvc: identitySvc, featureFlags: featureFlags, graphSvc: graphSvc, handlePrefixes: handlePrefixes,
 		postsSvc: postsSvc, engagementMod: engagementMod, searchAudience: searchAudience, plans: plans,
 		protectedAuthors: protectedAuthors, listsSvc: listsSvc, communitiesSvc: communitiesSvc, stories: storiesMod.summaries,
+		seedAccounts: seedAccounts,
 	})
 	if err != nil {
 		return nil, nil, err

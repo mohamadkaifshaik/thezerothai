@@ -207,13 +207,33 @@ var _ StatsWriter = (*DailyStatsRepo)(nil)
 
 // WithExcludedActors leaves out every stage whose shard key is one of these uids: the founder's seed accounts
 // (SEED_ACCOUNT_UIDS), whose likes, reposts, replies, quotes and follows are not organic and must not show in a creator's
-// insights. The shard key is the actor's uid for every actor event (StatsWriter); the post-id keys of the view rollup
-// and the hot fold never match a uid. Call once at startup, before any StageDaily. Returns r.
+// insights. The shard key is the actor's uid for every actor event (StatsWriter). The post-id keys of the view rollup
+// and the hot counter fold never match a uid: for a hot post, posts asks ExcludesActor when it stages the counter shard
+// and marks the excluded part there, so the fold leaves it out (posts repo_view_rollup.go engagementOfShard). Call once
+// at startup, before any StageDaily. Returns r.
 func (r *DailyStatsRepo) WithExcludedActors(uids map[string]struct{}) *DailyStatsRepo {
 	if r != nil && len(uids) > 0 {
 		r.excluded = uids
 	}
 	return r
+}
+
+// ActorExcluder is the optional side of a StatsWriter that leaves some actors out of the creator stats
+// (WithExcludedActors). A writer that stages a stat later, without the actor (the hot counter fold), asks it at write time.
+type ActorExcluder interface {
+	// ExcludesActor reports whether uid's engagement must not count in anyone's stats.
+	ExcludesActor(uid string) bool
+}
+
+var _ ActorExcluder = (*DailyStatsRepo)(nil)
+
+// ExcludesActor implements ActorExcluder.
+func (r *DailyStatsRepo) ExcludesActor(uid string) bool {
+	if r == nil || uid == "" {
+		return false
+	}
+	_, ok := r.excluded[uid]
+	return ok
 }
 
 // NewDailyStatsRepo builds the repo. off reports FEATURE_CREATOR_INSIGHTS globally off (nil = never off): StageDaily
