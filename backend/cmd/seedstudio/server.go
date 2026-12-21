@@ -215,6 +215,7 @@ func (s *Server) handleDownloadTemplate(w http.ResponseWriter, r *http.Request) 
 }
 
 func (s *Server) handleExcelUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 33<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid multipart form: " + err.Error()})
 		return
@@ -340,6 +341,7 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 	if !s.requireWriteUnlocked(w) {
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 101<<20)
 	if err := r.ParseMultipartForm(100 << 20); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "upload parse error: " + err.Error()})
 		return
@@ -525,21 +527,15 @@ func (s *Server) handleRunQueueItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRetryQueueItem(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		ID string `json:"id"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
-		return
-	}
-	if err := s.queue.Retry(body.ID); err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+	applyToQueueItem(w, r, s.queue.Retry)
 }
 
 func (s *Server) handleCancelQueueItem(w http.ResponseWriter, r *http.Request) {
+	applyToQueueItem(w, r, s.queue.Cancel)
+}
+
+// applyToQueueItem decodes {"id": ...} and applies fn to that queue item.
+func applyToQueueItem(w http.ResponseWriter, r *http.Request, fn func(id string) error) {
 	var body struct {
 		ID string `json:"id"`
 	}
@@ -547,7 +543,7 @@ func (s *Server) handleCancelQueueItem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
 		return
 	}
-	if err := s.queue.Cancel(body.ID); err != nil {
+	if err := fn(body.ID); err != nil {
 		writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
 		return
 	}

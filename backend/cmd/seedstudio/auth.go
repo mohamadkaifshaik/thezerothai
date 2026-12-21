@@ -131,7 +131,6 @@ func (a *AuthManager) EnsureFirebaseUser(ctx context.Context, prof EnvProfile, r
 		case lookupErr != nil && !fbauth.IsUserNotFound(lookupErr):
 			return VaultAccount{}, fmt.Errorf("look up firebase user by email %s: %w", acc.Email, lookupErr)
 		}
-		err = nil
 	}
 	if u == nil {
 		params := (&fbauth.UserToCreate{}).

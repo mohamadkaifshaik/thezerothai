@@ -4,9 +4,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
+
+// clampInt32 converts n to int32, saturating at the int32 bounds instead of wrapping.
+func clampInt32(n int) int32 {
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if n < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int32(n)
+}
 
 // EnvName identifies one of the three supported target environments.
 type EnvName string

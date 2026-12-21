@@ -34,7 +34,9 @@ func GenerateTemplateWorkbook() ([]byte, error) {
 	defer f.Close()
 
 	// Rename default Sheet1 to Accounts.
-	f.SetSheetName("Sheet1", sheetAccounts)
+	if err := f.SetSheetName("Sheet1", sheetAccounts); err != nil {
+		return nil, fmt.Errorf("rename template sheet: %w", err)
+	}
 	for _, name := range []string{sheetCommunities, sheetPosts, sheetArticles, sheetLists, sheetInteractions} {
 		_, _ = f.NewSheet(name)
 	}
@@ -275,7 +277,7 @@ func ParseWorkbook(r io.Reader) (*Workbook, error) {
 			MediaFiles:       splitList(get("media_files")),
 			AltTexts:         splitPipe(get("alt_texts")),
 			PollChoices:      splitPipe(get("poll_choices")),
-			PollDurationMins: int32(dur),
+			PollDurationMins: clampInt32(dur),
 			ParentRowID:      get("parent_row_id"),
 			ScheduledAt:      get("scheduled_at"),
 			Mode:             mode,
@@ -336,7 +338,7 @@ func ParseWorkbook(r io.Reader) (*Workbook, error) {
 			ActorKey:        get("actor_key"),
 			Action:          strings.ToLower(get("action")),
 			TargetKeyOrID:   get("target_key_or_row_id"),
-			PollChoiceIndex: int32(choice),
+			PollChoiceIndex: clampInt32(choice),
 			DelayMins:       delay,
 			Status:          get("status"),
 			ExecutedAt:      get("executed_at"),

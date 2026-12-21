@@ -3,7 +3,7 @@ package identity
 // IAM control C2 as an AST-based CI guard using stdlib go/parser (no golang.org/x/tools/go/packages
 // dependency). The runtime service account can read, disable and delete any Firebase Auth user, so only
 // internal/identity's authAdmin wrapper (which enforces C1 and writes the C3 audit line) and the
-// founder's own cmd/opsctl may use the Admin SDK's user-management methods.
+// founder's own cmd/opsctl and cmd/seedstudio may use the Admin SDK's user-management methods.
 
 import (
 	"go/ast"
@@ -27,8 +27,8 @@ const (
 
 // authClientBuilderFiles (paths relative to backend/) are the only files that may build an Auth client with
 // (*firebase.App).Auth: the token verifier (VerifyIDToken only, enforced by the first rule), apiserver.Build (which
-// hands the client to authn and identity alone) and the founder's opsctl.
-var authClientBuilderFiles = []string{"pkg/platform/authn/firebase.go", "internal/apiserver/apiserver.go", "cmd/opsctl/"}
+// hands the client to authn and identity alone), the founder's opsctl and the founder's local Seed Studio.
+var authClientBuilderFiles = []string{"pkg/platform/authn/firebase.go", "internal/apiserver/apiserver.go", "cmd/opsctl/", "cmd/seedstudio/"}
 
 // guardedAuthMethods is the set of Firebase Admin Auth user/tenant-management methods outside the verify-only set.
 var guardedAuthMethods = map[string]bool{
@@ -68,6 +68,10 @@ var guardedAuthMethods = map[string]bool{
 func mayUseAuthAdmin(rel string) bool {
 	switch {
 	case strings.HasPrefix(rel, "cmd/opsctl/"):
+		return true
+	case strings.HasPrefix(rel, "cmd/seedstudio/"):
+		// Founder-approved (2026-12-21): Seed Studio is, like opsctl, a local-only tool run on the founder's machine
+		// with the founder's own credentials. It only creates or updates the starter accounts its own vault created.
 		return true
 	case rel == "internal/apiserver/account_lifecycle_crash_integration_test.go":
 		// Exact-path exception (founder-approved): a test-only, pure pass-through wrapper (crashAuth) that forwards

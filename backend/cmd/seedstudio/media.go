@@ -3,7 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/md5"
+	"crypto/md5" //nolint:gosec // G501: GCS signed uploads require a Content-MD5 header
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -85,7 +85,7 @@ func UploadMediaBytes(
 }
 
 func prepareMediaFile(path string, purpose mediav1.MediaPurpose) (*preparedMedia, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := os.ReadFile(path) //nolint:gosec // G304/G703: media file the founder chose in the workbook or dashboard
 	if err != nil {
 		return nil, fmt.Errorf("read media file %q: %w", path, err)
 	}
@@ -108,8 +108,8 @@ func prepareMediaFile(path string, purpose mediav1.MediaPurpose) (*preparedMedia
 			ThumbContentType: "image/jpeg",
 			FullBytes:        raw,
 			ThumbBytes:       thumb,
-			Width:            int32(w),
-			Height:           int32(h),
+			Width:            clampInt32(w),
+			Height:           clampInt32(h),
 			IsVideo:          true,
 		}, nil
 
@@ -141,8 +141,8 @@ func prepareMediaFile(path string, purpose mediav1.MediaPurpose) (*preparedMedia
 			ThumbContentType: "image/jpeg",
 			FullBytes:        raw,
 			ThumbBytes:       thumb,
-			Width:            int32(w),
-			Height:           int32(h),
+			Width:            clampInt32(w),
+			Height:           clampInt32(h),
 		}, nil
 
 	case ".jpg", ".jpeg", ".png":
@@ -190,8 +190,8 @@ func prepareMediaFile(path string, purpose mediav1.MediaPurpose) (*preparedMedia
 			ThumbContentType: "image/jpeg",
 			FullBytes:        fullBytes,
 			ThumbBytes:       thumbBytes,
-			Width:            int32(fb.Dx()),
-			Height:           int32(fb.Dy()),
+			Width:            clampInt32(fb.Dx()),
+			Height:           clampInt32(fb.Dy()),
 		}, nil
 
 	default:
@@ -206,7 +206,7 @@ func probeAndThumbVideo(videoPath string) (int, int, []byte, error) {
 	w, h := 1280, 720
 	if _, err := exec.LookPath("ffprobe"); err == nil {
 		out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
-			"-show_entries", "stream=width,height", "-of", "json", videoPath).Output()
+			"-show_entries", "stream=width,height", "-of", "json", videoPath).Output() //nolint:gosec // G702: argv only (no shell) on a local file the founder chose
 		if err == nil {
 			var probe struct {
 				Streams []struct {
@@ -224,10 +224,10 @@ func probeAndThumbVideo(videoPath string) (int, int, []byte, error) {
 	}
 	tmpThumb := filepath.Join(os.TempDir(), fmt.Sprintf("seedstudio-thumb-%d.jpg", time.Now().UnixNano()))
 	defer os.Remove(tmpThumb)
-	cmd := exec.Command("ffmpeg", "-y", "-ss", "00:00:00.5", "-i", videoPath, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", tmpThumb)
+	cmd := exec.Command("ffmpeg", "-y", "-ss", "00:00:00.5", "-i", videoPath, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", tmpThumb) //nolint:gosec // G702: argv only (no shell) on a local file the founder chose
 	if out, err := cmd.CombinedOutput(); err != nil {
 		// Retry at 0.0s for very short clips.
-		cmd2 := exec.Command("ffmpeg", "-y", "-i", videoPath, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", tmpThumb)
+		cmd2 := exec.Command("ffmpeg", "-y", "-i", videoPath, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "4", tmpThumb) //nolint:gosec // G702: argv only (no shell) on a local file the founder chose
 		if out2, err2 := cmd2.CombinedOutput(); err2 != nil {
 			return 0, 0, nil, fmt.Errorf("ffmpeg thumbnail failed: %v (%s / %s)", err2, string(out), string(out2))
 		}
@@ -338,14 +338,14 @@ func uploadPreparedMedia(
 }
 
 func putSignedURL(ctx context.Context, client *http.Client, target *mediav1.SignedUpload, data []byte, allow412 bool) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target.Url, bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, target.Url, bytes.NewReader(data)) //nolint:gosec // G704: signed upload URL issued by our own MediaService
 	if err != nil {
 		return err
 	}
 	for k, v := range target.Headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := client.Do(req)
+	resp, err := client.Do(req) //nolint:gosec // G704: signed upload URL issued by our own MediaService
 	if err != nil {
 		return err
 	}

@@ -28,7 +28,7 @@ func DefaultProfiles() map[EnvName]EnvProfile {
 			Name:            EnvEmulator,
 			APIURL:          "http://127.0.0.1:8081",
 			ProjectID:       "dzeroth-dev",
-			WebAPIKey:       "fake-emulator-api-key",
+			WebAPIKey:       "fake-emulator-api-key", //nolint:gosec // G101: the Auth emulator's placeholder key, not a secret
 			AuthEmulatorURL: "http://127.0.0.1:9099",
 			ClientHeader:    "web/1",
 			PaceMillis:      100,
