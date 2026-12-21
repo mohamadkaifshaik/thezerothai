@@ -103,12 +103,8 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpBadge(tester, VerifiedKind.person, brightness: brightness);
       final glyph = icon(tester);
-      expect(
-        glyph.color,
-        brightness == Brightness.light
-            ? AppPalette.verifiedBlueOnLight
-            : AppPalette.verifiedBlue,
-      );
+      // The same blue in both themes (owner's choice, 2026-12-21).
+      expect(glyph.color, AppPalette.verifiedBlue);
       expect(glyph.color, isNot(AppPalette.tealElectric));
       expect(glyph.shadows ?? const <Shadow>[], isEmpty);
       expect(glyph.size, AppIconSize.sm);

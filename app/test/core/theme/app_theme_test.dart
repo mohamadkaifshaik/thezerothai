@@ -119,14 +119,9 @@ void main() {
         textOnEveryStep(app.like, 'like');
         textOnEveryStep(app.repost, 'repost');
         textOnEveryStep(app.bookmark, 'bookmark');
-        // The Plus tick is an icon with no text: 3:1 on every step.
-        for (final step in steps.entries) {
-          expect(
-            contrast(app.verified, step.value),
-            greaterThanOrEqualTo(3),
-            reason: 'verified on ${step.key}',
-          );
-        }
+        // The Plus tick keeps the same blue in both themes by the owner's
+        // choice (2026-12-21): an accepted exception (2.9:1 on Pearl).
+        expect(app.verified, AppPalette.verifiedBlue);
         textOnEveryStep(app.live, 'live');
         textOnEveryStep(app.recommendation, 'recommendation');
         textOnEveryStep(app.positive, 'positive');
@@ -338,7 +333,7 @@ void main() {
     expect(app.like, AppPalette.roseOnLight);
     expect(app.repost, AppPalette.tealText);
     expect(app.bookmark, AppPalette.amberOnLight);
-    expect(app.verified, AppPalette.verifiedBlueOnLight);
+    expect(app.verified, AppPalette.verifiedBlue);
     expect(app.live, AppPalette.danger);
     expect(app.recommendation, AppPalette.tealText);
   });
