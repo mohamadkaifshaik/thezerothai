@@ -197,7 +197,9 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 	// Stats are staged for every author, not only those who can see insights (history from day one); the stage report
 	// logs the extra writes by audience for the creator_insights_stats_staged metric.
 	dailyStats := identity.NewDailyStatsRepo(fsClient, func() bool { return featureFlags.GloballyOff(identity.CreatorInsightsFlag) }).
-		WithStageReport(func(uid string) bool { return featureFlags.Enabled(uid, identity.CreatorInsightsFlag) }, log)
+		WithStageReport(func(uid string) bool { return featureFlags.Enabled(uid, identity.CreatorInsightsFlag) }, log).
+		// The founder's seed accounts (SEED_ACCOUNT_UIDS): their activity shows in nobody's insights.
+		WithExcludedActors(cfg.SeedAccounts.Set())
 	graphRepo.SetStats(dailyStats)
 	graphRepo.SetProfiles(identityRepo)
 	graphRepo.SetTxProfiles(identityRepo)
@@ -836,6 +838,8 @@ func build(ctx context.Context, cfg config.Config, log *slog.Logger, idVerifierO
 		Disqualified: moderationRepo,
 		// The graph's block contract on the leaderboard and the creator breakdown (a blocker never shows, nor their plan).
 		Blocks: graphSvc,
+		// The founder's seed accounts (SEED_ACCOUNT_UIDS) earn nobody points and are on no board.
+		SeedAccounts: cfg.SeedAccounts.Set(),
 	})
 	rankSlot.w = rankingsSvc
 	if err := ob.Handle(beacons.CheckInKind, beacons.NewCheckInHandler(beaconsRepo, rankSlot.onCheckIn)); err != nil {

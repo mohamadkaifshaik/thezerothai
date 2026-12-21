@@ -41,6 +41,9 @@ type Deps struct {
 	// MinCreatorsPerBoard overrides the publish threshold (0 = MinCreatorsPerBoard). Dev only, to see boards with
 	// a handful of test accounts.
 	MinCreatorsPerBoard int
+	// SeedAccounts is SEED_ACCOUNT_UIDS (config.SeedAccountsConfig.Set): the founder's starter accounts. Their
+	// engagement earns no creator points and they are on no board. Nil or empty leaves nobody out.
+	SeedAccounts map[string]struct{}
 }
 
 // Service implements rankings reads, opt-in region management, and engagement scoring.
@@ -59,6 +62,7 @@ type Service struct {
 	minCreators  int
 	disqualified Disqualifier
 	blocks       BlockFilter
+	seedAccounts map[string]struct{}
 }
 
 // BlockFilter is graph.BlockFilter: which candidates a block in either direction hides from the viewer. An error means
@@ -97,6 +101,7 @@ func NewService(d Deps) *Service {
 		snapCache:    cache.New[string, BoardSnapshot](512, ttl),
 		disqualified: d.Disqualified,
 		blocks:       d.Blocks,
+		seedAccounts: d.SeedAccounts,
 		now:          nowFn,
 		minCreators:  minCreators,
 	}
@@ -533,6 +538,10 @@ func (s *Service) RecordContentSignal(ctx context.Context, callerUID, postID str
 func (s *Service) score(ctx context.Context, in EngagementInput) (bool, error) {
 	params, ok := ScoreDeltaFor(in)
 	if !ok {
+		return false, nil
+	}
+	// A seed account's engagement is not organic: it never earns a creator points.
+	if _, seed := s.seedAccounts[in.ActorUID]; seed {
 		return false, nil
 	}
 	eligible, err := s.eligibleActor(ctx, in.ActorUID, in.At)

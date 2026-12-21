@@ -682,6 +682,22 @@ variable "suggested_user_ids" {
   }
 }
 
+variable "seed_account_uids" {
+  description = "SEED_ACCOUNT_UIDS: comma-separated Firebase uids of the founder's starter accounts (cmd/seedstudio), at most 50, not a secret. Their activity earns no ranking points, adds nothing to trends and shows in no creator's insights, and they are on no leaderboard. Empty = none."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^([A-Za-z0-9-]{1,128}(,[A-Za-z0-9-]{1,128})*)?$", var.seed_account_uids))
+    error_message = "seed_account_uids must be comma-separated uids of [A-Za-z0-9-] (1-128 characters each), with no spaces."
+  }
+
+  validation {
+    condition     = var.seed_account_uids == "" || length(split(",", var.seed_account_uids)) <= 50
+    error_message = "seed_account_uids may list at most 50 uids."
+  }
+}
+
 variable "profile_media_retire" {
   description = "PROFILE_MEDIA_RETIRE (ADR-0024 Amendment 1 A4): which replaced or removed profile images the API deletes 24-48 h later. off = nothing | all (avatars, the default since the media audit of 2026-12-13: replaced avatars otherwise live forever). The legacy value banner is still accepted and means off (the profile banner was removed; it never covered avatars). Per-project retention, not a cohort flag. Set all only after the media bucket's customTime lifecycle rule (modules/media-buckets) is applied in this project (a tagged object without the rule outlives its TTL'd media document and escapes the account eraser) and after the app release that shows a placeholder for an avatar that no longer loads."
   type        = string

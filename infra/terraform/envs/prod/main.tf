@@ -405,6 +405,7 @@ locals {
     { name = "SUGGESTIONS_MAX_RESULTS", value = "5" },
     { name = "SUGGESTIONS_CACHE_TTL", value = "1h" },
     { name = "SUGGESTED_USER_IDS", value = var.suggested_user_ids },
+    { name = "SEED_ACCOUNT_UIDS", value = var.seed_account_uids },
     { name = "FEATURE_SHELLS", value = var.feature_shells },
     { name = "FEATURE_SHELLS_ALLOWLIST", value = var.feature_shells_allowlist },
     { name = "FEATURE_SHELLS_PERCENT", value = tostring(var.feature_shells_percent) },

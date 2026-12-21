@@ -158,9 +158,10 @@ type dailyStatsDoc struct {
 // DailyStatsRepo is the Firestore side of users/{uid}/dailyStats: the StatsWriter, the insights read, the erase page
 // and the export.
 type DailyStatsRepo struct {
-	client *firestore.Client
-	off    func() bool
-	report *stageReport
+	client   *firestore.Client
+	off      func() bool
+	report   *stageReport
+	excluded map[string]struct{} // actor uids whose stages are dropped (WithExcludedActors)
 }
 
 // Staging cost report. Stats are staged for every author once FEATURE_CREATOR_INSIGHTS leaves off, not only for the
@@ -204,6 +205,17 @@ func (r *DailyStatsRepo) WithStageReport(enabled func(uid string) bool, log *slo
 
 var _ StatsWriter = (*DailyStatsRepo)(nil)
 
+// WithExcludedActors leaves out every stage whose shard key is one of these uids: the founder's seed accounts
+// (SEED_ACCOUNT_UIDS), whose likes, reposts, replies, quotes and follows are not organic and must not show in a creator's
+// insights. The shard key is the actor's uid for every actor event (StatsWriter); the post-id keys of the view rollup
+// and the hot fold never match a uid. Call once at startup, before any StageDaily. Returns r.
+func (r *DailyStatsRepo) WithExcludedActors(uids map[string]struct{}) *DailyStatsRepo {
+	if r != nil && len(uids) > 0 {
+		r.excluded = uids
+	}
+	return r
+}
+
 // NewDailyStatsRepo builds the repo. off reports FEATURE_CREATOR_INSIGHTS globally off (nil = never off): StageDaily
 // then appends nothing.
 func NewDailyStatsRepo(client *firestore.Client, off func() bool) *DailyStatsRepo {
@@ -220,6 +232,9 @@ func (r *DailyStatsRepo) Off() bool { return r == nil || (r.off != nil && r.off(
 // StageDaily implements StatsWriter.
 func (r *DailyStatsRepo) StageDaily(b store.Batch, uid, day, shardKey string, d DailyDelta) {
 	if r.Off() || uid == "" || d.IsZero() {
+		return
+	}
+	if _, excluded := r.excluded[shardKey]; excluded {
 		return
 	}
 	shard := StatsShard(shardKey)

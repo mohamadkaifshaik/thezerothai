@@ -77,6 +77,9 @@ type RefresherConfig struct {
 	MaxAuthorChecks int
 	// Denylist is TRENDS_DENYLIST (tag bodies; normalised here like a query).
 	Denylist []string
+	// SeedAccounts is SEED_ACCOUNT_UIDS (config.SeedAccountsConfig.Set): the founder's starter accounts, whose posts add
+	// nothing to a tag's count. Nil or empty leaves nobody out.
+	SeedAccounts map[string]struct{}
 	// ReadOnly is DEGRADED_MODE=readonly.
 	ReadOnly bool
 	// Now is the clock (nil: time.Now); Log receives the run line and the Error Reporting entries (nil: discarded).
@@ -263,6 +266,9 @@ func (r *Refresher) run(ctx context.Context, now time.Time) (RunResult, error) {
 			read = true
 			wm = Watermark{At: p.CreatedAt, ID: p.ID}
 			if !p.Visible() || (p.IsReply && p.CommunityHidden) || p.PrivateCommunityID != "" || p.HeldByCommunity() || p.Kind == posts.KindRepost || protected.Has(p.AuthorID) {
+				continue
+			}
+			if _, seed := r.cfg.SeedAccounts[p.AuthorID]; seed {
 				continue
 			}
 			for _, t := range p.Hashtags {

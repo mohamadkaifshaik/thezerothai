@@ -162,6 +162,10 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		if _, out := disqualified[p.UID]; out {
 			continue
 		}
+		// The founder's seed accounts are on no board.
+		if _, seed := s.seedAccounts[p.UID]; seed {
+			continue
+		}
 		if p.OptedIn && p.DistrictCode != "" && p.StateCode != "" && p.CountryCode != "" {
 			profByUID[p.UID] = p
 		}

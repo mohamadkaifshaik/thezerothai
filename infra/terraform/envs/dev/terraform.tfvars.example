@@ -68,6 +68,9 @@ ios_key_uid     = "00000000-0000-0000-0000-000000000000" # iOS key (auto created
 # feature_follow_suggestions           = "allowlist"
 # feature_follow_suggestions_allowlist = "<uid-1>,<uid-2>,<uid-3>"
 # suggested_user_ids                   = "<uid-1>,<uid-2>,<uid-3>"
+# seed_account_uids: the founder's starter accounts (Seed Studio prints them). Their activity earns no ranking points,
+# adds nothing to trends and shows in no creator's insights; they are on no leaderboard. At most 50 uids, not a secret.
+# seed_account_uids                    = "<uid-1>,<uid-2>,<uid-3>"
 
 # W3 Part B: private accounts. OPT-IN, founder decision (question B4); the flag stays `off` until it ships. Dev ceiling:
 # allowlist, at most 3 uids, percent 0; there is no prod entry. The four limits are literals in main.tf (config.go defaults).

@@ -56,6 +56,9 @@ type Config struct {
 	Scheduled ScheduledConfig
 	// Suggestions holds the SUGGESTIONS_* limits and the SUGGESTED_USER_IDS curated list of ListSuggestedUsers.
 	Suggestions SuggestionsConfig
+	// SeedAccounts is SEED_ACCOUNT_UIDS: the founder's starter accounts, whose activity rankings, trends and creator
+	// insights leave out (seed_accounts.go).
+	SeedAccounts SeedAccountsConfig
 	// Messaging holds the MESSAGES_* and CACHE_MESSAGING_* values of direct messages that are neither a rate limit nor a daily
 	// quota. The send and read buckets and the daily send cap live in RateLimit; the new-conversation quota in Quota.
 	Messaging MessagingConfig
@@ -1141,6 +1144,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	seedAccounts, err := loadSeedAccounts()
+	if err != nil {
+		return Config{}, err
+	}
 
 	identity, err := loadDeploymentIdentity(env)
 	if err != nil {
@@ -1654,6 +1661,7 @@ func Load() (Config, error) {
 		Quota:                        q,
 		Scheduled:                    scheduled,
 		Suggestions:                  suggestions,
+		SeedAccounts:                 seedAccounts,
 		Privacy:                      privacy,
 		Messaging:                    messaging,
 		ClientFloors:                 clientFloors,

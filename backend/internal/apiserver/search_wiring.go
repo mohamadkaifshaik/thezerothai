@@ -83,6 +83,8 @@ func registerSearch(routes *routeTable, cfg config.Config, log *slog.Logger, d s
 		MaxPostsPerAuthor: cfg.Search.TrendsMaxPostsPerAuthor,
 		MinAccountAge:     cfg.Search.TrendsMinAccountAge, MaxAuthorChecks: cfg.Search.TrendsMaxAuthorChecks,
 		Denylist: cfg.Search.TrendsDenylist, ReadOnly: cfg.Degraded == config.DegradedReadonly, Log: log,
+		// The founder's seed accounts (SEED_ACCOUNT_UIDS) make nothing trend.
+		SeedAccounts: cfg.SeedAccounts.Set(),
 	})
 	routes.connect(func(o ...connect.HandlerOption) (string, http.Handler) {
 		return searchv1connect.NewSearchServiceHandler(searchServer, o...)
