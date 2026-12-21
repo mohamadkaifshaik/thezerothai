@@ -508,7 +508,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Java: the runner's default (17), which AGP 9.1 / Gradle 9.3 and the app's JavaVersion.VERSION_17 accept; release-prod.yml does the same.
+      # Java: the runner's default (17), which AGP 9.3.1 / Gradle 9.5.0 and the app's JavaVersion.VERSION_17 accept; release-prod.yml does the same.
       - name: Setup Flutter
         uses: ./.github/actions/setup-flutter
         with:
