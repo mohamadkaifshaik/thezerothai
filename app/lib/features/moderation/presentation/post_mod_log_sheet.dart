@@ -26,7 +26,6 @@ class PostModLogSheet extends StatelessWidget {
     return showAppSheet<void>(
       context: context,
       semanticLabel: 'Moderation log',
-      tabletScrollable: true,
       builder: (_) => PostModLogSheet(
         entries: entries,
         activeChallenge: activeChallenge,
