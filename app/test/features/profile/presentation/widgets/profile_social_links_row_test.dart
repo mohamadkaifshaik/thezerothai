@@ -50,6 +50,33 @@ void main() {
       expect(opened, [Uri.parse('https://dzeroth.com')]);
     });
 
+    testWidgets('website chip has the same 48 x 48 tap area as the icons', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: appLightTheme,
+          home: Scaffold(
+            body: ProfileSocialLinksRow(
+              websiteUri: Uri.parse('https://dzeroth.com'),
+              onOpen: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      final tapArea = tester.getSize(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.link_rounded),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
+      expect(tapArea.width, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+      expect(tapArea.height, greaterThanOrEqualTo(AppSpacing.minTapTarget));
+    });
+
     testWidgets('falls back to legacy uris when socialLinks is empty', (
       tester,
     ) async {
