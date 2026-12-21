@@ -281,7 +281,7 @@ void main() {
         on.rect.size.shortestSide,
         greaterThanOrEqualTo(AppSpacing.minTapTarget),
       );
-      expect(tester.widget<DzIcon>(filled()).color, AppPalette.tealElectric);
+      expect(tester.widget<DzIcon>(filled()).color, AppColors.dark.bookmark);
       handle.dispose();
     },
   );
@@ -544,12 +544,12 @@ void main() {
     });
   }
 
-  testWidgets("light theme: the filled icon is the viewers' teal", (
+  testWidgets('light theme: the filled icon is the deep amber pair', (
     tester,
   ) async {
     await pump(tester, _view(), serverState: true, theme: appLightTheme);
-    // The same teal in both themes, as in the photo and video viewers.
-    expect(tester.widget<DzIcon>(filled()).color, AppEngagement.bookmarked);
+    // Light surfaces take the deep amber (the viewers keep the dark pair).
+    expect(tester.widget<DzIcon>(filled()).color, AppColors.light.bookmark);
   });
 
   // ---------------------------------------------------------------------
@@ -607,7 +607,7 @@ void main() {
               );
               expect(
                 tester.widget<DzIcon>(filled()).color,
-                AppEngagement.bookmarked,
+                dark ? AppColors.dark.bookmark : AppColors.light.bookmark,
               );
               handle.dispose();
             },

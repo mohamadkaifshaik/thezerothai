@@ -139,7 +139,12 @@ abstract final class AppPalette {
   static const Color notificationUnreadLight = Color(0xFFF0FAF8);
   static const Color notificationPlanTile = Color(0xFFDCF4EF);
   static const Color notificationLikeTile = Color(0xFFFFE4E8);
-  static const Color notificationLikeInk = Color(0xFFBE123C);
+  static const Color notificationLikeInk = roseOnLight;
+
+  /// The like colour: a warm rose, the deep one on light surfaces and the
+  /// soft one on Navy and black (both above 3:1 for icons).
+  static const Color roseOnLight = Color(0xFFBE123C);
+  static const Color roseOnDark = Color(0xFFFB7185);
   static const Color notificationFollowTile = Color(0xFFE2EFFB);
   static const Color notificationFollowInk = Color(0xFF1D4ED8);
   static const Color notificationReplyTile = Color(0xFFEEF1F4);

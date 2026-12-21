@@ -98,13 +98,18 @@ void main() {
   );
 
   for (final brightness in Brightness.values) {
-    testWidgets('person badge is blue with label Verified subscriber '
+    testWidgets('person badge is the theme teal with label Verified subscriber '
         '(${brightness.name})', (tester) async {
       final semantics = tester.ensureSemantics();
       await pumpBadge(tester, VerifiedKind.person, brightness: brightness);
       final glyph = icon(tester);
-      expect(glyph.color, AppPhotoPanel.verified);
-      expect(glyph.color, const Color(0xFF1D9BF0));
+      expect(
+        glyph.color,
+        brightness == Brightness.light
+            ? AppPalette.tealText
+            : AppPalette.teal,
+      );
+      expect(glyph.color, isNot(AppPalette.tealElectric));
       expect(glyph.shadows ?? const <Shadow>[], isEmpty);
       expect(glyph.size, AppIconSize.sm);
       expect(
