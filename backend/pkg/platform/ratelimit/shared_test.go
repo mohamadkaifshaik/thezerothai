@@ -150,6 +150,70 @@ func TestSharedDailyCap_AllowNUpTo(t *testing.T) {
 	}
 }
 
+// Audit H4: once the shared counter refuses a key, that key's later calls are refused locally, with no Firestore round trip.
+func TestSharedDailyCap_RefusalIsRememberedForTheDay(t *testing.T) {
+	ctx := context.Background()
+	shared := newMemCounter()
+	day := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	clock := day
+	now := func() time.Time { return clock }
+	other := NewDailyCap(5).WithClock(now).WithShared(shared, "messages_daily")
+	for range 5 {
+		if !other.AllowCtx(ctx, "uid-1") {
+			t.Fatal("another instance was refused under the shared cap")
+		}
+	}
+	c := NewDailyCap(5).WithClock(now).WithShared(shared, "messages_daily")
+	if c.AllowCtx(ctx, "uid-1") {
+		t.Fatal("admitted past the shared cap")
+	}
+	calls := shared.calls
+	for i := range 100 {
+		if c.AllowCtx(ctx, "uid-1") {
+			t.Fatalf("call %d admitted after a shared refusal", i+1)
+		}
+	}
+	if shared.calls != calls {
+		t.Fatalf("%d shared round trips after the refusal, want 0", shared.calls-calls)
+	}
+	if c.Spent("uid-1") != 0 {
+		t.Fatalf("local counter holds %d units of refused calls, want 0", c.Spent("uid-1"))
+	}
+	if !c.AllowCtx(ctx, "uid-2") {
+		t.Fatal("another key was refused")
+	}
+	// The next IST day starts clean.
+	clock = day.Add(24 * time.Hour)
+	if !c.AllowCtx(ctx, "uid-1") {
+		t.Fatal("refused on the next IST day")
+	}
+}
+
+// Only calls at least as large as the refused one are refused locally: a smaller one still asks the shared counter.
+func TestSharedDailyCap_RefusalRemembersTheSize(t *testing.T) {
+	ctx := context.Background()
+	shared := newMemCounter()
+	now := fixedClock(time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC))
+	other := NewDailyCap(10).WithClock(now).WithShared(shared, "units")
+	if !other.AllowNCtx(ctx, "k", 9) {
+		t.Fatal("9 of 10 refused")
+	}
+	c := NewDailyCap(10).WithClock(now).WithShared(shared, "units")
+	if c.AllowNCtx(ctx, "k", 2) {
+		t.Fatal("2 admitted with 1 left on the shared counter")
+	}
+	calls := shared.calls
+	if c.AllowNCtx(ctx, "k", 3) {
+		t.Fatal("3 admitted after 2 was refused")
+	}
+	if shared.calls != calls {
+		t.Fatal("a call larger than the refused one reached the shared counter")
+	}
+	if !c.AllowNCtx(ctx, "k", 1) {
+		t.Fatal("the last unit was refused")
+	}
+}
+
 // RefundCtx gives units back on both counters, even after the request context is cancelled.
 func TestSharedDailyCap_RefundCtx(t *testing.T) {
 	shared := newMemCounter()

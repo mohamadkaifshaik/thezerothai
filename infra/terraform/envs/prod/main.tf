@@ -163,6 +163,7 @@ locals {
     { name = "MEDIA_MAX_SCREEN_RETRIES", value = "5" },               # Security review L-5: claimed screening attempts with no valid assessment; config/composer.go default, startup range 0..10
     { name = "MEDIA_VISION_UNITS_PER_DAY", value = "30" },            # per-uid Vision units per IST day, per instance (~180 at prod's max 6, as 60 was at 3); config/composer.go default, startup range 2..200
     { name = "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", value = "6" }, # the same for accounts inside the new-account window (~36 at max 6); config/composer.go default, startup range 2..60
+    { name = "MEDIA_VISION_UNITS_PER_MONTH", value = "900" },         # project-wide Vision units per UTC month, all instances (audit H1); under the 1,000 free units with room for a minute of lag; 0 = off; config/composer.go default, startup range 0..1000000
     { name = "POLL_VOTE_CHANGES_MAX", value = "5" },                  # vote changes per voter per poll (ADR-0029 Amendment 1 A2.2; security review L-3); 0 = votes final again (kill switch); config/composer.go default, startup range 0..20
   ]
 }
@@ -686,6 +687,13 @@ module "monitoring" {
 
   # F2 creator insights: daily budget alert on the extra dailyStats writes (docs/runbooks/creator-insights-rollout.md).
   enable_creator_insights_staging_alert = true # cost-approved: KK 2026-12-12 (creator insights staging budget)
+
+  # Audit H2: a monthly spend budget that emails at 5%, 25% and 100% of it and on a forecast overrun. Free. The amount is in the
+  # billing account's own currency: check it under Billing > Account management before you apply, and change the currency (and the
+  # amount, for example 1700 for INR) if it is not USD. Applying needs Billing Account Costs Manager on the billing account.
+  billing_account         = var.billing_account
+  monthly_budget_amount   = 20
+  monthly_budget_currency = "USD"
 
   depends_on = [module.cloud_run_api]
 }

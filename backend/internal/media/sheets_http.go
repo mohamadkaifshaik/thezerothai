@@ -130,8 +130,9 @@ func NewSheetHandler(objs SheetObjects, log *slog.Logger) http.Handler {
 		func() {
 			defer func() {
 				if rec := recover(); rec != nil {
-					err = fmt.Errorf("media: sheet panic: %v", rec)
-					log.ErrorContext(r.Context(), "media_screen_sheet_panic", "kind", req.Kind, "bytes", req.Bytes, "panic", fmt.Sprint(rec))
+					// The type only (audit L2): a panic value can carry an object name, and logs carry none.
+					err = fmt.Errorf("media: sheet panic: %T", rec)
+					log.ErrorContext(r.Context(), "media_screen_sheet_panic", "kind", req.Kind, "bytes", req.Bytes, "panic", fmt.Sprintf("%T", rec))
 				}
 			}()
 			res, err = maker.MakeSheet(r.Context(), req)

@@ -2,7 +2,8 @@
 // small handful of alert policies. Free at Stage 0 volumes, with approved exceptions: the auth-admin log-based metric +
 // alert policy (~$0.40/month), and the prod ops alerts for dead-lettered messages, failing Scheduler jobs and the
 // daily-maintenance heartbeat (founder-approved 2026-11-04), the media-screen saturation alert (KK, 2026-12-10), and the
-// creator insights staging budget alert (KK, 2026-12-12, prod). Pending the owner's cost approval: the session-revoke failure
+// creator insights staging budget alert (KK, 2026-12-12, prod), and the Firestore writes and deletes alerts (KK, 2026-12-20, audit
+// Milestone 1). The monthly spend budget (section 3c) is free. Pending the owner's cost approval: the session-revoke failure
 // alert (prod) and the E2EE epoch order fallback alert (dev and prod), sections 10 and 11. Each billable resource carries
 // a cost-approved marker.
 
@@ -320,6 +321,108 @@ resource "google_monitoring_alert_policy" "firestore_reads_near_quota" {
 
   alert_strategy {
     auto_close = "86400s"
+  }
+}
+
+// 3b. Firestore writes and deletes > 16k in a day: 80% of each free 20k/day quota, the tighter quotas (audit M10).
+resource "google_monitoring_alert_policy" "firestore_writes_near_quota" { # cost-approved: KK 2026-12-20 (audit Milestone 1, task 1.2)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Firestore writes > ${var.firestore_writes_alert_per_day}/day (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "Firestore document writes, daily sum"
+    condition_threshold {
+      filter          = "metric.type=\"firestore.googleapis.com/document/write_count\" resource.type=\"firestore_instance\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.firestore_writes_alert_per_day
+      duration        = "0s"
+
+      aggregations {
+        alignment_period   = "86400s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  alert_strategy {
+    auto_close = "86400s"
+  }
+}
+
+resource "google_monitoring_alert_policy" "firestore_deletes_near_quota" { # cost-approved: KK 2026-12-20 (audit Milestone 1, task 1.2)
+  count        = var.enable_ops_alerts ? 1 : 0
+  project      = var.project_id
+  display_name = "Firestore deletes > ${var.firestore_deletes_alert_per_day}/day (${var.env})"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "Firestore document deletes, daily sum"
+    condition_threshold {
+      filter          = "metric.type=\"firestore.googleapis.com/document/delete_count\" resource.type=\"firestore_instance\""
+      comparison      = "COMPARISON_GT"
+      threshold_value = var.firestore_deletes_alert_per_day
+      duration        = "0s"
+
+      aggregations {
+        alignment_period   = "86400s"
+        per_series_aligner = "ALIGN_SUM"
+      }
+    }
+  }
+
+  notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+
+  alert_strategy {
+    auto_close = "86400s"
+  }
+}
+
+// 3c. Monthly spend budget (audit H2): the only alert on money itself. Free. It emails the founder channels (and the billing
+// account's admins) at 5%, 25% and 100% of monthly_budget_amount, and when the month is forecast to pass it. It only warns:
+// nothing is stopped. Applying it needs billing.budgets.create on the billing account (Billing Account Costs Manager).
+data "google_project" "budget" {
+  count      = var.monthly_budget_amount > 0 && var.billing_account != "" ? 1 : 0
+  project_id = var.project_id
+}
+
+resource "google_billing_budget" "monthly" {
+  count           = var.monthly_budget_amount > 0 && var.billing_account != "" ? 1 : 0
+  billing_account = var.billing_account
+  display_name    = "dzeroth ${var.env} monthly spend"
+
+  budget_filter {
+    projects        = ["projects/${data.google_project.budget[0].number}"]
+    calendar_period = "MONTH"
+  }
+
+  amount {
+    specified_amount {
+      currency_code = var.monthly_budget_currency
+      units         = tostring(var.monthly_budget_amount)
+    }
+  }
+
+  threshold_rules {
+    threshold_percent = 0.05
+  }
+  threshold_rules {
+    threshold_percent = 0.25
+  }
+  threshold_rules {
+    threshold_percent = 1.0
+  }
+  threshold_rules {
+    threshold_percent = 1.0
+    spend_basis       = "FORECASTED_SPEND"
+  }
+
+  all_updates_rule {
+    monitoring_notification_channels = [for c in google_monitoring_notification_channel.email : c.id]
+    disable_default_iam_recipients   = false
   }
 }
 

@@ -172,6 +172,24 @@ void main() {
       expect(chats.calls, ['list', 'list 1']);
     });
 
+    test('refresh merges page 1 into the loaded pages (audit M12)', () async {
+      chats
+        ..pageSize = 1
+        ..groups.addAll([aGroup(id: 'a' * 32), aGroup(id: 'b' * 32)]);
+      final cubit = GroupListCubit(chats);
+      addTearDown(cubit.close);
+      await cubit.load();
+      await cubit.loadMore();
+      expect(cubit.state.groups.map((g) => g.id), ['a' * 32, 'b' * 32]);
+      // b gets a message and moves to the top; page 1 is now [b].
+      chats.groups
+        ..removeWhere((g) => g.id == 'b' * 32)
+        ..insert(0, aGroup(id: 'b' * 32));
+      await cubit.refresh();
+      expect(cubit.state.groups.map((g) => g.id), ['b' * 32, 'a' * 32]);
+      expect(cubit.state.hasMore, isFalse);
+    });
+
     test('a failed load keeps its error', () async {
       chats.failNext = const NetworkException('offline');
       final cubit = GroupListCubit(chats);

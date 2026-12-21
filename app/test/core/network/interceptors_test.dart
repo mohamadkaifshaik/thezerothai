@@ -52,6 +52,74 @@ connect.UnaryResponse<String, String> _echoResponse(
 class _Signal extends Mock implements connect.AbortSignal {}
 
 void main() {
+  group('DeadlineInterceptor (audit H3)', () {
+    // A transport that never answers: it fails only when the signal aborts.
+    Future<connect.Response<String, String>> hang(
+      connect.Request<String, String> request,
+    ) => request.signal.future.then((e) => throw e);
+
+    Matcher deadlineExceeded() => throwsA(
+      isA<connect.ConnectException>().having(
+        (e) => e.code,
+        'code',
+        connect.Code.deadlineExceeded,
+      ),
+    );
+
+    testWidgets('a read that never answers fails after the read timeout', (
+      tester,
+    ) async {
+      final send = const DeadlineInterceptor().call<String, String>(hang);
+      final check = expectLater(
+        send(_request(kind: connect.Idempotency.noSideEffects)),
+        deadlineExceeded(),
+      );
+      await tester.pump(const Duration(seconds: 30));
+      await check;
+    });
+
+    testWidgets('a write waits for the longer write timeout', (tester) async {
+      final send = const DeadlineInterceptor().call<String, String>(hang);
+      var done = false;
+      final check = expectLater(
+        send(_request()).whenComplete(() => done = true),
+        deadlineExceeded(),
+      );
+      await tester.pump(const Duration(seconds: 30));
+      expect(done, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+      await check;
+    });
+
+    testWidgets('a call that answers leaves no timer behind', (tester) async {
+      final send = const DeadlineInterceptor().call<String, String>(
+        (request) async => _echoResponse(request),
+      );
+      await send(_request(kind: connect.Idempotency.noSideEffects));
+      // testWidgets fails on a pending timer at the end of the test.
+    });
+
+    testWidgets('a caller\'s earlier deadline wins', (tester) async {
+      final soon = DateTime.now().add(const Duration(seconds: 5));
+      final parent = _Signal();
+      when(
+        () => parent.future,
+      ).thenAnswer((_) => Completer<connect.ConnectException>().future);
+      when(() => parent.deadline).thenReturn(soon);
+      DateTime? seen;
+      final send = const DeadlineInterceptor().call<String, String>((
+        request,
+      ) async {
+        seen = request.signal.deadline;
+        return _echoResponse(request);
+      });
+      await send(
+        _request(signal: parent, kind: connect.Idempotency.noSideEffects),
+      );
+      expect(seen, soon);
+    });
+  });
+
   testWidgets('elapsed deadline stops dispatch before the signal fires', (
     tester,
   ) async {

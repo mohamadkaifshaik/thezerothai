@@ -43,7 +43,12 @@ func main() {
 	}
 }
 
+// startProfiler serves net/http/pprof on its own localhost listener. It does nothing unless the binary is built with
+// -tags=pprof (pprof.go), so release images carry no profiler at all (audit Milestone 2: profile first).
+var startProfiler = func(context.Context, config.Config, *slog.Logger) {}
+
 func run(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	startProfiler(ctx, cfg, log)
 	localDecoderRegistered := registerLocalVideoDecoder()
 	if cfg.MediaScreenMode == config.MediaScreenRemote {
 		// Safety net if built with -tags=localffmpeg: release any embedded FFmpeg WASM bytes immediately.
