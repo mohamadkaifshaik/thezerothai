@@ -29,14 +29,13 @@ class AudiencePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = onTap != null;
-    final light = theme.brightness == Brightness.light;
     // The phone composer: an outlined pill on the page, with a globe (or a
     // people glyph for a community) before the label.
     final fill = mobilePost ? AppComposerTray.sheet(context) : null;
     final color = !enabled
         ? theme.colorScheme.onSurfaceVariant
         : mobilePost
-        ? (light ? AppPostDetail.inkLight : theme.colorScheme.onSurface)
+        ? theme.colorScheme.onSurface
         : context.appColors.accentText;
     final outline = mobilePost ? AppPostDetail.rule(context) : color;
     final radius = BorderRadius.circular(AppRadius.pill);

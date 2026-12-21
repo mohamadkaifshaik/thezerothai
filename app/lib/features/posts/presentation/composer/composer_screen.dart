@@ -877,9 +877,7 @@ class _ComposerViewState extends State<_ComposerView> {
             // One prompt on every layout (desktop said "Start a thought…").
             : 'What’s your plan?',
         hintStyle: textStyle?.copyWith(
-          color: mobilePost && light
-              ? AppPostDetail.mutedLight
-              : theme.colorScheme.onSurfaceVariant,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
         isCollapsed: mobilePost,
         // On the phone page the text lines up with the avatar's edge; the

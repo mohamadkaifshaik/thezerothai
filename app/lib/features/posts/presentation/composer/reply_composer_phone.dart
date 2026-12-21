@@ -31,10 +31,8 @@ class _ReplyDiscardSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
-    final muted = light
-        ? AppPostDetail.mutedLight
-        : theme.colorScheme.onSurfaceVariant;
+    final ink = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
       child: Column(
@@ -143,7 +141,7 @@ class _ReplyPhonePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
+    final ink = theme.colorScheme.onSurface;
     final accent = light ? AppPalette.tealText : context.appColors.accentText;
     final viewer = viewerAuthorSnapshot(
       context.read<OnboardingBloc>().state.profile,
@@ -212,9 +210,7 @@ class _ReplyPhonePage extends StatelessWidget {
                             decoration: InputDecoration(
                               hintText: 'Post your reply',
                               hintStyle: TextStyle(
-                                color: light
-                                    ? AppPostDetail.mutedLight
-                                    : theme.colorScheme.onSurfaceVariant,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                               contentPadding: const EdgeInsets.only(
                                 top: AppSpacing.sm,
@@ -282,9 +278,7 @@ class _ReplyPhonePage extends StatelessWidget {
               child: EmojiPanel(
                 onSelected: onEmoji,
                 colors: EmojiPanelColors(
-                  background: light
-                      ? AppPalette.pearl
-                      : theme.colorScheme.surface,
+                  background: theme.colorScheme.surface,
                   accent: accent,
                   icon: theme.colorScheme.onSurfaceVariant,
                   skinTone: theme.colorScheme.surfaceContainerHigh,
@@ -380,10 +374,8 @@ class _ReplyTargetPost extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPostDetail.inkLight : theme.colorScheme.onSurface;
-    final muted = light
-        ? AppPostDetail.mutedLight
-        : theme.colorScheme.onSurfaceVariant;
+    final ink = theme.colorScheme.onSurface;
+    final muted = theme.colorScheme.onSurfaceVariant;
     final accent = light ? AppPalette.tealText : context.appColors.accentText;
     final post = parent.post;
     final author = post.author;
@@ -640,9 +632,7 @@ class _ReplyPhoneCounter extends StatelessWidget {
         ? (light ? AppPalette.danger : AppPalette.dangerOnDark)
         : warn
         ? (light ? AppPalette.amberOnLight : AppPalette.amberOnDark)
-        : (light
-              ? AppPostDetail.mutedLight
-              : theme.colorScheme.onSurfaceVariant);
+        : theme.colorScheme.onSurfaceVariant;
     return Semantics(
       liveRegion: true,
       label: over

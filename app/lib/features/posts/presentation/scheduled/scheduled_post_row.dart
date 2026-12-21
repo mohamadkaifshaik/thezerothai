@@ -373,7 +373,7 @@ class UnsentScheduledRow extends StatelessWidget {
           )
         : DecoratedBox(
             decoration: BoxDecoration(
-              color: light ? AppThread.highlight : colors.secondaryContainer,
+              color: context.appColors.tealTint,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Padding(

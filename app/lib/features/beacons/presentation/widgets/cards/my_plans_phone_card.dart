@@ -110,7 +110,7 @@ class _MyPlansPhoneCardState extends State<MyPlansPhoneCard> {
             final badge => badge,
           };
     final text = theme.textTheme.bodyMedium!.copyWith(letterSpacing: 0);
-    final ink = light ? AppPalette.navy : colors.onSurface;
+    final ink = colors.onSurface;
     final secondary = light ? AppPalette.text2 : colors.onSurfaceVariant;
     final tile = light
         ? switch (status) {

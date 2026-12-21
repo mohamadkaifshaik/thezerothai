@@ -566,9 +566,7 @@ class _RepliesHeading extends StatelessWidget {
     final theme = Theme.of(context);
     final label = count > 0 ? 'Replies · $count${more ? '+' : ''}' : 'Replies';
     return ColoredBox(
-      color: theme.brightness == Brightness.light
-          ? AppPostDetail.repliesBackgroundLight
-          : theme.colorScheme.surfaceContainer,
+      color: context.appColors.sunkenFill,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,

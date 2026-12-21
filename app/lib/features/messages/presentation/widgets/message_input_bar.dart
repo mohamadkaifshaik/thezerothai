@@ -150,7 +150,6 @@ class _MessageInputBarState extends State<MessageInputBar> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final light = theme.brightness == Brightness.light;
     final draft = widget.draft;
     final showCounter =
         draft.remaining <= kMessageCounterThreshold ||
@@ -160,7 +159,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
     final height = wide ? AppMessagesLayout.composerWide : 44.0;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: light ? AppThread.canvas : colors.surface,
+        color: colors.surface,
         border: Border(top: BorderSide(color: AppPostDetail.rule(context))),
       ),
       child: Column(
@@ -219,9 +218,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                             vertical: 10,
                           ),
                           hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                            color: light
-                                ? AppPostDetail.mutedLight
-                                : colors.onSurfaceVariant,
+                            color: colors.onSurfaceVariant,
                             fontSize: 15,
                           ),
                           filled: false,

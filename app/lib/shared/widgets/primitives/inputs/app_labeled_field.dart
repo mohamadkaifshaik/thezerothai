@@ -67,8 +67,8 @@ class AppLabeledField extends StatelessWidget {
     final limit = inlineCounterLimit;
     final inline = limit != null;
     final light = theme.brightness == Brightness.light;
-    final ink = light ? AppPalette.navy : colors.onSurface;
-    final muted = light ? AppPostDetail.mutedLight : colors.onSurfaceVariant;
+    final ink = colors.onSurface;
+    final muted = colors.onSurfaceVariant;
     final errorColor = light ? AppPalette.danger : colors.error;
     final inputStyle = TextStyle(
       fontFamily: AppFonts.body,

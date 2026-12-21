@@ -33,6 +33,10 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.navBarSurface,
     required this.navBarSelected,
     required this.navBarUnselected,
+    required this.rule,
+    required this.controlBorder,
+    required this.tealTint,
+    required this.sunkenFill,
   });
 
   /// Like heart and liked state: X's pink in both themes, as in the viewers
@@ -103,6 +107,20 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color navBarSelected;
   final Color navBarUnselected;
 
+  /// A rule between rows and sections on a page (the post page, forms):
+  /// light grey on Pearl, the hairline on Navy.
+  final Color rule;
+
+  /// The outline of a small control (a sort pill, a stepper).
+  final Color controlBorder;
+
+  /// A quiet teal-tinted fill (a highlighted match, a selected step,
+  /// a scheduled time): mint on Pearl, a raised Navy on dark.
+  final Color tealTint;
+
+  /// A recessed area under content (the replies band, a field well).
+  final Color sunkenFill;
+
   /// Photo viewers retain a dark canvas in both light and dark themes.
   static const photoBackground = Color(0xFF000000);
   static const onPhotoBackground = Color(0xFFFFFFFF);
@@ -134,6 +152,10 @@ class AppColors extends ThemeExtension<AppColors> {
     navBarSurface: AppPalette.navy,
     navBarSelected: AppPalette.tealElectric,
     navBarUnselected: AppPalette.mutedOnDark,
+    rule: AppPalette.hairlineDark,
+    controlBorder: AppPalette.uiBorderOnDark,
+    tealTint: AppPalette.darkContainerHigh,
+    sunkenFill: AppPalette.darkContainer,
   );
 
   static const AppColors light = AppColors(
@@ -162,6 +184,10 @@ class AppColors extends ThemeExtension<AppColors> {
     navBarSurface: AppPalette.navy,
     navBarSelected: AppPalette.tealElectric,
     navBarUnselected: AppPalette.mutedOnDark,
+    rule: AppPalette.lightContainerHighest,
+    controlBorder: AppPostDetail.controlBorderLight,
+    tealTint: AppThread.highlight,
+    sunkenFill: AppPalette.lightContainerHigh,
   );
 
   @override
@@ -191,6 +217,10 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? navBarSurface,
     Color? navBarSelected,
     Color? navBarUnselected,
+    Color? rule,
+    Color? controlBorder,
+    Color? tealTint,
+    Color? sunkenFill,
   }) {
     return AppColors(
       like: like ?? this.like,
@@ -218,6 +248,10 @@ class AppColors extends ThemeExtension<AppColors> {
       navBarSurface: navBarSurface ?? this.navBarSurface,
       navBarSelected: navBarSelected ?? this.navBarSelected,
       navBarUnselected: navBarUnselected ?? this.navBarUnselected,
+      rule: rule ?? this.rule,
+      controlBorder: controlBorder ?? this.controlBorder,
+      tealTint: tealTint ?? this.tealTint,
+      sunkenFill: sunkenFill ?? this.sunkenFill,
     );
   }
 
@@ -255,6 +289,10 @@ class AppColors extends ThemeExtension<AppColors> {
       navBarSurface: mix(navBarSurface, other.navBarSurface),
       navBarSelected: mix(navBarSelected, other.navBarSelected),
       navBarUnselected: mix(navBarUnselected, other.navBarUnselected),
+      rule: mix(rule, other.rule),
+      controlBorder: mix(controlBorder, other.controlBorder),
+      tealTint: mix(tealTint, other.tealTint),
+      sunkenFill: mix(sunkenFill, other.sunkenFill),
     );
   }
 }

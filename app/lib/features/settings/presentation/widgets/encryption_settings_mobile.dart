@@ -278,9 +278,7 @@ class _DetailText extends StatelessWidget {
       style: TextStyle(
         fontSize: 13,
         height: 19 / 13,
-        color: theme.brightness == Brightness.light
-            ? AppPalette.mutedOnLight
-            : theme.colorScheme.onSurfaceVariant,
+        color: theme.colorScheme.onSurfaceVariant,
       ),
     );
   }

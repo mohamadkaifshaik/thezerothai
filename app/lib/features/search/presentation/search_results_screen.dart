@@ -279,9 +279,6 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
           context.pushReplacement(searchResultsLocation(canonical)),
     );
     return Scaffold(
-      backgroundColor: phone && theme.brightness == Brightness.light
-          ? AppThread.canvas
-          : null,
       body: SafeArea(
         bottom: false,
         child: AppMainColumn(
@@ -301,9 +298,7 @@ class _SearchResultsScreenState extends State<SearchResultsScreen>
                             DzIcons.back,
                             size: 22,
                             strokeWidth: 2,
-                            color: theme.brightness == Brightness.light
-                                ? AppPostDetail.inkLight
-                                : theme.colorScheme.onSurface,
+                            color: theme.colorScheme.onSurface,
                           ),
                         ),
                         const SizedBox(width: 6),
