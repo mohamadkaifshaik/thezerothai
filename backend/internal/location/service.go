@@ -111,6 +111,7 @@ type AreasPage struct {
 // Service is the LocationService business layer. The flag gates are the handler's (server.go), before this runs; every
 // method validates its input before any Firestore access.
 type Service interface {
+	directoryPage(string, directoryQuery) (directoryPage, error)
 	GetSettings(ctx context.Context, uid string) (Settings, error)
 	SetArea(ctx context.Context, uid string, in SetAreaInput) (Settings, error)
 	ClearArea(ctx context.Context, uid, key string) (Settings, error)
@@ -119,8 +120,9 @@ type Service interface {
 }
 
 type service struct {
-	d   Deps
-	now func() time.Time
+	directory *directory
+	d         Deps
+	now       func() time.Time
 }
 
 // New builds the service.
@@ -142,7 +144,7 @@ func New(d Deps) Service {
 	if d.Limits.AreaChangesPerDay < 1 {
 		d.Limits.AreaChangesPerDay = defaultAreaChangesPerDay
 	}
-	return &service{d: d, now: now}
+	return &service{d: d, now: now, directory: newDirectory(d.Catalog)}
 }
 
 var _ Service = (*service)(nil)

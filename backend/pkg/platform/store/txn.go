@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // TxnRunner is the part of *firestore.Client RunTransaction needs (a seam for unit tests).
@@ -60,4 +62,16 @@ func RunTransactionRetry(ctx context.Context, client TxnRunner, cfg TxnRetry, fn
 		}
 	}
 	return total, err
+}
+
+// RunIdempotentTransaction retries an idempotency Create race once so the
+// body can read the winning receipt. Each round retains its own timeout.
+func RunIdempotentTransaction(ctx context.Context, client TxnRunner, fn TxnFunc) (int, error) {
+	cfg := TxnRetry{Timeout: 5 * time.Second, MaxRuns: 3, Backoff: 20 * time.Millisecond}
+	attempts, err := RunTransactionRetry(ctx, client, cfg, fn)
+	if status.Code(err) != codes.AlreadyExists {
+		return attempts, err
+	}
+	again, err := RunTransactionRetry(ctx, client, cfg, fn)
+	return attempts + again, err
 }

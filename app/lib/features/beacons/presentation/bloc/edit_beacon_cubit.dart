@@ -113,7 +113,10 @@ class EditBeaconCubit extends Cubit<EditBeaconState> {
     final view = state.view;
     if (state.busy || view == null) return;
     final b = view.beacon;
-    final request = pb.UpdateBeaconRequest(beaconId: _beaconId);
+    final request = pb.UpdateBeaconRequest(
+      beaconId: _beaconId,
+      expectedRevision: b.revision,
+    );
     if (title != b.title) request.title = title;
     if (details != b.details) request.details = details;
     if (venue != b.venue) request.venue = venue;

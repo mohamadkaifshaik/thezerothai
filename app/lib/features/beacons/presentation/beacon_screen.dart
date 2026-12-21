@@ -15,7 +15,8 @@ import '../../../core/widgets/shell/shell_bottom_inset_sliver.dart';
 import '../../../core/widgets/shell/shell_geometry.dart';
 import '../../../gen/dzeroth/beacons/v1/beacons.pb.dart' as pb;
 import '../../../gen/dzeroth/moderation/v1/moderation.pbenum.dart';
-import '../../../shared/widgets/post/menus/post_share_menu.dart' show targetRectOf;
+import '../../../shared/widgets/post/menus/post_share_menu.dart'
+    show targetRectOf;
 import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/layout/app_card.dart';
@@ -608,7 +609,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
                           onPressed: idle ? _cancel : null,
                         ),
                       )
-                    : null,
+                    : _checkInAction(state),
               ),
             ),
           ),
@@ -728,6 +729,46 @@ class _BeaconScreenState extends State<BeaconScreen> {
     );
   }
 
+  Widget? _checkInAction(BeaconDetailState state) {
+    final view = state.view!;
+    final plan = view.beacon;
+    if (view.viewer.participantState !=
+            pb.ParticipantState.PARTICIPANT_STATE_ACCEPTED ||
+        plan.status == pb.BeaconStatus.BEACON_STATUS_CANCELLED ||
+        !plan.hasStartAt()) {
+      return null;
+    }
+    final now = DateTime.now().toUtc();
+    if (now.isBefore(
+          plan.startAt.toDateTime().subtract(const Duration(minutes: 15)),
+        ) ||
+        now.isAfter(
+          plan.startAt.toDateTime().add(
+            Duration(minutes: plan.durationMinutes + 60),
+          ),
+        )) {
+      return null;
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: AppPillButton(
+        label: 'Check in',
+        busy: state.busy == BeaconAction.checkIn,
+        busySemanticsLabel: 'Checking in',
+        onPressed: state.busy != null
+            ? null
+            : () async {
+                final ok = await _cubit.checkIn();
+                if (mounted && ok) {
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(const SnackBar(content: Text('Checked in')));
+                }
+              },
+      ),
+    );
+  }
+
   Widget _wideReady(BuildContext context, BeaconDetailState state) =>
       RefreshIndicator(
         onRefresh: _cubit.load,
@@ -747,6 +788,7 @@ class _BeaconScreenState extends State<BeaconScreen> {
             onQuickJoin: _quickJoin,
             onWithdraw: _withdraw,
             onLeave: _leave,
+            checkIn: _checkInAction(state),
             onPeople: () => _open(AppRouter.planPeoplePath(widget.beaconId)),
             onEdit: () => _open(AppRouter.planEditPath(widget.beaconId)),
           ),
@@ -814,6 +856,7 @@ class _Details extends StatelessWidget {
     required this.onQuickJoin,
     required this.onWithdraw,
     required this.onLeave,
+    required this.checkIn,
     required this.onPeople,
     required this.onEdit,
   });
@@ -835,6 +878,7 @@ class _Details extends StatelessWidget {
   final VoidCallback onQuickJoin;
   final VoidCallback onWithdraw;
   final VoidCallback onLeave;
+  final Widget? checkIn;
   final VoidCallback onPeople;
   final VoidCallback onEdit;
 
@@ -959,6 +1003,7 @@ class _Details extends StatelessWidget {
                   busyLabel: 'Withdrawing request',
                   note: '$organiser approves each request.',
                 ),
+              ?checkIn,
               if (v.canLeave)
                 action(
                   label: 'Leave plan',

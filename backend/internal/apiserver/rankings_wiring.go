@@ -3,6 +3,7 @@ package apiserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/dzeroth/dzeroth/backend/internal/beacons"
 	"github.com/dzeroth/dzeroth/backend/internal/posts"
 	"github.com/dzeroth/dzeroth/backend/internal/rankings"
+	validids "github.com/dzeroth/dzeroth/backend/pkg/platform/ids"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/logger"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/mw"
 )
@@ -19,11 +21,11 @@ type rankingWriterSlot struct {
 	w rankings.ScoreWriter
 }
 
-func (s *rankingWriterSlot) onCheckIn(ctx context.Context, organiserUID, attendeeUID, beaconID string, at time.Time) {
+func (s *rankingWriterSlot) onCheckIn(ctx context.Context, organiserUID, attendeeUID, beaconID string, at time.Time) error {
 	if s == nil || s.w == nil {
-		return
+		return errors.New("rankings unavailable")
 	}
-	_ = s.w.RecordEngagement(ctx, rankings.EngagementInput{
+	return s.w.RecordEngagement(ctx, rankings.EngagementInput{
 		CreatorUID: organiserUID,
 		ActorUID:   attendeeUID,
 		ContentID:  beaconID,
@@ -169,32 +171,23 @@ func (a rankingsPostMetaAdapter) RankingPostMeta(ctx context.Context, callerUID,
 }
 
 type rankingsActivePlanAdapter struct {
-	svc beacons.Service
+	repo  *beacons.FirestoreRepo
+	flags beacons.FlagChecker
 }
 
-func (a rankingsActivePlanAdapter) NextPublicPlanByOrganiser(ctx context.Context, organiserUID string, now time.Time) (*rankings.ActivePlanInfo, error) {
-	if a.svc == nil {
+func (a rankingsActivePlanAdapter) PublicPlans(ctx context.Context, uids []string, now time.Time) (map[string]*rankings.ActivePlanInfo, error) {
+	if a.flags == nil || a.flags.GloballyOff(beacons.FlagName) || len(uids) == 0 {
 		return nil, nil
 	}
-	page, err := a.svc.ListMyBeacons(ctx, organiserUID, beacons.MyBeaconsInput{
-		Role:  beacons.RoleOrganiser,
-		Past:  false,
-		Limit: 5,
-	})
+	rows, err := a.repo.NextOpenPublicPlans(ctx, uids, now)
 	if err != nil {
 		return nil, err
 	}
-	for _, v := range page.Views {
-		if v.Beacon.CommunityID == "" && !v.Beacon.Hidden && v.Beacon.Status == beacons.StatusOpen && v.Beacon.EndAt.After(now) {
-			return &rankings.ActivePlanInfo{
-				BeaconID: v.Beacon.ID,
-				Title:    v.Beacon.Title,
-				Venue:    v.Beacon.Venue,
-				StartAt:  v.Beacon.StartAt,
-			}, nil
-		}
+	out := make(map[string]*rankings.ActivePlanInfo, len(rows))
+	for uid, b := range rows {
+		out[uid] = &rankings.ActivePlanInfo{BeaconID: b.ID, Title: b.Title, Venue: b.Venue, StartAt: b.StartAt}
 	}
-	return nil, nil
+	return out, nil
 }
 
 // The daily rankings rollup rides the hourly trends-refresh tick (dev and prod), after the refresh and the ciphertext
@@ -262,4 +255,26 @@ func rankingsRollupHandler(svc *rankings.Service, readOnly bool, log *slog.Logge
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(res)
 	}))
+}
+
+// The durable delete job retries a failed inline revocation. Check the source again
+// before touching the ledger, just like the media and pin consumers.
+type rankingDeleteJob struct {
+	slot *rankingWriterSlot
+	gone postGone
+}
+
+func (j rankingDeleteJob) Handle(ctx context.Context, data []byte) (string, error) {
+	var msg struct{ Kind, UID, PostID string }
+	if json.Unmarshal(data, &msg) != nil || msg.Kind != "post_delete" || !validids.ValidUID(msg.UID) || !validids.ValidPostID(msg.PostID) {
+		return "dropped:invalid_message", nil
+	}
+	gone, err := j.gone.PostGone(ctx, msg.PostID)
+	if err != nil || !gone {
+		return "noop", err
+	}
+	if j.slot == nil || j.slot.w == nil {
+		return "", errors.New("rankings unavailable")
+	}
+	return "revoked", j.slot.w.RevokeContent(ctx, msg.PostID)
 }

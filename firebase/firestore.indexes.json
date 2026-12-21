@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "groupMessages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "senderId", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "listFollows",
       "queryScope": "COLLECTION",
       "fields": [

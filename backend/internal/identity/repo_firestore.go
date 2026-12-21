@@ -76,11 +76,12 @@ type userDoc struct {
 	// omitempty keeps a whole-doc rewrite (ChangeHandle) from adding empty fields to a doc that has none. The removed
 	// banner's bannerUrl and bannerThumbUrl are not decoded (a legacy document still decodes); a whole-doc rewrite drops
 	// them ().
-	Location      string       `firestore:"location,omitempty"`
-	Website       string       `firestore:"website,omitempty"`
-	SocialLinks   []SocialLink `firestore:"socialLinks,omitempty"`
-	ProfileStatus string       `firestore:"profileStatus,omitempty"`
-	PinnedPostID  string       `firestore:"pinnedPostId,omitempty"`
+	Location       string       `firestore:"location,omitempty"`
+	LocationCityID string       `firestore:"locationCityId,omitempty"`
+	Website        string       `firestore:"website,omitempty"`
+	SocialLinks    []SocialLink `firestore:"socialLinks,omitempty"`
+	ProfileStatus  string       `firestore:"profileStatus,omitempty"`
+	PinnedPostID   string       `firestore:"pinnedPostId,omitempty"`
 	// ReadReceipts (F3): absent = off. omitempty keeps a whole-doc rewrite from adding the field to a doc that does not have it.
 	// Not part of the author snapshot.
 	ReadReceipts bool `firestore:"readReceipts,omitempty"`
@@ -126,6 +127,7 @@ func (d userDoc) toProfile(uid string) Profile {
 		AvatarURL:            d.AvatarURL,
 		AvatarThumbURL:       d.AvatarThumbURL,
 		Location:             d.Location,
+		LocationCityID:       d.LocationCityID,
 		Website:              d.Website,
 		SocialLinksEnc:       encodeSocialLinks(d.SocialLinks),
 		ProfileStatus:        d.ProfileStatus,
@@ -166,6 +168,7 @@ func profileToDoc(p Profile) userDoc {
 		AvatarURL:            p.AvatarURL,
 		AvatarThumbURL:       p.AvatarThumbURL,
 		Location:             p.Location,
+		LocationCityID:       p.LocationCityID,
 		Website:              p.Website,
 		SocialLinks:          decodeSocialLinks(p.SocialLinksEnc),
 		ProfileStatus:        p.ProfileStatus,

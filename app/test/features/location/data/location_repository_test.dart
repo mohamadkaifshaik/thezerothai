@@ -99,6 +99,40 @@ void main() {
     },
   );
 
+  for (final switchAccount in [false, true]) {
+    test('withdrawal follows grant, account switch = $switchAccount', () async {
+      final slow = Completer<pb.SetAreaResponse>();
+      final started = Completer<void>();
+      transport = FakeTransport((procedure, input) async {
+        requests.add(input);
+        if (input is pb.SetAreaRequest) {
+          started.complete();
+          return slow.future;
+        }
+        return pb.ClearAreaResponse(settings: _settings());
+      });
+      final repo = build();
+      final grant = repo.setArea('in.x.one');
+      await started.future;
+      final clear = repo.clearArea();
+      if (switchAccount) epoch.end();
+      await Future<void>.delayed(Duration.zero);
+      expect(requests, hasLength(1));
+      slow.complete(
+        pb.SetAreaResponse(
+          settings: _settings(area: 'in.x.one', granted: true),
+        ),
+      );
+      expect((await grant).area?.id, switchAccount ? null : 'in.x.one');
+      expect((await clear).area, isNull);
+      expect(requests, hasLength(switchAccount ? 1 : 2));
+      if (!switchAccount) {
+        expect(requests.last, isA<pb.ClearAreaRequest>());
+        expect((await repo.getSettings()).area, isNull);
+      }
+    });
+  }
+
   test('getSettings maps the area and consent and is memoised', () async {
     final repo = build();
     final a = await repo.getSettings();
@@ -166,33 +200,36 @@ void main() {
     expect(requests, hasLength(2));
   });
 
-  test('a failed write sent again reuses its key; a new one does not', () async {
-    final repo = build();
-    fail = connect.ConnectException(connect.Code.deadlineExceeded, 'slow');
-    await expectLater(repo.setArea('in.x.one'), throwsA(isA<AppException>()));
-    fail = null;
-    await repo.setArea('in.x.one');
-    await repo.setArea('in.x.one');
-    final keys = [
-      for (final r in requests.cast<pb.SetAreaRequest>()) r.idempotencyKey,
-    ];
-    expect(keys[1], keys[0]);
-    expect(keys[2], isNot(keys[0]));
+  test(
+    'a failed write sent again reuses its key; a new one does not',
+    () async {
+      final repo = build();
+      fail = connect.ConnectException(connect.Code.deadlineExceeded, 'slow');
+      await expectLater(repo.setArea('in.x.one'), throwsA(isA<AppException>()));
+      fail = null;
+      await repo.setArea('in.x.one');
+      await repo.setArea('in.x.one');
+      final keys = [
+        for (final r in requests.cast<pb.SetAreaRequest>()) r.idempotencyKey,
+      ];
+      expect(keys[1], keys[0]);
+      expect(keys[2], isNot(keys[0]));
 
-    fail = connect.ConnectException(connect.Code.unavailable, 'down');
-    await expectLater(repo.setArea('in.x.two'), throwsA(isA<AppException>()));
-    fail = null;
-    await repo.setArea('in.x.three');
-    final set = requests.cast<pb.SetAreaRequest>();
-    expect(set[4].idempotencyKey, isNot(set[3].idempotencyKey));
+      fail = connect.ConnectException(connect.Code.unavailable, 'down');
+      await expectLater(repo.setArea('in.x.two'), throwsA(isA<AppException>()));
+      fail = null;
+      await repo.setArea('in.x.three');
+      final set = requests.cast<pb.SetAreaRequest>();
+      expect(set[4].idempotencyKey, isNot(set[3].idempotencyKey));
 
-    fail = connect.ConnectException(connect.Code.unavailable, 'down');
-    await expectLater(repo.clearArea(), throwsA(isA<AppException>()));
-    fail = null;
-    await repo.clearArea();
-    final clears = requests.whereType<pb.ClearAreaRequest>().toList();
-    expect(clears[1].idempotencyKey, clears[0].idempotencyKey);
-  });
+      fail = connect.ConnectException(connect.Code.unavailable, 'down');
+      await expectLater(repo.clearArea(), throwsA(isA<AppException>()));
+      fail = null;
+      await repo.clearArea();
+      final clears = requests.whereType<pb.ClearAreaRequest>().toList();
+      expect(clears[1].idempotencyKey, clears[0].idempotencyKey);
+    },
+  );
 
   test('clearArea returns settings without an area', () async {
     final data = await build().clearArea();
@@ -259,6 +296,24 @@ void main() {
       expect((requests.last as pb.ListAreasRequest).knownVersion, Int64(7));
     },
   );
+
+  test('catalogue refuses cyclic cursors and version changes', () async {
+    for (final version in [1, 2]) {
+      listPages = [
+        pb.ListAreasResponse(
+          areas: [pb.Area(areaId: 'in.a')],
+          version: Int64(1),
+          nextPageToken: 'repeat',
+        ),
+        pb.ListAreasResponse(
+          areas: [pb.Area(areaId: 'in.b')],
+          version: Int64(version),
+          nextPageToken: version == 1 ? 'repeat' : '',
+        ),
+      ];
+      await expectLater(build().catalog(), throwsA(isA<UnknownApiException>()));
+    }
+  });
 
   group('device catalogue cache (audit P2-4)', () {
     pb.Area area(String id) => pb.Area(

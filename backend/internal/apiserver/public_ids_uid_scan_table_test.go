@@ -552,6 +552,19 @@ func uidScanCaseTable() map[string]uidScanCase {
 		locationv1connect.LocationServiceClearAreaProcedure: {Phase: uidScanDestroy, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &locationv1.ClearAreaRequest{IdempotencyKey: uidScanKey("clrarea")}
 		}},
+		locationv1connect.LocationServiceListCountriesProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message { return &locationv1.ListCountriesRequest{} }},
+		locationv1connect.LocationServiceListRegionsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &locationv1.ListRegionsRequest{CountryId: "IN"}
+		}},
+		locationv1connect.LocationServiceListCitiesProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &locationv1.ListCitiesRequest{RegionId: "IN-MH"}
+		}},
+		locationv1connect.LocationServiceResolveLocationProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &locationv1.ResolveLocationRequest{Id: "in.pune"}
+		}},
+		locationv1connect.LocationServiceSearchLocationsProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &locationv1.SearchLocationsRequest{Query: "pune"}
+		}},
 		locationv1connect.LocationServiceListAreasProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &locationv1.ListAreasRequest{Limit: 10}
 		}},

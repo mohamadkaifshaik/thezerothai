@@ -46,7 +46,7 @@ func TestRecurrence_ValidateAndNextOccurrence(t *testing.T) {
 
 type fakeRecurringStore struct{ calls int }
 
-func (f *fakeRecurringStore) CountDueRecurringBeacons(_ context.Context, _ time.Time, _ int) (int, error) {
+func (f *fakeRecurringStore) MaterializeDue(_ context.Context, _ time.Time, _ int) (int, error) {
 	f.calls++
 	return 2, nil
 }
@@ -66,5 +66,16 @@ func TestRecurringSweep_RespectsFlag(t *testing.T) {
 	}
 	if fs.calls != 1 {
 		t.Fatalf("expected 1 call when flag on, got %d", fs.calls)
+	}
+}
+
+func TestBiweeklySweepKeepsAnchor(t *testing.T) {
+	anchor := time.Date(2026, 12, 16, 14, 30, 0, 0, time.UTC)
+	r := Recurrence{Frequency: RecurrenceBiweekly, DayOfWeek: 3, TimeUTC: "14:30"}
+	for _, days := range []int{0, 1, 7, 13, 14, 26, 56} {
+		got, err := r.nextAfter(anchor, anchor.AddDate(0, 0, days))
+		if want := anchor.AddDate(0, 0, (days/14+1)*14); err != nil || !got.Equal(want) {
+			t.Fatalf("day %d: %v %v want %v", days, got, err, want)
+		}
 	}
 }

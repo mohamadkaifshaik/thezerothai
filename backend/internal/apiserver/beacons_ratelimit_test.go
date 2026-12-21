@@ -22,6 +22,7 @@ var beaconActionProcedures = []string{
 	beaconsv1connect.BeaconServiceWithdrawJoinRequestProcedure,
 	beaconsv1connect.BeaconServiceRespondToJoinRequestProcedure,
 	beaconsv1connect.BeaconServiceLeaveBeaconProcedure,
+	beaconsv1connect.BeaconServiceCheckInBeaconProcedure,
 	beaconsv1connect.BeaconServiceRemoveParticipantProcedure,
 }
 

@@ -57,6 +57,7 @@ type Profile struct {
 	// Profile extras: all absent = none. Never part of the author snapshot. PinnedPostID is omitted from the
 	// RPC responses while profile_extras is globally off.
 	Location       string
+	LocationCityID string
 	Website        string
 	SocialLinksEnc string
 	PinnedPostID   string
@@ -258,6 +259,7 @@ type UpdateProfileParams struct {
 	// Location: <= 30 code points after NFC and trim, single line. Website: http(s) URL, <= 100 characters, no userinfo.
 	// PinnedPostID: "" unpins; non-empty must be the caller's own visible POST, QUOTE or REPLY (WithPinChecker).
 	Location          *string
+	LocationCityID    *string
 	Website           *string
 	SocialLinks       []SocialLink
 	UpdateSocialLinks bool

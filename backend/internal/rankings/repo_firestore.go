@@ -3,14 +3,12 @@ package rankings
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"sort"
 	"time"
 
 	"cloud.google.com/go/firestore"
-	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -88,24 +86,42 @@ func (r *FirestoreRepo) GetProfiles(ctx context.Context, uids []string) (map[str
 }
 
 func (r *FirestoreRepo) ListOptedInProfiles(ctx context.Context) ([]RankingProfile, error) {
-	it := r.client.Collection(colProfiles).Where("optedIn", "==", true).Documents(ctx)
-	defer it.Stop()
 	var out []RankingProfile
-	for {
-		d, err := it.Next()
-		if errors.Is(err, iterator.Done) {
-			break
-		}
-		if err != nil {
-			return nil, fmt.Errorf("rankings: list opted-in profiles: %w", err)
-		}
+	q := r.client.Collection(colProfiles).Where("optedIn", "==", true).OrderBy(firestore.DocumentID, firestore.Asc)
+	err := eachPage(ctx, q, func(d *firestore.DocumentSnapshot) error {
 		var p RankingProfile
 		if err := d.DataTo(&p); err != nil {
-			continue
+			return err
 		}
 		out = append(out, p)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("rankings: list opted-in profiles: %w", err)
 	}
 	return out, nil
+}
+
+// Use a snapshot cursor so equal sort keys at a page boundary do not lose rows.
+func eachPage(ctx context.Context, base firestore.Query, consume func(*firestore.DocumentSnapshot) error) error {
+	const limit = 250
+	base = base.Limit(limit)
+	q := base
+	for {
+		rows, err := q.Documents(ctx).GetAll()
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if err := consume(row); err != nil {
+				return err
+			}
+		}
+		if len(rows) < limit {
+			return nil
+		}
+		q = base.StartAfter(rows[len(rows)-1])
+	}
 }
 
 func (r *FirestoreRepo) SetProfile(ctx context.Context, uid, idemKey, reqHash string, next RankingProfile, now time.Time) (RankingProfile, bool, error) {
@@ -118,14 +134,20 @@ func (r *FirestoreRepo) SetProfile(ctx context.Context, uid, idemKey, reqHash st
 			var existing struct {
 				RequestHash string `firestore:"requestHash"`
 			}
-			_ = snap.DataTo(&existing)
+			if err := snap.DataTo(&existing); err != nil {
+				return err
+			}
 			if existing.RequestHash != "" && existing.RequestHash != reqHash {
 				return ErrKeyReused
 			}
 			// Replayed: return stored profile.
 			profSnap, err := tx.Get(r.client.Collection(colProfiles).Doc(uid))
 			if err == nil {
-				_ = profSnap.DataTo(&result)
+				if err := profSnap.DataTo(&result); err != nil {
+					return err
+				}
+			} else if status.Code(err) != codes.NotFound {
+				return err
 			}
 			replayed = true
 			return nil
@@ -139,6 +161,11 @@ func (r *FirestoreRepo) SetProfile(ctx context.Context, uid, idemKey, reqHash st
 			if err := snap.DataTo(&cur); err != nil {
 				return err
 			}
+			if cur.OptedIn && cur.DistrictCode == next.DistrictCode {
+				next.RegionEpoch = cur.RegionEpoch
+			} else {
+				next.RegionEpoch = idempotency.HashRequest(idemKey)
+			}
 			applied, err := ApplyRegionChange(&cur, next, now)
 			if err != nil {
 				return err
@@ -147,6 +174,7 @@ func (r *FirestoreRepo) SetProfile(ctx context.Context, uid, idemKey, reqHash st
 		} else if status.Code(err) != codes.NotFound {
 			return err
 		} else {
+			next.RegionEpoch = idempotency.HashRequest(idemKey)
 			applied, err := ApplyRegionChange(nil, next, now)
 			if err != nil {
 				return err
@@ -181,7 +209,9 @@ func (r *FirestoreRepo) ClearProfile(ctx context.Context, uid, idemKey, reqHash 
 			var existing struct {
 				RequestHash string `firestore:"requestHash"`
 			}
-			_ = snap.DataTo(&existing)
+			if err := snap.DataTo(&existing); err != nil {
+				return err
+			}
 			if existing.RequestHash != "" && existing.RequestHash != reqHash {
 				return ErrKeyReused
 			}
@@ -249,7 +279,9 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 		var ledger *LedgerEntry
 		if snap, err := tx.Get(evRef); err == nil {
 			var le LedgerEntry
-			_ = snap.DataTo(&le)
+			if err := snap.DataTo(&le); err != nil {
+				return err
+			}
 			ledger = &le
 		} else if status.Code(err) != codes.NotFound {
 			return err
@@ -267,7 +299,9 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 			var c eventCapDoc
 			snap, err := tx.Get(ref)
 			if err == nil {
-				_ = snap.DataTo(&c)
+				if err := snap.DataTo(&c); err != nil {
+					return nil, c, err
+				}
 				return ref, c, nil
 			}
 			if status.Code(err) == codes.NotFound {
@@ -296,13 +330,16 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 			return nil
 		}
 
-		dailyRefDoc := r.client.Collection(colDaily).Doc(fmt.Sprintf("%s_%s", p.CreatorUID, p.Day))
+		dailyRefDoc := r.client.Collection(colDaily).Doc(dailyID(p.CreatorUID, p.Day, creator.RegionEpoch))
 		var daily DailyScore
 		if snap, err := tx.Get(dailyRefDoc); err == nil {
-			_ = snap.DataTo(&daily)
+			if err := snap.DataTo(&daily); err != nil {
+				return err
+			}
 		} else if status.Code(err) != codes.NotFound {
 			return err
 		}
+		daily.RegionEpoch = creator.RegionEpoch
 		daily.UID, daily.Day = p.CreatorUID, p.Day
 		// The profile was just read: tag the day with the creator's current region.
 		daily.CountryCode, daily.StateCode, daily.DistrictCode = creator.CountryCode, creator.StateCode, creator.DistrictCode
@@ -312,7 +349,7 @@ func (r *FirestoreRepo) RecordScoreEvent(ctx context.Context, p RecordEventParam
 
 		now := p.Now.UTC()
 		if err := tx.Set(evRef, LedgerEntry{
-			At: now, ExpireAt: now.Add(EventLedgerTTL),
+			RegionEpoch: creator.RegionEpoch, At: now, ExpireAt: now.Add(EventLedgerTTL),
 			CreatorUID: p.CreatorUID, ActorUID: p.ActorUID, ContentID: p.ContentID, SourceID: p.SourceID,
 			Kind: p.Kind, Day: p.Day, Delta: p.Delta,
 		}); err != nil {
@@ -385,46 +422,62 @@ func (r *FirestoreRepo) RevokeScoreEvent(ctx context.Context, eventKeys []string
 	return revoked, err
 }
 
-// RevokeContentEvents takes back every live award carried by postID (as content or as source). At most 500 per
-// field: a post rarely has more live awards inside the 35-day ledger TTL, and the rest expire with it.
+// RevokeContentEvents uses bounded pages. Revoked awards are skipped on redelivery.
 func (r *FirestoreRepo) RevokeContentEvents(ctx context.Context, postID string) (int, error) {
 	if postID == "" {
 		return 0, nil
 	}
-	var refs []*firestore.DocumentRef
-	for _, field := range []string{"contentId", "sourceId"} {
-		docs, err := r.client.Collection(colEvents).Where(field, "==", postID).Limit(500).Documents(ctx).GetAll()
-		if err != nil {
-			return 0, fmt.Errorf("rankings: list awards of a post: %w", err)
-		}
-		for _, d := range docs {
-			refs = append(refs, d.Ref)
-		}
-	}
+	const page = 100
 	n := 0
-	for _, ref := range refs {
-		var done bool
-		err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
-			done = false
-			snap, err := tx.Get(ref)
-			if status.Code(err) == codes.NotFound {
-				return nil
-			}
+	for _, field := range []string{"contentId", "sourceId"} {
+		base := r.client.Collection(colEvents).Where(field, "==", postID).OrderBy(firestore.DocumentID, firestore.Asc).Limit(page)
+		q := base
+		for {
+			docs, err := q.Documents(ctx).GetAll()
 			if err != nil {
-				return err
+				return n, fmt.Errorf("rankings: list awards: %w", err)
 			}
-			var le LedgerEntry
-			if err := snap.DataTo(&le); err != nil || le.Revoked || le.CreatorUID == "" {
-				return err
+			for _, d := range docs {
+				var entry LedgerEntry
+				if err := d.DataTo(&entry); err != nil {
+					return n, err
+				}
+				if entry.Revoked {
+					continue
+				}
+				ref := d.Ref
+				var done bool
+				err := r.client.RunTransaction(ctx, func(ctx context.Context, tx *firestore.Transaction) error {
+					done = false
+					snap, err := tx.Get(ref)
+					if status.Code(err) == codes.NotFound {
+						return nil
+					}
+					if err != nil {
+						return err
+					}
+					var le LedgerEntry
+					if leErr := snap.DataTo(&le); leErr != nil {
+						return leErr
+					}
+					if le.Revoked || le.CreatorUID == "" || (le.ContentID != postID && le.SourceID != postID) {
+						return err
+					}
+					done, err = r.revokeInTx(tx, ref, le)
+					return err
+				})
+				if err != nil {
+					return n, err
+				}
+				if done {
+					n++
+				}
 			}
-			done, err = r.revokeInTx(tx, ref, le)
-			return err
-		})
-		if err != nil {
-			return n, err
-		}
-		if done {
-			n++
+
+			if len(docs) < page {
+				break
+			}
+			q = base.StartAfter(docs[len(docs)-1].Ref.ID)
 		}
 	}
 	return n, nil
@@ -433,20 +486,8 @@ func (r *FirestoreRepo) RevokeContentEvents(ctx context.Context, postID string) 
 // revokeInTx subtracts le.Delta from its day and marks the ledger entry revoked. Reads the day first (all reads
 // before writes).
 func (r *FirestoreRepo) revokeInTx(tx *firestore.Transaction, ref *firestore.DocumentRef, le LedgerEntry) (bool, error) {
-	dailyRef := r.client.Collection(colDaily).Doc(fmt.Sprintf("%s_%s", le.CreatorUID, le.Day))
-	snap, err := tx.Get(dailyRef)
-	if err != nil && status.Code(err) != codes.NotFound {
+	if err := r.subtractAward(tx, le); err != nil {
 		return false, err
-	}
-	if err == nil {
-		var daily DailyScore
-		if err := snap.DataTo(&daily); err != nil {
-			return false, err
-		}
-		daily.Breakdown.Sub(le.Delta)
-		if err := tx.Set(dailyRef, daily); err != nil {
-			return false, err
-		}
 	}
 	if err := tx.Update(ref, []firestore.Update{{Path: "revoked", Value: true}}); err != nil {
 		return false, err
@@ -467,9 +508,13 @@ func (r *FirestoreRepo) GetCreatorWindowScore(ctx context.Context, uid string, d
 	if len(days) == 0 {
 		return ScoreBreakdown{}, nil
 	}
+	prof, err := r.GetProfile(ctx, uid)
+	if err != nil || prof == nil || !prof.OptedIn {
+		return ScoreBreakdown{}, err
+	}
 	refs := make([]*firestore.DocumentRef, len(days))
 	for i, d := range days {
-		refs[i] = r.client.Collection(colDaily).Doc(fmt.Sprintf("%s_%s", uid, d))
+		refs[i] = r.client.Collection(colDaily).Doc(dailyID(uid, d, prof.RegionEpoch))
 	}
 	snaps, err := r.client.GetAll(ctx, refs)
 	if err != nil {
@@ -481,7 +526,10 @@ func (r *FirestoreRepo) GetCreatorWindowScore(ctx context.Context, uid string, d
 			continue
 		}
 		var doc DailyScore
-		if err := s.DataTo(&doc); err == nil {
+		if err := s.DataTo(&doc); err != nil {
+			return ScoreBreakdown{}, err
+		}
+		if prof.CountsInRegion(doc.Day) && doc.RegionEpoch == prof.RegionEpoch && (doc.DistrictCode == "" || prof.DistrictCode == doc.DistrictCode) {
 			total.Add(doc.Breakdown)
 		}
 	}
@@ -492,37 +540,35 @@ func (r *FirestoreRepo) StreamDailyScoresInDays(ctx context.Context, days []stri
 	if len(days) == 0 {
 		return nil
 	}
-	minDay := days[len(days)-1]
+	minDay, maxDay := days[0], days[0]
 	daySet := make(map[string]bool, len(days))
-	for _, d := range days {
-		daySet[d] = true
+	for _, day := range days {
+		daySet[day] = true
+		minDay = min(day, minDay)
+		maxDay = max(day, maxDay)
 	}
-	// Streamed directly to caller callback so 30-day rollup never buffers all DailyScore docs in memory.
-	it := r.client.Collection(colDaily).Where("day", ">=", minDay).Documents(ctx)
-	defer it.Stop()
-	for {
-		d, err := it.Next()
-		if errors.Is(err, iterator.Done) {
-			break
+	q := r.client.Collection(colDaily).Where("day", ">=", minDay).Where("day", "<=", maxDay).OrderBy("day", firestore.Asc).OrderBy(firestore.DocumentID, firestore.Asc)
+	return eachPage(ctx, q, func(d *firestore.DocumentSnapshot) error {
+		var row DailyScore
+		if err := d.DataTo(&row); err != nil {
+			return err
 		}
-		if err != nil {
-			return fmt.Errorf("rankings: list daily scores: %w", err)
+		if daySet[row.Day] {
+			return fn(row)
 		}
-		var ds DailyScore
-		if err := d.DataTo(&ds); err != nil {
-			continue
-		}
-		if daySet[ds.Day] {
-			if err := fn(ds); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
+		return nil
+	})
 }
 
 func (r *FirestoreRepo) GetSnapshot(ctx context.Context, boardKey string) (*BoardSnapshot, error) {
-	snap, err := r.client.Collection(colSnapshots).Doc(boardKey).Get(ctx)
+	if stage := pinned(ctx).stage; stage != nil {
+		return stage.prev[boardKey], nil
+	}
+	ed, err := r.current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	snap, err := r.client.Collection(colSnapshots).Doc(ed.id(boardKey)).Get(ctx)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
 			return nil, nil
@@ -533,16 +579,27 @@ func (r *FirestoreRepo) GetSnapshot(ctx context.Context, boardKey string) (*Boar
 	if err := snap.DataTo(&b); err != nil {
 		return nil, fmt.Errorf("rankings: decode snapshot: %w", err)
 	}
+	if b.Generation != ed.generation {
+		return nil, nil
+	}
 	return &b, nil
 }
 
 func (r *FirestoreRepo) PutSnapshot(ctx context.Context, snap BoardSnapshot) error {
+	if stage := pinned(ctx).stage; stage != nil {
+		stage.docs[snap.BoardKey] = snap
+		return nil
+	}
 	_, err := r.client.Collection(colSnapshots).Doc(snap.BoardKey).Set(ctx, snap)
 	return err
 }
 
 func (r *FirestoreRepo) RemoveFromSnapshot(ctx context.Context, boardKey, uid string) error {
-	ref := r.client.Collection(colSnapshots).Doc(boardKey)
+	ed, err := r.current(ctx)
+	if err != nil {
+		return err
+	}
+	ref := r.client.Collection(colSnapshots).Doc(ed.id(boardKey))
 	return r.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
 		snap, err := tx.Get(ref)
 		if err != nil {
@@ -571,7 +628,11 @@ func (r *FirestoreRepo) RemoveFromSnapshot(ctx context.Context, boardKey, uid st
 }
 
 func (r *FirestoreRepo) GetUserRanks(ctx context.Context, uid string) (map[string]UserRankDoc, bool, error) {
-	snap, err := r.client.Collection(colUserRanks).Doc(uid).Get(ctx)
+	ed, err := r.current(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	snap, err := r.client.Collection(colUserRanks).Doc(ed.id(uid)).Get(ctx)
 	if err != nil {
 		if status.Code(err) == codes.NotFound {
 			return nil, false, nil
@@ -581,6 +642,9 @@ func (r *FirestoreRepo) GetUserRanks(ctx context.Context, uid string) (map[strin
 	var doc userRanksDoc
 	if err := snap.DataTo(&doc); err != nil {
 		return nil, false, logger.RedactErr(fmt.Errorf("rankings: decode user ranks %s: %w", logger.HashUID(uid), err), uid)
+	}
+	if doc.Generation != ed.generation {
+		return nil, false, nil
 	}
 	for k, v := range doc.Ranks {
 		v.UID, v.BoardKey = uid, k
@@ -598,6 +662,9 @@ func (r *FirestoreRepo) PutUserRanks(ctx context.Context, docs []UserRankDoc) er
 		uids = append(uids, uid)
 	}
 	sort.Strings(uids)
+	if stage := pinned(ctx).stage; stage != nil {
+		return r.stageRanks(ctx, stage, grouped, uids)
+	}
 	const chunk = 400
 	for i := 0; i < len(uids); i += chunk {
 		b := store.NewFirestoreBatch(r.client)
@@ -633,26 +700,29 @@ func groupUserRanks(docs []UserRankDoc) map[string]userRanksDoc {
 
 // DeleteUserRanks removes uid's rank document, and any per-board documents an older rollup left.
 func (r *FirestoreRepo) DeleteUserRanks(ctx context.Context, uid string) error {
-	docs, err := r.client.Collection(colUserRanks).Where("uid", "==", uid).Select().Documents(ctx).GetAll()
-	if err != nil {
-		return logger.RedactErr(fmt.Errorf("rankings: list user ranks %s: %w", logger.HashUID(uid), err), uid)
+	col := r.client.Collection(colUserRanks)
+	if _, err := col.Doc(uid).Delete(ctx); err != nil {
+		return logger.RedactErr(fmt.Errorf("rankings: delete user rank: %w", err), uid)
 	}
-	refs := []*firestore.DocumentRef{r.client.Collection(colUserRanks).Doc(uid)}
-	for _, d := range docs {
-		if d.Ref.ID != uid {
-			refs = append(refs, d.Ref)
+	for {
+		docs, err := col.Where("uid", "==", uid).Select().Limit(purgeBatchLimit).Documents(ctx).GetAll()
+		if err != nil {
+			return logger.RedactErr(fmt.Errorf("rankings: list user ranks: %w", err), uid)
 		}
-	}
-	for i := 0; i < len(refs); i += 400 {
+		if len(docs) == 0 {
+			return nil
+		}
 		b := store.NewFirestoreBatch(r.client)
-		for _, ref := range refs[i:min(i+400, len(refs))] {
-			b.Delete(ref)
+		for _, d := range docs {
+			b.Delete(d.Ref)
 		}
 		if err := b.Commit(ctx); err != nil {
-			return logger.RedactErr(fmt.Errorf("rankings: delete user ranks %s: %w", logger.HashUID(uid), err), uid)
+			return logger.RedactErr(fmt.Errorf("rankings: delete user ranks: %w", err), uid)
+		}
+		if len(docs) < purgeBatchLimit {
+			return nil
 		}
 	}
-	return nil
 }
 
 type leaseDoc struct {
@@ -671,7 +741,10 @@ func (r *FirestoreRepo) AcquireLease(ctx context.Context, name, holder string, n
 		}
 		if err == nil {
 			var l leaseDoc
-			if err := snap.DataTo(&l); err == nil && l.Holder != holder && l.Until.After(now) {
+			if err := snap.DataTo(&l); err != nil {
+				return err
+			}
+			if l.Until.After(now) {
 				return nil
 			}
 		}
@@ -715,6 +788,10 @@ func (r *FirestoreRepo) GetRollupMeta(ctx context.Context) (*RollupMeta, error) 
 }
 
 func (r *FirestoreRepo) PutRollupMeta(ctx context.Context, m RollupMeta) error {
+	if stage := pinned(ctx).stage; stage != nil {
+		m.Generation, m.Slot = stage.generation, stage.slot
+		return r.fenced(ctx, stage, func(tx *firestore.Transaction) error { return tx.Set(r.client.Collection(colMeta).Doc("rollup"), m) })
+	}
 	_, err := r.client.Collection(colMeta).Doc("rollup").Set(ctx, m)
 	return err
 }
@@ -728,6 +805,9 @@ func (r *FirestoreRepo) PurgeUser(ctx context.Context, uid string) error {
 	}
 	if _, err := r.client.Collection(colUserRanks).Doc(uid).Delete(ctx); err != nil {
 		return logger.RedactErr(fmt.Errorf("rankings: purge user rank %s: %w", logger.HashUID(uid), err), uid)
+	}
+	if err := r.purgeAwards(ctx, uid); err != nil {
+		return logger.RedactErr(fmt.Errorf("rankings: purge awards: %w", err), uid)
 	}
 	for _, col := range []string{colDaily, colUserRanks} {
 		for {
@@ -759,16 +839,25 @@ func (r *FirestoreRepo) ExportUser(ctx context.Context, uid string, w io.Writer)
 	if err != nil {
 		return err
 	}
-	docs, err := r.client.Collection(colDaily).Where("uid", "==", uid).Documents(ctx).GetAll()
-	if err != nil {
-		return err
-	}
-	daily := make([]DailyScore, 0, len(docs))
-	for _, d := range docs {
-		var ds DailyScore
-		if err := d.DataTo(&ds); err == nil {
+	base := r.client.Collection(colDaily).Where("uid", "==", uid).OrderBy(firestore.DocumentID, firestore.Asc).Limit(100)
+	q := base
+	daily := []DailyScore{}
+	for {
+		docs, err := q.Documents(ctx).GetAll()
+		if err != nil {
+			return err
+		}
+		for _, d := range docs {
+			var ds DailyScore
+			if err := d.DataTo(&ds); err != nil {
+				return err
+			}
 			daily = append(daily, ds)
 		}
+		if len(docs) < 100 {
+			break
+		}
+		q = base.StartAfter(docs[len(docs)-1].Ref.ID)
 	}
 	payload := map[string]any{
 		"profile":     prof,
@@ -776,4 +865,76 @@ func (r *FirestoreRepo) ExportUser(ctx context.Context, uid string, w io.Writer)
 	}
 	enc := json.NewEncoder(w)
 	return enc.Encode(payload)
+}
+
+// Separate two moves on the same IST day. Older awards retain the original document ID.
+func dailyID(uid, day, epoch string) string {
+	if epoch == "" {
+		return uid + "_" + day
+	}
+	return uid + "_" + day + "_" + epoch
+}
+
+// purgeAwards removes both sides of a personal award. If the departing account
+// supplied the interaction, subtract it from the surviving creator exactly once.
+// The caps are not refunded, so a withdrawal cannot reset another actor's limits.
+func (r *FirestoreRepo) purgeAwards(ctx context.Context, uid string) error {
+	for _, field := range []string{"creatorUid", "actorUid"} {
+		for {
+			docs, err := r.client.Collection(colEvents).Where(field, "==", uid).Select().Limit(100).Documents(ctx).GetAll()
+			if err != nil {
+				return err
+			}
+			for _, d := range docs {
+				err = r.client.RunTransaction(ctx, func(_ context.Context, tx *firestore.Transaction) error {
+					snap, err := tx.Get(d.Ref)
+					if status.Code(err) == codes.NotFound {
+						return nil
+					}
+					if err != nil {
+						return err
+					}
+					var le LedgerEntry
+					if err := snap.DataTo(&le); err != nil {
+						return err
+					}
+					if le.ActorUID != uid && le.CreatorUID != uid {
+						return nil
+					}
+					if le.ActorUID == uid && le.CreatorUID != "" && le.CreatorUID != uid && !le.Revoked {
+						if err := r.subtractAward(tx, le); err != nil {
+							return err
+						}
+					}
+					return tx.Delete(d.Ref)
+				})
+				if err != nil {
+					return err
+				}
+			}
+			if len(docs) < 100 {
+				break
+			}
+		}
+	}
+	return nil
+}
+
+func (r *FirestoreRepo) subtractAward(tx *firestore.Transaction, le LedgerEntry) error {
+	dailyRef := r.client.Collection(colDaily).Doc(dailyID(le.CreatorUID, le.Day, le.RegionEpoch))
+	snap, err := tx.Get(dailyRef)
+	if err != nil && status.Code(err) != codes.NotFound {
+		return err
+	}
+	if err == nil {
+		var daily DailyScore
+		if err := snap.DataTo(&daily); err != nil {
+			return err
+		}
+		daily.Breakdown.Sub(le.Delta)
+		if err := tx.Set(dailyRef, daily); err != nil {
+			return err
+		}
+	}
+	return nil
 }

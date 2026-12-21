@@ -30,12 +30,6 @@ const (
 	rpcCreateBeacon = "CreateBeacon"
 	rpcUpdateBeacon = "UpdateBeacon"
 	rpcCancelBeacon = "CancelBeacon"
-
-	// txTimeout bounds one beacon transaction (all attempts); maxTxRuns bounds the outer re-runs after the SDK's own
-	// attempts lost the lock race. A beacon doc has one organiser writer, so contention is a double tap.
-	txTimeout = 5 * time.Second
-	maxTxRuns = 3
-	txBackoff = 20 * time.Millisecond
 )
 
 // liveStatuses are the stored statuses a beacon may be listed or counted in.
@@ -43,25 +37,29 @@ var liveStatuses = []string{string(StatusOpen), string(StatusFull)}
 
 // beaconDoc is beacons/{beaconId}.
 type beaconDoc struct {
-	OrganiserID   string    `firestore:"organiserId"`
-	CommunityID   string    `firestore:"communityId"`
-	Activity      string    `firestore:"activity"`
-	Title         string    `firestore:"title"`
-	Details       string    `firestore:"details"`
-	Venue         string    `firestore:"venue"`
-	StartAt       time.Time `firestore:"startAt"`
-	EndAt         time.Time `firestore:"endAt"`
-	DurationMin   int       `firestore:"durationMin"`
-	OpenSpots     int       `firestore:"openSpots"`
-	AcceptedCount int       `firestore:"acceptedCount"`
-	Cost          string    `firestore:"cost"`
-	ChatPref      string    `firestore:"chatPref"`
-	Eligibility   string    `firestore:"eligibility"`
-	Status        string    `firestore:"status"`
-	Hidden        bool      `firestore:"hidden,omitempty"`
-	CreatedAt     time.Time `firestore:"createdAt"`
-	UpdatedAt     time.Time `firestore:"updatedAt"`
-	ExpireAt      time.Time `firestore:"expireAt"`
+	Recurrence    *Recurrence `firestore:"recurrence,omitempty"`
+	SeriesID      string      `firestore:"seriesId,omitempty"`
+	RecurrenceDue time.Time   `firestore:"recurrenceDue,omitempty"`
+	Revision      int64       `firestore:"revision,omitempty"`
+	OrganiserID   string      `firestore:"organiserId"`
+	CommunityID   string      `firestore:"communityId"`
+	Activity      string      `firestore:"activity"`
+	Title         string      `firestore:"title"`
+	Details       string      `firestore:"details"`
+	Venue         string      `firestore:"venue"`
+	StartAt       time.Time   `firestore:"startAt"`
+	EndAt         time.Time   `firestore:"endAt"`
+	DurationMin   int         `firestore:"durationMin"`
+	OpenSpots     int         `firestore:"openSpots"`
+	AcceptedCount int         `firestore:"acceptedCount"`
+	Cost          string      `firestore:"cost"`
+	ChatPref      string      `firestore:"chatPref"`
+	Eligibility   string      `firestore:"eligibility"`
+	Status        string      `firestore:"status"`
+	Hidden        bool        `firestore:"hidden,omitempty"`
+	CreatedAt     time.Time   `firestore:"createdAt"`
+	UpdatedAt     time.Time   `firestore:"updatedAt"`
+	ExpireAt      time.Time   `firestore:"expireAt"`
 	// The optional plan area (Location P2, area.go): absent on a plan without one. nearAreaIds backs the Nearby AREA
 	// query (array-contains), cityId the CITY one.
 	AreaID      string   `firestore:"areaId,omitempty"`
@@ -71,10 +69,10 @@ type beaconDoc struct {
 
 func (d beaconDoc) beacon(id string) Beacon {
 	return Beacon{
-		ID: id, OrganiserID: d.OrganiserID, CommunityID: d.CommunityID, Activity: Activity(d.Activity), Title: d.Title,
+		ID: id, SeriesID: d.SeriesID, Recurrence: d.Recurrence, OrganiserID: d.OrganiserID, CommunityID: d.CommunityID, Activity: Activity(d.Activity), Title: d.Title,
 		Details: d.Details, Venue: d.Venue, StartAt: d.StartAt, EndAt: d.EndAt, DurationMin: d.DurationMin,
 		OpenSpots: d.OpenSpots, AcceptedCount: d.AcceptedCount, Cost: Cost(d.Cost), ChatPref: ChatPref(d.ChatPref),
-		Status: Status(d.Status), Hidden: d.Hidden, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpireAt: d.ExpireAt,
+		Revision: d.Revision, Status: Status(d.Status), Hidden: d.Hidden, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpireAt: d.ExpireAt,
 		Area: AreaFields{AreaID: d.AreaID, CityID: d.CityID, NearAreaIDs: d.NearAreaIDs},
 	}
 }
@@ -152,13 +150,7 @@ func (r *FirestoreRepo) ready() error {
 // run is one beacon transaction with bounded re-runs. A same-key request that committed first leaves AlreadyExists on
 // this one's idempotency Create; the transaction is run once more, finds the record and replays it.
 func (r *FirestoreRepo) run(ctx context.Context, fn store.TxnFunc) (int, error) {
-	cfg := store.TxnRetry{Timeout: txTimeout, MaxRuns: maxTxRuns, Backoff: txBackoff}
-	attempts, err := store.RunTransactionRetry(ctx, r.client, cfg, fn)
-	if status.Code(err) == codes.AlreadyExists {
-		again, err2 := store.RunTransactionRetry(ctx, r.client, cfg, fn)
-		return attempts + again, err2
-	}
-	return attempts, err
+	return store.RunIdempotentTransaction(ctx, r.client, fn)
 }
 
 // putIdem appends the TTL'd idempotency document of rpc, holding the beacon id only (a record outlives the beacon by up
@@ -286,6 +278,26 @@ func (r *FirestoreRepo) Create(ctx context.Context, p CreateParams) (CreateResul
 			Status: string(StatusOpen), CreatedAt: now, UpdatedAt: now, ExpireAt: in.StartAt.UTC().Add(ExpireAfterStart),
 			AreaID: in.Area.AreaID, CityID: in.Area.CityID, NearAreaIDs: in.Area.NearAreaIDs,
 		}
+		if schedule := in.Recurrence; schedule != nil {
+			if in.CommunityID == "" || !schedule.matches(in.StartAt) || p.precheck == nil {
+				return ErrNotFound
+			}
+			if err := p.precheck(ctx, tx, in.CommunityID, p.UID, p.UID); err != nil {
+				return err
+			}
+			doc.SeriesID, doc.Recurrence, doc.RecurrenceDue = p.ID, schedule, doc.EndAt
+			if p.previousID != "" {
+				prev, err := r.getOwned(ctx, tx, p.UID, p.previousID)
+				if err != nil {
+					return err
+				}
+				if prev.Hidden || prev.Status == string(StatusCancelled) || prev.RecurrenceDue.IsZero() || prev.RecurrenceDue.After(now) || prev.CommunityID != in.CommunityID || prev.Recurrence == nil || *prev.Recurrence != *schedule || prev.SeriesID == "" {
+					return ErrNotFound
+				}
+				doc.SeriesID = prev.SeriesID
+				b.Update(r.ref(p.previousID), []firestore.Update{{Path: "recurrenceDue", Value: firestore.Delete}})
+			}
+		}
 		b.Create(r.ref(p.ID), doc)
 		b.Set(r.membershipRef(p.UID, p.ID), membershipDoc{
 			BeaconID: p.ID, Role: RoleOrganiser, State: string(StatusOpen), CommunityID: in.CommunityID, StartAt: doc.StartAt, EndAt: doc.EndAt,
@@ -348,6 +360,9 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		case StatusEnded:
 			return ErrEnded
 		}
+		if p.ExpectedRevision != nil && *p.ExpectedRevision != d.Revision {
+			return errStaleRevision
+		}
 		widen := false
 		if p.AudienceCommunityID != nil {
 			move := audienceMove(d.CommunityID, *p.AudienceCommunityID)
@@ -385,14 +400,22 @@ func (r *FirestoreRepo) Update(ctx context.Context, p UpdateParams) (UpdateResul
 		if p.Area != nil {
 			updates = append(updates, areaUpdates(&d, *p.Area)...) // no notification: Rescheduled stays false
 		}
+		if d.Recurrence != nil && (widen || (p.StartAt != nil && !d.StartAt.Equal(*p.StartAt))) {
+			return apierr.Validation("recurrence", "cancel and create a new schedule to change time or audience")
+		}
 		plan, err := r.planReschedule(ctx, tx, p, &d, widen)
 		if err != nil {
 			return err
 		}
 		updates = append(updates, plan.beacon...)
+		if d.Recurrence != nil && !d.EndAt.Equal(d.RecurrenceDue) {
+			updates = append(updates, firestore.Update{Path: "recurrenceDue", Value: d.EndAt})
+		}
 		b := store.NewFirestoreTxBatch(tx)
 		outcome := Unchanged
 		if len(updates) > 0 {
+			d.Revision++
+			updates = append(updates, firestore.Update{Path: "revision", Value: d.Revision})
 			d.UpdatedAt = p.Now.UTC() // the service's clock, the same one that decided ENDED
 			updates = append(updates, firestore.Update{Path: "updatedAt", Value: d.UpdatedAt})
 			b.Update(r.ref(p.BeaconID), updates)
@@ -456,7 +479,7 @@ func (r *FirestoreRepo) Cancel(ctx context.Context, p CancelParams) (CancelResul
 		d.Status, d.UpdatedAt = string(StatusCancelled), now
 		b.Update(r.ref(p.BeaconID), []firestore.Update{
 			{Path: "status", Value: d.Status},
-			{Path: "updatedAt", Value: now},
+			{Path: "updatedAt", Value: now}, {Path: "recurrenceDue", Value: firestore.Delete},
 		})
 		b.Set(r.membershipRef(p.UID, p.BeaconID), map[string]any{"state": d.Status}, firestore.MergeAll)
 		if p.Stage != nil {

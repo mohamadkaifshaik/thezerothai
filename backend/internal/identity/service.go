@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	commonv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/common/v1"
+	geo "github.com/dzeroth/dzeroth/backend/internal/location"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/apierr"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/cache"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
@@ -693,7 +694,7 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 	// caller outside the cohort learns nothing about the fields and costs nothing. Only a SET is gated: the exact
 	// string "" is a clear and always passes. The test is on the raw value, before normalisation, so "   " (which
 	// would normalise to a clear) is still a set here.
-	if setsExtra(params.Location) || setsExtra(params.Website) || setsExtra(params.PinnedPostID) || (params.UpdateSocialLinks && len(params.SocialLinks) > 0) {
+	if setsExtra(params.LocationCityID) || setsExtra(params.Location) || setsExtra(params.Website) || setsExtra(params.PinnedPostID) || (params.UpdateSocialLinks && len(params.SocialLinks) > 0) {
 		if err := s.extrasDisabled(ctx, uid); err != nil {
 			return Profile{}, err
 		}
@@ -709,11 +710,33 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 			return Profile{}, err
 		}
 	}
+	// Public location is independently chosen. Never source it from the private nearby setting.
+	if setsExtra(params.LocationCityID) {
+		c, err := geo.DefaultCatalog()
+		if err != nil {
+			return Profile{}, err
+		}
+		city, ok := c.Lookup(*params.LocationCityID)
+		if !ok || city.Retired || city.Kind != geo.KindCity || (params.Location != nil && normalizeLocation(*params.Location) != city.Name) {
+			return Profile{}, apierr.Validation("location_city_id", "select an active city matching the location")
+		}
+		params.Location = &city.Name
+	}
 	var location, website, socialLinksEnc string
 	if params.Location != nil {
 		location = normalizeLocation(*params.Location)
 		if locationIssue(location) {
 			return Profile{}, apierr.Validation("location", "location must be at most 30 characters on one line, without invisible characters")
+		}
+	}
+	// Older clients only send the public label. Preserve their spelling.
+	if params.LocationCityID == nil && location != "" {
+		c, err := geo.DefaultCatalog()
+		if err != nil {
+			return Profile{}, err
+		}
+		if city, ok := c.ExactCity(location); ok {
+			params.LocationCityID = &city.ID
 		}
 	}
 	if params.Website != nil {
@@ -816,8 +839,16 @@ func (s *service) UpdateProfile(ctx context.Context, uid string, params UpdatePr
 		}
 		// The extras are plain field writes. None of them touches snapshotVersion (not in AuthorSnapshot).
 		if params.Location != nil {
-			note("location", location != p.Location)
+			if params.LocationCityID == nil && location != p.Location {
+				p.LocationCityID = ""
+			}
+			note("location", location != p.Location || (params.LocationCityID != nil && *params.LocationCityID != p.LocationCityID))
 			p.Location = location
+		} else if params.LocationCityID != nil {
+			note("location", p.LocationCityID != *params.LocationCityID)
+		}
+		if params.LocationCityID != nil {
+			p.LocationCityID = *params.LocationCityID
 		}
 		if params.Website != nil {
 			note("website", website != p.Website)

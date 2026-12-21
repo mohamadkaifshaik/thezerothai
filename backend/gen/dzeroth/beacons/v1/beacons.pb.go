@@ -882,9 +882,13 @@ type Beacon struct {
 	// FEATURE_LOCATION is globally off. A retired area still resolves.
 	Area *v11.AreaSummary `protobuf:"bytes,19,opt,name=area,proto3" json:"area,omitempty"`
 	// Optional recurring schedule for community beacons (Phase 5, FEATURE_ETHICAL_ENGAGEMENT).
-	Recurrence    *BeaconRecurrence `protobuf:"bytes,20,opt,name=recurrence,proto3" json:"recurrence,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Recurrence      *BeaconRecurrence `protobuf:"bytes,20,opt,name=recurrence,proto3" json:"recurrence,omitempty"`
+	Revision        int64             `protobuf:"varint,21,opt,name=revision,proto3" json:"revision,omitempty"`
+	SeriesId        string            `protobuf:"bytes,22,opt,name=series_id,json=seriesId,proto3" json:"series_id,omitempty"`
+	DisplayTimezone string            `protobuf:"bytes,23,opt,name=display_timezone,json=displayTimezone,proto3" json:"display_timezone,omitempty"`
+	Location        *v11.LocationRef  `protobuf:"bytes,24,opt,name=location,proto3" json:"location,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Beacon) Reset() {
@@ -1053,6 +1057,34 @@ func (x *Beacon) GetArea() *v11.AreaSummary {
 func (x *Beacon) GetRecurrence() *BeaconRecurrence {
 	if x != nil {
 		return x.Recurrence
+	}
+	return nil
+}
+
+func (x *Beacon) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *Beacon) GetSeriesId() string {
+	if x != nil {
+		return x.SeriesId
+	}
+	return ""
+}
+
+func (x *Beacon) GetDisplayTimezone() string {
+	if x != nil {
+		return x.DisplayTimezone
+	}
+	return ""
+}
+
+func (x *Beacon) GetLocation() *v11.LocationRef {
+	if x != nil {
+		return x.Location
 	}
 	return nil
 }
@@ -1601,9 +1633,10 @@ type UpdateBeaconRequest struct {
 	// any lookup). Setting an area needs FEATURE_LOCATION on for the caller; removing it only needs the flag not globally
 	// off (FEATURE_DISABLED "location"). Allowed while the beacon is OPEN or FULL (also after it started); no notification.
 	// Resending the stored id is not a change.
-	AreaId        *string `protobuf:"bytes,12,opt,name=area_id,json=areaId,proto3,oneof" json:"area_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AreaId           *string `protobuf:"bytes,12,opt,name=area_id,json=areaId,proto3,oneof" json:"area_id,omitempty"`
+	ExpectedRevision *int64  `protobuf:"varint,13,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpdateBeaconRequest) Reset() {
@@ -1729,6 +1762,13 @@ func (x *UpdateBeaconRequest) GetAreaId() string {
 		return *x.AreaId
 	}
 	return ""
+}
+
+func (x *UpdateBeaconRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
 }
 
 type isUpdateBeaconRequest_Audience interface {
@@ -3351,7 +3391,7 @@ var File_dzeroth_beacons_v1_beacons_proto protoreflect.FileDescriptor
 
 const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\n" +
-	" dzeroth/beacons/v1/beacons.proto\x12\x12dzeroth.beacons.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\"dzeroth/location/v1/location.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\a\n" +
+	" dzeroth/beacons/v1/beacons.proto\x12\x12dzeroth.beacons.v1\x1a\x1edzeroth/common/v1/common.proto\x1a\x1fdzeroth/common/v1/options.proto\x1a\"dzeroth/location/v1/location.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe7\b\n" +
 	"\x06Beacon\x12\x1b\n" +
 	"\tbeacon_id\x18\x01 \x01(\tR\bbeaconId\x12?\n" +
 	"\torganiser\x18\x02 \x01(\v2!.dzeroth.common.v1.AuthorSnapshotR\torganiser\x12!\n" +
@@ -3378,7 +3418,11 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\x04area\x18\x13 \x01(\v2 .dzeroth.location.v1.AreaSummaryR\x04area\x12D\n" +
 	"\n" +
 	"recurrence\x18\x14 \x01(\v2$.dzeroth.beacons.v1.BeaconRecurrenceR\n" +
-	"recurrence\"\x94\x01\n" +
+	"recurrence\x12\x1a\n" +
+	"\brevision\x18\x15 \x01(\x03R\brevision\x12\x1b\n" +
+	"\tseries_id\x18\x16 \x01(\tR\bseriesId\x12)\n" +
+	"\x10display_timezone\x18\x17 \x01(\tR\x0fdisplayTimezone\x12<\n" +
+	"\blocation\x18\x18 \x01(\v2 .dzeroth.location.v1.LocationRefR\blocation\"\x94\x01\n" +
 	"\x10BeaconRecurrence\x12E\n" +
 	"\tfrequency\x18\x01 \x01(\x0e2'.dzeroth.beacons.v1.RecurrenceFrequencyR\tfrequency\x12\x1e\n" +
 	"\vday_of_week\x18\x02 \x01(\x05R\tdayOfWeek\x12\x19\n" +
@@ -3424,7 +3468,7 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\n" +
 	"\baudience\"J\n" +
 	"\x14CreateBeaconResponse\x122\n" +
-	"\x04view\x18\x01 \x01(\v2\x1e.dzeroth.beacons.v1.BeaconViewR\x04view\"\xb6\x04\n" +
+	"\x04view\x18\x01 \x01(\v2\x1e.dzeroth.beacons.v1.BeaconViewR\x04view\"\xfe\x04\n" +
 	"\x13UpdateBeaconRequest\x12'\n" +
 	"\x0fidempotency_key\x18\x01 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
 	"\tbeacon_id\x18\x02 \x01(\tR\bbeaconId\x12\x19\n" +
@@ -3439,7 +3483,8 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\fcommunity_id\x18\n" +
 	" \x01(\tH\x00R\vcommunityId\x12\x18\n" +
 	"\x06public\x18\v \x01(\bH\x00R\x06public\x12\x1c\n" +
-	"\aarea_id\x18\f \x01(\tH\aR\x06areaId\x88\x01\x01B\n" +
+	"\aarea_id\x18\f \x01(\tH\aR\x06areaId\x88\x01\x01\x120\n" +
+	"\x11expected_revision\x18\r \x01(\x03H\bR\x10expectedRevision\x88\x01\x01B\n" +
 	"\n" +
 	"\baudienceB\b\n" +
 	"\x06_titleB\n" +
@@ -3450,7 +3495,8 @@ const file_dzeroth_beacons_v1_beacons_proto_rawDesc = "" +
 	"\x11_duration_minutesB\a\n" +
 	"\x05_costB\n" +
 	"\n" +
-	"\b_area_id\"J\n" +
+	"\b_area_idB\x14\n" +
+	"\x12_expected_revision\"J\n" +
 	"\x14UpdateBeaconResponse\x122\n" +
 	"\x04view\x18\x01 \x01(\v2\x1e.dzeroth.beacons.v1.BeaconViewR\x04view\"[\n" +
 	"\x13CancelBeaconRequest\x12'\n" +
@@ -3711,6 +3757,7 @@ var file_dzeroth_beacons_v1_beacons_proto_goTypes = []any{
 	(*v1.AuthorSnapshot)(nil),            // 51: dzeroth.common.v1.AuthorSnapshot
 	(*timestamppb.Timestamp)(nil),        // 52: google.protobuf.Timestamp
 	(*v11.AreaSummary)(nil),              // 53: dzeroth.location.v1.AreaSummary
+	(*v11.LocationRef)(nil),              // 54: dzeroth.location.v1.LocationRef
 }
 var file_dzeroth_beacons_v1_beacons_proto_depIdxs = []int32{
 	51, // 0: dzeroth.beacons.v1.Beacon.organiser:type_name -> dzeroth.common.v1.AuthorSnapshot
@@ -3724,79 +3771,80 @@ var file_dzeroth_beacons_v1_beacons_proto_depIdxs = []int32{
 	52, // 8: dzeroth.beacons.v1.Beacon.updated_at:type_name -> google.protobuf.Timestamp
 	53, // 9: dzeroth.beacons.v1.Beacon.area:type_name -> dzeroth.location.v1.AreaSummary
 	15, // 10: dzeroth.beacons.v1.Beacon.recurrence:type_name -> dzeroth.beacons.v1.BeaconRecurrence
-	13, // 11: dzeroth.beacons.v1.BeaconRecurrence.frequency:type_name -> dzeroth.beacons.v1.RecurrenceFrequency
-	6,  // 12: dzeroth.beacons.v1.ViewerState.role:type_name -> dzeroth.beacons.v1.ViewerRole
-	5,  // 13: dzeroth.beacons.v1.ViewerState.participant_state:type_name -> dzeroth.beacons.v1.ParticipantState
-	14, // 14: dzeroth.beacons.v1.BeaconView.beacon:type_name -> dzeroth.beacons.v1.Beacon
-	16, // 15: dzeroth.beacons.v1.BeaconView.viewer:type_name -> dzeroth.beacons.v1.ViewerState
-	51, // 16: dzeroth.beacons.v1.Participant.user:type_name -> dzeroth.common.v1.AuthorSnapshot
-	5,  // 17: dzeroth.beacons.v1.Participant.state:type_name -> dzeroth.beacons.v1.ParticipantState
-	52, // 18: dzeroth.beacons.v1.Participant.since:type_name -> google.protobuf.Timestamp
-	0,  // 19: dzeroth.beacons.v1.CreateBeaconRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	52, // 20: dzeroth.beacons.v1.CreateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
-	2,  // 21: dzeroth.beacons.v1.CreateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
-	3,  // 22: dzeroth.beacons.v1.CreateBeaconRequest.chat_preference:type_name -> dzeroth.beacons.v1.ChatPreference
-	15, // 23: dzeroth.beacons.v1.CreateBeaconRequest.recurrence:type_name -> dzeroth.beacons.v1.BeaconRecurrence
-	17, // 24: dzeroth.beacons.v1.CreateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	52, // 25: dzeroth.beacons.v1.UpdateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
-	2,  // 26: dzeroth.beacons.v1.UpdateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
-	17, // 27: dzeroth.beacons.v1.UpdateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	17, // 28: dzeroth.beacons.v1.GetBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	52, // 29: dzeroth.beacons.v1.ListBeaconsRequest.from:type_name -> google.protobuf.Timestamp
-	0,  // 30: dzeroth.beacons.v1.ListBeaconsRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
-	17, // 31: dzeroth.beacons.v1.ListBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
-	8,  // 32: dzeroth.beacons.v1.ListMyBeaconsRequest.role:type_name -> dzeroth.beacons.v1.MyBeaconsRole
-	9,  // 33: dzeroth.beacons.v1.ListMyBeaconsRequest.window:type_name -> dzeroth.beacons.v1.MyBeaconsWindow
-	17, // 34: dzeroth.beacons.v1.ListMyBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
-	16, // 35: dzeroth.beacons.v1.RequestToJoinResponse.viewer:type_name -> dzeroth.beacons.v1.ViewerState
-	7,  // 36: dzeroth.beacons.v1.RespondToJoinRequestRequest.response:type_name -> dzeroth.beacons.v1.JoinResponse
-	17, // 37: dzeroth.beacons.v1.RespondToJoinRequestResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	17, // 38: dzeroth.beacons.v1.RemoveParticipantResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
-	12, // 39: dzeroth.beacons.v1.ListParticipantsRequest.filter:type_name -> dzeroth.beacons.v1.ParticipantFilter
-	18, // 40: dzeroth.beacons.v1.ListParticipantsResponse.participants:type_name -> dzeroth.beacons.v1.Participant
-	17, // 41: dzeroth.beacons.v1.ListSharedBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
-	17, // 42: dzeroth.beacons.v1.NearbyBeacon.view:type_name -> dzeroth.beacons.v1.BeaconView
-	11, // 43: dzeroth.beacons.v1.NearbyBeacon.proximity:type_name -> dzeroth.beacons.v1.AreaProximity
-	10, // 44: dzeroth.beacons.v1.ListNearbyBeaconsRequest.scope:type_name -> dzeroth.beacons.v1.NearbyScope
-	46, // 45: dzeroth.beacons.v1.ListNearbyBeaconsResponse.items:type_name -> dzeroth.beacons.v1.NearbyBeacon
-	53, // 46: dzeroth.beacons.v1.ListNearbyBeaconsResponse.area:type_name -> dzeroth.location.v1.AreaSummary
-	45, // 47: dzeroth.beacons.v1.ListNearbyBeaconsResponse.count:type_name -> dzeroth.beacons.v1.NearbyCount
-	52, // 48: dzeroth.beacons.v1.CheckInBeaconResponse.checked_in_at:type_name -> google.protobuf.Timestamp
-	19, // 49: dzeroth.beacons.v1.BeaconService.CreateBeacon:input_type -> dzeroth.beacons.v1.CreateBeaconRequest
-	21, // 50: dzeroth.beacons.v1.BeaconService.UpdateBeacon:input_type -> dzeroth.beacons.v1.UpdateBeaconRequest
-	23, // 51: dzeroth.beacons.v1.BeaconService.CancelBeacon:input_type -> dzeroth.beacons.v1.CancelBeaconRequest
-	25, // 52: dzeroth.beacons.v1.BeaconService.GetBeacon:input_type -> dzeroth.beacons.v1.GetBeaconRequest
-	27, // 53: dzeroth.beacons.v1.BeaconService.ListBeacons:input_type -> dzeroth.beacons.v1.ListBeaconsRequest
-	29, // 54: dzeroth.beacons.v1.BeaconService.ListMyBeacons:input_type -> dzeroth.beacons.v1.ListMyBeaconsRequest
-	31, // 55: dzeroth.beacons.v1.BeaconService.RequestToJoin:input_type -> dzeroth.beacons.v1.RequestToJoinRequest
-	33, // 56: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:input_type -> dzeroth.beacons.v1.WithdrawJoinRequestRequest
-	35, // 57: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:input_type -> dzeroth.beacons.v1.RespondToJoinRequestRequest
-	37, // 58: dzeroth.beacons.v1.BeaconService.LeaveBeacon:input_type -> dzeroth.beacons.v1.LeaveBeaconRequest
-	39, // 59: dzeroth.beacons.v1.BeaconService.RemoveParticipant:input_type -> dzeroth.beacons.v1.RemoveParticipantRequest
-	41, // 60: dzeroth.beacons.v1.BeaconService.ListParticipants:input_type -> dzeroth.beacons.v1.ListParticipantsRequest
-	43, // 61: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:input_type -> dzeroth.beacons.v1.ListSharedBeaconsRequest
-	47, // 62: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:input_type -> dzeroth.beacons.v1.ListNearbyBeaconsRequest
-	49, // 63: dzeroth.beacons.v1.BeaconService.CheckInBeacon:input_type -> dzeroth.beacons.v1.CheckInBeaconRequest
-	20, // 64: dzeroth.beacons.v1.BeaconService.CreateBeacon:output_type -> dzeroth.beacons.v1.CreateBeaconResponse
-	22, // 65: dzeroth.beacons.v1.BeaconService.UpdateBeacon:output_type -> dzeroth.beacons.v1.UpdateBeaconResponse
-	24, // 66: dzeroth.beacons.v1.BeaconService.CancelBeacon:output_type -> dzeroth.beacons.v1.CancelBeaconResponse
-	26, // 67: dzeroth.beacons.v1.BeaconService.GetBeacon:output_type -> dzeroth.beacons.v1.GetBeaconResponse
-	28, // 68: dzeroth.beacons.v1.BeaconService.ListBeacons:output_type -> dzeroth.beacons.v1.ListBeaconsResponse
-	30, // 69: dzeroth.beacons.v1.BeaconService.ListMyBeacons:output_type -> dzeroth.beacons.v1.ListMyBeaconsResponse
-	32, // 70: dzeroth.beacons.v1.BeaconService.RequestToJoin:output_type -> dzeroth.beacons.v1.RequestToJoinResponse
-	34, // 71: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:output_type -> dzeroth.beacons.v1.WithdrawJoinRequestResponse
-	36, // 72: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:output_type -> dzeroth.beacons.v1.RespondToJoinRequestResponse
-	38, // 73: dzeroth.beacons.v1.BeaconService.LeaveBeacon:output_type -> dzeroth.beacons.v1.LeaveBeaconResponse
-	40, // 74: dzeroth.beacons.v1.BeaconService.RemoveParticipant:output_type -> dzeroth.beacons.v1.RemoveParticipantResponse
-	42, // 75: dzeroth.beacons.v1.BeaconService.ListParticipants:output_type -> dzeroth.beacons.v1.ListParticipantsResponse
-	44, // 76: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:output_type -> dzeroth.beacons.v1.ListSharedBeaconsResponse
-	48, // 77: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:output_type -> dzeroth.beacons.v1.ListNearbyBeaconsResponse
-	50, // 78: dzeroth.beacons.v1.BeaconService.CheckInBeacon:output_type -> dzeroth.beacons.v1.CheckInBeaconResponse
-	64, // [64:79] is the sub-list for method output_type
-	49, // [49:64] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	54, // 11: dzeroth.beacons.v1.Beacon.location:type_name -> dzeroth.location.v1.LocationRef
+	13, // 12: dzeroth.beacons.v1.BeaconRecurrence.frequency:type_name -> dzeroth.beacons.v1.RecurrenceFrequency
+	6,  // 13: dzeroth.beacons.v1.ViewerState.role:type_name -> dzeroth.beacons.v1.ViewerRole
+	5,  // 14: dzeroth.beacons.v1.ViewerState.participant_state:type_name -> dzeroth.beacons.v1.ParticipantState
+	14, // 15: dzeroth.beacons.v1.BeaconView.beacon:type_name -> dzeroth.beacons.v1.Beacon
+	16, // 16: dzeroth.beacons.v1.BeaconView.viewer:type_name -> dzeroth.beacons.v1.ViewerState
+	51, // 17: dzeroth.beacons.v1.Participant.user:type_name -> dzeroth.common.v1.AuthorSnapshot
+	5,  // 18: dzeroth.beacons.v1.Participant.state:type_name -> dzeroth.beacons.v1.ParticipantState
+	52, // 19: dzeroth.beacons.v1.Participant.since:type_name -> google.protobuf.Timestamp
+	0,  // 20: dzeroth.beacons.v1.CreateBeaconRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
+	52, // 21: dzeroth.beacons.v1.CreateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
+	2,  // 22: dzeroth.beacons.v1.CreateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
+	3,  // 23: dzeroth.beacons.v1.CreateBeaconRequest.chat_preference:type_name -> dzeroth.beacons.v1.ChatPreference
+	15, // 24: dzeroth.beacons.v1.CreateBeaconRequest.recurrence:type_name -> dzeroth.beacons.v1.BeaconRecurrence
+	17, // 25: dzeroth.beacons.v1.CreateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	52, // 26: dzeroth.beacons.v1.UpdateBeaconRequest.start_at:type_name -> google.protobuf.Timestamp
+	2,  // 27: dzeroth.beacons.v1.UpdateBeaconRequest.cost:type_name -> dzeroth.beacons.v1.BeaconCost
+	17, // 28: dzeroth.beacons.v1.UpdateBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	17, // 29: dzeroth.beacons.v1.GetBeaconResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	52, // 30: dzeroth.beacons.v1.ListBeaconsRequest.from:type_name -> google.protobuf.Timestamp
+	0,  // 31: dzeroth.beacons.v1.ListBeaconsRequest.activity:type_name -> dzeroth.beacons.v1.BeaconActivity
+	17, // 32: dzeroth.beacons.v1.ListBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
+	8,  // 33: dzeroth.beacons.v1.ListMyBeaconsRequest.role:type_name -> dzeroth.beacons.v1.MyBeaconsRole
+	9,  // 34: dzeroth.beacons.v1.ListMyBeaconsRequest.window:type_name -> dzeroth.beacons.v1.MyBeaconsWindow
+	17, // 35: dzeroth.beacons.v1.ListMyBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
+	16, // 36: dzeroth.beacons.v1.RequestToJoinResponse.viewer:type_name -> dzeroth.beacons.v1.ViewerState
+	7,  // 37: dzeroth.beacons.v1.RespondToJoinRequestRequest.response:type_name -> dzeroth.beacons.v1.JoinResponse
+	17, // 38: dzeroth.beacons.v1.RespondToJoinRequestResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	17, // 39: dzeroth.beacons.v1.RemoveParticipantResponse.view:type_name -> dzeroth.beacons.v1.BeaconView
+	12, // 40: dzeroth.beacons.v1.ListParticipantsRequest.filter:type_name -> dzeroth.beacons.v1.ParticipantFilter
+	18, // 41: dzeroth.beacons.v1.ListParticipantsResponse.participants:type_name -> dzeroth.beacons.v1.Participant
+	17, // 42: dzeroth.beacons.v1.ListSharedBeaconsResponse.views:type_name -> dzeroth.beacons.v1.BeaconView
+	17, // 43: dzeroth.beacons.v1.NearbyBeacon.view:type_name -> dzeroth.beacons.v1.BeaconView
+	11, // 44: dzeroth.beacons.v1.NearbyBeacon.proximity:type_name -> dzeroth.beacons.v1.AreaProximity
+	10, // 45: dzeroth.beacons.v1.ListNearbyBeaconsRequest.scope:type_name -> dzeroth.beacons.v1.NearbyScope
+	46, // 46: dzeroth.beacons.v1.ListNearbyBeaconsResponse.items:type_name -> dzeroth.beacons.v1.NearbyBeacon
+	53, // 47: dzeroth.beacons.v1.ListNearbyBeaconsResponse.area:type_name -> dzeroth.location.v1.AreaSummary
+	45, // 48: dzeroth.beacons.v1.ListNearbyBeaconsResponse.count:type_name -> dzeroth.beacons.v1.NearbyCount
+	52, // 49: dzeroth.beacons.v1.CheckInBeaconResponse.checked_in_at:type_name -> google.protobuf.Timestamp
+	19, // 50: dzeroth.beacons.v1.BeaconService.CreateBeacon:input_type -> dzeroth.beacons.v1.CreateBeaconRequest
+	21, // 51: dzeroth.beacons.v1.BeaconService.UpdateBeacon:input_type -> dzeroth.beacons.v1.UpdateBeaconRequest
+	23, // 52: dzeroth.beacons.v1.BeaconService.CancelBeacon:input_type -> dzeroth.beacons.v1.CancelBeaconRequest
+	25, // 53: dzeroth.beacons.v1.BeaconService.GetBeacon:input_type -> dzeroth.beacons.v1.GetBeaconRequest
+	27, // 54: dzeroth.beacons.v1.BeaconService.ListBeacons:input_type -> dzeroth.beacons.v1.ListBeaconsRequest
+	29, // 55: dzeroth.beacons.v1.BeaconService.ListMyBeacons:input_type -> dzeroth.beacons.v1.ListMyBeaconsRequest
+	31, // 56: dzeroth.beacons.v1.BeaconService.RequestToJoin:input_type -> dzeroth.beacons.v1.RequestToJoinRequest
+	33, // 57: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:input_type -> dzeroth.beacons.v1.WithdrawJoinRequestRequest
+	35, // 58: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:input_type -> dzeroth.beacons.v1.RespondToJoinRequestRequest
+	37, // 59: dzeroth.beacons.v1.BeaconService.LeaveBeacon:input_type -> dzeroth.beacons.v1.LeaveBeaconRequest
+	39, // 60: dzeroth.beacons.v1.BeaconService.RemoveParticipant:input_type -> dzeroth.beacons.v1.RemoveParticipantRequest
+	41, // 61: dzeroth.beacons.v1.BeaconService.ListParticipants:input_type -> dzeroth.beacons.v1.ListParticipantsRequest
+	43, // 62: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:input_type -> dzeroth.beacons.v1.ListSharedBeaconsRequest
+	47, // 63: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:input_type -> dzeroth.beacons.v1.ListNearbyBeaconsRequest
+	49, // 64: dzeroth.beacons.v1.BeaconService.CheckInBeacon:input_type -> dzeroth.beacons.v1.CheckInBeaconRequest
+	20, // 65: dzeroth.beacons.v1.BeaconService.CreateBeacon:output_type -> dzeroth.beacons.v1.CreateBeaconResponse
+	22, // 66: dzeroth.beacons.v1.BeaconService.UpdateBeacon:output_type -> dzeroth.beacons.v1.UpdateBeaconResponse
+	24, // 67: dzeroth.beacons.v1.BeaconService.CancelBeacon:output_type -> dzeroth.beacons.v1.CancelBeaconResponse
+	26, // 68: dzeroth.beacons.v1.BeaconService.GetBeacon:output_type -> dzeroth.beacons.v1.GetBeaconResponse
+	28, // 69: dzeroth.beacons.v1.BeaconService.ListBeacons:output_type -> dzeroth.beacons.v1.ListBeaconsResponse
+	30, // 70: dzeroth.beacons.v1.BeaconService.ListMyBeacons:output_type -> dzeroth.beacons.v1.ListMyBeaconsResponse
+	32, // 71: dzeroth.beacons.v1.BeaconService.RequestToJoin:output_type -> dzeroth.beacons.v1.RequestToJoinResponse
+	34, // 72: dzeroth.beacons.v1.BeaconService.WithdrawJoinRequest:output_type -> dzeroth.beacons.v1.WithdrawJoinRequestResponse
+	36, // 73: dzeroth.beacons.v1.BeaconService.RespondToJoinRequest:output_type -> dzeroth.beacons.v1.RespondToJoinRequestResponse
+	38, // 74: dzeroth.beacons.v1.BeaconService.LeaveBeacon:output_type -> dzeroth.beacons.v1.LeaveBeaconResponse
+	40, // 75: dzeroth.beacons.v1.BeaconService.RemoveParticipant:output_type -> dzeroth.beacons.v1.RemoveParticipantResponse
+	42, // 76: dzeroth.beacons.v1.BeaconService.ListParticipants:output_type -> dzeroth.beacons.v1.ListParticipantsResponse
+	44, // 77: dzeroth.beacons.v1.BeaconService.ListSharedBeacons:output_type -> dzeroth.beacons.v1.ListSharedBeaconsResponse
+	48, // 78: dzeroth.beacons.v1.BeaconService.ListNearbyBeacons:output_type -> dzeroth.beacons.v1.ListNearbyBeaconsResponse
+	50, // 79: dzeroth.beacons.v1.BeaconService.CheckInBeacon:output_type -> dzeroth.beacons.v1.CheckInBeaconResponse
+	65, // [65:80] is the sub-list for method output_type
+	50, // [50:65] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_beacons_v1_beacons_proto_init() }

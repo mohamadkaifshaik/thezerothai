@@ -61,6 +61,7 @@ type jobHandler interface {
 // the others' work undone for a delivery; any error nacks the message and every step is idempotent. articles may be
 // nil (tests that predate it).
 type postDeleteChain struct {
+	rankings jobHandler
 	media    jobHandler
 	eng      jobHandler
 	pins     jobHandler
@@ -83,7 +84,11 @@ func (c postDeleteChain) Handle(ctx context.Context, data []byte) (string, error
 	if c.counters != nil {
 		co, cerr = c.counters.Handle(ctx, data)
 	}
-	if err := errors.Join(merr, eerr, perr, aerr, cerr); err != nil {
+	var rerr error
+	if c.rankings != nil {
+		_, rerr = c.rankings.Handle(ctx, data)
+	}
+	if err := errors.Join(merr, eerr, perr, aerr, cerr, rerr); err != nil {
 		return "", err
 	}
 	out := mo + "+" + eo

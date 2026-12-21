@@ -199,6 +199,663 @@ func (LocationConsentAction) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{2}
 }
 
+type LocationRef struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	CountryId      string                 `protobuf:"bytes,1,opt,name=country_id,json=countryId,proto3" json:"country_id,omitempty"`
+	RegionId       string                 `protobuf:"bytes,2,opt,name=region_id,json=regionId,proto3" json:"region_id,omitempty"`
+	CityId         string                 `protobuf:"bytes,3,opt,name=city_id,json=cityId,proto3" json:"city_id,omitempty"`
+	AreaId         string                 `protobuf:"bytes,4,opt,name=area_id,json=areaId,proto3" json:"area_id,omitempty"`
+	DatasetVersion int64                  `protobuf:"varint,5,opt,name=dataset_version,json=datasetVersion,proto3" json:"dataset_version,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *LocationRef) Reset() {
+	*x = LocationRef{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocationRef) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocationRef) ProtoMessage() {}
+
+func (x *LocationRef) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocationRef.ProtoReflect.Descriptor instead.
+func (*LocationRef) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *LocationRef) GetCountryId() string {
+	if x != nil {
+		return x.CountryId
+	}
+	return ""
+}
+
+func (x *LocationRef) GetRegionId() string {
+	if x != nil {
+		return x.RegionId
+	}
+	return ""
+}
+
+func (x *LocationRef) GetCityId() string {
+	if x != nil {
+		return x.CityId
+	}
+	return ""
+}
+
+func (x *LocationRef) GetAreaId() string {
+	if x != nil {
+		return x.AreaId
+	}
+	return ""
+}
+
+func (x *LocationRef) GetDatasetVersion() int64 {
+	if x != nil {
+		return x.DatasetVersion
+	}
+	return 0
+}
+
+// Public catalogue metadata only. Device coordinates never cross this boundary.
+type LocationEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ref           *LocationRef           `protobuf:"bytes,1,opt,name=ref,proto3" json:"ref,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Slug          string                 `protobuf:"bytes,3,opt,name=slug,proto3" json:"slug,omitempty"`
+	Iso3          string                 `protobuf:"bytes,4,opt,name=iso3,proto3" json:"iso3,omitempty"`
+	Timezone      string                 `protobuf:"bytes,5,opt,name=timezone,proto3" json:"timezone,omitempty"`
+	Aliases       []string               `protobuf:"bytes,6,rep,name=aliases,proto3" json:"aliases,omitempty"`
+	CityName      string                 `protobuf:"bytes,7,opt,name=city_name,json=cityName,proto3" json:"city_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LocationEntry) Reset() {
+	*x = LocationEntry{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocationEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocationEntry) ProtoMessage() {}
+
+func (x *LocationEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocationEntry.ProtoReflect.Descriptor instead.
+func (*LocationEntry) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *LocationEntry) GetRef() *LocationRef {
+	if x != nil {
+		return x.Ref
+	}
+	return nil
+}
+
+func (x *LocationEntry) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *LocationEntry) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *LocationEntry) GetIso3() string {
+	if x != nil {
+		return x.Iso3
+	}
+	return ""
+}
+
+func (x *LocationEntry) GetTimezone() string {
+	if x != nil {
+		return x.Timezone
+	}
+	return ""
+}
+
+func (x *LocationEntry) GetAliases() []string {
+	if x != nil {
+		return x.Aliases
+	}
+	return nil
+}
+
+func (x *LocationEntry) GetCityName() string {
+	if x != nil {
+		return x.CityName
+	}
+	return ""
+}
+
+type SearchLocationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	RegionId      string                 `protobuf:"bytes,2,opt,name=region_id,json=regionId,proto3" json:"region_id,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	PageToken     string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchLocationsRequest) Reset() {
+	*x = SearchLocationsRequest{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchLocationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchLocationsRequest) ProtoMessage() {}
+
+func (x *SearchLocationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchLocationsRequest.ProtoReflect.Descriptor instead.
+func (*SearchLocationsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SearchLocationsRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchLocationsRequest) GetRegionId() string {
+	if x != nil {
+		return x.RegionId
+	}
+	return ""
+}
+
+func (x *SearchLocationsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *SearchLocationsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type SearchLocationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Locations     []*LocationEntry       `protobuf:"bytes,1,rep,name=locations,proto3" json:"locations,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchLocationsResponse) Reset() {
+	*x = SearchLocationsResponse{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchLocationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchLocationsResponse) ProtoMessage() {}
+
+func (x *SearchLocationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchLocationsResponse.ProtoReflect.Descriptor instead.
+func (*SearchLocationsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SearchLocationsResponse) GetLocations() []*LocationEntry {
+	if x != nil {
+		return x.Locations
+	}
+	return nil
+}
+
+func (x *SearchLocationsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type ResolveLocationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveLocationRequest) Reset() {
+	*x = ResolveLocationRequest{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveLocationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveLocationRequest) ProtoMessage() {}
+
+func (x *ResolveLocationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveLocationRequest.ProtoReflect.Descriptor instead.
+func (*ResolveLocationRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ResolveLocationRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ResolveLocationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Location      *LocationEntry         `protobuf:"bytes,1,opt,name=location,proto3" json:"location,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolveLocationResponse) Reset() {
+	*x = ResolveLocationResponse{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolveLocationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolveLocationResponse) ProtoMessage() {}
+
+func (x *ResolveLocationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolveLocationResponse.ProtoReflect.Descriptor instead.
+func (*ResolveLocationResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ResolveLocationResponse) GetLocation() *LocationEntry {
+	if x != nil {
+		return x.Location
+	}
+	return nil
+}
+
+type ListCountriesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCountriesRequest) Reset() {
+	*x = ListCountriesRequest{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCountriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCountriesRequest) ProtoMessage() {}
+
+func (x *ListCountriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCountriesRequest.ProtoReflect.Descriptor instead.
+func (*ListCountriesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{6}
+}
+
+type ListCountriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Locations     []*LocationEntry       `protobuf:"bytes,1,rep,name=locations,proto3" json:"locations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCountriesResponse) Reset() {
+	*x = ListCountriesResponse{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCountriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCountriesResponse) ProtoMessage() {}
+
+func (x *ListCountriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCountriesResponse.ProtoReflect.Descriptor instead.
+func (*ListCountriesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListCountriesResponse) GetLocations() []*LocationEntry {
+	if x != nil {
+		return x.Locations
+	}
+	return nil
+}
+
+type ListRegionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CountryId     string                 `protobuf:"bytes,1,opt,name=country_id,json=countryId,proto3" json:"country_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRegionsRequest) Reset() {
+	*x = ListRegionsRequest{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRegionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRegionsRequest) ProtoMessage() {}
+
+func (x *ListRegionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRegionsRequest.ProtoReflect.Descriptor instead.
+func (*ListRegionsRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ListRegionsRequest) GetCountryId() string {
+	if x != nil {
+		return x.CountryId
+	}
+	return ""
+}
+
+type ListRegionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Locations     []*LocationEntry       `protobuf:"bytes,1,rep,name=locations,proto3" json:"locations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRegionsResponse) Reset() {
+	*x = ListRegionsResponse{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRegionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRegionsResponse) ProtoMessage() {}
+
+func (x *ListRegionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRegionsResponse.ProtoReflect.Descriptor instead.
+func (*ListRegionsResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ListRegionsResponse) GetLocations() []*LocationEntry {
+	if x != nil {
+		return x.Locations
+	}
+	return nil
+}
+
+type ListCitiesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RegionId      string                 `protobuf:"bytes,1,opt,name=region_id,json=regionId,proto3" json:"region_id,omitempty"`
+	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	PageToken     string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCitiesRequest) Reset() {
+	*x = ListCitiesRequest{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCitiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCitiesRequest) ProtoMessage() {}
+
+func (x *ListCitiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCitiesRequest.ProtoReflect.Descriptor instead.
+func (*ListCitiesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListCitiesRequest) GetRegionId() string {
+	if x != nil {
+		return x.RegionId
+	}
+	return ""
+}
+
+func (x *ListCitiesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListCitiesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListCitiesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Locations     []*LocationEntry       `protobuf:"bytes,1,rep,name=locations,proto3" json:"locations,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCitiesResponse) Reset() {
+	*x = ListCitiesResponse{}
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCitiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCitiesResponse) ProtoMessage() {}
+
+func (x *ListCitiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCitiesResponse.ProtoReflect.Descriptor instead.
+func (*ListCitiesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListCitiesResponse) GetLocations() []*LocationEntry {
+	if x != nil {
+		return x.Locations
+	}
+	return nil
+}
+
+func (x *ListCitiesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 // One catalogue entry. Names are display text (1-40 code points); ids are permanent.
 type Area struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -221,7 +878,7 @@ type Area struct {
 
 func (x *Area) Reset() {
 	*x = Area{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[0]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -233,7 +890,7 @@ func (x *Area) String() string {
 func (*Area) ProtoMessage() {}
 
 func (x *Area) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[0]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -246,7 +903,7 @@ func (x *Area) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Area.ProtoReflect.Descriptor instead.
 func (*Area) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{0}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Area) GetAreaId() string {
@@ -319,7 +976,7 @@ type AreaSummary struct {
 
 func (x *AreaSummary) Reset() {
 	*x = AreaSummary{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[1]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -331,7 +988,7 @@ func (x *AreaSummary) String() string {
 func (*AreaSummary) ProtoMessage() {}
 
 func (x *AreaSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[1]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -344,7 +1001,7 @@ func (x *AreaSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AreaSummary.ProtoReflect.Descriptor instead.
 func (*AreaSummary) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AreaSummary) GetAreaId() string {
@@ -397,7 +1054,7 @@ type ConsentState struct {
 
 func (x *ConsentState) Reset() {
 	*x = ConsentState{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[2]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -409,7 +1066,7 @@ func (x *ConsentState) String() string {
 func (*ConsentState) ProtoMessage() {}
 
 func (x *ConsentState) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[2]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -422,7 +1079,7 @@ func (x *ConsentState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsentState.ProtoReflect.Descriptor instead.
 func (*ConsentState) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ConsentState) GetAction() LocationConsentAction {
@@ -474,7 +1131,7 @@ type ConsentGrant struct {
 
 func (x *ConsentGrant) Reset() {
 	*x = ConsentGrant{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[3]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -486,7 +1143,7 @@ func (x *ConsentGrant) String() string {
 func (*ConsentGrant) ProtoMessage() {}
 
 func (x *ConsentGrant) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[3]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -499,7 +1156,7 @@ func (x *ConsentGrant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsentGrant.ProtoReflect.Descriptor instead.
 func (*ConsentGrant) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ConsentGrant) GetCopyVersion() int32 {
@@ -531,7 +1188,7 @@ type LocationSettings struct {
 
 func (x *LocationSettings) Reset() {
 	*x = LocationSettings{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[4]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -543,7 +1200,7 @@ func (x *LocationSettings) String() string {
 func (*LocationSettings) ProtoMessage() {}
 
 func (x *LocationSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[4]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -556,7 +1213,7 @@ func (x *LocationSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LocationSettings.ProtoReflect.Descriptor instead.
 func (*LocationSettings) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *LocationSettings) GetArea() *AreaSummary {
@@ -595,7 +1252,7 @@ type GetLocationSettingsRequest struct {
 
 func (x *GetLocationSettingsRequest) Reset() {
 	*x = GetLocationSettingsRequest{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[5]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +1264,7 @@ func (x *GetLocationSettingsRequest) String() string {
 func (*GetLocationSettingsRequest) ProtoMessage() {}
 
 func (x *GetLocationSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[5]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +1277,7 @@ func (x *GetLocationSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLocationSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetLocationSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{17}
 }
 
 type GetLocationSettingsResponse struct {
@@ -632,7 +1289,7 @@ type GetLocationSettingsResponse struct {
 
 func (x *GetLocationSettingsResponse) Reset() {
 	*x = GetLocationSettingsResponse{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[6]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -644,7 +1301,7 @@ func (x *GetLocationSettingsResponse) String() string {
 func (*GetLocationSettingsResponse) ProtoMessage() {}
 
 func (x *GetLocationSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[6]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,7 +1314,7 @@ func (x *GetLocationSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLocationSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetLocationSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetLocationSettingsResponse) GetSettings() *LocationSettings {
@@ -680,7 +1337,7 @@ type SetAreaRequest struct {
 
 func (x *SetAreaRequest) Reset() {
 	*x = SetAreaRequest{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[7]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +1349,7 @@ func (x *SetAreaRequest) String() string {
 func (*SetAreaRequest) ProtoMessage() {}
 
 func (x *SetAreaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[7]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +1362,7 @@ func (x *SetAreaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAreaRequest.ProtoReflect.Descriptor instead.
 func (*SetAreaRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SetAreaRequest) GetIdempotencyKey() string {
@@ -738,7 +1395,7 @@ type SetAreaResponse struct {
 
 func (x *SetAreaResponse) Reset() {
 	*x = SetAreaResponse{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[8]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +1407,7 @@ func (x *SetAreaResponse) String() string {
 func (*SetAreaResponse) ProtoMessage() {}
 
 func (x *SetAreaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[8]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +1420,7 @@ func (x *SetAreaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAreaResponse.ProtoReflect.Descriptor instead.
 func (*SetAreaResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetAreaResponse) GetSettings() *LocationSettings {
@@ -782,7 +1439,7 @@ type ClearAreaRequest struct {
 
 func (x *ClearAreaRequest) Reset() {
 	*x = ClearAreaRequest{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[9]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -794,7 +1451,7 @@ func (x *ClearAreaRequest) String() string {
 func (*ClearAreaRequest) ProtoMessage() {}
 
 func (x *ClearAreaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[9]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -807,7 +1464,7 @@ func (x *ClearAreaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearAreaRequest.ProtoReflect.Descriptor instead.
 func (*ClearAreaRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ClearAreaRequest) GetIdempotencyKey() string {
@@ -826,7 +1483,7 @@ type ClearAreaResponse struct {
 
 func (x *ClearAreaResponse) Reset() {
 	*x = ClearAreaResponse{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[10]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -838,7 +1495,7 @@ func (x *ClearAreaResponse) String() string {
 func (*ClearAreaResponse) ProtoMessage() {}
 
 func (x *ClearAreaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[10]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -851,7 +1508,7 @@ func (x *ClearAreaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearAreaResponse.ProtoReflect.Descriptor instead.
 func (*ClearAreaResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ClearAreaResponse) GetSettings() *LocationSettings {
@@ -874,7 +1531,7 @@ type ListAreasRequest struct {
 
 func (x *ListAreasRequest) Reset() {
 	*x = ListAreasRequest{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[11]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -886,7 +1543,7 @@ func (x *ListAreasRequest) String() string {
 func (*ListAreasRequest) ProtoMessage() {}
 
 func (x *ListAreasRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[11]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -899,7 +1556,7 @@ func (x *ListAreasRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAreasRequest.ProtoReflect.Descriptor instead.
 func (*ListAreasRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListAreasRequest) GetLimit() int32 {
@@ -936,7 +1593,7 @@ type ListAreasResponse struct {
 
 func (x *ListAreasResponse) Reset() {
 	*x = ListAreasResponse{}
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[12]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -948,7 +1605,7 @@ func (x *ListAreasResponse) String() string {
 func (*ListAreasResponse) ProtoMessage() {}
 
 func (x *ListAreasResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_location_v1_location_proto_msgTypes[12]
+	mi := &file_dzeroth_location_v1_location_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -961,7 +1618,7 @@ func (x *ListAreasResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAreasResponse.ProtoReflect.Descriptor instead.
 func (*ListAreasResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_location_v1_location_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListAreasResponse) GetAreas() []*Area {
@@ -996,7 +1653,51 @@ var File_dzeroth_location_v1_location_proto protoreflect.FileDescriptor
 
 const file_dzeroth_location_v1_location_proto_rawDesc = "" +
 	"\n" +
-	"\"dzeroth/location/v1/location.proto\x12\x13dzeroth.location.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf5\x01\n" +
+	"\"dzeroth/location/v1/location.proto\x12\x13dzeroth.location.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa4\x01\n" +
+	"\vLocationRef\x12\x1d\n" +
+	"\n" +
+	"country_id\x18\x01 \x01(\tR\tcountryId\x12\x1b\n" +
+	"\tregion_id\x18\x02 \x01(\tR\bregionId\x12\x17\n" +
+	"\acity_id\x18\x03 \x01(\tR\x06cityId\x12\x17\n" +
+	"\aarea_id\x18\x04 \x01(\tR\x06areaId\x12'\n" +
+	"\x0fdataset_version\x18\x05 \x01(\x03R\x0edatasetVersion\"\xd2\x01\n" +
+	"\rLocationEntry\x122\n" +
+	"\x03ref\x18\x01 \x01(\v2 .dzeroth.location.v1.LocationRefR\x03ref\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04slug\x18\x03 \x01(\tR\x04slug\x12\x12\n" +
+	"\x04iso3\x18\x04 \x01(\tR\x04iso3\x12\x1a\n" +
+	"\btimezone\x18\x05 \x01(\tR\btimezone\x12\x18\n" +
+	"\aaliases\x18\x06 \x03(\tR\aaliases\x12\x1b\n" +
+	"\tcity_name\x18\a \x01(\tR\bcityName\"\x80\x01\n" +
+	"\x16SearchLocationsRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1b\n" +
+	"\tregion_id\x18\x02 \x01(\tR\bregionId\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\"\x83\x01\n" +
+	"\x17SearchLocationsResponse\x12@\n" +
+	"\tlocations\x18\x01 \x03(\v2\".dzeroth.location.v1.LocationEntryR\tlocations\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"(\n" +
+	"\x16ResolveLocationRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"Y\n" +
+	"\x17ResolveLocationResponse\x12>\n" +
+	"\blocation\x18\x01 \x01(\v2\".dzeroth.location.v1.LocationEntryR\blocation\"\x16\n" +
+	"\x14ListCountriesRequest\"Y\n" +
+	"\x15ListCountriesResponse\x12@\n" +
+	"\tlocations\x18\x01 \x03(\v2\".dzeroth.location.v1.LocationEntryR\tlocations\"3\n" +
+	"\x12ListRegionsRequest\x12\x1d\n" +
+	"\n" +
+	"country_id\x18\x01 \x01(\tR\tcountryId\"W\n" +
+	"\x13ListRegionsResponse\x12@\n" +
+	"\tlocations\x18\x01 \x03(\v2\".dzeroth.location.v1.LocationEntryR\tlocations\"e\n" +
+	"\x11ListCitiesRequest\x12\x1b\n" +
+	"\tregion_id\x18\x01 \x01(\tR\bregionId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"~\n" +
+	"\x12ListCitiesResponse\x12@\n" +
+	"\tlocations\x18\x01 \x03(\v2\".dzeroth.location.v1.LocationEntryR\tlocations\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf5\x01\n" +
 	"\x04Area\x12\x17\n" +
 	"\aarea_id\x18\x01 \x01(\tR\x06areaId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x121\n" +
@@ -1059,12 +1760,18 @@ const file_dzeroth_location_v1_location_proto_rawDesc = "" +
 	"\x15LocationConsentAction\x12'\n" +
 	"#LOCATION_CONSENT_ACTION_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fLOCATION_CONSENT_ACTION_GRANTED\x10\x01\x12%\n" +
-	"!LOCATION_CONSENT_ACTION_WITHDRAWN\x10\x022\xa3\x03\n" +
+	"!LOCATION_CONSENT_ACTION_WITHDRAWN\x10\x022\xc1\a\n" +
 	"\x0fLocationService\x12}\n" +
 	"\x13GetLocationSettings\x12/.dzeroth.location.v1.GetLocationSettingsRequest\x1a0.dzeroth.location.v1.GetLocationSettingsResponse\"\x03\x90\x02\x01\x12T\n" +
 	"\aSetArea\x12#.dzeroth.location.v1.SetAreaRequest\x1a$.dzeroth.location.v1.SetAreaResponse\x12Z\n" +
 	"\tClearArea\x12%.dzeroth.location.v1.ClearAreaRequest\x1a&.dzeroth.location.v1.ClearAreaResponse\x12_\n" +
-	"\tListAreas\x12%.dzeroth.location.v1.ListAreasRequest\x1a&.dzeroth.location.v1.ListAreasResponse\"\x03\x90\x02\x01BGZEgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/location/v1;locationv1b\x06proto3"
+	"\tListAreas\x12%.dzeroth.location.v1.ListAreasRequest\x1a&.dzeroth.location.v1.ListAreasResponse\"\x03\x90\x02\x01\x12q\n" +
+	"\x0fSearchLocations\x12+.dzeroth.location.v1.SearchLocationsRequest\x1a,.dzeroth.location.v1.SearchLocationsResponse\"\x03\x90\x02\x01\x12q\n" +
+	"\x0fResolveLocation\x12+.dzeroth.location.v1.ResolveLocationRequest\x1a,.dzeroth.location.v1.ResolveLocationResponse\"\x03\x90\x02\x01\x12k\n" +
+	"\rListCountries\x12).dzeroth.location.v1.ListCountriesRequest\x1a*.dzeroth.location.v1.ListCountriesResponse\"\x03\x90\x02\x01\x12e\n" +
+	"\vListRegions\x12'.dzeroth.location.v1.ListRegionsRequest\x1a(.dzeroth.location.v1.ListRegionsResponse\"\x03\x90\x02\x01\x12b\n" +
+	"\n" +
+	"ListCities\x12&.dzeroth.location.v1.ListCitiesRequest\x1a'.dzeroth.location.v1.ListCitiesResponse\"\x03\x90\x02\x01BGZEgithub.com/dzeroth/dzeroth/backend/gen/dzeroth/location/v1;locationv1b\x06proto3"
 
 var (
 	file_dzeroth_location_v1_location_proto_rawDescOnce sync.Once
@@ -1079,53 +1786,81 @@ func file_dzeroth_location_v1_location_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_location_v1_location_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_dzeroth_location_v1_location_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_dzeroth_location_v1_location_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_dzeroth_location_v1_location_proto_goTypes = []any{
 	(AreaKind)(0),                       // 0: dzeroth.location.v1.AreaKind
 	(LocationPurpose)(0),                // 1: dzeroth.location.v1.LocationPurpose
 	(LocationConsentAction)(0),          // 2: dzeroth.location.v1.LocationConsentAction
-	(*Area)(nil),                        // 3: dzeroth.location.v1.Area
-	(*AreaSummary)(nil),                 // 4: dzeroth.location.v1.AreaSummary
-	(*ConsentState)(nil),                // 5: dzeroth.location.v1.ConsentState
-	(*ConsentGrant)(nil),                // 6: dzeroth.location.v1.ConsentGrant
-	(*LocationSettings)(nil),            // 7: dzeroth.location.v1.LocationSettings
-	(*GetLocationSettingsRequest)(nil),  // 8: dzeroth.location.v1.GetLocationSettingsRequest
-	(*GetLocationSettingsResponse)(nil), // 9: dzeroth.location.v1.GetLocationSettingsResponse
-	(*SetAreaRequest)(nil),              // 10: dzeroth.location.v1.SetAreaRequest
-	(*SetAreaResponse)(nil),             // 11: dzeroth.location.v1.SetAreaResponse
-	(*ClearAreaRequest)(nil),            // 12: dzeroth.location.v1.ClearAreaRequest
-	(*ClearAreaResponse)(nil),           // 13: dzeroth.location.v1.ClearAreaResponse
-	(*ListAreasRequest)(nil),            // 14: dzeroth.location.v1.ListAreasRequest
-	(*ListAreasResponse)(nil),           // 15: dzeroth.location.v1.ListAreasResponse
-	(*timestamppb.Timestamp)(nil),       // 16: google.protobuf.Timestamp
+	(*LocationRef)(nil),                 // 3: dzeroth.location.v1.LocationRef
+	(*LocationEntry)(nil),               // 4: dzeroth.location.v1.LocationEntry
+	(*SearchLocationsRequest)(nil),      // 5: dzeroth.location.v1.SearchLocationsRequest
+	(*SearchLocationsResponse)(nil),     // 6: dzeroth.location.v1.SearchLocationsResponse
+	(*ResolveLocationRequest)(nil),      // 7: dzeroth.location.v1.ResolveLocationRequest
+	(*ResolveLocationResponse)(nil),     // 8: dzeroth.location.v1.ResolveLocationResponse
+	(*ListCountriesRequest)(nil),        // 9: dzeroth.location.v1.ListCountriesRequest
+	(*ListCountriesResponse)(nil),       // 10: dzeroth.location.v1.ListCountriesResponse
+	(*ListRegionsRequest)(nil),          // 11: dzeroth.location.v1.ListRegionsRequest
+	(*ListRegionsResponse)(nil),         // 12: dzeroth.location.v1.ListRegionsResponse
+	(*ListCitiesRequest)(nil),           // 13: dzeroth.location.v1.ListCitiesRequest
+	(*ListCitiesResponse)(nil),          // 14: dzeroth.location.v1.ListCitiesResponse
+	(*Area)(nil),                        // 15: dzeroth.location.v1.Area
+	(*AreaSummary)(nil),                 // 16: dzeroth.location.v1.AreaSummary
+	(*ConsentState)(nil),                // 17: dzeroth.location.v1.ConsentState
+	(*ConsentGrant)(nil),                // 18: dzeroth.location.v1.ConsentGrant
+	(*LocationSettings)(nil),            // 19: dzeroth.location.v1.LocationSettings
+	(*GetLocationSettingsRequest)(nil),  // 20: dzeroth.location.v1.GetLocationSettingsRequest
+	(*GetLocationSettingsResponse)(nil), // 21: dzeroth.location.v1.GetLocationSettingsResponse
+	(*SetAreaRequest)(nil),              // 22: dzeroth.location.v1.SetAreaRequest
+	(*SetAreaResponse)(nil),             // 23: dzeroth.location.v1.SetAreaResponse
+	(*ClearAreaRequest)(nil),            // 24: dzeroth.location.v1.ClearAreaRequest
+	(*ClearAreaResponse)(nil),           // 25: dzeroth.location.v1.ClearAreaResponse
+	(*ListAreasRequest)(nil),            // 26: dzeroth.location.v1.ListAreasRequest
+	(*ListAreasResponse)(nil),           // 27: dzeroth.location.v1.ListAreasResponse
+	(*timestamppb.Timestamp)(nil),       // 28: google.protobuf.Timestamp
 }
 var file_dzeroth_location_v1_location_proto_depIdxs = []int32{
-	0,  // 0: dzeroth.location.v1.Area.kind:type_name -> dzeroth.location.v1.AreaKind
-	0,  // 1: dzeroth.location.v1.AreaSummary.kind:type_name -> dzeroth.location.v1.AreaKind
-	2,  // 2: dzeroth.location.v1.ConsentState.action:type_name -> dzeroth.location.v1.LocationConsentAction
-	1,  // 3: dzeroth.location.v1.ConsentState.purpose:type_name -> dzeroth.location.v1.LocationPurpose
-	16, // 4: dzeroth.location.v1.ConsentState.at:type_name -> google.protobuf.Timestamp
-	16, // 5: dzeroth.location.v1.ConsentState.adult_confirmed_at:type_name -> google.protobuf.Timestamp
-	4,  // 6: dzeroth.location.v1.LocationSettings.area:type_name -> dzeroth.location.v1.AreaSummary
-	5,  // 7: dzeroth.location.v1.LocationSettings.consent:type_name -> dzeroth.location.v1.ConsentState
-	7,  // 8: dzeroth.location.v1.GetLocationSettingsResponse.settings:type_name -> dzeroth.location.v1.LocationSettings
-	6,  // 9: dzeroth.location.v1.SetAreaRequest.consent:type_name -> dzeroth.location.v1.ConsentGrant
-	7,  // 10: dzeroth.location.v1.SetAreaResponse.settings:type_name -> dzeroth.location.v1.LocationSettings
-	7,  // 11: dzeroth.location.v1.ClearAreaResponse.settings:type_name -> dzeroth.location.v1.LocationSettings
-	3,  // 12: dzeroth.location.v1.ListAreasResponse.areas:type_name -> dzeroth.location.v1.Area
-	8,  // 13: dzeroth.location.v1.LocationService.GetLocationSettings:input_type -> dzeroth.location.v1.GetLocationSettingsRequest
-	10, // 14: dzeroth.location.v1.LocationService.SetArea:input_type -> dzeroth.location.v1.SetAreaRequest
-	12, // 15: dzeroth.location.v1.LocationService.ClearArea:input_type -> dzeroth.location.v1.ClearAreaRequest
-	14, // 16: dzeroth.location.v1.LocationService.ListAreas:input_type -> dzeroth.location.v1.ListAreasRequest
-	9,  // 17: dzeroth.location.v1.LocationService.GetLocationSettings:output_type -> dzeroth.location.v1.GetLocationSettingsResponse
-	11, // 18: dzeroth.location.v1.LocationService.SetArea:output_type -> dzeroth.location.v1.SetAreaResponse
-	13, // 19: dzeroth.location.v1.LocationService.ClearArea:output_type -> dzeroth.location.v1.ClearAreaResponse
-	15, // 20: dzeroth.location.v1.LocationService.ListAreas:output_type -> dzeroth.location.v1.ListAreasResponse
-	17, // [17:21] is the sub-list for method output_type
-	13, // [13:17] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	3,  // 0: dzeroth.location.v1.LocationEntry.ref:type_name -> dzeroth.location.v1.LocationRef
+	4,  // 1: dzeroth.location.v1.SearchLocationsResponse.locations:type_name -> dzeroth.location.v1.LocationEntry
+	4,  // 2: dzeroth.location.v1.ResolveLocationResponse.location:type_name -> dzeroth.location.v1.LocationEntry
+	4,  // 3: dzeroth.location.v1.ListCountriesResponse.locations:type_name -> dzeroth.location.v1.LocationEntry
+	4,  // 4: dzeroth.location.v1.ListRegionsResponse.locations:type_name -> dzeroth.location.v1.LocationEntry
+	4,  // 5: dzeroth.location.v1.ListCitiesResponse.locations:type_name -> dzeroth.location.v1.LocationEntry
+	0,  // 6: dzeroth.location.v1.Area.kind:type_name -> dzeroth.location.v1.AreaKind
+	0,  // 7: dzeroth.location.v1.AreaSummary.kind:type_name -> dzeroth.location.v1.AreaKind
+	2,  // 8: dzeroth.location.v1.ConsentState.action:type_name -> dzeroth.location.v1.LocationConsentAction
+	1,  // 9: dzeroth.location.v1.ConsentState.purpose:type_name -> dzeroth.location.v1.LocationPurpose
+	28, // 10: dzeroth.location.v1.ConsentState.at:type_name -> google.protobuf.Timestamp
+	28, // 11: dzeroth.location.v1.ConsentState.adult_confirmed_at:type_name -> google.protobuf.Timestamp
+	16, // 12: dzeroth.location.v1.LocationSettings.area:type_name -> dzeroth.location.v1.AreaSummary
+	17, // 13: dzeroth.location.v1.LocationSettings.consent:type_name -> dzeroth.location.v1.ConsentState
+	19, // 14: dzeroth.location.v1.GetLocationSettingsResponse.settings:type_name -> dzeroth.location.v1.LocationSettings
+	18, // 15: dzeroth.location.v1.SetAreaRequest.consent:type_name -> dzeroth.location.v1.ConsentGrant
+	19, // 16: dzeroth.location.v1.SetAreaResponse.settings:type_name -> dzeroth.location.v1.LocationSettings
+	19, // 17: dzeroth.location.v1.ClearAreaResponse.settings:type_name -> dzeroth.location.v1.LocationSettings
+	15, // 18: dzeroth.location.v1.ListAreasResponse.areas:type_name -> dzeroth.location.v1.Area
+	20, // 19: dzeroth.location.v1.LocationService.GetLocationSettings:input_type -> dzeroth.location.v1.GetLocationSettingsRequest
+	22, // 20: dzeroth.location.v1.LocationService.SetArea:input_type -> dzeroth.location.v1.SetAreaRequest
+	24, // 21: dzeroth.location.v1.LocationService.ClearArea:input_type -> dzeroth.location.v1.ClearAreaRequest
+	26, // 22: dzeroth.location.v1.LocationService.ListAreas:input_type -> dzeroth.location.v1.ListAreasRequest
+	5,  // 23: dzeroth.location.v1.LocationService.SearchLocations:input_type -> dzeroth.location.v1.SearchLocationsRequest
+	7,  // 24: dzeroth.location.v1.LocationService.ResolveLocation:input_type -> dzeroth.location.v1.ResolveLocationRequest
+	9,  // 25: dzeroth.location.v1.LocationService.ListCountries:input_type -> dzeroth.location.v1.ListCountriesRequest
+	11, // 26: dzeroth.location.v1.LocationService.ListRegions:input_type -> dzeroth.location.v1.ListRegionsRequest
+	13, // 27: dzeroth.location.v1.LocationService.ListCities:input_type -> dzeroth.location.v1.ListCitiesRequest
+	21, // 28: dzeroth.location.v1.LocationService.GetLocationSettings:output_type -> dzeroth.location.v1.GetLocationSettingsResponse
+	23, // 29: dzeroth.location.v1.LocationService.SetArea:output_type -> dzeroth.location.v1.SetAreaResponse
+	25, // 30: dzeroth.location.v1.LocationService.ClearArea:output_type -> dzeroth.location.v1.ClearAreaResponse
+	27, // 31: dzeroth.location.v1.LocationService.ListAreas:output_type -> dzeroth.location.v1.ListAreasResponse
+	6,  // 32: dzeroth.location.v1.LocationService.SearchLocations:output_type -> dzeroth.location.v1.SearchLocationsResponse
+	8,  // 33: dzeroth.location.v1.LocationService.ResolveLocation:output_type -> dzeroth.location.v1.ResolveLocationResponse
+	10, // 34: dzeroth.location.v1.LocationService.ListCountries:output_type -> dzeroth.location.v1.ListCountriesResponse
+	12, // 35: dzeroth.location.v1.LocationService.ListRegions:output_type -> dzeroth.location.v1.ListRegionsResponse
+	14, // 36: dzeroth.location.v1.LocationService.ListCities:output_type -> dzeroth.location.v1.ListCitiesResponse
+	28, // [28:37] is the sub-list for method output_type
+	19, // [19:28] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_location_v1_location_proto_init() }
@@ -1139,7 +1874,7 @@ func file_dzeroth_location_v1_location_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_location_v1_location_proto_rawDesc), len(file_dzeroth_location_v1_location_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   13,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -13,6 +13,7 @@
 import 'dart:async' as $async;
 import 'dart:core' as $core;
 
+import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $1;
@@ -47,6 +48,10 @@ class Beacon extends $pb.GeneratedMessage {
     $1.Timestamp? updatedAt,
     $2.AreaSummary? area,
     BeaconRecurrence? recurrence,
+    $fixnum.Int64? revision,
+    $core.String? seriesId,
+    $core.String? displayTimezone,
+    $2.LocationRef? location,
   }) {
     final result = Beacon._();
     if (beaconId != null) result.beaconId = beaconId;
@@ -69,6 +74,10 @@ class Beacon extends $pb.GeneratedMessage {
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (area != null) result.area = area;
     if (recurrence != null) result.recurrence = recurrence;
+    if (revision != null) result.revision = revision;
+    if (seriesId != null) result.seriesId = seriesId;
+    if (displayTimezone != null) result.displayTimezone = displayTimezone;
+    if (location != null) result.location = location;
     return result;
   }
 
@@ -117,6 +126,11 @@ class Beacon extends $pb.GeneratedMessage {
         subBuilder: $2.AreaSummary.$_createMessage)
     ..aOM<BeaconRecurrence>(20, _omitFieldNames ? '' : 'recurrence',
         subBuilder: BeaconRecurrence.$_createMessage)
+    ..aInt64(21, _omitFieldNames ? '' : 'revision')
+    ..aOS(22, _omitFieldNames ? '' : 'seriesId')
+    ..aOS(23, _omitFieldNames ? '' : 'displayTimezone')
+    ..aOM<$2.LocationRef>(24, _omitFieldNames ? '' : 'location',
+        subBuilder: $2.LocationRef.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -342,6 +356,44 @@ class Beacon extends $pb.GeneratedMessage {
   void clearRecurrence() => $_clearField(20);
   @$pb.TagNumber(20)
   BeaconRecurrence ensureRecurrence() => $_ensure(19);
+
+  @$pb.TagNumber(21)
+  $fixnum.Int64 get revision => $_getI64(20);
+  @$pb.TagNumber(21)
+  set revision($fixnum.Int64 value) => $_setInt64(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasRevision() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearRevision() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get seriesId => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set seriesId($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasSeriesId() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearSeriesId() => $_clearField(22);
+
+  @$pb.TagNumber(23)
+  $core.String get displayTimezone => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set displayTimezone($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasDisplayTimezone() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearDisplayTimezone() => $_clearField(23);
+
+  @$pb.TagNumber(24)
+  $2.LocationRef get location => $_getN(23);
+  @$pb.TagNumber(24)
+  set location($2.LocationRef value) => $_setField(24, value);
+  @$pb.TagNumber(24)
+  $core.bool hasLocation() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearLocation() => $_clearField(24);
+  @$pb.TagNumber(24)
+  $2.LocationRef ensureLocation() => $_ensure(23);
 }
 
 /// Recurring schedule for a community beacon, materialized by the existing daily-maintenance job.
@@ -1074,6 +1126,7 @@ class UpdateBeaconRequest extends $pb.GeneratedMessage {
     $core.String? communityId,
     $core.bool? public,
     $core.String? areaId,
+    $fixnum.Int64? expectedRevision,
   }) {
     final result = UpdateBeaconRequest._();
     if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
@@ -1088,6 +1141,7 @@ class UpdateBeaconRequest extends $pb.GeneratedMessage {
     if (communityId != null) result.communityId = communityId;
     if (public != null) result.public = public;
     if (areaId != null) result.areaId = areaId;
+    if (expectedRevision != null) result.expectedRevision = expectedRevision;
     return result;
   }
 
@@ -1126,6 +1180,7 @@ class UpdateBeaconRequest extends $pb.GeneratedMessage {
     ..aOS(10, _omitFieldNames ? '' : 'communityId')
     ..aOB(11, _omitFieldNames ? '' : 'public')
     ..aOS(12, _omitFieldNames ? '' : 'areaId')
+    ..aInt64(13, _omitFieldNames ? '' : 'expectedRevision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1276,6 +1331,15 @@ class UpdateBeaconRequest extends $pb.GeneratedMessage {
   $core.bool hasAreaId() => $_has(11);
   @$pb.TagNumber(12)
   void clearAreaId() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $fixnum.Int64 get expectedRevision => $_getI64(12);
+  @$pb.TagNumber(13)
+  set expectedRevision($fixnum.Int64 value) => $_setInt64(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasExpectedRevision() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearExpectedRevision() => $_clearField(13);
 }
 
 class UpdateBeaconResponse extends $pb.GeneratedMessage {

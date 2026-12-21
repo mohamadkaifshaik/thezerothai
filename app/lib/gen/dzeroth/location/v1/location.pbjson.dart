@@ -63,6 +63,223 @@ final $typed_data.Uint8List locationConsentActionDescriptor = $convert.base64Dec
     'VDSUZJRUQQABIjCh9MT0NBVElPTl9DT05TRU5UX0FDVElPTl9HUkFOVEVEEAESJQohTE9DQVRJ'
     'T05fQ09OU0VOVF9BQ1RJT05fV0lUSERSQVdOEAI=');
 
+@$core.Deprecated('Use locationRefDescriptor instead')
+const LocationRef$json = {
+  '1': 'LocationRef',
+  '2': [
+    {'1': 'country_id', '3': 1, '4': 1, '5': 9, '10': 'countryId'},
+    {'1': 'region_id', '3': 2, '4': 1, '5': 9, '10': 'regionId'},
+    {'1': 'city_id', '3': 3, '4': 1, '5': 9, '10': 'cityId'},
+    {'1': 'area_id', '3': 4, '4': 1, '5': 9, '10': 'areaId'},
+    {'1': 'dataset_version', '3': 5, '4': 1, '5': 3, '10': 'datasetVersion'},
+  ],
+};
+
+/// Descriptor for `LocationRef`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List locationRefDescriptor = $convert.base64Decode(
+    'CgtMb2NhdGlvblJlZhIdCgpjb3VudHJ5X2lkGAEgASgJUgljb3VudHJ5SWQSGwoJcmVnaW9uX2'
+    'lkGAIgASgJUghyZWdpb25JZBIXCgdjaXR5X2lkGAMgASgJUgZjaXR5SWQSFwoHYXJlYV9pZBgE'
+    'IAEoCVIGYXJlYUlkEicKD2RhdGFzZXRfdmVyc2lvbhgFIAEoA1IOZGF0YXNldFZlcnNpb24=');
+
+@$core.Deprecated('Use locationEntryDescriptor instead')
+const LocationEntry$json = {
+  '1': 'LocationEntry',
+  '2': [
+    {
+      '1': 'ref',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationRef',
+      '10': 'ref'
+    },
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'slug', '3': 3, '4': 1, '5': 9, '10': 'slug'},
+    {'1': 'iso3', '3': 4, '4': 1, '5': 9, '10': 'iso3'},
+    {'1': 'timezone', '3': 5, '4': 1, '5': 9, '10': 'timezone'},
+    {'1': 'aliases', '3': 6, '4': 3, '5': 9, '10': 'aliases'},
+    {'1': 'city_name', '3': 7, '4': 1, '5': 9, '10': 'cityName'},
+  ],
+};
+
+/// Descriptor for `LocationEntry`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List locationEntryDescriptor = $convert.base64Decode(
+    'Cg1Mb2NhdGlvbkVudHJ5EjIKA3JlZhgBIAEoCzIgLmR6ZXJvdGgubG9jYXRpb24udjEuTG9jYX'
+    'Rpb25SZWZSA3JlZhISCgRuYW1lGAIgASgJUgRuYW1lEhIKBHNsdWcYAyABKAlSBHNsdWcSEgoE'
+    'aXNvMxgEIAEoCVIEaXNvMxIaCgh0aW1lem9uZRgFIAEoCVIIdGltZXpvbmUSGAoHYWxpYXNlcx'
+    'gGIAMoCVIHYWxpYXNlcxIbCgljaXR5X25hbWUYByABKAlSCGNpdHlOYW1l');
+
+@$core.Deprecated('Use searchLocationsRequestDescriptor instead')
+const SearchLocationsRequest$json = {
+  '1': 'SearchLocationsRequest',
+  '2': [
+    {'1': 'query', '3': 1, '4': 1, '5': 9, '10': 'query'},
+    {'1': 'region_id', '3': 2, '4': 1, '5': 9, '10': 'regionId'},
+    {'1': 'limit', '3': 3, '4': 1, '5': 5, '10': 'limit'},
+    {'1': 'page_token', '3': 4, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `SearchLocationsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List searchLocationsRequestDescriptor = $convert.base64Decode(
+    'ChZTZWFyY2hMb2NhdGlvbnNSZXF1ZXN0EhQKBXF1ZXJ5GAEgASgJUgVxdWVyeRIbCglyZWdpb2'
+    '5faWQYAiABKAlSCHJlZ2lvbklkEhQKBWxpbWl0GAMgASgFUgVsaW1pdBIdCgpwYWdlX3Rva2Vu'
+    'GAQgASgJUglwYWdlVG9rZW4=');
+
+@$core.Deprecated('Use searchLocationsResponseDescriptor instead')
+const SearchLocationsResponse$json = {
+  '1': 'SearchLocationsResponse',
+  '2': [
+    {
+      '1': 'locations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationEntry',
+      '10': 'locations'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `SearchLocationsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List searchLocationsResponseDescriptor = $convert.base64Decode(
+    'ChdTZWFyY2hMb2NhdGlvbnNSZXNwb25zZRJACglsb2NhdGlvbnMYASADKAsyIi5kemVyb3RoLm'
+    'xvY2F0aW9uLnYxLkxvY2F0aW9uRW50cnlSCWxvY2F0aW9ucxImCg9uZXh0X3BhZ2VfdG9rZW4Y'
+    'AiABKAlSDW5leHRQYWdlVG9rZW4=');
+
+@$core.Deprecated('Use resolveLocationRequestDescriptor instead')
+const ResolveLocationRequest$json = {
+  '1': 'ResolveLocationRequest',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+  ],
+};
+
+/// Descriptor for `ResolveLocationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resolveLocationRequestDescriptor = $convert
+    .base64Decode('ChZSZXNvbHZlTG9jYXRpb25SZXF1ZXN0Eg4KAmlkGAEgASgJUgJpZA==');
+
+@$core.Deprecated('Use resolveLocationResponseDescriptor instead')
+const ResolveLocationResponse$json = {
+  '1': 'ResolveLocationResponse',
+  '2': [
+    {
+      '1': 'location',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationEntry',
+      '10': 'location'
+    },
+  ],
+};
+
+/// Descriptor for `ResolveLocationResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List resolveLocationResponseDescriptor =
+    $convert.base64Decode(
+        'ChdSZXNvbHZlTG9jYXRpb25SZXNwb25zZRI+Cghsb2NhdGlvbhgBIAEoCzIiLmR6ZXJvdGgubG'
+        '9jYXRpb24udjEuTG9jYXRpb25FbnRyeVIIbG9jYXRpb24=');
+
+@$core.Deprecated('Use listCountriesRequestDescriptor instead')
+const ListCountriesRequest$json = {
+  '1': 'ListCountriesRequest',
+};
+
+/// Descriptor for `ListCountriesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCountriesRequestDescriptor =
+    $convert.base64Decode('ChRMaXN0Q291bnRyaWVzUmVxdWVzdA==');
+
+@$core.Deprecated('Use listCountriesResponseDescriptor instead')
+const ListCountriesResponse$json = {
+  '1': 'ListCountriesResponse',
+  '2': [
+    {
+      '1': 'locations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationEntry',
+      '10': 'locations'
+    },
+  ],
+};
+
+/// Descriptor for `ListCountriesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCountriesResponseDescriptor = $convert.base64Decode(
+    'ChVMaXN0Q291bnRyaWVzUmVzcG9uc2USQAoJbG9jYXRpb25zGAEgAygLMiIuZHplcm90aC5sb2'
+    'NhdGlvbi52MS5Mb2NhdGlvbkVudHJ5Uglsb2NhdGlvbnM=');
+
+@$core.Deprecated('Use listRegionsRequestDescriptor instead')
+const ListRegionsRequest$json = {
+  '1': 'ListRegionsRequest',
+  '2': [
+    {'1': 'country_id', '3': 1, '4': 1, '5': 9, '10': 'countryId'},
+  ],
+};
+
+/// Descriptor for `ListRegionsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listRegionsRequestDescriptor =
+    $convert.base64Decode(
+        'ChJMaXN0UmVnaW9uc1JlcXVlc3QSHQoKY291bnRyeV9pZBgBIAEoCVIJY291bnRyeUlk');
+
+@$core.Deprecated('Use listRegionsResponseDescriptor instead')
+const ListRegionsResponse$json = {
+  '1': 'ListRegionsResponse',
+  '2': [
+    {
+      '1': 'locations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationEntry',
+      '10': 'locations'
+    },
+  ],
+};
+
+/// Descriptor for `ListRegionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listRegionsResponseDescriptor = $convert.base64Decode(
+    'ChNMaXN0UmVnaW9uc1Jlc3BvbnNlEkAKCWxvY2F0aW9ucxgBIAMoCzIiLmR6ZXJvdGgubG9jYX'
+    'Rpb24udjEuTG9jYXRpb25FbnRyeVIJbG9jYXRpb25z');
+
+@$core.Deprecated('Use listCitiesRequestDescriptor instead')
+const ListCitiesRequest$json = {
+  '1': 'ListCitiesRequest',
+  '2': [
+    {'1': 'region_id', '3': 1, '4': 1, '5': 9, '10': 'regionId'},
+    {'1': 'limit', '3': 2, '4': 1, '5': 5, '10': 'limit'},
+    {'1': 'page_token', '3': 3, '4': 1, '5': 9, '10': 'pageToken'},
+  ],
+};
+
+/// Descriptor for `ListCitiesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCitiesRequestDescriptor = $convert.base64Decode(
+    'ChFMaXN0Q2l0aWVzUmVxdWVzdBIbCglyZWdpb25faWQYASABKAlSCHJlZ2lvbklkEhQKBWxpbW'
+    'l0GAIgASgFUgVsaW1pdBIdCgpwYWdlX3Rva2VuGAMgASgJUglwYWdlVG9rZW4=');
+
+@$core.Deprecated('Use listCitiesResponseDescriptor instead')
+const ListCitiesResponse$json = {
+  '1': 'ListCitiesResponse',
+  '2': [
+    {
+      '1': 'locations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationEntry',
+      '10': 'locations'
+    },
+    {'1': 'next_page_token', '3': 2, '4': 1, '5': 9, '10': 'nextPageToken'},
+  ],
+};
+
+/// Descriptor for `ListCitiesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCitiesResponseDescriptor = $convert.base64Decode(
+    'ChJMaXN0Q2l0aWVzUmVzcG9uc2USQAoJbG9jYXRpb25zGAEgAygLMiIuZHplcm90aC5sb2NhdG'
+    'lvbi52MS5Mb2NhdGlvbkVudHJ5Uglsb2NhdGlvbnMSJgoPbmV4dF9wYWdlX3Rva2VuGAIgASgJ'
+    'Ug1uZXh0UGFnZVRva2Vu');
+
 @$core.Deprecated('Use areaDescriptor instead')
 const Area$json = {
   '1': 'Area',
@@ -397,6 +614,36 @@ const $core.Map<$core.String, $core.dynamic> LocationServiceBase$json = {
       '3': '.dzeroth.location.v1.ListAreasResponse',
       '4': {'34': 1},
     },
+    {
+      '1': 'SearchLocations',
+      '2': '.dzeroth.location.v1.SearchLocationsRequest',
+      '3': '.dzeroth.location.v1.SearchLocationsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ResolveLocation',
+      '2': '.dzeroth.location.v1.ResolveLocationRequest',
+      '3': '.dzeroth.location.v1.ResolveLocationResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ListCountries',
+      '2': '.dzeroth.location.v1.ListCountriesRequest',
+      '3': '.dzeroth.location.v1.ListCountriesResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ListRegions',
+      '2': '.dzeroth.location.v1.ListRegionsRequest',
+      '3': '.dzeroth.location.v1.ListRegionsResponse',
+      '4': {'34': 1},
+    },
+    {
+      '1': 'ListCities',
+      '2': '.dzeroth.location.v1.ListCitiesRequest',
+      '3': '.dzeroth.location.v1.ListCitiesResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -419,6 +666,18 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.location.v1.ListAreasRequest': ListAreasRequest$json,
   '.dzeroth.location.v1.ListAreasResponse': ListAreasResponse$json,
   '.dzeroth.location.v1.Area': Area$json,
+  '.dzeroth.location.v1.SearchLocationsRequest': SearchLocationsRequest$json,
+  '.dzeroth.location.v1.SearchLocationsResponse': SearchLocationsResponse$json,
+  '.dzeroth.location.v1.LocationEntry': LocationEntry$json,
+  '.dzeroth.location.v1.LocationRef': LocationRef$json,
+  '.dzeroth.location.v1.ResolveLocationRequest': ResolveLocationRequest$json,
+  '.dzeroth.location.v1.ResolveLocationResponse': ResolveLocationResponse$json,
+  '.dzeroth.location.v1.ListCountriesRequest': ListCountriesRequest$json,
+  '.dzeroth.location.v1.ListCountriesResponse': ListCountriesResponse$json,
+  '.dzeroth.location.v1.ListRegionsRequest': ListRegionsRequest$json,
+  '.dzeroth.location.v1.ListRegionsResponse': ListRegionsResponse$json,
+  '.dzeroth.location.v1.ListCitiesRequest': ListCitiesRequest$json,
+  '.dzeroth.location.v1.ListCitiesResponse': ListCitiesResponse$json,
 };
 
 /// Descriptor for `LocationService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -430,4 +689,14 @@ final $typed_data.Uint8List locationServiceDescriptor = $convert.base64Decode(
     'UmVzcG9uc2USWgoJQ2xlYXJBcmVhEiUuZHplcm90aC5sb2NhdGlvbi52MS5DbGVhckFyZWFSZX'
     'F1ZXN0GiYuZHplcm90aC5sb2NhdGlvbi52MS5DbGVhckFyZWFSZXNwb25zZRJfCglMaXN0QXJl'
     'YXMSJS5kemVyb3RoLmxvY2F0aW9uLnYxLkxpc3RBcmVhc1JlcXVlc3QaJi5kemVyb3RoLmxvY2'
-    'F0aW9uLnYxLkxpc3RBcmVhc1Jlc3BvbnNlIgOQAgE=');
+    'F0aW9uLnYxLkxpc3RBcmVhc1Jlc3BvbnNlIgOQAgEScQoPU2VhcmNoTG9jYXRpb25zEisuZHpl'
+    'cm90aC5sb2NhdGlvbi52MS5TZWFyY2hMb2NhdGlvbnNSZXF1ZXN0GiwuZHplcm90aC5sb2NhdG'
+    'lvbi52MS5TZWFyY2hMb2NhdGlvbnNSZXNwb25zZSIDkAIBEnEKD1Jlc29sdmVMb2NhdGlvbhIr'
+    'LmR6ZXJvdGgubG9jYXRpb24udjEuUmVzb2x2ZUxvY2F0aW9uUmVxdWVzdBosLmR6ZXJvdGgubG'
+    '9jYXRpb24udjEuUmVzb2x2ZUxvY2F0aW9uUmVzcG9uc2UiA5ACARJrCg1MaXN0Q291bnRyaWVz'
+    'EikuZHplcm90aC5sb2NhdGlvbi52MS5MaXN0Q291bnRyaWVzUmVxdWVzdBoqLmR6ZXJvdGgubG'
+    '9jYXRpb24udjEuTGlzdENvdW50cmllc1Jlc3BvbnNlIgOQAgESZQoLTGlzdFJlZ2lvbnMSJy5k'
+    'emVyb3RoLmxvY2F0aW9uLnYxLkxpc3RSZWdpb25zUmVxdWVzdBooLmR6ZXJvdGgubG9jYXRpb2'
+    '4udjEuTGlzdFJlZ2lvbnNSZXNwb25zZSIDkAIBEmIKCkxpc3RDaXRpZXMSJi5kemVyb3RoLmxv'
+    'Y2F0aW9uLnYxLkxpc3RDaXRpZXNSZXF1ZXN0GicuZHplcm90aC5sb2NhdGlvbi52MS5MaXN0Q2'
+    'l0aWVzUmVzcG9uc2UiA5ACAQ==');

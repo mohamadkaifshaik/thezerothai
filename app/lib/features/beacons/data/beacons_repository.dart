@@ -290,6 +290,20 @@ class BeaconsRepository {
     return r.view;
   }
 
+  Future<void> checkInBeacon({
+    required String idempotencyKey,
+    required String beaconId,
+  }) async {
+    await _call(
+      () => _apiClient.beacons.checkInBeacon(
+        pb.CheckInBeaconRequest(
+          idempotencyKey: idempotencyKey,
+          beaconId: beaconId,
+        ),
+      ),
+    );
+  }
+
   Future<void> leaveBeacon({
     required String idempotencyKey,
     required String beaconId,

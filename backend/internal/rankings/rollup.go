@@ -2,18 +2,20 @@ package rankings
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"math"
 	"sort"
 	"time"
+
+	"github.com/dzeroth/dzeroth/backend/internal/identity"
 )
 
 var (
-	allScopes     = []Scope{ScopeDistrict, ScopeState, ScopeCountry}
+	allScopes     = []Scope{ScopeDistrict, ScopeState, ScopeCountry, ScopeGlobal}
 	allWindows    = []Window{WindowWeek, WindowMonth}
 	allCategories = []Category{
 		CategoryAll,
@@ -97,18 +99,18 @@ func clampInt32(n int) int32 {
 
 // snapshotHash covers a board's content (not UpdatedAt or the hash itself).
 func snapshotHash(s BoardSnapshot) string {
-	s.UpdatedAt, s.ContentHash = time.Time{}, ""
+	s.UpdatedAt, s.ContentHash, s.Generation = time.Time{}, "", ""
 	b, _ := json.Marshal(s)
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
 
 // RunRollup aggregates rolling 7-day (WEEK) and 30-day (MONTH) scores of opted-in creators and materializes the
-// City, State and Country boards plus one rank document per creator. Idempotent: a re-run recomputes the same
-// boards, skips the unchanged ones, and the lease keeps two runs from interleaving.
+// City, State, Country and Global boards plus one rank document per creator.
+// BoardsSkipped counts unchanged content. A new edition still stages a complete set of documents.
 func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	now := s.now().UTC()
-	holder := fmt.Sprintf("rollup-%d", now.UnixNano())
+	holder := rand.Text()
 	got, err := s.repo.AcquireLease(ctx, rollupLeaseName, holder, now, rollupLeaseTTL)
 	if err != nil {
 		return RollupResult{}, err
@@ -118,7 +120,9 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		return RollupResult{LeaseHeld: true}, nil
 	}
 	defer func() {
-		if err := s.repo.ReleaseLease(context.WithoutCancel(ctx), rollupLeaseName, holder); err != nil {
+		release, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		if err := s.repo.ReleaseLease(release, rollupLeaseName, holder); err != nil {
 			slog.WarnContext(ctx, "rankings_rollup_release_failed", "err", err)
 		}
 	}()
@@ -131,6 +135,15 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		meta = &RollupMeta{}
 	}
 
+	var stage *publication
+	if fs, ok := s.repo.(*FirestoreRepo); ok {
+		prev, err := fs.previousBoards(ctx, meta)
+		if err != nil {
+			return RollupResult{}, err
+		}
+		stage = &publication{prev: prev, generation: holder, slot: 1 - meta.Slot, docs: map[string]BoardSnapshot{}}
+	}
+	ctx = withEdition(ctx, meta, stage)
 	profiles, err := s.repo.ListOptedInProfiles(ctx)
 	if err != nil {
 		return RollupResult{}, err
@@ -154,6 +167,26 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		}
 	}
 
+	// A removed, suspended or private creator must not contribute to the threshold or displace a visible creator.
+	if s.directory != nil {
+		ids := make([]string, 0, len(profByUID))
+		for uid := range profByUID {
+			ids = append(ids, uid)
+		}
+		sort.Strings(ids)
+		for i := 0; i < len(ids); i += 100 {
+			part := ids[i:min(i+100, len(ids))]
+			live, err := s.batchProfiles(ctx, part)
+			if err != nil {
+				return RollupResult{}, err
+			}
+			for _, uid := range part {
+				if user := live[uid]; user == nil || user.IsPrivate || user.Status != identity.AccountStatusActive {
+					delete(profByUID, uid)
+				}
+			}
+		}
+	}
 	// Read 30 days of daily score docs once; derive both 7-day and 30-day totals in memory.
 	monthDays := RollingDays(now, WindowMonth.Days())
 	weekSet := make(map[string]bool, WindowWeek.Days())
@@ -169,7 +202,7 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 	if len(profByUID) > 0 {
 		err = s.repo.StreamDailyScoresInDays(ctx, monthDays, func(row DailyScore) error {
 			p, ok := profByUID[row.UID]
-			if !ok || !p.CountsInRegion(row.Day) || row.Breakdown.TotalPoints <= 0 {
+			if !ok || p.RegionEpoch != row.RegionEpoch || !p.CountsInRegion(row.Day) || row.Breakdown.TotalPoints <= 0 {
 				return nil
 			}
 			add := func(m map[string]standing) {
@@ -191,24 +224,15 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		}
 	}
 
-	// Cache active public plans per Top-10 creator across boards to avoid redundant reads.
-	planCache := make(map[string]*ActivePlanInfo)
-	getPlan := func(uid string) *ActivePlanInfo {
-		if p, ok := planCache[uid]; ok {
-			return p
-		}
-		var plan *ActivePlanInfo
-		if s.activePlans != nil {
-			if p, err := s.activePlans.NextPublicPlanByOrganiser(ctx, uid, now); err == nil {
-				plan = p
-			}
-		}
-		planCache[uid] = plan
-		return plan
-	}
-
 	res := RollupResult{OptedInCreators: len(profByUID)}
-	var userRanks []UserRankDoc
+	// Keep just the result of each competition. All entrants share the board
+	// metadata, and each creator already has one score breakdown per window.
+	type placement struct {
+		board *BoardSnapshot
+		rank  int32
+		toTop int64
+	}
+	placements := make(map[string][]placement, len(profByUID))
 	published := make(map[string]bool)
 
 	// putBoard writes snap unless the stored board already has the same content. A board that would be empty and
@@ -219,6 +243,9 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 			return nil
 		}
 		if prev != nil && prev.ContentHash == snap.ContentHash {
+			if stage != nil {
+				stage.docs[snap.BoardKey] = snap
+			}
 			res.BoardsSkipped++
 			return nil
 		}
@@ -235,14 +262,14 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 			scores = weekByUID
 		}
 		for _, scope := range allScopes {
-			byGeo := make(map[string][]RankingProfile)
+			byGeo := make(map[string][]string)
 			geoLabels := make(map[string]string)
 			for _, p := range profByUID {
 				gc := p.GeoCodeFor(scope)
 				if gc == "" {
 					continue
 				}
-				byGeo[gc] = append(byGeo[gc], p)
+				byGeo[gc] = append(byGeo[gc], p.UID)
 				if _, exists := geoLabels[gc]; !exists {
 					geoLabels[gc] = p.RegionLabelFor(scope)
 				}
@@ -256,11 +283,14 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 			for _, geoCode := range geos {
 				members := byGeo[geoCode]
 				for _, cat := range allCategories {
+					if err := ctx.Err(); err != nil {
+						return res, err
+					}
 					cands := make([]rollupCandidate, 0, len(members))
-					for _, m := range members {
-						st := scores[m.UID]
+					for _, uid := range members {
+						st := scores[uid]
 						if pts := st.b.CategoryScore(cat); pts > 0 {
-							cands = append(cands, rollupCandidate{uid: m.UID, score: pts, breakdown: st.b, lastScored: st.last})
+							cands = append(cands, rollupCandidate{uid: uid, score: pts, breakdown: st.b, lastScored: st.last})
 						}
 					}
 					ranks := rankCandidates(cands)
@@ -272,7 +302,9 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 					prevRanks := make(map[string]int32, TopN)
 					if prev != nil {
 						for _, e := range prev.Entries {
-							prevRanks[e.UID] = e.Rank
+							if e.RegionEpoch == profByUID[e.UID].RegionEpoch {
+								prevRanks[e.UID] = e.Rank
+							}
 						}
 					}
 
@@ -287,14 +319,8 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 								break
 							}
 							entry := SnapshotEntry{
-								Rank: ranks[i], PreviousRank: prevRanks[c.uid], UID: c.uid,
+								RegionEpoch: profByUID[c.uid].RegionEpoch, Rank: ranks[i], PreviousRank: prevRanks[c.uid], UID: c.uid,
 								PrimaryStrength: PrimaryStrength(c.breakdown), TotalPoints: c.score, Breakdown: c.breakdown,
-							}
-							if plan := getPlan(c.uid); plan != nil {
-								entry.ActiveBeaconID = plan.BeaconID
-								entry.ActivePlanTitle = plan.Title
-								entry.ActivePlanVenue = plan.Venue
-								entry.ActivePlanStart = plan.StartAt.UTC()
 							}
 							snap.Entries = append(snap.Entries, entry)
 							snap.CutoffScore = c.score
@@ -315,11 +341,8 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 								toTop = snap.CutoffScore - c.score + 1
 							}
 						}
-						userRanks = append(userRanks, UserRankDoc{
-							UID: c.uid, BoardKey: boardKey, Scope: scope, GeoCode: geoCode, Window: win, Category: cat,
-							Rank: rank, TotalPoints: c.score, PointsToTop: toTop, Breakdown: c.breakdown,
-							UpdatedAt: now, ExpireAt: now.Add(UserRankTTL),
-						})
+						placements[c.uid] = append(placements[c.uid], placement{board: &snap, rank: rank, toTop: toTop})
+						res.UserRanksWritten++
 					}
 				}
 			}
@@ -347,14 +370,47 @@ func (s *Service) RunRollup(ctx context.Context) (RollupResult, error) {
 		res.BoardsEmptied++
 	}
 
-	// Every opted-in creator gets a rank document, even with no points, so a read never falls back to summing days.
+	// Expand one bounded page at a time, keeping each creator's ranks together.
+	// An empty document prevents a zero-score creator from falling back to daily reads.
+	ids := make([]string, 0, len(profByUID))
 	for uid := range profByUID {
-		userRanks = append(userRanks, UserRankDoc{UID: uid, UpdatedAt: now, ExpireAt: now.Add(UserRankTTL)})
+		ids = append(ids, uid)
 	}
-	if err := s.repo.PutUserRanks(ctx, userRanks); err != nil {
-		return res, err
+	sort.Strings(ids)
+	const page = 375
+	docs := make([]UserRankDoc, 0, min(page, len(ids))*len(allWindows)*len(allScopes)*len(allCategories))
+	// With zero creators PutUserRanks still stages emptied boards.
+	for start := 0; ; start += page {
+		if err := ctx.Err(); err != nil {
+			return res, err
+		}
+		end := min(start+page, len(ids))
+		docs = docs[:0]
+		for _, uid := range ids[start:end] {
+			if len(placements[uid]) == 0 {
+				docs = append(docs, UserRankDoc{UID: uid, UpdatedAt: now, ExpireAt: now.Add(UserRankTTL)})
+			}
+			for _, place := range placements[uid] {
+				board := place.board
+				score := monthByUID[uid].b
+				if board.Window == WindowWeek {
+					score = weekByUID[uid].b
+				}
+				docs = append(docs, UserRankDoc{
+					RegionEpoch: profByUID[uid].RegionEpoch, UID: uid, BoardKey: board.BoardKey, Scope: board.Scope,
+					GeoCode: board.GeoCode, Window: board.Window, Category: board.Category, Rank: place.rank,
+					TotalPoints: score.CategoryScore(board.Category), PointsToTop: place.toTop, Breakdown: score,
+					UpdatedAt: now, ExpireAt: now.Add(UserRankTTL),
+				})
+			}
+		}
+		if err := s.repo.PutUserRanks(ctx, docs); err != nil {
+			return res, err
+		}
+		if end == len(ids) {
+			break
+		}
 	}
-	res.UserRanksWritten = len(userRanks) - len(profByUID)
 
 	keys := make([]string, 0, len(published))
 	for k := range published {

@@ -362,6 +362,17 @@ const Beacon$json = {
       '6': '.dzeroth.beacons.v1.BeaconRecurrence',
       '10': 'recurrence'
     },
+    {'1': 'revision', '3': 21, '4': 1, '5': 3, '10': 'revision'},
+    {'1': 'series_id', '3': 22, '4': 1, '5': 9, '10': 'seriesId'},
+    {'1': 'display_timezone', '3': 23, '4': 1, '5': 9, '10': 'displayTimezone'},
+    {
+      '1': 'location',
+      '3': 24,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.location.v1.LocationRef',
+      '10': 'location'
+    },
   ],
 };
 
@@ -384,7 +395,10 @@ final $typed_data.Uint8List beaconDescriptor = $convert.base64Decode(
     'dGVkQXQSOQoKdXBkYXRlZF9hdBgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCX'
     'VwZGF0ZWRBdBI0CgRhcmVhGBMgASgLMiAuZHplcm90aC5sb2NhdGlvbi52MS5BcmVhU3VtbWFy'
     'eVIEYXJlYRJECgpyZWN1cnJlbmNlGBQgASgLMiQuZHplcm90aC5iZWFjb25zLnYxLkJlYWNvbl'
-    'JlY3VycmVuY2VSCnJlY3VycmVuY2U=');
+    'JlY3VycmVuY2VSCnJlY3VycmVuY2USGgoIcmV2aXNpb24YFSABKANSCHJldmlzaW9uEhsKCXNl'
+    'cmllc19pZBgWIAEoCVIIc2VyaWVzSWQSKQoQZGlzcGxheV90aW1lem9uZRgXIAEoCVIPZGlzcG'
+    'xheVRpbWV6b25lEjwKCGxvY2F0aW9uGBggASgLMiAuZHplcm90aC5sb2NhdGlvbi52MS5Mb2Nh'
+    'dGlvblJlZlIIbG9jYXRpb24=');
 
 @$core.Deprecated('Use beaconRecurrenceDescriptor instead')
 const BeaconRecurrence$json = {
@@ -678,6 +692,15 @@ const UpdateBeaconRequest$json = {
       '10': 'areaId',
       '17': true
     },
+    {
+      '1': 'expected_revision',
+      '3': 13,
+      '4': 1,
+      '5': 3,
+      '9': 8,
+      '10': 'expectedRevision',
+      '17': true
+    },
   ],
   '8': [
     {'1': 'audience'},
@@ -688,6 +711,7 @@ const UpdateBeaconRequest$json = {
     {'1': '_duration_minutes'},
     {'1': '_cost'},
     {'1': '_area_id'},
+    {'1': '_expected_revision'},
   ],
 };
 
@@ -701,9 +725,10 @@ final $typed_data.Uint8List updateBeaconRequestDescriptor = $convert.base64Decod
     '9uX21pbnV0ZXMYCCABKAVIBVIPZHVyYXRpb25NaW51dGVziAEBEjcKBGNvc3QYCSABKA4yHi5k'
     'emVyb3RoLmJlYWNvbnMudjEuQmVhY29uQ29zdEgGUgRjb3N0iAEBEiMKDGNvbW11bml0eV9pZB'
     'gKIAEoCUgAUgtjb21tdW5pdHlJZBIYCgZwdWJsaWMYCyABKAhIAFIGcHVibGljEhwKB2FyZWFf'
-    'aWQYDCABKAlIB1IGYXJlYUlkiAEBQgoKCGF1ZGllbmNlQggKBl90aXRsZUIKCghfZGV0YWlsc0'
-    'IICgZfdmVudWVCDQoLX29wZW5fc3BvdHNCEwoRX2R1cmF0aW9uX21pbnV0ZXNCBwoFX2Nvc3RC'
-    'CgoIX2FyZWFfaWQ=');
+    'aWQYDCABKAlIB1IGYXJlYUlkiAEBEjAKEWV4cGVjdGVkX3JldmlzaW9uGA0gASgDSAhSEGV4cG'
+    'VjdGVkUmV2aXNpb26IAQFCCgoIYXVkaWVuY2VCCAoGX3RpdGxlQgoKCF9kZXRhaWxzQggKBl92'
+    'ZW51ZUINCgtfb3Blbl9zcG90c0ITChFfZHVyYXRpb25fbWludXRlc0IHCgVfY29zdEIKCghfYX'
+    'JlYV9pZEIUChJfZXhwZWN0ZWRfcmV2aXNpb24=');
 
 @$core.Deprecated('Use updateBeaconResponseDescriptor instead')
 const UpdateBeaconResponse$json = {
@@ -1385,6 +1410,7 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.beacons.v1.Beacon': Beacon$json,
   '.dzeroth.common.v1.AuthorSnapshot': $0.AuthorSnapshot$json,
   '.dzeroth.location.v1.AreaSummary': $2.AreaSummary$json,
+  '.dzeroth.location.v1.LocationRef': $2.LocationRef$json,
   '.dzeroth.beacons.v1.ViewerState': ViewerState$json,
   '.dzeroth.beacons.v1.UpdateBeaconRequest': UpdateBeaconRequest$json,
   '.dzeroth.beacons.v1.UpdateBeaconResponse': UpdateBeaconResponse$json,

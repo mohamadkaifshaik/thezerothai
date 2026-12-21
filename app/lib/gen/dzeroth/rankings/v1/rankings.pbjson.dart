@@ -28,6 +28,7 @@ const RankingScope$json = {
     {'1': 'RANKING_SCOPE_DISTRICT', '2': 1},
     {'1': 'RANKING_SCOPE_STATE', '2': 2},
     {'1': 'RANKING_SCOPE_COUNTRY', '2': 3},
+    {'1': 'RANKING_SCOPE_GLOBAL', '2': 4},
   ],
 };
 
@@ -35,7 +36,7 @@ const RankingScope$json = {
 final $typed_data.Uint8List rankingScopeDescriptor = $convert.base64Decode(
     'CgxSYW5raW5nU2NvcGUSHQoZUkFOS0lOR19TQ09QRV9VTlNQRUNJRklFRBAAEhoKFlJBTktJTk'
     'dfU0NPUEVfRElTVFJJQ1QQARIXChNSQU5LSU5HX1NDT1BFX1NUQVRFEAISGQoVUkFOS0lOR19T'
-    'Q09QRV9DT1VOVFJZEAM=');
+    'Q09QRV9DT1VOVFJZEAMSGAoUUkFOS0lOR19TQ09QRV9HTE9CQUwQBA==');
 
 @$core.Deprecated('Use rankingWindowDescriptor instead')
 const RankingWindow$json = {
@@ -337,6 +338,23 @@ const GetLeaderboardResponse$json = {
     },
     {'1': 'scored_creators', '3': 10, '4': 1, '5': 5, '10': 'scoredCreators'},
     {'1': 'min_creators', '3': 11, '4': 1, '5': 5, '10': 'minCreators'},
+    {'1': 'snapshot_id', '3': 12, '4': 1, '5': 9, '10': 'snapshotId'},
+    {
+      '1': 'computed_at',
+      '3': 13,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'computedAt'
+    },
+    {
+      '1': 'score_policy_version',
+      '3': 14,
+      '4': 1,
+      '5': 5,
+      '10': 'scorePolicyVersion'
+    },
+    {'1': 'is_stale', '3': 15, '4': 1, '5': 8, '10': 'isStale'},
   ],
 };
 
@@ -352,7 +370,10 @@ final $typed_data.Uint8List getLeaderboardResponseDescriptor = $convert.base64De
     'IKdmlld2VyUmFuaxI5Cgp1cGRhdGVkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVz'
     'dGFtcFIJdXBkYXRlZEF0EkIKD25leHRfcmVmcmVzaF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2'
     'J1Zi5UaW1lc3RhbXBSDW5leHRSZWZyZXNoQXQSJwoPc2NvcmVkX2NyZWF0b3JzGAogASgFUg5z'
-    'Y29yZWRDcmVhdG9ycxIhCgxtaW5fY3JlYXRvcnMYCyABKAVSC21pbkNyZWF0b3Jz');
+    'Y29yZWRDcmVhdG9ycxIhCgxtaW5fY3JlYXRvcnMYCyABKAVSC21pbkNyZWF0b3JzEh8KC3NuYX'
+    'BzaG90X2lkGAwgASgJUgpzbmFwc2hvdElkEjsKC2NvbXB1dGVkX2F0GA0gASgLMhouZ29vZ2xl'
+    'LnByb3RvYnVmLlRpbWVzdGFtcFIKY29tcHV0ZWRBdBIwChRzY29yZV9wb2xpY3lfdmVyc2lvbh'
+    'gOIAEoBVISc2NvcmVQb2xpY3lWZXJzaW9uEhkKCGlzX3N0YWxlGA8gASgIUgdpc1N0YWxl');
 
 @$core.Deprecated('Use getCreatorBreakdownRequestDescriptor instead')
 const GetCreatorBreakdownRequest$json = {

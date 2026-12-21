@@ -86,6 +86,7 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
 
   final BeaconsRepository _repository;
   int _generation = 0;
+  int? _refreshing;
 
   bool _stale(int generation) => isClosed || generation != _generation;
 
@@ -148,6 +149,7 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
   }
 
   Future<void> loadMore() async {
+    if (_refreshing == _generation) return;
     if (!state.hasMore || state.loadingMore || state.load != NearbyLoad.ready) {
       return;
     }
@@ -170,6 +172,7 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
   }
 
   Future<void> _first(int generation) async {
+    _refreshing = generation;
     try {
       final page = await _page('');
       if (_stale(generation)) return;
@@ -200,7 +203,13 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
           ),
         );
       } else if (error is FeatureDisabledException) {
-        emit(state.copyWith(load: NearbyLoad.disabled, error: error));
+        emit(
+          state.copyWith(
+            load: NearbyLoad.disabled,
+            loadingMore: false,
+            error: error,
+          ),
+        );
       } else {
         emit(
           state.copyWith(
@@ -212,6 +221,8 @@ class NearbyPlansCubit extends Cubit<NearbyPlansState> {
           ),
         );
       }
+    } finally {
+      if (_refreshing == generation) _refreshing = null;
     }
   }
 

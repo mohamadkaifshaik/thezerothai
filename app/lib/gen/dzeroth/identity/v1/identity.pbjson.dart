@@ -223,6 +223,7 @@ const Profile$json = {
       '6': '.dzeroth.identity.v1.SocialLink',
       '10': 'socialLinks'
     },
+    {'1': 'location_city_id', '3': 27, '4': 1, '5': 9, '10': 'locationCityId'},
   ],
   '9': [
     {'1': 13, '2': 14},
@@ -251,8 +252,8 @@ final $typed_data.Uint8List profileDescriptor = $convert.base64Decode(
     'VmYXVsdFJlcGx5UG9saWN5UhJkZWZhdWx0UmVwbHlQb2xpY3kSUAoRdmVyaWZpY2F0aW9uX3Rp'
     'ZXIYGSABKA4yIy5kemVyb3RoLmNvbW1vbi52MS5WZXJpZmljYXRpb25UaWVyUhB2ZXJpZmljYX'
     'Rpb25UaWVyEkIKDHNvY2lhbF9saW5rcxgaIAMoCzIfLmR6ZXJvdGguaWRlbnRpdHkudjEuU29j'
-    'aWFsTGlua1ILc29jaWFsTGlua3NKBAgNEA5KBAgOEA9SCmJhbm5lcl91cmxSEGJhbm5lcl90aH'
-    'VtYl91cmw=');
+    'aWFsTGlua1ILc29jaWFsTGlua3MSKAoQbG9jYXRpb25fY2l0eV9pZBgbIAEoCVIObG9jYXRpb2'
+    '5DaXR5SWRKBAgNEA5KBAgOEA9SCmJhbm5lcl91cmxSEGJhbm5lcl90aHVtYl91cmw=');
 
 @$core.Deprecated('Use socialLinkDescriptor instead')
 const SocialLink$json = {
@@ -619,6 +620,15 @@ const UpdateProfileRequest$json = {
       '10': 'updateSocialLinks',
       '17': true
     },
+    {
+      '1': 'location_city_id',
+      '3': 16,
+      '4': 1,
+      '5': 9,
+      '9': 12,
+      '10': 'locationCityId',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_display_name'},
@@ -633,6 +643,7 @@ const UpdateProfileRequest$json = {
     {'1': '_profile_status'},
     {'1': '_default_reply_policy'},
     {'1': '_update_social_links'},
+    {'1': '_location_city_id'},
   ],
   '9': [
     {'1': 6, '2': 7},
@@ -654,11 +665,12 @@ final $typed_data.Uint8List updateProfileRequestDescriptor = $convert.base64Deco
     'plcm90aC5pZGVudGl0eS52MS5EZWZhdWx0UmVwbHlQb2xpY3lIClISZGVmYXVsdFJlcGx5UG9s'
     'aWN5iAEBEkIKDHNvY2lhbF9saW5rcxgOIAMoCzIfLmR6ZXJvdGguaWRlbnRpdHkudjEuU29jaW'
     'FsTGlua1ILc29jaWFsTGlua3MSMwoTdXBkYXRlX3NvY2lhbF9saW5rcxgPIAEoCEgLUhF1cGRh'
-    'dGVTb2NpYWxMaW5rc4gBAUIPCg1fZGlzcGxheV9uYW1lQgYKBF9iaW9CEgoQX2F2YXRhcl9tZW'
-    'RpYV9pZEINCgtfaXNfcHJpdmF0ZUILCglfbG9jYXRpb25CCgoIX3dlYnNpdGVCEQoPX3Bpbm5l'
-    'ZF9wb3N0X2lkQhAKDl9yZWFkX3JlY2VpcHRzQgwKCl9kbV9wb2xpY3lCEQoPX3Byb2ZpbGVfc3'
-    'RhdHVzQhcKFV9kZWZhdWx0X3JlcGx5X3BvbGljeUIWChRfdXBkYXRlX3NvY2lhbF9saW5rc0oE'
-    'CAYQB1IPYmFubmVyX21lZGlhX2lk');
+    'dGVTb2NpYWxMaW5rc4gBARItChBsb2NhdGlvbl9jaXR5X2lkGBAgASgJSAxSDmxvY2F0aW9uQ2'
+    'l0eUlkiAEBQg8KDV9kaXNwbGF5X25hbWVCBgoEX2Jpb0ISChBfYXZhdGFyX21lZGlhX2lkQg0K'
+    'C19pc19wcml2YXRlQgsKCV9sb2NhdGlvbkIKCghfd2Vic2l0ZUIRCg9fcGlubmVkX3Bvc3RfaW'
+    'RCEAoOX3JlYWRfcmVjZWlwdHNCDAoKX2RtX3BvbGljeUIRCg9fcHJvZmlsZV9zdGF0dXNCFwoV'
+    'X2RlZmF1bHRfcmVwbHlfcG9saWN5QhYKFF91cGRhdGVfc29jaWFsX2xpbmtzQhMKEV9sb2NhdG'
+    'lvbl9jaXR5X2lkSgQIBhAHUg9iYW5uZXJfbWVkaWFfaWQ=');
 
 @$core.Deprecated('Use updateProfileResponseDescriptor instead')
 const UpdateProfileResponse$json = {

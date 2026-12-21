@@ -62,7 +62,12 @@ class ApiRankingsRepository implements RankingsRepository {
       category: _fromProtoCategory(resp.category),
       entries: [for (final e in resp.entries) _fromProtoEntry(e)],
       viewerRank: _fromProtoViewerRank(resp.viewerRank),
-      updatedAt: resp.hasUpdatedAt()
+      snapshotId: resp.snapshotId,
+      scorePolicyVersion: resp.scorePolicyVersion,
+      isStale: resp.isStale,
+      updatedAt: resp.hasComputedAt()
+          ? resp.computedAt.toDateTime(toLocal: true)
+          : resp.hasUpdatedAt()
           ? resp.updatedAt.toDateTime(toLocal: true)
           : DateTime.now(),
       nextRefreshAt: resp.hasNextRefreshAt()
@@ -113,11 +118,13 @@ class ApiRankingsRepository implements RankingsRepository {
   static pb.RankingScope _toProtoScope(RankingScope s) => switch (s) {
     RankingScope.district => pb.RankingScope.RANKING_SCOPE_DISTRICT,
     RankingScope.state => pb.RankingScope.RANKING_SCOPE_STATE,
+    RankingScope.global => pb.RankingScope.RANKING_SCOPE_GLOBAL,
     RankingScope.country => pb.RankingScope.RANKING_SCOPE_COUNTRY,
   };
 
   static RankingScope _fromProtoScope(pb.RankingScope s) => switch (s) {
     pb.RankingScope.RANKING_SCOPE_STATE => RankingScope.state,
+    pb.RankingScope.RANKING_SCOPE_GLOBAL => RankingScope.global,
     pb.RankingScope.RANKING_SCOPE_COUNTRY => RankingScope.country,
     _ => RankingScope.district,
   };

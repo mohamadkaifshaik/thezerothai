@@ -80,10 +80,9 @@ func (r *FirestoreRepo) PurgeOrganisedPage(ctx context.Context, uid string) (int
 	return deleted, partial || len(docs) == purgeOrganisedPage, nil
 }
 
-// PurgeMembershipPage implements PagePurger. An ACCEPTED participant row is released in its own transaction (R12): the
+// PurgeMembershipPage implements PagePurger. Every participant row is released in its own transaction (R12): the
 // beacon's acceptedCount drops and a FULL beacon reopens, with the participant doc and the membership row deleted in
-// the same transaction, so a retry after a failure finds no row and never decrements twice. Every other row is a plain
-// delete of the participant doc it names and the row itself, in one batch.
+// the same transaction, so a retry after a failure finds no row and never decrements twice. Organiser rows are removed in one batch.
 func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (int, error) {
 	rows, err := r.client.Collection(usersCollection).Doc(uid).Collection(membershipsSubcollection).Limit(purgeMembershipPage).Documents(ctx).GetAll()
 	if err != nil {
@@ -103,14 +102,11 @@ func (r *FirestoreRepo) PurgeMembershipPage(ctx context.Context, uid string) (in
 		if beaconID == "" {
 			beaconID = row.Ref.ID
 		}
-		if m.Role == RoleParticipant && m.State == PStateAccepted {
+		if m.Role != RoleOrganiser {
 			if err := r.releaseSeat(ctx, uid, beaconID, row.Ref); err != nil {
 				return 0, err
 			}
 			continue
-		}
-		if m.Role != RoleOrganiser {
-			b.Delete(r.participantRef(beaconID, uid))
 		}
 		b.Delete(row.Ref)
 		batched++
@@ -133,7 +129,13 @@ func (r *FirestoreRepo) releaseSeat(ctx context.Context, uid, beaconID string, r
 			return err
 		}
 		b := store.NewFirestoreTxBatch(tx)
-		if exists {
+		// The page may have raced a leave, acceptance or another purge. Only
+		// the authoritative participant state in this transaction owns a seat.
+		participant, present, err := r.getParticipantTx(ctx, tx, beaconID, uid)
+		if err != nil {
+			return err
+		}
+		if exists && present && participant.State == PStateAccepted {
 			count := max(d.AcceptedCount-1, 0)
 			status := d.Status
 			if status != string(StatusCancelled) { // a cancelled beacon keeps its status: only the count moves

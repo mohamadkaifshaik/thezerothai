@@ -23,16 +23,19 @@ class RankingScope extends $pb.ProtobufEnum {
       RankingScope._(2, _omitEnumNames ? '' : 'RANKING_SCOPE_STATE');
   static const RankingScope RANKING_SCOPE_COUNTRY =
       RankingScope._(3, _omitEnumNames ? '' : 'RANKING_SCOPE_COUNTRY');
+  static const RankingScope RANKING_SCOPE_GLOBAL =
+      RankingScope._(4, _omitEnumNames ? '' : 'RANKING_SCOPE_GLOBAL');
 
   static const $core.List<RankingScope> values = <RankingScope>[
     RANKING_SCOPE_UNSPECIFIED,
     RANKING_SCOPE_DISTRICT,
     RANKING_SCOPE_STATE,
     RANKING_SCOPE_COUNTRY,
+    RANKING_SCOPE_GLOBAL,
   ];
 
   static final $core.List<RankingScope?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 3);
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
   static RankingScope? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

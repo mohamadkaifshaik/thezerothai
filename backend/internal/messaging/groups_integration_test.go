@@ -9,12 +9,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
 	messagingv1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/messaging/v1"
 	"github.com/dzeroth/dzeroth/backend/internal/keys"
 	"github.com/dzeroth/dzeroth/backend/pkg/platform/flags"
+	"github.com/dzeroth/dzeroth/backend/pkg/platform/store"
 )
 
 func groupIT(t *testing.T) (*itEnv, *service) {
@@ -33,6 +35,46 @@ func groupIT(t *testing.T) (*itEnv, *service) {
 		CursorKey: testCursorKey, Now: e.now, Suggestions: SuggestionDeps{Follows: &fakeFollows{back: map[string]bool{}}},
 	}).(*service)
 	return e, svc
+}
+
+func TestGroupExportEqualTimestampsAndProjection(t *testing.T) {
+	e, _ := groupIT(t)
+	ctx := t.Context()
+	const gid = "export-pages"
+	now := e.now()
+	for start := 0; start < lifecyclePage+2; start += 250 {
+		batch := store.NewFirestoreBatch(e.fs)
+		for i := start; i < min(start+250, lifecyclePage+2); i++ {
+			uid := alice
+			if i == lifecyclePage+1 {
+				uid = bob
+			}
+			id := fmt.Sprintf("%05d", i)
+			batch.Set(e.repo.groupMsgRef(gid, id), GroupMsgDoc{
+				CreatedAt: now, SenderID: uid, Text: id, Event: groupEvText,
+				Ciphertext: []byte("fixture"), Commitment: []byte("fixture"), Targets: []string{bob},
+			})
+		}
+		if err := batch.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := e.repo.ExportGroupMessages(ctx, alice, gid, nil)
+	if err != nil || len(first) != lifecyclePage {
+		t.Fatalf("first page: %d, %v", len(first), err)
+	}
+	second, err := e.repo.ExportGroupMessages(ctx, alice, gid, &first[len(first)-1])
+	if err != nil || len(second) != 1 {
+		t.Fatalf("second page: %d, %v", len(second), err)
+	}
+	for i, msg := range append(first, second...) {
+		if msg.ID != fmt.Sprintf("%05d", lifecyclePage-i) || msg.Text != msg.ID {
+			t.Fatalf("wrong row at %d", i)
+		}
+		if msg.SenderID != "" || len(msg.Ciphertext)+len(msg.Commitment)+len(msg.Targets) != 0 {
+			t.Fatal("export retrieved fields outside its projection")
+		}
+	}
 }
 
 func TestGroups_Firestore(t *testing.T) {

@@ -28,6 +28,7 @@ class _FakeRankingsRepository implements RankingsRepository {
       RankingScope.district => 'Hyderabad',
       RankingScope.state => 'Telangana',
       RankingScope.country => 'India',
+      RankingScope.global => 'Global',
     };
     return LeaderboardData(
       scope: scope,
