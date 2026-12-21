@@ -5,7 +5,8 @@
 // user_project_override works). Every Vision feature has its own project-wide per-minute quota that defaults to
 // 1,800 and bills per unit, and nothing app-side bounds the monthly total any more (every image is always
 // screened). A stolen or early-minted plan token could therefore burn the credit in hours. These overrides
-// make the API itself refuse the excess, so this per-minute quota is now the only hard bill guard.
+// make the API itself refuse the excess. This per-minute quota bounds the rate; the API's MEDIA_VISION_UNITS_PER_MONTH
+// ceiling (backend/internal/media/vision_budget.go, audit H1) bounds the month.
 //
 // The app uses exactly one feature: SAFE_SEARCH_DETECTION (backend/internal/media/vision.go), one image per
 // request. So: that feature (and the umbrella `default_requests`) gets a per-minute cap sized from the app's peak

@@ -33,6 +33,9 @@ type dailyCounter struct {
 	mu    sync.Mutex
 	day   string
 	count int64
+	// sharedFull is the smallest n the shared counter refused today (0: none). The shared count only grows within a day, so a call
+	// of n or more would be refused there again: it is refused here instead, with no round trip and no Firestore write (audit H4).
+	sharedFull int64
 }
 
 // NewDailyCap builds a DailyCap allowing limit units (calls, for Allow) per key per IST day. Memory is
@@ -68,6 +71,7 @@ func (d *DailyCap) lock(key string) *dailyCounter {
 	if c.day != today {
 		c.day = today
 		c.count = 0
+		c.sharedFull = 0
 	}
 	return c
 }
@@ -78,7 +82,7 @@ func (d *DailyCap) lock(key string) *dailyCounter {
 func (d *DailyCap) Allow(key string) bool {
 	c := d.lock(key)
 	defer c.mu.Unlock()
-	if c.count >= d.limit {
+	if c.count >= d.limit || c.sharedFull == 1 {
 		return false
 	}
 	c.count++
@@ -99,7 +103,7 @@ func (d *DailyCap) AllowNUpTo(key string, n, limit int64) bool {
 	}
 	c := d.lock(key)
 	defer c.mu.Unlock()
-	if n > min(limit, d.limit)-c.count {
+	if n > min(limit, d.limit)-c.count || (c.sharedFull > 0 && n >= c.sharedFull) {
 		return false
 	}
 	c.count += n
@@ -124,4 +128,15 @@ func (d *DailyCap) Refund(key string, n int64) {
 	c := d.lock(key)
 	defer c.mu.Unlock()
 	c.count = max(c.count-n, 0)
+}
+
+// refusedShared gives back the n units the local counter charged for a call the shared counter then refused, and remembers that the
+// shared counter has no room for n today, so later calls of n or more are refused locally (sharedFull).
+func (d *DailyCap) refusedShared(key string, n int64) {
+	c := d.lock(key)
+	defer c.mu.Unlock()
+	c.count = max(c.count-n, 0)
+	if c.sharedFull == 0 || n < c.sharedFull {
+		c.sharedFull = n
+	}
 }
