@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -149,6 +150,26 @@ func apiRoot(protected http.Handler) http.Handler {
 	return root
 }
 
+// internalPreAuthMultiplier sizes the pre-auth per-IP bucket of /internal/* against the public one (audit M3).
+const internalPreAuthMultiplier = 10
+
+// preAuthIPLimit is the pre-auth per-IP flood limit (M1) in front of next. /internal/* (Pub/Sub push and Scheduler, OIDC-verified
+// inside) gets its own bucket, internalPreAuthMultiplier times the public one: push deliveries arrive from a few shared Google
+// addresses, so on the public bucket a fan-out burst was answered 429 and could be dead-lettered after its delivery attempts,
+// and public traffic from the same address could spend the push budget (audit M3). Every path still has a per-IP bucket, so a
+// flood of junk tokens at /internal/* is still cut off before the OIDC verifier's work. The health probe stays exempt.
+func preAuthIPLimit(cfg config.Config, next http.Handler) http.Handler {
+	public := ratelimit.PreAuthIPMiddleware(ratelimit.NewLimiter(cfg.RateLimit.PreAuthIPPerMinute, idleBucketTTL), cfg.TrustedProxyHops, healthPaths)(next)
+	internal := ratelimit.PreAuthIPMiddleware(ratelimit.NewLimiter(cfg.RateLimit.PreAuthIPPerMinute*internalPreAuthMultiplier, idleBucketTTL), cfg.TrustedProxyHops, nil)(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/internal/") {
+			internal.ServeHTTP(w, r)
+			return
+		}
+		public.ServeHTTP(w, r)
+	})
+}
+
 // outerHandler wraps the route table in the layers every request crosses before any route: the pre-auth per-IP
 // flood limit, the raw body cap, the /api prefix mount and CORS. Extracted from build (review 2026-12-09).
 func outerHandler(cfg config.Config, routes *routeTable) http.Handler {
@@ -167,10 +188,7 @@ func outerHandler(cfg config.Config, routes *routeTable) http.Handler {
 	// route see the same normalized path regardless of whether the request arrived at "/health" directly or
 	// "/api/health" via Firebase Hosting's rewrite (http.StripPrefix runs first on that path, then this
 	// same wrapped handler runs against the already-stripped "/health").
-	preAuthIPLimiter := ratelimit.NewLimiter(cfg.RateLimit.PreAuthIPPerMinute, idleBucketTTL)
-	protectedMux := ratelimit.PreAuthIPMiddleware(preAuthIPLimiter, cfg.TrustedProxyHops, healthPaths)(
-		http.MaxBytesHandler(routes.mux, limits.MaxRequestBytes),
-	)
+	protectedMux := preAuthIPLimit(cfg, http.MaxBytesHandler(routes.mux, limits.MaxRequestBytes))
 
 	// B1: Firebase Hosting's `/api/**` rewrite (firebase.json) forwards the path unchanged, so every route
 	// above must also answer under that prefix: apiRoot (routes.go) mounts the same protected mux at "/" and,

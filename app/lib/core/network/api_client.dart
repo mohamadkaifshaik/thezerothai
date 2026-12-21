@@ -55,6 +55,9 @@ class ApiClient {
            if (onServicePaused != null)
              ServicePausedInterceptor(onServicePaused).call,
            const RequestMetadataInterceptor().call,
+           // Outside the session retry and RetryInterceptor: one deadline
+           // covers every attempt of a call.
+           const DeadlineInterceptor().call,
            // Outside AuthHeadersInterceptor: its one retry of a
            // SESSION_ENDED call fetches the refreshed token again.
            SessionEndedInterceptor(authTokens, sessionUid).call,

@@ -174,8 +174,11 @@ type Repo interface {
 	// Resolve moves a PENDING document to its final state, conditional on its UpdateTime (ErrConflict when
 	// another call changed it first) and clears any screening claim.
 	Resolve(ctx context.Context, id string, updateTime time.Time, r Resolution) error
-	// AddVisionUnits adds n units to the month's counter (a cost meter that scripts/cost-vision.sh reads; it gates nothing).
+	// AddVisionUnits adds n units to the month's counter (scripts/cost-vision.sh reads it, and so does the monthly ceiling).
 	AddVisionUnits(ctx context.Context, month string, n int64) error
+	// VisionUnits reads the month's counter: 0 when it has no document or no units yet. It backs the project-wide
+	// monthly ceiling (MEDIA_VISION_UNITS_PER_MONTH), which caches the answer per instance (1 read a minute at most).
+	VisionUnits(ctx context.Context, month string) (int64, error)
 	// Retire marks a published document retired: retiredAt and expireAt are written together by one field-level Update
 	// (never a Set), conditional on the document's UpdateTime (ErrConflict when it changed since it was read, or is gone).
 	Retire(ctx context.Context, id string, updateTime, retiredAt, expireAt time.Time) error
@@ -395,6 +398,24 @@ func (r *FirestoreRepo) AddVisionUnits(ctx context.Context, month string, n int6
 		return fmt.Errorf("media: add vision units: %w", err)
 	}
 	return nil
+}
+
+// VisionUnits implements Repo.
+func (r *FirestoreRepo) VisionUnits(ctx context.Context, month string) (int64, error) {
+	snap, err := r.visionRef(month).Get(ctx)
+	if status.Code(err) == codes.NotFound {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("media: read vision units: %w", err)
+	}
+	var c struct {
+		Units int64 `firestore:"units"`
+	}
+	if err := snap.DataTo(&c); err != nil {
+		return 0, fmt.Errorf("media: decode vision units: %w", err)
+	}
+	return c.Units, nil
 }
 
 // ListByOwner implements Repo.

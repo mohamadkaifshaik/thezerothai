@@ -123,8 +123,11 @@ func (r *FirestoreRepo) GroupAlone(ctx context.Context, uid, gid string) (alone,
 
 // TombstoneGroupPage implements GroupPurger: messages WHERE senderId == uid (sender DeletedUID, text deleted), then, with
 // the room left, WHERE targets array-contains uid (the uid replaced by DeletedUID). A rewritten document no longer
-// matches, so no cursor is needed.
+// matches, so no cursor is needed. Every rewritten row gets a new updatedAt, so members' devices that sync by since token
+// receive the tombstone instead of keeping the erased text and sender until a cold reopen (audit M1), as 1:1 erasure and
+// takedowns already do. The rows of one page share the stamp; the since cursor pages through them by id.
 func (r *FirestoreRepo) TombstoneGroupPage(ctx context.Context, uid, gid string) (int, error) {
+	now := r.now().UTC()
 	col := r.groupRef(gid).Collection(groupMsgCollection)
 	own, err := col.Where("senderId", "==", uid).Limit(lifecyclePage).Documents(ctx).GetAll()
 	if err != nil {
@@ -133,7 +136,7 @@ func (r *FirestoreRepo) TombstoneGroupPage(ctx context.Context, uid, gid string)
 	b := store.NewFirestoreBatch(r.client)
 	for _, d := range own {
 		b.Update(d.Ref, []firestore.Update{{Path: "senderId", Value: DeletedUID}, {Path: "text", Value: ""},
-			{Path: "ciphertext", Value: firestore.Delete}, {Path: "commitment", Value: firestore.Delete}})
+			{Path: "ciphertext", Value: firestore.Delete}, {Path: "commitment", Value: firestore.Delete}, {Path: "updatedAt", Value: now}})
 	}
 	n := len(own)
 	if room := lifecyclePage - n; room > 0 {
@@ -154,7 +157,7 @@ func (r *FirestoreRepo) TombstoneGroupPage(ctx context.Context, uid, gid string)
 					targets[i] = DeletedUID
 				}
 			}
-			b.Update(snap.Ref, []firestore.Update{{Path: "targets", Value: targets}})
+			b.Update(snap.Ref, []firestore.Update{{Path: "targets", Value: targets}, {Path: "updatedAt", Value: now}})
 			n++
 		}
 	}

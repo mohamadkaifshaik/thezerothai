@@ -169,6 +169,7 @@ locals {
     { name = "MEDIA_MAX_SCREEN_RETRIES", value = "5" },               # Security review L-5: claimed screening attempts with no valid assessment; config/composer.go default, startup range 0..10
     { name = "MEDIA_VISION_UNITS_PER_DAY", value = "30" },            # per-uid Vision units per IST day, per instance (~180 at prod's max 6, as 60 was at 3); config/composer.go default, startup range 2..200
     { name = "MEDIA_VISION_UNITS_PER_DAY_NEW_ACCOUNT", value = "6" }, # the same for accounts inside the new-account window (~36 at max 6); config/composer.go default, startup range 2..60
+    { name = "MEDIA_VISION_UNITS_PER_MONTH", value = "900" },         # project-wide Vision units per UTC month, all instances (audit H1); under the 1,000 free units with room for a minute of lag; 0 = off; config/composer.go default, startup range 0..1000000
     { name = "POLL_VOTE_CHANGES_MAX", value = "5" },                  # vote changes per voter per poll (ADR-0029 Amendment 1 A2.2; security review L-3); 0 = votes final again (kill switch); config/composer.go default, startup range 0..20
   ]
 }
