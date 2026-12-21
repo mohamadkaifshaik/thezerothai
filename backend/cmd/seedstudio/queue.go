@@ -148,6 +148,23 @@ func (q *DripQueue) Cancel(id string) error {
 	return fmt.Errorf("queue item %q not found", id)
 }
 
+// CancelPendingForEnv cancels every pending item of one environment and returns how many it cancelled.
+func (q *DripQueue) CancelPendingForEnv(env EnvName) int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := 0
+	for i := range q.data.Items {
+		if q.data.Items[i].Env == env && q.data.Items[i].Status == "pending" {
+			q.data.Items[i].Status = "cancelled"
+			n++
+		}
+	}
+	if n > 0 {
+		_ = q.saveLocked()
+	}
+	return n
+}
+
 // Retry puts a failed or cancelled item back in the queue, due now. A running item is not reset, so it cannot be
 // started a second time while its first call is still in flight.
 func (q *DripQueue) Retry(id string) error {

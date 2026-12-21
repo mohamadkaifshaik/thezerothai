@@ -252,12 +252,45 @@ $("excelFileInput").addEventListener("change", async (ev) => {
   }
 });
 
+function formatEvents(events) {
+  return (events || [])
+    .map((e) => `[${e.timestamp}] [${(e.status || "").toUpperCase()}] ${e.sheet || ""}/${e.key || ""}: ${e.message}`)
+    .join("\n");
+}
+
+// Polls the background sync until it finishes. The sync itself keeps running if the tab closes.
+async function followSync(dryRun) {
+  const log = $("syncLog");
+  log.classList.remove("hidden");
+  $("btnSyncCancel").classList.remove("hidden");
+  let next = 0;
+  try {
+    for (;;) {
+      const st = await api(`/api/excel/sync/status?since=${next}`);
+      if (st.events && st.events.length) {
+        log.textContent += (log.textContent.endsWith("\n") || !log.textContent ? "" : "\n") + formatEvents(st.events);
+        log.scrollTop = log.scrollHeight;
+      }
+      next = st.next || next;
+      if (!st.running) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await refreshState();
+    showToast(dryRun ? "Dry run complete" : "Sync complete — you can now Export Synced Excel");
+  } catch (e) {
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+  } finally {
+    $("btnSyncCancel").classList.add("hidden");
+  }
+}
+
 async function runSync(dryRun) {
   const log = $("syncLog");
   log.classList.remove("hidden");
   log.textContent = dryRun ? "Running dry-run preview...\n" : "Syncing selected tabs...\n";
   try {
-    const res = await api("/api/excel/sync", {
+    await api("/api/excel/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -271,16 +304,65 @@ async function runSync(dryRun) {
         dryRun,
       }),
     });
-    log.textContent = (res.events || [])
-      .map((e) => `[${e.timestamp}] [${e.status.toUpperCase()}] ${e.sheet}/${e.key}: ${e.message}`)
-      .join("\n") || "Nothing to sync.";
-    await refreshState();
-    showToast(dryRun ? "Dry run complete" : "Sync complete — you can now Export Synced Excel");
   } catch (e) {
     log.textContent += "\nERROR: " + e.message;
     showToast(e.message, true);
+    return;
   }
+  await followSync(dryRun);
 }
+
+$("btnSyncCancel").addEventListener("click", async () => {
+  try {
+    await api("/api/excel/sync/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    showToast("Cancelling sync after the current row…");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+// A sync started before this tab was opened (or before a reload) is picked up again.
+(async () => {
+  try {
+    const st = await api("/api/excel/sync/status");
+    if (st.running) {
+      $("syncLog").textContent = "Sync in progress...\n";
+      await followSync(st.dryRun);
+    }
+  } catch (_) { /* no sync yet */ }
+})();
+
+$("btnReset").addEventListener("click", async () => {
+  const log = $("resetLog");
+  try {
+    const pv = await api("/api/reset/preview");
+    if (!pv.allowed) {
+      showToast("Production cannot be reset from Seed Studio.", true);
+      return;
+    }
+    const s = pv.stats || {};
+    const typed = prompt(
+      `This deletes ${s.accounts || 0} account(s) in ${pv.env} with all their posts, articles, lists and communities, ` +
+      `and cancels ${pv.queuePending || 0} pending queue item(s). It cannot be undone.\n\nType "${pv.env}" to confirm.`);
+    if (typed === null) return;
+    log.classList.remove("hidden");
+    log.textContent = "Resetting...";
+    const res = await api("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: typed.trim() }),
+    });
+    log.textContent = formatEvents(res.events);
+    await refreshState();
+    loadAccountsAndAllowlist();
+    showToast(res.failed ? `${res.failed} account(s) could not be deleted; see the log` : "Environment reset");
+  } catch (e) {
+    log.classList.remove("hidden");
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+  }
+});
+
 $("btnDryRun").addEventListener("click", () => runSync(true));
 $("btnSyncRun").addEventListener("click", () => runSync(false));
 

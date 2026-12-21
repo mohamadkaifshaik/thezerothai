@@ -53,7 +53,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	queue.StartWorker(ctx, vault.ActiveEnv, func(env EnvName, key string) bool {
+	// Prod items wait until prod writes are unlocked in this session (srv.QueueEnv).
+	queue.StartWorker(ctx, srv.QueueEnv, func(env EnvName, key string) bool {
 		acc, ok := vault.GetAccount(env, key)
 		return ok && acc.Paused
 	})

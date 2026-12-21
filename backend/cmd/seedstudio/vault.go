@@ -204,6 +204,26 @@ func (v *Vault) UpsertAccount(env EnvName, acc VaultAccount) error {
 	return v.saveLocked()
 }
 
+// RemoveAccount drops one account from the environment's vault.
+func (v *Vault) RemoveAccount(env EnvName, key string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	delete(v.data.Accounts[env], key)
+	return v.saveLocked()
+}
+
+// ResetEnv forgets everything the vault recorded for one environment.
+func (v *Vault) ResetEnv(env EnvName) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	delete(v.data.Accounts, env)
+	delete(v.data.Communities, env)
+	delete(v.data.Lists, env)
+	delete(v.data.Posts, env)
+	delete(v.data.Articles, env)
+	return v.saveLocked()
+}
+
 func (v *Vault) SetAccountPaused(env EnvName, key string, paused bool) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()

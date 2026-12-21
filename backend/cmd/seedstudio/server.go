@@ -31,6 +31,7 @@ type Server struct {
 	lastExcelRaw  []byte
 	lastWorkbook  *Workbook
 	lastIssues    []ValidationIssue
+	job           *syncJob // the latest Excel sync, running or finished
 }
 
 func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner) *Server {
@@ -53,7 +54,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/template", s.handleDownloadTemplate)
 	mux.HandleFunc("POST /api/excel/upload", s.handleExcelUpload)
 	mux.HandleFunc("POST /api/excel/sync", s.handleExcelSync)
+	mux.HandleFunc("GET /api/excel/sync/status", s.handleSyncStatus)
+	mux.HandleFunc("POST /api/excel/sync/cancel", s.handleSyncCancel)
 	mux.HandleFunc("GET /api/excel/export", s.handleExcelExport)
+
+	// Dev/emulator reset: delete every account Seed Studio created there (never prod).
+	mux.HandleFunc("GET /api/reset/preview", s.handleResetPreview)
+	mux.HandleFunc("POST /api/reset", s.handleReset)
 
 	mux.HandleFunc("GET /api/accounts", s.handleListAccounts)
 	mux.HandleFunc("POST /api/accounts/pause", s.handlePauseAccount)
@@ -289,23 +296,14 @@ func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var events []SyncEvent
-	s.runner.SyncWorkbook(r.Context(), wb, opts, func(e SyncEvent) {
-		events = append(events, e)
-	})
-
-	if !opts.DryRun && len(raw) > 0 {
-		if updated, err := WriteBackWorkbook(raw, wb); err == nil {
-			s.mu.Lock()
-			s.lastExcelRaw = updated
-			s.mu.Unlock()
-		}
+	// The sync runs in the background (a big workbook with media can take many minutes); the dashboard polls
+	// /api/excel/sync/status for its events.
+	job, err := s.startSyncJob(wb, raw, opts)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
 	}
-
-	writeJSON(w, http.StatusOK, map[string]any{
-		"events": events,
-		"stats":  s.vault.Stats(s.vault.ActiveEnv()),
-	})
+	writeJSON(w, http.StatusAccepted, job.snapshot(0))
 }
 
 func (s *Server) handleExcelExport(w http.ResponseWriter, r *http.Request) {

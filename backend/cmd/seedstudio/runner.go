@@ -39,6 +39,14 @@ func NewRunner(vault *Vault, auth *AuthManager, queue *DripQueue) *Runner {
 // post due later would fail when it finally runs. A day of margin is left for the sweep's grace and clock skew.
 const maxPreUploadedQueueDelay = 6 * 24 * time.Hour
 
+// nativeScheduleMinLead and nativeScheduleHorizon keep native SchedulePost inside the server's bounds
+// (SCHEDULED_MIN_LEAD 2m and SCHEDULED_HORIZON 60 days by default) with room for network delay and clock skew;
+// a time outside them goes to the local drip queue instead.
+const (
+	nativeScheduleMinLead = 3 * time.Minute
+	nativeScheduleHorizon = 60*24*time.Hour - time.Hour
+)
+
 var errPreUploadedTooFar = fmt.Errorf("media uploaded in the dashboard can only be scheduled up to 6 days ahead (unattached media expires after 7 days); schedule it from Excel with media_files instead")
 
 func (r *Runner) pace(prof EnvProfile) {
@@ -473,8 +481,8 @@ func (r *Runner) syncPost(ctx context.Context, prof EnvProfile, p *PostRow, medi
 			p.PostType != "gif" &&
 			p.PostType != "reply" &&
 			p.PostType != "quote" &&
-			due.After(time.Now().Add(2*time.Minute)) &&
-			due.Before(time.Now().Add(60*24*time.Hour))
+			due.After(time.Now().Add(nativeScheduleMinLead)) &&
+			due.Before(time.Now().Add(nativeScheduleHorizon))
 
 		if canNativeSchedule {
 			schedID, err := r.schedulePostNative(ctx, prof, p, mediaRoot, due)

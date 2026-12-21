@@ -105,14 +105,34 @@ func TestExcelSyncRefusesWorkbookWithValidationErrors(t *testing.T) {
 		t.Fatalf("real sync with errors: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 	// A dry run still previews.
-	if rec := postJSON(t, h, "/api/excel/sync", `{"posts":true,"dryRun":true}`); rec.Code != http.StatusOK {
-		t.Fatalf("dry run with errors: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	if rec := postJSON(t, h, "/api/excel/sync", `{"posts":true,"dryRun":true}`); rec.Code != http.StatusAccepted {
+		t.Fatalf("dry run with errors: expected 202, got %d: %s", rec.Code, rec.Body.String())
 	}
+	waitForSync(t, srv)
 	// Warnings alone do not block.
+	srv.mu.Lock()
 	srv.lastIssues = []ValidationIssue{{Severity: "warning"}}
 	srv.lastWorkbook = &Workbook{}
-	if rec := postJSON(t, h, "/api/excel/sync", `{"posts":true}`); rec.Code != http.StatusOK {
-		t.Fatalf("real sync with warnings only: expected 200, got %d: %s", rec.Code, rec.Body.String())
+	srv.mu.Unlock()
+	if rec := postJSON(t, h, "/api/excel/sync", `{"posts":true}`); rec.Code != http.StatusAccepted {
+		t.Fatalf("real sync with warnings only: expected 202, got %d: %s", rec.Code, rec.Body.String())
+	}
+	waitForSync(t, srv)
+}
+
+// waitForSync waits for the background Excel sync to finish.
+func waitForSync(t *testing.T, srv *Server) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		job := srv.currentJob()
+		if job == nil || !job.running() {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("sync job did not finish")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

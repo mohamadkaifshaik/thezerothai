@@ -108,7 +108,9 @@
         <div class="btn-group" style="margin-top: 14px;">
           <button id="btnDryRun" class="btn btn-secondary">Dry Run Preview</button>
           <button id="btnSyncRun" class="btn btn-primary">Sync Selected Now</button>
+          <button id="btnSyncCancel" class="btn btn-ghost hidden">Cancel Sync</button>
         </div>
+        <p class="muted">A sync keeps running in the background if you close this tab; reopen the tab to see its progress.</p>
         <pre id="syncLog" class="log-box hidden"></pre>
       </div>
     </section>
@@ -246,6 +248,17 @@
           <button id="btnCopyAllowlist" class="btn btn-secondary">Copy Snippet</button>
         </div>
         <pre id="allowlistSnippet" class="log-box"></pre>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h3>Reset This Environment</h3>
+            <p class="muted">Emulator and dev only. Deletes every account Seed Studio created here through the API's own account deletion (which removes their posts, articles, lists, communities, follows and likes within a few minutes), cancels pending queue items and clears the local vault for this environment. Production can never be reset.</p>
+          </div>
+          <button id="btnReset" class="btn btn-ghost">Reset…</button>
+        </div>
+        <pre id="resetLog" class="log-box hidden"></pre>
       </div>
     </section>
 
