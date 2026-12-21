@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../gen/dzeroth/posts/v1/posts.pbenum.dart' as pb;
+import '../../primitives/overlays/app_sheet.dart';
 
 /// Human-readable label and explanation for `PostView.feed_reason`
 /// (`FEATURE_FEED_EXPLAINER`).
@@ -50,8 +51,9 @@ class FeedReasonChip extends StatelessWidget {
       label: 'Why am I seeing this? $label',
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadius.pill),
-        onTap: () => showModalBottomSheet<void>(
+        onTap: () => showAppSheet<void>(
           context: context,
+          semanticLabel: 'Why am I seeing this?',
           builder: (ctx) => SafeArea(
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.lg),

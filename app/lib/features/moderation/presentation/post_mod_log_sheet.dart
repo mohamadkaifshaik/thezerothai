@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/challenges.pb.dart'
     as mod_proto;
 import 'package:dzeroth/gen/dzeroth/posts/v1/posts.pbenum.dart' as posts_proto;
+import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 
 /// Bottom sheet showing a post's user-visible open moderation log and any active
 /// classification challenge. Sanitized: never shows reporter, challenger, or voter IDs.
@@ -21,9 +22,11 @@ class PostModLogSheet extends StatelessWidget {
     required List<mod_proto.ModLogEntry> entries,
     mod_proto.Challenge? activeChallenge,
   }) {
-    return showModalBottomSheet<void>(
+    // A bottom sheet on a phone, a dialog on the tablet and desktop layouts.
+    return showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
+      semanticLabel: 'Moderation log',
+      tabletScrollable: true,
       builder: (_) => PostModLogSheet(
         entries: entries,
         activeChallenge: activeChallenge,

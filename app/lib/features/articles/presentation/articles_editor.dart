@@ -20,7 +20,7 @@ extension _ArticlesEditor on _ArticlesScreenState {
               if (discard != null)
                 TextButton(
                   onPressed: () async {
-                    final confirmed = await showDialog<bool>(
+                    final confirmed = await showAppMaterialDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: const Text('Discard local draft?'),
