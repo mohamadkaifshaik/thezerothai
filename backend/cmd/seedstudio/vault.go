@@ -24,11 +24,11 @@ type Vault struct {
 // DefaultProfiles returns sensible starting profiles for emulator, dev, and prod.
 func DefaultProfiles() map[EnvName]EnvProfile {
 	return map[EnvName]EnvProfile{
-		EnvEmulator: {
+		EnvEmulator: { //nolint:gosec // G101: the Auth emulator's placeholder key below is not a secret
 			Name:            EnvEmulator,
 			APIURL:          "http://127.0.0.1:8081",
 			ProjectID:       "dzeroth-dev",
-			WebAPIKey:       "fake-emulator-api-key", //nolint:gosec // G101: the Auth emulator's placeholder key, not a secret
+			WebAPIKey:       "fake-emulator-api-key",
 			AuthEmulatorURL: "http://127.0.0.1:9099",
 			ClientHeader:    "web/1",
 			PaceMillis:      100,

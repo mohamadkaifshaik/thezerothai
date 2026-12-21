@@ -205,8 +205,8 @@ func probeAndThumbVideo(videoPath string) (int, int, []byte, error) {
 	}
 	w, h := 1280, 720
 	if _, err := exec.LookPath("ffprobe"); err == nil {
-		out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
-			"-show_entries", "stream=width,height", "-of", "json", videoPath).Output() //nolint:gosec // G702: argv only (no shell) on a local file the founder chose
+		out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0", //nolint:gosec // G702: argv only (no shell) on a local file the founder chose
+			"-show_entries", "stream=width,height", "-of", "json", videoPath).Output()
 		if err == nil {
 			var probe struct {
 				Streams []struct {

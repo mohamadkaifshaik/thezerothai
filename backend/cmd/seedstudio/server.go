@@ -216,7 +216,7 @@ func (s *Server) handleDownloadTemplate(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleExcelUpload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 33<<20)
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
+	if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: body capped by MaxBytesReader above
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid multipart form: " + err.Error()})
 		return
 	}
@@ -342,7 +342,7 @@ func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 101<<20)
-	if err := r.ParseMultipartForm(100 << 20); err != nil {
+	if err := r.ParseMultipartForm(100 << 20); err != nil { //nolint:gosec // G120: body capped by MaxBytesReader above
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "upload parse error: " + err.Error()})
 		return
 	}
