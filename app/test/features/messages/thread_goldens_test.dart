@@ -353,6 +353,16 @@ void main() {
       await expectScreenGolden(tester, '${chat}_menu');
     });
 
+    testWidgets('$chat, scrolled up', (tester) async {
+      await pump(tester, _looks[1]);
+      await tester.drag(
+        find.byKey(ValueKey('bubble-${_id(8)}')),
+        const Offset(0, 360),
+      );
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_scrolled');
+    });
+
     testWidgets('$chat, under a mouse', (tester) async {
       await pump(tester, _looks.last);
       final bubble = find.byKey(ValueKey('bubble-${_id(9)}'));

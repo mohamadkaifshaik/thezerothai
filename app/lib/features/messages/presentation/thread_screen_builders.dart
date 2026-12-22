@@ -255,280 +255,204 @@ extension _ThreadViewBuilders on _ThreadViewState {
       for (final m in outgoing) unique('outgoing-${m.localId}'),
       for (final i in items) unique(i.key),
     ];
-    final indexOfKey = {for (var i = 0; i < keys.length; i++) keys[i]: i};
-    return Stack(
-      alignment: Alignment.topCenter,
-      children: [
-        // Taps and scrolls start with a pointer down: the thread stays hot.
-        Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: (_) => cubit.noteInput(),
-          onPointerSignal: (_) => cubit.noteInput(),
-          child: CustomScrollView(
-            reverse: true,
-            controller: _controller,
-            slivers: [
-              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.sm)),
-              _topWhenShort(state.encrypted, [
-                SliverSemantics(
-                  role: SemanticsRole.list,
-                  label: 'Messages',
-                  sliver: SliverList.builder(
-                    itemCount: outgoing.length + items.length,
-                    findChildIndexCallback: (key) {
-                      if (key is! ValueKey<String>) return null;
-                      return indexOfKey[key.value];
-                    },
-                    itemBuilder: (context, index) {
-                      if (index < outgoing.length) {
-                        final row = outgoing[index];
-                        // Own messages stack: the gap shows only above the
-                        // first of a run.
-                        final olderIsOwn = index + 1 < outgoing.length
-                            ? true
-                            : items.isNotEmpty &&
-                                  items.first is MessageItem &&
-                                  (items.first as MessageItem).message.fromSelf;
-                        return Semantics(
-                          key: ValueKey(keys[index]),
-                          role: SemanticsRole.listItem,
-                          container: true,
-                          child: OutgoingBubble(
-                            message: row,
-                            onRetry: (id) => unawaited(
-                              context.read<MessageComposerCubit>().retry(id),
-                            ),
-                            topGap: olderIsOwn ? AppSpacing.xs : AppSpacing.sm,
-                            quote: switch (replyTarget(
-                              state.entries,
-                              row.replyToMessageId,
-                            )) {
-                              null => null,
-                              final m => replyLines(
-                                quoteOfEntry(m),
-                                peerName: peerName,
-                              ),
-                            },
-                          ),
-                        );
-                      }
-                      final item = items[index - outgoing.length];
-                      // One list item per row, so the list node does not
-                      // absorb the times and day labels.
-                      return Semantics(
-                        key: ValueKey(keys[index]),
-                        role: SemanticsRole.listItem,
-                        container: true,
-                        child: switch (item) {
-                          MessageItem() => _highlighted(
-                            item.message.id,
-                            MessageBubble(
-                              message: item.message,
-                              peerName: peerName,
-                              now: _now,
-                              firstOfGroup: item.firstOfGroup,
-                              lastOfGroup: item.lastOfGroup,
-                              use24Hour: use24Hour,
-                              isMls: placeholders,
-                              seenAt: !placeholders && item.message.id == seenId
-                                  ? conversation!.peerReadAt.toDateTime()
-                                  : null,
-                              linksEnabled:
-                                  !placeholders &&
-                                  messageLinksEnabled(
-                                    conversation,
-                                    item.message,
-                                  ),
-                              onOpenLink: _openLink,
-                              onOpenPost: placeholders ? null : _openPost,
-                              onReport:
-                                  !placeholders &&
-                                      reportsEnabled &&
-                                      conversation != null &&
-                                      canReportMessage(item.message)
-                                  ? (anchor) => unawaited(
-                                      _plainMessageMenu(
-                                        anchor,
-                                        cubit,
-                                        state,
-                                        conversation,
-                                        item.message,
-                                        canReport: true,
-                                      ),
-                                    )
-                                  : null,
-                              onActions: !placeholders && conversation != null
-                                  ? (anchor) => unawaited(
-                                      _plainMessageMenu(
-                                        anchor,
-                                        cubit,
-                                        state,
-                                        conversation,
-                                        item.message,
-                                        canReport: false,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          DaySeparatorItem() => _DaySeparator(
-                            label: formatDaySeparator(item.day, _now),
-                          ),
-                          EncryptedMessageItem() => _replyable(
-                            state,
-                            item.message,
-                            (reply) => MessageBubble.encrypted(
-                              entry: item.message,
-                              peerName: peerName,
-                              now: _now,
-                              firstOfGroup: item.firstOfGroup,
-                              lastOfGroup: item.lastOfGroup,
-                              use24Hour: use24Hour,
-                              // A stranger's link is plain text until accepted.
-                              linksEnabled:
-                                  item.message.mine ||
-                                  (conversation != null &&
-                                      conversation.state !=
-                                          ConversationState
-                                              .CONVERSATION_STATE_REQUEST),
-                              onOpenLink: _openLink,
-                              onOpenPost: _openPost,
-                              onRetry: _retryEncrypted,
-                              onDiscard: (id) =>
-                                  unawaited(_discardEncrypted(id)),
-                              onReply: reply,
-                              quote: switch (item.message.quote) {
-                                null => null,
-                                final q => replyLines(q, peerName: peerName),
-                              },
-                              onOpenQuote: switch (item.message.quote) {
-                                null ||
-                                ReplyQuote(kind: ReplyQuoteKind.gone) => null,
-                                final q => () => unawaited(
-                                  _reveal(
-                                    q.messageId,
-                                    notReached: kReplyTooFarBack,
-                                  ),
-                                ),
-                              },
-                              photo: _photoOf(
-                                cubit.conversationId,
-                                item.message,
-                                // A request's photo waits for a tap.
-                                autoLoad:
-                                    item.message.mine ||
-                                    (conversation != null &&
-                                        conversation.state !=
-                                            ConversationState
-                                                .CONVERSATION_STATE_REQUEST),
-                              ),
-                              onToggleReaction: _canReact(state, item.message)
-                                  ? (emoji) => unawaited(
-                                      _toggleReaction(
-                                        cubit.conversationId,
-                                        item.message,
-                                        emoji,
-                                      ),
-                                    )
-                                  : null,
-                              onReport:
-                                  reportsEnabled &&
-                                      conversation != null &&
-                                      item.message.canReport &&
-                                      !item.message.mine &&
-                                      item.message.state ==
-                                          EncryptedMessageState.visible &&
-                                      isConversationId(item.message.id)
-                                  ? (anchor) => unawaited(
-                                      _encryptedMenu(
-                                        anchor,
-                                        cubit,
-                                        state,
-                                        conversation,
-                                        item.message,
-                                        canReport: true,
-                                      ),
-                                    )
-                                  : null,
-                              onActions:
-                                  conversation != null &&
-                                      messageActions(
-                                        _encryptedFacts(state, item.message),
-                                      ).isNotEmpty
-                                  ? (anchor) => unawaited(
-                                      _encryptedMenu(
-                                        anchor,
-                                        cubit,
-                                        state,
-                                        conversation,
-                                        item.message,
-                                        canReport: false,
-                                      ),
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          UnreadableUnsentItem() => UnreadableUnsentRow(
-                            setAside: item.setAside,
-                            onDelete: _deletingUnreadable.contains(item.handle)
-                                ? null
-                                : () =>
-                                      unawaited(_deleteUnreadable(item.handle)),
-                          ),
-                          SystemLineItem() => SystemLineRow(
-                            line: item.line,
-                            peerName: peerName,
-                          ),
-                          OwnDeviceAlertItem() => OwnDeviceAlert(
-                            onCheckDevices: () => unawaited(
-                              context.push<void>(
-                                AppRouter.encryptionSettingsPath,
-                              ),
-                            ),
-                          ),
-                          EncryptionNoteItem() => const Padding(
-                            padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
-                            child: Center(
-                              child: ConversationEncryptionNote(
-                                encrypted: true,
-                                chatBanner: true,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                          PlaintextBoundaryItem() => const _CentredRow(
-                            child: Text(
-                              kNotEncryptedAboveText,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        },
-                      );
-                    },
-                  ),
-                ),
-                SliverToBoxAdapter(child: _olderFooter(cubit, state)),
-              ]),
-            ],
+    return ThreadList(
+      controller: _controller,
+      keys: keys,
+      topWhenShort: state.encrypted,
+      // Taps and scrolls start with a pointer down: the thread stays hot.
+      onTouched: cubit.noteInput,
+      showNewest: _newest.away || state.pendingNew > 0,
+      newCount: state.encrypted ? _newest.count : state.pendingNew,
+      onNewest: () => _jumpToNewest(cubit),
+      footer: _olderFooter(cubit, state),
+      rowBuilder: (context, index) {
+        if (index < outgoing.length) {
+          final row = outgoing[index];
+          // Own messages stack: the gap shows only above the
+          // first of a run.
+          final olderIsOwn = index + 1 < outgoing.length
+              ? true
+              : items.isNotEmpty &&
+                    items.first is MessageItem &&
+                    (items.first as MessageItem).message.fromSelf;
+          return OutgoingBubble(
+            message: row,
+            onRetry: (id) =>
+                unawaited(context.read<MessageComposerCubit>().retry(id)),
+            topGap: olderIsOwn ? AppSpacing.xs : AppSpacing.sm,
+            quote: switch (replyTarget(state.entries, row.replyToMessageId)) {
+              null => null,
+              final m => replyLines(quoteOfEntry(m), peerName: peerName),
+            },
+          );
+        }
+        final item = items[index - outgoing.length];
+        return switch (item) {
+          MessageItem() => _highlighted(
+            item.message.id,
+            MessageBubble(
+              message: item.message,
+              peerName: peerName,
+              now: _now,
+              firstOfGroup: item.firstOfGroup,
+              lastOfGroup: item.lastOfGroup,
+              use24Hour: use24Hour,
+              isMls: placeholders,
+              seenAt: !placeholders && item.message.id == seenId
+                  ? conversation!.peerReadAt.toDateTime()
+                  : null,
+              linksEnabled:
+                  !placeholders &&
+                  messageLinksEnabled(conversation, item.message),
+              onOpenLink: _openLink,
+              onOpenPost: placeholders ? null : _openPost,
+              onReport:
+                  !placeholders &&
+                      reportsEnabled &&
+                      conversation != null &&
+                      canReportMessage(item.message)
+                  ? (anchor) => unawaited(
+                      _plainMessageMenu(
+                        anchor,
+                        cubit,
+                        state,
+                        conversation,
+                        item.message,
+                        canReport: true,
+                      ),
+                    )
+                  : null,
+              onActions: !placeholders && conversation != null
+                  ? (anchor) => unawaited(
+                      _plainMessageMenu(
+                        anchor,
+                        cubit,
+                        state,
+                        conversation,
+                        item.message,
+                        canReport: false,
+                      ),
+                    )
+                  : null,
+            ),
           ),
-        ),
-        if (state.pendingNew > 0)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: AppSpacing.sm,
-            child: Center(
-              child: Semantics(
-                liveRegion: true,
-                child: FilledButton.icon(
-                  onPressed: () => _jumpToNewest(cubit),
-                  icon: const Icon(Icons.arrow_downward, size: AppIconSize.md),
-                  label: const Text('New messages'),
+          DaySeparatorItem() => _DaySeparator(
+            label: formatDaySeparator(item.day, _now),
+          ),
+          EncryptedMessageItem() => _replyable(
+            state,
+            item.message,
+            (reply) => MessageBubble.encrypted(
+              entry: item.message,
+              peerName: peerName,
+              now: _now,
+              firstOfGroup: item.firstOfGroup,
+              lastOfGroup: item.lastOfGroup,
+              use24Hour: use24Hour,
+              // A stranger's link is plain text until accepted.
+              linksEnabled:
+                  item.message.mine ||
+                  (conversation != null &&
+                      conversation.state !=
+                          ConversationState.CONVERSATION_STATE_REQUEST),
+              onOpenLink: _openLink,
+              onOpenPost: _openPost,
+              onRetry: _retryEncrypted,
+              onDiscard: (id) => unawaited(_discardEncrypted(id)),
+              onReply: reply,
+              quote: switch (item.message.quote) {
+                null => null,
+                final q => replyLines(q, peerName: peerName),
+              },
+              onOpenQuote: switch (item.message.quote) {
+                null || ReplyQuote(kind: ReplyQuoteKind.gone) => null,
+                final q => () => unawaited(
+                  _reveal(q.messageId, notReached: kReplyTooFarBack),
                 ),
+              },
+              photo: _photoOf(
+                cubit.conversationId,
+                item.message,
+                // A request's photo waits for a tap.
+                autoLoad:
+                    item.message.mine ||
+                    (conversation != null &&
+                        conversation.state !=
+                            ConversationState.CONVERSATION_STATE_REQUEST),
+              ),
+              onToggleReaction: _canReact(state, item.message)
+                  ? (emoji) => unawaited(
+                      _toggleReaction(
+                        cubit.conversationId,
+                        item.message,
+                        emoji,
+                      ),
+                    )
+                  : null,
+              onReport:
+                  reportsEnabled &&
+                      conversation != null &&
+                      item.message.canReport &&
+                      !item.message.mine &&
+                      item.message.state == EncryptedMessageState.visible &&
+                      isConversationId(item.message.id)
+                  ? (anchor) => unawaited(
+                      _encryptedMenu(
+                        anchor,
+                        cubit,
+                        state,
+                        conversation,
+                        item.message,
+                        canReport: true,
+                      ),
+                    )
+                  : null,
+              onActions:
+                  conversation != null &&
+                      messageActions(_encryptedFacts(state, item.message))
+                          .isNotEmpty
+                  ? (anchor) => unawaited(
+                      _encryptedMenu(
+                        anchor,
+                        cubit,
+                        state,
+                        conversation,
+                        item.message,
+                        canReport: false,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+          UnreadableUnsentItem() => UnreadableUnsentRow(
+            setAside: item.setAside,
+            onDelete: _deletingUnreadable.contains(item.handle)
+                ? null
+                : () => unawaited(_deleteUnreadable(item.handle)),
+          ),
+          SystemLineItem() => SystemLineRow(
+            line: item.line,
+            peerName: peerName,
+          ),
+          OwnDeviceAlertItem() => OwnDeviceAlert(
+            onCheckDevices: () =>
+                unawaited(context.push<void>(AppRouter.encryptionSettingsPath)),
+          ),
+          EncryptionNoteItem() => const Padding(
+            padding: EdgeInsets.fromLTRB(14, 4, 14, 8),
+            child: Center(
+              child: ConversationEncryptionNote(
+                encrypted: true,
+                chatBanner: true,
+                textAlign: TextAlign.center,
               ),
             ),
           ),
-      ],
+          PlaintextBoundaryItem() => const _CentredRow(
+            child: Text(kNotEncryptedAboveText, textAlign: TextAlign.center),
+          ),
+        };
+      },
     );
   }
 
@@ -574,13 +498,6 @@ extension _ThreadViewBuilders on _ThreadViewState {
         child: bubble,
       ),
     );
-  }
-
-  /// A short encrypted thread starts under the header; a plaintext one sits
-  /// above the composer.
-  static Widget _topWhenShort(bool top, List<Widget> slivers) {
-    final group = SliverMainAxisGroup(slivers: slivers);
-    return top ? SliverTopWhenShort(child: group) : group;
   }
 
   Widget _olderFooter(ThreadCubit cubit, ThreadState state) {

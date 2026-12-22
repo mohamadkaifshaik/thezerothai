@@ -7,6 +7,7 @@ import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart'
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_sender_colors.dart';
+import 'package:dzeroth/features/messages/presentation/thread/newest_button.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_reactions.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
@@ -791,12 +792,53 @@ void main() {
         tester,
         GroupThread(group: aGroup(), items: newest, nextPageToken: 'p2'),
       );
-      await tester.fling(find.byType(ListView), const Offset(0, 4000), 4000);
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 4000),
+        4000,
+      );
       await tester.pumpAndSettle();
       expect(chats.calls, contains('older p2'));
       expect(cubit.state.thread!.items.first.id, 'o1');
       expect(cubit.state.thread!.nextPageToken, '');
-      expect(find.byKey(GroupThreadScreen.jumpKey), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsOneWidget);
+    });
+
+    testWidgets('scrolled up, new messages do not move the text; the button '
+        'counts those of others and goes to them', (tester) async {
+      final t = DateTime.now().subtract(const Duration(hours: 1));
+      List<GroupThreadItem> first(int n) => [
+        for (var i = 0; i < n; i++)
+          textItem(
+            'n$i',
+            'message $i',
+            at: t.add(Duration(seconds: i)),
+            from: i == 41 ? kOwnId : 'u-ada',
+          ),
+      ];
+      final cubit = await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: first(40)),
+      );
+      final scroll = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      scroll.jumpTo(500);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Jump to newest'), findsOneWidget);
+      final read = find.text('message 28');
+      final at = tester.getRect(read);
+
+      chats.refreshed = GroupThread(group: aGroup(), items: first(43));
+      await cubit.refresh();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(read), at);
+      expect(find.byTooltip('2 new messages'), findsOneWidget);
+
+      await tester.tap(find.byKey(NewestButton.buttonKey));
+      await tester.pumpAndSettle();
+      expect(find.text('message 42'), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
     });
 
     testWidgets('an encrypted group waiting for its welcome cannot send', (

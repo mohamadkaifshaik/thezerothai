@@ -1,11 +1,9 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import 'widgets/sliver_top_when_short.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
-import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart'
@@ -105,7 +103,9 @@ import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
 import 'thread/message_menu.dart';
 import 'thread/message_reveal.dart';
+import 'thread/newest_button.dart';
 import 'thread/open_message_link.dart';
+import 'thread/thread_list.dart';
 import 'thread/thread_visibility.dart';
 import 'thread/unsent_actions.dart';
 import 'thread_replies.dart';
@@ -136,9 +136,6 @@ const kRequestDeletedText = 'Request deleted';
 /// sender is not told, and a sender who can still send may message again.
 const kDeleteRequestDetail =
     "They won't be told. If they still can, they may message you again.";
-
-/// How close to the newest message (dp) still counts as "at the bottom".
-const double kThreadAtBottomSlack = 24;
 
 /// Builds the poller of a conversation. [pull] is the cubit's poll; the
 /// default is a [TimerThreadPoller] on the repository's read hold.
@@ -439,6 +436,13 @@ class _ThreadViewState extends State<_ThreadView>
     with WidgetsBindingObserver, ThreadVisibility {
   final ScrollController _controller = ScrollController();
   bool _blocking = false;
+
+  final NewestCount _newest = NewestCount();
+
+  void _countNew(ThreadState state) => _newest.hold([
+    for (final e in state.entries)
+      if (e is DecryptedMessage && !e.mine) e.at,
+  ]);
   late DateTime _now = widget.now ?? DateTime.now();
   RelationshipCubit? _relationship;
 
@@ -617,6 +621,7 @@ class _ThreadViewState extends State<_ThreadView>
   void initState() {
     super.initState();
     _controller.addListener(_onScroll);
+    _countNew(context.read<ThreadCubit>().state);
     // A vault that becomes usable (or stops being) re-runs the cubit's rules.
     _vaultStatus = context.read<EncryptionDevice?>()?.vaultStatus
       ?..addListener(_onVaultChanged);
@@ -673,6 +678,7 @@ class _ThreadViewState extends State<_ThreadView>
     final cubit = context.read<ThreadCubit>();
     final position = _controller.position;
     cubit.setAtBottom(position.pixels <= kThreadAtBottomSlack);
+    if (_newest.scrolled(position.pixels)) setState(() {});
     if (position.maxScrollExtent > 0 &&
         position.pixels >= kPrefetchFraction * position.maxScrollExtent) {
       unawaited(cubit.loadMore());
@@ -782,18 +788,7 @@ class _ThreadViewState extends State<_ThreadView>
 
   void _jumpToNewest(ThreadCubit cubit) {
     cubit.showNew();
-    if (!_controller.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpTo(0);
-    } else {
-      unawaited(
-        _controller.animateTo(
-          0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        ),
-      );
-    }
+    scrollToNewest(context, _controller);
   }
 
   Future<void> _onMenu(
@@ -997,6 +992,7 @@ class _ThreadViewState extends State<_ThreadView>
                     a.encryptedHasMore != b.encryptedHasMore,
                 listener: (context, state) {
                   if (widget.now == null) _now = DateTime.now();
+                  _countNew(state);
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => _maybeFill(),
                   );

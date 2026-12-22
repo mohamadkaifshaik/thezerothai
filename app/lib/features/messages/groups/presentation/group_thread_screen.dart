@@ -26,7 +26,9 @@ import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
 import '../../presentation/thread/message_menu.dart';
 import '../../presentation/thread/message_reveal.dart';
+import '../../presentation/thread/newest_button.dart';
 import '../../presentation/thread/open_message_link.dart';
+import '../../presentation/thread/thread_list.dart';
 import '../../presentation/thread/thread_visibility.dart';
 import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
@@ -48,10 +50,6 @@ import 'group_side_boxes.dart';
 
 /// The avatar beside the last bubble of an incoming run.
 const double kGroupFeedAvatar = 28;
-
-/// Scrolled further than this from the newest message, the feed shows the
-/// jump-to-newest button.
-const double kGroupFeedJumpThreshold = 320;
 
 /// `/messages/groups/<id>`: one group's thread with the shared
 /// [MessageInputBar] (the same field, keys and Enter rules as a one-to-one
@@ -79,9 +77,6 @@ class GroupThreadScreen extends StatefulWidget {
   final VoidCallback onOpenInfo;
   final VoidCallback onBack;
   final DateTime Function() now;
-
-  /// Key of the jump-to-newest button.
-  static const jumpKey = ValueKey('group-jump-newest');
 
   /// Key of the notice of a group stopped at an update it can't apply.
   static const repairKey = ValueKey('group-repair-notice');
@@ -113,11 +108,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   String? _unreadFrom;
   int _unreadCount = 0;
 
-  /// Newest message id seen while at the bottom, and how many arrived since
-  /// the person scrolled away from it.
-  String? _newestSeen;
-  int _newWhileAway = 0;
-  bool _away = false;
+  final NewestCount _newest = NewestCount();
 
   /// The jump to a quote's original.
   late final MessageReveal _jump = MessageReveal(
@@ -186,13 +177,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
-    final away = position.pixels > kGroupFeedJumpThreshold;
-    if (away != _away) {
-      setState(() {
-        _away = away;
-        if (!away) _newWhileAway = 0;
-      });
-    }
+    if (_newest.scrolled(position.pixels)) setState(() {});
     // The list is reversed: its max extent is the oldest loaded message.
     if (position.pixels >= position.maxScrollExtent - 600) {
       unawaited(context.read<GroupThreadCubit>().loadOlder());
@@ -209,29 +194,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       _unreadFrom = groupUnreadAnchor(thread.items, unread);
       _unreadCount = _unreadFrom == null ? 0 : unread;
     }
-    final items = thread.items;
-    if (items.isEmpty) return;
-    final newest = items.last.id;
-    final before = _newestSeen;
-    _newestSeen = newest;
-    if (before == null || before == newest || !_away) return;
-    var added = 0;
-    for (var i = items.length - 1; i >= 0 && items[i].id != before; i--) {
-      if (!items[i].mine && items[i].kind != GroupItemKind.system) added++;
-    }
-    if (added > 0) setState(() => _newWhileAway += added);
+    _newest.hold([
+      for (final i in thread.items)
+        if (!i.mine && i.kind != GroupItemKind.system)
+          i.message.createdAt.toDateTime(),
+    ]);
   }
 
   void _jumpToNewest() {
-    setState(() => _newWhileAway = 0);
-    if (!_scroll.hasClients) return;
-    unawaited(
-      _scroll.animateTo(
-        0,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    scrollToNewest(context, _scroll);
   }
 
   /// Goes to [id] (a reply's original) and tints it.
@@ -500,12 +471,6 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                 encrypted: thread.encrypted,
               );
               final byId = {for (final i in shown) i.id: i};
-              // A new message shifts every index: the keyed lookup lets each
-              // row keep its element (and a loaded photo) instead of
-              // rebuilding the whole visible feed.
-              final indexOfKey = {
-                for (var i = 0; i < rows.length; i++) rows[i].key: i,
-              };
               return Column(
                 children: [
                   if (thread.encrypted && !thread.joined)
@@ -525,54 +490,26 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                       !(thread.trust?.trusted ?? true))
                     const _Notice(text: kGroupUntrusted),
                   Expanded(
-                    child: Listener(
-                      behavior: HitTestBehavior.translucent,
-                      onPointerDown: (_) => cubit.noteInput(),
-                      onPointerSignal: (_) => cubit.noteInput(),
-                      child: Stack(
-                        children: [
-                          ListView.builder(
-                            controller: _scroll,
-                            reverse: true,
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            itemCount:
-                                rows.length + (state.loadingOlder ? 1 : 0),
-                            findChildIndexCallback: (key) =>
-                                key is ValueKey<String>
-                                ? indexOfKey[key.value]
-                                : null,
-                            itemBuilder: (context, i) {
-                              if (i == rows.length) {
-                                return const Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: Center(
-                                    child: SizedBox.square(
-                                      dimension: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              final row = rows[i];
-                              return KeyedSubtree(
-                                key: ValueKey(row.key),
-                                child: _row(context, cubit, thread, row, byId),
-                              );
-                            },
-                          ),
-                          if (_away)
-                            PositionedDirectional(
-                              end: 12,
-                              bottom: 12,
-                              child: _JumpButton(
-                                count: _newWhileAway,
-                                onPressed: _jumpToNewest,
+                    child: ThreadList(
+                      controller: _scroll,
+                      keys: [for (final r in rows) r.key],
+                      topWhenShort: false,
+                      onTouched: cubit.noteInput,
+                      showNewest: _newest.away,
+                      newCount: _newest.count,
+                      onNewest: _jumpToNewest,
+                      footer: state.loadingOlder
+                          ? const Padding(
+                              padding: EdgeInsets.all(AppSpacing.md),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                            )
+                          : const SizedBox(height: AppSpacing.sm),
+                      rowBuilder: (context, i) =>
+                          _row(context, cubit, thread, rows[i], byId),
                     ),
                   ),
                   SafeArea(
@@ -1119,40 +1056,6 @@ class _EncryptionNote extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The round jump-to-newest button, with the count of messages that arrived
-/// while scrolled up.
-class _JumpButton extends StatelessWidget {
-  const _JumpButton({required this.count, required this.onPressed});
-
-  final int count;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Semantics(
-      liveRegion: count > 0,
-      child: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        backgroundColor: AppPalette.teal,
-        textColor: AppPalette.navy,
-        child: Material(
-          color: theme.colorScheme.surfaceContainerHigh,
-          shape: const CircleBorder(),
-          elevation: 2,
-          child: IconButton(
-            key: GroupThreadScreen.jumpKey,
-            tooltip: count > 0 ? '$count new messages' : 'Jump to newest',
-            icon: const Icon(Icons.keyboard_arrow_down),
-            onPressed: onPressed,
           ),
         ),
       ),

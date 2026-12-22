@@ -20,6 +20,9 @@ import 'package:dzeroth/features/messages/presentation/widgets/not_encrypted_not
 import 'package:dzeroth/features/messages/presentation/widgets/request_banner.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import 'package:dzeroth/features/messages/presentation/thread/newest_button.dart';
+import 'package:dzeroth/features/messages/presentation/thread/thread_list.dart'
+    show kThreadAtBottomSlack;
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -363,7 +366,7 @@ void main() {
   });
 
   group('polling', () {
-    testWidgets('a new message at the bottom appears with no jump or pill', (
+    testWidgets('a new message at the bottom appears with no jump or button', (
       tester,
     ) async {
       current = snap(run(1, 20));
@@ -378,10 +381,10 @@ void main() {
 
       expect(find.text('m21'), findsOneWidget);
       expect(position(tester).pixels, 0);
-      expect(find.text('New messages'), findsNothing);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
     });
 
-    testWidgets('scrolled up: the list stays, a pill shows; the pill jumps', (
+    testWidgets('scrolled up: the list stays, a button shows; it jumps', (
       tester,
     ) async {
       current = snap(run(1, 20));
@@ -401,17 +404,17 @@ void main() {
       expect(position(tester).pixels, before);
       expect(tester.getTopLeft(find.text('m10')), topLeft);
       expect(find.text('m21'), findsNothing);
-      expect(find.text('New messages'), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsOneWidget);
 
-      await tester.tap(find.text('New messages'));
+      await tester.tap(find.byKey(NewestButton.buttonKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('New messages'), findsNothing);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
       expect(find.text('m21'), findsOneWidget);
       expect(position(tester).pixels, 0);
     });
 
-    testWidgets('scrolling back to the bottom shows them without the pill', (
+    testWidgets('scrolling back to the bottom shows them without the button', (
       tester,
     ) async {
       current = snap(run(1, 20));
@@ -423,12 +426,12 @@ void main() {
           .thenAnswer((_) async => const PollResult(newMessages: true));
       await pull();
       await tester.pumpAndSettle();
-      expect(find.text('New messages'), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsOneWidget);
 
       position(tester).jumpTo(0);
       await tester.pumpAndSettle();
 
-      expect(find.text('New messages'), findsNothing);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
       expect(find.text('m21'), findsOneWidget);
     });
 
