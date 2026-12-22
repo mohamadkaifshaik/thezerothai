@@ -172,6 +172,13 @@ abstract interface class SecureVault {
     MessageRowCache? cache,
   });
 
+  /// One part of the encrypted file [objectId], or null when it is not here.
+  Future<Uint8List?> mediaPart(String objectId, int part);
+
+  /// The files whose message is not written yet, oldest first. One that no
+  /// longer opens under the vault key is left out.
+  Future<List<StoredMediaSend>> mediaSends();
+
   /// Returns up to [limit] stored messages whose `expires_at` is <= [nowMicros]
   /// and whose sealed `content` has not yet been wiped. Reads no sealed column
   /// beyond returning ids/conversationIds.
@@ -422,6 +429,41 @@ abstract interface class VaultTx {
   Future<void> deleteOutbox(String idempotencyKey);
   Future<void> holdOutbox(String key, DateTime until, Duration delay);
   Future<void> putSetting(String key, Uint8List value);
+
+  /// Keeps a part of the encrypted file [objectId] of a message that is stored
+  /// here with its content; for any other message it keeps nothing, so a slow
+  /// download cannot bring back the file of a message that is gone. The file
+  /// goes with the content of its message, whichever call takes that away.
+  /// Answers whether it was kept.
+  Future<bool> putMediaPart(
+    String conversationId,
+    String messageId,
+    String objectId, {
+    required Uint8List bytes,
+    required int storedAtMicros,
+    int part = 0,
+  });
+
+  /// Saves a file to send, with its [parts]. The write that puts a message
+  /// with this local id into the outbox takes the row away and gives the file
+  /// to that message.
+  Future<void> putMediaSend(StoredMediaSend send, List<Uint8List> parts);
+
+  /// The server named the file of the send [localId] [objectId]; [content] is
+  /// what the message says now. Nothing when there is no such send.
+  Future<void> nameMediaSend(
+    String localId,
+    String objectId,
+    Uint8List content,
+  );
+
+  /// Drops a send and its file.
+  Future<void> deleteMediaSend(String localId);
+
+  /// Deletes the files that belong to no message, waiting row or send, and
+  /// then the oldest until the rest takes at most [maxBytes] (a file still to
+  /// be sent stays).
+  Future<void> sweepMedia({required int maxBytes});
 
   /// Deletes every setting whose key starts with [prefix] (not empty).
   Future<void> deleteSettings(String prefix);

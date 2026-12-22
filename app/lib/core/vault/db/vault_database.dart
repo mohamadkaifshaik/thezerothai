@@ -15,7 +15,8 @@ part 'vault_database.g.dart';
 // message id, the local id), sort keys, message state, check and kind, the
 // outbox stage, `mine`, generation, epoch (and the other pair columns: marks,
 // member `since`, sent digests), the provisional flag and time, the member
-// side, the owner uid and the schema version. Every other
+// side, the owner uid and the schema version. `vault_media.bytes` is sealed
+// under the photo's own key, which is inside the sealed message. Every other
 // column holds `VaultCipher.seal(vaultSealLabel(table, column),
 // vaultRowKey(parts), bytes)`.
 
@@ -344,21 +345,105 @@ class VaultSettings extends Table {
   Set<Column> get primaryKey => {settingKey};
 }
 
+/// The encrypted files of the messages kept here (version 5), each cut into
+/// parts of at most 1 MiB. A file lives as long as the text of its message:
+/// [kVaultMediaTriggersSql] deletes it in the statement that takes the content
+/// away, whoever runs it, an older app included.
+@DataClassName('VaultMediaRow')
+@TableIndex.sql(kVaultMediaByMessageSql)
+class VaultMedia extends Table {
+  @override
+  String get tableName => 'vault_media';
+
+  /// Clear: the server's object id; until the upload has one, the local id.
+  TextColumn get objectId => text()();
+  IntColumn get part => integer()();
+  TextColumn get conversationId => text()();
+
+  /// Clear: the message it belongs to; for one on its way the id it will have
+  /// (`vault_outbox.expected_message_id`), before that the local id.
+  TextColumn get messageId => text()();
+
+  /// Clear: the send it came from; NULL for a downloaded file.
+  TextColumn get localId => text().nullable()();
+
+  /// Clear: when it was stored (microseconds); the oldest go first when the
+  /// files take too much room.
+  IntColumn get storedAt => integer()();
+
+  /// Ciphertext as the server has it. Its key is in the message only.
+  BlobColumn get bytes => blob()();
+
+  @override
+  Set<Column> get primaryKey => {objectId, part};
+}
+
+/// Files on their way to the server whose message is not written yet
+/// (version 5). The row goes in the write that puts the message into
+/// `vault_outbox`, so after a crash a file is sent once.
+@DataClassName('VaultMediaSendRow')
+class VaultMediaSends extends Table {
+  @override
+  String get tableName => 'vault_media_sends';
+
+  TextColumn get localId => text()();
+  TextColumn get conversationId => text()();
+
+  /// Clear: [vaultSortKey] of the time it was added and the local id.
+  TextColumn get sortKey => text()();
+
+  /// Sealed: what the message will say, the file's key included.
+  BlobColumn get content => blob()();
+
+  @override
+  Set<Column> get primaryKey => {localId};
+}
+
+const String kVaultMediaByMessageSql =
+    'CREATE INDEX IF NOT EXISTS vault_media_by_message '
+    'ON vault_media (conversation_id, message_id)';
+
+/// The version 5 triggers, `IF NOT EXISTS` so the step can run again.
+const List<String> kVaultMediaTriggersSql = [
+  'CREATE TRIGGER IF NOT EXISTS vault_media_content_gone '
+      'AFTER UPDATE OF content ON vault_messages WHEN NEW.content IS NULL '
+      'BEGIN DELETE FROM vault_media WHERE '
+      'conversation_id = NEW.conversation_id AND message_id = NEW.message_id; '
+      'END',
+  'CREATE TRIGGER IF NOT EXISTS vault_media_message_gone '
+      'AFTER DELETE ON vault_messages '
+      'BEGIN DELETE FROM vault_media WHERE '
+      'conversation_id = OLD.conversation_id AND message_id = OLD.message_id; '
+      'END',
+  // The message of a file is on its way: the file is that message's from here,
+  // under the id it gets, and there is nothing left to send twice.
+  'CREATE TRIGGER IF NOT EXISTS vault_media_queued '
+      'AFTER INSERT ON vault_outbox WHEN NEW.local_id IS NOT NULL '
+      'BEGIN UPDATE vault_media SET message_id = NEW.expected_message_id '
+      'WHERE local_id = NEW.local_id; '
+      'DELETE FROM vault_media_sends WHERE local_id = NEW.local_id; END',
+  // A send given up: its file, unless the trigger above just gave it away.
+  'CREATE TRIGGER IF NOT EXISTS vault_media_send_gone '
+      'AFTER DELETE ON vault_media_sends '
+      'BEGIN DELETE FROM vault_media WHERE '
+      'local_id = OLD.local_id AND message_id = OLD.local_id; END',
+];
+
 /// The version stamped into `vault_meta`: the OLDEST schema whose app may
 /// still open this file. An app refuses a file stamped above its own.
 ///
-/// It stays at 3 while the SQL is at [kVaultSqlVersion] 4: version 4 only adds
-/// columns and indexes a version 3 app ignores, so the app can be rolled back
+/// It stays at 3 while the SQL is at [kVaultSqlVersion] 5: versions 4 and 5
+/// only add columns, indexes, tables and triggers a version 3 app ignores, so the app can be rolled back
 /// without locking anyone out of their messages. What a rolled-back app leaves
 /// undone is put right at the next version 4 open (`VaultTx.wipeLeftoverEdits`
 /// and `ControlRepair`). Raise it only for a change an older app must not touch.
 const int kVaultSchemaVersion = 3;
 
 /// SQLite's `user_version`, which decides whether [VaultDatabase.migration]
-/// runs. A version 3 app sets it back to 3 when it opens the file, so the
-/// step to 4 runs again after every rollback: each part of it must be safe to
-/// repeat.
-const int kVaultSqlVersion = 4;
+/// runs. An older app sets it back to its own when it opens the file, so the
+/// later steps run again after every rollback: each part of them must be safe
+/// to repeat.
+const int kVaultSqlVersion = 5;
 
 /// The version 4 indexes, `IF NOT EXISTS` so the step can run again.
 const String kVaultMessagesByTargetSql =
@@ -401,6 +486,7 @@ const String kVaultSentinel = 'dzeroth.vault.sentinel.v1';
 /// - `vault_messages`: `[conversationId, messageId]`
 /// - `vault_outbox`: `[idempotencyKey]`
 /// - `vault_settings`: `[settingKey]`
+/// - `vault_media_sends`: `[localId]`
 ///
 /// Changing it, or a table's key parts, orphans every sealed value.
 String vaultRowKey(List<String> parts) =>
@@ -458,6 +544,8 @@ String vaultDatabaseNameForAlias(String alias) =>
     VaultMessages,
     VaultOutbox,
     VaultSettings,
+    VaultMedia,
+    VaultMediaSends,
   ],
 )
 class VaultDatabase extends _$VaultDatabase {
@@ -473,7 +561,10 @@ class VaultDatabase extends _$VaultDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (m) => m.createAll(),
+    onCreate: (m) async {
+      await m.createAll();
+      await _addMediaTriggers();
+    },
     onUpgrade: (m, from, to) async {
       // Additive SQL only: steps ADD tables and columns (never rename, drop
       // or rewrite: sealed values are bound to table, column and row key
@@ -528,12 +619,24 @@ class VaultDatabase extends _$VaultDatabase {
           await customStatement(sql);
         }
       }
+      if (from < 5) {
+        await m.createTable(vaultMedia);
+        await m.createTable(vaultMediaSends);
+        await customStatement(kVaultMediaByMessageSql);
+        await _addMediaTriggers();
+      }
     },
     // Deleted rows are overwritten with zeros instead of lingering in free
     // pages (on Android it is also set by the connection's setup callback,
     // before the schema is created). Per connection, so set on every open.
     beforeOpen: (_) => customStatement('PRAGMA secure_delete = ON'),
   );
+
+  Future<void> _addMediaTriggers() async {
+    for (final sql in kVaultMediaTriggersSql) {
+      await customStatement(sql);
+    }
+  }
 
   /// `ALTER TABLE ... ADD COLUMN`, unless [column] is already there (a
   /// previous attempt added it and stopped before `user_version` moved).
@@ -574,6 +677,8 @@ class VaultDatabase extends _$VaultDatabase {
     vaultSent,
     vaultDevice,
     vaultSettings,
+    vaultMedia,
+    vaultMediaSends,
     vaultMeta,
   ];
 

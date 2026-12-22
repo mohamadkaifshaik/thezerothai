@@ -179,18 +179,16 @@ void main() {
       expect(cubit.state.replyToMessageId, '');
     });
 
-    test('a photo goes out as the reply, with its caption; a refused one keeps '
-        'the reply', () async {
-      port.queueSendOutcomes([_refused(SendProblem.retryable)]);
+    test('a photo takes the reply and its caption along', () async {
       final cubit = make()
         ..startReply(_id(1))
         ..textChanged('look');
-      await cubit.sendPhoto(pb.MessageMedia(objectId: 'o'));
+      final words = cubit.photoWords;
+      expect(words, (caption: 'look', replyTo: _id(1)));
       expect(cubit.state.replyToMessageId, _id(1));
-      await cubit.sendPhoto(pb.MessageMedia(objectId: 'o'));
-      expect(port.sent.last.text, 'look');
-      expect(port.sentReplies[port.sent.last.localId], _id(1));
+      cubit.photoTaken(words);
       expect(cubit.state.replyToMessageId, '');
+      expect(cubit.state.draft.text, isEmpty);
     });
 
     test('the chat turns out not to be encrypted: nothing goes out, and the '

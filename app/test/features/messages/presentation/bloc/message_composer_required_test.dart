@@ -1,11 +1,6 @@
-import 'dart:typed_data';
-
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/message_composer_cubit.dart';
-import 'package:dzeroth/features/messages/presentation/messaging_error_messages.dart';
-import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import 'package:fixnum/fixnum.dart' show Int64;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../support/fakes/fake_encrypted_messaging.dart';
@@ -191,13 +186,6 @@ void main() {
   });
   // Audit PR 3.7: a photo goes only through the port, in an encrypted chat.
   group('photos', () {
-    final media = pb.MessageMedia(
-      objectId: 'c/$_conv/abc',
-      mediaKey: Uint8List(32),
-      mimeType: 'image/jpeg',
-      sizeBytes: Int64(100),
-    );
-
     MessageComposerCubit build(
       FakeEncryptedMessaging? port, {
       bool encrypted = true,
@@ -226,38 +214,29 @@ void main() {
     test('the field text goes as the caption and is cleared', () async {
       final port = FakeEncryptedMessaging();
       addTearDown(port.dispose);
-      final cubit = build(port);
-      cubit.textChanged('look');
-      await cubit.sendPhoto(media);
-      final sent = port.sent.single;
-      expect(sent.text, 'look');
-      expect(port.sentMedia[sent.localId], media);
+      final cubit = build(port)..textChanged('look');
+      final words = cubit.photoWords;
+      expect(words.caption, 'look');
+      cubit.photoTaken(words);
       expect(cubit.state.draft.text, isEmpty);
-      expect(cubit.state.isSending, isFalse);
+      expect(cubit.photoWords.caption, isEmpty);
     });
 
-    test('a caption too long for a photo stays in the field', () async {
+    test('a caption too long for a photo stays in the field; so does what was '
+        'typed meanwhile', () async {
       final port = FakeEncryptedMessaging();
       addTearDown(port.dispose);
-      final cubit = build(port);
-      cubit.textChanged('a' * 2000);
-      await cubit.sendPhoto(media);
-      expect(port.sent.single.text, isEmpty);
+      final cubit = build(port)..textChanged('a' * 2000);
+      expect(cubit.photoWords.caption, isEmpty);
+      cubit.photoTaken(cubit.photoWords);
       expect(cubit.state.draft.text, 'a' * 2000);
-    });
 
-    test('notEncrypted: nothing goes out, and the reason shows', () async {
-      final port = FakeEncryptedMessaging()
-        ..nextSendOutcome = const SendOutcome(SendOutcomeKind.notEncrypted);
-      addTearDown(port.dispose);
-      final cubit = build(port);
       cubit.textChanged('look');
-      await cubit.sendPhoto(media);
-      expect(cubit.state.draft.text, 'look');
-      expect(
-        messagingErrorMessage(cubit.state.error!),
-        'Photos can be sent only in encrypted chats.',
-      );
+      final words = cubit.photoWords;
+      cubit
+        ..textChanged('look here')
+        ..photoTaken(words);
+      expect(cubit.state.draft.text, 'look here');
     });
   });
 }

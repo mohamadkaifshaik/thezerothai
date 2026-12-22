@@ -30,6 +30,7 @@ import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
+import '../../presentation/thread/media_send_rows.dart';
 import '../../presentation/thread/copy_message.dart';
 import '../../presentation/thread/message_menu.dart';
 import '../../presentation/thread/message_selection.dart';
@@ -280,21 +281,25 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   Future<void> _sendPhoto(GroupThreadCubit cubit) async {
     final thread = cubit.state.thread;
     if (thread == null || !thread.encrypted) return;
-    await _photo.pick(context, ChatScope.group(thread.group.id), (media) async {
-      final draft = analyzeMessageDraft(_controller.text, encrypted: true);
-      final caption = draft.canPost ? photoCaptionOf(draft.text) : '';
-      final ok = await cubit.sendPhoto(
-        media,
-        caption: caption,
-        replyTo: _replyTo?.id ?? '',
-      );
-      if (!ok || !mounted) return;
-      setState(() {
-        if (caption.isNotEmpty) _controller.clear();
-        _replyTo = null;
-      });
-      _jumpToNewest();
-    });
+    await _photo.pick(
+      context,
+      ChatScope.group(thread.group.id),
+      words: () {
+        final draft = analyzeMessageDraft(_controller.text, encrypted: true);
+        return (
+          caption: draft.canPost ? photoCaptionOf(draft.text) : '',
+          replyTo: _replyTo?.id ?? '',
+        );
+      },
+      taken: (words) {
+        setState(() {
+          if (words.caption.isNotEmpty) _controller.clear();
+          _replyTo = null;
+        });
+        cubit.noteInput();
+        _jumpToNewest();
+      },
+    );
   }
 
   /// What decides the menu of [item].
@@ -584,25 +589,54 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                 !(thread.trust?.trusted ?? true))
                               const _Notice(text: kGroupUntrusted),
                             Expanded(
-                              child: ThreadList(
-                                controller: _scroll,
-                                keys: [for (final r in rows) r.key],
-                                topWhenShort: true,
-                                onTouched: cubit.noteInput,
-                                newest: _newest,
-                                onNewest: _jumpToNewest,
-                                footer: state.loadingOlder
-                                    ? const Padding(
-                                        padding: EdgeInsets.all(AppSpacing.md),
-                                        child: Center(
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
+                              child: MediaSendsBuilder(
+                                scope: thread.encrypted
+                                    ? ChatScope.group(thread.group.id)
+                                    : null,
+                                builder: (context, photos) => ThreadList(
+                                  controller: _scroll,
+                                  keys: [
+                                    for (final p in photos)
+                                      'photo-${p.localId}',
+                                    for (final r in rows) r.key,
+                                  ],
+                                  topWhenShort: true,
+                                  onTouched: cubit.noteInput,
+                                  newest: _newest,
+                                  onNewest: _jumpToNewest,
+                                  footer: state.loadingOlder
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(
+                                            AppSpacing.md,
                                           ),
+                                          child: Center(
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox(height: AppSpacing.sm),
+                                  rowBuilder: (context, i) => i < photos.length
+                                      ? MediaSendBubble(
+                                          send: photos[i],
+                                          now: widget.now(),
+                                          onOpenLink: (uri) =>
+                                              unawaited(_openLink(uri)),
+                                          quote: _quote(
+                                            context,
+                                            thread,
+                                            photos[i].content.replyToMessageId,
+                                            byId,
+                                          ),
+                                        )
+                                      : _row(
+                                          context,
+                                          cubit,
+                                          thread,
+                                          rows[i - photos.length],
+                                          byId,
                                         ),
-                                      )
-                                    : const SizedBox(height: AppSpacing.sm),
-                                rowBuilder: (context, i) =>
-                                    _row(context, cubit, thread, rows[i], byId),
+                                ),
                               ),
                             ),
                             ValueListenableBuilder<TextEditingValue>(
@@ -910,6 +944,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
               key: ValueKey('photo-${item.media!.objectId}'),
               scope: ChatScope.group(group.id),
               media: item.media!,
+              messageId: item.id,
             ),
       onToggleReaction: thread.encrypted && !placeholder && _canSend(thread)
           ? (emoji) => unawaited(_toggleReaction(cubit, item, emoji))

@@ -99,8 +99,7 @@ import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
 import 'groups_wiring.dart';
-import '../features/messages/data/chat_images_repository.dart';
-import '../features/messages/domain/chat_images.dart';
+import 'chat_media_wiring.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -909,19 +908,16 @@ Future<Widget> bootstrap(
 
   // Encrypted chat images (flag `chat_media`, messaging phase 3.7): only
   // where the vault is supported (photos go only in encrypted chats).
-  final chatImages = e2eeVaultSupported
-      ? ChatImages(
-          api: ChatImagesRepository(
-            apiClient: apiClient,
-            gate: buildServiceGate(
-              onboardingBloc,
-              kFeatureChatMedia,
-              onUnexpectedError: reportUnexpectedError,
-            ),
-            httpClient: http.Client(),
-          ),
+  final chatMedia = e2eeVaultSupported
+      ? buildChatMedia(
+          apiClient: apiClient,
+          onboardingBloc: onboardingBloc,
+          vaultSession: vaultSession,
           engine: engine,
-          newKey: const Uuid().v4,
+          conversations: encryptedMessaging,
+          groups: groupChats,
+          onlineChanges: networkTypeService.onlineChanges,
+          onUnexpectedError: reportUnexpectedError,
         )
       : null;
 
@@ -1055,7 +1051,7 @@ Future<Widget> bootstrap(
     flagsRefresh: resumeFlags,
     encryptedMessaging: encryptedMessaging,
     groupChats: groupChats,
-    chatImages: chatImages,
+    chatMedia: chatMedia,
   );
   // Photo editor faces load after the first frame, so the web
   // app does not download them before it can draw.

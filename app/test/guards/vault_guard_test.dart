@@ -127,6 +127,7 @@ const Map<String, Map<String, int>> _vaultDebugHookDeclarations = {
 const Map<String, Map<String, String>> _allowedToStrings = {
   'lib/core/vault/vault_models.dart': {
     'StoredMessage': "=> 'StoredMessage(\$conversationId, \$messageId)';",
+    'StoredMediaSend': "=> 'StoredMediaSend(\$localId)';",
     'OutboxItem': "=> 'OutboxItem(\$idempotencyKey)';",
     'GroupRecord': "=> 'GroupRecord(\$conversationId)';",
     'OutboxRead': "=> 'OutboxRead(\${items.length} items, \${unreadableKeys.length} unreadable)';",
@@ -1048,11 +1049,12 @@ void main() {
     final src = File('lib/core/vault/db/vault_database.dart')
         .readAsStringSync();
 
-    test('kVaultSchemaVersion is 3 and vaultTables has the ten tables', () {
+    test('kVaultSchemaVersion is 3 and vaultTables has the twelve tables', () {
       expect(vaultSchemaVersion(src), 3);
       final tables = vaultTableNames(src);
-      expect(tables, hasLength(10));
-      expect(tables.toSet(), hasLength(10));
+      expect(tables, hasLength(12));
+      expect(tables, containsAll(['vaultMedia', 'vaultMediaSends']));
+      expect(tables.toSet(), hasLength(12));
       expect(tables, contains('vaultGroups'));
       expect(tables, contains('vaultGroupStates'));
     });

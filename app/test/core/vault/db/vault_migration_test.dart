@@ -70,6 +70,8 @@ const List<String> _allTables = [
   'vault_messages',
   'vault_outbox',
   'vault_settings',
+  'vault_media',
+  'vault_media_sends',
 ];
 
 typedef _Dump = Map<String, List<Map<String, Object?>>>;
@@ -769,7 +771,7 @@ void main() {
   });
 
   test('an upgraded v1 file has the same schema as a fresh v2 database, '
-      'across all ten tables', () async {
+      'across all tables', () async {
     Future<Map<String, Object?>> shape(String path) async {
       final executor = NativeDatabase(File(path));
       await executor.ensureOpen(_ReadOnlyUser(2));
@@ -838,7 +840,7 @@ void main() {
     expect(cipher.openCalls, 0);
   });
 
-  test('wipe empties all ten tables', () async {
+  test('wipe empties all tables', () async {
     final path = await v1File();
     final vault = await open(path);
     await vault.transaction((tx) async {
@@ -872,6 +874,15 @@ void main() {
         ),
       );
       await tx.addSent('c1', const MlsPair(5, 0), 'ab' * 32);
+      await tx.putMediaSend(
+        StoredMediaSend(
+          localId: 'l1',
+          conversationId: 'c1',
+          createdAtMicros: 1,
+          content: _b('c'),
+        ),
+        [_b('file')],
+      );
     });
     await vault.close();
     final reopened = await open(path);
@@ -880,12 +891,12 @@ void main() {
     expect(
       seen.values.where((c) => c == 0),
       isEmpty,
-      reason: 'all ten hold rows',
+      reason: 'all hold rows',
     );
 
     await reopened.wipe();
     final after = await counts(path, 2);
-    expect(after.keys, hasLength(10));
+    expect(after.keys, hasLength(_allTables.length));
     expect(after.values, everyElement(0));
   });
 }

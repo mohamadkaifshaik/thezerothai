@@ -164,6 +164,15 @@ class FakeGroupChats implements GroupChats {
     );
   });
 
+  @override
+  Future<void> sendMedia(
+    String groupId,
+    String localId,
+    pb.MessageMedia media, {
+    String caption = '',
+    String replyTo = '',
+  }) => _do('sendMedia $localId $caption', () {});
+
   /// Group messages deleted for this person only.
   final Set<String> hidden = {};
 

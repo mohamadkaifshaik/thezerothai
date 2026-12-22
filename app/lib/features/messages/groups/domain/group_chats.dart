@@ -1268,35 +1268,23 @@ class GroupChats {
   }
 
   /// Sends [text] to [group] (encrypted when the group is).
-  Future<bool> send(
-    pb.Group group,
-    String text, {
-    String replyTo = '',
-    pb.MessageMedia? media,
-  }) async {
+  Future<bool> send(pb.Group group, String text, {String replyTo = ''}) async {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
       if (await _queues(group.id)) {
         return _queue(
           group.id,
-          (crypto, id) => crypto.queueText(
-            group.id,
-            id,
-            text,
-            replyTo: replyTo,
-            media: media,
-          ),
+          (crypto, id) =>
+              crypto.queueText(group.id, id, text, replyTo: replyTo),
         );
       }
       final crypto = _requireCrypto();
-      await crypto.sendText(group.id, text, replyTo: replyTo, media: media);
+      await crypto.sendText(group.id, text, replyTo: replyTo);
       // After a send, as one-to-one chats: the leaf renewal when due.
       unawaited(
         crypto.selfUpdateIfDue(group.id).then((_) {}, onError: (Object _) {}),
       );
       return false;
     }
-    // A photo goes only inside an encrypted message.
-    if (media != null) throw ArgumentError('A photo needs an encrypted group.');
     _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.sendPlain(
       idempotencyKey: await _newKey(),
@@ -1416,12 +1404,30 @@ class GroupChats {
     }
   }
 
+  /// Saves an uploaded photo's message in the outbox of the encrypted group
+  /// [groupId] under [localId] and sends what waits there. Always through the
+  /// outbox: the write that puts it there ends the photo's own send, so it
+  /// goes out once whatever stops in between.
+  Future<void> sendMedia(
+    String groupId,
+    String localId,
+    pb.MessageMedia media, {
+    String caption = '',
+    String replyTo = '',
+  }) => _queue(
+    groupId,
+    (crypto, id) =>
+        crypto.queueText(groupId, id, caption, replyTo: replyTo, media: media),
+    localId: localId,
+  );
+
   Future<bool> _queue(
     String groupId,
-    Future<void> Function(GroupCrypto crypto, String localId) store,
-  ) async {
+    Future<void> Function(GroupCrypto crypto, String localId) store, {
+    String? localId,
+  }) async {
     try {
-      await store(_requireCrypto(), await _newKey());
+      await store(_requireCrypto(), localId ?? await _newKey());
     } on StateError {
       throw const GroupCryptoException(GroupCryptoFailure.unavailable);
     }

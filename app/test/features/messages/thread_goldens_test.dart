@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/messages/domain/chat_images.dart';
+import 'package:dzeroth/features/messages/domain/chat_media_sends.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/message_actions.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
@@ -18,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 
+import '../../support/fakes/fake_chat_media.dart';
 import '../../support/fakes/fake_encrypted_messaging.dart';
 import '../../support/fakes/fake_encryption_device.dart';
 import '../../support/fixtures/thread_test_support.dart';
@@ -273,6 +279,14 @@ void main() {
   });
   tearDownAll(() => WidgetsApp.debugAllowBannerOverride = true);
 
+  late FakeChatMedia media;
+  setUp(() => media = FakeChatMedia(now: () => _today(13, 41)));
+  tearDown(() => media.sends.clearSession());
+  List<RepositoryProvider<dynamic>> providers() => [
+    RepositoryProvider<ChatImages>.value(value: media.images),
+    RepositoryProvider<ChatMediaSends>.value(value: media.sends),
+  ];
+
   Future<void> pumpOneToOne(WidgetTester tester, _Look look) async {
     final port = FakeEncryptedMessaging();
     addTearDown(port.dispose);
@@ -299,6 +313,7 @@ void main() {
       textScale: look.text,
       encrypted: port,
       device: FakeEncryptionDevice(),
+      extraProviders: providers(),
       page: ThreadScreen(
         conversationId: kThreadId,
         composerBuilder: (_, _) => const MessageComposer(),
@@ -315,23 +330,26 @@ void main() {
     tester.view.physicalSize = look.size;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildAppTheme(brightness: look.brightness),
-        builder: (context, child) => Directionality(
-          textDirection: look.direction,
-          child: MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(look.text)),
-            child: child!,
+      MultiRepositoryProvider(
+        providers: providers(),
+        child: MaterialApp(
+          theme: buildAppTheme(brightness: look.brightness),
+          builder: (context, child) => Directionality(
+            textDirection: look.direction,
+            child: MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(look.text)),
+              child: child!,
+            ),
           ),
-        ),
-        home: BlocProvider.value(
-          value: cubit..load(),
-          child: GroupThreadScreen(
-            ownUserId: kOwnId,
-            onOpenInfo: () {},
-            onBack: () {},
-            now: () => _now,
+          home: BlocProvider.value(
+            value: cubit..load(),
+            child: GroupThreadScreen(
+              ownUserId: kOwnId,
+              onOpenInfo: () {},
+              onBack: () {},
+              now: () => _now,
+            ),
           ),
         ),
       ),
@@ -370,6 +388,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${chat}_selected');
+    });
+
+    testWidgets('$chat, photos on their way', (tester) async {
+      await pump(tester, _looks.first);
+      final scope = chat == 'group'
+          ? ChatScope.group(kGroupId)
+          : ChatScope.conversation(kThreadId);
+      media.api.uploads.addAll([
+        (_) => throw const ValidationException('no'),
+        (told) {
+          told?.call(0.6);
+          return Completer<void>().future;
+        },
+      ]);
+      await media.sends.add(scope, testPhoto(20), caption: 'The river');
+      await tester.pump();
+      await media.sends.add(scope, testPhoto(140));
+      await media.sends.add(scope, testPhoto(260, width: 300, height: 400));
+      await tester.pump();
+      await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          await precacheImage((e.widget as Image).image, e);
+        }
+      });
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, '${chat}_photos_sending');
     });
 
     testWidgets('$chat, editing', (tester) async {

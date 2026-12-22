@@ -3419,24 +3419,27 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
   /// idempotency/dedup and excluded from visible thread pagination.
   final int controlKind;
 
-  /// Clear (version 4): the message a control row is about, or NULL.
+  /// Clear (version 4): the message an edit or a delete is about; NULL for
+  /// every other row and for a control row written before version 4.
   final String? targetMessageId;
 
-  /// Clear (version 4): lower-case hex of the control's authenticated sender
-  /// device id (as `vault_members.device_id`), or NULL.
+  /// Clear (version 4): lower-case hex of the device that sent the control
+  /// (as `vault_members.device_id`), what a waiting control is counted under.
   final String? controlSender;
 
-  /// Clear (version 4): 0 = done, 1 = waiting for its target, 2 = dropped.
+  /// Clear (version 4): one of `StoredControlState`.
   final int controlState;
 
   /// Clear (version 4): when a waiting control is dropped (microseconds).
   final int? pendingUntil;
 
-  /// Clear (version 4): 1 to 5 for an applied edit, else NULL.
+  /// Clear (version 4): 1 to [kMaxEditsPerMessage] for an edit that applies
+  /// to its target, else NULL. Unique per target, so the database itself
+  /// refuses one edit too many.
   final int? editSlot;
 
-  /// Sealed (version 4): the content as first received, set by the first
-  /// edit; NULL while never edited.
+  /// Sealed (version 4): the content as it was first received, set by the
+  /// first edit; NULL while the message was never edited.
   final Uint8List? originalContent;
   const VaultMessageRow({
     required this.conversationId,
@@ -5315,6 +5318,823 @@ class VaultSettingsCompanion extends UpdateCompanion<VaultSettingRow> {
   }
 }
 
+class $VaultMediaTable extends VaultMedia
+    with TableInfo<$VaultMediaTable, VaultMediaRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VaultMediaTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _objectIdMeta = const VerificationMeta(
+    'objectId',
+  );
+  @override
+  late final GeneratedColumn<String> objectId = GeneratedColumn<String>(
+    'object_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _partMeta = const VerificationMeta('part');
+  @override
+  late final GeneratedColumn<int> part = GeneratedColumn<int>(
+    'part',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _messageIdMeta = const VerificationMeta(
+    'messageId',
+  );
+  @override
+  late final GeneratedColumn<String> messageId = GeneratedColumn<String>(
+    'message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _localIdMeta = const VerificationMeta(
+    'localId',
+  );
+  @override
+  late final GeneratedColumn<String> localId = GeneratedColumn<String>(
+    'local_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _storedAtMeta = const VerificationMeta(
+    'storedAt',
+  );
+  @override
+  late final GeneratedColumn<int> storedAt = GeneratedColumn<int>(
+    'stored_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesMeta = const VerificationMeta('bytes');
+  @override
+  late final GeneratedColumn<Uint8List> bytes = GeneratedColumn<Uint8List>(
+    'bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    objectId,
+    part,
+    conversationId,
+    messageId,
+    localId,
+    storedAt,
+    bytes,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'vault_media';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VaultMediaRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('object_id')) {
+      context.handle(
+        _objectIdMeta,
+        objectId.isAcceptableOrUnknown(data['object_id']!, _objectIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_objectIdMeta);
+    }
+    if (data.containsKey('part')) {
+      context.handle(
+        _partMeta,
+        part.isAcceptableOrUnknown(data['part']!, _partMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_partMeta);
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversationIdMeta);
+    }
+    if (data.containsKey('message_id')) {
+      context.handle(
+        _messageIdMeta,
+        messageId.isAcceptableOrUnknown(data['message_id']!, _messageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageIdMeta);
+    }
+    if (data.containsKey('local_id')) {
+      context.handle(
+        _localIdMeta,
+        localId.isAcceptableOrUnknown(data['local_id']!, _localIdMeta),
+      );
+    }
+    if (data.containsKey('stored_at')) {
+      context.handle(
+        _storedAtMeta,
+        storedAt.isAcceptableOrUnknown(data['stored_at']!, _storedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_storedAtMeta);
+    }
+    if (data.containsKey('bytes')) {
+      context.handle(
+        _bytesMeta,
+        bytes.isAcceptableOrUnknown(data['bytes']!, _bytesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bytesMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {objectId, part};
+  @override
+  VaultMediaRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VaultMediaRow(
+      objectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}object_id'],
+      )!,
+      part: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}part'],
+      )!,
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      )!,
+      messageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message_id'],
+      )!,
+      localId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_id'],
+      ),
+      storedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stored_at'],
+      )!,
+      bytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}bytes'],
+      )!,
+    );
+  }
+
+  @override
+  $VaultMediaTable createAlias(String alias) {
+    return $VaultMediaTable(attachedDatabase, alias);
+  }
+}
+
+class VaultMediaRow extends DataClass implements Insertable<VaultMediaRow> {
+  /// Clear: the server's object id; until the upload has one, the local id.
+  final String objectId;
+  final int part;
+  final String conversationId;
+
+  /// Clear: the message it belongs to; for one on its way the id it will have
+  /// (`vault_outbox.expected_message_id`), before that the local id.
+  final String messageId;
+
+  /// Clear: the send it came from; NULL for a downloaded file.
+  final String? localId;
+
+  /// Clear: when it was stored (microseconds); the oldest go first when the
+  /// files take too much room.
+  final int storedAt;
+
+  /// Ciphertext as the server has it. Its key is in the message only.
+  final Uint8List bytes;
+  const VaultMediaRow({
+    required this.objectId,
+    required this.part,
+    required this.conversationId,
+    required this.messageId,
+    this.localId,
+    required this.storedAt,
+    required this.bytes,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['object_id'] = Variable<String>(objectId);
+    map['part'] = Variable<int>(part);
+    map['conversation_id'] = Variable<String>(conversationId);
+    map['message_id'] = Variable<String>(messageId);
+    if (!nullToAbsent || localId != null) {
+      map['local_id'] = Variable<String>(localId);
+    }
+    map['stored_at'] = Variable<int>(storedAt);
+    map['bytes'] = Variable<Uint8List>(bytes);
+    return map;
+  }
+
+  VaultMediaCompanion toCompanion(bool nullToAbsent) {
+    return VaultMediaCompanion(
+      objectId: Value(objectId),
+      part: Value(part),
+      conversationId: Value(conversationId),
+      messageId: Value(messageId),
+      localId: localId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localId),
+      storedAt: Value(storedAt),
+      bytes: Value(bytes),
+    );
+  }
+
+  factory VaultMediaRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VaultMediaRow(
+      objectId: serializer.fromJson<String>(json['objectId']),
+      part: serializer.fromJson<int>(json['part']),
+      conversationId: serializer.fromJson<String>(json['conversationId']),
+      messageId: serializer.fromJson<String>(json['messageId']),
+      localId: serializer.fromJson<String?>(json['localId']),
+      storedAt: serializer.fromJson<int>(json['storedAt']),
+      bytes: serializer.fromJson<Uint8List>(json['bytes']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'objectId': serializer.toJson<String>(objectId),
+      'part': serializer.toJson<int>(part),
+      'conversationId': serializer.toJson<String>(conversationId),
+      'messageId': serializer.toJson<String>(messageId),
+      'localId': serializer.toJson<String?>(localId),
+      'storedAt': serializer.toJson<int>(storedAt),
+      'bytes': serializer.toJson<Uint8List>(bytes),
+    };
+  }
+
+  VaultMediaRow copyWith({
+    String? objectId,
+    int? part,
+    String? conversationId,
+    String? messageId,
+    Value<String?> localId = const Value.absent(),
+    int? storedAt,
+    Uint8List? bytes,
+  }) => VaultMediaRow(
+    objectId: objectId ?? this.objectId,
+    part: part ?? this.part,
+    conversationId: conversationId ?? this.conversationId,
+    messageId: messageId ?? this.messageId,
+    localId: localId.present ? localId.value : this.localId,
+    storedAt: storedAt ?? this.storedAt,
+    bytes: bytes ?? this.bytes,
+  );
+  VaultMediaRow copyWithCompanion(VaultMediaCompanion data) {
+    return VaultMediaRow(
+      objectId: data.objectId.present ? data.objectId.value : this.objectId,
+      part: data.part.present ? data.part.value : this.part,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      messageId: data.messageId.present ? data.messageId.value : this.messageId,
+      localId: data.localId.present ? data.localId.value : this.localId,
+      storedAt: data.storedAt.present ? data.storedAt.value : this.storedAt,
+      bytes: data.bytes.present ? data.bytes.value : this.bytes,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultMediaRow(')
+          ..write('objectId: $objectId, ')
+          ..write('part: $part, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('localId: $localId, ')
+          ..write('storedAt: $storedAt, ')
+          ..write('bytes: $bytes')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    objectId,
+    part,
+    conversationId,
+    messageId,
+    localId,
+    storedAt,
+    $driftBlobEquality.hash(bytes),
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VaultMediaRow &&
+          other.objectId == this.objectId &&
+          other.part == this.part &&
+          other.conversationId == this.conversationId &&
+          other.messageId == this.messageId &&
+          other.localId == this.localId &&
+          other.storedAt == this.storedAt &&
+          $driftBlobEquality.equals(other.bytes, this.bytes));
+}
+
+class VaultMediaCompanion extends UpdateCompanion<VaultMediaRow> {
+  final Value<String> objectId;
+  final Value<int> part;
+  final Value<String> conversationId;
+  final Value<String> messageId;
+  final Value<String?> localId;
+  final Value<int> storedAt;
+  final Value<Uint8List> bytes;
+  final Value<int> rowid;
+  const VaultMediaCompanion({
+    this.objectId = const Value.absent(),
+    this.part = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.messageId = const Value.absent(),
+    this.localId = const Value.absent(),
+    this.storedAt = const Value.absent(),
+    this.bytes = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VaultMediaCompanion.insert({
+    required String objectId,
+    required int part,
+    required String conversationId,
+    required String messageId,
+    this.localId = const Value.absent(),
+    required int storedAt,
+    required Uint8List bytes,
+    this.rowid = const Value.absent(),
+  }) : objectId = Value(objectId),
+       part = Value(part),
+       conversationId = Value(conversationId),
+       messageId = Value(messageId),
+       storedAt = Value(storedAt),
+       bytes = Value(bytes);
+  static Insertable<VaultMediaRow> custom({
+    Expression<String>? objectId,
+    Expression<int>? part,
+    Expression<String>? conversationId,
+    Expression<String>? messageId,
+    Expression<String>? localId,
+    Expression<int>? storedAt,
+    Expression<Uint8List>? bytes,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (objectId != null) 'object_id': objectId,
+      if (part != null) 'part': part,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (messageId != null) 'message_id': messageId,
+      if (localId != null) 'local_id': localId,
+      if (storedAt != null) 'stored_at': storedAt,
+      if (bytes != null) 'bytes': bytes,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VaultMediaCompanion copyWith({
+    Value<String>? objectId,
+    Value<int>? part,
+    Value<String>? conversationId,
+    Value<String>? messageId,
+    Value<String?>? localId,
+    Value<int>? storedAt,
+    Value<Uint8List>? bytes,
+    Value<int>? rowid,
+  }) {
+    return VaultMediaCompanion(
+      objectId: objectId ?? this.objectId,
+      part: part ?? this.part,
+      conversationId: conversationId ?? this.conversationId,
+      messageId: messageId ?? this.messageId,
+      localId: localId ?? this.localId,
+      storedAt: storedAt ?? this.storedAt,
+      bytes: bytes ?? this.bytes,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (objectId.present) {
+      map['object_id'] = Variable<String>(objectId.value);
+    }
+    if (part.present) {
+      map['part'] = Variable<int>(part.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (messageId.present) {
+      map['message_id'] = Variable<String>(messageId.value);
+    }
+    if (localId.present) {
+      map['local_id'] = Variable<String>(localId.value);
+    }
+    if (storedAt.present) {
+      map['stored_at'] = Variable<int>(storedAt.value);
+    }
+    if (bytes.present) {
+      map['bytes'] = Variable<Uint8List>(bytes.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultMediaCompanion(')
+          ..write('objectId: $objectId, ')
+          ..write('part: $part, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('messageId: $messageId, ')
+          ..write('localId: $localId, ')
+          ..write('storedAt: $storedAt, ')
+          ..write('bytes: $bytes, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $VaultMediaSendsTable extends VaultMediaSends
+    with TableInfo<$VaultMediaSendsTable, VaultMediaSendRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VaultMediaSendsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _localIdMeta = const VerificationMeta(
+    'localId',
+  );
+  @override
+  late final GeneratedColumn<String> localId = GeneratedColumn<String>(
+    'local_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortKeyMeta = const VerificationMeta(
+    'sortKey',
+  );
+  @override
+  late final GeneratedColumn<String> sortKey = GeneratedColumn<String>(
+    'sort_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> content = GeneratedColumn<Uint8List>(
+    'content',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    localId,
+    conversationId,
+    sortKey,
+    content,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'vault_media_sends';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VaultMediaSendRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('local_id')) {
+      context.handle(
+        _localIdMeta,
+        localId.isAcceptableOrUnknown(data['local_id']!, _localIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localIdMeta);
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversationIdMeta);
+    }
+    if (data.containsKey('sort_key')) {
+      context.handle(
+        _sortKeyMeta,
+        sortKey.isAcceptableOrUnknown(data['sort_key']!, _sortKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sortKeyMeta);
+    }
+    if (data.containsKey('content')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['content']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {localId};
+  @override
+  VaultMediaSendRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VaultMediaSendRow(
+      localId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_id'],
+      )!,
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      )!,
+      sortKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sort_key'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}content'],
+      )!,
+    );
+  }
+
+  @override
+  $VaultMediaSendsTable createAlias(String alias) {
+    return $VaultMediaSendsTable(attachedDatabase, alias);
+  }
+}
+
+class VaultMediaSendRow extends DataClass
+    implements Insertable<VaultMediaSendRow> {
+  final String localId;
+  final String conversationId;
+
+  /// Clear: [vaultSortKey] of the time it was added and the local id.
+  final String sortKey;
+
+  /// Sealed: what the message will say, the file's key included.
+  final Uint8List content;
+  const VaultMediaSendRow({
+    required this.localId,
+    required this.conversationId,
+    required this.sortKey,
+    required this.content,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['local_id'] = Variable<String>(localId);
+    map['conversation_id'] = Variable<String>(conversationId);
+    map['sort_key'] = Variable<String>(sortKey);
+    map['content'] = Variable<Uint8List>(content);
+    return map;
+  }
+
+  VaultMediaSendsCompanion toCompanion(bool nullToAbsent) {
+    return VaultMediaSendsCompanion(
+      localId: Value(localId),
+      conversationId: Value(conversationId),
+      sortKey: Value(sortKey),
+      content: Value(content),
+    );
+  }
+
+  factory VaultMediaSendRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VaultMediaSendRow(
+      localId: serializer.fromJson<String>(json['localId']),
+      conversationId: serializer.fromJson<String>(json['conversationId']),
+      sortKey: serializer.fromJson<String>(json['sortKey']),
+      content: serializer.fromJson<Uint8List>(json['content']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'localId': serializer.toJson<String>(localId),
+      'conversationId': serializer.toJson<String>(conversationId),
+      'sortKey': serializer.toJson<String>(sortKey),
+      'content': serializer.toJson<Uint8List>(content),
+    };
+  }
+
+  VaultMediaSendRow copyWith({
+    String? localId,
+    String? conversationId,
+    String? sortKey,
+    Uint8List? content,
+  }) => VaultMediaSendRow(
+    localId: localId ?? this.localId,
+    conversationId: conversationId ?? this.conversationId,
+    sortKey: sortKey ?? this.sortKey,
+    content: content ?? this.content,
+  );
+  VaultMediaSendRow copyWithCompanion(VaultMediaSendsCompanion data) {
+    return VaultMediaSendRow(
+      localId: data.localId.present ? data.localId.value : this.localId,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      sortKey: data.sortKey.present ? data.sortKey.value : this.sortKey,
+      content: data.content.present ? data.content.value : this.content,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultMediaSendRow(')
+          ..write('localId: $localId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('sortKey: $sortKey, ')
+          ..write('content: $content')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    localId,
+    conversationId,
+    sortKey,
+    $driftBlobEquality.hash(content),
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VaultMediaSendRow &&
+          other.localId == this.localId &&
+          other.conversationId == this.conversationId &&
+          other.sortKey == this.sortKey &&
+          $driftBlobEquality.equals(other.content, this.content));
+}
+
+class VaultMediaSendsCompanion extends UpdateCompanion<VaultMediaSendRow> {
+  final Value<String> localId;
+  final Value<String> conversationId;
+  final Value<String> sortKey;
+  final Value<Uint8List> content;
+  final Value<int> rowid;
+  const VaultMediaSendsCompanion({
+    this.localId = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.sortKey = const Value.absent(),
+    this.content = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  VaultMediaSendsCompanion.insert({
+    required String localId,
+    required String conversationId,
+    required String sortKey,
+    required Uint8List content,
+    this.rowid = const Value.absent(),
+  }) : localId = Value(localId),
+       conversationId = Value(conversationId),
+       sortKey = Value(sortKey),
+       content = Value(content);
+  static Insertable<VaultMediaSendRow> custom({
+    Expression<String>? localId,
+    Expression<String>? conversationId,
+    Expression<String>? sortKey,
+    Expression<Uint8List>? content,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (localId != null) 'local_id': localId,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (sortKey != null) 'sort_key': sortKey,
+      if (content != null) 'content': content,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  VaultMediaSendsCompanion copyWith({
+    Value<String>? localId,
+    Value<String>? conversationId,
+    Value<String>? sortKey,
+    Value<Uint8List>? content,
+    Value<int>? rowid,
+  }) {
+    return VaultMediaSendsCompanion(
+      localId: localId ?? this.localId,
+      conversationId: conversationId ?? this.conversationId,
+      sortKey: sortKey ?? this.sortKey,
+      content: content ?? this.content,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (localId.present) {
+      map['local_id'] = Variable<String>(localId.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (sortKey.present) {
+      map['sort_key'] = Variable<String>(sortKey.value);
+    }
+    if (content.present) {
+      map['content'] = Variable<Uint8List>(content.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultMediaSendsCompanion(')
+          ..write('localId: $localId, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('sortKey: $sortKey, ')
+          ..write('content: $content, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$VaultDatabase extends GeneratedDatabase {
   _$VaultDatabase(QueryExecutor e) : super(e);
   $VaultDatabaseManager get managers => $VaultDatabaseManager(this);
@@ -5331,6 +6151,10 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
   late final $VaultMessagesTable vaultMessages = $VaultMessagesTable(this);
   late final $VaultOutboxTable vaultOutbox = $VaultOutboxTable(this);
   late final $VaultSettingsTable vaultSettings = $VaultSettingsTable(this);
+  late final $VaultMediaTable vaultMedia = $VaultMediaTable(this);
+  late final $VaultMediaSendsTable vaultMediaSends = $VaultMediaSendsTable(
+    this,
+  );
   late final Index vaultMessagesBySort = Index(
     'vault_messages_by_sort',
     'CREATE INDEX vault_messages_by_sort ON vault_messages (conversation_id, sort_key)',
@@ -5355,6 +6179,10 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     'vault_messages_pending_until',
     'CREATE INDEX IF NOT EXISTS vault_messages_pending_until ON vault_messages (pending_until) WHERE pending_until IS NOT NULL',
   );
+  late final Index vaultMediaByMessage = Index(
+    'vault_media_by_message',
+    'CREATE INDEX IF NOT EXISTS vault_media_by_message ON vault_media (conversation_id, message_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5370,12 +6198,15 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     vaultMessages,
     vaultOutbox,
     vaultSettings,
+    vaultMedia,
+    vaultMediaSends,
     vaultMessagesBySort,
     vaultMessagesByExpires,
     vaultMessagesByTarget,
     vaultMessagesEditSlot,
     vaultMessagesPending,
     vaultMessagesPendingUntil,
+    vaultMediaByMessage,
   ];
 }
 
@@ -8097,6 +8928,455 @@ typedef $$VaultSettingsTableProcessedTableManager =
       VaultSettingRow,
       PrefetchHooks Function()
     >;
+typedef $$VaultMediaTableCreateCompanionBuilder = VaultMediaCompanion Function({
+  required String objectId,
+  required int part,
+  required String conversationId,
+  required String messageId,
+  Value<String?> localId,
+  required int storedAt,
+  required Uint8List bytes,
+  Value<int> rowid,
+});
+typedef $$VaultMediaTableUpdateCompanionBuilder = VaultMediaCompanion Function({
+  Value<String> objectId,
+  Value<int> part,
+  Value<String> conversationId,
+  Value<String> messageId,
+  Value<String?> localId,
+  Value<int> storedAt,
+  Value<Uint8List> bytes,
+  Value<int> rowid,
+});
+
+class $$VaultMediaTableFilterComposer
+    extends Composer<_$VaultDatabase, $VaultMediaTable> {
+  $$VaultMediaTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get objectId => $composableBuilder(
+    column: $table.objectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get part => $composableBuilder(
+    column: $table.part,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get storedAt => $composableBuilder(
+    column: $table.storedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VaultMediaTableOrderingComposer
+    extends Composer<_$VaultDatabase, $VaultMediaTable> {
+  $$VaultMediaTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get objectId => $composableBuilder(
+    column: $table.objectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get part => $composableBuilder(
+    column: $table.part,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get messageId => $composableBuilder(
+    column: $table.messageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get storedAt => $composableBuilder(
+    column: $table.storedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get bytes => $composableBuilder(
+    column: $table.bytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VaultMediaTableAnnotationComposer
+    extends Composer<_$VaultDatabase, $VaultMediaTable> {
+  $$VaultMediaTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get objectId =>
+      $composableBuilder(column: $table.objectId, builder: (column) => column);
+
+  GeneratedColumn<int> get part =>
+      $composableBuilder(column: $table.part, builder: (column) => column);
+
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get messageId =>
+      $composableBuilder(column: $table.messageId, builder: (column) => column);
+
+  GeneratedColumn<String> get localId =>
+      $composableBuilder(column: $table.localId, builder: (column) => column);
+
+  GeneratedColumn<int> get storedAt =>
+      $composableBuilder(column: $table.storedAt, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get bytes =>
+      $composableBuilder(column: $table.bytes, builder: (column) => column);
+}
+
+class $$VaultMediaTableTableManager
+    extends
+        RootTableManager<
+          _$VaultDatabase,
+          $VaultMediaTable,
+          VaultMediaRow,
+          $$VaultMediaTableFilterComposer,
+          $$VaultMediaTableOrderingComposer,
+          $$VaultMediaTableAnnotationComposer,
+          $$VaultMediaTableCreateCompanionBuilder,
+          $$VaultMediaTableUpdateCompanionBuilder,
+          (
+            VaultMediaRow,
+            BaseReferences<_$VaultDatabase, $VaultMediaTable, VaultMediaRow>,
+          ),
+          VaultMediaRow,
+          PrefetchHooks Function()
+        > {
+  $$VaultMediaTableTableManager(_$VaultDatabase db, $VaultMediaTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VaultMediaTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VaultMediaTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VaultMediaTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> objectId = const Value.absent(),
+                Value<int> part = const Value.absent(),
+                Value<String> conversationId = const Value.absent(),
+                Value<String> messageId = const Value.absent(),
+                Value<String?> localId = const Value.absent(),
+                Value<int> storedAt = const Value.absent(),
+                Value<Uint8List> bytes = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VaultMediaCompanion(
+                objectId: objectId,
+                part: part,
+                conversationId: conversationId,
+                messageId: messageId,
+                localId: localId,
+                storedAt: storedAt,
+                bytes: bytes,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String objectId,
+                required int part,
+                required String conversationId,
+                required String messageId,
+                Value<String?> localId = const Value.absent(),
+                required int storedAt,
+                required Uint8List bytes,
+                Value<int> rowid = const Value.absent(),
+              }) => VaultMediaCompanion.insert(
+                objectId: objectId,
+                part: part,
+                conversationId: conversationId,
+                messageId: messageId,
+                localId: localId,
+                storedAt: storedAt,
+                bytes: bytes,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$VaultMediaTable, VaultMediaRow>(table),
+                  BaseReferences<
+                    _$VaultDatabase,
+                    $VaultMediaTable,
+                    VaultMediaRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VaultMediaTableProcessedTableManager =
+    ProcessedTableManager<
+      _$VaultDatabase,
+      $VaultMediaTable,
+      VaultMediaRow,
+      $$VaultMediaTableFilterComposer,
+      $$VaultMediaTableOrderingComposer,
+      $$VaultMediaTableAnnotationComposer,
+      $$VaultMediaTableCreateCompanionBuilder,
+      $$VaultMediaTableUpdateCompanionBuilder,
+      (
+        VaultMediaRow,
+        BaseReferences<_$VaultDatabase, $VaultMediaTable, VaultMediaRow>,
+      ),
+      VaultMediaRow,
+      PrefetchHooks Function()
+    >;
+typedef $$VaultMediaSendsTableCreateCompanionBuilder =
+    VaultMediaSendsCompanion Function({
+      required String localId,
+      required String conversationId,
+      required String sortKey,
+      required Uint8List content,
+      Value<int> rowid,
+    });
+typedef $$VaultMediaSendsTableUpdateCompanionBuilder =
+    VaultMediaSendsCompanion Function({
+      Value<String> localId,
+      Value<String> conversationId,
+      Value<String> sortKey,
+      Value<Uint8List> content,
+      Value<int> rowid,
+    });
+
+class $$VaultMediaSendsTableFilterComposer
+    extends Composer<_$VaultDatabase, $VaultMediaSendsTable> {
+  $$VaultMediaSendsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sortKey => $composableBuilder(
+    column: $table.sortKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VaultMediaSendsTableOrderingComposer
+    extends Composer<_$VaultDatabase, $VaultMediaSendsTable> {
+  $$VaultMediaSendsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get localId => $composableBuilder(
+    column: $table.localId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sortKey => $composableBuilder(
+    column: $table.sortKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VaultMediaSendsTableAnnotationComposer
+    extends Composer<_$VaultDatabase, $VaultMediaSendsTable> {
+  $$VaultMediaSendsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get localId =>
+      $composableBuilder(column: $table.localId, builder: (column) => column);
+
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sortKey =>
+      $composableBuilder(column: $table.sortKey, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+}
+
+class $$VaultMediaSendsTableTableManager
+    extends
+        RootTableManager<
+          _$VaultDatabase,
+          $VaultMediaSendsTable,
+          VaultMediaSendRow,
+          $$VaultMediaSendsTableFilterComposer,
+          $$VaultMediaSendsTableOrderingComposer,
+          $$VaultMediaSendsTableAnnotationComposer,
+          $$VaultMediaSendsTableCreateCompanionBuilder,
+          $$VaultMediaSendsTableUpdateCompanionBuilder,
+          (
+            VaultMediaSendRow,
+            BaseReferences<
+              _$VaultDatabase,
+              $VaultMediaSendsTable,
+              VaultMediaSendRow
+            >,
+          ),
+          VaultMediaSendRow,
+          PrefetchHooks Function()
+        > {
+  $$VaultMediaSendsTableTableManager(
+    _$VaultDatabase db,
+    $VaultMediaSendsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VaultMediaSendsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VaultMediaSendsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VaultMediaSendsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> localId = const Value.absent(),
+                Value<String> conversationId = const Value.absent(),
+                Value<String> sortKey = const Value.absent(),
+                Value<Uint8List> content = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => VaultMediaSendsCompanion(
+                localId: localId,
+                conversationId: conversationId,
+                sortKey: sortKey,
+                content: content,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String localId,
+                required String conversationId,
+                required String sortKey,
+                required Uint8List content,
+                Value<int> rowid = const Value.absent(),
+              }) => VaultMediaSendsCompanion.insert(
+                localId: localId,
+                conversationId: conversationId,
+                sortKey: sortKey,
+                content: content,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$VaultMediaSendsTable, VaultMediaSendRow>(table),
+                  BaseReferences<
+                    _$VaultDatabase,
+                    $VaultMediaSendsTable,
+                    VaultMediaSendRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VaultMediaSendsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$VaultDatabase,
+      $VaultMediaSendsTable,
+      VaultMediaSendRow,
+      $$VaultMediaSendsTableFilterComposer,
+      $$VaultMediaSendsTableOrderingComposer,
+      $$VaultMediaSendsTableAnnotationComposer,
+      $$VaultMediaSendsTableCreateCompanionBuilder,
+      $$VaultMediaSendsTableUpdateCompanionBuilder,
+      (
+        VaultMediaSendRow,
+        BaseReferences<
+          _$VaultDatabase,
+          $VaultMediaSendsTable,
+          VaultMediaSendRow
+        >,
+      ),
+      VaultMediaSendRow,
+      PrefetchHooks Function()
+    >;
 
 class $VaultDatabaseManager {
   final _$VaultDatabase _db;
@@ -8121,4 +9401,8 @@ class $VaultDatabaseManager {
       $$VaultOutboxTableTableManager(_db, _db.vaultOutbox);
   $$VaultSettingsTableTableManager get vaultSettings =>
       $$VaultSettingsTableTableManager(_db, _db.vaultSettings);
+  $$VaultMediaTableTableManager get vaultMedia =>
+      $$VaultMediaTableTableManager(_db, _db.vaultMedia);
+  $$VaultMediaSendsTableTableManager get vaultMediaSends =>
+      $$VaultMediaSendsTableTableManager(_db, _db.vaultMediaSends);
 }

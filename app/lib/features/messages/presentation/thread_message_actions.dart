@@ -105,6 +105,7 @@ extension _ThreadMessageActions on _ThreadViewState {
       key: ValueKey('photo-${media.objectId}'),
       scope: ChatScope.conversation(conversationId),
       media: media,
+      messageId: isConversationId(message.id) ? message.id : '',
       autoLoad: autoLoad,
     );
   }

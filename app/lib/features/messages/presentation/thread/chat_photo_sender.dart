@@ -1,35 +1,67 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../domain/chat_images.dart' show ChatImageException, ChatScope;
-import '../widgets/chat_image.dart' show ChatImageCopy, pickAndUploadChatImage;
+import '../../../media/data/image/image_picker_service.dart';
+import '../../../media/domain/image_processor.dart';
+import '../../../media/domain/processed_image.dart';
+import '../../domain/chat_images.dart';
+import '../../domain/chat_media_sends.dart';
+import '../widgets/chat_image.dart' show ChatImageCopy;
 
-/// The photo button of a composer: picks a photo, encrypts and uploads it, then
-/// hands it to the chat. One photo at a time.
+/// What the composer holds that goes with a photo: its text as the caption and
+/// the message it replies to.
+typedef PhotoWords = ({String caption, String replyTo});
+
+/// The photo button of a composer: picks photos, prepares them on the device
+/// (re-encoded, EXIF dropped) and hands them to [ChatMediaSends], which shows
+/// them in the thread and sends them.
 class ChatPhotoSender extends ChangeNotifier {
   bool _busy = false;
   String? _error;
   bool _disposed = false;
 
-  /// A photo is being prepared, uploaded or sent.
+  /// Photos are being picked or prepared.
   bool get busy => _busy;
 
-  /// Why the last photo did not go, until the next try.
+  /// Why a photo was not taken, until the next try.
   String? get error => _error;
 
-  /// Calls [send] with the uploaded photo, unless the person picked none or the
-  /// screen closed meanwhile.
+  /// Adds up to [kMaxPhotosAtOnce] photos to [scope], the first with the
+  /// [words] of the composer; [taken] then empties it. A photo that cannot be
+  /// used is said and does not hold up the others. Photos picked before the
+  /// screen closed still go.
   Future<void> pick(
     BuildContext context,
-    ChatScope scope,
-    Future<void> Function(pb.MessageMedia media) send,
-  ) async {
+    ChatScope scope, {
+    required PhotoWords Function() words,
+    required void Function(PhotoWords words) taken,
+  }) async {
     if (_busy) return;
     _set(busy: true, error: null);
+    final picker = context.read<ImagePickerService>();
+    final processor = context.read<ImageProcessor>();
+    final sends = context.read<ChatMediaSends>();
     String? error;
     try {
-      final media = await pickAndUploadChatImage(context, scope);
-      if (media != null && !_disposed) await send(media);
+      var first = true;
+      for (final bytes in await picker.pickImages(limit: kMaxPhotosAtOnce)) {
+        final ProcessedImage image;
+        try {
+          image = await processor.process(bytes, ImagePurpose.chat);
+        } on Object {
+          error = ChatImageCopy.unsupported;
+          continue;
+        }
+        final said = first && !_disposed ? words() : (caption: '', replyTo: '');
+        await sends.add(
+          scope,
+          image,
+          caption: said.caption,
+          replyTo: said.replyTo,
+        );
+        if (first && !_disposed) taken(said);
+        first = false;
+      }
     } on ChatImageException catch (e) {
       error = e.message;
     } on Object {

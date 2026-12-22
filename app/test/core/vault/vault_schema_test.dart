@@ -120,6 +120,21 @@ final Map<String, Map<String, String>> _schema = {
     'local_id': 'TEXT',
     'init': 'BLOB',
   },
+  'vault_media': {
+    'object_id': 'TEXT',
+    'part': 'INTEGER',
+    'conversation_id': 'TEXT',
+    'message_id': 'TEXT',
+    'local_id': 'TEXT',
+    'stored_at': 'INTEGER',
+    'bytes': 'BLOB',
+  },
+  'vault_media_sends': {
+    'local_id': 'TEXT',
+    'conversation_id': 'TEXT',
+    'sort_key': 'TEXT',
+    'content': 'BLOB',
+  },
 };
 
 const Map<String, List<String>> _primaryKeys = {
@@ -128,6 +143,8 @@ const Map<String, List<String>> _primaryKeys = {
   'vault_conversations': ['conversation_id'],
   'vault_members': ['conversation_id', 'device_id'],
   'vault_sent': ['conversation_id', 'generation', 'epoch', 'digest'],
+  'vault_media': ['object_id', 'part'],
+  'vault_media_sends': ['local_id'],
 };
 
 /// Opens [executor] only to read it (version 1, no migration).
@@ -143,18 +160,18 @@ class _ReadOnlyUser implements QueryExecutorUser {
 }
 
 void main() {
-  // The app stamp is the oldest schema whose app may open the file. Version 4
-  // only adds what a version 3 app ignores, so a rollback stays possible.
+  // The app stamp is the oldest schema whose app may open the file. Versions
+  // 4 and 5 only add what a version 3 app ignores, so a rollback stays possible.
   test(
-    'a fresh database is at SQL version 4 with the app stamp at 3',
+    'a fresh database is at SQL version 5 with the app stamp at 3',
     () async {
       final db = VaultDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 4);
-      expect(kVaultSqlVersion, 4);
+      expect(db.schemaVersion, 5);
+      expect(kVaultSqlVersion, 5);
       expect(kVaultSchemaVersion, 3);
       final version = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(version.read<int>('user_version'), 4);
+      expect(version.read<int>('user_version'), 5);
     },
   );
 
@@ -171,7 +188,7 @@ void main() {
       tables.map((r) => r.read<String>('name')).toSet(),
       _schema.keys.toSet(),
     );
-    expect(_schema.keys, hasLength(10));
+    expect(_schema.keys, hasLength(12));
     for (final table in _schema.keys) {
       final info = await db.customSelect('PRAGMA table_info($table)').get();
       expect(
@@ -224,6 +241,7 @@ void main() {
       'vault_conversations.join_generation',
       'vault_conversations.join_epoch',
       'vault_conversations.sync',
+      'vault_media.local_id',
     });
   });
 
@@ -277,7 +295,7 @@ void main() {
       db.vaultTables.map((t) => t.actualTableName).toSet(),
       _schema.keys.toSet(),
     );
-    expect(db.vaultTables, hasLength(10));
+    expect(db.vaultTables, hasLength(12));
   });
 
   group('the version 1 fixture', () {
