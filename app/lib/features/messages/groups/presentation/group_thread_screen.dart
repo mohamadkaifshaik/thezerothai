@@ -15,6 +15,7 @@ import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
     show kMessageNeedsUpdateText, kMessageTimerCopied;
+import '../../domain/message_actions.dart';
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
@@ -40,10 +41,6 @@ import 'group_cubits.dart';
 import 'group_feed_items.dart';
 import 'group_sender_colors.dart';
 import 'group_side_boxes.dart';
-
-/// The edit window of a group message (the server's, for plaintext groups;
-/// kept for encrypted ones too so both behave alike).
-const Duration kGroupEditWindow = Duration(minutes: 15);
 
 /// The avatar beside the last bubble of an incoming run.
 const double kGroupFeedAvatar = 28;
@@ -294,82 +291,95 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     });
   }
 
+  /// What decides the menu of [item].
+  MessageFacts _facts(GroupThread? thread, GroupThreadItem item) {
+    final shown = item.kind == GroupItemKind.text;
+    final writable = thread != null && _canSend(thread);
+    return MessageFacts(
+      chat: thread?.encrypted ?? false
+          ? MessageChat.encryptedGroup
+          : MessageChat.plainGroup,
+      mine: item.mine,
+      shown: shown,
+      age: widget.now().difference(item.message.createdAt.toDateTime()),
+      writable: writable,
+      canReply: shown && writable,
+      // Another member's message while reports are on (the server checks the
+      // rest: membership, joined before it was sent, not unsent).
+      canReport:
+          shown &&
+          !item.mine &&
+          (context.read<ModerationRepository?>()?.enabled ?? false),
+    );
+  }
+
   Future<void> _actions(
     BuildContext context,
     GroupThreadCubit cubit,
     GroupThreadItem item,
   ) async {
     unawaited(HapticFeedback.selectionClick());
-    final isText = item.kind == GroupItemKind.text;
     final thread = cubit.state.thread;
-    final canReply = thread != null && _canSend(thread);
-    final canChange = item.mine && isText;
-    final inWindow =
-        widget.now().difference(item.message.createdAt.toDateTime()) <
-        kGroupEditWindow;
-    // Another member's message while reports are on (the server checks the
-    // rest: membership, joined before it was sent, not unsent).
-    final canReport =
-        isText &&
-        !item.mine &&
-        (context.read<ModerationRepository?>()?.enabled ?? false);
-    final choice = await showAppSheet<String>(
+    final facts = _facts(thread, item);
+    final actions = messageActions(facts);
+    final choice = await showAppSheet<Object>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (isText && canReply && thread.encrypted)
+            if (canReactTo(facts))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: ReactionQuickBar(
                   selected: ownReaction(item.reactions),
-                  onPick: (emoji) => Navigator.pop(context, 'react:$emoji'),
+                  onPick: (emoji) => Navigator.pop(context, emoji),
                 ),
               ),
-            if (isText && canReply)
-              ListTile(
-                leading: const Icon(Icons.reply),
-                title: const Text('Reply'),
-                onTap: () => Navigator.pop(context, 'reply'),
-              ),
-            if (isText)
-              ListTile(
-                leading: const Icon(Icons.copy_outlined),
-                title: const Text('Copy'),
-                onTap: () => Navigator.pop(context, 'copy'),
-              ),
-            if (canChange && inWindow)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit'),
-                onTap: () => Navigator.pop(context, 'edit'),
-              ),
-            if (canChange)
-              ListTile(
-                leading: const Icon(Icons.undo),
-                title: const Text('Unsend'),
-                subtitle: const Text('Removes it for everyone'),
-                onTap: () => Navigator.pop(context, 'unsend'),
-              ),
-            if (canReport)
-              ListTile(
-                key: const ValueKey('group-message-report'),
-                leading: const Icon(Icons.flag_outlined),
-                title: const Text('Report message'),
-                onTap: () => Navigator.pop(context, 'report'),
-              ),
+            for (final action in actions)
+              switch (action) {
+                MessageAction.reply => ListTile(
+                  leading: const Icon(Icons.reply),
+                  title: const Text('Reply'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.copy => ListTile(
+                  leading: const Icon(Icons.copy_outlined),
+                  title: const Text('Copy'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.edit => ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Edit'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.deleteForEveryone => ListTile(
+                  leading: const Icon(Icons.undo),
+                  title: const Text('Unsend'),
+                  subtitle: const Text('Removes it for everyone'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.report => ListTile(
+                  key: const ValueKey('group-message-report'),
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Report message'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                // Not offered in a group yet.
+                MessageAction.deleteForMe => const SizedBox.shrink(),
+              },
           ],
         ),
       ),
     );
     if (!mounted) return;
-    if (choice != null && choice.startsWith('react:')) {
-      await _toggleReaction(cubit, item, choice.substring(6));
+    if (choice is String) {
+      await _toggleReaction(cubit, item, choice);
       return;
     }
+    if (choice is! MessageAction) return;
     switch (choice) {
-      case 'report':
+      case MessageAction.report:
         final group = thread?.group;
         if (group == null) return;
         final encrypted = thread!.encrypted;
@@ -389,15 +399,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           encrypted: encrypted,
           disclosure: disclosure,
         );
-      case 'reply':
+      case MessageAction.reply:
         _startReply(item);
-      case 'copy':
+      case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: item.text));
         if (!mounted) return;
         ScaffoldMessenger.of(this.context)
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
-      case 'edit':
+      case MessageAction.edit:
         setState(() {
           _editing = item;
           _replyTo = null;
@@ -406,7 +416,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
             selection: TextSelection.collapsed(offset: item.text.length),
           );
         });
-      case 'unsend':
+      case MessageAction.deleteForMe:
+        break;
+      case MessageAction.deleteForEveryone:
         final confirmed = await showAppAlertConfirm(
           this.context,
           title: kGroupUnsendTitle,

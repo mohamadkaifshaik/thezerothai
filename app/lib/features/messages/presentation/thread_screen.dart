@@ -52,6 +52,7 @@ import '../../posts/presentation/composer/composer_screen.dart'
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
+import '../domain/message_actions.dart';
 import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_replies.dart';
