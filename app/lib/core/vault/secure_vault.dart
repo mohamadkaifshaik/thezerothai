@@ -172,6 +172,16 @@ abstract interface class SecureVault {
     MessageRowCache? cache,
   });
 
+  /// The conversations that have messages the search does not know yet.
+  Future<List<String>> conversationsToIndex();
+
+  /// The search blocks of [conversationId]. Reads no sealed column.
+  Future<List<int>> searchBlocks(String conversationId);
+
+  /// What is in the search block [block]; empty when it is gone, or no longer
+  /// opens under the vault key.
+  Future<List<SearchEntry>> searchBlock(String conversationId, int block);
+
   /// One part of the encrypted file [objectId], or null when it is not here.
   Future<Uint8List?> mediaPart(String objectId, int part);
 
@@ -429,6 +439,16 @@ abstract interface class VaultTx {
   Future<void> deleteOutbox(String idempotencyKey);
   Future<void> holdOutbox(String key, DateTime until, Duration delay);
   Future<void> putSetting(String key, Uint8List value);
+
+  /// Puts the newest [limit] messages of [conversationId] that the search does
+  /// not know into a new block. [textOf] gives the text to find a message by,
+  /// null for none. They are read, sealed and marked in this one transaction,
+  /// so a change can never fall in between. Answers how many were looked at.
+  Future<int> indexMessages(
+    String conversationId, {
+    required String? Function(StoredMessage message) textOf,
+    int limit = 200,
+  });
 
   /// Keeps a part of the encrypted file [objectId] of a message that is stored
   /// here with its content; for any other message it keeps nothing, so a slow

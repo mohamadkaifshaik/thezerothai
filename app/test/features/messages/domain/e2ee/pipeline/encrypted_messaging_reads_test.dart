@@ -13,6 +13,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/sender/mls_envelope.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/search/message_index.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
@@ -488,71 +489,83 @@ void main() {
       expect((p[_c1]!.kind, p[_c1]!.text), (PreviewKind.generic, ''));
     });
 
-    test('search finds visible ok text, newest first, respects limit, skips '
-        'unverified rows and unaccepted incoming requests', () async {
-      await joined();
-      await store(_c1, 1, text: 'Hello one');
-      await store(_c1, 2, text: 'hello two', mine: true);
-      await store(
-        _c1,
-        3,
-        text: 'hello unverified',
-        check: StoredMessageCheck.unverified,
-      );
-      await store(_c1, 4, text: 'nothing here');
-      await h.offer(_c2, bob, accepted: false);
-      await h.pipeline.crypto.processWelcomes();
-      await store(_c2, 5, text: 'hello request');
+    // The sealed blocks find what reading every message finds.
+    for (final how in ['scan', 'search blocks']) {
+      group(how, () {
+        setUp(() {
+          if (how == 'scan') return;
+          final index = MessageIndex(h.rig.device.session);
+          addTearDown(index.release);
+          port = EncryptedMessagingImpl(h.pipeline, index: index);
+        });
 
-      final hits = await port.search('HELLO');
-      expect(hits.map((x) => x.messageId), [_mid(2), _mid(1)]);
-      expect(hits.first.mine, isTrue);
-      expect(hits.first.text, 'hello two');
-      expect(await port.search('hello', limit: 1), hasLength(1));
-      expect(await port.search('hello', conversationId: _c2), isEmpty);
-      expect(await port.search(''), isEmpty);
-      // Plan 5b Task 14 (carried item 6): the PORT trims the query (as
-      // `searchMessages` does for the cache); the cubit forwards it as typed,
-      // so a trailing space finds what the same query without it finds.
-      expect((await port.search('  hello  ')).map((x) => x.messageId), [
-        _mid(2),
-        _mid(1),
-      ]);
-      expect(await port.search('   '), isEmpty);
-    });
+        test('$how: finds visible ok text, newest first, respects limit, skips '
+            'unverified rows and unaccepted incoming requests', () async {
+          await joined();
+          await store(_c1, 1, text: 'Hello one');
+          await store(_c1, 2, text: 'hello two', mine: true);
+          await store(
+            _c1,
+            3,
+            text: 'hello unverified',
+            check: StoredMessageCheck.unverified,
+          );
+          await store(_c1, 4, text: 'nothing here');
+          await h.offer(_c2, bob, accepted: false);
+          await h.pipeline.crypto.processWelcomes();
+          await store(_c2, 5, text: 'hello request');
 
-    test('search returns the newest matches overall when there are more '
-        'than limit, whatever the conversation order (controller ruling '
-        'on 13b-ii)', () async {
-      await joined();
-      await h.offer(_c2, bob);
-      await h.pipeline.crypto.processWelcomes();
-      expect(h.pipeline.known.ids, containsAll([_c1, _c2]));
-      // _c1: many old matches over more than one read page, and the newest
-      // match of all; _c2: two matches between them.
-      for (var n = 1; n <= 55; n++) {
-        await store(_c1, n);
-      }
-      await store(_c1, 100);
-      await store(_c2, 60);
-      await store(_c2, 70);
-      final hits = await port.search('hello', limit: 3);
-      expect(hits.map((x) => (x.conversationId, x.messageId)), [
-        (_c1, _mid(100)),
-        (_c2, _mid(70)),
-        (_c2, _mid(60)),
-      ]);
-      final one = await port.search('hello', limit: 1);
-      expect(one.single.messageId, _mid(100));
-      final five = await port.search('hello', limit: 5);
-      expect(five.map((x) => x.messageId), [
-        _mid(100),
-        _mid(70),
-        _mid(60),
-        _mid(55),
-        _mid(54),
-      ]);
-    });
+          final hits = await port.search('HELLO');
+          expect(hits.map((x) => x.messageId), [_mid(2), _mid(1)]);
+          expect(hits.first.mine, isTrue);
+          expect(hits.first.text, 'hello two');
+          expect(await port.search('hello', limit: 1), hasLength(1));
+          expect(await port.search('hello', conversationId: _c2), isEmpty);
+          expect(await port.search(''), isEmpty);
+          // Plan 5b Task 14 (carried item 6): the PORT trims the query (as
+          // `searchMessages` does for the cache); the cubit forwards it as typed,
+          // so a trailing space finds what the same query without it finds.
+          expect((await port.search('  hello  ')).map((x) => x.messageId), [
+            _mid(2),
+            _mid(1),
+          ]);
+          expect(await port.search('   '), isEmpty);
+        });
+
+        test('$how: returns the newest matches overall when there are more '
+            'than limit, whatever the conversation order (controller ruling '
+            'on 13b-ii)', () async {
+          await joined();
+          await h.offer(_c2, bob);
+          await h.pipeline.crypto.processWelcomes();
+          expect(h.pipeline.known.ids, containsAll([_c1, _c2]));
+          // _c1: many old matches over more than one read page, and the newest
+          // match of all; _c2: two matches between them.
+          for (var n = 1; n <= 55; n++) {
+            await store(_c1, n);
+          }
+          await store(_c1, 100);
+          await store(_c2, 60);
+          await store(_c2, 70);
+          final hits = await port.search('hello', limit: 3);
+          expect(hits.map((x) => (x.conversationId, x.messageId)), [
+            (_c1, _mid(100)),
+            (_c2, _mid(70)),
+            (_c2, _mid(60)),
+          ]);
+          final one = await port.search('hello', limit: 1);
+          expect(one.single.messageId, _mid(100));
+          final five = await port.search('hello', limit: 5);
+          expect(five.map((x) => x.messageId), [
+            _mid(100),
+            _mid(70),
+            _mid(60),
+            _mid(55),
+            _mid(54),
+          ]);
+        });
+      });
+    }
   });
 
   group('reportPayload (item 32)', () {

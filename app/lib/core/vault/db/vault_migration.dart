@@ -56,11 +56,11 @@ Future<bool> _claim(
     if (meta.schemaVersion < kVaultSchemaVersion) {
       // v2 -> v3 is purely additive clear columns; stamp once opened.
       await db.transaction(() async {
-        await (db.update(db.vaultMeta)
-              ..where((t) => t.metaKey.equals(kVaultMetaKey)))
-            .write(const VaultMetaCompanion(
-              schemaVersion: Value(kVaultSchemaVersion),
-            ));
+        await (db.update(
+          db.vaultMeta,
+        )..where((t) => t.metaKey.equals(kVaultMetaKey))).write(
+          const VaultMetaCompanion(schemaVersion: Value(kVaultSchemaVersion)),
+        );
       });
     }
     return false;
@@ -223,6 +223,7 @@ const String _tMessages = 'vault_messages';
 const String _tOutbox = 'vault_outbox';
 const String _tSettings = 'vault_settings';
 const String _tMediaSends = 'vault_media_sends';
+const String _tSearch = 'vault_search';
 
 Uint8List _flag(bool value) => Uint8List.fromList([value ? 1 : 0]);
 bool _readFlag(Uint8List bytes) => bytes.length == 1 && bytes[0] == 1;
@@ -313,4 +314,3 @@ Uint8List _deviceIdFromHex(String hex) {
 }
 
 String _readText(Uint8List bytes) => utf8.decode(bytes, allowMalformed: true);
-

@@ -335,12 +335,68 @@ class _DriftSecureVault implements SecureVault {
   ]);
 
   @override
+  Future<List<String>> conversationsToIndex() async {
+    _checkOpen();
+    final rows = await _db
+        .customSelect(
+          'SELECT DISTINCT conversation_id FROM vault_messages '
+          'WHERE $kVaultUnindexed',
+          readsFrom: {_db.vaultMessages},
+        )
+        .get();
+    return [for (final r in rows) r.read<String>('conversation_id')];
+  }
+
+  @override
+  Future<List<int>> searchBlocks(String conversationId) async {
+    _checkOpen();
+    final rows = await _db
+        .customSelect(
+          'SELECT block FROM vault_search WHERE conversation_id = ?',
+          variables: [Variable.withString(conversationId)],
+          readsFrom: {_db.vaultSearch},
+        )
+        .get();
+    return [for (final r in rows) r.read<int>('block')];
+  }
+
+  @override
+  Future<List<SearchEntry>> searchBlock(
+    String conversationId,
+    int block,
+  ) async {
+    _checkOpen();
+    final row = await (_db.select(
+      _db.vaultSearch,
+    )..where((t) => t.block.equals(block))).getSingleOrNull();
+    if (row == null || row.conversationId != conversationId) return const [];
+    try {
+      final entries = jsonDecode(
+        utf8.decode(
+          await _openOrCorrupt(_tSearch, 'entries', [
+            conversationId,
+            '$block',
+          ], row.entries),
+        ),
+      );
+      return [
+        for (final e in entries as List)
+          if (e case [final String id, final num at, final String text])
+            SearchEntry(id, at.toInt(), text),
+      ];
+    } on VaultCorruptException {
+      return const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  @override
   Future<Uint8List?> mediaPart(String objectId, int part) async {
     _checkOpen();
     final row =
-        await (_db.select(_db.vaultMedia)..where(
-              (t) => t.objectId.equals(objectId) & t.part.equals(part),
-            ))
+        await (_db.select(_db.vaultMedia)
+              ..where((t) => t.objectId.equals(objectId) & t.part.equals(part)))
             .getSingleOrNull();
     return row?.bytes;
   }

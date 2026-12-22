@@ -499,6 +499,14 @@ class _ConversationsViewState extends State<ConversationsList>
             onClose: () => setState(() => _searching = false),
             onOpenHit: _openHit,
             onOpenConversation: widget.onOpenConversation,
+            onOpenGroup: (id, messageId) => unawaited(
+              context.push<void>(
+                Uri(
+                  path: AppRouter.groupPath(id),
+                  queryParameters: messageId == null ? null : {'m': messageId},
+                ).toString(),
+              ),
+            ),
           ),
         ),
       );

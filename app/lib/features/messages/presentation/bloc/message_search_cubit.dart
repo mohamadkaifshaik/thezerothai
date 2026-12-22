@@ -10,6 +10,7 @@ import '../../data/messaging_repository.dart';
 import '../../data/messaging_store.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_search.dart';
+import '../../groups/domain/group_chats.dart' show GroupSearchHit;
 import '../e2ee/encrypted_search_results.dart';
 import 'message_search_state.dart';
 
@@ -28,7 +29,10 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
     this.onUnexpectedError,
     EncryptedMessaging? encrypted,
     bool Function()? encryptedAllowed,
+    this.groupId,
+    Future<List<GroupSearchHit>> Function(String query)? searchGroups,
   }) : _repository = repository,
+       _searchGroups = searchGroups,
        _encrypted = encrypted,
        _encryptedAllowed = encryptedAllowed,
        super(const MessageSearchState()) {
@@ -43,6 +47,13 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
 
   /// Null: every cached conversation. Else only this one.
   final String? conversationId;
+
+  /// Only this group; [conversationId] is null then.
+  final String? groupId;
+
+  /// The search of the encrypted groups on this device, asked only while the
+  /// saved messages may be read ([_port]).
+  final Future<List<GroupSearchHit>> Function(String query)? _searchGroups;
 
   /// Typing pause before a search runs; zero runs at once.
   final Duration debounce;
@@ -135,7 +146,7 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   Future<void> _run(String query) async {
     final generation = ++_generation;
     try {
-      final corpus = await _read();
+      final corpus = groupId != null ? const SearchCorpus() : await _read();
       final id = conversationId;
       if (id != null && !_olderKnown) {
         _olderKnown = true;
@@ -155,11 +166,20 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
           if (id != null) {
             _encryptedConversation = _isEncrypted(port, corpus, id);
           }
-          final hits = await port.search(query, conversationId: id);
+          final hits = groupId != null
+              ? const <EncryptedSearchHit>[]
+              : await port.search(query, conversationId: id);
+          final inGroups = id != null
+              ? const <GroupSearchHit>[]
+              : await _searchGroups?.call(query) ?? const <GroupSearchHit>[];
           if (isClosed || generation != _generation) return;
           // A stale answer (the query moved on) is dropped, not published.
           if (_port != null && query == state.query) {
-            vault = groupEncryptedHits(corpus.conversations, hits, query);
+            vault = withGroupHits(
+              groupEncryptedHits(corpus.conversations, hits, query),
+              inGroups,
+              query,
+            );
           }
         } on Object catch (_, stack) {
           if (isClosed || generation != _generation) return;

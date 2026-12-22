@@ -1516,6 +1516,18 @@ class _RigVault implements SecureVault {
   Future<List<StoredMediaSend>> mediaSends() => _inner.mediaSends();
 
   @override
+  Future<List<String>> conversationsToIndex() =>
+      _inner.conversationsToIndex();
+
+  @override
+  Future<List<int>> searchBlocks(String conversationId) =>
+      _inner.searchBlocks(conversationId);
+
+  @override
+  Future<List<SearchEntry>> searchBlock(String conversationId, int block) =>
+      _inner.searchBlock(conversationId, block);
+
+  @override
   Future<bool> confirmStored(String idempotencyKey) =>
       _confirm(idempotencyKey, () => _inner.confirmStored(idempotencyKey));
 

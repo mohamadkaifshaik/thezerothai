@@ -1049,12 +1049,12 @@ void main() {
     final src = File('lib/core/vault/db/vault_database.dart')
         .readAsStringSync();
 
-    test('kVaultSchemaVersion is 3 and vaultTables has the twelve tables', () {
+    test('kVaultSchemaVersion is 3 and vaultTables has the thirteen tables', () {
       expect(vaultSchemaVersion(src), 3);
       final tables = vaultTableNames(src);
-      expect(tables, hasLength(12));
-      expect(tables, containsAll(['vaultMedia', 'vaultMediaSends']));
-      expect(tables.toSet(), hasLength(12));
+      expect(tables, hasLength(13));
+      expect(tables, containsAll(['vaultMedia', 'vaultMediaSends', 'vaultSearch']));
+      expect(tables.toSet(), hasLength(13));
       expect(tables, contains('vaultGroups'));
       expect(tables, contains('vaultGroupStates'));
     });

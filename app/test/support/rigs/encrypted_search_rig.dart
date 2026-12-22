@@ -10,6 +10,8 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
 import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
 import 'package:dzeroth/features/messages/domain/message_search.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_search_panel.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_event.dart';
@@ -20,6 +22,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../features/messages/groups/fake_group_chats.dart';
 import '../fakes/fake_encrypted_messaging.dart';
 import '../fakes/fake_encryption_device.dart';
 
@@ -95,12 +98,22 @@ class EncryptedSearchRig {
   /// Every conversation a group header opened.
   final List<String> openedConversations = [];
 
+  /// The groups a search finds messages in; null: no groups in the tree.
+  FakeGroupChats? groups;
+
+  /// Every group opened, with the message it was opened at.
+  final List<(String, String?)> openedGroups = [];
+
   late bool _flagOn = flag == E2eeFlag.on;
   final StreamController<OnboardingState> _flagChanges =
       // Sync: a flag flip reaches the tree before the next frame is built.
       StreamController<OnboardingState>.broadcast(sync: true);
 
-  Set<String> get features => {'messaging', if (_flagOn) kFeatureE2eeDm};
+  Set<String> get features => {
+    'messaging',
+    if (_flagOn) kFeatureE2eeDm,
+    if (groups != null) kFeatureGroups,
+  };
 
   /// Flips `e2ee_dm` in `enabled_features` while the panel is open.
   void setFlagOn(bool on) {
@@ -111,6 +124,7 @@ class EncryptedSearchRig {
   Future<void> pump(
     WidgetTester tester, {
     String? conversationId,
+    String? groupId,
     Size size = const Size(400, 800),
     double textScale = 1,
     TextDirection textDirection = TextDirection.ltr,
@@ -135,6 +149,8 @@ class EncryptedSearchRig {
             RepositoryProvider<EncryptionDevice>.value(value: device),
           if (withPort)
             RepositoryProvider<EncryptedMessaging?>.value(value: port),
+          if (groups case final groups?)
+            RepositoryProvider<GroupChats>.value(value: groups),
         ],
         child: BlocProvider<OnboardingBloc>.value(
           value: onboarding,
@@ -150,9 +166,11 @@ class EncryptedSearchRig {
                 home: Scaffold(
                   body: MessageSearchPanel(
                     conversationId: conversationId,
+                    groupId: groupId,
                     debounce: Duration.zero,
                     onClose: () {},
                     onOpenHit: opened.add,
+                    onOpenGroup: (id, m) => openedGroups.add((id, m)),
                     onOpenConversation: openConversations
                         ? openedConversations.add
                         : null,

@@ -5,7 +5,8 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     show Timestamp;
 
 import '../../../../core/network/app_exception.dart';
-import '../../../../core/vault/secure_vault.dart' show MessageRowCache;
+import '../../../../core/vault/secure_vault.dart'
+    show MessageRowCache, StoredMessage, kVaultGroupChatPrefix;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../domain/e2ee/conversation/thread_view.dart'
@@ -17,6 +18,7 @@ import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
         SendProgress,
         UnsentDiscard,
         validReactionEmoji;
+import '../../domain/e2ee/search/message_index.dart';
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import '../../domain/chat_settings.dart';
 import '../../domain/message_disclosure.dart';
@@ -204,6 +206,25 @@ class GroupPage {
 
   /// As [GroupThread.originals], for the replies among [items].
   final Map<String, GroupThreadItem?> originals;
+}
+
+/// A message of an encrypted group that a search found. Holds text: no
+/// `toString`.
+class GroupSearchHit {
+  const GroupSearchHit({
+    required this.group,
+    required this.messageId,
+    required this.at,
+    required this.mine,
+    required this.text,
+  });
+
+  /// As this device has it stored.
+  final pb.Group group;
+  final String messageId;
+  final DateTime at;
+  final bool mine;
+  final String text;
 }
 
 /// One open group: the group and its newest messages, oldest first.
@@ -501,11 +522,13 @@ class GroupChats {
     required Future<String> Function() newKey,
     bool Function()? outboxOn,
     HiddenMessages? hidden,
+    MessageIndex? index,
     Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
     notBlocked,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _outboxOn = outboxOn ?? _off,
        _hidden = hidden,
+       _index = index,
        _notBlocked = notBlocked,
        _onUnexpectedError = onUnexpectedError,
        _repo = repository,
@@ -517,6 +540,7 @@ class GroupChats {
   final GroupsRepository _repo;
 
   /// Where "Delete for me" is kept: message ids only.
+  final MessageIndex? _index;
   final HiddenMessages? _hidden;
   final GroupCrypto? _crypto;
   final bool Function() _canEncrypt;
@@ -598,6 +622,57 @@ class GroupChats {
         );
     } on Object {
       return const []; // the vault is not open
+    }
+  }
+
+  /// The newest [limit] messages of the encrypted groups on this device, or of
+  /// [groupId] alone, that contain [query], newest first. On this device only:
+  /// nothing is asked of the server. Empty while the vault is closed.
+  Future<List<GroupSearchHit>> search(
+    String query, {
+    String? groupId,
+    int limit = 100,
+  }) async {
+    final index = _index;
+    final needle = query.trim().toLowerCase();
+    if (index == null || needle.isEmpty) return const [];
+    final groups = {
+      for (final g in await storedGroups())
+        if (groupId == null || g.id == groupId)
+          '$kVaultGroupChatPrefix${g.id}': g,
+    };
+    if (groups.isEmpty) return const [];
+    GroupSearchHit? hitOf(StoredMessage m) {
+      final text = MessageIndex.textOf(m);
+      final expires = m.expiresAtMicros;
+      if (text == null ||
+          !text.toLowerCase().contains(needle) ||
+          (expires != null &&
+              expires <= DateTime.now().microsecondsSinceEpoch)) {
+        return null;
+      }
+      return GroupSearchHit(
+        group: groups[m.conversationId]!,
+        messageId: m.messageId,
+        at: DateTime.fromMicrosecondsSinceEpoch(m.createdAtMicros, isUtc: true),
+        mine: m.mine,
+        text: text,
+      );
+    }
+
+    try {
+      return await index.find(
+        groups.keys,
+        needle,
+        limit: limit,
+        hitOf: hitOf,
+      );
+    } on Object catch (e, s) {
+      // Never the error itself: it may carry the query or a text.
+      if (e is Error && e is! StateError) {
+        _onUnexpectedError?.call(StateError('groupSearch'), s);
+      }
+      return const [];
     }
   }
 

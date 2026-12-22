@@ -289,3 +289,7 @@ DateTime? groupActivityTime(pb.Group group) {
   if (group.hasUpdatedAt()) return group.updatedAt.toDateTime();
   return group.hasCreatedAt() ? group.createdAt.toDateTime() : null;
 }
+
+/// A message that a search found and the thread could not page back to.
+const kGroupFoundTooFarBack =
+    'That message is too far back to open here. Scroll up to find it.';

@@ -206,6 +206,18 @@ class StoredMessage {
   String toString() => 'StoredMessage($conversationId, $messageId)';
 }
 
+/// One message in a block of the search ([SecureVault.searchBlock]). Holds
+/// text: no `toString`.
+class SearchEntry {
+  const SearchEntry(this.messageId, this.createdAtMicros, this.text);
+
+  final String messageId;
+  final int createdAtMicros;
+
+  /// Lower-cased.
+  final String text;
+}
+
 /// A file whose message is not written yet: it still has to be uploaded
 /// (`vault_media_sends`). [toString] shows the local id only.
 class StoredMediaSend {

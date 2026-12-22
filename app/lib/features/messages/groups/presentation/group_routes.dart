@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +16,7 @@ import '../../data/following_people_source.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/timer_thread_poller.dart';
 import '../../domain/conversation_id.dart';
+import '../../domain/message_search.dart' show kFeatureMessageSearch;
 import '../../presentation/thread_route_page.dart';
 import '../domain/group_chats.dart';
 import 'group_cubits.dart';
@@ -38,7 +41,11 @@ List<RouteBase> groupRootRoutes() => [
     path: AppRouter.groupThreadTemplate,
     pageBuilder: (context, state) => _splitPage(
       state,
-      _GroupPage(groupId: state.pathParameters['id']!, info: false),
+      _GroupPage(
+        groupId: state.pathParameters['id']!,
+        info: false,
+        goTo: state.uri.queryParameters['m'],
+      ),
     ),
   ),
   GoRoute(
@@ -114,14 +121,56 @@ GroupPollerBuilder? _poller(BuildContext context) {
   );
 }
 
-class _GroupPage extends StatelessWidget {
-  const _GroupPage({required this.groupId, required this.info});
+class _GroupPage extends StatefulWidget {
+  const _GroupPage({required this.groupId, required this.info, this.goTo});
 
   final String groupId;
   final bool info;
 
+  /// A message to open the thread at (a search result's `?m=`).
+  final String? goTo;
+
+  @override
+  State<_GroupPage> createState() => _GroupPageState();
+}
+
+class _GroupPageState extends State<_GroupPage> {
+  late final ValueNotifier<String?> _goTo = ValueNotifier(_known(widget.goTo));
+
+  static String? _known(String? id) =>
+      id != null && isConversationId(id) ? id : null;
+
+  @override
+  void didUpdateWidget(_GroupPage old) {
+    super.didUpdateWidget(old);
+    if (widget.goTo != old.goTo) _goTo.value = _known(widget.goTo);
+  }
+
+  @override
+  void dispose() {
+    _goTo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openInfo() async {
+    final found = await context.push<String>(
+      AppRouter.groupInfoPath(widget.groupId),
+    );
+    if (mounted && found != null) _goTo.value = found;
+  }
+
+  void _found(String messageId) => context.canPop()
+      ? context.pop(messageId)
+      : context.go(
+          Uri(
+            path: AppRouter.groupPath(widget.groupId),
+            queryParameters: {'m': messageId},
+          ).toString(),
+        );
+
   @override
   Widget build(BuildContext context) {
+    final groupId = widget.groupId;
     if (!isConversationId(groupId)) {
       return Scaffold(
         appBar: AppBar(),
@@ -136,7 +185,7 @@ class _GroupPage extends StatelessWidget {
       create: (context) => GroupThreadCubit(
         context.read<GroupChats>(),
         groupId,
-        poller: info ? null : _poller(context),
+        poller: widget.info ? null : _poller(context),
         drafts: context.read<MessagingRepository?>()?.outbox.lease(),
       )..load(),
       // A push or sync nudge for this group applies what changed (coalesced;
@@ -145,17 +194,25 @@ class _GroupPage extends StatelessWidget {
         listenWhen: (a, b) =>
             b.groupPushes > a.groupPushes && b.lastGroupId == groupId,
         listener: (context, _) => context.read<GroupThreadCubit>().onPush(),
-        child: info
+        child: widget.info
             ? GroupInfoScreen(
                 ownUserId: ownUserId,
                 pickPeople: _picker(context),
                 onBack: () => _backTo(context, AppRouter.groupPath(groupId)),
                 onLeft: () => context.go(AppRouter.messagesPath),
+                onFound:
+                    context.select(
+                      (OnboardingBloc b) => b.state.enabledFeatures.contains(
+                        kFeatureMessageSearch,
+                      ),
+                    )
+                    ? _found
+                    : null,
               )
             : GroupThreadScreen(
                 ownUserId: ownUserId,
-                onOpenInfo: () =>
-                    context.push(AppRouter.groupInfoPath(groupId)),
+                goTo: _goTo,
+                onOpenInfo: () => unawaited(_openInfo()),
                 onBack: () => _backTo(context, AppRouter.messagesPath),
               ),
       ),

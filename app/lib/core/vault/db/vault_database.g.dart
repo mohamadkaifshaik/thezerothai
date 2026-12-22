@@ -3007,6 +3007,17 @@ class $VaultMessagesTable extends VaultMessages
         type: DriftSqlType.blob,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _searchBlockMeta = const VerificationMeta(
+    'searchBlock',
+  );
+  @override
+  late final GeneratedColumn<int> searchBlock = GeneratedColumn<int>(
+    'search_block',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     conversationId,
@@ -3034,6 +3045,7 @@ class $VaultMessagesTable extends VaultMessages
     pendingUntil,
     editSlot,
     originalContent,
+    searchBlock,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3244,6 +3256,15 @@ class $VaultMessagesTable extends VaultMessages
         ),
       );
     }
+    if (data.containsKey('search_block')) {
+      context.handle(
+        _searchBlockMeta,
+        searchBlock.isAcceptableOrUnknown(
+          data['search_block']!,
+          _searchBlockMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3353,6 +3374,10 @@ class $VaultMessagesTable extends VaultMessages
         DriftSqlType.blob,
         data['${effectivePrefix}original_content'],
       ),
+      searchBlock: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}search_block'],
+      ),
     );
   }
 
@@ -3441,6 +3466,11 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
   /// Sealed (version 4): the content as it was first received, set by the
   /// first edit; NULL while the message was never edited.
   final Uint8List? originalContent;
+
+  /// Clear (version 6): the [VaultSearch] block that holds the text; 0 when
+  /// there is no text to find; NULL until it is looked at, and again whenever
+  /// the content changes ([kVaultSearchTriggersSql]).
+  final int? searchBlock;
   const VaultMessageRow({
     required this.conversationId,
     required this.messageId,
@@ -3467,6 +3497,7 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     this.pendingUntil,
     this.editSlot,
     this.originalContent,
+    this.searchBlock,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3520,6 +3551,9 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     if (!nullToAbsent || originalContent != null) {
       map['original_content'] = Variable<Uint8List>(originalContent);
     }
+    if (!nullToAbsent || searchBlock != null) {
+      map['search_block'] = Variable<int>(searchBlock);
+    }
     return map;
   }
 
@@ -3572,6 +3606,9 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       originalContent: originalContent == null && nullToAbsent
           ? const Value.absent()
           : Value(originalContent),
+      searchBlock: searchBlock == null && nullToAbsent
+          ? const Value.absent()
+          : Value(searchBlock),
     );
   }
 
@@ -3606,6 +3643,7 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       pendingUntil: serializer.fromJson<int?>(json['pendingUntil']),
       editSlot: serializer.fromJson<int?>(json['editSlot']),
       originalContent: serializer.fromJson<Uint8List?>(json['originalContent']),
+      searchBlock: serializer.fromJson<int?>(json['searchBlock']),
     );
   }
   @override
@@ -3637,6 +3675,7 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       'pendingUntil': serializer.toJson<int?>(pendingUntil),
       'editSlot': serializer.toJson<int?>(editSlot),
       'originalContent': serializer.toJson<Uint8List?>(originalContent),
+      'searchBlock': serializer.toJson<int?>(searchBlock),
     };
   }
 
@@ -3666,6 +3705,7 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     Value<int?> pendingUntil = const Value.absent(),
     Value<int?> editSlot = const Value.absent(),
     Value<Uint8List?> originalContent = const Value.absent(),
+    Value<int?> searchBlock = const Value.absent(),
   }) => VaultMessageRow(
     conversationId: conversationId ?? this.conversationId,
     messageId: messageId ?? this.messageId,
@@ -3700,6 +3740,7 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     originalContent: originalContent.present
         ? originalContent.value
         : this.originalContent,
+    searchBlock: searchBlock.present ? searchBlock.value : this.searchBlock,
   );
   VaultMessageRow copyWithCompanion(VaultMessagesCompanion data) {
     return VaultMessageRow(
@@ -3754,6 +3795,9 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       originalContent: data.originalContent.present
           ? data.originalContent.value
           : this.originalContent,
+      searchBlock: data.searchBlock.present
+          ? data.searchBlock.value
+          : this.searchBlock,
     );
   }
 
@@ -3784,7 +3828,8 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           ..write('controlState: $controlState, ')
           ..write('pendingUntil: $pendingUntil, ')
           ..write('editSlot: $editSlot, ')
-          ..write('originalContent: $originalContent')
+          ..write('originalContent: $originalContent, ')
+          ..write('searchBlock: $searchBlock')
           ..write(')'))
         .toString();
   }
@@ -3816,6 +3861,7 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     pendingUntil,
     editSlot,
     $driftBlobEquality.hash(originalContent),
+    searchBlock,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3851,7 +3897,8 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           $driftBlobEquality.equals(
             other.originalContent,
             this.originalContent,
-          ));
+          ) &&
+          other.searchBlock == this.searchBlock);
 }
 
 class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
@@ -3880,6 +3927,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
   final Value<int?> pendingUntil;
   final Value<int?> editSlot;
   final Value<Uint8List?> originalContent;
+  final Value<int?> searchBlock;
   final Value<int> rowid;
   const VaultMessagesCompanion({
     this.conversationId = const Value.absent(),
@@ -3907,6 +3955,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     this.pendingUntil = const Value.absent(),
     this.editSlot = const Value.absent(),
     this.originalContent = const Value.absent(),
+    this.searchBlock = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VaultMessagesCompanion.insert({
@@ -3935,6 +3984,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     this.pendingUntil = const Value.absent(),
     this.editSlot = const Value.absent(),
     this.originalContent = const Value.absent(),
+    this.searchBlock = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : conversationId = Value(conversationId),
        messageId = Value(messageId),
@@ -3969,6 +4019,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     Expression<int>? pendingUntil,
     Expression<int>? editSlot,
     Expression<Uint8List>? originalContent,
+    Expression<int>? searchBlock,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3997,6 +4048,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
       if (pendingUntil != null) 'pending_until': pendingUntil,
       if (editSlot != null) 'edit_slot': editSlot,
       if (originalContent != null) 'original_content': originalContent,
+      if (searchBlock != null) 'search_block': searchBlock,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -4027,6 +4079,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     Value<int?>? pendingUntil,
     Value<int?>? editSlot,
     Value<Uint8List?>? originalContent,
+    Value<int?>? searchBlock,
     Value<int>? rowid,
   }) {
     return VaultMessagesCompanion(
@@ -4055,6 +4108,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
       pendingUntil: pendingUntil ?? this.pendingUntil,
       editSlot: editSlot ?? this.editSlot,
       originalContent: originalContent ?? this.originalContent,
+      searchBlock: searchBlock ?? this.searchBlock,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4137,6 +4191,9 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     if (originalContent.present) {
       map['original_content'] = Variable<Uint8List>(originalContent.value);
     }
+    if (searchBlock.present) {
+      map['search_block'] = Variable<int>(searchBlock.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4171,6 +4228,7 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
           ..write('pendingUntil: $pendingUntil, ')
           ..write('editSlot: $editSlot, ')
           ..write('originalContent: $originalContent, ')
+          ..write('searchBlock: $searchBlock, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6135,6 +6193,272 @@ class VaultMediaSendsCompanion extends UpdateCompanion<VaultMediaSendRow> {
   }
 }
 
+class $VaultSearchTable extends VaultSearch
+    with TableInfo<$VaultSearchTable, VaultSearchRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $VaultSearchTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _blockMeta = const VerificationMeta('block');
+  @override
+  late final GeneratedColumn<int> block = GeneratedColumn<int>(
+    'block',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _conversationIdMeta = const VerificationMeta(
+    'conversationId',
+  );
+  @override
+  late final GeneratedColumn<String> conversationId = GeneratedColumn<String>(
+    'conversation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entriesMeta = const VerificationMeta(
+    'entries',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> entries = GeneratedColumn<Uint8List>(
+    'entries',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [block, conversationId, entries];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'vault_search';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<VaultSearchRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('block')) {
+      context.handle(
+        _blockMeta,
+        block.isAcceptableOrUnknown(data['block']!, _blockMeta),
+      );
+    }
+    if (data.containsKey('conversation_id')) {
+      context.handle(
+        _conversationIdMeta,
+        conversationId.isAcceptableOrUnknown(
+          data['conversation_id']!,
+          _conversationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_conversationIdMeta);
+    }
+    if (data.containsKey('entries')) {
+      context.handle(
+        _entriesMeta,
+        entries.isAcceptableOrUnknown(data['entries']!, _entriesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entriesMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {block};
+  @override
+  VaultSearchRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return VaultSearchRow(
+      block: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}block'],
+      )!,
+      conversationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}conversation_id'],
+      )!,
+      entries: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}entries'],
+      )!,
+    );
+  }
+
+  @override
+  $VaultSearchTable createAlias(String alias) {
+    return $VaultSearchTable(attachedDatabase, alias);
+  }
+}
+
+class VaultSearchRow extends DataClass implements Insertable<VaultSearchRow> {
+  /// Never given twice: an opened block may still be in memory.
+  final int block;
+  final String conversationId;
+
+  /// Sealed, padded to whole KiB.
+  final Uint8List entries;
+  const VaultSearchRow({
+    required this.block,
+    required this.conversationId,
+    required this.entries,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['block'] = Variable<int>(block);
+    map['conversation_id'] = Variable<String>(conversationId);
+    map['entries'] = Variable<Uint8List>(entries);
+    return map;
+  }
+
+  VaultSearchCompanion toCompanion(bool nullToAbsent) {
+    return VaultSearchCompanion(
+      block: Value(block),
+      conversationId: Value(conversationId),
+      entries: Value(entries),
+    );
+  }
+
+  factory VaultSearchRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return VaultSearchRow(
+      block: serializer.fromJson<int>(json['block']),
+      conversationId: serializer.fromJson<String>(json['conversationId']),
+      entries: serializer.fromJson<Uint8List>(json['entries']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'block': serializer.toJson<int>(block),
+      'conversationId': serializer.toJson<String>(conversationId),
+      'entries': serializer.toJson<Uint8List>(entries),
+    };
+  }
+
+  VaultSearchRow copyWith({
+    int? block,
+    String? conversationId,
+    Uint8List? entries,
+  }) => VaultSearchRow(
+    block: block ?? this.block,
+    conversationId: conversationId ?? this.conversationId,
+    entries: entries ?? this.entries,
+  );
+  VaultSearchRow copyWithCompanion(VaultSearchCompanion data) {
+    return VaultSearchRow(
+      block: data.block.present ? data.block.value : this.block,
+      conversationId: data.conversationId.present
+          ? data.conversationId.value
+          : this.conversationId,
+      entries: data.entries.present ? data.entries.value : this.entries,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultSearchRow(')
+          ..write('block: $block, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('entries: $entries')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(block, conversationId, $driftBlobEquality.hash(entries));
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is VaultSearchRow &&
+          other.block == this.block &&
+          other.conversationId == this.conversationId &&
+          $driftBlobEquality.equals(other.entries, this.entries));
+}
+
+class VaultSearchCompanion extends UpdateCompanion<VaultSearchRow> {
+  final Value<int> block;
+  final Value<String> conversationId;
+  final Value<Uint8List> entries;
+  const VaultSearchCompanion({
+    this.block = const Value.absent(),
+    this.conversationId = const Value.absent(),
+    this.entries = const Value.absent(),
+  });
+  VaultSearchCompanion.insert({
+    this.block = const Value.absent(),
+    required String conversationId,
+    required Uint8List entries,
+  }) : conversationId = Value(conversationId),
+       entries = Value(entries);
+  static Insertable<VaultSearchRow> custom({
+    Expression<int>? block,
+    Expression<String>? conversationId,
+    Expression<Uint8List>? entries,
+  }) {
+    return RawValuesInsertable({
+      if (block != null) 'block': block,
+      if (conversationId != null) 'conversation_id': conversationId,
+      if (entries != null) 'entries': entries,
+    });
+  }
+
+  VaultSearchCompanion copyWith({
+    Value<int>? block,
+    Value<String>? conversationId,
+    Value<Uint8List>? entries,
+  }) {
+    return VaultSearchCompanion(
+      block: block ?? this.block,
+      conversationId: conversationId ?? this.conversationId,
+      entries: entries ?? this.entries,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (block.present) {
+      map['block'] = Variable<int>(block.value);
+    }
+    if (conversationId.present) {
+      map['conversation_id'] = Variable<String>(conversationId.value);
+    }
+    if (entries.present) {
+      map['entries'] = Variable<Uint8List>(entries.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('VaultSearchCompanion(')
+          ..write('block: $block, ')
+          ..write('conversationId: $conversationId, ')
+          ..write('entries: $entries')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$VaultDatabase extends GeneratedDatabase {
   _$VaultDatabase(QueryExecutor e) : super(e);
   $VaultDatabaseManager get managers => $VaultDatabaseManager(this);
@@ -6155,6 +6479,7 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
   late final $VaultMediaSendsTable vaultMediaSends = $VaultMediaSendsTable(
     this,
   );
+  late final $VaultSearchTable vaultSearch = $VaultSearchTable(this);
   late final Index vaultMessagesBySort = Index(
     'vault_messages_by_sort',
     'CREATE INDEX vault_messages_by_sort ON vault_messages (conversation_id, sort_key)',
@@ -6179,9 +6504,21 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     'vault_messages_pending_until',
     'CREATE INDEX IF NOT EXISTS vault_messages_pending_until ON vault_messages (pending_until) WHERE pending_until IS NOT NULL',
   );
+  late final Index vaultMessagesBySearchBlock = Index(
+    'vault_messages_by_search_block',
+    'CREATE INDEX IF NOT EXISTS vault_messages_by_search_block ON vault_messages (search_block) WHERE search_block > 0',
+  );
+  late final Index vaultMessagesUnindexed = Index(
+    'vault_messages_unindexed',
+    'CREATE INDEX IF NOT EXISTS vault_messages_unindexed ON vault_messages (conversation_id, sort_key) WHERE search_block IS NULL AND content IS NOT NULL AND control_kind = 0',
+  );
   late final Index vaultMediaByMessage = Index(
     'vault_media_by_message',
     'CREATE INDEX IF NOT EXISTS vault_media_by_message ON vault_media (conversation_id, message_id)',
+  );
+  late final Index vaultSearchByConversation = Index(
+    'vault_search_by_conversation',
+    'CREATE INDEX IF NOT EXISTS vault_search_by_conversation ON vault_search (conversation_id)',
   );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
@@ -6200,13 +6537,17 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     vaultSettings,
     vaultMedia,
     vaultMediaSends,
+    vaultSearch,
     vaultMessagesBySort,
     vaultMessagesByExpires,
     vaultMessagesByTarget,
     vaultMessagesEditSlot,
     vaultMessagesPending,
     vaultMessagesPendingUntil,
+    vaultMessagesBySearchBlock,
+    vaultMessagesUnindexed,
     vaultMediaByMessage,
+    vaultSearchByConversation,
   ];
 }
 
@@ -7761,6 +8102,7 @@ typedef $$VaultMessagesTableCreateCompanionBuilder =
       Value<int?> pendingUntil,
       Value<int?> editSlot,
       Value<Uint8List?> originalContent,
+      Value<int?> searchBlock,
       Value<int> rowid,
     });
 typedef $$VaultMessagesTableUpdateCompanionBuilder =
@@ -7790,6 +8132,7 @@ typedef $$VaultMessagesTableUpdateCompanionBuilder =
       Value<int?> pendingUntil,
       Value<int?> editSlot,
       Value<Uint8List?> originalContent,
+      Value<int?> searchBlock,
       Value<int> rowid,
     });
 
@@ -7924,6 +8267,11 @@ class $$VaultMessagesTableFilterComposer
 
   ColumnFilters<Uint8List> get originalContent => $composableBuilder(
     column: $table.originalContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get searchBlock => $composableBuilder(
+    column: $table.searchBlock,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -8061,6 +8409,11 @@ class $$VaultMessagesTableOrderingComposer
     column: $table.originalContent,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get searchBlock => $composableBuilder(
+    column: $table.searchBlock,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$VaultMessagesTableAnnotationComposer
@@ -8172,6 +8525,11 @@ class $$VaultMessagesTableAnnotationComposer
     column: $table.originalContent,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get searchBlock => $composableBuilder(
+    column: $table.searchBlock,
+    builder: (column) => column,
+  );
 }
 
 class $$VaultMessagesTableTableManager
@@ -8236,6 +8594,7 @@ class $$VaultMessagesTableTableManager
                 Value<int?> pendingUntil = const Value.absent(),
                 Value<int?> editSlot = const Value.absent(),
                 Value<Uint8List?> originalContent = const Value.absent(),
+                Value<int?> searchBlock = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VaultMessagesCompanion(
                 conversationId: conversationId,
@@ -8263,6 +8622,7 @@ class $$VaultMessagesTableTableManager
                 pendingUntil: pendingUntil,
                 editSlot: editSlot,
                 originalContent: originalContent,
+                searchBlock: searchBlock,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8292,6 +8652,7 @@ class $$VaultMessagesTableTableManager
                 Value<int?> pendingUntil = const Value.absent(),
                 Value<int?> editSlot = const Value.absent(),
                 Value<Uint8List?> originalContent = const Value.absent(),
+                Value<int?> searchBlock = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VaultMessagesCompanion.insert(
                 conversationId: conversationId,
@@ -8319,6 +8680,7 @@ class $$VaultMessagesTableTableManager
                 pendingUntil: pendingUntil,
                 editSlot: editSlot,
                 originalContent: originalContent,
+                searchBlock: searchBlock,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -9377,6 +9739,173 @@ typedef $$VaultMediaSendsTableProcessedTableManager =
       VaultMediaSendRow,
       PrefetchHooks Function()
     >;
+typedef $$VaultSearchTableCreateCompanionBuilder =
+    VaultSearchCompanion Function({
+      Value<int> block,
+      required String conversationId,
+      required Uint8List entries,
+    });
+typedef $$VaultSearchTableUpdateCompanionBuilder =
+    VaultSearchCompanion Function({
+      Value<int> block,
+      Value<String> conversationId,
+      Value<Uint8List> entries,
+    });
+
+class $$VaultSearchTableFilterComposer
+    extends Composer<_$VaultDatabase, $VaultSearchTable> {
+  $$VaultSearchTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get block => $composableBuilder(
+    column: $table.block,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get entries => $composableBuilder(
+    column: $table.entries,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$VaultSearchTableOrderingComposer
+    extends Composer<_$VaultDatabase, $VaultSearchTable> {
+  $$VaultSearchTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get block => $composableBuilder(
+    column: $table.block,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get entries => $composableBuilder(
+    column: $table.entries,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$VaultSearchTableAnnotationComposer
+    extends Composer<_$VaultDatabase, $VaultSearchTable> {
+  $$VaultSearchTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get block =>
+      $composableBuilder(column: $table.block, builder: (column) => column);
+
+  GeneratedColumn<String> get conversationId => $composableBuilder(
+    column: $table.conversationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<Uint8List> get entries =>
+      $composableBuilder(column: $table.entries, builder: (column) => column);
+}
+
+class $$VaultSearchTableTableManager
+    extends
+        RootTableManager<
+          _$VaultDatabase,
+          $VaultSearchTable,
+          VaultSearchRow,
+          $$VaultSearchTableFilterComposer,
+          $$VaultSearchTableOrderingComposer,
+          $$VaultSearchTableAnnotationComposer,
+          $$VaultSearchTableCreateCompanionBuilder,
+          $$VaultSearchTableUpdateCompanionBuilder,
+          (
+            VaultSearchRow,
+            BaseReferences<_$VaultDatabase, $VaultSearchTable, VaultSearchRow>,
+          ),
+          VaultSearchRow,
+          PrefetchHooks Function()
+        > {
+  $$VaultSearchTableTableManager(_$VaultDatabase db, $VaultSearchTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$VaultSearchTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$VaultSearchTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$VaultSearchTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> block = const Value.absent(),
+                Value<String> conversationId = const Value.absent(),
+                Value<Uint8List> entries = const Value.absent(),
+              }) => VaultSearchCompanion(
+                block: block,
+                conversationId: conversationId,
+                entries: entries,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> block = const Value.absent(),
+                required String conversationId,
+                required Uint8List entries,
+              }) => VaultSearchCompanion.insert(
+                block: block,
+                conversationId: conversationId,
+                entries: entries,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$VaultSearchTable, VaultSearchRow>(table),
+                  BaseReferences<
+                    _$VaultDatabase,
+                    $VaultSearchTable,
+                    VaultSearchRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$VaultSearchTableProcessedTableManager =
+    ProcessedTableManager<
+      _$VaultDatabase,
+      $VaultSearchTable,
+      VaultSearchRow,
+      $$VaultSearchTableFilterComposer,
+      $$VaultSearchTableOrderingComposer,
+      $$VaultSearchTableAnnotationComposer,
+      $$VaultSearchTableCreateCompanionBuilder,
+      $$VaultSearchTableUpdateCompanionBuilder,
+      (
+        VaultSearchRow,
+        BaseReferences<_$VaultDatabase, $VaultSearchTable, VaultSearchRow>,
+      ),
+      VaultSearchRow,
+      PrefetchHooks Function()
+    >;
 
 class $VaultDatabaseManager {
   final _$VaultDatabase _db;
@@ -9405,4 +9934,6 @@ class $VaultDatabaseManager {
       $$VaultMediaTableTableManager(_db, _db.vaultMedia);
   $$VaultMediaSendsTableTableManager get vaultMediaSends =>
       $$VaultMediaSendsTableTableManager(_db, _db.vaultMediaSends);
+  $$VaultSearchTableTableManager get vaultSearch =>
+      $$VaultSearchTableTableManager(_db, _db.vaultSearch);
 }

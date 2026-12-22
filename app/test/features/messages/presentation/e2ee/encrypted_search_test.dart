@@ -103,7 +103,7 @@ void main() {
       expect(groups.query, 'needle');
       expect(groups.groups, hasLength(1));
       final group = groups.groups.single;
-      expect(group.conversation.id, 'c1');
+      expect(group.conversation!.id, 'c1');
       expect(group.hits.single.messageId, 'm1');
       expect(group.ranges, [
         [const SearchRange(6, 12), const SearchRange(17, 23)],
@@ -122,7 +122,7 @@ void main() {
         ],
         'needle',
       );
-      expect(groups.groups.map((g) => g.conversation.id), ['c1']);
+      expect(groups.groups.map((g) => g.conversation!.id), ['c1']);
     });
 
     test('groups and hits stay newest first', () {
@@ -135,7 +135,7 @@ void main() {
         ],
         'needle',
       );
-      expect(groups.groups.map((g) => g.conversation.id), ['c1', 'c2']);
+      expect(groups.groups.map((g) => g.conversation!.id), ['c1', 'c2']);
       expect(groups.groups.first.hits.map((h) => h.messageId), ['new', 'old']);
     });
   });

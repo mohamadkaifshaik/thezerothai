@@ -15,6 +15,7 @@ import '../../presentation/widgets/message_timer_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../domain/group_chats.dart';
 import '../groups_feature_flag.dart';
+import '../../presentation/widgets/message_search_panel.dart';
 import 'group_copy.dart';
 import 'group_cubits.dart';
 import 'group_member_picker.dart';
@@ -34,6 +35,7 @@ class GroupInfoScreen extends StatefulWidget {
     required this.onBack,
     required this.onLeft,
     required this.pickPeople,
+    this.onFound,
   });
 
   final String ownUserId;
@@ -45,6 +47,9 @@ class GroupInfoScreen extends StatefulWidget {
   /// Opens the member picker; answers the picked user ids.
   final PickPeople pickPeople;
 
+  /// Goes to a message the search of this group found. Null: no search.
+  final ValueChanged<String>? onFound;
+
   /// Keys for tests.
   static const muteKey = ValueKey('group-info-mute');
   static const adminsOnlyKey = ValueKey('group-info-admins-only');
@@ -52,12 +57,26 @@ class GroupInfoScreen extends StatefulWidget {
   static const securityKey = ValueKey('group-info-security');
   static const searchKey = ValueKey('group-info-search');
   static const timerKey = ValueKey('group-info-timer');
+  static const searchMessagesKey = ValueKey('group-info-search-messages');
 
   @override
   State<GroupInfoScreen> createState() => _GroupInfoScreenState();
 }
 
 class _GroupInfoScreenState extends State<GroupInfoScreen> {
+  Future<void> _searchMessages(String groupId) async {
+    final found = await showChatSearch<String>(
+      context,
+      (context) => MessageSearchPanel(
+        groupId: groupId,
+        onClose: () => Navigator.of(context).pop(),
+        onOpenHit: (_) {}, // no one-to-one chat is searched
+        onOpenGroup: (_, messageId) => Navigator.of(context).pop(messageId),
+      ),
+    );
+    if (found != null && mounted) widget.onFound?.call(found);
+  }
+
   final _search = TextEditingController();
   String _query = '';
 
@@ -329,6 +348,13 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 onTap: canEdit && !busy ? () => _describe(cubit, group) : null,
               ),
             const Divider(),
+            if (widget.onFound != null && thread.encrypted && thread.joined)
+              ListTile(
+                key: GroupInfoScreen.searchMessagesKey,
+                leading: const Icon(Icons.search),
+                title: const Text(kMessageSearchHint),
+                onTap: () => unawaited(_searchMessages(group.id)),
+              ),
             SwitchListTile(
               key: GroupInfoScreen.muteKey,
               secondary: Icon(

@@ -884,7 +884,22 @@ void main() {
             ),
           );
           await tx.putSetting('pref', _b('PLAIN-setting'));
+          await tx.putMediaSend(
+            StoredMediaSend(
+              localId: 'photo',
+              conversationId: 'c1',
+              createdAtMicros: 1,
+              content: _b('PLAIN-caption'),
+            ),
+            // Ciphertext already: the photo's own key sealed it.
+            [Uint8List(40)],
+          );
         });
+        for (final c in await vault.conversationsToIndex()) {
+          await vault.transaction(
+            (tx) => tx.indexMessages(c, textOf: (_) => 'PLAIN plain words'),
+          );
+        }
 
         const clear = {
           'vault_meta': {'meta_key', 'owner_uid', 'schema_version'},
@@ -918,6 +933,8 @@ void main() {
             'control_state',
             'pending_until',
             'edit_slot',
+            // Which messages share a search block, not what is in it.
+            'search_block',
           },
           'vault_outbox': {
             'idempotency_key',
@@ -930,6 +947,16 @@ void main() {
             'local_id',
           },
           'vault_settings': {'setting_key'},
+          'vault_media': {
+            'object_id',
+            'part',
+            'conversation_id',
+            'message_id',
+            'local_id',
+            'stored_at',
+          },
+          'vault_media_sends': {'local_id', 'conversation_id', 'sort_key'},
+          'vault_search': {'block', 'conversation_id'},
         };
         for (final entry in clear.entries) {
           final rows = await db
@@ -952,7 +979,11 @@ void main() {
               final bytes = value as Uint8List;
               expect(bytes.length, greaterThanOrEqualTo(28));
               final text = latin1.decode(bytes);
-              expect(text, isNot(contains('PLAIN')), reason: column.key);
+              expect(
+                text.toLowerCase(),
+                isNot(contains('plain')),
+                reason: column.key,
+              );
               expect(text, isNot(contains('12345')), reason: column.key);
             }
           }

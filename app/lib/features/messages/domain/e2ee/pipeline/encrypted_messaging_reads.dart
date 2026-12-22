@@ -139,10 +139,56 @@ extension _Reads on EncryptedMessagingImpl {
     return cleared != null && newest.createdAtMicros <= cleared ? null : newest;
   }
 
-  /// R14: a case-insensitive substring scan of visible, check-ok message
+  /// R14: the newest [limit] messages that contain [query], through the sealed
+  /// search blocks ([MessageIndex]). Without them, or when they fail, by
+  /// [_scan], which gives the same answer.
+  Future<List<EncryptedSearchHit>> _search(
+    String query, {
+    required String? conversationId,
+    required int limit,
+  }) async {
+    final needle = query.trim().toLowerCase();
+    final parts = _pipeline.parts;
+    if (needle.isEmpty || limit <= 0 || parts == null) return const [];
+    final index = _index;
+    if (index != null) {
+      try {
+        final cleared = <String, int?>{};
+        for (final id in conversationId != null
+            ? [if (_knows(parts, conversationId)) conversationId]
+            : (parts.known.isLoadedFor(parts.vault)
+                  ? parts.known.ids
+                  : const <String>[])) {
+          if (await parts.unacceptedIncoming(id)) continue;
+          cleared[id] =
+              (await parts.vault.conversation(id))?.sync.clearedAtMicros;
+        }
+        final hits = await index.find(
+          cleared.keys,
+          needle,
+          limit: limit,
+          hitOf: (r) {
+            final bound = cleared[r.conversationId];
+            return bound != null && r.createdAtMicros <= bound
+                ? null
+                : _hitOf(r, needle);
+          },
+        );
+        return parts.live ? hits : const [];
+      } on Object catch (e, s) {
+        if (!parts.live) return const [];
+        if (EncryptedMessagingImpl._isBug(e)) {
+          _pipeline.reportPortError('port.searchIndex', s);
+        }
+      }
+    }
+    return _scan(query, conversationId: conversationId, limit: limit);
+  }
+
+  /// A case-insensitive substring scan of visible, check-ok message
   /// rows, conversation by conversation, newest first within each,
   /// [_readPage] rows per read with a yield to the event loop between
-  /// reads. Unaccepted incoming requests are skipped. Nothing is indexed or
+  /// reads. Unaccepted incoming requests are skipped. Nothing is
   /// written; deferred items are never searched (gate item 28).
   ///
   /// Controller ruling on 13b-ii, decision: the answer is the newest
@@ -154,7 +200,7 @@ extension _Reads on EncryptedMessagingImpl {
   /// ordering the conversations by activity first: the guarantee holds
   /// whatever the order, with no extra read per conversation, and the
   /// early stop keeps the scan bounded much the same.
-  Future<List<EncryptedSearchHit>> _search(
+  Future<List<EncryptedSearchHit>> _scan(
     String query, {
     required String? conversationId,
     required int limit,
