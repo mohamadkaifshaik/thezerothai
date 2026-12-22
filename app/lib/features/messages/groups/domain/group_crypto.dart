@@ -785,8 +785,7 @@ class GroupCrypto {
 
   Future<GroupSyncReport> _syncLocked(String groupId) async {
     var local = await _store.group(groupId);
-    final repair = await _store.repair(groupId);
-    if (local == null || repair != null) {
+    if (local == null || await _store.repair(groupId) != null) {
       // No state, or one stopped at a commit it cannot apply: a welcome
       // replaces it.
       await _welcomes.join(_device, replace: groupId);
@@ -863,7 +862,7 @@ class GroupCrypto {
         final rest = await _openEpoch(groupId, group, waiting);
         stored += rest.stored;
         if (rest.retryAfter != null || end.kind == _CatchUpEnd.later) {
-          return _laterReport(groupId, group, repair, stored);
+          return _laterReport(groupId, group, stored);
         }
       }
       stored += await _closeGenerations(groupId, group, waiting);
@@ -915,7 +914,7 @@ class GroupCrypto {
           group: group,
         );
       case _CatchUpEnd.later:
-        return _laterReport(groupId, group, repair, stored);
+        return _laterReport(groupId, group, stored);
     }
     var complete = end.complete;
 
@@ -946,10 +945,11 @@ class GroupCrypto {
     }
     final now = await _local(groupId);
     if (waiting.isNotEmpty) complete = false;
-    if (repair != null || (complete && nextToken != now.sinceToken)) {
+    final past = await _store.repair(groupId) != null;
+    if (past || (complete && nextToken != now.sinceToken)) {
       await _store.write(() async {
-        // Past the commit it was stopped at.
-        if (repair != null) await _store.putRepair(groupId, null);
+        // It got past the commit it was stopped at.
+        if (past) await _store.putRepair(groupId, null);
         if (!complete) return;
         final fresh = await _local(groupId);
         await _store.putGroup(fresh.copyWith(sinceToken: nextToken));
@@ -968,17 +968,19 @@ class GroupCrypto {
   Future<GroupSyncReport> _laterReport(
     String groupId,
     pb.Group group,
-    GroupRepair? repair,
     int stored,
-  ) async => GroupSyncReport(
-    joined: repair == null,
-    epoch: (await _local(groupId)).epoch,
-    repair: repair,
-    decrypted: stored,
-    complete: false,
-    retryAfter: kGroupRetrySpacing,
-    group: group,
-  );
+  ) async {
+    final repair = await _store.repair(groupId);
+    return GroupSyncReport(
+      joined: repair == null,
+      epoch: (await _local(groupId)).epoch,
+      repair: repair,
+      decrypted: stored,
+      complete: false,
+      retryAfter: kGroupRetrySpacing,
+      group: group,
+    );
+  }
 
   /// Opens every waiting message the state can open or never will (its epoch
   /// or an earlier one), oldest first, and removes it from [waiting]. One the

@@ -283,6 +283,18 @@ void _tests({required bool vault}) {
       },
     );
 
+    test('once brought back, a passing failure is only that', () async {
+      server.storeCommit(gid, 'carol', groupDev('c1'), junk);
+      expect((await b1.sync(gid)).repair, isNotNull);
+      await a1.resetEncryption(gid, generation: 1);
+      await a1.addMembers(gid, ['dan']);
+      world.engine('b1').fail = MlsErrorCode.internal;
+      final r = await b1.sync(gid);
+      expect(r.retryAfter, kGroupRetrySpacing);
+      expect(r.repair, isNull);
+      expect(r.joined, isTrue);
+    });
+
     test('an app that can apply it after an update carries on', () async {
       await a1.addMembers(gid, ['dan']);
       world.engine('b1').fail = MlsErrorCode.badInput;
