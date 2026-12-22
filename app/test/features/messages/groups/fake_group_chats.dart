@@ -173,6 +173,22 @@ class FakeGroupChats implements GroupChats {
     String replyTo = '',
   }) => _do('sendMedia $localId $caption', () {});
 
+  /// What a search answers, by query.
+  Map<String, List<GroupSearchHit>> found = {};
+
+  @override
+  Future<List<GroupSearchHit>> search(
+    String query, {
+    String? groupId,
+    int limit = 100,
+  }) async {
+    calls.add('search $query $groupId');
+    return [
+      for (final h in found[query] ?? const <GroupSearchHit>[])
+        if (groupId == null || h.group.id == groupId) h,
+    ];
+  }
+
   /// Group messages deleted for this person only.
   final Set<String> hidden = {};
 

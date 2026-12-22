@@ -87,12 +87,17 @@ class GroupThreadScreen extends StatefulWidget {
     required this.onOpenInfo,
     required this.onBack,
     this.now = DateTime.now,
+    this.goTo,
   });
 
   final String ownUserId;
   final VoidCallback onOpenInfo;
   final VoidCallback onBack;
   final DateTime Function() now;
+
+  /// A message to go to and tint: set when the thread opens at a search result,
+  /// and again for one found in the group's info.
+  final ValueNotifier<String?>? goTo;
 
   /// Key of the notice of a group stopped at an update it can't apply.
   static const repairKey = ValueKey('group-repair-notice');
@@ -140,6 +145,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     _showDraft();
     _controller.addListener(_saveDraft);
     _cubit.draftRestored?.addListener(_restoreDraft);
+    widget.goTo?.addListener(_goTo);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _goTo());
+  }
+
+  /// Once the thread is there; the target is used up.
+  void _goTo() {
+    final id = widget.goTo?.value;
+    if (!mounted || id == null || _cubit.state.thread == null) return;
+    widget.goTo!.value = null;
+    unawaited(_reveal(_cubit, id, notReached: kGroupFoundTooFarBack));
   }
 
   late final GroupThreadCubit _cubit;
@@ -188,6 +203,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     _scroll.dispose();
     _composerFocus.dispose();
     _cubit.draftRestored?.removeListener(_restoreDraft);
+    widget.goTo?.removeListener(_goTo);
     _controller.dispose();
     super.dispose();
   }
@@ -205,6 +221,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   /// Called with each new state: places the unread divider once and counts
   /// messages that arrive while scrolled up.
   void _onThread(GroupThread thread) {
+    if (widget.goTo?.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _goTo());
+    }
     // How many are unread is the server's to say.
     if (!_anchorSet && !thread.stored) {
       _anchorSet = true;
@@ -223,8 +242,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     scrollToNewest(context, _scroll);
   }
 
-  /// Goes to [id] (a reply's original) and tints it.
-  Future<void> _reveal(GroupThreadCubit cubit, String id) async {
+  /// Goes to [id] and tints it, or says [notReached].
+  Future<void> _reveal(
+    GroupThreadCubit cubit,
+    String id, {
+    String notReached = kGroupReplyOriginalGone,
+  }) async {
     final result = await _jump.to(
       id,
       held: () => cubit.state.thread?.items.any((i) => i.id == id) ?? false,
@@ -235,7 +258,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     if (result != RevealResult.notReached || !mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text(kGroupReplyOriginalGone)));
+      ..showSnackBar(SnackBar(content: Text(notReached)));
   }
 
   Future<void> _submit(GroupThreadCubit cubit) async {

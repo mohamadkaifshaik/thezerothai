@@ -186,6 +186,8 @@ class VaultGroups extends Table {
 @TableIndex.sql(kVaultMessagesEditSlotSql)
 @TableIndex.sql(kVaultMessagesPendingSql)
 @TableIndex.sql(kVaultMessagesPendingUntilSql)
+@TableIndex.sql(kVaultMessagesBySearchBlockSql)
+@TableIndex.sql(kVaultMessagesUnindexedSql)
 class VaultMessages extends Table {
   @override
   String get tableName => 'vault_messages';
@@ -276,6 +278,11 @@ class VaultMessages extends Table {
   /// first edit; NULL while the message was never edited.
   BlobColumn get originalContent => blob().nullable()();
 
+  /// Clear (version 6): the [VaultSearch] block that holds the text; 0 when
+  /// there is no text to find; NULL until it is looked at, and again whenever
+  /// the content changes ([kVaultSearchTriggersSql]).
+  IntColumn get searchBlock => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {conversationId, messageId};
 }
@@ -344,6 +351,60 @@ class VaultSettings extends Table {
   @override
   Set<Column> get primaryKey => {settingKey};
 }
+
+/// The text of messages for the search on this device (version 6): some hundred
+/// messages of one conversation, lower-cased and sealed as one value, so a
+/// search opens a few blocks instead of every message.
+///
+/// A block is only a copy, and never outlives what it copies: the statement
+/// that changes or deletes one of its messages deletes the whole block, and the
+/// others are put into a new one at the next search.
+@DataClassName('VaultSearchRow')
+@TableIndex.sql(kVaultSearchByConversationSql)
+class VaultSearch extends Table {
+  @override
+  String get tableName => 'vault_search';
+
+  /// Never given twice: an opened block may still be in memory.
+  IntColumn get block => integer().autoIncrement()();
+  TextColumn get conversationId => text()();
+
+  /// Sealed, padded to whole KiB.
+  BlobColumn get entries => blob()();
+}
+
+const String kVaultSearchByConversationSql =
+    'CREATE INDEX IF NOT EXISTS vault_search_by_conversation '
+    'ON vault_search (conversation_id)';
+const String kVaultMessagesBySearchBlockSql =
+    'CREATE INDEX IF NOT EXISTS vault_messages_by_search_block '
+    'ON vault_messages (search_block) WHERE search_block > 0';
+
+/// What a message has to be to be looked at for the search. The index and the
+/// queries say it in the same words, or SQLite does not use the index.
+const String kVaultUnindexed =
+    'search_block IS NULL AND content IS NOT NULL AND control_kind = 0';
+const String kVaultMessagesUnindexedSql =
+    'CREATE INDEX IF NOT EXISTS vault_messages_unindexed '
+    'ON vault_messages (conversation_id, sort_key) WHERE $kVaultUnindexed';
+
+const String _dropSearchBlock =
+    'DELETE FROM vault_search WHERE block = OLD.search_block; '
+    'UPDATE vault_messages SET search_block = NULL '
+    'WHERE search_block = OLD.search_block AND search_block > 0; ';
+
+/// The version 6 triggers, `IF NOT EXISTS` so the step can run again.
+const List<String> kVaultSearchTriggersSql = [
+  'CREATE TRIGGER IF NOT EXISTS vault_search_content_changed '
+      'AFTER UPDATE OF content ON vault_messages '
+      'WHEN OLD.search_block IS NOT NULL BEGIN $_dropSearchBlock'
+      'UPDATE vault_messages SET search_block = NULL '
+      'WHERE conversation_id = NEW.conversation_id '
+      'AND message_id = NEW.message_id; END',
+  'CREATE TRIGGER IF NOT EXISTS vault_search_message_gone '
+      'AFTER DELETE ON vault_messages WHEN OLD.search_block > 0 '
+      'BEGIN ${_dropSearchBlock}END',
+];
 
 /// The encrypted files of the messages kept here (version 5), each cut into
 /// parts of at most 1 MiB. A file lives as long as the text of its message:
@@ -432,7 +493,7 @@ const List<String> kVaultMediaTriggersSql = [
 /// The version stamped into `vault_meta`: the OLDEST schema whose app may
 /// still open this file. An app refuses a file stamped above its own.
 ///
-/// It stays at 3 while the SQL is at [kVaultSqlVersion] 5: versions 4 and 5
+/// It stays at 3 while the SQL is at [kVaultSqlVersion] 6: versions 4 to 6
 /// only add columns, indexes, tables and triggers a version 3 app ignores, so the app can be rolled back
 /// without locking anyone out of their messages. What a rolled-back app leaves
 /// undone is put right at the next version 4 open (`VaultTx.wipeLeftoverEdits`
@@ -443,7 +504,7 @@ const int kVaultSchemaVersion = 3;
 /// runs. An older app sets it back to its own when it opens the file, so the
 /// later steps run again after every rollback: each part of them must be safe
 /// to repeat.
-const int kVaultSqlVersion = 5;
+const int kVaultSqlVersion = 6;
 
 /// The version 4 indexes, `IF NOT EXISTS` so the step can run again.
 const String kVaultMessagesByTargetSql =
@@ -487,6 +548,7 @@ const String kVaultSentinel = 'dzeroth.vault.sentinel.v1';
 /// - `vault_outbox`: `[idempotencyKey]`
 /// - `vault_settings`: `[settingKey]`
 /// - `vault_media_sends`: `[localId]`
+/// - `vault_search`: `[conversationId, '$block']`
 ///
 /// Changing it, or a table's key parts, orphans every sealed value.
 String vaultRowKey(List<String> parts) =>
@@ -546,6 +608,7 @@ String vaultDatabaseNameForAlias(String alias) =>
     VaultSettings,
     VaultMedia,
     VaultMediaSends,
+    VaultSearch,
   ],
 )
 class VaultDatabase extends _$VaultDatabase {
@@ -563,7 +626,10 @@ class VaultDatabase extends _$VaultDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
-      await _addMediaTriggers();
+      await _addTriggers([
+        ...kVaultMediaTriggersSql,
+        ...kVaultSearchTriggersSql,
+      ]);
     },
     onUpgrade: (m, from, to) async {
       // Additive SQL only: steps ADD tables and columns (never rename, drop
@@ -623,7 +689,15 @@ class VaultDatabase extends _$VaultDatabase {
         await m.createTable(vaultMedia);
         await m.createTable(vaultMediaSends);
         await customStatement(kVaultMediaByMessageSql);
-        await _addMediaTriggers();
+        await _addTriggers(kVaultMediaTriggersSql);
+      }
+      if (from < 6) {
+        await _addColumn(m, vaultMessages, vaultMessages.searchBlock);
+        await m.createTable(vaultSearch);
+        await customStatement(kVaultSearchByConversationSql);
+        await customStatement(kVaultMessagesBySearchBlockSql);
+        await customStatement(kVaultMessagesUnindexedSql);
+        await _addTriggers(kVaultSearchTriggersSql);
       }
     },
     // Deleted rows are overwritten with zeros instead of lingering in free
@@ -632,8 +706,8 @@ class VaultDatabase extends _$VaultDatabase {
     beforeOpen: (_) => customStatement('PRAGMA secure_delete = ON'),
   );
 
-  Future<void> _addMediaTriggers() async {
-    for (final sql in kVaultMediaTriggersSql) {
+  Future<void> _addTriggers(List<String> triggers) async {
+    for (final sql in triggers) {
       await customStatement(sql);
     }
   }
@@ -679,6 +753,7 @@ class VaultDatabase extends _$VaultDatabase {
     vaultSettings,
     vaultMedia,
     vaultMediaSends,
+    vaultSearch,
     vaultMeta,
   ];
 

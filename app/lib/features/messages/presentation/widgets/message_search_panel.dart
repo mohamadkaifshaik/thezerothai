@@ -9,6 +9,8 @@ import '../../../../core/widgets/shell/shell_geometry.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/overlays/app_dialog.dart';
+import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -19,6 +21,8 @@ import '../../../../core/vault/vault_status.dart' show VaultStatus;
 import '../../domain/e2ee/device/encryption_device.dart';
 import '../../domain/message_search.dart';
 import '../../domain/messaging_feature_flag.dart';
+import '../../groups/domain/group_chats.dart';
+import '../../groups/groups_feature_flag.dart';
 import '../bloc/message_search_cubit.dart';
 import '../bloc/message_search_state.dart';
 import '../e2ee/encrypted_search_results.dart';
@@ -77,6 +81,31 @@ class HighlightedMatch extends StatelessWidget {
   }
 }
 
+/// Opens [panel], the search of one chat: a sheet on a phone, a dialog on wider
+/// screens. Answers what it was closed with.
+Future<T?> showChatSearch<T>(BuildContext context, WidgetBuilder panel) =>
+    MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile
+    ? showAppMaterialDialog<T>(
+        context: context,
+        builder: (context) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+            child: panel(context),
+          ),
+        ),
+      )
+    : showAppSheet<T>(
+        context: context,
+        material: const MaterialSheetOptions(
+          isScrollControlled: true,
+          useSafeArea: true,
+        ),
+        builder: (context) => SizedBox(
+          height: MediaQuery.sizeOf(context).height,
+          child: panel(context),
+        ),
+      );
+
 /// The search UI over one [MessageSearchCubit]: a field, the on-device note and
 /// the results grouped by conversation. The same widget at every width; only
 /// the reading column and gutters differ.
@@ -90,16 +119,25 @@ class MessageSearchPanel extends StatefulWidget {
   const MessageSearchPanel({
     super.key,
     this.conversationId,
+    this.groupId,
     required this.onClose,
     required this.onOpenHit,
     this.onOpenConversation,
+    this.onOpenGroup,
     this.debounce = const Duration(milliseconds: 250),
   });
 
   final String? conversationId;
+
+  /// Searches only this encrypted group ([conversationId] is null then).
+  final String? groupId;
   final VoidCallback onClose;
   final void Function(MessageSearchHit hit) onOpenHit;
   final void Function(String conversationId)? onOpenConversation;
+
+  /// Opens a group, at the message found when there is one. Null: messages of
+  /// groups are not searched.
+  final void Function(String groupId, String? messageId)? onOpenGroup;
   final Duration debounce;
 
   @override
@@ -121,11 +159,29 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
       onUnexpectedError: context.read<UnexpectedErrorReporter>(),
       encrypted: vault.port,
       encryptedAllowed: vault.allowed,
+      groupId: widget.groupId,
+      searchGroups: _groupSearch(context),
     );
     // The vault leaving `ready` drops the decrypted hits at once.
     _device = context.read<EncryptionDevice?>();
     _device?.vaultStatus.addListener(_vaultChanged);
   }
+
+  Future<List<GroupSearchHit>> Function(String query)? _groupSearch(
+    BuildContext context,
+  ) {
+    if (widget.onOpenGroup == null) return null;
+    final groups = context.read<GroupChats?>();
+    final onboarding = context.read<OnboardingBloc>();
+    if (groups == null ||
+        !onboarding.state.enabledFeatures.contains(kFeatureGroups)) {
+      return null;
+    }
+    final id = widget.groupId;
+    return (query) => groups.search(query, groupId: id);
+  }
+
+  bool get _oneChat => widget.conversationId != null || widget.groupId != null;
 
   EncryptionDevice? _device;
 
@@ -228,9 +284,9 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
                 _cubit.setQuery(value);
               },
               decoration: InputDecoration(
-                hintText: widget.conversationId == null
-                    ? kMessageSearchHint
-                    : 'Search this conversation',
+                hintText: _oneChat
+                    ? 'Search this conversation'
+                    : kMessageSearchHint,
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _text.text.isEmpty
                     ? null
@@ -306,11 +362,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
           );
         }
         return switch (rows[index - 1]) {
-          _GroupRow(:final conversation) => _groupHeader(
-            context,
-            conversation,
-            gutter,
-          ),
+          _GroupRow(:final chat) => _groupHeader(context, chat, gutter),
           _HitRow(:final entry) => _hitRow(context, entry, gutter),
         };
       },
@@ -322,25 +374,21 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
   /// straight from the hits (no pb.Message is built from decrypted text), and
   /// only for the query on screen.
   List<_Row> _rows(MessageSearchState state, EncryptedHitGroups vault) {
-    final single = widget.conversationId != null;
     final merged = <String, _Merged>{};
+    _Merged of(_Chat chat) => merged.putIfAbsent(chat.id, () => _Merged(chat));
     for (final g in state.groups) {
-      final group = merged.putIfAbsent(
-        g.conversation.id,
-        () => _Merged(g.conversation),
-      );
-      for (final h in g.hits) {
-        group.entries.add(_Entry.cache(h));
-      }
+      of(_Chat.conversation(g.conversation)).entries
+          .addAll([for (final h in g.hits) _Entry.cache(h)]);
     }
     if (vault.query == state.query) {
       for (final g in vault.groups) {
-        final group = merged.putIfAbsent(
-          g.conversation.id,
-          () => _Merged(g.conversation),
+        final group = of(
+          g.group == null
+              ? _Chat.conversation(g.conversation!)
+              : _Chat.group(g.group!),
         );
         for (var i = 0; i < g.hits.length; i++) {
-          final entry = _Entry.vault(g.conversation, g.hits[i], g.ranges[i]);
+          final entry = _Entry.vault(group.chat, g.hits[i], g.ranges[i]);
           group.entries.removeWhere((e) => e.messageId == entry.messageId);
           group.entries.add(entry);
         }
@@ -352,7 +400,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     ]..sort((a, b) => _Entry.newestFirst(a.entries.first, b.entries.first));
     return [
       for (final g in groups) ...[
-        if (!single) _GroupRow(g.conversation),
+        if (!_oneChat) _GroupRow(g.chat),
         for (final e in g.entries) _HitRow(e),
       ],
     ];
@@ -362,40 +410,35 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     final cached = entry.cached;
     if (cached != null) {
       widget.onOpenHit(cached);
-      return;
-    }
-    // An id-only message: opening a hit needs the ids, never the text.
-    widget.onOpenHit(
-      MessageSearchHit(
-        conversation: entry.conversation,
-        message: pb.Message(
-          id: entry.messageId,
-          conversationId: entry.conversation.id,
+    } else if (entry.chat.conversation == null) {
+      widget.onOpenGroup?.call(entry.chat.id, entry.messageId);
+    } else {
+      // An id-only message: opening a hit needs the ids, never the text.
+      widget.onOpenHit(
+        MessageSearchHit(
+          conversation: entry.conversation,
+          message: pb.Message(
+            id: entry.messageId,
+            conversationId: entry.conversation.id,
+          ),
+          ranges: const [],
         ),
-        ranges: const [],
-      ),
-    );
+      );
+    }
   }
 
-  Widget _groupHeader(
-    BuildContext context,
-    pb.Conversation conversation,
-    double gutter,
-  ) {
+  Widget _groupHeader(BuildContext context, _Chat chat, double gutter) {
     final theme = Theme.of(context);
-    final peer = conversation.peer;
-    final name = peer.displayName.isEmpty
-        ? '@${peer.handle}'
-        : peer.displayName;
-    final verified = verifiedKindOf(
-      brand: peer.verified,
-      subscriber: peer.subscriptionVerified,
-    );
-    final open = widget.onOpenConversation;
+    final (name, verified) = (chat.name, chat.verified);
+    final open = chat.conversation == null
+        ? (widget.onOpenGroup == null
+              ? null
+              : (String id) => widget.onOpenGroup!(id, null))
+        : widget.onOpenConversation;
     return Semantics(
       header: true,
       child: InkWell(
-        onTap: open == null ? null : () => open(conversation.id),
+        onTap: open == null ? null : () => open(chat.id),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
           child: Padding(
@@ -407,7 +450,7 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
             ),
             child: Row(
               children: [
-                AppAvatar(url: peer.avatarUrl, radius: 14, name: name),
+                AppAvatar(url: chat.avatarUrl, radius: 14, name: name),
                 const SizedBox(width: AppSpacing.sm),
                 // The name gives way first; the tick after it stays.
                 Expanded(
@@ -443,7 +486,11 @@ class _MessageSearchPanelState extends State<MessageSearchPanel> {
     final theme = Theme.of(context);
     final at = entry.at;
     final when = at == null ? '' : formatRelativeTimeSpoken(at, DateTime.now());
-    final who = entry.mine ? 'You' : 'Them';
+    final who = entry.mine
+        ? 'You'
+        : entry.chat.conversation == null
+        ? 'A member'
+        : 'Them';
     return Semantics(
       button: true,
       label: '$who, $when: ${entry.text}',
@@ -523,8 +570,8 @@ sealed class _Row {
 }
 
 class _GroupRow extends _Row {
-  const _GroupRow(this.conversation);
-  final pb.Conversation conversation;
+  const _GroupRow(this.chat);
+  final _Chat chat;
 }
 
 class _HitRow extends _Row {
@@ -532,10 +579,38 @@ class _HitRow extends _Row {
   final _Entry entry;
 }
 
+/// The chat a result is in, a one-to-one one or a group.
+class _Chat {
+  _Chat.conversation(pb.Conversation this.conversation)
+    : id = conversation.id,
+      name = conversation.peer.displayName.isEmpty
+          ? '@${conversation.peer.handle}'
+          : conversation.peer.displayName,
+      avatarUrl = conversation.peer.avatarUrl,
+      verified = verifiedKindOf(
+        brand: conversation.peer.verified,
+        subscriber: conversation.peer.subscriptionVerified,
+      );
+
+  _Chat.group(pb.Group group)
+    : conversation = null,
+      id = group.id,
+      name = group.name,
+      avatarUrl = '',
+      verified = null;
+
+  /// Null for a group.
+  final pb.Conversation? conversation;
+  final String id;
+  final String name;
+  final String avatarUrl;
+  final VerifiedKind? verified;
+}
+
 /// One conversation's rows for display, the cache's and the vault's together.
 class _Merged {
-  _Merged(this.conversation);
-  final pb.Conversation conversation;
+  _Merged(this.chat);
+  final _Chat chat;
   final List<_Entry> entries = [];
 }
 
@@ -543,7 +618,7 @@ class _Merged {
 /// hit. No toString: it may hold decrypted text.
 class _Entry {
   _Entry.cache(MessageSearchHit hit)
-    : conversation = hit.conversation,
+    : chat = _Chat.conversation(hit.conversation),
       cached = hit,
       messageId = hit.message.id,
       text = hit.message.text,
@@ -553,18 +628,18 @@ class _Entry {
           ? hit.message.createdAt.toDateTime()
           : null;
 
-  _Entry.vault(
-    this.conversation,
-    EncryptedSearchHit hit,
-    List<SearchRange> found,
-  ) : cached = null,
+  _Entry.vault(this.chat, EncryptedSearchHit hit, List<SearchRange> found)
+    : cached = null,
       messageId = hit.messageId,
       text = hit.text,
       ranges = found,
       mine = hit.mine,
       at = hit.at;
 
-  final pb.Conversation conversation;
+  final _Chat chat;
+
+  /// Of a hit in a one-to-one chat only.
+  pb.Conversation get conversation => chat.conversation!;
   final MessageSearchHit? cached;
   final String messageId;
   final String text;

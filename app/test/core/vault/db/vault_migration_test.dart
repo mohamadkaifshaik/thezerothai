@@ -72,6 +72,7 @@ const List<String> _allTables = [
   'vault_settings',
   'vault_media',
   'vault_media_sends',
+  'vault_search',
 ];
 
 typedef _Dump = Map<String, List<Map<String, Object?>>>;
@@ -883,16 +884,13 @@ void main() {
         ),
         [_b('file')],
       );
+      await tx.indexMessages('c1', textOf: (m) => 'text');
     });
     await vault.close();
     final reopened = await open(path);
     final seen = await counts(path, 2);
     expect(seen.keys.toSet(), _allTables.toSet());
-    expect(
-      seen.values.where((c) => c == 0),
-      isEmpty,
-      reason: 'all hold rows',
-    );
+    expect(seen.values.where((c) => c == 0), isEmpty, reason: 'all hold rows');
 
     await reopened.wipe();
     final after = await counts(path, 2);

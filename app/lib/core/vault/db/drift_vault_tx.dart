@@ -1067,9 +1067,92 @@ class _DriftVaultTx implements VaultTx {
     for (final file in files) {
       total += file.read<int>('size');
       if (total <= maxBytes) continue;
-      await (_db.delete(_db.vaultMedia)
-            ..where((t) => t.objectId.equals(file.read<String>('object_id'))))
-          .go();
+      await (_db.delete(
+        _db.vaultMedia,
+      )..where((t) => t.objectId.equals(file.read<String>('object_id')))).go();
     }
+  }
+
+  @override
+  Future<int> indexMessages(
+    String conversationId, {
+    required String? Function(StoredMessage message) textOf,
+    int limit = 200,
+  }) async {
+    _check();
+    final rows = await _db
+        .customSelect(
+          'SELECT * FROM vault_messages '
+          'WHERE conversation_id = ? AND $kVaultUnindexed '
+          'ORDER BY sort_key DESC LIMIT ?',
+          variables: [
+            Variable.withString(conversationId),
+            Variable.withInt(limit),
+          ],
+          readsFrom: {_db.vaultMessages},
+        )
+        .get();
+    if (rows.isEmpty) return 0;
+    final messages = await _vault._messages([
+      for (final r in rows) _db.vaultMessages.map(r.data),
+    ], null);
+    final found = <String>[];
+    final silent = <String>[];
+    final entries = <Object>[];
+    var length = 0;
+    for (final m in messages) {
+      // A block is one sealed value: the rest goes into the next one.
+      if (length >= _maxBlockText) break;
+      final text = textOf(m)?.toLowerCase() ?? '';
+      if (text.trim().isEmpty) {
+        silent.add(m.messageId);
+      } else {
+        found.add(m.messageId);
+        entries.add([m.messageId, m.createdAtMicros, text]);
+        length += text.length;
+      }
+    }
+    _check();
+    await _mark(conversationId, silent, 0);
+    final seen = silent.length + found.length;
+    if (found.isEmpty) return seen;
+    final block = await _db
+        .into(_db.vaultSearch)
+        .insert(
+          VaultSearchCompanion.insert(
+            conversationId: conversationId,
+            entries: Uint8List(0),
+          ),
+        );
+    final sealed = await _vault._seal(_tSearch, 'entries', [
+      conversationId,
+      '$block',
+    ], _padded(utf8.encode(jsonEncode(entries))));
+    _check();
+    await (_db.update(_db.vaultSearch)..where((t) => t.block.equals(block)))
+        .write(VaultSearchCompanion(entries: Value(sealed)));
+    await _mark(conversationId, found, block);
+    return seen;
+  }
+
+  /// The UTF-16 length a block stops at. One message is at most 4 KiB, and JSON
+  /// needs at most six bytes for a character: far under the 1 MiB of a sealed
+  /// value.
+  static const _maxBlockText = 64 * 1024;
+
+  Future<void> _mark(String conversationId, List<String> ids, int block) =>
+      (_db.update(_db.vaultMessages)..where(
+            (t) =>
+                t.conversationId.equals(conversationId) & t.messageId.isIn(ids),
+          ))
+          .write(VaultMessagesCompanion(searchBlock: Value(block)));
+
+  /// [json] with spaces up to whole KiB: the file shows how many blocks there
+  /// are, not how much was written in them.
+  static Uint8List _padded(List<int> json) {
+    final size = (json.length + 1023) ~/ 1024 * 1024;
+    return Uint8List(size)
+      ..setAll(0, json)
+      ..fillRange(json.length, size, 0x20);
   }
 }

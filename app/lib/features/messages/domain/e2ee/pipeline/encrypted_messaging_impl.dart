@@ -12,6 +12,7 @@ import '../../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../keys/domain/device_code.dart';
 import '../../conversation_id.dart';
 import '../../message_disclosure.dart';
+import '../search/message_index.dart';
 import 'e2ee_pipeline.dart';
 import 'e2ee_types.dart';
 import 'encrypted_messaging.dart';
@@ -65,7 +66,9 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     Duration partsWait = kServerRequestDeadline,
     bool Function()? readReceiptsOn,
     Duration receiptDebounce = const Duration(seconds: 2),
+    MessageIndex? index,
   }) : _pipeline = pipeline,
+       _index = index,
        _partsWait = partsWait,
        _readReceiptsOn = readReceiptsOn ?? _off {
     _receipts = ReceiptCoordinator(
@@ -91,6 +94,8 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     _pipeline.deviceKeys.removedElsewhereFact.addListener(_onStatus);
   }
 
+  /// The sealed search blocks; null: a search reads every message.
+  final MessageIndex? _index;
   final E2eePipeline _pipeline;
   final Duration _partsWait;
 

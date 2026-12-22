@@ -11,6 +11,7 @@ import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
 import '../features/graph/data/graph_repository.dart';
 import '../features/keys/data/keys_repository.dart';
+import '../features/messages/domain/e2ee/search/message_index.dart';
 import '../features/messages/domain/messaging_feature_flag.dart';
 import '../features/messages/groups/data/groups_repository.dart';
 import '../features/messages/groups/data/vault_group_state_store.dart';
@@ -62,6 +63,7 @@ GroupChats buildGroupChats({
   void Function()? onExpiringStored,
   Stream<bool>? onlineChanges,
   HiddenMessages? hidden,
+  MessageIndex? index,
 }) {
   const uuid = Uuid();
   Future<String> newKey() async => uuid.v4();
@@ -106,6 +108,7 @@ GroupChats buildGroupChats({
     encryptionRequired: encryptionRequired ?? e2eeRequiredOf(onboardingBloc),
     newKey: newKey,
     hidden: hidden,
+    index: index,
     notBlocked: (ids, {required ask}) => knownNotBlocked(graph, ids, ask: ask),
     outboxOn: () =>
         onboardingBloc.state.enabledFeatures.contains(kFeatureGroupsOutbox),

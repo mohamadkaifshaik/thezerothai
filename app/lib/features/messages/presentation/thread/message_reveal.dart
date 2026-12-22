@@ -70,6 +70,10 @@ class MessageReveal extends ChangeNotifier {
     if (!held()) return RevealResult.notReached;
     _show(id);
     // Step toward the older end until the keyed row is built, then centre it.
+    // One that is not up there is newer than what was on the screen: once more
+    // from the newest.
+    final start = _scroll.hasClients ? _scroll.position.pixels : 0.0;
+    var wrapped = start <= 0;
     for (var step = 0; step < 60; step++) {
       await WidgetsBinding.instance.endOfFrame;
       if (over()) return RevealResult.dropped;
@@ -87,7 +91,13 @@ class MessageReveal extends ChangeNotifier {
         break;
       }
       final position = _scroll.position;
-      if (position.pixels >= position.maxScrollExtent) break;
+      if (position.pixels >= position.maxScrollExtent) {
+        if (wrapped) break;
+        wrapped = true;
+        step = 0;
+        _scroll.jumpTo(0);
+        continue;
+      }
       _scroll.jumpTo(
         (position.pixels + position.viewportDimension * 0.8).clamp(
           0.0,

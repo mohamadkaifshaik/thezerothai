@@ -171,12 +171,12 @@ void main() {
         'from version 3',
       );
       await vault.close();
-      expect((userVersion(), stamp()), (5, 3));
+      expect((userVersion(), stamp()), (6, 3));
 
       final upgraded = schema();
       file.deleteSync();
       await (await open()).close();
-      expect((userVersion(), stamp()), (5, 3), reason: 'a new vault');
+      expect((userVersion(), stamp()), (6, 3), reason: 'a new vault');
       expect(upgraded, schema());
       for (final name in [..._columns, ..._indexes]) {
         expect(upgraded.where((s) => s.contains(name)), isNotEmpty);
@@ -224,7 +224,7 @@ void main() {
         final m2 = (await vault.message('c1', 'm2'))!;
         expect(String.fromCharCodes(m2.originalContent!), 'first');
         await vault.close();
-        expect(userVersion(), 5, reason: 'time $time');
+        expect(userVersion(), 6, reason: 'time $time');
         expect(schema(), before.$1, reason: 'time $time');
         expect(rows(), before.$2, reason: 'time $time');
       }
@@ -255,7 +255,7 @@ void main() {
         readRaw((db) => steps.take(done).forEach(db.execute));
         await (await open()).close();
         expect(schema(), whole, reason: 'stopped after $done');
-        expect(userVersion(), 5);
+        expect(userVersion(), 6);
       }
     });
   });

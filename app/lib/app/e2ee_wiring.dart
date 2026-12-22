@@ -10,6 +10,7 @@ import '../features/messages/domain/e2ee/pipeline/e2ee_types.dart'
     show E2eePipelineError;
 import '../features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
+import '../features/messages/domain/e2ee/search/message_index.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/onboarding/presentation/bloc/onboarding_state.dart';
 import 'session_wiring.dart' show flagsKnown;
@@ -204,9 +205,14 @@ bool get e2eeVaultSupported =>
 EncryptedMessaging? encryptedMessagingOver(
   E2eePipeline? pipeline, {
   bool Function()? readReceiptsOn,
+  MessageIndex? index,
 }) => pipeline == null
     ? null
-    : EncryptedMessagingImpl(pipeline, readReceiptsOn: readReceiptsOn);
+    : EncryptedMessagingImpl(
+        pipeline,
+        readReceiptsOn: readReceiptsOn,
+        index: index,
+      );
 
 /// Awaits [run]; a failure is reported as `E2eePipelineError('wiring.<step>')`
 /// with its stack, never the raw error object (fix wave ruling 8, security

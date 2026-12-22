@@ -99,7 +99,11 @@ import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/notifications_store.dart';
 import '../features/notifications/data/push_messaging.dart';
 import 'groups_wiring.dart';
+import '../features/messages/domain/e2ee/search/message_index.dart';
+import '../features/messages/domain/message_search.dart'
+    show kFeatureMessageSearch;
 import 'chat_media_wiring.dart';
+import 'message_index_wiring.dart';
 import '../features/notifications/domain/notifications_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/notifications/presentation/bloc/unread_badge_cubit.dart';
@@ -839,8 +843,10 @@ Future<Widget> bootstrap(
       : null;
   // Handed to AppWidget below (5b Task 14); null where the vault is not
   // supported (the access is then `unsupported`).
+  final messageIndex = e2eeVaultSupported ? MessageIndex(vaultSession) : null;
   final encryptedMessaging = encryptedMessagingOver(
     e2eePipeline,
+    index: messageIndex,
     // Read receipts follow this account's setting, off while unknown.
     readReceiptsOn: () => ownPrivacy.value?.readReceipts ?? false,
   );
@@ -903,8 +909,21 @@ Future<Widget> bootstrap(
     onUnexpectedError: reportUnexpectedError,
     onExpiringStored: () => e2eePipeline?.sweepExpiredSoon(),
     hidden: messagingRepository.hiddenInGroups,
+    index: messageIndex,
     onlineChanges: networkTypeService.onlineChanges,
   );
+
+  // The search over the messages on this device: what is new goes into the
+  // sealed blocks a while after the vault opens, so the first search need not
+  // wait for it.
+  if (messageIndex != null) {
+    keepMessageIndex(
+      messageIndex,
+      vaultSession: vaultSession,
+      on: () =>
+          onboardingBloc.state.enabledFeatures.contains(kFeatureMessageSearch),
+    );
+  }
 
   // Encrypted chat images (flag `chat_media`, messaging phase 3.7): only
   // where the vault is supported (photos go only in encrypted chats).

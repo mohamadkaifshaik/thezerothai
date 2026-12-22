@@ -496,35 +496,13 @@ class _ThreadViewState extends State<_ThreadView>
       ..showSnackBar(SnackBar(content: Text(notReached)));
   }
 
-  /// The in-chat search: this conversation only (sheet on a phone, dialog on
-  /// wider screens). A hit closes it and reveals the message here.
+  /// The in-chat search: this conversation only. A hit closes it and reveals the message here.
   Future<void> _openSearch() async {
     final id = context.read<ThreadCubit>().conversationId;
-    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobile;
-    final hit = await (wide
-        ? showAppMaterialDialog<MessageSearchHit>(
-            context: context,
-            builder: (context) => Dialog(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: 560,
-                  maxHeight: 640,
-                ),
-                child: _searchPanel(context, id),
-              ),
-            ),
-          )
-        : showAppSheet<MessageSearchHit>(
-            context: context,
-            material: const MaterialSheetOptions(
-              isScrollControlled: true,
-              useSafeArea: true,
-            ),
-            builder: (context) => SizedBox(
-              height: MediaQuery.sizeOf(context).height,
-              child: _searchPanel(context, id),
-            ),
-          ));
+    final hit = await showChatSearch<MessageSearchHit>(
+      context,
+      (context) => _searchPanel(context, id),
+    );
     if (hit != null && mounted) unawaited(_reveal(hit.message.id));
   }
 

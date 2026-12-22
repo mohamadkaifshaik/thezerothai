@@ -1,6 +1,7 @@
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_search.dart';
+import '../../groups/domain/group_chats.dart' show GroupSearchHit;
 
 // Decrypted search hits (R14, security read M7). Plain classes: no freezed, no
 // toString, no copyWith. They live in memory only, outside MessageSearchState
@@ -10,12 +11,20 @@ import '../../domain/message_search.dart';
 /// One conversation's encrypted hits, newest first.
 final class EncryptedHitGroup {
   const EncryptedHitGroup({
-    required this.conversation,
+    required pb.Conversation this.conversation,
     required this.hits,
     required this.ranges,
-  });
+  }) : group = null;
 
-  final pb.Conversation conversation;
+  const EncryptedHitGroup.group({
+    required pb.Group this.group,
+    required this.hits,
+    required this.ranges,
+  }) : conversation = null;
+
+  /// The chat: exactly one of the two.
+  final pb.Conversation? conversation;
+  final pb.Group? group;
   final List<EncryptedSearchHit> hits;
 
   /// Where the query sits in each hit's text; one list per hit, in order.
@@ -69,6 +78,50 @@ EncryptedHitGroups groupEncryptedHits(
   }
   groups.sort((a, b) => _newestFirst(a.hits.first, b.hits.first));
   return EncryptedHitGroups(groups: groups, query: query);
+}
+
+/// [vault] with the [found] messages of groups, by group, newest first.
+EncryptedHitGroups withGroupHits(
+  EncryptedHitGroups vault,
+  List<GroupSearchHit> found,
+  String query,
+) {
+  if (found.isEmpty) return vault;
+  final byGroup = <String, List<GroupSearchHit>>{};
+  for (final hit in found) {
+    byGroup.putIfAbsent(hit.group.id, () => []).add(hit);
+  }
+  final groups = [
+    ...vault.groups,
+    for (final hits in byGroup.values)
+      EncryptedHitGroup.group(
+        group: hits.first.group,
+        hits: [
+          for (final h in hits)
+            EncryptedSearchHit(
+              conversationId: h.group.id,
+              messageId: h.messageId,
+              at: h.at,
+              mine: h.mine,
+              text: h.text,
+            ),
+        ]..sort(_newestFirst),
+        ranges: const [],
+      ),
+  ]..sort((a, b) => _newestFirst(a.hits.first, b.hits.first));
+  return EncryptedHitGroups(
+    query: query,
+    groups: [
+      for (final g in groups)
+        g.group == null
+            ? g
+            : EncryptedHitGroup.group(
+                group: g.group!,
+                hits: g.hits,
+                ranges: [for (final h in g.hits) matchRanges(h.text, query)],
+              ),
+    ],
+  );
 }
 
 int _newestFirst(EncryptedSearchHit a, EncryptedSearchHit b) {
