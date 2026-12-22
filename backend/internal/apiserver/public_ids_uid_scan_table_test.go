@@ -525,6 +525,10 @@ func uidScanCaseTable() map[string]uidScanCase {
 		keysv1connect.KeyServiceListMyKeyDevicesProcedure: {Phase: uidScanRead, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &keysv1.ListMyKeyDevicesRequest{}
 		}},
+		keysv1connect.KeyServiceListMyKeyPackagesProcedure: {Phase: uidScanRead, Want: "any", Why: "key_prune is off on the emulator chain (FEATURE_DISABLED); either answer is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &keysv1.ListMyKeyPackagesRequest{DeviceId: uidScanKeyDevice}
+			}},
 		keysv1connect.KeyServiceUploadKeyPackagesProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &keysv1.UploadKeyPackagesRequest{IdempotencyKey: uidScanKey("keyup"), DeviceId: uidScanKeyDevice, KeyPackages: [][]byte{[]byte("uidscan key package")}}
 		}},

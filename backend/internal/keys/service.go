@@ -234,6 +234,21 @@ func (s *service) ListMine(ctx context.Context, uid string) ([]Device, error) {
 	return out, nil
 }
 
+// ListMyPackages names the packages stored for the caller's device, with the time of the read.
+func (s *service) ListMyPackages(ctx context.Context, uid, deviceID string) (PackageIDs, time.Time, error) {
+	begin(ctx, "list_packages")
+	if err := validDeviceID(ctx, deviceID); err != nil {
+		return PackageIDs{}, time.Time{}, err
+	}
+	now := s.now()
+	ids, err := s.repo.PackageIDs(ctx, uid, deviceID)
+	if err != nil {
+		return PackageIDs{}, time.Time{}, s.mapErr(ctx, "list_packages", uid, err)
+	}
+	logger.SetRequestField(ctx, fieldOutcome, outcomeDone)
+	return ids, now, nil
+}
+
 // Remove validates the id and the reason, then deletes the device; a missing device is success. RemoveRemote marks the id
 // first (removal-server design 2026-11-23, 2.3): (1) whether the sign-in is recent (authn.IsRecentSignIn with
 // ACCOUNT_DELETE_REAUTH_MAX_AGE; no read); (2) the mark transaction (MarkRemoved), which decides on the documents it reads:

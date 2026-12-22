@@ -404,3 +404,41 @@ func TestRepo_RemoveDeletesPoolAndDevice(t *testing.T) {
 		t.Fatalf("re-registered = %+v", d)
 	}
 }
+
+// TestRepo_PackageIDs: what is stored, by document name; a device removed or being removed has none to list.
+func TestRepo_PackageIDs(t *testing.T) {
+	e := newRepoEnv(t)
+	ctx, uid := context.Background(), uniqueUID()
+	if _, err := e.repo.PackageIDs(ctx, uid, dvc(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown device: %v", err)
+	}
+	e.mustRegister(t, uid, dvc(1), skey(1), it0)
+	if _, _, err := e.repo.Upload(ctx, uid, dvc(1), pkgRange(0, MaxPoolSize), pkgN(900), it0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.repo.Claim(ctx, uid, "", it0); err != nil {
+		t.Fatal(err)
+	}
+	ids, err := e.repo.PackageIDs(ctx, uid, dvc(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := map[string]bool{}
+	for _, s := range e.poolDocs(t, uid, dvc(1)) {
+		stored[s.Ref.ID] = true
+	}
+	if len(ids.OneTime) != MaxPoolSize-1 || len(stored) != MaxPoolSize-1 || ids.LastResort != pkgDocID(pkgN(900)) {
+		t.Fatalf("listed %d of %d, last resort %q", len(ids.OneTime), len(stored), ids.LastResort)
+	}
+	for _, id := range ids.OneTime {
+		if !stored[id] {
+			t.Fatalf("listed %q, which is not stored", id)
+		}
+	}
+	if _, err := e.repo.MarkRemovedCut(ctx, uid, dvc(1), it0, true, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.repo.PackageIDs(ctx, uid, dvc(1)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a device being removed: %v", err)
+	}
+}

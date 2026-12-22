@@ -87,7 +87,7 @@
 //     transaction, a timeout). Contention between concurrent claimers is never surfaced as an error (see
 //     ClaimKeyPackages).
 //   - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_KEYS_WRITE_PER_MIN (20: RegisterKeyDevice, RemoveKeyDevice,
-//     UploadKeyPackages), RATE_LIMIT_KEYS_READ_PER_MIN (60: ListMyKeyDevices, GetKeyDevices), RATE_LIMIT_KEYS_CLAIM_PER_MIN
+//     UploadKeyPackages), RATE_LIMIT_KEYS_READ_PER_MIN (60: ListMyKeyDevices, ListMyKeyPackages, GetKeyDevices), RATE_LIMIT_KEYS_CLAIM_PER_MIN
 //     (20: ClaimKeyPackages), per uid per instance; the daily cap KEYS_CLAIMS_PER_DAY (300 per uid) on
 //     ClaimKeyPackages, metadata["limit"] = "keys_claims_daily"; and the daily cap KEYS_CLAIMS_PER_TARGET_PER_DAY (20 per
 //     caller and target user, the caller's own id included) on ClaimKeyPackages, metadata["limit"] =
@@ -146,6 +146,9 @@ const (
 	// KeyServiceApproveKeyDeviceProcedure is the fully-qualified name of the KeyService's
 	// ApproveKeyDevice RPC.
 	KeyServiceApproveKeyDeviceProcedure = "/dzeroth.keys.v1.KeyService/ApproveKeyDevice"
+	// KeyServiceListMyKeyPackagesProcedure is the fully-qualified name of the KeyService's
+	// ListMyKeyPackages RPC.
+	KeyServiceListMyKeyPackagesProcedure = "/dzeroth.keys.v1.KeyService/ListMyKeyPackages"
 )
 
 // KeyServiceClient is a client for the dzeroth.keys.v1.KeyService service.
@@ -263,6 +266,16 @@ type KeyServiceClient interface {
 	// "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
 	// 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
 	ApproveKeyDevice(context.Context, *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error)
+	// The key packages the directory holds for one of the caller's devices, by name only, so that the device can delete
+	// the private parts of packages nobody can be given any more. Needs FEATURE_KEY_PRUNE (wire name "key_prune") on for
+	// the caller, else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "key_prune". Validation: device_id
+	// format. A device the caller does not have (removed included) is NOT_FOUND. One device read, then at most 100 pool
+	// document reads (names only, no key bytes leave the store). Clients call it rarely (at most once a day, and only
+	// while their device state is large). Limited by RATE_LIMIT_KEYS_READ_PER_MIN.
+	// A package that is not listed may have been claimed a moment ago, with its Welcome still on the way: a client MUST
+	// wait well past the 30 days a Welcome is kept, counted from when it first saw the package missing (by server_time,
+	// not by its own clock), before it deletes the private part.
+	ListMyKeyPackages(context.Context, *connect.Request[v1.ListMyKeyPackagesRequest]) (*connect.Response[v1.ListMyKeyPackagesResponse], error)
 }
 
 // NewKeyServiceClient constructs a client for the dzeroth.keys.v1.KeyService service. By default,
@@ -320,6 +333,13 @@ func NewKeyServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(keyServiceMethods.ByName("ApproveKeyDevice")),
 			connect.WithClientOptions(opts...),
 		),
+		listMyKeyPackages: connect.NewClient[v1.ListMyKeyPackagesRequest, v1.ListMyKeyPackagesResponse](
+			httpClient,
+			baseURL+KeyServiceListMyKeyPackagesProcedure,
+			connect.WithSchema(keyServiceMethods.ByName("ListMyKeyPackages")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -332,6 +352,7 @@ type keyServiceClient struct {
 	getKeyDevices     *connect.Client[v1.GetKeyDevicesRequest, v1.GetKeyDevicesResponse]
 	claimKeyPackages  *connect.Client[v1.ClaimKeyPackagesRequest, v1.ClaimKeyPackagesResponse]
 	approveKeyDevice  *connect.Client[v1.ApproveKeyDeviceRequest, v1.ApproveKeyDeviceResponse]
+	listMyKeyPackages *connect.Client[v1.ListMyKeyPackagesRequest, v1.ListMyKeyPackagesResponse]
 }
 
 // RegisterKeyDevice calls dzeroth.keys.v1.KeyService.RegisterKeyDevice.
@@ -367,6 +388,11 @@ func (c *keyServiceClient) ClaimKeyPackages(ctx context.Context, req *connect.Re
 // ApproveKeyDevice calls dzeroth.keys.v1.KeyService.ApproveKeyDevice.
 func (c *keyServiceClient) ApproveKeyDevice(ctx context.Context, req *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error) {
 	return c.approveKeyDevice.CallUnary(ctx, req)
+}
+
+// ListMyKeyPackages calls dzeroth.keys.v1.KeyService.ListMyKeyPackages.
+func (c *keyServiceClient) ListMyKeyPackages(ctx context.Context, req *connect.Request[v1.ListMyKeyPackagesRequest]) (*connect.Response[v1.ListMyKeyPackagesResponse], error) {
+	return c.listMyKeyPackages.CallUnary(ctx, req)
 }
 
 // KeyServiceHandler is an implementation of the dzeroth.keys.v1.KeyService service.
@@ -484,6 +510,16 @@ type KeyServiceHandler interface {
 	// "approver_device_id"; a signature that does not verify is VALIDATION "signature". One transaction: 2 reads, at most
 	// 1 write. Limited by RATE_LIMIT_KEYS_WRITE_PER_MIN.
 	ApproveKeyDevice(context.Context, *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error)
+	// The key packages the directory holds for one of the caller's devices, by name only, so that the device can delete
+	// the private parts of packages nobody can be given any more. Needs FEATURE_KEY_PRUNE (wire name "key_prune") on for
+	// the caller, else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "key_prune". Validation: device_id
+	// format. A device the caller does not have (removed included) is NOT_FOUND. One device read, then at most 100 pool
+	// document reads (names only, no key bytes leave the store). Clients call it rarely (at most once a day, and only
+	// while their device state is large). Limited by RATE_LIMIT_KEYS_READ_PER_MIN.
+	// A package that is not listed may have been claimed a moment ago, with its Welcome still on the way: a client MUST
+	// wait well past the 30 days a Welcome is kept, counted from when it first saw the package missing (by server_time,
+	// not by its own clock), before it deletes the private part.
+	ListMyKeyPackages(context.Context, *connect.Request[v1.ListMyKeyPackagesRequest]) (*connect.Response[v1.ListMyKeyPackagesResponse], error)
 }
 
 // NewKeyServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -537,6 +573,13 @@ func NewKeyServiceHandler(svc KeyServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(keyServiceMethods.ByName("ApproveKeyDevice")),
 		connect.WithHandlerOptions(opts...),
 	)
+	keyServiceListMyKeyPackagesHandler := connect.NewUnaryHandler(
+		KeyServiceListMyKeyPackagesProcedure,
+		svc.ListMyKeyPackages,
+		connect.WithSchema(keyServiceMethods.ByName("ListMyKeyPackages")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/dzeroth.keys.v1.KeyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case KeyServiceRegisterKeyDeviceProcedure:
@@ -553,6 +596,8 @@ func NewKeyServiceHandler(svc KeyServiceHandler, opts ...connect.HandlerOption) 
 			keyServiceClaimKeyPackagesHandler.ServeHTTP(w, r)
 		case KeyServiceApproveKeyDeviceProcedure:
 			keyServiceApproveKeyDeviceHandler.ServeHTTP(w, r)
+		case KeyServiceListMyKeyPackagesProcedure:
+			keyServiceListMyKeyPackagesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -588,4 +633,8 @@ func (UnimplementedKeyServiceHandler) ClaimKeyPackages(context.Context, *connect
 
 func (UnimplementedKeyServiceHandler) ApproveKeyDevice(context.Context, *connect.Request[v1.ApproveKeyDeviceRequest]) (*connect.Response[v1.ApproveKeyDeviceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.keys.v1.KeyService.ApproveKeyDevice is not implemented"))
+}
+
+func (UnimplementedKeyServiceHandler) ListMyKeyPackages(context.Context, *connect.Request[v1.ListMyKeyPackagesRequest]) (*connect.Response[v1.ListMyKeyPackagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.keys.v1.KeyService.ListMyKeyPackages is not implemented"))
 }

@@ -166,4 +166,21 @@ abstract final class KeyService {
     dzerothkeysv1keys.ApproveKeyDeviceRequest.new,
     dzerothkeysv1keys.ApproveKeyDeviceResponse.new,
   );
+
+  /// The key packages the directory holds for one of the caller's devices, by name only, so that the device can delete
+  /// the private parts of packages nobody can be given any more. Needs FEATURE_KEY_PRUNE (wire name "key_prune") on for
+  /// the caller, else FAILED_PRECONDITION + FEATURE_DISABLED, metadata["feature"] = "key_prune". Validation: device_id
+  /// format. A device the caller does not have (removed included) is NOT_FOUND. One device read, then at most 100 pool
+  /// document reads (names only, no key bytes leave the store). Clients call it rarely (at most once a day, and only
+  /// while their device state is large). Limited by RATE_LIMIT_KEYS_READ_PER_MIN.
+  /// A package that is not listed may have been claimed a moment ago, with its Welcome still on the way: a client MUST
+  /// wait well past the 30 days a Welcome is kept, counted from when it first saw the package missing (by server_time,
+  /// not by its own clock), before it deletes the private part.
+  static const listMyKeyPackages = connect.Spec(
+    '/$name/ListMyKeyPackages',
+    connect.StreamType.unary,
+    dzerothkeysv1keys.ListMyKeyPackagesRequest.new,
+    dzerothkeysv1keys.ListMyKeyPackagesResponse.new,
+    idempotency: connect.Idempotency.noSideEffects,
+  );
 }

@@ -703,3 +703,33 @@ func TestGuards(t *testing.T) {
 		})
 	}
 }
+
+// TestListMyPackages: the packages of the caller's own live device, by name, with the time of the read; any other device is
+// NOT_FOUND, and an id that can't be one is refused before the store.
+func TestListMyPackages(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, clk := newTestService(t)
+	if _, err := svc.Register(ctx, uidA, devID, sigKey(1)); err != nil {
+		t.Fatal(err)
+	}
+	if ids, at, err := svc.ListMyPackages(ctx, uidA, devID); err != nil || len(ids.OneTime) != 0 || ids.LastResort != "" || !at.Equal(clk.now()) {
+		t.Fatalf("an empty pool = %+v at %v, %v", ids, at, err)
+	}
+	if _, _, err := svc.Upload(ctx, uidA, devID, pkgs(1, 2), pkg(9)); err != nil {
+		t.Fatal(err)
+	}
+	ids, _, err := svc.ListMyPackages(ctx, uidA, devID)
+	if err != nil || len(ids.OneTime) != 2 || ids.OneTime[0] != packageID(pkg(1)) || ids.OneTime[1] != packageID(pkg(2)) || ids.LastResort != packageID(pkg(9)) {
+		t.Fatalf("ids = %+v, %v", ids, err)
+	}
+	for _, who := range [][2]string{{uidA, devID2}, {"uid-bob", devID}} {
+		_, _, err := svc.ListMyPackages(ctx, who[0], who[1])
+		wantErr(t, err, connect.CodeNotFound, commonv1.ErrorReason_ERROR_REASON_UNSPECIFIED)
+	}
+	calls := repo.calls
+	_, _, err = svc.ListMyPackages(ctx, uidA, "short")
+	wantValidation(t, err, "device_id")
+	if repo.calls != calls {
+		t.Fatal("a bad id reached the store")
+	}
+}

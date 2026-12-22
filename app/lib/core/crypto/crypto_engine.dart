@@ -43,6 +43,18 @@ abstract interface class CryptoEngine {
     required bool lastResort,
   });
 
+  /// Deletes the private parts of the key packages named in [delete] (32-byte
+  /// [HeldKeyPackage.hash]es; empty: nothing) and lists the ones left. A hash
+  /// the device does not hold is ignored; another length is
+  /// [MlsErrorCode.badInput].
+  ///
+  /// A Welcome made with a deleted package can never be opened. The caller
+  /// decides when none can come any more, for a last-resort package too.
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  });
+
   /// Reads the device id and signature public key out of a key package
   /// ([keyPackage] is 1 to 65536 bytes) after full validation: what
   /// [commitChange] applies to a package it adds, plus the 16 to 64 byte

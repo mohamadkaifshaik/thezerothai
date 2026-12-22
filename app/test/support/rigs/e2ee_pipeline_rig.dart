@@ -167,6 +167,15 @@ class RigEngine implements CryptoEngine {
   }
 
   @override
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  }) {
+    _enter('pruneKeyPackages');
+    return inner.pruneKeyPackages(deviceState, delete: delete);
+  }
+
+  @override
   Future<KeyPackageInfo> inspectKeyPackage(Uint8List keyPackage) async {
     _enter('inspectKeyPackage');
     final real = await inner.inspectKeyPackage(keyPackage);

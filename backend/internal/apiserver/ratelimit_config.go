@@ -441,6 +441,7 @@ func RateLimitConfig(cfg config.Config) ratelimit.Config {
 			keysv1connect.KeyServiceRemoveKeyDeviceProcedure:                        rlKeysWrite,
 			keysv1connect.KeyServiceUploadKeyPackagesProcedure:                      rlKeysWrite,
 			keysv1connect.KeyServiceListMyKeyDevicesProcedure:                       rlKeysRead,
+			keysv1connect.KeyServiceListMyKeyPackagesProcedure:                      rlKeysRead,
 			keysv1connect.KeyServiceGetKeyDevicesProcedure:                          rlKeysRead,
 			keysv1connect.KeyServiceClaimKeyPackagesProcedure:                       rlKeysClaim,
 		},

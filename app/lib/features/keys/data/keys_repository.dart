@@ -83,6 +83,16 @@ class KeysRepository {
     () => _apiClient.keys.listMyKeyDevices(pb.ListMyKeyDevicesRequest()),
   );
 
+  /// The names of the key packages stored for [deviceId], this device, with the
+  /// server's time. Needs `key_prune` on for the caller: a server
+  /// FEATURE_DISABLED is rethrown and not recorded, as for [listMine].
+  Future<pb.ListMyKeyPackagesResponse> listMyKeyPackages(String deviceId) =>
+      _open(
+        () => _apiClient.keys.listMyKeyPackages(
+          pb.ListMyKeyPackagesRequest(deviceId: deviceId),
+        ),
+      );
+
   /// Removes one of the caller's devices with its pool (a missing device is
   /// success).
   ///

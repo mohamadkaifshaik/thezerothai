@@ -33,6 +33,44 @@ final $typed_data.Uint8List removeReasonDescriptor = $convert.base64Decode(
     'CgxSZW1vdmVSZWFzb24SHQoZUkVNT1ZFX1JFQVNPTl9VTlNQRUNJRklFRBAAEhoKFlJFTU9WRV'
     '9SRUFTT05fU0lHTl9PVVQQARIYChRSRU1PVkVfUkVBU09OX1JFTU9URRAC');
 
+@$core.Deprecated('Use listMyKeyPackagesRequestDescriptor instead')
+const ListMyKeyPackagesRequest$json = {
+  '1': 'ListMyKeyPackagesRequest',
+  '2': [
+    {'1': 'device_id', '3': 1, '4': 1, '5': 9, '10': 'deviceId'},
+  ],
+};
+
+/// Descriptor for `ListMyKeyPackagesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMyKeyPackagesRequestDescriptor =
+    $convert.base64Decode(
+        'ChhMaXN0TXlLZXlQYWNrYWdlc1JlcXVlc3QSGwoJZGV2aWNlX2lkGAEgASgJUghkZXZpY2VJZA'
+        '==');
+
+@$core.Deprecated('Use listMyKeyPackagesResponseDescriptor instead')
+const ListMyKeyPackagesResponse$json = {
+  '1': 'ListMyKeyPackagesResponse',
+  '2': [
+    {'1': 'key_package_ids', '3': 1, '4': 3, '5': 9, '10': 'keyPackageIds'},
+    {'1': 'last_resort_id', '3': 2, '4': 1, '5': 9, '10': 'lastResortId'},
+    {
+      '1': 'server_time',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'serverTime'
+    },
+  ],
+};
+
+/// Descriptor for `ListMyKeyPackagesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMyKeyPackagesResponseDescriptor = $convert.base64Decode(
+    'ChlMaXN0TXlLZXlQYWNrYWdlc1Jlc3BvbnNlEiYKD2tleV9wYWNrYWdlX2lkcxgBIAMoCVINa2'
+    'V5UGFja2FnZUlkcxIkCg5sYXN0X3Jlc29ydF9pZBgCIAEoCVIMbGFzdFJlc29ydElkEjsKC3Nl'
+    'cnZlcl90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKc2VydmVyVGltZQ'
+    '==');
+
 @$core.Deprecated('Use keyDeviceDescriptor instead')
 const KeyDevice$json = {
   '1': 'KeyDevice',
@@ -444,6 +482,12 @@ const $core.Map<$core.String, $core.dynamic> KeyServiceBase$json = {
       '2': '.dzeroth.keys.v1.ApproveKeyDeviceRequest',
       '3': '.dzeroth.keys.v1.ApproveKeyDeviceResponse'
     },
+    {
+      '1': 'ListMyKeyPackages',
+      '2': '.dzeroth.keys.v1.ListMyKeyPackagesRequest',
+      '3': '.dzeroth.keys.v1.ListMyKeyPackagesResponse',
+      '4': {'34': 1},
+    },
   ],
 };
 
@@ -468,6 +512,8 @@ const $core.Map<$core.String, $core.Map<$core.String, $core.dynamic>>
   '.dzeroth.keys.v1.ClaimedKeyPackage': ClaimedKeyPackage$json,
   '.dzeroth.keys.v1.ApproveKeyDeviceRequest': ApproveKeyDeviceRequest$json,
   '.dzeroth.keys.v1.ApproveKeyDeviceResponse': ApproveKeyDeviceResponse$json,
+  '.dzeroth.keys.v1.ListMyKeyPackagesRequest': ListMyKeyPackagesRequest$json,
+  '.dzeroth.keys.v1.ListMyKeyPackagesResponse': ListMyKeyPackagesResponse$json,
 };
 
 /// Descriptor for `KeyService`. Decode as a `google.protobuf.ServiceDescriptorProto`.
@@ -485,4 +531,6 @@ final $typed_data.Uint8List keyServiceDescriptor = $convert.base64Decode(
     'Y2thZ2VzEiguZHplcm90aC5rZXlzLnYxLkNsYWltS2V5UGFja2FnZXNSZXF1ZXN0GikuZHplcm'
     '90aC5rZXlzLnYxLkNsYWltS2V5UGFja2FnZXNSZXNwb25zZRJnChBBcHByb3ZlS2V5RGV2aWNl'
     'EiguZHplcm90aC5rZXlzLnYxLkFwcHJvdmVLZXlEZXZpY2VSZXF1ZXN0GikuZHplcm90aC5rZX'
-    'lzLnYxLkFwcHJvdmVLZXlEZXZpY2VSZXNwb25zZQ==');
+    'lzLnYxLkFwcHJvdmVLZXlEZXZpY2VSZXNwb25zZRJvChFMaXN0TXlLZXlQYWNrYWdlcxIpLmR6'
+    'ZXJvdGgua2V5cy52MS5MaXN0TXlLZXlQYWNrYWdlc1JlcXVlc3QaKi5kemVyb3RoLmtleXMudj'
+    'EuTGlzdE15S2V5UGFja2FnZXNSZXNwb25zZSIDkAIB');

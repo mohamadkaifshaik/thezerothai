@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dzeroth/core/crypto/crypto_engine.dart';
 import 'package:dzeroth/core/crypto/crypto_engine_factory.dart';
 import 'package:dzeroth/core/crypto/crypto_types.dart';
@@ -24,6 +25,9 @@ Uint8List _unhex(Object? value) {
       int.parse(s.substring(i, i + 2), radix: 16),
   ]);
 }
+
+String _hex(Uint8List bytes) =>
+    [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
 
 List<Uint8List> _unhexList(Object? value) => [
   for (final v in value! as List<dynamic>) _unhex(v),
@@ -191,6 +195,61 @@ void main() {
       );
       expect(k.keyPackages, hasLength(1), reason: name);
     }
+  });
+
+  testWidgets('prune: held packages by the hash of their bytes; the named go, '
+      'and a welcome made with a kept one still opens', (tester) async {
+    final engine = newEngine();
+    final alice = await engine.createDevice(_bytes(1, 16));
+    final bob = await engine.createDevice(_bytes(2, 16));
+    final k = await engine.generateKeyPackages(
+      bob.deviceState,
+      count: 3,
+      lastResort: true,
+    );
+    final all = await engine.pruneKeyPackages(k.deviceState);
+    expect(all.deviceState, k.deviceState);
+    expect(
+      {for (final p in all.keyPackages) _hex(p.hash)},
+      {for (final p in k.keyPackages) sha256.convert(p).toString()},
+    );
+    expect(
+      _hex(all.keyPackages.singleWhere((p) => p.lastResort).hash),
+      sha256.convert(k.keyPackages.last).toString(),
+    );
+
+    final kept = sha256.convert(k.keyPackages.first).toString();
+    final left = await engine.pruneKeyPackages(
+      k.deviceState,
+      delete: [
+        for (final p in all.keyPackages)
+          if (_hex(p.hash) != kept) p.hash,
+      ],
+    );
+    expect([for (final p in left.keyPackages) _hex(p.hash)], [kept]);
+    expect(left.deviceState.length, lessThan(k.deviceState.length));
+
+    final group = await engine.createGroup(alice.deviceState, _bytes(9, 16));
+    final commit = await engine.commitChange(
+      alice.deviceState,
+      group,
+      addKeyPackages: [k.keyPackages.first],
+    );
+    final joined = await engine.joinFromWelcome(
+      left.deviceState,
+      commit.welcome!,
+    );
+    expect((await engine.describe(joined.groupState)).members, hasLength(2));
+    await expectLater(
+      engine.pruneKeyPackages(k.deviceState, delete: [_bytes(1, 16)]),
+      throwsA(
+        isA<MlsException>().having(
+          (e) => e.code,
+          'code',
+          MlsErrorCode.badInput,
+        ),
+      ),
+    );
   });
 
   testWidgets('three devices: add, message, add, message, remove, evicted', (

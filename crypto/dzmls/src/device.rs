@@ -5,10 +5,12 @@ use std::fmt;
 use openmls::prelude::OpenMlsProvider as _;
 use openmls::prelude::tls_codec::Serialize as _;
 use openmls::prelude::{
-    BasicCredential, Capabilities, CredentialWithKey, ExtensionType, KeyPackage, Lifetime,
+    BasicCredential, Capabilities, CredentialWithKey, ExtensionType, HashType, KeyPackage,
+    KeyPackageBundle, Lifetime, OpenMlsCrypto as _,
 };
 use openmls_basic_credential::SignatureKeyPair;
 use openmls_rust_crypto::OpenMlsRustCrypto;
+use zeroize::Zeroize as _;
 
 use crate::error::MlsError;
 use crate::state::{self, Header, Partition, with_provider};
@@ -16,6 +18,9 @@ use crate::{CIPHERSUITE, LIFETIME_SECONDS};
 
 /// Most one-time key packages one call may generate (the last-resort package is extra).
 pub(crate) const MAX_KEY_PACKAGES: u32 = 100;
+
+/// SHA-256.
+const KEY_PACKAGE_HASH_LEN: usize = 32;
 
 pub struct DeviceCreated {
     /// The new device blob; persist it encrypted at rest.
@@ -110,6 +115,94 @@ pub fn generate_key_packages(
             Ok(out)
         })?;
     Ok(KeyPackages {
+        device_state,
+        key_packages,
+    })
+}
+
+/// What OpenMLS's memory storage starts the key of a stored key package with.
+const KEY_PACKAGE_LABEL: &[u8] = b"KeyPackage";
+
+/// A key package whose private part the device still holds.
+pub struct HeldKeyPackage {
+    /// SHA-256 of the TLS-serialized `KeyPackage`, the bytes `generate_key_packages` returned: the key directory names
+    /// a stored package by it.
+    pub hash: Vec<u8>,
+    pub last_resort: bool,
+}
+
+pub struct HeldKeyPackages {
+    /// The device blob without the private parts of the deleted packages; byte-equal to the input when none was.
+    pub device_state: Vec<u8>,
+    /// What is left, by hash.
+    pub key_packages: Vec<HeldKeyPackage>,
+}
+
+// Debug prints sizes only, as above.
+impl fmt::Debug for HeldKeyPackages {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("HeldKeyPackages")
+            .field("device_state_len", &self.device_state.len())
+            .field("key_package_count", &self.key_packages.len())
+            .finish()
+    }
+}
+
+/// Deletes the private parts of the key packages named in `delete` (their [`HeldKeyPackage::hash`]) and lists the ones
+/// left. An empty `delete` only lists. A hash the device does not hold is ignored, so a repeated call is harmless.
+///
+/// A Welcome made with a deleted package can never be opened again. The caller decides when none can arrive any more;
+/// the engine cannot know, and does not refuse a last-resort package. Joining deletes a one-time package by itself.
+pub fn prune_key_packages(
+    device_state: &[u8],
+    delete: &[Vec<u8>],
+) -> Result<HeldKeyPackages, MlsError> {
+    if delete.iter().any(|h| h.len() != KEY_PACKAGE_HASH_LEN) {
+        return Err(MlsError::bad_input(format!(
+            "a key package hash is {KEY_PACKAGE_HASH_LEN} bytes"
+        )));
+    }
+    let (mut key_packages, device_state, _) =
+        with_provider(device_state, None, Partition::Device, |provider, _| {
+            let mut held = Vec::new();
+            let mut values = provider
+                .storage()
+                .values
+                .write()
+                .map_err(|_| MlsError::internal("storage lock poisoned"))?;
+            let mut gone = Vec::new();
+            for (key, value) in values
+                .iter()
+                .filter(|(key, _)| key.starts_with(KEY_PACKAGE_LABEL))
+            {
+                let bundle: KeyPackageBundle = serde_json::from_slice(value)
+                    .map_err(|_| MlsError::corrupt_state("a stored key package does not parse"))?;
+                let package = bundle.key_package();
+                let bytes = package
+                    .tls_serialize_detached()
+                    .map_err(|_| MlsError::internal("key package serialization failed"))?;
+                let hash = provider
+                    .crypto()
+                    .hash(HashType::Sha2_256, &bytes)
+                    .map_err(|_| MlsError::internal("hashing failed"))?;
+                if delete.contains(&hash) {
+                    gone.push(key.clone());
+                } else {
+                    held.push(HeldKeyPackage {
+                        hash,
+                        last_resort: package.last_resort(),
+                    });
+                }
+            }
+            for key in gone {
+                if let Some(mut value) = values.remove(&key) {
+                    value.zeroize();
+                }
+            }
+            Ok(held)
+        })?;
+    key_packages.sort_by(|a, b| a.hash.cmp(&b.hash));
+    Ok(HeldKeyPackages {
         device_state,
         key_packages,
     })
@@ -228,6 +321,31 @@ mod tests {
                 lifetime.not_after() - lifetime.not_before(),
                 LIFETIME_SECONDS + OPENMLS_NOT_BEFORE_MARGIN_SECONDS
             );
+        }
+    }
+
+    /// The key directory names a stored package by the SHA-256 of the bytes it was given.
+    #[test]
+    fn a_held_package_is_named_by_the_hash_of_its_bytes() {
+        let d = create_device(&[7u8; 16]).unwrap();
+        let k = generate_key_packages(&d.device_state, 3, true).unwrap();
+        let provider = OpenMlsRustCrypto::default();
+        let mut want: Vec<Vec<u8>> = k
+            .key_packages
+            .iter()
+            .map(|b| provider.crypto().hash(HashType::Sha2_256, b).unwrap())
+            .collect();
+        let last_resort = want.last().unwrap().clone();
+        want.sort();
+        let held = prune_key_packages(&k.device_state, &[])
+            .unwrap()
+            .key_packages;
+        assert_eq!(
+            held.iter().map(|p| p.hash.clone()).collect::<Vec<_>>(),
+            want
+        );
+        for p in held {
+            assert_eq!(p.last_resort, p.hash == last_resort);
         }
     }
 

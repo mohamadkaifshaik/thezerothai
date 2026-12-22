@@ -89,7 +89,7 @@
 //   transaction, a timeout). Contention between concurrent claimers is never surfaced as an error (see
 //   ClaimKeyPackages).
 // - RESOURCE_EXHAUSTED + RATE_LIMITED: RATE_LIMIT_KEYS_WRITE_PER_MIN (20: RegisterKeyDevice, RemoveKeyDevice,
-//   UploadKeyPackages), RATE_LIMIT_KEYS_READ_PER_MIN (60: ListMyKeyDevices, GetKeyDevices), RATE_LIMIT_KEYS_CLAIM_PER_MIN
+//   UploadKeyPackages), RATE_LIMIT_KEYS_READ_PER_MIN (60: ListMyKeyDevices, ListMyKeyPackages, GetKeyDevices), RATE_LIMIT_KEYS_CLAIM_PER_MIN
 //   (20: ClaimKeyPackages), per uid per instance; the daily cap KEYS_CLAIMS_PER_DAY (300 per uid) on
 //   ClaimKeyPackages, metadata["limit"] = "keys_claims_daily"; and the daily cap KEYS_CLAIMS_PER_TARGET_PER_DAY (20 per
 //   caller and target user, the caller's own id included) on ClaimKeyPackages, metadata["limit"] =
@@ -182,6 +182,113 @@ func (RemoveReason) EnumDescriptor() ([]byte, []int) {
 	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{0}
 }
 
+type ListMyKeyPackagesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMyKeyPackagesRequest) Reset() {
+	*x = ListMyKeyPackagesRequest{}
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMyKeyPackagesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMyKeyPackagesRequest) ProtoMessage() {}
+
+func (x *ListMyKeyPackagesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMyKeyPackagesRequest.ProtoReflect.Descriptor instead.
+func (*ListMyKeyPackagesRequest) Descriptor() ([]byte, []int) {
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListMyKeyPackagesRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+type ListMyKeyPackagesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One per stored one-time package: the first 32 hex characters of the SHA-256 of its bytes (the pool document id).
+	KeyPackageIds []string `protobuf:"bytes,1,rep,name=key_package_ids,json=keyPackageIds,proto3" json:"key_package_ids,omitempty"`
+	// The same of the last-resort package; "" when none is stored.
+	LastResortId string `protobuf:"bytes,2,opt,name=last_resort_id,json=lastResortId,proto3" json:"last_resort_id,omitempty"`
+	// The server's clock at the read.
+	ServerTime    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=server_time,json=serverTime,proto3" json:"server_time,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMyKeyPackagesResponse) Reset() {
+	*x = ListMyKeyPackagesResponse{}
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMyKeyPackagesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMyKeyPackagesResponse) ProtoMessage() {}
+
+func (x *ListMyKeyPackagesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMyKeyPackagesResponse.ProtoReflect.Descriptor instead.
+func (*ListMyKeyPackagesResponse) Descriptor() ([]byte, []int) {
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListMyKeyPackagesResponse) GetKeyPackageIds() []string {
+	if x != nil {
+		return x.KeyPackageIds
+	}
+	return nil
+}
+
+func (x *ListMyKeyPackagesResponse) GetLastResortId() string {
+	if x != nil {
+		return x.LastResortId
+	}
+	return ""
+}
+
+func (x *ListMyKeyPackagesResponse) GetServerTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ServerTime
+	}
+	return nil
+}
+
 type KeyDevice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// [A-Za-z0-9_-]{16,64}, chosen by the device.
@@ -214,7 +321,7 @@ type KeyDevice struct {
 
 func (x *KeyDevice) Reset() {
 	*x = KeyDevice{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[0]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -226,7 +333,7 @@ func (x *KeyDevice) String() string {
 func (*KeyDevice) ProtoMessage() {}
 
 func (x *KeyDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[0]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -239,7 +346,7 @@ func (x *KeyDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeyDevice.ProtoReflect.Descriptor instead.
 func (*KeyDevice) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{0}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *KeyDevice) GetDeviceId() string {
@@ -310,7 +417,7 @@ type RegisterKeyDeviceRequest struct {
 
 func (x *RegisterKeyDeviceRequest) Reset() {
 	*x = RegisterKeyDeviceRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[1]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -322,7 +429,7 @@ func (x *RegisterKeyDeviceRequest) String() string {
 func (*RegisterKeyDeviceRequest) ProtoMessage() {}
 
 func (x *RegisterKeyDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[1]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -335,7 +442,7 @@ func (x *RegisterKeyDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterKeyDeviceRequest.ProtoReflect.Descriptor instead.
 func (*RegisterKeyDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{1}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RegisterKeyDeviceRequest) GetIdempotencyKey() string {
@@ -368,7 +475,7 @@ type RegisterKeyDeviceResponse struct {
 
 func (x *RegisterKeyDeviceResponse) Reset() {
 	*x = RegisterKeyDeviceResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[2]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -380,7 +487,7 @@ func (x *RegisterKeyDeviceResponse) String() string {
 func (*RegisterKeyDeviceResponse) ProtoMessage() {}
 
 func (x *RegisterKeyDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[2]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -393,7 +500,7 @@ func (x *RegisterKeyDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterKeyDeviceResponse.ProtoReflect.Descriptor instead.
 func (*RegisterKeyDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{2}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RegisterKeyDeviceResponse) GetDevice() *KeyDevice {
@@ -418,7 +525,7 @@ type ApproveKeyDeviceRequest struct {
 
 func (x *ApproveKeyDeviceRequest) Reset() {
 	*x = ApproveKeyDeviceRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[3]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -430,7 +537,7 @@ func (x *ApproveKeyDeviceRequest) String() string {
 func (*ApproveKeyDeviceRequest) ProtoMessage() {}
 
 func (x *ApproveKeyDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[3]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -443,7 +550,7 @@ func (x *ApproveKeyDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveKeyDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ApproveKeyDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{3}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ApproveKeyDeviceRequest) GetIdempotencyKey() string {
@@ -483,7 +590,7 @@ type ApproveKeyDeviceResponse struct {
 
 func (x *ApproveKeyDeviceResponse) Reset() {
 	*x = ApproveKeyDeviceResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[4]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -495,7 +602,7 @@ func (x *ApproveKeyDeviceResponse) String() string {
 func (*ApproveKeyDeviceResponse) ProtoMessage() {}
 
 func (x *ApproveKeyDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[4]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -508,7 +615,7 @@ func (x *ApproveKeyDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveKeyDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ApproveKeyDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{4}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ApproveKeyDeviceResponse) GetDevice() *KeyDevice {
@@ -526,7 +633,7 @@ type ListMyKeyDevicesRequest struct {
 
 func (x *ListMyKeyDevicesRequest) Reset() {
 	*x = ListMyKeyDevicesRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[5]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -538,7 +645,7 @@ func (x *ListMyKeyDevicesRequest) String() string {
 func (*ListMyKeyDevicesRequest) ProtoMessage() {}
 
 func (x *ListMyKeyDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[5]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -551,7 +658,7 @@ func (x *ListMyKeyDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyKeyDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ListMyKeyDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{5}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{7}
 }
 
 type ListMyKeyDevicesResponse struct {
@@ -564,7 +671,7 @@ type ListMyKeyDevicesResponse struct {
 
 func (x *ListMyKeyDevicesResponse) Reset() {
 	*x = ListMyKeyDevicesResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[6]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -576,7 +683,7 @@ func (x *ListMyKeyDevicesResponse) String() string {
 func (*ListMyKeyDevicesResponse) ProtoMessage() {}
 
 func (x *ListMyKeyDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[6]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -589,7 +696,7 @@ func (x *ListMyKeyDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMyKeyDevicesResponse.ProtoReflect.Descriptor instead.
 func (*ListMyKeyDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{6}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListMyKeyDevicesResponse) GetDevices() []*KeyDevice {
@@ -611,7 +718,7 @@ type RemoveKeyDeviceRequest struct {
 
 func (x *RemoveKeyDeviceRequest) Reset() {
 	*x = RemoveKeyDeviceRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[7]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -623,7 +730,7 @@ func (x *RemoveKeyDeviceRequest) String() string {
 func (*RemoveKeyDeviceRequest) ProtoMessage() {}
 
 func (x *RemoveKeyDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[7]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -636,7 +743,7 @@ func (x *RemoveKeyDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveKeyDeviceRequest.ProtoReflect.Descriptor instead.
 func (*RemoveKeyDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{7}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RemoveKeyDeviceRequest) GetIdempotencyKey() string {
@@ -673,7 +780,7 @@ type RemoveKeyDeviceResponse struct {
 
 func (x *RemoveKeyDeviceResponse) Reset() {
 	*x = RemoveKeyDeviceResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[8]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -685,7 +792,7 @@ func (x *RemoveKeyDeviceResponse) String() string {
 func (*RemoveKeyDeviceResponse) ProtoMessage() {}
 
 func (x *RemoveKeyDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[8]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -698,7 +805,7 @@ func (x *RemoveKeyDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveKeyDeviceResponse.ProtoReflect.Descriptor instead.
 func (*RemoveKeyDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{8}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RemoveKeyDeviceResponse) GetOtherSessionsEnded() bool {
@@ -722,7 +829,7 @@ type UploadKeyPackagesRequest struct {
 
 func (x *UploadKeyPackagesRequest) Reset() {
 	*x = UploadKeyPackagesRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[9]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +841,7 @@ func (x *UploadKeyPackagesRequest) String() string {
 func (*UploadKeyPackagesRequest) ProtoMessage() {}
 
 func (x *UploadKeyPackagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[9]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +854,7 @@ func (x *UploadKeyPackagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadKeyPackagesRequest.ProtoReflect.Descriptor instead.
 func (*UploadKeyPackagesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{9}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *UploadKeyPackagesRequest) GetIdempotencyKey() string {
@@ -789,7 +896,7 @@ type UploadKeyPackagesResponse struct {
 
 func (x *UploadKeyPackagesResponse) Reset() {
 	*x = UploadKeyPackagesResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[10]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -801,7 +908,7 @@ func (x *UploadKeyPackagesResponse) String() string {
 func (*UploadKeyPackagesResponse) ProtoMessage() {}
 
 func (x *UploadKeyPackagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[10]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -814,7 +921,7 @@ func (x *UploadKeyPackagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UploadKeyPackagesResponse.ProtoReflect.Descriptor instead.
 func (*UploadKeyPackagesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{10}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *UploadKeyPackagesResponse) GetKeyPackageCount() int32 {
@@ -847,7 +954,7 @@ type GetKeyDevicesRequest struct {
 
 func (x *GetKeyDevicesRequest) Reset() {
 	*x = GetKeyDevicesRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[11]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -859,7 +966,7 @@ func (x *GetKeyDevicesRequest) String() string {
 func (*GetKeyDevicesRequest) ProtoMessage() {}
 
 func (x *GetKeyDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[11]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -872,7 +979,7 @@ func (x *GetKeyDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKeyDevicesRequest.ProtoReflect.Descriptor instead.
 func (*GetKeyDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{11}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetKeyDevicesRequest) GetUserIds() []string {
@@ -904,7 +1011,7 @@ type UserKeyDevices struct {
 
 func (x *UserKeyDevices) Reset() {
 	*x = UserKeyDevices{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[12]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1023,7 @@ func (x *UserKeyDevices) String() string {
 func (*UserKeyDevices) ProtoMessage() {}
 
 func (x *UserKeyDevices) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[12]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1036,7 @@ func (x *UserKeyDevices) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UserKeyDevices.ProtoReflect.Descriptor instead.
 func (*UserKeyDevices) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{12}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UserKeyDevices) GetUserId() string {
@@ -956,7 +1063,7 @@ type GetKeyDevicesResponse struct {
 
 func (x *GetKeyDevicesResponse) Reset() {
 	*x = GetKeyDevicesResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[13]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -968,7 +1075,7 @@ func (x *GetKeyDevicesResponse) String() string {
 func (*GetKeyDevicesResponse) ProtoMessage() {}
 
 func (x *GetKeyDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[13]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -981,7 +1088,7 @@ func (x *GetKeyDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetKeyDevicesResponse.ProtoReflect.Descriptor instead.
 func (*GetKeyDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{13}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetKeyDevicesResponse) GetUsers() []*UserKeyDevices {
@@ -1009,7 +1116,7 @@ type ClaimKeyPackagesRequest struct {
 
 func (x *ClaimKeyPackagesRequest) Reset() {
 	*x = ClaimKeyPackagesRequest{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[14]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1021,7 +1128,7 @@ func (x *ClaimKeyPackagesRequest) String() string {
 func (*ClaimKeyPackagesRequest) ProtoMessage() {}
 
 func (x *ClaimKeyPackagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[14]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1034,7 +1141,7 @@ func (x *ClaimKeyPackagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimKeyPackagesRequest.ProtoReflect.Descriptor instead.
 func (*ClaimKeyPackagesRequest) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{14}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ClaimKeyPackagesRequest) GetIdempotencyKey() string {
@@ -1086,7 +1193,7 @@ type ClaimedKeyPackage struct {
 
 func (x *ClaimedKeyPackage) Reset() {
 	*x = ClaimedKeyPackage{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[15]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +1205,7 @@ func (x *ClaimedKeyPackage) String() string {
 func (*ClaimedKeyPackage) ProtoMessage() {}
 
 func (x *ClaimedKeyPackage) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[15]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +1218,7 @@ func (x *ClaimedKeyPackage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimedKeyPackage.ProtoReflect.Descriptor instead.
 func (*ClaimedKeyPackage) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{15}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ClaimedKeyPackage) GetDeviceId() string {
@@ -1166,7 +1273,7 @@ type ClaimKeyPackagesResponse struct {
 
 func (x *ClaimKeyPackagesResponse) Reset() {
 	*x = ClaimKeyPackagesResponse{}
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[16]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1178,7 +1285,7 @@ func (x *ClaimKeyPackagesResponse) String() string {
 func (*ClaimKeyPackagesResponse) ProtoMessage() {}
 
 func (x *ClaimKeyPackagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[16]
+	mi := &file_dzeroth_keys_v1_keys_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1191,7 +1298,7 @@ func (x *ClaimKeyPackagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClaimKeyPackagesResponse.ProtoReflect.Descriptor instead.
 func (*ClaimKeyPackagesResponse) Descriptor() ([]byte, []int) {
-	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{16}
+	return file_dzeroth_keys_v1_keys_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ClaimKeyPackagesResponse) GetKeyPackages() []*ClaimedKeyPackage {
@@ -1212,7 +1319,14 @@ var File_dzeroth_keys_v1_keys_proto protoreflect.FileDescriptor
 
 const file_dzeroth_keys_v1_keys_proto_rawDesc = "" +
 	"\n" +
-	"\x1adzeroth/keys/v1/keys.proto\x12\x0fdzeroth.keys.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfe\x02\n" +
+	"\x1adzeroth/keys/v1/keys.proto\x12\x0fdzeroth.keys.v1\x1a\x1fdzeroth/common/v1/options.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"7\n" +
+	"\x18ListMyKeyPackagesRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\"\xa6\x01\n" +
+	"\x19ListMyKeyPackagesResponse\x12&\n" +
+	"\x0fkey_package_ids\x18\x01 \x03(\tR\rkeyPackageIds\x12$\n" +
+	"\x0elast_resort_id\x18\x02 \x01(\tR\flastResortId\x12;\n" +
+	"\vserver_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"serverTime\"\xfe\x02\n" +
 	"\tKeyDevice\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x120\n" +
 	"\x14signature_public_key\x18\x02 \x01(\fR\x12signaturePublicKey\x129\n" +
@@ -1282,7 +1396,7 @@ const file_dzeroth_keys_v1_keys_proto_rawDesc = "" +
 	"\fRemoveReason\x12\x1d\n" +
 	"\x19REMOVE_REASON_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16REMOVE_REASON_SIGN_OUT\x10\x01\x12\x18\n" +
-	"\x14REMOVE_REASON_REMOTE\x10\x022\xef\x05\n" +
+	"\x14REMOVE_REASON_REMOTE\x10\x022\xe0\x06\n" +
 	"\n" +
 	"KeyService\x12j\n" +
 	"\x11RegisterKeyDevice\x12).dzeroth.keys.v1.RegisterKeyDeviceRequest\x1a*.dzeroth.keys.v1.RegisterKeyDeviceResponse\x12l\n" +
@@ -1291,7 +1405,8 @@ const file_dzeroth_keys_v1_keys_proto_rawDesc = "" +
 	"\x11UploadKeyPackages\x12).dzeroth.keys.v1.UploadKeyPackagesRequest\x1a*.dzeroth.keys.v1.UploadKeyPackagesResponse\x12c\n" +
 	"\rGetKeyDevices\x12%.dzeroth.keys.v1.GetKeyDevicesRequest\x1a&.dzeroth.keys.v1.GetKeyDevicesResponse\"\x03\x90\x02\x01\x12g\n" +
 	"\x10ClaimKeyPackages\x12(.dzeroth.keys.v1.ClaimKeyPackagesRequest\x1a).dzeroth.keys.v1.ClaimKeyPackagesResponse\x12g\n" +
-	"\x10ApproveKeyDevice\x12(.dzeroth.keys.v1.ApproveKeyDeviceRequest\x1a).dzeroth.keys.v1.ApproveKeyDeviceResponseB?Z=github.com/dzeroth/dzeroth/backend/gen/dzeroth/keys/v1;keysv1b\x06proto3"
+	"\x10ApproveKeyDevice\x12(.dzeroth.keys.v1.ApproveKeyDeviceRequest\x1a).dzeroth.keys.v1.ApproveKeyDeviceResponse\x12o\n" +
+	"\x11ListMyKeyPackages\x12).dzeroth.keys.v1.ListMyKeyPackagesRequest\x1a*.dzeroth.keys.v1.ListMyKeyPackagesResponse\"\x03\x90\x02\x01B?Z=github.com/dzeroth/dzeroth/backend/gen/dzeroth/keys/v1;keysv1b\x06proto3"
 
 var (
 	file_dzeroth_keys_v1_keys_proto_rawDescOnce sync.Once
@@ -1306,58 +1421,63 @@ func file_dzeroth_keys_v1_keys_proto_rawDescGZIP() []byte {
 }
 
 var file_dzeroth_keys_v1_keys_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_dzeroth_keys_v1_keys_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_dzeroth_keys_v1_keys_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_dzeroth_keys_v1_keys_proto_goTypes = []any{
 	(RemoveReason)(0),                 // 0: dzeroth.keys.v1.RemoveReason
-	(*KeyDevice)(nil),                 // 1: dzeroth.keys.v1.KeyDevice
-	(*RegisterKeyDeviceRequest)(nil),  // 2: dzeroth.keys.v1.RegisterKeyDeviceRequest
-	(*RegisterKeyDeviceResponse)(nil), // 3: dzeroth.keys.v1.RegisterKeyDeviceResponse
-	(*ApproveKeyDeviceRequest)(nil),   // 4: dzeroth.keys.v1.ApproveKeyDeviceRequest
-	(*ApproveKeyDeviceResponse)(nil),  // 5: dzeroth.keys.v1.ApproveKeyDeviceResponse
-	(*ListMyKeyDevicesRequest)(nil),   // 6: dzeroth.keys.v1.ListMyKeyDevicesRequest
-	(*ListMyKeyDevicesResponse)(nil),  // 7: dzeroth.keys.v1.ListMyKeyDevicesResponse
-	(*RemoveKeyDeviceRequest)(nil),    // 8: dzeroth.keys.v1.RemoveKeyDeviceRequest
-	(*RemoveKeyDeviceResponse)(nil),   // 9: dzeroth.keys.v1.RemoveKeyDeviceResponse
-	(*UploadKeyPackagesRequest)(nil),  // 10: dzeroth.keys.v1.UploadKeyPackagesRequest
-	(*UploadKeyPackagesResponse)(nil), // 11: dzeroth.keys.v1.UploadKeyPackagesResponse
-	(*GetKeyDevicesRequest)(nil),      // 12: dzeroth.keys.v1.GetKeyDevicesRequest
-	(*UserKeyDevices)(nil),            // 13: dzeroth.keys.v1.UserKeyDevices
-	(*GetKeyDevicesResponse)(nil),     // 14: dzeroth.keys.v1.GetKeyDevicesResponse
-	(*ClaimKeyPackagesRequest)(nil),   // 15: dzeroth.keys.v1.ClaimKeyPackagesRequest
-	(*ClaimedKeyPackage)(nil),         // 16: dzeroth.keys.v1.ClaimedKeyPackage
-	(*ClaimKeyPackagesResponse)(nil),  // 17: dzeroth.keys.v1.ClaimKeyPackagesResponse
-	(*timestamppb.Timestamp)(nil),     // 18: google.protobuf.Timestamp
+	(*ListMyKeyPackagesRequest)(nil),  // 1: dzeroth.keys.v1.ListMyKeyPackagesRequest
+	(*ListMyKeyPackagesResponse)(nil), // 2: dzeroth.keys.v1.ListMyKeyPackagesResponse
+	(*KeyDevice)(nil),                 // 3: dzeroth.keys.v1.KeyDevice
+	(*RegisterKeyDeviceRequest)(nil),  // 4: dzeroth.keys.v1.RegisterKeyDeviceRequest
+	(*RegisterKeyDeviceResponse)(nil), // 5: dzeroth.keys.v1.RegisterKeyDeviceResponse
+	(*ApproveKeyDeviceRequest)(nil),   // 6: dzeroth.keys.v1.ApproveKeyDeviceRequest
+	(*ApproveKeyDeviceResponse)(nil),  // 7: dzeroth.keys.v1.ApproveKeyDeviceResponse
+	(*ListMyKeyDevicesRequest)(nil),   // 8: dzeroth.keys.v1.ListMyKeyDevicesRequest
+	(*ListMyKeyDevicesResponse)(nil),  // 9: dzeroth.keys.v1.ListMyKeyDevicesResponse
+	(*RemoveKeyDeviceRequest)(nil),    // 10: dzeroth.keys.v1.RemoveKeyDeviceRequest
+	(*RemoveKeyDeviceResponse)(nil),   // 11: dzeroth.keys.v1.RemoveKeyDeviceResponse
+	(*UploadKeyPackagesRequest)(nil),  // 12: dzeroth.keys.v1.UploadKeyPackagesRequest
+	(*UploadKeyPackagesResponse)(nil), // 13: dzeroth.keys.v1.UploadKeyPackagesResponse
+	(*GetKeyDevicesRequest)(nil),      // 14: dzeroth.keys.v1.GetKeyDevicesRequest
+	(*UserKeyDevices)(nil),            // 15: dzeroth.keys.v1.UserKeyDevices
+	(*GetKeyDevicesResponse)(nil),     // 16: dzeroth.keys.v1.GetKeyDevicesResponse
+	(*ClaimKeyPackagesRequest)(nil),   // 17: dzeroth.keys.v1.ClaimKeyPackagesRequest
+	(*ClaimedKeyPackage)(nil),         // 18: dzeroth.keys.v1.ClaimedKeyPackage
+	(*ClaimKeyPackagesResponse)(nil),  // 19: dzeroth.keys.v1.ClaimKeyPackagesResponse
+	(*timestamppb.Timestamp)(nil),     // 20: google.protobuf.Timestamp
 }
 var file_dzeroth_keys_v1_keys_proto_depIdxs = []int32{
-	18, // 0: dzeroth.keys.v1.KeyDevice.created_at:type_name -> google.protobuf.Timestamp
-	18, // 1: dzeroth.keys.v1.KeyDevice.last_seen_at:type_name -> google.protobuf.Timestamp
-	18, // 2: dzeroth.keys.v1.KeyDevice.held_until:type_name -> google.protobuf.Timestamp
-	1,  // 3: dzeroth.keys.v1.RegisterKeyDeviceResponse.device:type_name -> dzeroth.keys.v1.KeyDevice
-	1,  // 4: dzeroth.keys.v1.ApproveKeyDeviceResponse.device:type_name -> dzeroth.keys.v1.KeyDevice
-	1,  // 5: dzeroth.keys.v1.ListMyKeyDevicesResponse.devices:type_name -> dzeroth.keys.v1.KeyDevice
-	0,  // 6: dzeroth.keys.v1.RemoveKeyDeviceRequest.reason:type_name -> dzeroth.keys.v1.RemoveReason
-	1,  // 7: dzeroth.keys.v1.UserKeyDevices.devices:type_name -> dzeroth.keys.v1.KeyDevice
-	13, // 8: dzeroth.keys.v1.GetKeyDevicesResponse.users:type_name -> dzeroth.keys.v1.UserKeyDevices
-	16, // 9: dzeroth.keys.v1.ClaimKeyPackagesResponse.key_packages:type_name -> dzeroth.keys.v1.ClaimedKeyPackage
-	2,  // 10: dzeroth.keys.v1.KeyService.RegisterKeyDevice:input_type -> dzeroth.keys.v1.RegisterKeyDeviceRequest
-	6,  // 11: dzeroth.keys.v1.KeyService.ListMyKeyDevices:input_type -> dzeroth.keys.v1.ListMyKeyDevicesRequest
-	8,  // 12: dzeroth.keys.v1.KeyService.RemoveKeyDevice:input_type -> dzeroth.keys.v1.RemoveKeyDeviceRequest
-	10, // 13: dzeroth.keys.v1.KeyService.UploadKeyPackages:input_type -> dzeroth.keys.v1.UploadKeyPackagesRequest
-	12, // 14: dzeroth.keys.v1.KeyService.GetKeyDevices:input_type -> dzeroth.keys.v1.GetKeyDevicesRequest
-	15, // 15: dzeroth.keys.v1.KeyService.ClaimKeyPackages:input_type -> dzeroth.keys.v1.ClaimKeyPackagesRequest
-	4,  // 16: dzeroth.keys.v1.KeyService.ApproveKeyDevice:input_type -> dzeroth.keys.v1.ApproveKeyDeviceRequest
-	3,  // 17: dzeroth.keys.v1.KeyService.RegisterKeyDevice:output_type -> dzeroth.keys.v1.RegisterKeyDeviceResponse
-	7,  // 18: dzeroth.keys.v1.KeyService.ListMyKeyDevices:output_type -> dzeroth.keys.v1.ListMyKeyDevicesResponse
-	9,  // 19: dzeroth.keys.v1.KeyService.RemoveKeyDevice:output_type -> dzeroth.keys.v1.RemoveKeyDeviceResponse
-	11, // 20: dzeroth.keys.v1.KeyService.UploadKeyPackages:output_type -> dzeroth.keys.v1.UploadKeyPackagesResponse
-	14, // 21: dzeroth.keys.v1.KeyService.GetKeyDevices:output_type -> dzeroth.keys.v1.GetKeyDevicesResponse
-	17, // 22: dzeroth.keys.v1.KeyService.ClaimKeyPackages:output_type -> dzeroth.keys.v1.ClaimKeyPackagesResponse
-	5,  // 23: dzeroth.keys.v1.KeyService.ApproveKeyDevice:output_type -> dzeroth.keys.v1.ApproveKeyDeviceResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	20, // 0: dzeroth.keys.v1.ListMyKeyPackagesResponse.server_time:type_name -> google.protobuf.Timestamp
+	20, // 1: dzeroth.keys.v1.KeyDevice.created_at:type_name -> google.protobuf.Timestamp
+	20, // 2: dzeroth.keys.v1.KeyDevice.last_seen_at:type_name -> google.protobuf.Timestamp
+	20, // 3: dzeroth.keys.v1.KeyDevice.held_until:type_name -> google.protobuf.Timestamp
+	3,  // 4: dzeroth.keys.v1.RegisterKeyDeviceResponse.device:type_name -> dzeroth.keys.v1.KeyDevice
+	3,  // 5: dzeroth.keys.v1.ApproveKeyDeviceResponse.device:type_name -> dzeroth.keys.v1.KeyDevice
+	3,  // 6: dzeroth.keys.v1.ListMyKeyDevicesResponse.devices:type_name -> dzeroth.keys.v1.KeyDevice
+	0,  // 7: dzeroth.keys.v1.RemoveKeyDeviceRequest.reason:type_name -> dzeroth.keys.v1.RemoveReason
+	3,  // 8: dzeroth.keys.v1.UserKeyDevices.devices:type_name -> dzeroth.keys.v1.KeyDevice
+	15, // 9: dzeroth.keys.v1.GetKeyDevicesResponse.users:type_name -> dzeroth.keys.v1.UserKeyDevices
+	18, // 10: dzeroth.keys.v1.ClaimKeyPackagesResponse.key_packages:type_name -> dzeroth.keys.v1.ClaimedKeyPackage
+	4,  // 11: dzeroth.keys.v1.KeyService.RegisterKeyDevice:input_type -> dzeroth.keys.v1.RegisterKeyDeviceRequest
+	8,  // 12: dzeroth.keys.v1.KeyService.ListMyKeyDevices:input_type -> dzeroth.keys.v1.ListMyKeyDevicesRequest
+	10, // 13: dzeroth.keys.v1.KeyService.RemoveKeyDevice:input_type -> dzeroth.keys.v1.RemoveKeyDeviceRequest
+	12, // 14: dzeroth.keys.v1.KeyService.UploadKeyPackages:input_type -> dzeroth.keys.v1.UploadKeyPackagesRequest
+	14, // 15: dzeroth.keys.v1.KeyService.GetKeyDevices:input_type -> dzeroth.keys.v1.GetKeyDevicesRequest
+	17, // 16: dzeroth.keys.v1.KeyService.ClaimKeyPackages:input_type -> dzeroth.keys.v1.ClaimKeyPackagesRequest
+	6,  // 17: dzeroth.keys.v1.KeyService.ApproveKeyDevice:input_type -> dzeroth.keys.v1.ApproveKeyDeviceRequest
+	1,  // 18: dzeroth.keys.v1.KeyService.ListMyKeyPackages:input_type -> dzeroth.keys.v1.ListMyKeyPackagesRequest
+	5,  // 19: dzeroth.keys.v1.KeyService.RegisterKeyDevice:output_type -> dzeroth.keys.v1.RegisterKeyDeviceResponse
+	9,  // 20: dzeroth.keys.v1.KeyService.ListMyKeyDevices:output_type -> dzeroth.keys.v1.ListMyKeyDevicesResponse
+	11, // 21: dzeroth.keys.v1.KeyService.RemoveKeyDevice:output_type -> dzeroth.keys.v1.RemoveKeyDeviceResponse
+	13, // 22: dzeroth.keys.v1.KeyService.UploadKeyPackages:output_type -> dzeroth.keys.v1.UploadKeyPackagesResponse
+	16, // 23: dzeroth.keys.v1.KeyService.GetKeyDevices:output_type -> dzeroth.keys.v1.GetKeyDevicesResponse
+	19, // 24: dzeroth.keys.v1.KeyService.ClaimKeyPackages:output_type -> dzeroth.keys.v1.ClaimKeyPackagesResponse
+	7,  // 25: dzeroth.keys.v1.KeyService.ApproveKeyDevice:output_type -> dzeroth.keys.v1.ApproveKeyDeviceResponse
+	2,  // 26: dzeroth.keys.v1.KeyService.ListMyKeyPackages:output_type -> dzeroth.keys.v1.ListMyKeyPackagesResponse
+	19, // [19:27] is the sub-list for method output_type
+	11, // [11:19] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_dzeroth_keys_v1_keys_proto_init() }
@@ -1371,7 +1491,7 @@ func file_dzeroth_keys_v1_keys_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dzeroth_keys_v1_keys_proto_rawDesc), len(file_dzeroth_keys_v1_keys_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

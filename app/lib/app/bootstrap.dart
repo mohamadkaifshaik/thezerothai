@@ -31,7 +31,7 @@ import '../core/vault/owner/vault_owner.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart' show E2eeFlag;
 import '../features/messages/domain/messaging_feature_flag.dart'
-    show kFeatureE2eeDm, e2eeRequiredOf;
+    show kFeatureE2eeDm, kFeatureKeyPrune, e2eeRequiredOf;
 import '../core/network/auth_token_provider.dart';
 import '../core/network/firebase_app_check_token_provider.dart';
 import '../core/network/service_paused_cubit.dart';
@@ -492,6 +492,8 @@ Future<Widget> bootstrap(
     engine: engine,
     currentUid: () => authBloc.state.user?.uid,
     onUnexpectedError: reportUnexpectedError,
+    pruneOn: () =>
+        onboardingBloc.state.enabledFeatures.contains(kFeatureKeyPrune),
     // Auth audit P3-5: an unconfirmed sign-out removal is sent again at the
     // next sign-in of that account on this device.
     pendingRemovals: PendingDeviceRemovals(

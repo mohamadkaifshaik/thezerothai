@@ -131,6 +131,24 @@ class NativeCryptoEngine implements CryptoEngine {
   });
 
   @override
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  }) => _call(() async {
+    final h = await rust.pruneKeyPackages(
+      deviceState: deviceState,
+      delete: delete,
+    );
+    return HeldKeyPackagesResult(
+      deviceState: h.deviceState,
+      keyPackages: [
+        for (final p in h.keyPackages)
+          HeldKeyPackage(hash: p.hash, lastResort: p.lastResort),
+      ],
+    );
+  });
+
+  @override
   Future<KeyPackageInfo> inspectKeyPackage(Uint8List keyPackage) =>
       _call(() async {
         final i = await rust.inspectKeyPackage(keyPackage: keyPackage);

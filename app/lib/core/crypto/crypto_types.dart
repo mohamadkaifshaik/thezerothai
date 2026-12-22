@@ -138,6 +138,26 @@ class KeyPackagesResult {
   final List<Uint8List> keyPackages;
 }
 
+/// A key package whose private part the device state still holds.
+class HeldKeyPackage {
+  const HeldKeyPackage({required this.hash, required this.lastResort});
+
+  /// SHA-256 (32 bytes) of the package as [KeyPackagesResult] returned it.
+  final Uint8List hash;
+  final bool lastResort;
+}
+
+/// The device state after a prune, and what it still holds, by hash.
+class HeldKeyPackagesResult {
+  const HeldKeyPackagesResult({
+    required this.deviceState,
+    required this.keyPackages,
+  });
+
+  final Uint8List deviceState;
+  final List<HeldKeyPackage> keyPackages;
+}
+
 /// A staged commit. The group stays in its epoch until the commit is confirmed
 /// or discarded.
 class CommitResult {

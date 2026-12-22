@@ -28,7 +28,7 @@
 // Section: imports
 
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -990218981;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -740703739;
 
 // Section: executor
 
@@ -542,6 +542,40 @@ fn wire__crate__api__process_impl(
         },
     )
 }
+fn wire__crate__api__prune_key_packages_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "prune_key_packages",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_device_state = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_delete = <Vec<Vec<u8>>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::MlsError>((move || {
+                    let output_ok = crate::api::prune_key_packages(api_device_state, api_delete)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__random_bytes_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -807,6 +841,30 @@ impl SseDecode for crate::api::GroupInfo {
     }
 }
 
+impl SseDecode for crate::api::HeldKeyPackage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_hash = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_lastResort = <bool>::sse_decode(deserializer);
+        return crate::api::HeldKeyPackage {
+            hash: var_hash,
+            last_resort: var_lastResort,
+        };
+    }
+}
+
+impl SseDecode for crate::api::HeldKeyPackages {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_deviceState = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_keyPackages = <Vec<crate::api::HeldKeyPackage>>::sse_decode(deserializer);
+        return crate::api::HeldKeyPackages {
+            device_state: var_deviceState,
+            key_packages: var_keyPackages,
+        };
+    }
+}
+
 impl SseDecode for crate::api::Joined {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -844,6 +902,18 @@ impl SseDecode for crate::api::KeyPackages {
             device_state: var_deviceState,
             key_packages: var_keyPackages,
         };
+    }
+}
+
+impl SseDecode for Vec<crate::api::HeldKeyPackage> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::HeldKeyPackage>::sse_decode(deserializer));
+        }
+        return ans_;
     }
 }
 
@@ -1034,11 +1104,12 @@ fn pde_ffi_dispatcher_primary_impl(
         12 => wire__crate__api__join_from_welcome_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__open_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__process_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__random_bytes_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__seal_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__security_code_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__self_update_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__wire_epoch_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__prune_key_packages_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__random_bytes_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__seal_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__security_code_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__self_update_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__wire_epoch_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1143,6 +1214,40 @@ impl flutter_rust_bridge::IntoDart for crate::api::GroupInfo {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::GroupInfo {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::GroupInfo> for crate::api::GroupInfo {
     fn into_into_dart(self) -> crate::api::GroupInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::HeldKeyPackage {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.hash.into_into_dart().into_dart(),
+            self.last_resort.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::HeldKeyPackage {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::HeldKeyPackage> for crate::api::HeldKeyPackage {
+    fn into_into_dart(self) -> crate::api::HeldKeyPackage {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::HeldKeyPackages {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.device_state.into_into_dart().into_dart(),
+            self.key_packages.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::HeldKeyPackages {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::HeldKeyPackages>
+    for crate::api::HeldKeyPackages
+{
+    fn into_into_dart(self) -> crate::api::HeldKeyPackages {
         self
     }
 }
@@ -1341,6 +1446,22 @@ impl SseEncode for crate::api::GroupInfo {
     }
 }
 
+impl SseEncode for crate::api::HeldKeyPackage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u8>>::sse_encode(self.hash, serializer);
+        <bool>::sse_encode(self.last_resort, serializer);
+    }
+}
+
+impl SseEncode for crate::api::HeldKeyPackages {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<u8>>::sse_encode(self.device_state, serializer);
+        <Vec<crate::api::HeldKeyPackage>>::sse_encode(self.key_packages, serializer);
+    }
+}
+
 impl SseEncode for crate::api::Joined {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1364,6 +1485,16 @@ impl SseEncode for crate::api::KeyPackages {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<u8>>::sse_encode(self.device_state, serializer);
         <Vec<Vec<u8>>>::sse_encode(self.key_packages, serializer);
+    }
+}
+
+impl SseEncode for Vec<crate::api::HeldKeyPackage> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::HeldKeyPackage>::sse_encode(item, serializer);
+        }
     }
 }
 
@@ -1512,7 +1643,7 @@ mod io {
     use flutter_rust_bridge::for_generated::byteorder::{
         NativeEndian, ReadBytesExt, WriteBytesExt,
     };
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
+    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -1521,27 +1652,3 @@ mod io {
 }
 #[cfg(not(target_family = "wasm"))]
 pub use io::*;
-
-/// cbindgen:ignore
-#[cfg(target_family = "wasm")]
-mod web {
-    // This file is automatically generated, so please do not edit it.
-    // @generated by `flutter_rust_bridge`@ 2.13.0.
-
-    // Section: imports
-
-    use super::*;
-    use flutter_rust_bridge::for_generated::byteorder::{
-        NativeEndian, ReadBytesExt, WriteBytesExt,
-    };
-    use flutter_rust_bridge::for_generated::wasm_bindgen;
-    use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
-    use flutter_rust_bridge::{Handler, IntoIntoDart};
-
-    // Section: boilerplate
-
-    flutter_rust_bridge::frb_generated_boilerplate_web!();
-}
-#[cfg(target_family = "wasm")]
-pub use web::*;

@@ -17,6 +17,7 @@ import '../data/keys_repository.dart';
 import 'device_write_proof.dart';
 import 'key_batch_day.dart';
 import 'key_limits.dart';
+import 'key_prune_record.dart';
 import 'pending_device_removals.dart';
 import 'pending_upload.dart';
 
@@ -25,6 +26,7 @@ export 'key_limits.dart';
 part 'device_keys_elsewhere.dart';
 part 'device_keys_upkeep.dart';
 part 'key_package_batches.dart';
+part 'key_package_prune.dart';
 
 /// The last-resort package is replaced once it is this old.
 const Duration kLastResortMaxAge = Duration(days: 30);
@@ -275,9 +277,13 @@ class DeviceKeysService {
     PendingDeviceRemovals? pendingRemovals,
     int deviceStateSoftLimit = kDeviceStateSoftLimit,
     int deviceStateHardLimit = kDeviceStateHardLimit,
+    bool Function() pruneOn = _never,
+    int pruneFrom = kKeyPruneFrom,
   }) : _session = session,
        _stateSoftLimit = deviceStateSoftLimit,
        _stateHardLimit = deviceStateHardLimit,
+       _pruneOn = pruneOn,
+       _pruneFrom = pruneFrom,
        _pendingRemovals = pendingRemovals,
        _repo = repository,
        _engine = engine,
@@ -372,6 +378,12 @@ class DeviceKeysService {
   /// vaults whose full state was already reported (`stateFull`, once each).
   final int _stateSoftLimit;
   final int _stateHardLimit;
+
+  /// Whether `key_prune` is on for the user, and the device state size from
+  /// which it does something ([kKeyPruneFrom]).
+  final bool Function() _pruneOn;
+  final int _pruneFrom;
+  static bool _never() => false;
   final _reportedStateFull = Expando<bool>();
 
   /// A sign-out removal started (and for which vault); every run stops

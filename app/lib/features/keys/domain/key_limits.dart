@@ -18,8 +18,8 @@ const int kMaxKeyPackagePool = 100;
 /// (backend/internal/keys/model.go).
 const int kMaxKeyPackageBytes = 4096;
 
-/// The most key package batches generated per IST day (ruling E): until the
-/// core prune exists (Open question 9), a server that keeps the outcome of
+/// The most key package batches generated per IST day (ruling E): the prune
+/// waits [kKeyPruneAfter], and a server that keeps the outcome of
 /// uploads unknown while the pool count moves must not grow the device
 /// state without limit. An honest, flaky network rarely needs more than 4.
 /// Cost: a pool that is truly drained can stay empty until the next IST day;
@@ -44,7 +44,7 @@ const int kMaxKeyBatchesPerDay = 4;
 const int kMaxLastResortOnlyPerDay = 24;
 
 /// Keys audit K-3: the device state (every unused one-time package's
-/// private part stays in it until the core prune exists, Open question 9)
+/// private part stays in it until it is pruned, [kKeyPruneAfter])
 /// is sealed as one value, and the seal takes at most 1 MiB. Past this
 /// soft limit no one-time packages are generated any more, only a
 /// last-resort package when the server has none, so the state stops
@@ -56,3 +56,19 @@ const int kDeviceStateSoftLimit = 768 * 1024;
 /// the margin left under the seal's 1 MiB is kept for the group and
 /// approval writes the device still has to make.
 const int kDeviceStateHardLimit = 960 * 1024;
+
+/// Below this the device state is not looked at for packages to delete (a full
+/// pool of 50 is about 100 KiB; each private package takes about 2 KiB): the
+/// check costs the server one read per stored package.
+const int kKeyPruneFrom = 256 * 1024;
+
+/// How often a device above [kKeyPruneFrom] asks what the directory still
+/// holds, and above [kDeviceStateSoftLimit], where it gets no new packages.
+const Duration kKeyPruneEvery = Duration(days: 7);
+const Duration kKeyPruneEveryWhenFull = Duration(days: 1);
+
+/// A private package is deleted once the directory has not listed it for this
+/// long. It may have been claimed just before it was first missed; the Welcome
+/// made with it waits on the server for 30 days, and its sender may be offline
+/// for some days first.
+const Duration kKeyPruneAfter = Duration(days: 45);

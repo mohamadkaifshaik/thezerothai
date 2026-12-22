@@ -95,6 +95,40 @@ class FakeCryptoEngine implements CryptoEngine {
     );
   }
 
+  /// [CryptoEngine.pruneKeyPackages]: a package's hash is the SHA-256 of its
+  /// bytes, as in the real engine.
+  @override
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  }) async {
+    if (delete.any((h) => h.length != 32)) {
+      throw const MlsException(MlsErrorCode.badInput, 'a hash is 32 bytes');
+    }
+    final device = _Device.decode(deviceState);
+    final gone = {for (final h in delete) base64Encode(h)};
+    final held = <HeldKeyPackage>[];
+    for (final (ids, lastResort) in [
+      (device.oneTime, false),
+      (device.lastResort, true),
+    ]) {
+      ids.removeWhere((id) {
+        final hash = Uint8List.fromList(
+          crypto.sha256
+              .convert(_keyPackage(device, id, lastResort: lastResort))
+              .bytes,
+        );
+        if (gone.contains(base64Encode(hash))) return true;
+        held.add(HeldKeyPackage(hash: hash, lastResort: lastResort));
+        return false;
+      });
+    }
+    return HeldKeyPackagesResult(
+      deviceState: device.encode(),
+      keyPackages: held,
+    );
+  }
+
   @override
   Future<KeyPackageInfo> inspectKeyPackage(Uint8List keyPackage) async {
     final member = _parseKeyPackage(keyPackage).member;

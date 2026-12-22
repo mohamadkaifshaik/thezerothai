@@ -119,6 +119,28 @@ pub fn generate_key_packages(
     ]))
 }
 
+/// `{ deviceState, keyPackages: { hash, lastResort }[] }`: the device without the packages named in `delete` (an array
+/// of 32-byte hashes, may be empty) and the ones left.
+#[wasm_bindgen(js_name = pruneKeyPackages)]
+pub fn prune_key_packages(device_state: Vec<u8>, delete: &JsValue) -> Result<JsValue, JsValue> {
+    let device_state = Zeroizing::new(device_state);
+    let h = dzmls::prune_key_packages(&device_state, &to_bytes_list(delete)?).map_err(fail)?;
+    let held: Array = h
+        .key_packages
+        .iter()
+        .map(|p| {
+            object(&[
+                ("hash", bytes(&p.hash)),
+                ("lastResort", JsValue::from_bool(p.last_resort)),
+            ])
+        })
+        .collect();
+    Ok(object(&[
+        ("deviceState", secret_bytes(h.device_state)),
+        ("keyPackages", held.into()),
+    ]))
+}
+
 /// `{ deviceId, signaturePublicKey }` of a key package, after full validation. Any failure throws `bad_input`.
 #[wasm_bindgen(js_name = inspectKeyPackage)]
 pub fn inspect_key_package(key_package: &[u8]) -> Result<JsValue, JsValue> {

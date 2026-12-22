@@ -286,6 +286,32 @@ class WebCryptoEngine implements CryptoEngine, EngineHealth {
   }
 
   @override
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  }) async {
+    final r = await _call('pruneKeyPackages', {
+      'deviceState': _js(deviceState),
+      'delete': _jsList(delete),
+    });
+    final held = _arr(_field(r, 'keyPackages'));
+    if (held == null) throw _malformed();
+    return HeldKeyPackagesResult(
+      deviceState: _bytes(r, 'deviceState'),
+      keyPackages: [
+        for (final item in held.toDart.map((p) => _obj(p)))
+          if (item != null)
+            HeldKeyPackage(
+              hash: _bytes(item, 'hash'),
+              lastResort: _bool(item, 'lastResort'),
+            )
+          else
+            throw _malformed(),
+      ],
+    );
+  }
+
+  @override
   Future<KeyPackageInfo> inspectKeyPackage(Uint8List keyPackage) async {
     final r = await _call('inspectKeyPackage', {'keyPackage': _js(keyPackage)});
     return KeyPackageInfo(

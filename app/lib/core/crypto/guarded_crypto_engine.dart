@@ -160,6 +160,12 @@ class GuardedCryptoEngine implements CryptoEngine {
   );
 
   @override
+  Future<HeldKeyPackagesResult> pruneKeyPackages(
+    Uint8List deviceState, {
+    List<Uint8List> delete = const [],
+  }) => _call((e) => e.pruneKeyPackages(deviceState, delete: delete));
+
+  @override
   Future<KeyPackageInfo> inspectKeyPackage(Uint8List keyPackage) =>
       _call((e) => e.inspectKeyPackage(keyPackage));
 
