@@ -9,8 +9,6 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../shared/widgets/post/card/post_card_link_preview.dart'
-    show launchPostLink;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -20,9 +18,10 @@ import '../../domain/message_controls.dart'
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
-import '../../presentation/e2ee/encryption_copy.dart' show unsentDiscardText;
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../presentation/thread/message_reveal.dart';
+import '../../presentation/thread/open_message_link.dart';
+import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
 import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/message_bubble.dart';
@@ -495,14 +494,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     );
   }
 
-  Future<void> _openLink(Uri uri) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await launchPostLink(uri)) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
-  }
+  Future<void> _openLink(Uri uri) => openMessageLink(context, uri);
 
   @override
   Widget build(BuildContext context) {
@@ -823,29 +815,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       progress: message.progress,
       problem: message.problem,
       sendError: message.error,
-      onRetry: (id) => unawaited(cubit.retryQueued(id)),
-      onDiscard: (id) => unawaited(_discard(cubit, id)),
+      onRetry: (id) =>
+          unawaited(_unsent.retry(id, () => cubit.retryQueued(id))),
+      onDiscard: (id) => unawaited(
+        _unsent.discard(context, id, () => cubit.discardQueued(id)),
+      ),
     );
   }
 
-  /// One discard per message at a time: a double tap asks once.
-  final Set<String> _discarding = {};
-
-  Future<void> _discard(GroupThreadCubit cubit, String localId) async {
-    if (!_discarding.add(localId)) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final answer = await cubit.discardQueued(localId);
-      final line = answer == null ? null : unsentDiscardText(answer);
-      if (line != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(line)));
-      }
-    } finally {
-      _discarding.remove(localId);
-    }
-  }
+  final UnsentActions _unsent = UnsentActions();
 
   BubbleQuote? _quote(
     BuildContext context,

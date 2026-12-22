@@ -37,7 +37,6 @@ import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../shared/widgets/post/card/post_card.dart' show launchPostLink;
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
@@ -104,6 +103,8 @@ import 'widgets/thread_info_sheet.dart';
 import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
 import 'thread/message_reveal.dart';
+import 'thread/open_message_link.dart';
+import 'thread/unsent_actions.dart';
 import 'thread_replies.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -721,12 +722,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
       handler(uri);
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await launchPostLink(uri)) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
+    await openMessageLink(context, uri);
   }
 
   /// "Not sent. Tap to retry" on a retryable row of an encrypted thread. The
@@ -734,38 +730,22 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   void _retryEncrypted(String localId) {
     final composer = context.read<MessageComposerCubit>();
     if (!composer.hasPort) return;
-    // One call per row at a time: a double tap retries once.
-    if (!_retrying.add(localId)) return;
     // The composer's retry calls `retrySend` and reports a failure as a fixed
     // StateError.
-    unawaited(
-      composer.retry(localId).whenComplete(() => _retrying.remove(localId)),
-    );
+    unawaited(_unsent.retry(localId, () => composer.retry(localId)));
   }
 
-  final Set<String> _retrying = {};
+  final UnsentActions _unsent = UnsentActions();
 
-  /// One discard per row at a time: a double tap asks once.
-  final Set<String> _discarding = {};
-
-  /// "Discard" under an own row that is not delivered: the port's answer, and
-  /// its line when the answer needs one (`held` is "may still be delivered",
-  /// never "discarded"; the thread shows `discarded` and `delivered` itself).
+  /// "Discard" under an own row that is not delivered.
   Future<void> _discardEncrypted(String localId) async {
     final composer = context.read<MessageComposerCubit>();
-    if (!composer.hasPort || !_discarding.add(localId)) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final answer = await composer.discardUnsent(localId);
-      final line = answer == null ? null : unsentDiscardText(answer);
-      if (line != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(line)));
-      }
-    } finally {
-      _discarding.remove(localId);
-    }
+    if (!composer.hasPort) return;
+    await _unsent.discard(
+      context,
+      localId,
+      () => composer.discardUnsent(localId),
+    );
   }
 
   /// One delete per unreadable row at a time (the handle is only compared,
