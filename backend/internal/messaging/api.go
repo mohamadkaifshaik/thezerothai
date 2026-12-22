@@ -48,6 +48,10 @@ const ForwardFlagName = "message_forward"
 // path reads it: a pin is an encrypted control message.
 const PinFlagName = "message_pin"
 
+// TimerChoicesFlagName is the wire name of FEATURE_TIMER_CHOICES: the app offers more disappearing-message timers in
+// encrypted chats. No server path reads it: those timers are set inside the encryption (SetMessageTimer keeps its four).
+const TimerChoicesFlagName = "timer_choices"
+
 // E2EERequiredFlag is the wire name of FEATURE_E2EE_REQUIRED (P6 §1.1): effective for the sender or the recipient, every
 // plaintext SendMessage is refused with ENCRYPTION_REQUIRED, into a conversation that is not encrypted yet included
 // (service_send.go). The composition root couples it to messaging only, never to e2ee_dm, so it fails closed: with

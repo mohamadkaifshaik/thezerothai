@@ -161,7 +161,7 @@ extension GroupOutbox on GroupCrypto {
   );
 
   Future<void> queueTimer(String groupId, String localId, int ttlSeconds) {
-    if (!kGroupTimerChoices.contains(ttlSeconds)) {
+    if (!isGroupTimer(ttlSeconds)) {
       throw ArgumentError.value(ttlSeconds, 'ttlSeconds');
     }
     return _queue(

@@ -18,6 +18,7 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart'
     show GroupEncryption, GroupEventKind;
 import '../../../keys/domain/device_code.dart' show deviceCode;
+import '../../domain/message_controls.dart';
 import '../../domain/e2ee/device/device_directory.dart'
     show DeviceList, ListState, directoryDevicesOf, kDirectoryBatchUsers;
 import '../../domain/e2ee/membership/group_claims.dart' show checkGroupClaims;
@@ -674,12 +675,12 @@ class GroupCrypto {
   /// Sets the group's disappearing-messages timer for everyone: an encrypted
   /// control message (the server never learns the timer); members apply it
   /// to the messages sent after it. [ttlSeconds] is one of
-  /// [kGroupTimerChoices].
+  /// those [isGroupTimer] takes.
   Future<pb.GroupMessage> setDisappearingTimer(
     String groupId,
     int ttlSeconds,
   ) => _locks.run(groupId, () async {
-    if (!kGroupTimerChoices.contains(ttlSeconds)) {
+    if (!isGroupTimer(ttlSeconds)) {
       throw ArgumentError.value(ttlSeconds, 'ttlSeconds');
     }
     final reportKey = await _engine().randomBytes(kReportKeyBytes);
@@ -1315,23 +1316,23 @@ class GroupCrypto {
       bool isTimer = false,
       bool isPin = false,
     }) => GroupStoredMessage(
-          groupId: groupId,
-          messageId: m.id,
-          createdAtMicros: createdAt,
-          mine: m.fromSelf,
-          epoch: pair.epoch,
-          generation: pair.generation,
-          content: content,
-          check: check,
-          // The author's device: what a later edit is checked against.
-          senderDeviceId: senderDeviceId,
-          isReaction: isReaction,
-          isTimer: isTimer,
-          isPin: isPin,
-          expiresAtMicros: isReaction || isTimer || isPin
-              ? null
-              : groupExpiresAtMicros(content, createdAt),
-        );
+      groupId: groupId,
+      messageId: m.id,
+      createdAtMicros: createdAt,
+      mine: m.fromSelf,
+      epoch: pair.epoch,
+      generation: pair.generation,
+      content: content,
+      check: check,
+      // The author's device: what a later edit is checked against.
+      senderDeviceId: senderDeviceId,
+      isReaction: isReaction,
+      isTimer: isTimer,
+      isPin: isPin,
+      expiresAtMicros: isReaction || isTimer || isPin
+          ? null
+          : groupExpiresAtMicros(content, createdAt),
+    );
     if (!m.controlMessage) {
       await _store.putMessage(row());
       // Edits that came first. Their sender was bound to its user's devices
@@ -1877,8 +1878,10 @@ class _Claimed {
   final Uint8List keyPackage;
 }
 
-/// The disappearing-messages timers a group offers (as one-to-one chats).
-const kGroupTimerChoices = <int>[0, 86400, 604800, 7776000];
+/// Whether a group can be given this timer: one of those that are offered.
+bool isGroupTimer(int ttlSeconds) =>
+    kMessageTimerChoices.contains(ttlSeconds) ||
+    kMoreTimerChoices.contains(ttlSeconds);
 
 /// When a group message stored now disappears: the server's send time plus
 /// the timer the sender's device put in it (never the sender's clock), at most

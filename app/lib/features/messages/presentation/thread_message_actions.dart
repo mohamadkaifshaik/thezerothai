@@ -200,11 +200,7 @@ extension _ThreadMessageActions on _ThreadViewState {
       case MessageAction.pin || MessageAction.unpin:
         if (port == null) return;
         _tellPortResult(
-          await port.pin(
-            id,
-            message.id,
-            pinned: choice == MessageAction.pin,
-          ),
+          await port.pin(id, message.id, pinned: choice == MessageAction.pin),
         );
       case MessageAction.edit:
         _editEncrypted(id, message);
@@ -367,16 +363,19 @@ extension _ThreadMessageActions on _ThreadViewState {
     if (!mounted) return;
     final chosen = await showAppSheet<int>(
       context: context,
-      builder: (sheetContext) => MessageTimerSheet(current: current),
+      builder: (sheetContext) =>
+          MessageTimerSheet(current: current, more: encrypted && _moreTimers),
     );
     if (chosen == null || chosen == current || !mounted) return;
     if (encrypted) {
       if (port == null) return;
-      _tellPortResult(
-        await port.setDisappearingTimer(cubit.conversationId, chosen),
+      final result = await port.setDisappearingTimer(
+        cubit.conversationId,
+        chosen,
       );
-    } else {
-      _tellFailure(await cubit.setMessageTimer(chosen));
+      if (result != MessageControlResult.done) return _tellPortResult(result);
+    } else if (await cubit.setMessageTimer(chosen) case final failure?) {
+      return _tellFailure(failure);
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context)

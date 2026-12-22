@@ -8,7 +8,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
-    show kMessageTimerTitle, messageTimerLabel;
+    show kFeatureTimerChoices, kMessageTimerTitle, messageTimerLabel;
 import '../../domain/messaging_feature_flag.dart' show kFeatureInboxOrganize;
 import '../../presentation/widgets/chat_row_actions.dart';
 import '../../presentation/widgets/message_timer_sheet.dart';
@@ -573,10 +573,18 @@ class _TimerTileState extends State<_TimerTile> {
 
   Future<void> _choose() async {
     final current = _ttl ?? 0;
+    final more =
+        context.read<OnboardingBloc?>()?.state.enabledFeatures.contains(
+          kFeatureTimerChoices,
+        ) ??
+        false;
     final chosen = await showAppSheet<int>(
       context: context,
-      builder: (context) =>
-          MessageTimerSheet(current: current, note: kGroupTimerNote),
+      builder: (context) => MessageTimerSheet(
+        current: current,
+        note: kGroupTimerNote,
+        more: more,
+      ),
     );
     if (chosen == null || chosen == current || !mounted) return;
     if (await widget.cubit.setDisappearingTimer(chosen)) await _read();

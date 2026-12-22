@@ -12,9 +12,14 @@ class MessageTimerSheet extends StatelessWidget {
     this.note =
         'New messages in this chat disappear after the time you '
         'choose. Messages already sent keep their own timer.',
+    this.more = false,
   });
 
   final int current;
+
+  /// With [kMoreTimerChoices]. The shortest can end before a message is read,
+  /// so the sheet says when they start.
+  final bool more;
 
   /// The line under the title.
   final String note;
@@ -23,39 +28,44 @@ class MessageTimerSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.md,
-              AppSpacing.lg,
-              AppSpacing.xs,
-            ),
-            child: Text(kMessageTimerTitle, style: theme.textTheme.titleMedium),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: Text(
-              note,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.xs,
+              ),
+              child: Text(
+                kMessageTimerTitle,
+                style: theme.textTheme.titleMedium,
               ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          for (final ttl in kMessageTimerChoices)
-            ListTile(
-              key: ValueKey('message-timer-$ttl'),
-              title: Text(messageTimerLabel(ttl)),
-              trailing: ttl == current ? const Icon(Icons.check) : null,
-              selected: ttl == current,
-              onTap: () => Navigator.of(context).pop(ttl),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Text(
+                more ? '$note $kMessageTimerStarts' : note,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          const SizedBox(height: AppSpacing.sm),
-        ],
+            const SizedBox(height: AppSpacing.sm),
+            for (final ttl in messageTimerChoices(current: current, more: more))
+              ListTile(
+                key: ValueKey('message-timer-$ttl'),
+                title: Text(messageTimerLabel(ttl)),
+                trailing: ttl == current ? const Icon(Icons.check) : null,
+                selected: ttl == current,
+                onTap: () => Navigator.of(context).pop(ttl),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
       ),
     );
   }

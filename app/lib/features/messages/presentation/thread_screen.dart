@@ -914,6 +914,9 @@ class _ThreadViewState extends State<_ThreadView>
   bool _forwardEnabled = false;
   bool _pinEnabled = false;
 
+  /// The `timer_choices` flag, read the same way.
+  bool _moreTimers = false;
+
   /// `messaging` is on for the caller, not only to read: set where the composer
   /// is built.
   bool _messagingFull = false;
@@ -981,6 +984,7 @@ class _ThreadViewState extends State<_ThreadView>
     _repliesEnabled = _flag(context, kFeatureDmReplies);
     _forwardEnabled = _flag(context, kFeatureMessageForward);
     _pinEnabled = _flag(context, kFeatureMessagePin);
+    _moreTimers = _flag(context, kFeatureTimerChoices);
     _encryptionRequired = context.select(
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );
