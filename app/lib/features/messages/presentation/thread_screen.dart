@@ -647,6 +647,7 @@ class _ThreadViewState extends State<_ThreadView>
   void dispose() {
     _vaultStatus?.removeListener(_onVaultChanged);
     _jump.dispose();
+    _newest.dispose();
     unawaited(_readyWait?.cancel());
     _sideColumn.dispose();
     unawaited(_relationship?.close());
@@ -670,7 +671,7 @@ class _ThreadViewState extends State<_ThreadView>
     final cubit = context.read<ThreadCubit>();
     final position = _controller.position;
     cubit.setAtBottom(position.pixels <= kThreadAtBottomSlack);
-    if (_newest.scrolled(position.pixels)) setState(() {});
+    _newest.scrolled(position.pixels);
     if (position.maxScrollExtent > 0 &&
         position.pixels >= kPrefetchFraction * position.maxScrollExtent) {
       unawaited(cubit.loadMore());

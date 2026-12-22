@@ -261,8 +261,8 @@ extension _ThreadViewBuilders on _ThreadViewState {
       topWhenShort: state.encrypted,
       // Taps and scrolls start with a pointer down: the thread stays hot.
       onTouched: cubit.noteInput,
-      showNewest: _newest.away || state.pendingNew > 0,
-      newCount: state.encrypted ? _newest.count : state.pendingNew,
+      newest: _newest,
+      heldBack: state.encrypted ? 0 : state.pendingNew,
       onNewest: () => _jumpToNewest(cubit),
       footer: _olderFooter(cubit, state),
       rowBuilder: (context, index) {

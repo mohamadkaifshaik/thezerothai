@@ -25,9 +25,9 @@ class ThreadList extends StatelessWidget {
     required this.footer,
     required this.topWhenShort,
     required this.onTouched,
-    required this.showNewest,
-    required this.newCount,
+    required this.newest,
     required this.onNewest,
+    this.heldBack = 0,
   });
 
   final ScrollController controller;
@@ -46,9 +46,12 @@ class ThreadList extends StatelessWidget {
   /// A tap or a scroll: the thread is in use.
   final VoidCallback onTouched;
 
-  final bool showNewest;
-  final int newCount;
+  /// What the button over the list says and whether it is there.
+  final NewestCount newest;
   final VoidCallback onNewest;
+
+  /// New messages the list does not have yet: they wait for the button.
+  final int heldBack;
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +96,15 @@ class ThreadList extends StatelessWidget {
             ],
           ),
         ),
-        if (showNewest) NewestButton.over(count: newCount, onPressed: onNewest),
+        ListenableBuilder(
+          listenable: newest,
+          builder: (context, _) => newest.away || heldBack > 0
+              ? NewestButton.over(
+                  count: newest.count + heldBack,
+                  onPressed: onNewest,
+                )
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }

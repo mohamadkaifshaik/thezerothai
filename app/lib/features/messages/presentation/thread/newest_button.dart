@@ -73,8 +73,9 @@ void scrollToNewest(BuildContext context, ScrollController scroll) {
   );
 }
 
-/// Counts the messages that arrive while a thread is scrolled up.
-class NewestCount {
+/// Counts the messages that arrive while a thread is scrolled up. Tells when
+/// the button changes, so that the thread under it is not drawn again.
+class NewestCount extends ChangeNotifier {
   /// The newest message there was when the thread was last at its end.
   DateTime? _seen;
   DateTime? _newest;
@@ -87,17 +88,16 @@ class NewestCount {
   int get count => _count;
   int _count = 0;
 
-  /// The thread is at [pixels] from its end now; whether that changed
-  /// something to draw.
-  bool scrolled(double pixels) {
+  /// The thread is at [pixels] from its end now.
+  void scrolled(double pixels) {
     final away = pixels > kNewestButtonThreshold;
-    if (away == _away) return false;
+    if (away == _away) return;
     _away = away;
     if (!away) {
       _seen = _newest;
       _count = 0;
     }
-    return true;
+    notifyListeners();
   }
 
   /// The thread holds others' messages from [times], in any order.
@@ -110,11 +110,13 @@ class NewestCount {
       if (seen != null && t.isAfter(seen)) after++;
     }
     _newest = newest;
+    final before = _count;
     if (_away && seen != null) {
       _count = after;
     } else {
       _seen = newest;
       _count = 0;
     }
+    if (_count != before) notifyListeners();
   }
 }

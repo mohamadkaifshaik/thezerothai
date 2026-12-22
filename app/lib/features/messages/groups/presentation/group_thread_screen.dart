@@ -176,6 +176,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   @override
   void dispose() {
     _jump.dispose();
+    _newest.dispose();
     _photo.dispose();
     _sideColumn.dispose();
     _scroll.dispose();
@@ -188,7 +189,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   void _onScroll() {
     if (!_scroll.hasClients) return;
     final position = _scroll.position;
-    if (_newest.scrolled(position.pixels)) setState(() {});
+    _newest.scrolled(position.pixels);
     // The list is reversed: its max extent is the oldest loaded message.
     if (position.pixels >= position.maxScrollExtent - 600) {
       unawaited(context.read<GroupThreadCubit>().loadOlder());
@@ -524,8 +525,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                 keys: [for (final r in rows) r.key],
                                 topWhenShort: true,
                                 onTouched: cubit.noteInput,
-                                showNewest: _newest.away,
-                                newCount: _newest.count,
+                                newest: _newest,
                                 onNewest: _jumpToNewest,
                                 footer: state.loadingOlder
                                     ? const Padding(

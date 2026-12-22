@@ -19,10 +19,15 @@ void main() {
     test('counts what came since the thread was last at its end', () {
       final count = NewestCount()..hold([at(1), at(2)]);
       expect(count.away, isFalse);
-      expect(count.scrolled(100), isFalse);
-      expect(count.scrolled(400), isTrue);
-      expect(count.scrolled(500), isFalse);
-      expect(count.count, 0);
+      var told = 0;
+      count
+        ..addListener(() => told++)
+        ..scrolled(100);
+      expect(told, 0);
+      count
+        ..scrolled(400)
+        ..scrolled(500);
+      expect((count.away, count.count, told), (true, 0, 1));
       count.hold([at(3), at(2), at(1)]);
       expect(count.count, 1);
       count.hold([at(5), at(4), at(3), at(2), at(1)]);
@@ -31,8 +36,8 @@ void main() {
       count.hold([at(5), at(3), at(2), at(1)]);
       expect(count.count, 2);
 
-      expect(count.scrolled(0), isTrue);
-      expect(count.count, 0);
+      count.scrolled(0);
+      expect((count.away, count.count), (false, 0));
       count
         ..scrolled(400)
         ..hold([at(5), at(3)]);
