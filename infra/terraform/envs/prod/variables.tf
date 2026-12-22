@@ -2206,7 +2206,7 @@ variable "feature_rankings_percent" {
 }
 
 variable "feature_groups" {
-  description = "FEATURE_GROUPS rollout mode for plaintext group chats (the MessagingService group RPCs; checked after messaging, never ramps ahead of it): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod ceiling off until the owner raises it (scripts/promotion/flag-ceiling.json)."
+  description = "FEATURE_GROUPS rollout mode for plaintext group chats (the MessagingService group RPCs; checked after messaging, never ramps ahead of it): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: prod allowlist of at most 6. Before the first raise read docs/runbooks/group-encryption.md, Groups in prod."
   type        = string
   default     = "off"
 
@@ -2262,7 +2262,7 @@ variable "feature_groups_reset_percent" {
 }
 
 variable "feature_groups_outbox" {
-  description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: no raise in prod."
+  description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: prod allowlist of at most 6."
   type        = string
   default     = "off"
 

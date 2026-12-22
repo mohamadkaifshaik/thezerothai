@@ -75,3 +75,27 @@ With `FEATURE_GROUPS_OUTBOX` (default off, needs `FEATURE_GROUPS`) the app store
 - A message that no longer opens on the device holds the others until the next launch of the app. Then, if the vault's own key check passes, it is set aside: "One message couldn't be sent from this device", with Delete.
 
 Turning the flag off is safe at any time: what is queued still goes out, and messages written meanwhile go behind it. **Before you ship an older app build**, turn the flag off and give devices time to come online. A build from before P0.4 leaves queued group messages where they are (it neither sends nor deletes them), and they go out after the next update.
+
+## Groups in prod
+
+The ceiling (`scripts/promotion/flag-ceiling.json`) allows `GROUPS` and `GROUPS_OUTBOX` for an allowlist of at most 6 people, and keeps `GROUPS_RESET` off. The ceiling turns nothing on. To start:
+
+1. Release a version with messages P0 (P0.6 or later) and promote it to 100%. Everyone on the list installs that app build.
+2. Apply the Terraform of the metrics and alerts above, so that a stopped group is seen.
+3. Set in prod's `terraform.tfvars`, with the same Firebase uids in both lists:
+
+   ```hcl
+   feature_groups                  = "allowlist"
+   feature_groups_allowlist        = "<uid-1>,<uid-2>"
+   feature_groups_outbox           = "allowlist"
+   feature_groups_outbox_allowlist = "<uid-1>,<uid-2>"
+   ```
+
+   They need `messaging`, `e2ee_dm` and `e2ee_required` as well: groups work only where messaging is on, and prod messaging is always encrypted (`validate-revision.sh` refuses anything else). Look at the plan, then apply.
+
+What to know while it runs:
+
+- Only people on the list can be added to a group. Someone taken off the list can still leave.
+- **A group stopped by a bad commit stays stopped in prod**, because the reset is off. Its history stays readable. The people in it can start a new group. Raise `GROUPS_RESET` in its own pull request once no app older than P0.3 is in use.
+- To stop: set `feature_groups_outbox` to `off`, wait until everyone has been online, then `feature_groups`.
+- Do not serve a server older than P0.3 (`4f329b53`) with the flag on. `rollback_floors` refuses that on dev. **The prod workflows do not check it**: a prod revision from before the flag was set has groups off by itself and is safe; for any other, turn the flag off first.
