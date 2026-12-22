@@ -4,6 +4,10 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../shared/format/scheduled_time.dart';
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 
+/// Two messages of one sender further apart than this start a new run, in every
+/// thread: the earlier run shows its time.
+const Duration kThreadRunGap = Duration(minutes: 5);
+
 /// One row of the conversation list, in list order: index 0 is the NEWEST row
 /// (the list is reversed, so index 0 draws at the bottom).
 sealed class ThreadItem {
@@ -132,8 +136,8 @@ DateTime? _createdAt(pb.Message m) =>
 DateTime _dayOf(DateTime local) => DateTime(local.year, local.month, local.day);
 
 /// Turns [newestFirst] messages (as the repository returns them) into list
-/// rows, newest first: grouped by sender (`from_self`) within one local day,
-/// with a day separator above the first message of each day. Pure, so it is
+/// rows, newest first: grouped by sender (`from_self`) within one local day
+/// and [kThreadRunGap], with a day separator above the first message of each day. Pure, so it is
 /// unit-tested without a widget.
 ///
 /// A message without a time (a malformed row) joins the group of the message
@@ -152,13 +156,18 @@ List<ThreadItem> buildThreadItems(List<pb.Message> newestFirst) {
 
     final previous = i == 0 ? null : chronological[i - 1];
     final next = i == chronological.length - 1 ? null : chronological[i + 1];
-    final firstOfGroup =
-        previous == null || newDay || previous.fromSelf != message.fromSelf;
+    bool apart(pb.Message a, pb.Message b) {
+      final from = _createdAt(a);
+      final to = _createdAt(b);
+      return a.fromSelf != b.fromSelf ||
+          (from != null && to != null && to.difference(from) > kThreadRunGap);
+    }
+
+    final firstOfGroup = previous == null || newDay || apart(previous, message);
     final nextAt = next == null ? null : _createdAt(next);
     final nextStartsDay =
         nextAt != null && day != null && _dayOf(nextAt) != day;
-    final lastOfGroup =
-        next == null || nextStartsDay || next.fromSelf != message.fromSelf;
+    final lastOfGroup = next == null || nextStartsDay || apart(message, next);
     rows.add(
       MessageItem(
         message,

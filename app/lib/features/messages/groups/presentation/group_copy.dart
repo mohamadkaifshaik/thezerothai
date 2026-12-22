@@ -1,7 +1,8 @@
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
-import '../../domain/message_controls.dart' show kMessageEditLimitText;
+import '../../domain/message_controls.dart'
+    show kMessageEditLimitText, kMessageUnsentPeerText;
 import '../../presentation/messaging_error_messages.dart';
 import '../../domain/message_controls.dart' show messageTimerLabel;
 import '../domain/group_chats.dart' show GroupLocalPreview, GroupThreadItem;
@@ -22,7 +23,7 @@ const kGroupWaitingForWelcome =
     'This device is waiting to be added to the group\'s encryption. Messages appear once a member\'s app adds it.';
 const kGroupUntrusted =
     'This group\'s encryption includes a device that belongs to no member. Sending is paused until it is removed.';
-const kGroupMessageUnsent = 'This message was unsent';
+const kGroupMessageUnsent = kMessageUnsentPeerText;
 
 /// A group stopped at an update this device can't apply ([GroupRepair]).
 const kGroupRepairReset = 'Reset encryption';
@@ -99,11 +100,6 @@ const kGroupDescriptionServerNote =
 /// The member count under the group's name.
 String groupMembersLine(int count) =>
     'Group · $count ${count == 1 ? 'member' : 'members'}';
-
-/// The unsend confirmation.
-const kGroupUnsendTitle = 'Unsend message?';
-const kGroupUnsendBody =
-    'It will be removed for everyone in the group. They may already have seen it.';
 
 /// A plaintext group action refused because messages must be end-to-end
 /// encrypted (`e2ee_required`).

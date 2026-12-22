@@ -9,6 +9,7 @@ import '../core/network/app_exception.dart';
 import '../core/session/user_ids.dart';
 import '../core/vault/vault_session.dart';
 import '../core/vault/vault_status.dart';
+import '../features/graph/data/graph_repository.dart';
 import '../features/keys/data/keys_repository.dart';
 import '../features/messages/domain/messaging_feature_flag.dart';
 import '../features/messages/groups/data/groups_repository.dart';
@@ -19,6 +20,21 @@ import '../features/messages/groups/groups_feature_flag.dart';
 import '../features/notifications/presentation/bloc/push_cubit.dart';
 import '../features/onboarding/presentation/bloc/onboarding_bloc.dart';
 import 'session_wiring.dart';
+
+/// Those of [ids] the user is known not to have blocked: what this session
+/// learned of them and, with [ask], one call for the others. Someone the server
+/// says nothing about is not known.
+Future<Set<String>> knownNotBlocked(
+  GraphRepository graph,
+  Set<String> ids, {
+  required bool ask,
+}) async {
+  if (ask) await graph.relationshipsFor(ids.toList());
+  return {
+    for (final id in ids)
+      if (graph.cached(id) case final r? when !r.blocking) id,
+  };
+}
 
 /// Builds the group chats facade for the app's lifetime (bootstrap keeps it
 /// out of its own file, which is near the split size).
@@ -38,6 +54,7 @@ GroupChats buildGroupChats({
   required VaultSession vaultSession,
   required KeysRepository keysRepository,
   required CryptoEngine Function() engine,
+  required GraphRepository graph,
   required PushCubit pushCubit,
   required bool vaultSupported,
   bool Function()? encryptionRequired,
@@ -87,9 +104,9 @@ GroupChats buildGroupChats({
         onboardingBloc.state.enabledFeatures.contains(kFeatureE2eeDm),
     encryptionRequired: encryptionRequired ?? e2eeRequiredOf(onboardingBloc),
     newKey: newKey,
-    outboxOn: () => onboardingBloc.state.enabledFeatures.contains(
-      kFeatureGroupsOutbox,
-    ),
+    notBlocked: (ids, {required ask}) => knownNotBlocked(graph, ids, ask: ask),
+    outboxOn: () =>
+        onboardingBloc.state.enabledFeatures.contains(kFeatureGroupsOutbox),
     onUnexpectedError: onUnexpectedError,
   );
   var lastUserId = onboardingBloc.state.myUserId;

@@ -6,61 +6,6 @@ part of 'thread_screen.dart';
 extension _ThreadMessageActions on _ThreadViewState {
   EncryptedMessaging? get _encryptedPort => context.read<ThreadCubit>().port;
 
-  /// Shows the menu at [anchor] with [actions] (in that order) and answers
-  /// the chosen one, or null (dismissed, or the screen went away).
-  ///
-  /// With [react] the menu opens with [ReactionQuickBar] ([reacted] is the
-  /// caller's current reaction); picking an emoji answers that `String`.
-  Future<Object?> _chooseAction(
-    Rect anchor,
-    List<MessageAction> actions, {
-    bool react = false,
-    String? reacted,
-  }) async {
-    if (actions.isEmpty && !react) return null;
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final choice = await showMenu<Object>(
-      context: context,
-      position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
-      items: [
-        if (react) ReactionMenuEntry(selected: reacted),
-        for (final a in actions)
-          PopupMenuItem(
-            value: a,
-            child: switch (a) {
-              MessageAction.reply => const AppMenuItemRow(
-                icon: Icons.reply,
-                label: kReplyLabel,
-              ),
-              MessageAction.copy => const AppMenuItemRow(
-                icon: Icons.copy_outlined,
-                label: kMessageCopyLabel,
-              ),
-              MessageAction.edit => const AppMenuItemRow(
-                icon: Icons.edit_outlined,
-                label: kMessageEditLabel,
-              ),
-              MessageAction.deleteForEveryone => const AppMenuItemRow(
-                icon: Icons.delete_sweep_outlined,
-                label: kMessageDeleteForEveryoneLabel,
-                destructive: true,
-              ),
-              MessageAction.deleteForMe => const AppMenuItemRow(
-                icon: Icons.delete_outline,
-                label: kMessageDeleteForMeLabel,
-              ),
-              MessageAction.report => const AppMenuItemRow(
-                icon: Icons.flag_outlined,
-                label: kReportMessageLabel,
-              ),
-            },
-          ),
-      ],
-    );
-    return mounted ? choice : null;
-  }
-
   /// What decides the menu of a plaintext [message].
   MessageFacts _plainFacts(
     ThreadState state,
@@ -77,21 +22,25 @@ extension _ThreadMessageActions on _ThreadViewState {
         ? _now.difference(message.createdAt.toDateTime())
         : null,
     writable: state.conversation?.canReply ?? false,
+    canEdit: _canWrite(state),
     canReport: canReport,
   );
 
   /// The long-press menu of a plaintext message, then what was chosen.
   Future<void> _plainMessageMenu(
-    Rect anchor,
+    MessageMenuAnchor anchor,
     ThreadCubit cubit,
     ThreadState state,
     pb.Conversation conversation,
     pb.Message message, {
     required bool canReport,
   }) async {
-    final choice = await _chooseAction(
-      anchor,
-      messageActions(_plainFacts(state, message, canReport: canReport)),
+    final choice = await showMessageMenu(
+      context,
+      anchor: anchor,
+      actions: messageActions(
+        _plainFacts(state, message, canReport: canReport),
+      ),
     );
     if (choice is! MessageAction || !mounted) return;
     switch (choice) {
@@ -100,9 +49,15 @@ extension _ThreadMessageActions on _ThreadViewState {
       case MessageAction.copy:
         await _copyText(message.text);
       case MessageAction.edit:
-        final text = await _askEditedText(message.text, encrypted: false);
-        if (text == null || !mounted) return;
-        _tellFailure(await cubit.editMessage(message, text));
+        context.read<MessageComposerCubit>().startEdit(
+          message.id,
+          message.text,
+          encrypted: false,
+          save: (text) async {
+            final error = await cubit.editMessage(message, text);
+            return error == null ? null : messagingErrorMessage(error);
+          },
+        );
       case MessageAction.deleteForEveryone:
         if (!await _confirmUnsend()) return;
         _tellFailure(await cubit.unsendMessage(message));
@@ -138,6 +93,7 @@ extension _ThreadMessageActions on _ThreadViewState {
       stored: port && isConversationId(message.id),
       age: _now.difference(message.at),
       writable: port && (state.conversation?.canReply ?? false),
+      canEdit: port && _canWrite(state) && (state.security?.canSend ?? false),
       canReply: _canReply(state, message),
       canReport: canReport,
     );
@@ -166,16 +122,22 @@ extension _ThreadMessageActions on _ThreadViewState {
   /// Whether a reply to [message] can be started now: the flag is on, the
   /// composer is there and can send, and both sides have the message.
   bool _canReply(ThreadState state, DecryptedMessage message) {
-    final conversation = state.conversation;
     return _repliesEnabled &&
         _encryptedPort != null &&
+        _canWrite(state) &&
+        (state.security?.canSend ?? false) &&
+        canReplyTo(message);
+  }
+
+  /// Whether the composer is there: what [_bottom] draws under the thread.
+  bool _canWrite(ThreadState state) {
+    final conversation = state.conversation;
+    return _messagingFull &&
         widget.composerBuilder != null &&
         conversation != null &&
         conversation.canReply &&
         !state.readOnly &&
-        !isReceivedRequest(conversation) &&
-        (state.security?.canSend ?? false) &&
-        canReplyTo(message);
+        !isReceivedRequest(conversation);
   }
 
   void _startReply(DecryptedMessage message) =>
@@ -200,7 +162,7 @@ extension _ThreadMessageActions on _ThreadViewState {
   /// The long-press menu of a decrypted message, then what was chosen. The
   /// report payload is read only after "Report message" is chosen.
   Future<void> _encryptedMenu(
-    Rect anchor,
+    MessageMenuAnchor anchor,
     ThreadCubit cubit,
     ThreadState state,
     pb.Conversation conversation,
@@ -209,9 +171,10 @@ extension _ThreadMessageActions on _ThreadViewState {
   }) async {
     final port = _encryptedPort;
     final facts = _encryptedFacts(state, message, canReport: canReport);
-    final choice = await _chooseAction(
-      anchor,
-      messageActions(facts),
+    final choice = await showMessageMenu(
+      context,
+      anchor: anchor,
+      actions: messageActions(facts),
       react: canReactTo(facts),
       reacted: ownReaction(message.reactions),
     );
@@ -228,9 +191,14 @@ extension _ThreadMessageActions on _ThreadViewState {
       case MessageAction.copy:
         await _copyText(message.text);
       case MessageAction.edit:
-        final text = await _askEditedText(message.text, encrypted: true);
-        if (text == null || !mounted || port == null) return;
-        _tellPortResult(await port.editMessage(id, message.id, text));
+        if (port == null) return;
+        context.read<MessageComposerCubit>().startEdit(
+          message.id,
+          message.text,
+          encrypted: true,
+          save: (text) async =>
+              _controlProblem(await port.editMessage(id, message.id, text)),
+        );
       case MessageAction.deleteForEveryone:
         if (!await _confirmUnsend() || port == null) return;
         _tellPortResult(await port.deleteForEveryone(id, message.id));
@@ -254,34 +222,8 @@ extension _ThreadMessageActions on _ThreadViewState {
         .showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
   }
 
-  /// The edit dialog: the text prefilled; the new text (trimmed, not empty,
-  /// changed, within the limits of a new message in the same chat), or null
-  /// when cancelled.
-  Future<String?> _askEditedText(
-    String current, {
-    required bool encrypted,
-  }) async {
-    final text = await showAppDialog<String>(
-      context: context,
-      maxWidth: AppSize.alertDialogMax,
-      builder: (dialogContext) =>
-          _EditMessageDialog(current: current, encrypted: encrypted),
-    );
-    return mounted ? text : null;
-  }
-
-  Future<bool> _confirmUnsend() async {
-    final ok = await showAppAlertConfirm(
-      context,
-      title: 'Delete for everyone?',
-      message:
-          'This message will be deleted for everyone in this chat. They may '
-          'have seen it already.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    return ok && mounted;
-  }
+  Future<bool> _confirmUnsend() async =>
+      await confirmDeleteForEveryone(context) && mounted;
 
   Future<bool> _confirmHide() async {
     final ok = await showAppAlertConfirm(
@@ -303,20 +245,20 @@ extension _ThreadMessageActions on _ThreadViewState {
   }
 
   void _tellPortResult(MessageControlResult result) {
-    if (!mounted || result == MessageControlResult.done) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(switch (result) {
-          MessageControlResult.tooLate =>
-            "This message can't be edited anymore.",
-          MessageControlResult.editLimit => kMessageEditLimitText,
-          MessageControlResult.unavailable =>
-            "Couldn't do that right now. Try again in a moment.",
-          MessageControlResult.done => '',
-        }),
-      ),
-    );
+    final problem = _controlProblem(result);
+    if (!mounted || problem == null) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(problem)));
   }
+
+  static String? _controlProblem(MessageControlResult result) =>
+      switch (result) {
+        MessageControlResult.done => null,
+        MessageControlResult.tooLate => kMessageEditTooLateText,
+        MessageControlResult.editLimit => kMessageEditLimitText,
+        MessageControlResult.unavailable =>
+          "Couldn't do that right now. Try again in a moment.",
+      };
 
   /// The disappearing-messages chooser: plaintext through the server, an
   /// encrypted conversation through the port (inside the encryption).
@@ -345,88 +287,5 @@ extension _ThreadMessageActions on _ThreadViewState {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(messageTimerSummary(chosen))));
-  }
-}
-
-/// The edit dialog. It owns its text controller, so the controller lives as
-/// long as the dialog (also through its closing animation).
-///
-/// The text follows the composer's rules ([analyzeMessageDraft]): too long is
-/// said by the counter and turns Save off. It is never cut to fit, so a long
-/// encrypted message keeps every character.
-class _EditMessageDialog extends StatefulWidget {
-  const _EditMessageDialog({required this.current, required this.encrypted});
-
-  final String current;
-
-  /// Whether the longer limits of an encrypted chat apply.
-  final bool encrypted;
-
-  @override
-  State<_EditMessageDialog> createState() => _EditMessageDialogState();
-}
-
-class _EditMessageDialogState extends State<_EditMessageDialog> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.current,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  PostDraft _analyze(String raw) =>
-      analyzeMessageDraft(raw, encrypted: widget.encrypted);
-
-  @override
-  Widget build(BuildContext context) {
-    return AppDialog(
-      title: 'Edit message',
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            key: const ValueKey('message-edit-field'),
-            controller: _controller,
-            autofocus: true,
-            minLines: 1,
-            maxLines: 6,
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(kComposerInputCap),
-            ],
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _controller,
-            builder: (context, value, _) => MessageDraftHint(
-              draft: _analyze(value.text),
-              padding: const EdgeInsets.only(top: AppSpacing.sm),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ValueListenableBuilder<TextEditingValue>(
-          valueListenable: _controller,
-          builder: (context, value, _) {
-            final draft = _analyze(value.text);
-            final next = draft.text;
-            final ok = draft.canPost && next != _analyze(widget.current).text;
-            return TextButton(
-              key: const ValueKey('message-edit-save'),
-              onPressed: ok ? () => Navigator.of(context).pop(next) : null,
-              child: const Text('Save'),
-            );
-          },
-        ),
-      ],
-    );
   }
 }

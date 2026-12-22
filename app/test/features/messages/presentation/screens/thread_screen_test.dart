@@ -16,10 +16,14 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart'
 import 'package:dzeroth/features/messages/domain/thread_poller.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/thread_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/report_conversation.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/not_encrypted_note.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/request_banner.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
 import 'package:dzeroth/gen/dzeroth/moderation/v1/moderation.pbenum.dart';
+import 'package:dzeroth/features/messages/presentation/thread/newest_button.dart';
+import 'package:dzeroth/features/messages/presentation/thread/thread_list.dart'
+    show kThreadAtBottomSlack;
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
@@ -363,7 +367,7 @@ void main() {
   });
 
   group('polling', () {
-    testWidgets('a new message at the bottom appears with no jump or pill', (
+    testWidgets('a new message at the bottom appears with no jump or button', (
       tester,
     ) async {
       current = snap(run(1, 20));
@@ -378,10 +382,10 @@ void main() {
 
       expect(find.text('m21'), findsOneWidget);
       expect(position(tester).pixels, 0);
-      expect(find.text('New messages'), findsNothing);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
     });
 
-    testWidgets('scrolled up: the list stays, a pill shows; the pill jumps', (
+    testWidgets('scrolled up: the list stays, a button shows; it jumps', (
       tester,
     ) async {
       current = snap(run(1, 20));
@@ -401,17 +405,17 @@ void main() {
       expect(position(tester).pixels, before);
       expect(tester.getTopLeft(find.text('m10')), topLeft);
       expect(find.text('m21'), findsNothing);
-      expect(find.text('New messages'), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsOneWidget);
 
-      await tester.tap(find.text('New messages'));
+      await tester.tap(find.byKey(NewestButton.buttonKey));
       await tester.pumpAndSettle();
 
-      expect(find.text('New messages'), findsNothing);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
       expect(find.text('m21'), findsOneWidget);
       expect(position(tester).pixels, 0);
     });
 
-    testWidgets('scrolling back to the bottom shows them without the pill', (
+    testWidgets('scrolling back to the bottom shows them without the button', (
       tester,
     ) async {
       current = snap(run(1, 20));
@@ -423,12 +427,12 @@ void main() {
           .thenAnswer((_) async => const PollResult(newMessages: true));
       await pull();
       await tester.pumpAndSettle();
-      expect(find.text('New messages'), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsOneWidget);
 
       position(tester).jumpTo(0);
       await tester.pumpAndSettle();
 
-      expect(find.text('New messages'), findsNothing);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
       expect(find.text('m21'), findsOneWidget);
     });
 
@@ -2170,7 +2174,7 @@ void main() {
 
     Future<void> openControls(WidgetTester tester) async {
       current = snap([own, peer]);
-      await open(tester);
+      await open(tester, composerBuilder: (_, _) => const MessageComposer());
     }
 
     testWidgets('an own message offers copy, edit, delete for everyone and '
@@ -2220,11 +2224,11 @@ void main() {
       await tester.tap(find.text(kMessageEditLabel));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('message-edit-field')),
+        find.byKey(MessageComposer.fieldKey),
         'fixed text',
       );
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+      await tester.tap(find.byKey(MessageComposer.sendKey));
       await tester.pumpAndSettle();
 
       expect(find.text('fixed text'), findsOneWidget);
@@ -2238,9 +2242,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(kMessageEditLabel));
       await tester.pumpAndSettle();
-      final field = find.byKey(const ValueKey('message-edit-field'));
+      final field = find.byKey(MessageComposer.fieldKey);
       VoidCallback? save() => tester
-          .widget<TextButton>(find.byKey(const ValueKey('message-edit-save')))
+          .widget<IconButton>(find.byKey(MessageComposer.sendKey))
           .onPressed;
 
       await tester.enterText(field, 'a' * 281);
@@ -2278,18 +2282,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(kMessageEditLabel));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('message-edit-field')),
-        'late',
-      );
+      await tester.enterText(find.byKey(MessageComposer.fieldKey), 'late');
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+      await tester.tap(find.byKey(MessageComposer.sendKey));
       await tester.pumpAndSettle();
 
       expect(
         find.text("This message can't be edited anymore."),
         findsOneWidget,
       );
+      expect(find.text('late'), findsOneWidget);
     });
 
     testWidgets('delete for everyone asks, then shows the tombstone', (

@@ -1,19 +1,13 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
-import 'widgets/sliver_top_when_short.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
-import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart'
-    show
-        Clipboard,
-        ClipboardData,
-        HapticFeedback,
-        LengthLimitingTextInputFormatter;
+    show Clipboard, ClipboardData, HapticFeedback;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -30,7 +24,6 @@ import '../../../gen/dzeroth/common/v1/common.pb.dart' as common;
 import '../../../gen/dzeroth/graph/v1/graph.pb.dart' as graph;
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
-import '../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
 import '../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../shared/widgets/primitives/layout/app_main_column.dart';
@@ -46,9 +39,6 @@ import '../../graph/presentation/graph_error_messages.dart';
 import '../../notifications/domain/notifications_feature_flag.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../posts/domain/post_text_rules.dart';
-import '../../posts/presentation/composer/composer_screen.dart'
-    show kComposerInputCap;
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
@@ -57,7 +47,6 @@ import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_replies.dart';
 import '../domain/message_search.dart';
-import '../domain/message_text_rules.dart';
 import '../domain/messaging_feature_flag.dart'
     show e2eeRequiredNow, e2eeRequiredOf;
 import '../domain/messaging_feature_gate.dart';
@@ -92,7 +81,6 @@ import 'report_conversation.dart';
 import 'thread_items.dart';
 import 'widgets/chat_image.dart';
 import 'widgets/message_bubble.dart';
-import 'widgets/message_input_bar.dart' show MessageDraftHint;
 import '../domain/chat_images.dart';
 import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
@@ -103,8 +91,14 @@ import 'widgets/request_banner.dart';
 import 'widgets/thread_info_sheet.dart';
 import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
+import 'thread/message_menu.dart';
 import 'thread/message_reveal.dart';
+import 'thread/newest_button.dart';
 import 'thread/open_message_link.dart';
+import 'thread/thread_lines.dart';
+import 'thread/thread_list.dart';
+import 'thread/thread_skeleton.dart';
+import 'thread/thread_title.dart';
 import 'thread/thread_visibility.dart';
 import 'thread/unsent_actions.dart';
 import 'thread_replies.dart';
@@ -135,9 +129,6 @@ const kRequestDeletedText = 'Request deleted';
 /// sender is not told, and a sender who can still send may message again.
 const kDeleteRequestDetail =
     "They won't be told. If they still can, they may message you again.";
-
-/// How close to the newest message (dp) still counts as "at the bottom".
-const double kThreadAtBottomSlack = 24;
 
 /// Builds the poller of a conversation. [pull] is the cubit's poll; the
 /// default is a [TimerThreadPoller] on the repository's read hold.
@@ -438,6 +429,13 @@ class _ThreadViewState extends State<_ThreadView>
     with WidgetsBindingObserver, ThreadVisibility {
   final ScrollController _controller = ScrollController();
   bool _blocking = false;
+
+  final NewestCount _newest = NewestCount();
+
+  void _countNew(ThreadState state) => _newest.hold([
+    for (final e in state.entries)
+      if (e is DecryptedMessage && !e.mine) e.at,
+  ]);
   late DateTime _now = widget.now ?? DateTime.now();
   RelationshipCubit? _relationship;
 
@@ -446,7 +444,6 @@ class _ThreadViewState extends State<_ThreadView>
   /// The jump to a search hit or to a quote's original.
   late final MessageReveal _jump = MessageReveal(
     scroll: _controller,
-    tint: const Duration(seconds: 4),
     travel: Duration.zero,
   )..addListener(() => setState(() {}));
 
@@ -616,6 +613,7 @@ class _ThreadViewState extends State<_ThreadView>
   void initState() {
     super.initState();
     _controller.addListener(_onScroll);
+    _countNew(context.read<ThreadCubit>().state);
     // A vault that becomes usable (or stops being) re-runs the cubit's rules.
     _vaultStatus = context.read<EncryptionDevice?>()?.vaultStatus
       ?..addListener(_onVaultChanged);
@@ -649,6 +647,7 @@ class _ThreadViewState extends State<_ThreadView>
   void dispose() {
     _vaultStatus?.removeListener(_onVaultChanged);
     _jump.dispose();
+    _newest.dispose();
     unawaited(_readyWait?.cancel());
     _sideColumn.dispose();
     unawaited(_relationship?.close());
@@ -672,6 +671,7 @@ class _ThreadViewState extends State<_ThreadView>
     final cubit = context.read<ThreadCubit>();
     final position = _controller.position;
     cubit.setAtBottom(position.pixels <= kThreadAtBottomSlack);
+    _newest.scrolled(position.pixels);
     if (position.maxScrollExtent > 0 &&
         position.pixels >= kPrefetchFraction * position.maxScrollExtent) {
       unawaited(cubit.loadMore());
@@ -781,18 +781,7 @@ class _ThreadViewState extends State<_ThreadView>
 
   void _jumpToNewest(ThreadCubit cubit) {
     cubit.showNew();
-    if (!_controller.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.jumpTo(0);
-    } else {
-      unawaited(
-        _controller.animateTo(
-          0,
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-        ),
-      );
-    }
+    scrollToNewest(context, _controller);
   }
 
   Future<void> _onMenu(
@@ -885,6 +874,10 @@ class _ThreadViewState extends State<_ThreadView>
   /// The `dm_replies` flag, read in [build] too: whether a reply can be
   /// started here.
   bool _repliesEnabled = false;
+
+  /// `messaging` is on for the caller, not only to read: set where the composer
+  /// is built.
+  bool _messagingFull = false;
 
   static bool _flag(BuildContext context, String feature) {
     try {
@@ -983,6 +976,7 @@ class _ThreadViewState extends State<_ThreadView>
     required EncryptionAccess encryption,
     required EncryptionStatusCubit? statusCubit,
   }) {
+    _messagingFull = canAccept;
     return Scaffold(
       body: SafeArea(
         child: AppMainColumn(
@@ -996,6 +990,7 @@ class _ThreadViewState extends State<_ThreadView>
                     a.encryptedHasMore != b.encryptedHasMore,
                 listener: (context, state) {
                   if (widget.now == null) _now = DateTime.now();
+                  _countNew(state);
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => _maybeFill(),
                   );

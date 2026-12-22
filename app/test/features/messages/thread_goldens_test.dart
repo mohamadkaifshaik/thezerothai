@@ -1,14 +1,18 @@
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/message_actions.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/presentation/thread/message_menu.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,10 +31,10 @@ import 'groups/fake_group_chats.dart';
 
 String _id(int n) => n.toRadixString(16).padLeft(32, '0');
 
-/// Today at 14:00, so that no picture depends on the day it is made.
+/// Today at 13:42, so that no picture depends on the day it is made.
 final DateTime _now = () {
   final today = DateTime.now();
-  return DateTime(today.year, today.month, today.day, 14);
+  return DateTime(today.year, today.month, today.day, 13, 42);
 }();
 DateTime _yesterday(int hour, int minute) =>
     DateTime(_now.year, _now.month, _now.day - 1, hour, minute);
@@ -54,7 +58,7 @@ const List<_Look> _looks = [
   (
     name: 'phone_light',
     // Tall enough for the whole chat, its first day and note included.
-    size: Size(390, 1280),
+    size: Size(390, 1400),
     brightness: Brightness.light,
     direction: TextDirection.ltr,
     text: 1,
@@ -89,7 +93,7 @@ const List<_Look> _looks = [
   ),
   (
     name: 'desktop_light',
-    size: Size(1300, 1200),
+    size: Size(1300, 1300),
     brightness: Brightness.light,
     direction: TextDirection.ltr,
     text: 1,
@@ -146,6 +150,7 @@ EncryptedThread _oneToOne() {
         id: 'local-1',
         progress: SendProgress.waiting,
       ),
+      m(7, _today(13, 32), 'See you at seven', mine: true),
       m(
         9,
         _today(13, 30),
@@ -238,7 +243,9 @@ GroupThread _group() {
         from: 'u-ada',
         replyTo: _id(90),
       ),
+      m(7, _today(13, 32), 'See you at seven', from: kOwnId),
     ],
+    originals: {_id(90): null},
     queue: GroupQueue(
       messages: [
         GroupOutgoing(
@@ -349,6 +356,40 @@ void main() {
       await tester.longPress(find.byKey(ValueKey('bubble-${_id(8)}')));
       await tester.pumpAndSettle();
       await expectScreenGolden(tester, '${chat}_menu');
+    });
+
+    testWidgets('$chat, editing', (tester) async {
+      final look = _looks[1];
+      await pump(tester, look);
+      final edit = find.byKey(messageActionKey(MessageAction.edit));
+      await tester.longPress(find.byKey(ValueKey('bubble-${_id(7)}')));
+      await tester.pumpAndSettle();
+      await tester.tap(edit);
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_edit');
+    });
+
+    testWidgets('$chat, scrolled up', (tester) async {
+      await pump(tester, _looks[1]);
+      await tester.drag(
+        find.byKey(ValueKey('bubble-${_id(8)}')),
+        const Offset(0, 360),
+      );
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_scrolled');
+    });
+
+    testWidgets('$chat, under a mouse', (tester) async {
+      await pump(tester, _looks.last);
+      final bubble = find.byKey(ValueKey('bubble-${_id(9)}'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(bubble));
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_hover');
+      await tester.tap(find.byKey(MessageBubble.moreKey));
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_menu_mouse');
     });
   }
 }

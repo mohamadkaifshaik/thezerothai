@@ -429,11 +429,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(bubble(80).hitTestable(), findsOneWidget);
       expect(
-        find.byKey(ValueKey('search-highlight-${_id(80)}')),
+        find.byKey(ValueKey('message-revealed-${_id(80)}')),
         findsOneWidget,
       );
       await tester.pump(const Duration(seconds: 5));
-      expect(find.byKey(ValueKey('search-highlight-${_id(80)}')), findsNothing);
+      expect(find.byKey(ValueKey('message-revealed-${_id(80)}')), findsNothing);
     });
 
     testWidgets('an original further up than a tap loads is said', (

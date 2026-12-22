@@ -1,4 +1,7 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/messages/domain/message_controls.dart';
+import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
@@ -6,6 +9,8 @@ import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart'
 import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_sender_colors.dart';
+import 'package:dzeroth/features/messages/presentation/thread/newest_button.dart';
+import 'package:dzeroth/features/messages/presentation/thread/thread_skeleton.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_reactions.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
@@ -303,6 +308,20 @@ void main() {
     });
   });
 
+  testWidgets('no avatar has the colour of the page', (tester) async {
+    for (final brightness in Brightness.values) {
+      final theme = buildAppTheme(brightness: brightness);
+      await tester.pumpWidget(Theme(data: theme, child: const SizedBox()));
+      final context = tester.element(find.byType(SizedBox));
+      for (var i = 0; i < 40; i++) {
+        expect(
+          InboxChatRow.avatarTint(context, 'Chat $i'),
+          isNot(theme.scaffoldBackgroundColor),
+        );
+      }
+    }
+  });
+
   group('GroupThreadScreen', () {
     Future<GroupThreadCubit> pumpThread(
       WidgetTester tester,
@@ -328,6 +347,110 @@ void main() {
       await tester.pumpAndSettle();
       return cubit;
     }
+
+    testWidgets('the header: avatar, name, members and the lock; it and the '
+        'button open the info, the arrow goes back', (tester) async {
+      chats.thread = GroupThread(
+        group: aGroup(name: 'Trip', encrypted: true),
+        items: [textItem('m1', 'hi')],
+      );
+      final cubit = GroupThreadCubit(chats, kGroupId);
+      addTearDown(cubit.close);
+      final went = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: cubit,
+            child: GroupThreadScreen(
+              ownUserId: kOwnId,
+              onOpenInfo: () => went.add('info'),
+              onBack: () => went.add('back'),
+            ),
+          ),
+        ),
+      );
+      // Bubble shapes while it loads, and a way back.
+      expect(find.byType(ThreadSkeleton), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      expect(went, ['back']);
+
+      await cubit.load();
+      await tester.pumpAndSettle();
+      expect(find.byType(ThreadSkeleton), findsNothing);
+      expect(find.text('3 members · encrypted'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Trip, 3 members, End-to-end encrypted, Group info',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Trip'));
+      await tester.tap(find.byTooltip(kGroupInfoTitle));
+      expect(went, ['back', 'info', 'info']);
+    });
+
+    testWidgets(
+      'a quote of a message no page holds: its text, or gone, or to be '
+      'found; one that runs out goes',
+      (tester) async {
+        final now = DateTime.now();
+        GroupThreadItem reply(String id, String to) => GroupThreadItem(
+          message: textItem(id, '', at: now).message,
+          kind: GroupItemKind.text,
+          text: 'reply $id',
+          replyToMessageId: to,
+        );
+        GroupThreadItem original(String id, String text, {DateTime? until}) =>
+            GroupThreadItem(
+              message: textItem(id, '', from: 'u-sam').message,
+              kind: GroupItemKind.text,
+              text: text,
+              expiresAt: until,
+            );
+        await pumpThread(
+          tester,
+          GroupThread(
+            group: aGroup(encrypted: true),
+            items: [
+              reply('r1', 'o1'),
+              reply('r2', 'o2'),
+              reply('r3', 'o3'),
+              reply('r4', 'o4'),
+            ],
+            originals: {
+              'o1': original('o1', 'from the vault'),
+              'o2': null,
+              'o3': original(
+                'o3',
+                'short-lived',
+                until: now.subtract(const Duration(seconds: 1)),
+              ),
+            },
+          ),
+        );
+        Finder quoteOf(String id) => find.descendant(
+          of: find.byKey(ValueKey('bubble-$id')),
+          matching: find.byType(BubbleQuoteBlock),
+        );
+        List<String> lines(String id) => [
+          for (final t in tester.widgetList<Text>(
+            find.descendant(of: quoteOf(id), matching: find.byType(Text)),
+          ))
+            t.data!,
+        ];
+        bool opens(String id) =>
+            tester.widget<BubbleQuoteBlock>(quoteOf(id)).onTap != null;
+
+        expect(lines('r1'), ['Sam', 'from the vault']);
+        expect(opens('r1'), isTrue);
+        expect(lines('r2'), [kReplyOriginal, kReplyOriginalGone]);
+        expect(opens('r2'), isFalse);
+        expect(lines('r4'), [kGroupReplyEarlier, kGroupReplyNotLoaded]);
+        expect(opens('r4'), isTrue);
+
+        expect(lines('r3'), [kReplyOriginal, kReplyOriginalGone]);
+      },
+    );
 
     testWidgets('a timer line reads as a sentence; run-out messages go', (
       tester,
@@ -464,7 +587,7 @@ void main() {
       expect(send().onPressed, isNull);
     });
 
-    testWidgets('own message: edit within 15 minutes, unsend after', (
+    testWidgets('own message: edit within 15 minutes, delete after', (
       tester,
     ) async {
       final sent = DateTime.now().subtract(const Duration(hours: 1));
@@ -479,7 +602,7 @@ void main() {
       await tester.longPress(find.text('typo'));
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsOneWidget);
-      expect(find.text('Unsend'), findsOneWidget);
+      expect(find.text(kMessageDeleteForEveryoneLabel), findsOneWidget);
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'fixed');
@@ -490,7 +613,53 @@ void main() {
       expect(chats.calls, contains('edit m1 fixed'));
     });
 
-    testWidgets('past the window only Unsend is offered for own messages', (
+    testWidgets(
+      'an edit: the focus, nothing to save unchanged, and once the 15 '
+      'minutes end the text stays with the reason',
+      (tester) async {
+        final sent = DateTime.now().subtract(const Duration(hours: 1));
+        var now = sent.add(const Duration(minutes: 14));
+        chats.thread = GroupThread(
+          group: aGroup(),
+          items: [textItem('m1', 'typo', from: kOwnId, at: sent)],
+        );
+        final cubit = GroupThreadCubit(chats, kGroupId);
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider.value(
+              value: cubit..load(),
+              child: GroupThreadScreen(
+                ownUserId: kOwnId,
+                onOpenInfo: () {},
+                onBack: () {},
+                now: () => now,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('typo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(kMessageEditLabel));
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        final send = find.byKey(MessageInputBar.sendKey);
+        expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+        expect(tester.widget<IconButton>(send).onPressed, isNull);
+
+        await tester.enterText(field, 'fixed');
+        await tester.pump();
+        now = sent.add(const Duration(minutes: 15));
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+        expect(chats.calls, isNot(contains('edit m1 fixed')));
+        expect(find.text(kMessageEditTooLateText), findsOneWidget);
+        expect(tester.widget<TextField>(field).controller!.text, 'fixed');
+      },
+    );
+
+    testWidgets('past the window only deleting is offered for own messages', (
       tester,
     ) async {
       final sent = DateTime.now().subtract(const Duration(hours: 1));
@@ -505,12 +674,12 @@ void main() {
       await tester.longPress(find.text('old'));
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsNothing);
-      await tester.tap(find.text('Unsend'));
+      await tester.tap(find.text(kMessageDeleteForEveryoneLabel));
       await tester.pumpAndSettle();
-      // Unsend asks first: nothing is sent until confirmed.
-      expect(find.text(kGroupUnsendTitle), findsOneWidget);
+      // It asks first: nothing is sent until confirmed.
+      expect(find.text('Delete for everyone?'), findsOneWidget);
       expect(chats.calls, isNot(contains('unsend m1')));
-      await tester.tap(find.text('Unsend').last);
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('unsend m1'));
     });
@@ -523,9 +692,9 @@ void main() {
       await tester.longPress(find.text('hi'));
       await tester.pumpAndSettle();
       expect(find.text('Reply'), findsOneWidget);
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text(kMessageCopyLabel), findsOneWidget);
       expect(find.text('Edit'), findsNothing);
-      expect(find.text('Unsend'), findsNothing);
+      expect(find.text(kMessageDeleteForEveryoneLabel), findsNothing);
     });
 
     testWidgets('an own deleted message offers nothing', (tester) async {
@@ -790,12 +959,53 @@ void main() {
         tester,
         GroupThread(group: aGroup(), items: newest, nextPageToken: 'p2'),
       );
-      await tester.fling(find.byType(ListView), const Offset(0, 4000), 4000);
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 4000),
+        4000,
+      );
       await tester.pumpAndSettle();
       expect(chats.calls, contains('older p2'));
       expect(cubit.state.thread!.items.first.id, 'o1');
       expect(cubit.state.thread!.nextPageToken, '');
-      expect(find.byKey(GroupThreadScreen.jumpKey), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsOneWidget);
+    });
+
+    testWidgets('scrolled up, new messages do not move the text; the button '
+        'counts those of others and goes to them', (tester) async {
+      final t = DateTime.now().subtract(const Duration(hours: 1));
+      List<GroupThreadItem> first(int n) => [
+        for (var i = 0; i < n; i++)
+          textItem(
+            'n$i',
+            'message $i',
+            at: t.add(Duration(seconds: i)),
+            from: i == 41 ? kOwnId : 'u-ada',
+          ),
+      ];
+      final cubit = await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: first(40)),
+      );
+      final scroll = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      scroll.jumpTo(500);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Jump to newest'), findsOneWidget);
+      final read = find.text('message 28');
+      final at = tester.getRect(read);
+
+      chats.refreshed = GroupThread(group: aGroup(), items: first(43));
+      await cubit.refresh();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(read), at);
+      expect(find.byTooltip('2 new messages'), findsOneWidget);
+
+      await tester.tap(find.byKey(NewestButton.buttonKey));
+      await tester.pumpAndSettle();
+      expect(find.text('message 42'), findsOneWidget);
+      expect(find.byKey(NewestButton.buttonKey), findsNothing);
     });
 
     testWidgets('an encrypted group waiting for its welcome cannot send', (

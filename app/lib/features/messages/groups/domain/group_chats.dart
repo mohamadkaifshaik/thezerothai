@@ -190,12 +190,19 @@ int compareGroupItems(GroupThreadItem a, GroupThreadItem b) {
 
 /// A page of older group messages, oldest first.
 class GroupPage {
-  const GroupPage({required this.items, this.nextPageToken = ''});
+  const GroupPage({
+    required this.items,
+    this.nextPageToken = '',
+    this.originals = const {},
+  });
 
   final List<GroupThreadItem> items;
 
   /// "" once the oldest message is loaded.
   final String nextPageToken;
+
+  /// As [GroupThread.originals], for the replies among [items].
+  final Map<String, GroupThreadItem?> originals;
 }
 
 /// One open group: the group and its newest messages, oldest first.
@@ -213,10 +220,16 @@ class GroupThread {
     this.stored = false,
     this.behind = false,
     this.source,
+    this.originals = const {},
   });
 
   final pb.Group group;
   final List<GroupThreadItem> items;
+
+  /// What replies here are about and [items] does not hold, by message id, from
+  /// this device's own storage: the message, or null when it is gone. One that
+  /// is not here is not known to be either; an older page may bring it.
+  final Map<String, GroupThreadItem?> originals;
 
   /// What this device wrote and the server does not have yet.
   final GroupQueue queue;
@@ -275,6 +288,7 @@ class GroupThread {
     List<GroupThreadItem>? items,
     String? nextPageToken,
     GroupQueue? queue,
+    Map<String, GroupThreadItem?>? originals,
   }) => GroupThread(
     group: group ?? this.group,
     items: items ?? this.items,
@@ -288,6 +302,7 @@ class GroupThread {
     stored: stored,
     behind: behind,
     source: source,
+    originals: originals ?? this.originals,
   );
 
   /// This thread with [queue] instead, and [sent], messages that just left
@@ -307,9 +322,13 @@ class GroupThread {
     );
   }
 
-  /// This thread with [items] instead ([nextPageToken]: and that older page).
-  GroupThread withItems(List<GroupThreadItem> items, {String? nextPageToken}) =>
-      _with(items: items, nextPageToken: nextPageToken);
+  /// This thread with [items] instead ([nextPageToken]: and that older page),
+  /// and what is known of the [originals] of their replies.
+  GroupThread withItems(
+    List<GroupThreadItem> items, {
+    String? nextPageToken,
+    Map<String, GroupThreadItem?>? originals,
+  }) => _with(items: items, nextPageToken: nextPageToken, originals: originals);
 
   /// This thread with [group] replaced (a settings change answers the group).
   GroupThread withGroup(pb.Group group) => _with(group: group);
@@ -473,8 +492,11 @@ class GroupChats {
     required bool Function() encryptionRequired,
     required Future<String> Function() newKey,
     bool Function()? outboxOn,
+    Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
+    notBlocked,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _outboxOn = outboxOn ?? _off,
+       _notBlocked = notBlocked,
        _onUnexpectedError = onUnexpectedError,
        _repo = repository,
        _crypto = crypto,
@@ -487,6 +509,13 @@ class GroupChats {
   final bool Function() _canEncrypt;
   final bool Function() _encryptionRequired;
   final Future<String> Function() _newKey;
+
+  /// Those of the given people the user is known not to have blocked ([ask]
+  /// false: with no call). The server leaves the messages of the others out of a
+  /// group, so nothing this device kept of them may be quoted. Null: of nobody
+  /// is it known.
+  final Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
+  _notBlocked;
 
   /// The flag `groups_outbox`: whether a message to an encrypted group is
   /// stored before it is sent. Off, what is still stored goes out all the
@@ -649,9 +678,19 @@ class GroupChats {
     final items = await _items(groupId, first.messages, encrypted, source.rows);
     final reactions = await _reactions(group, encrypted, source);
     if (encrypted) await _keepPage(source);
+    final queue = encrypted
+        ? await _queueAndDrain(groupId)
+        : const GroupQueue();
     return GroupThread(
       items: _withReactions(items, reactions),
-      queue: encrypted ? await _queueAndDrain(groupId) : const GroupQueue(),
+      queue: queue,
+      originals: await _originals(
+        group,
+        items,
+        source.rows,
+        queue: queue,
+        complete: first.nextPageToken.isEmpty,
+      ),
       group: group,
       trust: trust,
       joined: !encrypted || joined,
@@ -704,10 +743,6 @@ class GroupChats {
     final oldest = page.messages.isEmpty
         ? null
         : page.messages.last.createdAt.toDateTime().microsecondsSinceEpoch;
-    final owner = <String, String>{
-      for (final m in group.members)
-        for (final d in m.deviceIds) d: m.user.userId,
-    };
     final items = await _items(
       groupId,
       [
@@ -715,33 +750,27 @@ class GroupChats {
         for (final m in await crypto.messages(groupId, cache: source.rows))
           if (!listed.contains(m.messageId) &&
               (oldest == null || m.createdAtMicros >= oldest))
-            pb.GroupMessage(
-              id: m.messageId,
-              groupId: groupId,
-              fromSelf: m.mine,
-              senderId: m.senderDeviceId == null
-                  ? null
-                  : owner[utf8.decode(m.senderDeviceId!, allowMalformed: true)],
-              createdAt: Timestamp.fromDateTime(
-                DateTime.fromMicrosecondsSinceEpoch(
-                  m.createdAtMicros,
-                  isUtc: true,
-                ),
-              ),
-              event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
-              encrypted: true,
-            ),
+            _ofStored(group, m),
       ],
       true,
       source.rows,
     );
+    final queue = await _queueAndDrain(groupId);
     return GroupThread(
       group: group,
       items: _withReactions(
         items..sort(compareGroupItems),
         await _reactions(group, true, source),
       ),
-      queue: await _queueAndDrain(groupId),
+      queue: queue,
+      originals: await _originals(
+        group,
+        items,
+        source.rows,
+        queue: queue,
+        complete: page.nextPageToken.isEmpty,
+        ask: false,
+      ),
       joined: await crypto.isJoined(groupId),
       repair: await crypto.repairOf(groupId),
       retryAfter: kGroupOutboxRetry,
@@ -851,16 +880,31 @@ class GroupChats {
     }
     final items = _withReactions(
       byId.values.toList()..sort(compareGroupItems),
-      await _reactions(group, encrypted, source, byId.keys),
+      await _reactions(group, encrypted, source, [
+        ...byId.keys,
+        // What is quoted stays open too.
+        for (final i in byId.values)
+          if (i.replyToMessageId.isNotEmpty) i.replyToMessageId,
+      ]),
     );
     if (source != null) {
       source._merge(news, delta.sinceToken, group);
       if (encrypted) await _keepPage(source);
     }
+    final queue = encrypted
+        ? await _queueAndDrain(groupId)
+        : const GroupQueue();
     return GroupThread(
       group: group,
       items: items,
-      queue: encrypted ? await _queueAndDrain(groupId) : const GroupQueue(),
+      queue: queue,
+      originals: await _originals(
+        group,
+        items,
+        source?.rows,
+        queue: queue,
+        complete: current.nextPageToken.isEmpty,
+      ),
       trust: trust,
       joined: !encrypted || joined,
       repair: repair,
@@ -1006,6 +1050,89 @@ class GroupChats {
     return GroupPage(
       items: _withReactions(items, await _reactions(group, encrypted, source)),
       nextPageToken: page.nextPageToken,
+      originals: await _originals(
+        group,
+        items,
+        source?.rows,
+        complete: page.nextPageToken.isEmpty,
+      ),
+    );
+  }
+
+  /// [GroupThread.originals] of the replies among [items] and in the [queue]
+  /// of an encrypted [group], in one read: a message many replies are about is
+  /// opened once. [complete]: there is no older page to look in.
+  ///
+  /// Another person's message is given only while they are a member the user is
+  /// known not to have blocked ([_notBlocked]); else it is left out, as one this
+  /// device does not hold. Never throws.
+  Future<Map<String, GroupThreadItem?>> _originals(
+    pb.Group group,
+    List<GroupThreadItem> items,
+    MessageRowCache? cache, {
+    GroupQueue queue = const GroupQueue(),
+    required bool complete,
+    bool ask = true,
+  }) async {
+    final crypto = _crypto;
+    if (crypto == null) return const {};
+    final here = {for (final i in items) i.id};
+    final wanted = {
+      for (final i in items) i.replyToMessageId,
+      for (final m in queue.messages) m.replyToMessageId,
+    }.where((id) => id.isNotEmpty && !here.contains(id)).toSet();
+    if (wanted.isEmpty) return const {};
+    try {
+      final rows = await crypto.feedRows(group.id, wanted, cache: cache);
+      final found = {
+        for (final m in rows.values) m.messageId: _item(_ofStored(group, m), m),
+      };
+      final authors = {
+        for (final i in found.values)
+          if (i != null && !i.mine && i.message.senderId.isNotEmpty)
+            i.message.senderId,
+      };
+      final ok = authors.isEmpty
+          ? const <String>{}
+          : await _notBlocked?.call(authors, ask: ask) ?? const <String>{};
+      return {
+        for (final id in wanted)
+          if (!found.containsKey(id)) ...{
+            if (complete) id: null,
+          } else if (found[id] case final i?
+              when i.kind == GroupItemKind.text ||
+                  i.kind == GroupItemKind.needsUpdate) ...{
+            if (i.mine || ok.contains(i.message.senderId)) id: i,
+          } else
+            id: null,
+      };
+    } on Object {
+      return const {}; // no vault, or no answer: as if nothing were known
+    }
+  }
+
+  /// The feed message of [m], a row this device holds and no page brought. Its
+  /// sender is '' when their device belongs to no member (any more).
+  static pb.GroupMessage _ofStored(pb.Group group, GroupStoredMessage m) {
+    final device = m.senderDeviceId == null
+        ? null
+        : utf8.decode(m.senderDeviceId!, allowMalformed: true);
+    return pb.GroupMessage(
+      id: m.messageId,
+      groupId: group.id,
+      fromSelf: m.mine,
+      senderId: device == null
+          ? null
+          : group.members
+                .where((member) => member.deviceIds.contains(device))
+                .map((member) => member.user.userId)
+                .firstOrNull,
+      createdAt: Timestamp.fromDateTime(
+        DateTime.fromMicrosecondsSinceEpoch(m.createdAtMicros, isUtc: true),
+      ),
+      event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+      encrypted: true,
+      controlMessage: m.isTimer,
     );
   }
 

@@ -19,6 +19,52 @@ import '../messaging_error_messages.dart' show kComposerOwnRefusal;
 
 export '../../data/message_outbox.dart' show OutgoingMessage, OutgoingStatus;
 
+/// An own message being changed in the field. The draft of the next message is
+/// kept aside meanwhile ([MessageComposerState.draft], which the outbox keeps):
+/// what is typed here is never saved as one. Holds readable text: no
+/// `toString`.
+@immutable
+class MessageEdit {
+  const MessageEdit({
+    required this.messageId,
+    required this.original,
+    required this.typed,
+    required this.unchanged,
+    this.saving = false,
+    this.problem = '',
+  });
+
+  final String messageId;
+
+  /// What the message says now.
+  final String original;
+
+  /// The reading of what is in the field.
+  final PostDraft typed;
+
+  /// [original] as it would be sent.
+  final String unchanged;
+
+  final bool saving;
+
+  /// Why the last save was refused, until the next change ('': it was not).
+  final String problem;
+
+  bool get canSave => typed.canPost && !saving && typed.text != unchanged;
+
+  MessageEdit _with({PostDraft? typed, bool saving = false, String? problem}) =>
+      MessageEdit(
+        messageId: messageId,
+        original: original,
+        typed: typed ?? this.typed,
+        unchanged: unchanged,
+        saving: saving,
+        problem: problem ?? '',
+      );
+}
+
+const Object _keep = Object();
+
 @immutable
 class MessageComposerState {
   const MessageComposerState({
@@ -31,7 +77,8 @@ class MessageComposerState {
     this.refusedVaultBlocked = false,
     this.sendPending = false,
     this.replyToMessageId = '',
-    this.replyTurn = 0,
+    this.focusTurn = 0,
+    this.edit,
   });
 
   /// The D9 reading of what is typed (the same rules as posts).
@@ -71,9 +118,13 @@ class MessageComposerState {
   /// says is read from the thread, so no readable text is kept here.
   final String replyToMessageId;
 
-  /// Counts [MessageComposerCubit.startReply]: each one moves the focus to the
-  /// field, one for the same message too.
-  final int replyTurn;
+  /// Counts [MessageComposerCubit.startReply] and
+  /// [MessageComposerCubit.startEdit]: each one moves the focus to the field,
+  /// one for the same message too.
+  final int focusTurn;
+
+  /// The message being changed in the field, or null.
+  final MessageEdit? edit;
 
   bool get isSending =>
       sendPending || outgoing.any((m) => m.status == OutgoingStatus.sending);
@@ -91,7 +142,8 @@ class MessageComposerState {
     bool? refusedVaultBlocked,
     bool? sendPending,
     String? replyToMessageId,
-    int? replyTurn,
+    int? focusTurn,
+    Object? edit = _keep,
     bool clearError = false,
   }) => MessageComposerState(
     draft: draft ?? this.draft,
@@ -107,7 +159,8 @@ class MessageComposerState {
         : (refusedVaultBlocked ?? this.refusedVaultBlocked),
     sendPending: sendPending ?? this.sendPending,
     replyToMessageId: replyToMessageId ?? this.replyToMessageId,
-    replyTurn: replyTurn ?? this.replyTurn,
+    focusTurn: focusTurn ?? this.focusTurn,
+    edit: identical(edit, _keep) ? this.edit : edit as MessageEdit?,
   );
 }
 
@@ -276,7 +329,8 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     emit(
       state.copyWith(
         replyToMessageId: messageId,
-        replyTurn: state.replyTurn + 1,
+        focusTurn: state.focusTurn + 1,
+        edit: null,
       ),
     );
     onActivity?.call();
@@ -285,6 +339,91 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
   void cancelReply() {
     if (state.replyToMessageId.isEmpty) return;
     emit(state.copyWith(replyToMessageId: ''));
+  }
+
+  Future<String?> Function(String text)? _saveEdit;
+
+  /// The field changes the own message [messageId], which says [text], instead
+  /// of writing a new one. [encrypted] is how the message was sent: its limits.
+  ///
+  /// [save] sends the new text and answers why that was refused, in words for
+  /// the person, or null once it is done.
+  void startEdit(
+    String messageId,
+    String text, {
+    required bool encrypted,
+    required Future<String?> Function(String text) save,
+  }) {
+    if (state.edit?.messageId == messageId) {
+      // It is being changed already: what is typed stays.
+      emit(state.copyWith(focusTurn: state.focusTurn + 1));
+      return;
+    }
+    final now = analyzeMessageDraft(text, encrypted: encrypted);
+    _saveEdit = save;
+    _editEncrypted = encrypted;
+    emit(
+      state.copyWith(
+        edit: MessageEdit(
+          messageId: messageId,
+          original: text,
+          typed: now,
+          unchanged: now.text,
+        ),
+        replyToMessageId: '',
+        focusTurn: state.focusTurn + 1,
+      ),
+    );
+    onActivity?.call();
+  }
+
+  bool _editEncrypted = false;
+
+  /// The person typed in the field of an edit.
+  void editChanged(String raw) {
+    final edit = state.edit;
+    if (edit == null) return;
+    emit(
+      state.copyWith(
+        edit: edit._with(
+          typed: analyzeMessageDraft(raw, encrypted: _editEncrypted),
+          saving: edit.saving,
+        ),
+      ),
+    );
+    onActivity?.call();
+  }
+
+  /// Leaves the edit: the message stays as it is, the draft comes back.
+  void cancelEdit() {
+    if (state.edit == null) return;
+    _saveEdit = null;
+    emit(state.copyWith(edit: null));
+  }
+
+  /// Sends the changed text. Refused, it stays in the field with the reason.
+  Future<void> saveEdit() async {
+    final edit = state.edit;
+    final save = _saveEdit;
+    if (edit == null || save == null || !edit.canSave) return;
+    emit(state.copyWith(edit: edit._with(saving: true)));
+    onActivity?.call();
+    String? problem;
+    try {
+      problem = await save(edit.typed.text);
+    } on Object catch (_, stack) {
+      // Never the thrown object: an ArgumentError can carry what was typed.
+      onUnexpectedError?.call(StateError('editMessage'), stack);
+      problem = 'Something went wrong.';
+    }
+    // Left, or another message's edit, meanwhile.
+    if (isClosed || !identical(_saveEdit, save) || state.edit == null) return;
+    if (problem == null) _saveEdit = null;
+    emit(
+      state.copyWith(
+        edit: problem == null ? null : state.edit!._with(problem: problem),
+      ),
+    );
   }
 
   String _replyNow() {

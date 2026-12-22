@@ -39,9 +39,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// Source file (relative to `lib/`, '/'-separated) -> why its scroll views
 /// never sit under the shell's bottom bar.
 const Map<String, String> _exempt = {
-  'features/messages/presentation/thread_screen_builders.dart':
-      'a conversation is a root route outside the ShellRoute (after it on '
-      'purpose, see AppRouter.messagesPath); no bottom bar',
+  'features/messages/presentation/thread/thread_list.dart':
+      'a conversation, one-to-one or a group, is a root route outside the '
+      'ShellRoute (after it on purpose, see AppRouter.messagesPath); no bottom '
+      'bar',
   'features/posts/presentation/drafts/drafts_screen.dart':
       '/drafts is a root-level full-screen route like /compose; no bottom bar',
   'features/posts/presentation/scheduled/scheduled_posts_screen.dart':
@@ -256,7 +257,10 @@ String _shellRouteSource() {
   final router = _routerSource();
   final start = router.indexOf(_shellRouteCtor);
   expect(start, greaterThan(0));
-  return router.substring(start, _closing(router, start + _shellRouteCtor.length - 1));
+  return router.substring(
+    start,
+    _closing(router, start + _shellRouteCtor.length - 1),
+  );
 }
 
 /// `'<file relative to lib/> <ListView|GridView|SingleChildScrollView>'` ->

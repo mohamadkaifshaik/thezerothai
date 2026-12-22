@@ -177,8 +177,8 @@ void main() {
 
   group('editing an own encrypted message', () {
     const id = '0000000000000000000000000000000a';
-    const field = ValueKey('message-edit-field');
-    const save = ValueKey('message-edit-save');
+    const field = MessageComposer.fieldKey;
+    const save = MessageComposer.sendKey;
 
     Future<FakeEncryptedMessaging> openEdit(
       WidgetTester tester,
@@ -193,7 +193,7 @@ void main() {
     }
 
     bool canSave(WidgetTester tester) =>
-        tester.widget<TextButton>(find.byKey(save)).onPressed != null;
+        tester.widget<IconButton>(find.byKey(save)).onPressed != null;
 
     testWidgets('a message over 280 characters keeps all its text', (
       tester,
@@ -276,12 +276,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(kMessageEditLabel));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('message-edit-field')),
-      'v6',
-    );
+    await tester.enterText(find.byKey(MessageComposer.fieldKey), 'v6');
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+    await tester.tap(find.byKey(MessageComposer.sendKey));
     await tester.pumpAndSettle();
     expect(find.text(kMessageEditLimitText), findsOneWidget);
   });
@@ -358,7 +355,7 @@ void main() {
       query: '?m=e1',
     );
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byKey(const ValueKey('search-highlight-e1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('message-revealed-e1')), findsOneWidget);
     // A short list sits at its older end, so the scroll listener may ask
     // for one page itself; the reveal never pages when it holds the id.
     expect(r.port.calls.where((c) => c == 'loadOlder').length, lessThan(2));
@@ -458,7 +455,7 @@ void main() {
       query: '?m=gone',
     );
     await tester.pump(const Duration(milliseconds: 500));
-    expect(find.byKey(const ValueKey('search-highlight-gone')), findsNothing);
+    expect(find.byKey(const ValueKey('message-revealed-gone')), findsNothing);
     expect(r.port.calls, isNot(contains('loadOlder')));
     expect(find.text(olderText), findsOneWidget);
   });

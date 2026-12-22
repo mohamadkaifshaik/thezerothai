@@ -44,7 +44,7 @@ Widget _bubble(
   DecryptedMessage entry, {
   bool last = true,
   bool linksEnabled = true,
-  void Function(Rect)? onReport,
+  void Function(MessageMenuAnchor)? onReport,
   void Function(String)? onOpenPost,
   void Function(String)? onRetry,
   void Function(Uri)? onOpenLink,
@@ -143,7 +143,7 @@ void main() {
   testWidgets('unverified and undecodable keep Report when canReport, undecryptable never '
       'does', (tester) async {
     var reports = 0;
-    void report(Rect _) => reports++;
+    void report(MessageMenuAnchor _) => reports++;
     for (final check in [MessageCheck.unverified, MessageCheck.undecodable]) {
       await pumpThemed(
         tester,

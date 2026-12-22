@@ -7,7 +7,11 @@ import 'widgets/message_bubble.dart' show BubbleQuote;
 /// person's.
 BubbleQuote replyLines(ReplyQuote quote, {required String peerName}) =>
     quote.kind == ReplyQuoteKind.gone
-    ? const BubbleQuote(author: kReplyOriginal, text: kReplyOriginalGone)
+    ? const BubbleQuote(
+        author: kReplyOriginal,
+        text: kReplyOriginalGone,
+        gone: true,
+      )
     : BubbleQuote(
         author: quote.mine ? 'You' : peerName,
         text: quote.kind == ReplyQuoteKind.sharedPost

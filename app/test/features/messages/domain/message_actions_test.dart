@@ -37,6 +37,7 @@ void main() {
     stored: stored,
     writable: writable,
     // As the screens say it: no reply in a plaintext one-to-one chat.
+    canEdit: writable,
     canReply: shown && writable && chat != plain,
     canReport: shown && !mine,
   );
@@ -73,8 +74,8 @@ void main() {
   test('a chat the person cannot write to', () {
     offers(facts(plain, writable: false), [_copy, _everyone, _me]);
     offers(facts(encrypted, writable: false), [_me]);
-    offers(facts(plainGroup, writable: false), [_copy, _edit, _everyone]);
-    offers(facts(encryptedGroup, writable: false), [_copy, _edit, _everyone]);
+    offers(facts(plainGroup, writable: false), [_copy, _everyone]);
+    offers(facts(encryptedGroup, writable: false), [_copy, _everyone]);
   });
 
   test('a deleted message, or one still on its way', () {

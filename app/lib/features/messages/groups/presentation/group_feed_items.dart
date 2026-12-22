@@ -1,8 +1,5 @@
+import '../../presentation/thread_items.dart' show kThreadRunGap;
 import '../domain/group_chats.dart';
-
-/// Two messages of one sender further apart than this start a new run (and
-/// the earlier run shows its time).
-const Duration kGroupRunGap = Duration(minutes: 5);
 
 /// One row of a group feed, in list order: index 0 is the NEWEST row (the
 /// list is reversed, so index 0 draws at the bottom).
@@ -111,7 +108,7 @@ DateTime _dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
 /// Turns [oldestFirst] (as [GroupThread.items] holds them) into feed rows,
 /// newest first. A run is consecutive messages of one sender within one day,
-/// each within [kGroupRunGap] of the one before, with no system line or
+/// each within [kThreadRunGap] of the one before, with no system line or
 /// unread divider between them. [unreadFromId] places the unread divider
 /// above that message ([unreadCount] is its number). [historyComplete] adds
 /// the encryption note at the top; [queue] goes below the newest message.
@@ -140,7 +137,7 @@ List<GroupFeedRow> buildGroupFeed(
     final ta = _local(a);
     final tb = _local(b);
     if (_dayOf(ta) != _dayOf(tb)) return true;
-    return tb.difference(ta) > kGroupRunGap;
+    return tb.difference(ta) > kThreadRunGap;
   }
 
   for (var i = 0; i < oldestFirst.length; i++) {
