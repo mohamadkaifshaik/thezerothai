@@ -691,6 +691,10 @@ module "monitoring" {
   # E2EE: alert on the epoch order fallback before any prod E2EE_DM change (5a ledger).
   enable_epoch_order_fallback_alert = true # cost-approved: founder 2026-11-28 (PR #1139)
 
+  # Messages P0.6: groups that stop, STALE_EPOCH and read-limit spikes. Free until Google starts to charge for
+  # alerting (2027-09-01), then about $2.50/month. The owner approves the cost with the pull request that adds this line.
+  enable_messaging_alerts = true
+
   # F2 creator insights: daily budget alert on the extra dailyStats writes (docs/runbooks/creator-insights-rollout.md).
   enable_creator_insights_staging_alert = true # cost-approved: KK 2026-12-12 (creator insights staging budget)
 

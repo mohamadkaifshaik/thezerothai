@@ -163,3 +163,44 @@ variable "monthly_budget_currency" {
   default     = "USD"
 }
 
+variable "enable_messaging_alerts" {
+  description = "Create the two message alerts (messages plan P0.6): encrypted groups that stop or are repaired, and message calls refused in numbers. Six metric references: Google charges nothing for alerting until 2027-09-01, then $0.35 for each a month, $2.10 together, plus $0.50 per million points read (under $0.50 a month here). Needs a cost approval before an env sets it. The messaging_group_repair, messaging_stale_epoch and messaging_read_rate_limited metrics exist regardless (free)."
+  type        = bool
+  default     = false
+}
+
+variable "messaging_bad_commits_per_hour" {
+  description = "Reports of a stored group commit that a device could not apply, in 1 h, above which the group alert fires. 0: every report. Raise it if single devices with a broken state of their own turn out to be common."
+  type        = number
+  default     = 0
+}
+
+variable "messaging_commits_refused_per_hour" {
+  description = "Group commits refused as invalid (every reason but stale_epoch) in 1 h above which the group alert fires."
+  type        = number
+  default     = 5
+}
+
+variable "messaging_rejoins_per_hour" {
+  description = "Devices that asked to be added to a group again in 1 h above which the group alert fires. Single ones are normal (a reinstalled app, one for each of its groups)."
+  type        = number
+  default     = 30
+}
+
+variable "messaging_resets_per_hour" {
+  description = "Group encryption resets by admins in 1 h above which the group alert fires."
+  type        = number
+  default     = 3
+}
+
+variable "messaging_stale_epoch_per_hour" {
+  description = "STALE_EPOCH answers in 1 h above which the refusals alert fires. Two members acting at once cause single ones. Size it from the messaging_stale_epoch metric once there is traffic."
+  type        = number
+  default     = 200
+}
+
+variable "messaging_read_429_per_10min" {
+  description = "Message reads refused by the per-minute read limit in 10 minutes above which the refusals alert fires."
+  type        = number
+  default     = 60
+}
