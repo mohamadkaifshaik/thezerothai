@@ -284,3 +284,43 @@ func TestMessageReport_PlaintextRefusesAPayload(t *testing.T) {
 		t.Errorf("plaintext child = %v, want only text and expireAt", c)
 	}
 }
+
+// An edited encrypted message over the real chain: the first text and the edit each verify against their own commitment,
+// one changed byte does not, and only text, time and verdict are stored.
+func TestMessageReport_EditedMessageVerifiesEveryVersion(t *testing.T) {
+	w := newE2EEWorld(t)
+	e := newReportChain(t, nil)
+	original := rawContent("first words", "")
+	m := w.sendEncrypted(t, e, original, "ciphertext-original")
+	edit := func(text string) []byte {
+		inner := protowire.AppendString(protowire.AppendTag(nil, 1, protowire.BytesType), m)
+		inner = protowire.AppendString(protowire.AppendTag(inner, 2, protowire.BytesType), text)
+		b := protowire.AppendBytes(protowire.AppendTag(nil, 3, protowire.BytesType), e2eeReportKey)
+		return protowire.AppendBytes(protowire.AppendTag(b, 6, protowire.BytesType), inner)
+	}
+	threat, calm := edit("a threat"), edit("never mind")
+	e1, e2 := w.sendEncrypted(t, e, threat, "ciphertext-edit-1"), w.sendEncrypted(t, e, calm, "ciphertext-edit-2")
+	res, err := e.moderation.ReportContent(context.Background(), authed(w.bob.token, &moderationv1.ReportContentRequest{
+		IdempotencyKey: contractKey("e2ee-report"), TargetType: moderationv1.ReportTargetType_REPORT_TARGET_TYPE_MESSAGE,
+		TargetId: w.conv + ":" + m, Reason: moderationv1.ReportReason_REPORT_REASON_HARASSMENT, MessagePayload: original,
+		MessageEdits: []*moderationv1.ReportedMessageEdit{{MessageId: e1, Payload: threat}, {MessageId: e2, Payload: edit("never mine")}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent, child := e.storedReport(t, res.Msg.GetReportId())
+	noSecretBytes(t, "parent", parent, e2eeReportKey, []byte("threat"))
+	noSecretBytes(t, "child", child, e2eeReportKey)
+	edits, _ := child["edits"].([]any)
+	if child["text"] != "first words" || child["verified"] != true || len(edits) != 2 {
+		t.Fatalf("child = %v", child)
+	}
+	first, _ := edits[0].(map[string]any)
+	second, _ := edits[1].(map[string]any)
+	if first["text"] != "a threat" || first["verified"] != true || first["sentAt"] == nil {
+		t.Errorf("first edit = %v", first)
+	}
+	if _, ok := second["verified"]; ok || second["text"] != "never mine" {
+		t.Errorf("changed edit = %v, want it NOT verified", second)
+	}
+}

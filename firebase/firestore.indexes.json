@@ -556,6 +556,7 @@
     { "collectionGroup": "evidence", "fieldPath": "encrypted", "indexes": [] },
     { "collectionGroup": "evidence", "fieldPath": "verified", "indexes": [] },
     { "collectionGroup": "evidence", "fieldPath": "undecodable", "indexes": [] },
+    { "collectionGroup": "evidence", "fieldPath": "edits", "indexes": [] },
     { "collectionGroup": "devices", "fieldPath": "token", "indexes": [] },
 
     { "collectionGroup": "messages", "fieldPath": "text", "indexes": [] },

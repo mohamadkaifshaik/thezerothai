@@ -82,4 +82,22 @@ func TestReportableGroupMessage_Matrix(t *testing.T) {
 	if _, err := r.svc.ReportableGroupMessage(ctx, gCarol, gid, ctl); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("control: %v", err)
 	}
+	// It is one as the edit of a reported message, by the same rules; an ordinary message is not.
+	editCommit := bytes.Repeat([]byte{8}, CommitmentBytes)
+	r.groups.putMsg(gid, ctl, GroupMsgDoc{SenderID: bob, Event: groupEvText, CreatedAt: r.now, Control: true, MlsGen: 1, Ciphertext: []byte{1}, Commitment: editCommit})
+	if got, err = r.svc.ReportableGroupMessageEdit(ctx, gCarol, gid, ctl); err != nil || got.SenderUID != bob || !got.Encrypted || !bytes.Equal(got.Commitment, editCommit) {
+		t.Fatalf("edit = %+v %v", got, err)
+	}
+	for name, tc := range map[string]struct {
+		caller, msg string
+		want        error
+	}{
+		"an ordinary message": {gCarol, enc, ErrNotFound},
+		"joined later":        {gDan, ctl, ErrNotFound},
+		"own edit":            {bob, ctl, ErrOwnMessage},
+	} {
+		if _, err := r.svc.ReportableGroupMessageEdit(ctx, tc.caller, gid, tc.msg); !errors.Is(err, tc.want) {
+			t.Errorf("edit, %s: err = %v, want %v", name, err, tc.want)
+		}
+	}
 }

@@ -368,6 +368,21 @@ func TestReportsShow_EncryptedMessageEvidence(t *testing.T) {
 	if strings.Contains(out, "PRIVATE text") || strings.Contains(out, "NOT verified") {
 		t.Errorf("undecodable output:\n%s", out)
 	}
+	// Every disclosed edit is a line of its own with its own verdict before its text.
+	f = newMsgFixture()
+	f.ops.report.Evidence.MessageEncrypted, f.ops.report.Evidence.MessageVerified = true, true
+	f.ops.report.Evidence.MessageEdits = []moderation.MessageEditEvidence{
+		{Text: "a threat", SentAt: time.Unix(9, 0).UTC(), Verified: true}, {Text: "nice"}, {Verified: true, Undecodable: true}}
+	_, out, _ = f.run("", "reports", "show", "--project", "dzeroth-dev", "--id", testReportID)
+	for _, want := range []string{
+		`evidence edit 1 sent 1970-01-01T00:00:09Z, verified against the sender's commitment (PRIVATE text): "a threat"`,
+		`evidence edit 2 sent at an unknown time, NOT verified (supplied by the reporter) (PRIVATE text): "nice"`,
+		`evidence edit 3 sent at an unknown time, verified, but the content could not be decoded (PRIVATE text): ""`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("edits output lacks %q:\n%s", want, out)
+		}
+	}
 	// A NUL (or any control character) in disclosed text is printed escaped, never raw to the terminal.
 	f = newMsgFixture()
 	f.ops.report.Evidence.MessageEncrypted, f.ops.report.Evidence.MessageVerified, f.ops.report.Evidence.Text = true, true, "a\x00b\x1b[2J"

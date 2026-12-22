@@ -79,6 +79,9 @@ type ReportedMessage struct {
 // MaxMessagePayloadBytes bounds ReportContentRequest.message_payload (moderation.proto: 1-8192 bytes).
 const MaxMessagePayloadBytes = 8192
 
+// MaxMessageEdits bounds ReportContentRequest.message_edits: the edits an app applies to one message.
+const MaxMessageEdits = 5
+
 // Lookup errors. Both are sentinels: moderation, not the implementer, builds the wire answer, so every "no such message"
 // cause has the same bytes.
 var (
@@ -102,6 +105,10 @@ var (
 type MessageLookup interface {
 	ReportableMessage(ctx context.Context, callerUID, convID, msgID string, payload []byte) (ReportedMessage, error)
 	ReportableGroupMessage(ctx context.Context, callerUID, gid, msgID string, payload []byte) (ReportedMessage, error)
+	// ReportableMessageEdit and ReportableGroupMessageEdit are the same for the control message that carried an edit;
+	// payload is that edit's disclosed bytes.
+	ReportableMessageEdit(ctx context.Context, callerUID, convID, editID string, payload []byte) (ReportedMessage, error)
+	ReportableGroupMessageEdit(ctx context.Context, callerUID, gid, editID string, payload []byte) (ReportedMessage, error)
 }
 
 // fieldVerified is the request-log boolean of an encrypted MESSAGE report (never the payload or its text).
@@ -190,6 +197,106 @@ func decodeContent(payload []byte) (c disclosedContent, ok bool) {
 		b = b[m:]
 	}
 	return disclosedContent{Text: replaceInvalidUTF8(text), SharedPostID: replaceInvalidUTF8(shared)}, true
+}
+
+// validateMessageEdits is the format rule of message_edits (moderation.proto), decided before any read.
+func validateMessageEdits(t TargetType, targetID string, edits []MessageEditInput) error {
+	bad := func(msg string) error { return apierr.Validation("message_edits", msg) }
+	switch {
+	case len(edits) == 0:
+		return nil
+	case !t.hasEvidenceChild():
+		return bad("message_edits must be empty for this target")
+	case len(edits) > MaxMessageEdits:
+		return bad("message_edits must have at most 5 entries")
+	}
+	convID, msgID, _ := ParseMessageTarget(targetID)
+	seen := map[string]bool{msgID: true}
+	for _, e := range edits {
+		if _, _, ok := ParseMessageTarget(MessageTargetID(convID, e.MessageID)); !ok || seen[e.MessageID] {
+			return bad("message_edits needs distinct message ids")
+		}
+		seen[e.MessageID] = true
+		if len(e.Payload) < 1 || len(e.Payload) > MaxMessagePayloadBytes {
+			return bad("each edit payload must be 1-8192 bytes")
+		}
+	}
+	return nil
+}
+
+// decodeEdit reads payload as an edit (messaging.v1 MessageContent.edit, field 6): the message it targets and the new
+// text. Repeated occurrences of the field merge, as a protobuf parser (and so the app) merges them; the last occurrence
+// of each inner field wins. ok is false for bytes that are not well-formed or carry no edit.
+func decodeEdit(payload []byte) (target, text string, ok bool) {
+	var edit []byte
+	found := false
+	if !walkBytesFields(payload, func(num protowire.Number, v []byte) {
+		if num == 6 {
+			edit, found = append(edit, v...), true
+		}
+	}) || !found {
+		return "", "", false
+	}
+	var rawTarget, rawText []byte
+	if !walkBytesFields(edit, func(num protowire.Number, v []byte) {
+		switch num {
+		case 1:
+			rawTarget = v
+		case 2:
+			rawText = v
+		}
+	}) {
+		return "", "", false
+	}
+	return string(rawTarget), replaceInvalidUTF8(rawText), true
+}
+
+// walkBytesFields calls f with every length-delimited field of b, in order, and skips the rest. It answers false for
+// bytes that are not well-formed protobuf wire data.
+func walkBytesFields(b []byte, f func(protowire.Number, []byte)) bool {
+	for len(b) > 0 {
+		num, typ, n := protowire.ConsumeTag(b)
+		if n < 0 || num > protowire.MaxValidNumber {
+			return false
+		}
+		b = b[n:]
+		if typ == protowire.BytesType {
+			v, m := protowire.ConsumeBytes(b)
+			if m < 0 {
+				return false
+			}
+			f(num, v)
+			b = b[m:]
+			continue
+		}
+		m := protowire.ConsumeFieldValue(num, typ, b)
+		if m < 0 {
+			return false
+		}
+		b = b[m:]
+	}
+	return true
+}
+
+// editEvidence is the evidence of one disclosed edit of msgID, or false to leave it out. The bytes are the SENDER's, so
+// they never refuse the report. m is the control message as looked up, with its verdict; found is false when the server
+// no longer has it (the sender may have deleted it), and the edit is then the reporter's word only.
+//
+//   - an edit of msgID: its text and verdict;
+//   - an edit of another message, or one another person sent: left out (it says nothing about this message);
+//   - not readable as an edit: kept without text when the sender committed to exactly these bytes, else left out.
+func editEvidence(m ReportedMessage, found bool, senderUID, msgID string, payload []byte) (MessageEditEvidence, bool) {
+	if found && m.SenderUID != senderUID {
+		return MessageEditEvidence{}, false
+	}
+	target, text, ok := decodeEdit(payload)
+	switch {
+	case ok && target == msgID:
+		return MessageEditEvidence{Text: text, SentAt: m.CreatedAt, Verified: m.Verified}, true
+	case !ok && m.Verified:
+		return MessageEditEvidence{SentAt: m.CreatedAt, Verified: true, Undecodable: true}, true
+	}
+	return MessageEditEvidence{}, false
 }
 
 // replaceInvalidUTF8 replaces each byte utf8.DecodeRuneInString rejects (it reports width 1 for every decoding error) with

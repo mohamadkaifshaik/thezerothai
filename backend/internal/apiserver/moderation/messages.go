@@ -40,6 +40,24 @@ func (l *LateMessageLookup) ReportableGroupMessage(ctx context.Context, callerUI
 	return reported(m, err, payload)
 }
 
+// ReportableMessageEdit is ReportableMessage for the control message that carried an edit (the same mapping and verdict).
+func (l *LateMessageLookup) ReportableMessageEdit(ctx context.Context, callerUID, convID, editID string, payload []byte) (moderation.ReportedMessage, error) {
+	if l.R == nil {
+		return moderation.ReportedMessage{}, errors.New("message reports are not wired")
+	}
+	m, err := l.R.ReportableMessageEdit(ctx, callerUID, convID, editID)
+	return reported(m, err, payload)
+}
+
+// ReportableGroupMessageEdit is ReportableMessageEdit for a group chat.
+func (l *LateMessageLookup) ReportableGroupMessageEdit(ctx context.Context, callerUID, gid, editID string, payload []byte) (moderation.ReportedMessage, error) {
+	if l.R == nil {
+		return moderation.ReportedMessage{}, errors.New("message reports are not wired")
+	}
+	m, err := l.R.ReportableGroupMessageEdit(ctx, callerUID, gid, editID)
+	return reported(m, err, payload)
+}
+
 func reported(m messaging.ReportedMessage, err error, payload []byte) (moderation.ReportedMessage, error) {
 	switch {
 	case errors.Is(err, messaging.ErrNotFound):

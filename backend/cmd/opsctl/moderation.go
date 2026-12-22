@@ -270,12 +270,25 @@ func printEncryptedMessageEvidence(out io.Writer, e *moderation.Evidence) {
 	fmt.Fprintln(out, encryptedVerdictLine(e))
 	if e.MessageUndecodable {
 		fmt.Fprintf(out, "evidence message from @%s sent %s (no text kept)\n", e.AuthorHandle, e.PostCreatedAt.Format(time.RFC3339))
-		return
+	} else {
+		fmt.Fprintf(out, "evidence message from @%s sent %s (PRIVATE text, disclosed by the reporter): %q\n",
+			e.AuthorHandle, e.PostCreatedAt.Format(time.RFC3339), e.Text)
 	}
-	fmt.Fprintf(out, "evidence message from @%s sent %s (PRIVATE text, disclosed by the reporter): %q\n",
-		e.AuthorHandle, e.PostCreatedAt.Format(time.RFC3339), e.Text)
 	if e.SharedPostID != "" {
 		fmt.Fprintf(out, "evidence shared post %s\n", e.SharedPostID)
+	}
+	for i, m := range e.MessageEdits {
+		verdict, sent := "NOT verified (supplied by the reporter)", "at an unknown time"
+		if m.Verified {
+			verdict = "verified against the sender's commitment"
+		}
+		if m.Undecodable {
+			verdict = "verified, but the content could not be decoded"
+		}
+		if !m.SentAt.IsZero() {
+			sent = m.SentAt.Format(time.RFC3339)
+		}
+		fmt.Fprintf(out, "evidence edit %d sent %s, %s (PRIVATE text): %q\n", i+1, sent, verdict, m.Text)
 	}
 }
 
