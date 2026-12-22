@@ -122,8 +122,7 @@ class EncryptedSender {
     void Function(Duration delay, void Function() run)? schedule,
     OutboxQuarantine? quarantine,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
-  }) : _quarantine =
-           quarantine ?? OutboxQuarantine(session: session, now: now),
+  }) : _quarantine = quarantine ?? OutboxQuarantine(session: session, now: now),
        _crypto = crypto,
        _receiver = receiver,
        _session = session,
@@ -230,6 +229,9 @@ class EncryptedSender {
   /// length than was asked (audit L6). A random-source failure propagates.
   /// Nothing is saved in any of these cases.
   ///
+  /// [replyToMessageId]: the message this one replies to, '' for none. It goes
+  /// inside the encrypted bytes; the server never sees it.
+  ///
   /// [control] (message controls) sends a control payload instead of a text:
   /// an edit, a delete for everyone or a disappearing-timer update, built by
   /// [MlsEnvelopeBuilder]; its report key is set here. The row then goes out
@@ -243,11 +245,16 @@ class EncryptedSender {
     required String text,
     String sharedPostId = '',
     pb.MessageMedia? media,
+    String replyToMessageId = '',
     pb.MessageContent? control,
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
     if (!isConversationId(conversationId)) {
       throw ArgumentError('Invalid conversation id.');
+    }
+    // Message ids have the shape of conversation ids.
+    if (replyToMessageId.isNotEmpty && !isConversationId(replyToMessageId)) {
+      throw ArgumentError('Invalid message id.');
     }
     final Uint8List reportKey;
     final String key;
@@ -280,6 +287,7 @@ class EncryptedSender {
           text: text,
           sharedPostId: sharedPostId,
           media: media,
+          replyToMessageId: replyToMessageId,
           reportKey: reportKey,
           ttlSeconds: ttl,
         );

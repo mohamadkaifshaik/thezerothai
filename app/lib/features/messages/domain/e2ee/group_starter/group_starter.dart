@@ -739,8 +739,12 @@ class GroupStarter {
     required String text,
     String sharedPostId = '',
     pb.MessageMedia? media,
+    String replyToMessageId = '',
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
+    if (replyToMessageId.isNotEmpty && !isConversationId(replyToMessageId)) {
+      throw ArgumentError('Invalid message id.');
+    }
     if (peerUserId.isEmpty) throw ArgumentError('A start needs a peer.');
     if (conversationId != null && !isConversationId(conversationId)) {
       throw ArgumentError('Invalid conversation id.');
@@ -770,6 +774,7 @@ class GroupStarter {
         text: text,
         sharedPostId: sharedPostId,
         media: media,
+        replyToMessageId: replyToMessageId,
       );
     } on ArgumentError {
       rethrow;

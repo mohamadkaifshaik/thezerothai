@@ -431,6 +431,11 @@ type Config struct {
 	// stored on the device before it is sent. The server only tells the app (it gates no RPC). Coupled to FEATURE_GROUPS.
 	// FEATURE_GROUPS_OUTBOX[_ALLOWLIST|_PERCENT]; default off.
 	FeatureGroupsOutbox flags.Spec
+	// FeatureDMReplies is the flag (wire name `dm_replies`) of replies in encrypted one-to-one chats: whether the app offers
+	// to start one. The reply is inside the ciphertext, so the server only tells the app (it gates no RPC), and an app shows
+	// a received reply whatever the flag says. Coupled to FEATURE_MESSAGING. FEATURE_DM_REPLIES[_ALLOWLIST|_PERCENT];
+	// default off.
+	FeatureDMReplies flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1552,6 +1557,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureDMReplies, err := flags.LoadSpec("DM_REPLIES", "dm_replies", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1761,6 +1770,7 @@ func Load() (Config, error) {
 		FeatureGroups:                featureGroups,
 		FeatureGroupsReset:           featureGroupsReset,
 		FeatureGroupsOutbox:          featureGroupsOutbox,
+		FeatureDMReplies:             featureDMReplies,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

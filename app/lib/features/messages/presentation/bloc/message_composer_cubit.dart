@@ -12,6 +12,7 @@ import '../../data/message_outbox.dart';
 import '../../data/messaging_repository.dart';
 import '../../domain/chat_images.dart'
     show kPhotosEncryptedOnly, photoCaptionOf;
+import '../../domain/message_replies.dart' show kRepliesEncryptedOnly;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_text_rules.dart';
 import '../messaging_error_messages.dart' show kComposerOwnRefusal;
@@ -29,6 +30,8 @@ class MessageComposerState {
     this.refusedProblem = SendProblem.none,
     this.refusedVaultBlocked = false,
     this.sendPending = false,
+    this.replyToMessageId = '',
+    this.replyTurn = 0,
   });
 
   /// The D9 reading of what is typed (the same rules as posts).
@@ -64,6 +67,14 @@ class MessageComposerState {
   /// state, with no row: the text stays in the field until the answer.
   final bool sendPending;
 
+  /// The message the next send replies to ('' for none). Its id only: what it
+  /// says is read from the thread, so no readable text is kept here.
+  final String replyToMessageId;
+
+  /// Counts [MessageComposerCubit.startReply]: each one moves the focus to the
+  /// field, one for the same message too.
+  final int replyTurn;
+
   bool get isSending =>
       sendPending || outgoing.any((m) => m.status == OutgoingStatus.sending);
 
@@ -79,6 +90,8 @@ class MessageComposerState {
     SendProblem? refusedProblem,
     bool? refusedVaultBlocked,
     bool? sendPending,
+    String? replyToMessageId,
+    int? replyTurn,
     bool clearError = false,
   }) => MessageComposerState(
     draft: draft ?? this.draft,
@@ -93,6 +106,8 @@ class MessageComposerState {
         ? (refusedVaultBlocked ?? false)
         : (refusedVaultBlocked ?? this.refusedVaultBlocked),
     sendPending: sendPending ?? this.sendPending,
+    replyToMessageId: replyToMessageId ?? this.replyToMessageId,
+    replyTurn: replyTurn ?? this.replyTurn,
   );
 }
 
@@ -135,6 +150,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     bool Function()? vaultNotOpen,
     required bool Function() encryptionRequired,
     bool Function()? encryptedChat,
+    bool Function(String messageId)? replyable,
     this.onConversationCreated,
     this.onActivity,
     this.onSent,
@@ -155,6 +171,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
        _vaultNotOpen = vaultNotOpen,
        _encryptionRequired = encryptionRequired,
        _encryptedChat = encryptedChat,
+       _replyable = replyable,
        _conversationId = conversationId,
        _uuid = uuid ?? const Uuid(),
        _outbox = outbox.lease(),
@@ -247,6 +264,34 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
   /// its drafts take up to 4,000 characters ([analyzeMessageDraft]).
   final bool Function()? _encryptedChat;
 
+  /// Whether the thread still shows a message to reply to, asked at each send
+  /// (null: never): a reply to a message that is gone goes out as an ordinary
+  /// one.
+  final bool Function(String messageId)? _replyable;
+
+  /// The next send replies to [messageId]. Nothing without a port: only an
+  /// encrypted message can say what it replies to.
+  void startReply(String messageId) {
+    if (_encrypted == null) return;
+    emit(
+      state.copyWith(
+        replyToMessageId: messageId,
+        replyTurn: state.replyTurn + 1,
+      ),
+    );
+    onActivity?.call();
+  }
+
+  void cancelReply() {
+    if (state.replyToMessageId.isEmpty) return;
+    emit(state.copyWith(replyToMessageId: ''));
+  }
+
+  String _replyNow() {
+    final id = state.replyToMessageId;
+    return id.isNotEmpty && (_replyable?.call(id) ?? false) ? id : '';
+  }
+
   PostDraft _analyze(String raw) => analyzeMessageDraft(
     raw,
     encrypted: _encrypted != null && (_encryptedChat?.call() ?? false),
@@ -297,7 +342,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     final key = _keyFor(text);
     final port = _encrypted;
     if (port != null) {
-      await _sendThroughPort(port, key, text);
+      await _sendThroughPort(port, key, text, replyTo: _replyNow());
       return;
     }
     await _sendPlain(key, text);
@@ -336,10 +381,14 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
   /// [retried] is the failed row being retried: it shows as sending while the
   /// port answers and is restored on a refusal or a throw, it keeps its place,
   /// and the field is left alone.
+  ///
+  /// [replyTo] is the message it replies to; a refusal or a throw gives it back
+  /// with the text.
   Future<void> _sendThroughPort(
     EncryptedMessaging port,
     String key,
     String text, {
+    required String replyTo,
     OutgoingMessage? retried,
   }) async {
     final id = _conversationId;
@@ -371,6 +420,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
                   localId: key,
                   text: text,
                   status: OutgoingStatus.sending,
+                  replyToMessageId: replyTo,
                 ),
               ]
             : _replace(
@@ -380,13 +430,24 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
                   clearError: true,
                 ),
               ),
+        replyToMessageId: retried == null ? '' : null,
         clearError: true,
       ),
     );
     onActivity?.call();
+    // The reply comes back with the text, not over one begun meanwhile.
+    String? replyBack() =>
+        retried == null && replyTo.isNotEmpty && state.replyToMessageId.isEmpty
+        ? replyTo
+        : null;
     final SendOutcome outcome;
     try {
-      outcome = await port.send(to: to, localId: key, text: text);
+      outcome = await port.send(
+        to: to,
+        localId: key,
+        text: text,
+        replyToMessageId: replyTo,
+      );
     } on Object catch (error, stack) {
       // Never the thrown object: an ArgumentError can carry what was typed.
       onUnexpectedError?.call(StateError('send'), stack);
@@ -417,6 +478,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
           outgoing: retried == null
               ? _replace(key, null)
               : _replace(key, retried),
+          replyToMessageId: replyBack(),
           error: error is ArgumentError
               ? const ValidationException('That message cannot be sent.')
               : const UnknownApiException('Something went wrong.'),
@@ -488,6 +550,25 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         // it did, nothing goes out in plaintext and the optimistic/retried
         // row becomes failed via `_refuseUnderRequired`.
         if (_plaintextRefused(key, retried: retried)) return;
+        if (replyTo.isNotEmpty) {
+          // A plaintext message has no place for it: nothing goes out as
+          // something else than what was written.
+          emit(
+            state.copyWith(
+              sendPending: false,
+              draft: retried == null && state.draft.text.isEmpty
+                  ? _analyze(text)
+                  : null,
+              outgoing: _replace(key, retried),
+              replyToMessageId: replyBack(),
+              error: const ValidationException(
+                kRepliesEncryptedOnly,
+                field: kComposerOwnRefusal,
+              ),
+            ),
+          );
+          return;
+        }
         if (!fitsPlaintextMessage(text)) {
           // Longer than a plaintext chat takes (the chat was thought
           // encrypted): nothing goes out; the text comes back to the field.
@@ -528,6 +609,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
                     key,
                     error is CannotMessageException ? null : retried,
                   ),
+            replyToMessageId: replyBack(),
             refusedProblem: outcome.problem,
             refusedVaultBlocked:
                 outcome.problem == SendProblem.blocked &&
@@ -560,6 +642,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
     final id = _conversationId;
     if (port == null || id == null || state.isSending) return;
     final caption = state.draft.canPost ? photoCaptionOf(state.draft.text) : '';
+    final replyTo = _replyNow();
     emit(state.copyWith(sendPending: true, clearError: true));
     onActivity?.call();
     final SendOutcome outcome;
@@ -569,6 +652,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
         localId: _uuid.v4(),
         text: caption,
         media: media,
+        replyToMessageId: replyTo,
       );
     } on Object catch (_, stack) {
       // Never the thrown object: an ArgumentError can carry what was typed.
@@ -592,6 +676,7 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
             draft: caption.isNotEmpty && state.draft.text == caption
                 ? analyzePostDraft('')
                 : null,
+            replyToMessageId: state.replyToMessageId == replyTo ? '' : null,
           ),
         );
         onActivity?.call();
@@ -679,7 +764,13 @@ class MessageComposerCubit extends Cubit<MessageComposerState> {
       // the conversation become encrypted): never plaintext around the port.
       // A not-encrypted or refused answer saved nothing, so the id is free.
       emit(state.copyWith(degraded: false, clearError: true));
-      await _sendThroughPort(port, entry.localId, entry.text, retried: entry);
+      await _sendThroughPort(
+        port,
+        entry.localId,
+        entry.text,
+        replyTo: entry.replyToMessageId,
+        retried: entry,
+      );
       return;
     }
     // No port: today's plaintext retry, never under `e2ee_required`.

@@ -794,3 +794,27 @@ func TestFeatureRegistry_GroupsFlagsNeedGroups(t *testing.T) {
 		}
 	}
 }
+
+// dm_replies is effective only where messaging is: GetMe names it to the app, which offers replies by it. Unset, it is off.
+func TestFeatureRegistry_DMRepliesNeedsMessaging(t *testing.T) {
+	for _, tc := range []struct {
+		messaging, replies string
+		want               bool
+	}{{"on", "", false}, {"on", "on", true}, {"off", "on", false}} {
+		t.Run(fmt.Sprintf("messaging=%s replies=%q", tc.messaging, tc.replies), func(t *testing.T) {
+			for env, mode := range map[string]string{"FEATURE_MESSAGING": tc.messaging, "FEATURE_DM_REPLIES": tc.replies} {
+				t.Setenv(env, mode)
+				t.Setenv(env+"_ALLOWLIST", "")
+				t.Setenv(env+"_PERCENT", "")
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			reg := featureRegistry(cfg)
+			if got := reg.Enabled("uid-a", messaging.RepliesFlagName); got != tc.want || slices.Contains(reg.EnabledFeatures("uid-a"), messaging.RepliesFlagName) != tc.want {
+				t.Errorf("enabled %v, want %v (GetMe alike)", got, tc.want)
+			}
+		})
+	}
+}

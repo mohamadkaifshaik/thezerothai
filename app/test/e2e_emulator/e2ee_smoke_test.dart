@@ -88,6 +88,8 @@ void _scenario() {
   final two = text('two');
   final three = text('three');
   final four = text('four');
+  final quoted = text('quoted');
+  final reply = text('reply');
   final fiveA = text('five-a');
   final fiveB = text('five-b');
   final six = text('six');
@@ -106,6 +108,8 @@ void _scenario() {
     two,
     three,
     four,
+    quoted,
+    reply,
     fiveA,
     fiveB,
     six,
@@ -404,6 +408,69 @@ void _scenario() {
     expect(onA1.state, EncryptedMessageState.visible);
     expect(onA1.check, MessageCheck.ok);
   });
+
+  step(
+    '4a',
+    'B1 replies to A2: every device quotes its own copy, until '
+        'it is deleted',
+    ['4'],
+    () async {
+      final original = a2.thread(conv).withText(four).single.id;
+      // One of its own, so that the later steps keep theirs.
+      await a2.port.send(
+        to: ThreadRef.conversation(conv),
+        localId: SmokeWorld.newKey(),
+        text: quoted,
+        replyToMessageId: original,
+      );
+      final devices = [a1, a2, b1];
+      Future<void> nudge() async {
+        for (final d in devices) {
+          d.push(conv);
+        }
+      }
+
+      await w.eventually(
+        'the first is there',
+        () async => devices.every(
+          (d) => d.thread(conv).showsOnce(quoted, mine: d != b1),
+        ),
+        nudge: nudge,
+      );
+      for (final d in devices) {
+        final quote = d.thread(conv).withText(quoted).single.quote!;
+        expect((quote.kind, quote.text), (ReplyQuoteKind.text, four));
+        expect(quote.mine, d != b1, reason: d.name);
+      }
+
+      final target = b1.thread(conv).withText(quoted).single.id;
+      final out = await b1.port.send(
+        to: ThreadRef.conversation(conv),
+        localId: SmokeWorld.newKey(),
+        text: reply,
+        replyToMessageId: target,
+      );
+      expect(out.kind, SendOutcomeKind.queued);
+      Future<void> everyone(String what, ReplyQuoteKind kind, String says) =>
+          w.eventually(what, () async {
+            for (final d in devices) {
+              final m = d.thread(conv).withText(reply);
+              final quote = m.length == 1 ? m.single.quote : null;
+              if (quote?.kind != kind || quote?.text != says) return false;
+            }
+            return true;
+          }, nudge: nudge);
+      await everyone('all three quote it', ReplyQuoteKind.text, quoted);
+
+      // Not an edit: the devices' clocks run ahead here, past the time to edit
+      // (encrypted_messaging_replies_test.dart has it).
+      expect(
+        await a2.port.deleteForEveryone(conv, target),
+        MessageControlResult.done,
+      );
+      await everyone('the quote is gone', ReplyQuoteKind.gone, '');
+    },
+  );
 
   step(
     '5',

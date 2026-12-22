@@ -16,6 +16,7 @@ import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
 import '../../../../core/network/app_exception.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/message_replies.dart' show kReplyLabel;
 import '../../domain/message_controls.dart';
 import '../e2ee/encrypted_thread_items.dart';
 import '../e2ee/encryption_copy.dart';
@@ -212,6 +213,7 @@ class MessageBubble extends StatelessWidget {
        senderColor = null,
        quote = null,
        onOpenQuote = null,
+       onReply = null,
        warning = null,
        leading = null,
        reactions = const [],
@@ -226,7 +228,8 @@ class MessageBubble extends StatelessWidget {
   /// its status under the bubble and, only when the problem is retryable, is a
   /// button calling [onRetry] with the row id. [onReport] is honoured only for
   /// a peer's visible message with `canReport`. A shared post is drawn from its
-  /// id alone (nothing is fetched); [onOpenPost] is what opens it.
+  /// id alone (nothing is fetched); [onOpenPost] is what opens it. [quote] is
+  /// the message this one replies to; tapping it calls [onOpenQuote].
   MessageBubble.encrypted({
     super.key,
     required DecryptedMessage entry,
@@ -244,14 +247,15 @@ class MessageBubble extends StatelessWidget {
     this.onDiscard,
     this.onToggleReaction,
     this.photo,
+    this.quote,
+    this.onOpenQuote,
+    this.onReply,
     DateTime? seenAt,
   }) : _data = _BubbleData.fromEntry(entry),
        seenAt = seenAt ?? entry.seenAt,
        reactions = entry.reactions,
        senderLabel = null,
        senderColor = null,
-       quote = null,
-       onOpenQuote = null,
        warning = null,
        leading = null;
 
@@ -285,6 +289,7 @@ class MessageBubble extends StatelessWidget {
     this.senderColor,
     this.quote,
     this.onOpenQuote,
+    this.onReply,
     this.warning,
     this.leading,
     this.reactions = const [],
@@ -331,6 +336,11 @@ class MessageBubble extends StatelessWidget {
 
   /// The message this one replies to, drawn as a tappable quote on top.
   final BubbleQuote? quote;
+
+  /// Starts a reply to this message: a button beside the bubble under a mouse,
+  /// R while the bubble has the focus, and an action for assistive technology.
+  /// (A swipe and the message menu are the screen's.) Null: none of them.
+  final VoidCallback? onReply;
 
   /// Jumps to [quote]'s message. Null: the quote is not tappable.
   final VoidCallback? onOpenQuote;
@@ -408,6 +418,9 @@ class MessageBubble extends StatelessWidget {
 
   /// Key of a reply quote's tap target.
   static const quoteKey = ValueKey('message-quote');
+
+  /// Key of the reply button beside a bubble under the mouse.
+  static const replyKey = ValueKey('message-hover-reply');
 
   @override
   Widget build(BuildContext context) {
@@ -524,6 +537,7 @@ class MessageBubble extends StatelessWidget {
     if (report != null || actions != null) {
       bubble = _ReportableBubble(
         onReport: (report ?? actions)!,
+        onReply: onReply,
         shape: shape,
         child: bubble,
       );
@@ -591,7 +605,7 @@ class MessageBubble extends StatelessWidget {
           : AlignmentDirectional.centerStart,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          return ConstrainedBox(
+          final message = ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: constraints.maxWidth.clamp(0.0, 270.0).toDouble(),
             ),
@@ -613,6 +627,7 @@ class MessageBubble extends StatelessWidget {
                         ?openQuote,
                     const CustomSemanticsAction(label: kOpenSharedPostLabel):
                         ?openPost,
+                    const CustomSemanticsAction(label: kReplyLabel): ?onReply,
                     if (report != null)
                       const CustomSemanticsAction(
                         label: kReportMessageLabel,
@@ -715,6 +730,11 @@ class MessageBubble extends StatelessWidget {
               ],
             ),
           );
+          final reply = onReply;
+          // Too narrow for a button beside the widest bubble: no mouse there.
+          return reply == null || constraints.maxWidth < 270 + _HoverReply.width
+              ? message
+              : _HoverReply(own: own, onReply: reply, child: message);
         },
       ),
     );
@@ -784,7 +804,7 @@ Widget _withHeader(
       if (quote != null)
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 6),
-          child: _QuoteBlock(
+          child: BubbleQuoteBlock(
             quote: quote,
             own: own,
             foreground: foreground,
@@ -808,10 +828,84 @@ Widget _withHeader(
   );
 }
 
+/// [child] (a bubble and its time), with a reply button beside it while a mouse
+/// is over the two. The button is on the side toward the middle of the thread
+/// and never taller than a bubble, so nothing moves when it comes. Not for
+/// touch, the keyboard or assistive technology: they have their own ways.
+class _HoverReply extends StatefulWidget {
+  const _HoverReply({
+    required this.own,
+    required this.onReply,
+    required this.child,
+  });
+
+  static const double width = AppSpacing.minTapTarget;
+  static const double _height = 36;
+
+  final bool own;
+  final VoidCallback onReply;
+  final Widget child;
+
+  @override
+  State<_HoverReply> createState() => _HoverReplyState();
+}
+
+class _HoverReplyState extends State<_HoverReply> {
+  bool _over = false;
+
+  void _set(bool over) {
+    if (over != _over) setState(() => _over = over);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final button = SizedBox(
+      width: _HoverReply.width,
+      height: _HoverReply._height,
+      child: !_over
+          ? null
+          : ExcludeSemantics(
+              child: ExcludeFocus(
+                child: Tooltip(
+                  message: kReplyLabel,
+                  child: InkResponse(
+                    key: MessageBubble.replyKey,
+                    radius: _HoverReply._height / 2,
+                    onTap: widget.onReply,
+                    child: Center(
+                      child: Icon(
+                        Icons.reply,
+                        size: 20,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+    );
+    return MouseRegion(
+      onEnter: (_) => _set(true),
+      onExit: (_) => _set(false),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.own) button,
+          Flexible(child: widget.child),
+          if (!widget.own) button,
+        ],
+      ),
+    );
+  }
+}
+
 /// The message a bubble replies to: a bar in the author's colour, the
 /// author's name and two lines of the text, on a tint of the bubble.
-class _QuoteBlock extends StatelessWidget {
-  const _QuoteBlock({
+class BubbleQuoteBlock extends StatelessWidget {
+  const BubbleQuoteBlock({
+    super.key,
     required this.quote,
     required this.own,
     required this.foreground,
@@ -873,7 +967,7 @@ class _QuoteBlock extends StatelessWidget {
   }
 }
 
-/// The message a bubble replies to, as [MessageBubble.group] draws it.
+/// The message a bubble replies to, as [MessageBubble] draws it.
 class BubbleQuote {
   const BubbleQuote({required this.author, required this.text, this.color});
 
@@ -1149,9 +1243,14 @@ class _ReportIntent extends Intent {
   const _ReportIntent();
 }
 
+class _ReplyIntent extends Intent {
+  const _ReplyIntent();
+}
+
 /// The ways to ask for the report menu on a peer's bubble: a long press
 /// or a secondary click anywhere on it, and from the keyboard Shift+F10, the
-/// context-menu key or Enter while the bubble has focus.
+/// context-menu key or Enter while the bubble has focus. R there starts a
+/// reply, where [onReply] is set.
 ///
 /// - Focus: the bubble is a tab stop only while it is reportable (this widget
 ///   exists only then, so a caller's own messages and tombstones never take
@@ -1163,11 +1262,13 @@ class _ReportIntent extends Intent {
 class _ReportableBubble extends StatefulWidget {
   const _ReportableBubble({
     required this.onReport,
+    required this.onReply,
     required this.shape,
     required this.child,
   });
 
   final void Function(Rect anchor) onReport;
+  final VoidCallback? onReply;
   final BorderRadiusGeometry shape;
   final Widget child;
 
@@ -1182,16 +1283,27 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
     SingleActivator(LogicalKeyboardKey.enter): _ReportIntent(),
     SingleActivator(LogicalKeyboardKey.numpadEnter): _ReportIntent(),
   };
+  static const _withReply = <ShortcutActivator, Intent>{
+    ..._shortcuts,
+    SingleActivator(LogicalKeyboardKey.keyR): _ReplyIntent(),
+  };
 
   bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
     final report = widget.onReport;
+    final reply = widget.onReply;
     return BrowserContextMenuGuard(
       child: FocusableActionDetector(
-        shortcuts: _shortcuts,
+        shortcuts: reply == null ? _shortcuts : _withReply,
         actions: {
+          _ReplyIntent: CallbackAction<_ReplyIntent>(
+            onInvoke: (_) {
+              reply?.call();
+              return null;
+            },
+          ),
           _ReportIntent: CallbackAction<_ReportIntent>(
             onInvoke: (_) {
               report(_globalRect(context));

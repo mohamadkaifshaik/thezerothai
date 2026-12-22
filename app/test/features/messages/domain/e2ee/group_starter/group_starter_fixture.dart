@@ -156,11 +156,13 @@ class GroupStarterFixture {
     String peer = bobRef,
     String? conversationId,
     String text = 'hello',
+    String replyToMessageId = '',
   }) => starter.startOrRoute(
     localId: localId,
     peerUserId: peer,
     conversationId: conversationId,
     text: text,
+    replyToMessageId: replyToMessageId,
   );
 
   /// Everything the start of [id] set going has ended.

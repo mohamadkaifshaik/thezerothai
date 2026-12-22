@@ -72,6 +72,81 @@ ConversationEncryptionState _of(ConversationCryptoState s) =>
     securityOf(s, usable: true).state;
 
 void main() {
+  group('quoteOf', () {
+    const id = 'abababababababababababababababab';
+    ReplyQuote of(StoredMessage? row, {int? cleared, int now = 9000000}) =>
+        quoteOf(id, row, clearedAtMicros: cleared, nowMicros: now);
+    const gone = ReplyQuote(messageId: id, kind: ReplyQuoteKind.gone);
+
+    test('a readable message: whose it is and its first line, cut', () {
+      expect(
+        of(_row(id: id, mine: true, content: _content('\n one \ntwo'))),
+        const ReplyQuote(
+          messageId: id,
+          kind: ReplyQuoteKind.text,
+          mine: true,
+          text: 'one',
+        ),
+      );
+      expect(
+        of(_row(id: id, content: _content('🙂' * 200))).text,
+        '🙂' * kPreviewTextMax,
+      );
+    });
+
+    test('a shared post has no text to show', () {
+      expect(
+        of(
+          _row(
+            id: id,
+            content: _content('look', shared: '123'),
+          ),
+        ),
+        const ReplyQuote(messageId: id, kind: ReplyQuoteKind.sharedPost),
+      );
+    });
+
+    test('gone: whatever the thread would not show as a readable message', () {
+      StoredMessage odd({
+        bool deletedForMe = false,
+        int controlKind = StoredMessageControlKind.none,
+        int? expiresAtMicros,
+      }) => StoredMessage(
+        conversationId: _c1,
+        messageId: id,
+        createdAtMicros: 5000000,
+        mine: false,
+        state: StoredMessageState.visible,
+        generation: 1,
+        epoch: 1,
+        content: _content('hello'),
+        deletedForMe: deletedForMe,
+        controlKind: controlKind,
+        expiresAtMicros: expiresAtMicros,
+      );
+      final cases = <String, ReplyQuote>{
+        'missing': of(null),
+        'deleted for me': of(odd(deletedForMe: true)),
+        'a reaction': of(odd(controlKind: StoredMessageControlKind.reaction)),
+        'expired': of(odd(expiresAtMicros: 9000000)),
+        'a system line': of(_row(id: id, kind: StoredMessageKind.system)),
+        'removed': of(_row(id: id, state: StoredMessageState.removed)),
+        'not decrypted': of(
+          _row(id: id, state: StoredMessageState.undecryptable),
+        ),
+        'not verified': of(_row(id: id, check: StoredMessageCheck.unverified)),
+        'wiped': of(_row(id: id, noContent: true)),
+        'cleared': of(_row(id: id), cleared: 5000000),
+      };
+      for (final MapEntry(:key, :value) in cases.entries) {
+        expect(value, gone, reason: key);
+      }
+      // The controls: one more moment, and one before.
+      expect(of(odd(expiresAtMicros: 9000001)).text, 'hello');
+      expect(of(_row(id: id), cleared: 4999999).text, 'hello');
+    });
+  });
+
   group('securityOf', () {
     test('states map in 5b\'s order, first that holds', () {
       final rows = <ConversationCryptoState, ConversationEncryptionState>{

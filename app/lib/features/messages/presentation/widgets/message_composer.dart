@@ -5,15 +5,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart';
 import '../../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
+import '../../domain/e2ee/conversation/thread_view.dart' show quoteOfEntry;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show SendProblem;
 import '../../domain/messaging_feature_gate.dart';
 import '../e2ee/encryption_error_messages.dart';
 import '../bloc/message_composer_cubit.dart';
 import '../bloc/thread_cubit.dart';
 import '../messaging_error_messages.dart';
-import '../thread_screen.dart' show ThreadReadOnlyLine, kMessagingReadOnlyText;
+import '../thread_replies.dart';
+import '../thread_screen.dart'
+    show ThreadReadOnlyLine, kMessagingReadOnlyText, peerLabel;
 import '../../domain/chat_images.dart';
+import '../../domain/message_replies.dart';
+import '../../../../core/theme/app_theme.dart';
 import 'chat_image.dart';
+import 'composer_banner.dart';
 import 'message_input_bar.dart';
 import 'messaging_access_builder.dart';
 
@@ -53,6 +59,8 @@ class _MessageComposerState extends State<MessageComposer> {
   /// A photo is being prepared and uploaded.
   bool _photoBusy = false;
 
+  final _focus = FocusNode(debugLabel: 'message composer');
+
   /// Why the last photo did not go (shown above the field until the next).
   String? _photoError;
 
@@ -90,6 +98,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -140,14 +149,19 @@ class _MessageComposerState extends State<MessageComposer> {
           );
         }
       },
-      child: BlocBuilder<MessageComposerCubit, MessageComposerState>(
+      child: BlocConsumer<MessageComposerCubit, MessageComposerState>(
+        listenWhen: (a, b) => a.replyTurn != b.replyTurn,
+        listener: (context, _) => _focus.requestFocus(),
         builder: (context, state) {
           final error = state.error;
+          final replying = _replying(context, state.replyToMessageId);
           final photos = encrypted && watchChatImages(context) != null;
           return MessageInputBar(
             onAttach: photos && cubit.canSendPhoto ? _sendPhoto : null,
             attachBusy: _photoBusy,
             controller: _controller,
+            focusNode: _focus,
+            onEscape: replying == null ? null : cubit.cancelReply,
             draft: state.draft,
             onChanged: cubit.textChanged,
             onSubmit: state.canSend ? _submit : null,
@@ -168,10 +182,38 @@ class _MessageComposerState extends State<MessageComposer> {
                   problem: state.refusedProblem,
                   vaultBlocked: state.refusedVaultBlocked,
                 ),
+              if (replying != null)
+                ComposerBanner(
+                  title: replying.title,
+                  text: replying.text,
+                  color: context.appColors.accentText,
+                  onClose: cubit.cancelReply,
+                ),
             ],
           );
         },
       ),
+    );
+  }
+
+  /// The banner of a reply to [messageId], read from the thread each time: an
+  /// original that is deleted or disappears takes the banner with it.
+  static ({String title, String text})? _replying(
+    BuildContext context,
+    String messageId,
+  ) {
+    final thread = context.select((ThreadCubit? t) {
+      final target = replyTarget(t?.state.entries ?? const [], messageId);
+      return target == null
+          ? null
+          : (target: target, peer: t!.state.conversation?.peer);
+    });
+    if (thread == null) return null;
+    final name = peerLabel(thread.peer);
+    final lines = replyLines(quoteOfEntry(thread.target), peerName: name);
+    return (
+      title: thread.target.mine ? kReplyingToYourself : replyingTo(name),
+      text: lines.text,
     );
   }
 }

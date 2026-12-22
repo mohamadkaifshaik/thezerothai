@@ -2261,6 +2261,34 @@ variable "feature_groups_reset_percent" {
   }
 }
 
+variable "feature_dm_replies" {
+  description = "FEATURE_DM_REPLIES rollout mode for replies in encrypted one-to-one chats (whether the app offers to start one; no RPC checks it, coupled to messaging): off | allowlist | percent | on. Default off. A received reply is shown in every mode. Ceiling in scripts/promotion/flag-ceiling.json: prod off."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_dm_replies)
+    error_message = "feature_dm_replies must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_dm_replies_allowlist" {
+  description = "FEATURE_DM_REPLIES_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_dm_replies_percent" {
+  description = "FEATURE_DM_REPLIES_PERCENT: 0-100, only meaningful when feature_dm_replies = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_dm_replies_percent >= 0 && var.feature_dm_replies_percent <= 100 && floor(var.feature_dm_replies_percent) == var.feature_dm_replies_percent
+    error_message = "feature_dm_replies_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_groups_outbox" {
   description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: prod allowlist of at most 6."
   type        = string

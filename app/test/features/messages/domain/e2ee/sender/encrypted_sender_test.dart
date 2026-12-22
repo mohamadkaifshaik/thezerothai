@@ -398,6 +398,7 @@ void main() {
         conversationId: _c1,
         text: 'hello sealed text',
         sharedPostId: 'post-9',
+        replyToMessageId: 'ab' * 16,
       );
       final row = (await outbox()).single;
       expect(row.stage, OutboxStage.plain);
@@ -413,6 +414,7 @@ void main() {
       final content = decodeMessageContentLenient(row.content);
       expect(content.text, 'hello sealed text');
       expect(content.sharedPostId, 'post-9');
+      expect(content.replyToMessageId, 'ab' * 16);
       expect(content.reportKey, hasLength(kReportKeyBytes));
       // Sealed: the stored bytes hold none of the text.
       final raw = await rig.device.db
@@ -486,6 +488,23 @@ void main() {
       rig.device.onConfirmStored = null;
       await drain();
       expect((await stored()).single.messageId, encrypted.expectedMessageId);
+    });
+
+    test('a reply to something that is not a message id is refused, and '
+        'nothing is stored', () async {
+      await setUpJoined();
+      for (final id in ['x', 'AB' * 16, '../../etc', 'ab' * 17]) {
+        await expectLater(
+          rig.sender.enqueue(
+            localId: 'l1',
+            conversationId: _c1,
+            text: 'hello',
+            replyToMessageId: id,
+          ),
+          throwsArgumentError,
+        );
+      }
+      expect(await outbox(), isEmpty);
     });
 
     test('content over 4096 bytes is refused before anything is '
@@ -999,7 +1018,14 @@ void main() {
           'rig',
         );
       };
-      await send('l1', 'again');
+      final original = 'a1' * 16;
+      await rig.sender.enqueue(
+        localId: 'l1',
+        conversationId: _c1,
+        text: 'again',
+        replyToMessageId: original,
+      );
+      await rig.sender.settled(_c1);
       final first = rig.server.sends.single;
       expect(first.pair, const MlsPair(1, 1));
       final plain = (await outbox()).single;
@@ -1029,6 +1055,11 @@ void main() {
       final m = (await stored()).single;
       expect(m.messageId, expectedMessageId('user-a', second.key));
       expect(textOf(m.content!), 'again');
+      expect(
+        decodeMessageContentLenient(m.content!).replyToMessageId,
+        original,
+        reason: 'encrypted again, and still that reply',
+      );
       expect((m.generation, m.epoch), (1, 2));
     });
 
@@ -2398,6 +2429,8 @@ void main() {
               localId: 'k$round-$i',
               conversationId: _c1,
               text: 'round $round text $i',
+              // The second is a reply.
+              replyToMessageId: i == 2 ? 'a1' * 16 : '',
             );
             written++;
           } on Object {
@@ -2426,12 +2459,17 @@ void main() {
                 when t.startsWith('round $round '))
               t,
         ];
-        expect(
-          texts.toSet(),
-          {for (var i = 1; i <= written; i++) 'round $round text $i'},
-          reason: 'write $at',
-        );
+        expect(texts.toSet(), {
+          for (var i = 1; i <= written; i++) 'round $round text $i',
+        }, reason: 'write $at');
         expect(texts, hasLength(written), reason: 'write $at: once each');
+        for (final m in await stored()) {
+          final content = decodeMessageContentLenient(m.content!);
+          expect(
+            content.replyToMessageId,
+            content.text.endsWith('text 2') ? 'a1' * 16 : '',
+          );
+        }
       }
       final byKey = <String, RigSend>{};
       for (final s in rig.server.sends) {

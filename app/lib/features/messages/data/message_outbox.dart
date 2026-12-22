@@ -28,6 +28,7 @@ class OutgoingMessage {
     required this.status,
     this.error,
     this.sent,
+    this.replyToMessageId = '',
   });
 
   /// The idempotency key of this intent: also the row's stable key.
@@ -38,6 +39,10 @@ class OutgoingMessage {
 
   /// The server's message once [status] is [OutgoingStatus.sent].
   final pb.Message? sent;
+
+  /// The message this one replies to ('' for none). In memory only: after a
+  /// restart the text comes back without it.
+  final String replyToMessageId;
 
   OutgoingMessage copyWith({
     OutgoingStatus? status,
@@ -50,6 +55,7 @@ class OutgoingMessage {
     status: status ?? this.status,
     error: clearError ? null : (error ?? this.error),
     sent: sent ?? this.sent,
+    replyToMessageId: replyToMessageId,
   );
 }
 

@@ -118,6 +118,39 @@ sealed class ThreadEntry {
   final DateTime at; // display time (UTC)
 }
 
+enum ReplyQuoteKind {
+  text, // [ReplyQuote.text] is what the original says now
+  sharedPost, // the original shares a post: it has no text to show
+  gone, // deleted, expired, cleared, never received or not verified: nothing of it is told
+}
+
+/// What a message replies to, looked up in THIS device's vault when the thread is read. Never what the sender says the
+/// original was: the sender names an id and nothing else. Compares by value; no `toString` (it holds readable text).
+final class ReplyQuote {
+  const ReplyQuote({
+    required this.messageId,
+    required this.kind,
+    this.mine = false,
+    this.text = '',
+  });
+
+  final String messageId;
+  final ReplyQuoteKind kind;
+  final bool mine; // whose the original is; false when gone
+  final String text; // one line, '' unless [kind] is text
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReplyQuote &&
+      other.messageId == messageId &&
+      other.kind == kind &&
+      other.mine == mine &&
+      other.text == text;
+
+  @override
+  int get hashCode => Object.hash(messageId, kind, mine, text);
+}
+
 final class DecryptedMessage extends ThreadEntry {
   const DecryptedMessage({
     required super.id,
@@ -141,7 +174,42 @@ final class DecryptedMessage extends ThreadEntry {
     this.editedAt,
     this.reactions = const [],
     this.needsUpdate = false,
+    this.replyToMessageId = '',
+    this.quote,
   });
+
+  /// The message this one replies to: a message id, or '' (no reply, or an id that is none).
+  final String replyToMessageId;
+
+  /// That message as this device has it. Set by [EncryptedMessaging.watchThread] on every entry with a
+  /// [replyToMessageId]; null elsewhere.
+  final ReplyQuote? quote;
+
+  DecryptedMessage withQuote(ReplyQuote? quote) => DecryptedMessage(
+    id: id,
+    at: at,
+    mine: mine,
+    state: state,
+    check: check,
+    text: text,
+    sharedPostId: sharedPostId,
+    media: media,
+    progress: progress,
+    problem: problem,
+    error: error,
+    canReport: canReport,
+    waitingToDecrypt: waitingToDecrypt,
+    checkDetail: checkDetail,
+    deliveryState: deliveryState,
+    deliveredAt: deliveredAt,
+    seenAt: seenAt,
+    expiresAt: expiresAt,
+    editedAt: editedAt,
+    reactions: reactions,
+    needsUpdate: needsUpdate,
+    replyToMessageId: replyToMessageId,
+    quote: quote,
+  );
 
   /// Content of a type this build does not know: it has no text here, and is
   /// shown as "update the app".
@@ -499,12 +567,16 @@ abstract interface class EncryptedMessaging {
   /// C1, H1). The idempotency key on the wire is
   /// the pipeline's own, never [localId]. Throws ArgumentError for a text over the content limit or a [localId] that
   /// is already an unsent row (programming errors: the composer's own length limit keeps text under it).
+  ///
+  /// [replyToMessageId]: the delivered message this one replies to, '' for none (an ArgumentError when it is not a
+  /// message id). It travels only inside the encryption.
   Future<SendOutcome> send({
     required ThreadRef to,
     required String localId,
     required String text,
     String sharedPostId = '',
     pb.MessageMedia? media,
+    String replyToMessageId = '',
   });
 
   /// The user tapped a "Not sent. Tap to retry" row. An unknown id is a no-op.

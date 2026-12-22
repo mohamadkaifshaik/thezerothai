@@ -22,6 +22,7 @@ import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/encryption_copy.dart' show unsentDiscardText;
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
+import '../../presentation/widgets/composer_banner.dart';
 import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
@@ -693,6 +694,11 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                           onSubmit: blocked || state.sending || !draft.canPost
                               ? null
                               : () => _submit(cubit),
+                          onEscape: _editing != null
+                              ? () => setState(_endEdit)
+                              : _replyTo != null
+                              ? () => setState(() => _replyTo = null)
+                              : null,
                           hintText: thread.repair != null
                               ? kGroupRepairHint
                               : thread.encrypted
@@ -713,14 +719,14 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                             if (_photoError != null)
                               MessageInputErrorLine(text: _photoError!),
                             if (_editing != null)
-                              _ComposerBanner(
+                              ComposerBanner(
                                 title: 'Editing message',
                                 text: _editing!.text,
                                 color: context.appColors.accentText,
                                 onClose: () => setState(_endEdit),
                               )
                             else if (_replyTo != null)
-                              _ComposerBanner(
+                              ComposerBanner(
                                 title: _replyTo!.mine
                                     ? 'Replying to yourself'
                                     : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
@@ -939,6 +945,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       onOpenQuote: replyId.isEmpty
           ? null
           : () => unawaited(_reveal(cubit, replyId)),
+      onReply: !placeholder && _canSend(thread)
+          ? () => _startReply(item)
+          : null,
       warning: item.unverified ? kGroupMessageUnverified : null,
       reactions: item.reactions,
       photo: item.media == null || placeholder
@@ -1256,65 +1265,6 @@ class _JumpButton extends StatelessWidget {
             onPressed: onPressed,
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Above the composer: what is being replied to or edited, with a close.
-class _ComposerBanner extends StatelessWidget {
-  const _ComposerBanner({
-    required this.title,
-    required this.text,
-    required this.color,
-    required this.onClose,
-  });
-
-  final String title;
-  final String text;
-  final Color color;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: 12, end: 4, top: 4),
-      child: Row(
-        children: [
-          Container(width: 3, height: 36, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close),
-            tooltip: 'Cancel',
-            onPressed: onClose,
-          ),
-        ],
       ),
     );
   }

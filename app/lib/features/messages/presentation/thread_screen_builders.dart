@@ -238,7 +238,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
     final conversation = state.conversation;
     final peer = conversation?.peer;
     // The thread's own copy keeps its bare '@' when there is no handle.
-    final label = _peerLabel(peer);
+    final label = peerLabel(peer);
     final peerName = label.isEmpty ? '@' : label;
     final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
     final seenId = _seenMessageId(state, conversation);
@@ -299,6 +299,16 @@ extension _ThreadViewBuilders on _ThreadViewState {
                               context.read<MessageComposerCubit>().retry(id),
                             ),
                             topGap: olderIsOwn ? AppSpacing.xs : AppSpacing.sm,
+                            quote: switch (replyTarget(
+                              state.entries,
+                              row.replyToMessageId,
+                            )) {
+                              null => null,
+                              final m => replyLines(
+                                quoteOfEntry(m),
+                                peerName: peerName,
+                              ),
+                            },
                           ),
                         );
                       }
@@ -364,9 +374,10 @@ extension _ThreadViewBuilders on _ThreadViewState {
                           DaySeparatorItem() => _DaySeparator(
                             label: formatDaySeparator(item.day, _now),
                           ),
-                          EncryptedMessageItem() => _highlighted(
-                            item.message.id,
-                            MessageBubble.encrypted(
+                          EncryptedMessageItem() => _replyable(
+                            state,
+                            item.message,
+                            (reply) => MessageBubble.encrypted(
                               entry: item.message,
                               peerName: peerName,
                               now: _now,
@@ -385,6 +396,21 @@ extension _ThreadViewBuilders on _ThreadViewState {
                               onRetry: _retryEncrypted,
                               onDiscard: (id) =>
                                   unawaited(_discardEncrypted(id)),
+                              onReply: reply,
+                              quote: switch (item.message.quote) {
+                                null => null,
+                                final q => replyLines(q, peerName: peerName),
+                              },
+                              onOpenQuote: switch (item.message.quote) {
+                                null ||
+                                ReplyQuote(kind: ReplyQuoteKind.gone) => null,
+                                final q => () => unawaited(
+                                  _reveal(
+                                    q.messageId,
+                                    notReached: kReplyTooFarBack,
+                                  ),
+                                ),
+                              },
                               photo: _photoOf(
                                 cubit.conversationId,
                                 item.message,
@@ -515,6 +541,19 @@ extension _ThreadViewBuilders on _ThreadViewState {
       }
     }
     return null;
+  }
+
+  /// The bubble of [message], which a swipe replies to where that can be done.
+  Widget _replyable(
+    ThreadState state,
+    DecryptedMessage message,
+    Widget Function(VoidCallback? reply) bubble,
+  ) {
+    final reply = _canReply(state, message) ? () => _startReply(message) : null;
+    return _highlighted(
+      message.id,
+      SwipeToReply(onReply: reply, child: bubble(reply)),
+    );
   }
 
   /// [bubble] of message [id], tinted while it is the search target.

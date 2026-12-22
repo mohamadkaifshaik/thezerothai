@@ -1714,6 +1714,62 @@ class _Starts extends GroupStarterFixture {
         expect((await rows()).single.lastError, 'FeatureDisabledException');
       });
 
+      test('a reply keeps what it replies to on each way out: with the start, '
+          'behind it, and in a group that appeared meanwhile', () async {
+        String repliesTo(Uint8List? content) =>
+            decodeMessageContentLenient(content!).replyToMessageId;
+        final first = 'a1' * 16;
+        final second = 'b2' * 16;
+        final third = 'c3' * 16;
+
+        gate = Completer<void>();
+        await start(replyToMessageId: first);
+        await start(
+          localId: 'local-2',
+          text: 'second',
+          replyToMessageId: second,
+        );
+        expect(
+          {for (final r in await rows()) r.localId: repliesTo(r.content)},
+          {'local-1': first, 'local-2': second},
+        );
+        gate!.complete();
+        await done();
+
+        // Another device's start is joined while this one claims.
+        final carol = await RigPeer.create('carol');
+        person('ref-carol', c2, [carol]);
+        final answer = rig.keys.claims['ref-carol']!;
+        rig.keys.claims['ref-carol'] = () async {
+          await rig.offer(c2, carol);
+          await rig.crypto.processWelcomes();
+          return answer();
+        };
+        final r = await start(
+          localId: 'local-3',
+          peer: 'ref-carol',
+          replyToMessageId: third,
+        );
+        expect(r.result, StartResult.joinedExisting);
+        await done(c2);
+
+        expect(
+          {
+            for (final id in [c1, c2])
+              for (final m in await rig.device.vault.messages(id))
+                repliesTo(m.content),
+          },
+          {first, second, third},
+        );
+        expect(await rows(), isEmpty);
+
+        await expectLater(
+          start(localId: 'local-4', replyToMessageId: 'not-an-id'),
+          throwsArgumentError,
+        );
+        expect(await rows(), isEmpty);
+      });
+
       test('text typed while provisional waits at stage plain and goes out '
           'after success', () async {
         gate = Completer<void>();
