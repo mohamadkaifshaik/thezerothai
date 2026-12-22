@@ -15,10 +15,11 @@ Future<(VaultSession, VaultDatabase)> openVaultSession({
   VaultDatabase? db,
   String launchId = 'launch',
   DateTime Function() now = DateTime.now,
+  FakeVaultCipher? cipher,
 }) async {
   final database = db ?? VaultDatabase.forTesting(NativeDatabase.memory());
   final session = VaultSession(
-    openCipher: (uid, {required create}) async => FakeVaultCipher(),
+    openCipher: (uid, {required create}) async => cipher ?? FakeVaultCipher(),
     openVault:
         ({required uid, required cipher, expectedStorage, required create}) =>
             openVaultOnDatabase(

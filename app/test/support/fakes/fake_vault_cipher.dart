@@ -42,6 +42,12 @@ class FakeVaultCipher implements VaultCipher {
   int sealCalls = 0;
   int openCalls = 0;
 
+  /// The same by seal label (`table.column`).
+  final Map<String, int> opened = {};
+
+  /// How many messages were decrypted from the vault.
+  int get messagesOpened => opened['vault_messages.content'] ?? 0;
+
   /// Simulates a lost key: from now on this cipher seals and opens under
   /// another key, so every value sealed before fails to open.
   void switchToWrongKey() => _key = utf8.encode('wrong-key');
@@ -97,6 +103,7 @@ class FakeVaultCipher implements VaultCipher {
   Future<Uint8List> open(String table, String rowKey, Uint8List sealed) async {
     _guard();
     openCalls++;
+    opened[table] = (opened[table] ?? 0) + 1;
     if (sealed.length < 28) throw const VaultRowException();
     final aad = vaultRowAad(table, rowKey);
     final nonce = sealed.sublist(0, 12);

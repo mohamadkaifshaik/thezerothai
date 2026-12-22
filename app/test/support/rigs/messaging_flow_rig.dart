@@ -451,6 +451,7 @@ class MessagingFlowRig {
     List<BlocProvider<dynamic>> extraBlocs = const [],
     EncryptedMessaging? encrypted,
     EncryptionDevice? device,
+    bool settle = true,
   }) async {
     final auth = _auth = _MockAuthBloc();
     final onboarding = _MockOnboardingBloc();
@@ -535,7 +536,7 @@ class MessagingFlowRig {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    if (settle) await tester.pumpAndSettle();
   }
 
   /// Registers the device for push (Android, granted), as the app does once

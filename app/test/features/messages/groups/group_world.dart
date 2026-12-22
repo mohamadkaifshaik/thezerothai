@@ -25,6 +25,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as tpb;
 
 import '../../../support/fakes/fake_crypto_engine.dart';
+import '../../../support/fakes/fake_vault_cipher.dart';
 import '../../../support/rigs/vault_session_rig.dart';
 
 // People, their devices and a group server, for tests of GroupCrypto: the fake
@@ -48,6 +49,9 @@ class GroupWorld {
   final bool vault;
   final List<VaultSession> _sessions = [];
   final Map<String, VaultDatabase> databases = {};
+
+  /// The cipher of each device's first launch (it counts what it opens).
+  final Map<String, FakeVaultCipher> ciphers = {};
 
   final FakeGroupServer server;
   final FakeGroupKeys keys = FakeGroupKeys();
@@ -80,6 +84,7 @@ class GroupWorld {
         db: db,
         launchId: '$name-0',
         now: () => clock,
+        cipher: ciphers[name] = FakeVaultCipher(),
       );
       _sessions.add(session);
       _sessionOf[name] = session;
@@ -715,6 +720,18 @@ class KillSwitch {
 class FakeGroupServer {
   /// No request gets through.
   bool offline = false;
+
+  /// What every request takes, and how many arrived.
+  Duration latency = Duration.zero;
+  int requests = 0;
+
+  /// One request on its way.
+  Future<void> arrive() async {
+    if (latency > Duration.zero) await Future<void>.delayed(latency);
+    if (offline) throw const NetworkException('offline');
+    requests++;
+  }
+
   final delays = <Duration>[];
   final ackKeys = <String>[];
   AppException? ackError;
@@ -937,6 +954,32 @@ class FakeGroupServer {
     return _maybeLose(_msgFor(g, m, uid));
   }
 
+  /// Messages the group already holds, oldest first; their text is not here.
+  void seed(
+    String gid,
+    List<({String id, String sender, DateTime at, bool control})> rows,
+  ) {
+    final g = groups[gid]!;
+    for (final r in rows) {
+      final seconds = r.at.millisecondsSinceEpoch ~/ 1000;
+      if (seconds >= _clock) _clock = seconds + 1;
+      g.messages.add(
+        FakeGroupMsg(
+          r.id,
+          r.sender,
+          seconds,
+          pb.SendGroupMessageRequest(
+            groupId: gid,
+            ciphertext: const [1],
+            mlsGeneration: Int64(g.generation),
+            mlsEpoch: Int64(g.epoch),
+            controlMessage: r.control,
+          ),
+        )..changedAt = ++_change,
+      );
+    }
+  }
+
   pb.ListGroupMessagesResponse list(String uid, pb.ListGroupMessagesRequest r) {
     final g = groups[r.groupId]!;
     final since = r.sinceToken.isEmpty ? 0 : int.parse(r.sinceToken);
@@ -1092,7 +1135,7 @@ class _Api implements GroupApi {
   final KillSwitch kill;
 
   Future<T> _run<T>(FutureOr<T> Function() call) => kill.around(() async {
-    if (s.offline) throw const NetworkException('offline');
+    await s.arrive();
     return call();
   });
 
