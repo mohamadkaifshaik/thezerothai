@@ -58,7 +58,7 @@ const List<_Look> _looks = [
   (
     name: 'phone_light',
     // Tall enough for the whole chat, its first day and note included.
-    size: Size(390, 1280),
+    size: Size(390, 1400),
     brightness: Brightness.light,
     direction: TextDirection.ltr,
     text: 1,
@@ -93,7 +93,7 @@ const List<_Look> _looks = [
   ),
   (
     name: 'desktop_light',
-    size: Size(1300, 1200),
+    size: Size(1300, 1300),
     brightness: Brightness.light,
     direction: TextDirection.ltr,
     text: 1,

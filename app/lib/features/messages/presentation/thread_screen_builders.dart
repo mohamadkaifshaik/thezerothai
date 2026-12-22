@@ -91,7 +91,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
           ),
         );
       case ThreadStatus.loading:
-        return const _ThreadSkeleton();
+        return const ThreadSkeleton();
       case ThreadStatus.error:
         final error = state.error;
         return Center(
@@ -125,7 +125,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
               final outgoing = _visibleOutgoing(composer, state);
               if (state.encrypted && !noVault) {
                 // Nothing is drawn until the port's first thread arrived.
-                if (state.security == null) return const _ThreadSkeleton();
+                if (state.security == null) return const ThreadSkeleton();
                 return state.entries.isNotEmpty ||
                         state.unreadableUnsent.isNotEmpty ||
                         outgoing.isNotEmpty
@@ -210,7 +210,7 @@ extension _ThreadViewBuilders on _ThreadViewState {
 
   Widget _noMessages(ThreadState state) {
     return state.refreshing
-        ? const _ThreadSkeleton()
+        ? const ThreadSkeleton()
         : const Center(
             child: AppEmptyView(
               icon: Icons.chat_bubble_outline,

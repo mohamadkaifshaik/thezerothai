@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
@@ -8,6 +9,7 @@ import 'package:dzeroth/features/messages/groups/presentation/group_info_screen.
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_sender_colors.dart';
 import 'package:dzeroth/features/messages/presentation/thread/newest_button.dart';
+import 'package:dzeroth/features/messages/presentation/thread/thread_skeleton.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_reactions.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
@@ -305,6 +307,20 @@ void main() {
     });
   });
 
+  testWidgets('no avatar has the colour of the page', (tester) async {
+    for (final brightness in Brightness.values) {
+      final theme = buildAppTheme(brightness: brightness);
+      await tester.pumpWidget(Theme(data: theme, child: const SizedBox()));
+      final context = tester.element(find.byType(SizedBox));
+      for (var i = 0; i < 40; i++) {
+        expect(
+          InboxChatRow.avatarTint(context, 'Chat $i'),
+          isNot(theme.scaffoldBackgroundColor),
+        );
+      }
+    }
+  });
+
   group('GroupThreadScreen', () {
     Future<GroupThreadCubit> pumpThread(
       WidgetTester tester,
@@ -330,6 +346,58 @@ void main() {
       await tester.pumpAndSettle();
       return cubit;
     }
+
+    testWidgets('the header: avatar, name, members and the lock; it and the '
+        'button open the info, the arrow goes back', (tester) async {
+      chats.thread = GroupThread(
+        group: aGroup(name: 'Trip', encrypted: true),
+        items: [textItem('m1', 'hi')],
+      );
+      final cubit = GroupThreadCubit(chats, kGroupId);
+      addTearDown(cubit.close);
+      final went = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BlocProvider.value(
+            value: cubit,
+            child: GroupThreadScreen(
+              ownUserId: kOwnId,
+              onOpenInfo: () => went.add('info'),
+              onBack: () => went.add('back'),
+            ),
+          ),
+        ),
+      );
+      // Bubble shapes while it loads, and a way back.
+      expect(find.byType(ThreadSkeleton), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      expect(went, ['back']);
+
+      await cubit.load();
+      await tester.pumpAndSettle();
+      expect(find.byType(ThreadSkeleton), findsNothing);
+      expect(find.text('3 members · encrypted'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Trip, 3 members, End-to-end encrypted, Group info',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Trip'));
+      await tester.tap(find.byTooltip(kGroupInfoTitle));
+      expect(went, ['back', 'info', 'info']);
+    });
+
+    testWidgets('a short chat starts under the header', (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(
+          group: aGroup(encrypted: true),
+          items: [textItem('m1', 'hi')],
+        ),
+      );
+      expect(tester.getCenter(find.text('hi')).dy, lessThan(300));
+    });
 
     testWidgets('a timer line reads as a sentence; run-out messages go', (
       tester,

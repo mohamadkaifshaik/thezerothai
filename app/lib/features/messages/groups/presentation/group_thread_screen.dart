@@ -11,6 +11,8 @@ import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
+import '../../../../shared/widgets/primitives/layout/app_back_header.dart';
+import '../../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../domain/message_controls.dart'
     show
@@ -34,10 +36,13 @@ import '../../presentation/thread/newest_button.dart';
 import '../../presentation/thread/open_message_link.dart';
 import '../../presentation/thread/thread_lines.dart';
 import '../../presentation/thread/thread_list.dart';
+import '../../presentation/thread/thread_skeleton.dart';
+import '../../presentation/thread/thread_title.dart';
 import '../../presentation/thread/thread_visibility.dart';
 import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
 import '../../presentation/widgets/chat_image.dart';
+import '../../presentation/widgets/inbox_chat_row.dart';
 import '../../presentation/widgets/message_bubble.dart';
 import '../../presentation/widgets/message_input_bar.dart';
 import '../../presentation/widgets/message_reactions.dart';
@@ -450,169 +455,175 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         final thread = state.thread;
         if (thread != null && !_anchorSet) _onThread(thread);
         return Scaffold(
-          appBar: AppBar(
-            leading: BackButton(onPressed: widget.onBack),
-            titleSpacing: 0,
-            title: _GroupTitle(
-              thread: thread,
-              onTap: thread == null ? null : widget.onOpenInfo,
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.info_outline),
-                tooltip: kGroupInfoTitle,
-                onPressed: thread == null ? null : widget.onOpenInfo,
-              ),
-            ],
-          ),
-          body: Builder(
-            builder: (context) {
-              if (state.loading && thread == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (thread == null) {
-                return Center(
-                  child: AppEmptyView(
-                    icon: Icons.error_outline,
-                    title: state.error ?? 'This group isn\'t available.',
-                    action: TextButton(
-                      onPressed: cubit.load,
-                      child: const Text('Try again'),
-                    ),
-                  ),
-                );
-              }
-              final blocked =
-                  thread.encrypted &&
-                  (!thread.joined || !(thread.trust?.trusted ?? true));
-              final shown = thread.shown;
-              final rows = buildGroupFeed(
-                shown,
-                queue: thread.queue,
-                unreadFromId: _unreadFrom,
-                unreadCount: _unreadCount,
-                historyComplete: thread.nextPageToken.isEmpty,
-                encrypted: thread.encrypted,
-              );
-              final byId = {for (final i in shown) i.id: i};
-              return Column(
+          body: SafeArea(
+            child: AppMainColumn(
+              child: Column(
                 children: [
-                  if (thread.encrypted && !thread.joined)
-                    if (thread.repair case final repair?)
-                      _RepairNotice(
-                        thread: thread,
-                        repair: repair,
-                        ownUserId: widget.ownUserId,
-                        busy: state.sending,
-                        onReset: () =>
-                            unawaited(_resetEncryption(cubit, repair)),
-                      )
-                    else
-                      const _Notice(text: kGroupWaitingForWelcome),
-                  if (thread.encrypted &&
-                      thread.joined &&
-                      !(thread.trust?.trusted ?? true))
-                    const _Notice(text: kGroupUntrusted),
-                  Expanded(
-                    child: ThreadList(
-                      controller: _scroll,
-                      keys: [for (final r in rows) r.key],
-                      topWhenShort: false,
-                      onTouched: cubit.noteInput,
-                      showNewest: _newest.away,
-                      newCount: _newest.count,
-                      onNewest: _jumpToNewest,
-                      footer: state.loadingOlder
-                          ? const Padding(
-                              padding: EdgeInsets.all(AppSpacing.md),
-                              child: Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            )
-                          : const SizedBox(height: AppSpacing.sm),
-                      rowBuilder: (context, i) =>
-                          _row(context, cubit, thread, rows[i], byId),
-                    ),
+                  _GroupHeader(
+                    thread: thread,
+                    onBack: widget.onBack,
+                    onOpenInfo: widget.onOpenInfo,
                   ),
-                  SafeArea(
-                    top: false,
-                    child: ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _controller,
-                      builder: (context, value, _) {
-                        final draft = analyzeMessageDraft(
-                          value.text,
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        if (state.loading && thread == null) {
+                          return const ThreadSkeleton();
+                        }
+                        if (thread == null) {
+                          return Center(
+                            child: AppEmptyView(
+                              icon: Icons.error_outline,
+                              title:
+                                  state.error ?? 'This group isn\'t available.',
+                              action: TextButton(
+                                onPressed: cubit.load,
+                                child: const Text('Try again'),
+                              ),
+                            ),
+                          );
+                        }
+                        final blocked =
+                            thread.encrypted &&
+                            (!thread.joined ||
+                                !(thread.trust?.trusted ?? true));
+                        final shown = thread.shown;
+                        final rows = buildGroupFeed(
+                          shown,
+                          queue: thread.queue,
+                          unreadFromId: _unreadFrom,
+                          unreadCount: _unreadCount,
+                          historyComplete: thread.nextPageToken.isEmpty,
                           encrypted: thread.encrypted,
                         );
-                        return MessageInputBar(
-                          controller: _controller,
-                          focusNode: _composerFocus,
-                          draft: draft,
-                          enabled: !blocked,
-                          busy: state.sending,
-                          onChanged: (_) => cubit.noteInput(),
-                          onSubmit:
-                              blocked ||
-                                  state.sending ||
-                                  !draft.canPost ||
-                                  (_editing != null &&
-                                      draft.text == _unchanged(_editing!))
-                              ? null
-                              : () => _submit(cubit),
-                          onEscape: _editing != null
-                              ? () => setState(_endEdit)
-                              : _replyTo != null
-                              ? () => setState(() => _replyTo = null)
-                              : null,
-                          hintText: thread.repair != null
-                              ? kGroupRepairHint
-                              : thread.encrypted
-                              ? 'Encrypted message'
-                              : 'Message',
-                          sendTooltip: _editing != null ? kSaveEditLabel : null,
-                          sendIcon: _editing != null ? Icons.check : null,
-                          onAttach:
-                              thread.encrypted &&
-                                  !blocked &&
-                                  !state.sending &&
-                                  _editing == null &&
-                                  watchChatImages(context) != null
-                              ? () => unawaited(_sendPhoto(cubit))
-                              : null,
-                          attachBusy: _photo.busy,
-                          header: [
-                            if (_photo.error case final photoError?)
-                              MessageInputErrorLine(text: photoError),
-                            if (_editing != null)
-                              ComposerBanner(
-                                title: kEditingMessageTitle,
-                                text: _editing!.text,
-                                color: context.appColors.accentText,
-                                onClose: () => setState(_endEdit),
-                              )
-                            else if (_replyTo != null)
-                              ComposerBanner(
-                                title: _replyTo!.mine
-                                    ? 'Replying to yourself'
-                                    : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
-                                text: groupItemSnippet(_replyTo!),
-                                color: _replyTo!.mine
-                                    ? context.appColors.accentText
-                                    : groupSenderColor(
-                                        context,
-                                        _replyTo!.message.senderId,
-                                      ),
-                                onClose: () => setState(() => _replyTo = null),
+                        final byId = {for (final i in shown) i.id: i};
+                        return Column(
+                          children: [
+                            if (thread.encrypted && !thread.joined)
+                              if (thread.repair case final repair?)
+                                _RepairNotice(
+                                  thread: thread,
+                                  repair: repair,
+                                  ownUserId: widget.ownUserId,
+                                  busy: state.sending,
+                                  onReset: () => unawaited(
+                                    _resetEncryption(cubit, repair),
+                                  ),
+                                )
+                              else
+                                const _Notice(text: kGroupWaitingForWelcome),
+                            if (thread.encrypted &&
+                                thread.joined &&
+                                !(thread.trust?.trusted ?? true))
+                              const _Notice(text: kGroupUntrusted),
+                            Expanded(
+                              child: ThreadList(
+                                controller: _scroll,
+                                keys: [for (final r in rows) r.key],
+                                topWhenShort: true,
+                                onTouched: cubit.noteInput,
+                                showNewest: _newest.away,
+                                newCount: _newest.count,
+                                onNewest: _jumpToNewest,
+                                footer: state.loadingOlder
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(AppSpacing.md),
+                                        child: Center(
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      )
+                                    : const SizedBox(height: AppSpacing.sm),
+                                rowBuilder: (context, i) =>
+                                    _row(context, cubit, thread, rows[i], byId),
                               ),
+                            ),
+                            ValueListenableBuilder<TextEditingValue>(
+                              valueListenable: _controller,
+                              builder: (context, value, _) {
+                                final draft = analyzeMessageDraft(
+                                  value.text,
+                                  encrypted: thread.encrypted,
+                                );
+                                return MessageInputBar(
+                                  controller: _controller,
+                                  focusNode: _composerFocus,
+                                  draft: draft,
+                                  enabled: !blocked,
+                                  busy: state.sending,
+                                  onChanged: (_) => cubit.noteInput(),
+                                  onSubmit:
+                                      blocked ||
+                                          state.sending ||
+                                          !draft.canPost ||
+                                          (_editing != null &&
+                                              draft.text ==
+                                                  _unchanged(_editing!))
+                                      ? null
+                                      : () => _submit(cubit),
+                                  onEscape: _editing != null
+                                      ? () => setState(_endEdit)
+                                      : _replyTo != null
+                                      ? () => setState(() => _replyTo = null)
+                                      : null,
+                                  hintText: thread.repair != null
+                                      ? kGroupRepairHint
+                                      : thread.encrypted
+                                      ? 'Encrypted message'
+                                      : 'Message',
+                                  sendTooltip: _editing != null
+                                      ? kSaveEditLabel
+                                      : null,
+                                  sendIcon: _editing != null
+                                      ? Icons.check
+                                      : null,
+                                  onAttach:
+                                      thread.encrypted &&
+                                          !blocked &&
+                                          !state.sending &&
+                                          _editing == null &&
+                                          watchChatImages(context) != null
+                                      ? () => unawaited(_sendPhoto(cubit))
+                                      : null,
+                                  attachBusy: _photo.busy,
+                                  header: [
+                                    if (_photo.error case final photoError?)
+                                      MessageInputErrorLine(text: photoError),
+                                    if (_editing != null)
+                                      ComposerBanner(
+                                        title: kEditingMessageTitle,
+                                        text: _editing!.text,
+                                        color: context.appColors.accentText,
+                                        onClose: () => setState(_endEdit),
+                                      )
+                                    else if (_replyTo != null)
+                                      ComposerBanner(
+                                        title: _replyTo!.mine
+                                            ? 'Replying to yourself'
+                                            : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
+                                        text: groupItemSnippet(_replyTo!),
+                                        color: _replyTo!.mine
+                                            ? context.appColors.accentText
+                                            : groupSenderColor(
+                                                context,
+                                                _replyTo!.message.senderId,
+                                              ),
+                                        onClose: () =>
+                                            setState(() => _replyTo = null),
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
                           ],
                         );
                       },
                     ),
                   ),
                 ],
-              );
-            },
+              ),
+            ),
           ),
         );
       },
@@ -843,45 +854,52 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   }
 }
 
-/// The app bar's title: the group's name over "N members · encrypted", one
-/// 48 dp tap target opening the group info.
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle({required this.thread, required this.onTap});
+/// The header of a one-to-one chat with the group's name, the avatar its inbox
+/// row has, and "N members · encrypted"; it opens the group info.
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({
+    required this.thread,
+    required this.onBack,
+    required this.onOpenInfo,
+  });
 
   final GroupThread? thread;
-  final VoidCallback? onTap;
+  final VoidCallback onBack;
+  final VoidCallback onOpenInfo;
 
   @override
   Widget build(BuildContext context) {
     final thread = this.thread;
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.cardSmall),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                thread?.group.name ?? kGroupsTitle,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (thread != null)
-                Text(
-                  '${thread.group.memberCount} members${thread.encrypted ? ' · encrypted' : ''}',
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-            ],
-          ),
-        ),
+    if (thread == null) return AppBackHeader(title: 'Group', onBack: onBack);
+    final group = thread.group;
+    final members =
+        '${group.memberCount} ${group.memberCount == 1 ? 'member' : 'members'}';
+    return AppBackHeader(
+      title: group.name,
+      onBack: onBack,
+      verticalPadding: thread.encrypted ? 5.5 : AppSpacing.sm,
+      dividerColor: AppPostDetail.rule(context),
+      titleContent: ThreadTitle(
+        name: group.name,
+        avatarUrl: '',
+        avatarTint: InboxChatRow.avatarTint(context, group.name),
+        line: thread.encrypted ? '$members · encrypted' : members,
+        encrypted: thread.encrypted,
+        semanticLabel: [
+          group.name,
+          members,
+          if (thread.encrypted) 'End-to-end encrypted',
+          kGroupInfoTitle,
+        ].join(', '),
+        onTap: onOpenInfo,
       ),
+      actions: [
+        IconButton(
+          tooltip: kGroupInfoTitle,
+          icon: const Icon(Icons.info_outline, size: 22),
+          onPressed: onOpenInfo,
+        ),
+      ],
     );
   }
 }

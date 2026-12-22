@@ -91,6 +91,17 @@ class InboxChatRow extends StatelessWidget {
     AppPalette.tealText,
   ];
 
+  /// The colour behind the initials of a chat called [title] without a photo.
+  static Color avatarTint(BuildContext context, String title) {
+    final tint =
+        _avatarTints[avatarTintIndex(title, tintCount: _avatarTints.length)];
+    final theme = Theme.of(context);
+    // Navy is the page itself in the dark theme.
+    return tint == AppPalette.navy && theme.brightness == Brightness.dark
+        ? theme.colorScheme.surfaceContainerHighest
+        : tint;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -152,12 +163,7 @@ class InboxChatRow extends StatelessWidget {
                 url: avatarUrl,
                 radius: phoneInbox ? 26 : AppMessagesLayout.avatar / 2,
                 fallbackFontSize: phoneInbox ? 17 : null,
-                fallbackTint: phoneInbox
-                    ? _avatarTints[avatarTintIndex(
-                        title,
-                        tintCount: _avatarTints.length,
-                      )]
-                    : null,
+                fallbackTint: phoneInbox ? avatarTint(context, title) : null,
                 name: title,
               ),
               SizedBox(width: phoneInbox ? 14 : AppMessagesLayout.rowGap),

@@ -15,14 +15,6 @@ class ThreadPeerHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // The name's style, which its verified tick follows.
-    final nameStyle = encrypted
-        ? theme.textTheme.titleMedium?.copyWith(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          )
-        : theme.textTheme.titleMedium;
     final hasName = peer.displayName.isNotEmpty;
     final name = hasName ? peer.displayName : '@${peer.handle}';
     final canOpen = peer.handle.isNotEmpty;
@@ -40,86 +32,18 @@ class ThreadPeerHeader extends StatelessWidget {
         '@${peer.handle}',
       if (canOpen) 'View profile',
     ].join(', ');
-    final content = ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
-      child: Row(
-        children: [
-          AppAvatar(
-            url: peer.avatarUrl,
-            radius: encrypted ? 20 : AppMessagesLayout.headerAvatar / 2,
-            fallbackTint: encrypted ? AppPalette.communityAvatarBlue : null,
-            fallbackFontSize: encrypted ? 14 : null,
-            name: name,
-          ),
-          SizedBox(width: encrypted ? 8 : AppSpacing.smd),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // The name gives way first; the tick after it stays.
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: nameStyle,
-                      ),
-                    ),
-                    if (verified != null) ...[
-                      const SizedBox(width: AppSpacing.xs),
-                      VerifiedBadge(kind: verified, nameStyle: nameStyle),
-                    ],
-                  ],
-                ),
-                if (encrypted)
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.lock_outline,
-                        size: 12,
-                        color: context.appColors.accentText,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          'End-to-end encrypted',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: context.appColors.accentText,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                else if (hasName && peer.handle.isNotEmpty)
-                  Text(
-                    '@${peer.handle}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-    return Semantics(
-      button: canOpen,
-      label: label,
-      excludeSemantics: true,
+    return ThreadTitle(
+      name: name,
+      avatarUrl: peer.avatarUrl,
+      line: encrypted
+          ? 'End-to-end encrypted'
+          : hasName && peer.handle.isNotEmpty
+          ? '@${peer.handle}'
+          : '',
+      encrypted: encrypted,
+      verified: verified,
+      semanticLabel: label,
       onTap: canOpen ? () => _open(context) : null,
-      child: canOpen
-          ? InkWell(onTap: () => _open(context), child: content)
-          : content,
     );
   }
 
@@ -355,52 +279,6 @@ class _EncryptedEmpty extends StatelessWidget {
           encrypted: true,
           textAlign: TextAlign.center,
         ),
-      ),
-    );
-  }
-}
-
-/// Placeholder bubbles while the first fetch runs (nothing cached).
-class _ThreadSkeleton extends StatelessWidget {
-  const _ThreadSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = Theme.of(context).colorScheme.surfaceContainerHigh;
-    Widget bar(double fraction, {required bool own}) => Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
-      ),
-      child: Align(
-        alignment: own
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: FractionallySizedBox(
-          widthFactor: fraction,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-            ),
-            child: const SizedBox(height: AppSpacing.xl + AppSpacing.xs),
-          ),
-        ),
-      ),
-    );
-    return Semantics(
-      label: 'Loading messages',
-      liveRegion: true,
-      excludeSemantics: true,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          bar(0.5, own: false),
-          bar(0.65, own: true),
-          bar(0.4, own: false),
-          bar(0.55, own: true),
-          const SizedBox(height: AppSpacing.md),
-        ],
       ),
     );
   }
