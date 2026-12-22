@@ -869,6 +869,7 @@ Future<Widget> bootstrap(
     vaultSession: vaultSession,
     keysRepository: keysRepository,
     engine: engine,
+    graph: graphRepository,
     pushCubit: pushCubit,
     vaultSupported: e2eeVaultSupported,
     // `e2ee_required`, fail-closed and tagged with the authenticated uid like

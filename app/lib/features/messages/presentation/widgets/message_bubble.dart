@@ -1066,7 +1066,12 @@ class BubbleQuoteBlock extends StatelessWidget {
 
 /// The message a bubble replies to, as [MessageBubble] draws it.
 class BubbleQuote {
-  const BubbleQuote({required this.author, required this.text, this.color});
+  const BubbleQuote({
+    required this.author,
+    required this.text,
+    this.color,
+    this.gone = false,
+  });
 
   /// "You" or the author's name.
   final String author;
@@ -1076,6 +1081,9 @@ class BubbleQuote {
 
   /// The author's sender colour (incoming bubbles only).
   final Color? color;
+
+  /// The message can't be shown any more: there is nothing to go to.
+  final bool gone;
 }
 
 /// The inside of a visible bubble: the text, and for a share the card under

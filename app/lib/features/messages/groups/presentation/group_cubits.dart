@@ -349,7 +349,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     _expiryTimer = null;
     if (thread == null || isClosed) return;
     DateTime? soonest;
-    for (final i in thread.items) {
+    for (final i in [...thread.items, ...thread.originals.values.nonNulls]) {
       final at = i.expiresAt;
       if (at != null && (soonest == null || at.isBefore(soonest))) soonest = at;
     }
@@ -362,15 +362,26 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     final thread = state.thread;
     if (thread == null || isClosed) return;
     final now = _now();
-    final kept = [
-      for (final i in thread.items)
-        if (i.expiresAt == null || i.expiresAt!.isAfter(now)) i,
-    ];
-    if (kept.length == thread.items.length) {
+    bool over(GroupThreadItem? i) =>
+        i?.expiresAt != null && !i!.expiresAt!.isAfter(now);
+    if (!thread.items.any(over) && !thread.originals.values.any(over)) {
       _armExpiry(thread);
       return;
     }
-    emit(state.copyWith(thread: thread.withItems(kept)));
+    emit(
+      state.copyWith(
+        thread: thread.withItems(
+          [
+            for (final i in thread.items)
+              if (!over(i)) i,
+          ],
+          originals: {
+            for (final e in thread.originals.entries)
+              e.key: over(e.value) ? null : e.value,
+          },
+        ),
+      ),
+    );
   }
 
   bool _refreshing = false;
@@ -561,11 +572,15 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
       emit(
         state.copyWith(
           loadingOlder: false,
-          thread: current.withItems([
-            for (final i in page.items)
-              if (!have.contains(i.id)) i,
-            ...current.items,
-          ], nextPageToken: page.nextPageToken),
+          thread: current.withItems(
+            [
+              for (final i in page.items)
+                if (!have.contains(i.id)) i,
+              ...current.items,
+            ],
+            nextPageToken: page.nextPageToken,
+            originals: {...current.originals, ...page.originals},
+          ),
         ),
       );
     } on Object {
@@ -757,8 +772,9 @@ GroupThread keepOlderPages(GroupThread? previous, GroupThread fresh) {
         i,
   ];
   if (kept.isEmpty) return fresh;
-  return fresh.withItems([
-    ...kept,
-    ...fresh.items,
-  ], nextPageToken: previous.nextPageToken);
+  return fresh.withItems(
+    [...kept, ...fresh.items],
+    nextPageToken: previous.nextPageToken,
+    originals: {...previous.originals, ...fresh.originals},
+  );
 }

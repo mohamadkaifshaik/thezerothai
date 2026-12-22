@@ -245,6 +245,7 @@ GroupThread _group() {
       ),
       m(7, _today(13, 32), 'See you at seven', from: kOwnId),
     ],
+    originals: {_id(90): null},
     queue: GroupQueue(
       messages: [
         GroupOutgoing(

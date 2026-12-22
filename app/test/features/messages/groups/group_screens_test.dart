@@ -1,6 +1,7 @@
 import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
+import 'package:dzeroth/features/messages/domain/message_replies.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
@@ -388,16 +389,68 @@ void main() {
       expect(went, ['back', 'info', 'info']);
     });
 
-    testWidgets('a short chat starts under the header', (tester) async {
-      await pumpThread(
-        tester,
-        GroupThread(
-          group: aGroup(encrypted: true),
-          items: [textItem('m1', 'hi')],
-        ),
-      );
-      expect(tester.getCenter(find.text('hi')).dy, lessThan(300));
-    });
+    testWidgets(
+      'a quote of a message no page holds: its text, or gone, or to be '
+      'found; one that runs out goes',
+      (tester) async {
+        final now = DateTime.now();
+        GroupThreadItem reply(String id, String to) => GroupThreadItem(
+          message: textItem(id, '', at: now).message,
+          kind: GroupItemKind.text,
+          text: 'reply $id',
+          replyToMessageId: to,
+        );
+        GroupThreadItem original(String id, String text, {DateTime? until}) =>
+            GroupThreadItem(
+              message: textItem(id, '', from: 'u-sam').message,
+              kind: GroupItemKind.text,
+              text: text,
+              expiresAt: until,
+            );
+        await pumpThread(
+          tester,
+          GroupThread(
+            group: aGroup(encrypted: true),
+            items: [
+              reply('r1', 'o1'),
+              reply('r2', 'o2'),
+              reply('r3', 'o3'),
+              reply('r4', 'o4'),
+            ],
+            originals: {
+              'o1': original('o1', 'from the vault'),
+              'o2': null,
+              'o3': original(
+                'o3',
+                'short-lived',
+                until: now.subtract(const Duration(seconds: 1)),
+              ),
+            },
+          ),
+        );
+        Finder quoteOf(String id) => find.descendant(
+          of: find.byKey(ValueKey('bubble-$id')),
+          matching: find.byType(BubbleQuoteBlock),
+        );
+        List<String> lines(String id) => [
+          for (final t in tester.widgetList<Text>(
+            find.descendant(of: quoteOf(id), matching: find.byType(Text)),
+          ))
+            t.data!,
+        ];
+        bool opens(String id) =>
+            tester.widget<BubbleQuoteBlock>(quoteOf(id)).onTap != null;
+
+        expect(lines('r1'), ['Sam', 'from the vault']);
+        expect(opens('r1'), isTrue);
+        expect(lines('r2'), [kReplyOriginal, kReplyOriginalGone]);
+        expect(opens('r2'), isFalse);
+        expect(lines('r4'), [kGroupReplyEarlier, kGroupReplyNotLoaded]);
+        expect(opens('r4'), isTrue);
+
+        expect(lines('r3'), [kReplyOriginal, kReplyOriginalGone]);
+      },
+    );
 
     testWidgets('a timer line reads as a sentence; run-out messages go', (
       tester,

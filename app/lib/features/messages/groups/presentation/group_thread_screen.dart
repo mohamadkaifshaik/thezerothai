@@ -25,6 +25,8 @@ import '../../domain/message_controls.dart'
         kMessageUnsentPeerText,
         kSaveEditLabel;
 import '../../domain/message_actions.dart';
+import '../../domain/message_replies.dart'
+    show kReplyOriginal, kReplyOriginalGone;
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
@@ -711,7 +713,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       firstOfGroup: row.firstOfRun,
       lastOfGroup: row.lastOfRun,
       onOpenLink: (uri) => unawaited(_openLink(uri)),
-      quote: _quote(context, thread.group, message.replyToMessageId, byId),
+      quote: _quote(context, thread, message.replyToMessageId, byId),
       photo: message.media == null
           ? null
           : ChatImageView(
@@ -732,30 +734,42 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
 
   final UnsentActions _unsent = UnsentActions();
 
+  /// What a reply to [replyId] shows of it: from the feed, else from this
+  /// device's own storage. Without either it may be in an older page.
   BubbleQuote? _quote(
     BuildContext context,
-    pb.Group group,
+    GroupThread thread,
     String replyId,
     Map<String, GroupThreadItem> byId,
   ) {
     if (replyId.isEmpty) return null;
-    final original = byId[replyId];
+    final original = byId[replyId] ?? thread.originals[replyId];
+    if (original == null && !thread.originals.containsKey(replyId)) {
+      return const BubbleQuote(
+        author: kGroupReplyEarlier,
+        text: kGroupReplyNotLoaded,
+      );
+    }
+    final text = switch (original?.kind) {
+      GroupItemKind.text => groupItemSnippet(original!),
+      GroupItemKind.needsUpdate => kMessageNeedsUpdateText,
+      GroupItemKind.waiting => kGroupMessageWaiting,
+      _ => null,
+    };
+    if (original == null || text == null) {
+      return const BubbleQuote(
+        author: kReplyOriginal,
+        text: kReplyOriginalGone,
+        gone: true,
+      );
+    }
+    final senderId = original.message.senderId;
     return BubbleQuote(
-      author: original == null
-          ? kGroupReplyEarlier
-          : groupNameOf(
-              group,
-              original.message.senderId,
-              ownUserId: widget.ownUserId,
-            ),
-      text: original == null
-          ? kGroupReplyNotLoaded
-          : original.kind == GroupItemKind.text
-          ? groupItemSnippet(original)
-          : kGroupMessageUnreadable,
-      color: original == null || original.mine
-          ? null
-          : groupSenderColor(context, original.message.senderId),
+      author: original.mine
+          ? 'You'
+          : groupNameOf(thread.group, senderId, ownUserId: widget.ownUserId),
+      text: text,
+      color: original.mine ? null : groupSenderColor(context, senderId),
     );
   }
 
@@ -785,7 +799,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       GroupItemKind.system => '',
     };
     final replyId = item.replyToMessageId;
-    final quote = placeholder ? null : _quote(context, group, replyId, byId);
+    final quote = placeholder ? null : _quote(context, thread, replyId, byId);
     final member = _member(group, senderId);
     return MessageBubble.group(
       id: item.id,
@@ -804,7 +818,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       senderLabel: !item.mine && row.firstOfRun ? name : null,
       senderColor: item.mine ? null : groupSenderColor(context, senderId),
       quote: quote,
-      onOpenQuote: replyId.isEmpty
+      onOpenQuote: quote == null || quote.gone
           ? null
           : () => unawaited(_reveal(cubit, replyId)),
       onReply: !placeholder && _canSend(thread)
