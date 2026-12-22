@@ -1,0 +1,683 @@
+const state = {
+  data: null,
+  accounts: [],
+  attachedMedia: [], // [{mediaId, filename}]
+  coverMedia: null,  // {mediaId, filename}
+};
+
+const $ = (id) => document.getElementById(id);
+
+// Escape text before it goes into innerHTML: handles, post text, file names and server error messages
+// can all hold markup, and this page can change prod data.
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[c]));
+
+function showToast(msg, isErr = false) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.borderColor = isErr ? "#ef4444" : "#38bdf8";
+  t.classList.remove("hidden");
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => t.classList.add("hidden"), 4500);
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  let json = {};
+  try { json = JSON.parse(text); } catch { json = { error: text }; }
+  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  return json;
+}
+
+// Tabs
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.add("hidden"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.remove("hidden");
+    if (btn.dataset.tab === "accounts") loadAccountsAndAllowlist();
+    if (btn.dataset.tab === "queue") loadQueue();
+  });
+});
+
+async function refreshState() {
+  try {
+    const s = await api("/api/state");
+    state.data = s;
+    $("envSelect").value = s.activeEnv;
+    $("syncEnvLabel").textContent = s.activeEnv.toUpperCase();
+    const badge = $("envBadge");
+    badge.textContent = s.activeEnv.toUpperCase();
+    badge.className = "badge " + (s.activeEnv === "prod" ? "badge-prod" : s.activeEnv === "dev" ? "badge-dev" : "badge-emu");
+
+    const prodBanner = $("prodBanner");
+    if (s.activeEnv === "prod" && !s.prodUnlocked) {
+      $("prodExpectedId").textContent = s.profiles.prod?.projectId || "dzeroth-prod";
+      prodBanner.classList.remove("hidden");
+    } else {
+      prodBanner.classList.add("hidden");
+    }
+
+    $("statAccounts").textContent = s.stats.accounts || 0;
+    $("statCommunities").textContent = s.stats.communities || 0;
+    $("statLists").textContent = s.stats.lists || 0;
+    $("statPosts").textContent = s.stats.posts || 0;
+    $("statArticles").textContent = s.stats.articles || 0;
+    $("statQueue").textContent = s.queuePending || 0;
+    $("queueBadge").textContent = s.queuePending || 0;
+    $("btnToggleQueue").textContent = s.queuePaused ? "Resume Worker" : "Pause Worker";
+    if (s.mediaRootDir && !$("excelMediaRoot").value) {
+      $("excelMediaRoot").value = s.mediaRootDir;
+    }
+
+    // Populate community dropdown in Quick Composer.
+    const commSel = $("postCommunitySelect");
+    const curComm = commSel.value;
+    commSel.innerHTML = `<option value="">Public Timeline (no community)</option>`;
+    Object.entries(s.communities || {}).forEach(([k, id]) => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = `${k} (${id})`;
+      commSel.appendChild(opt);
+    });
+    commSel.value = curComm;
+
+    await loadAccountsDropdowns();
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+async function loadAccountsDropdowns() {
+  const res = await api("/api/accounts");
+  state.accounts = res.accounts || [];
+  const fill = (selId) => {
+    const sel = $(selId);
+    const prev = sel.value;
+    sel.innerHTML = "";
+    if (state.accounts.length === 0) {
+      sel.innerHTML = `<option value="">No provisioned accounts yet (Sync Excel first)</option>`;
+      return;
+    }
+    state.accounts.forEach((a) => {
+      const opt = document.createElement("option");
+      opt.value = a.accountKey;
+      opt.textContent = `${a.accountKey} — @${a.handle || "?"} (${a.niche || "General"})${a.paused ? " [PAUSED]" : ""}`;
+      sel.appendChild(opt);
+    });
+    if (prev) sel.value = prev;
+  };
+  fill("postAccountSelect");
+  fill("artAccountSelect");
+}
+
+async function loadAccountsAndAllowlist() {
+  await loadAccountsDropdowns();
+  const tbody = $("accountsTbody");
+  tbody.innerHTML = "";
+  state.accounts.forEach((a) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><code>${esc(a.accountKey)}</code></td>
+      <td>@${esc(a.handle)}</td>
+      <td>${esc(a.displayName)}</td>
+      <td>${esc(a.niche)}</td>
+      <td><code>${esc(a.uid || "—")}</code></td>
+      <td>${a.paused ? "Paused" : a.uid ? "Active" : "Pending"}</td>
+      <td>
+        <button class="btn btn-sm btn-secondary" data-act="pause" data-key="${esc(a.accountKey)}" data-paused="${a.paused ? "1" : "0"}">${a.paused ? "Resume" : "Pause"}</button>
+        ${a.uid ? `<button class="btn btn-sm btn-ghost" data-act="signin">Sign-in details</button>
+        <button class="btn btn-sm btn-ghost" data-act="password">Set password</button>` : ""}
+      </td>
+    `;
+    const signin = tr.querySelector('[data-act="signin"]');
+    if (signin) signin.addEventListener("click", () => showSignIn(a.accountKey));
+    const setPw = tr.querySelector('[data-act="password"]');
+    if (setPw) setPw.addEventListener("click", () => setPassword(a.accountKey));
+    tr.querySelector('[data-act="pause"]').addEventListener("click", async (ev) => {
+      const key = ev.target.dataset.key;
+      const paused = ev.target.dataset.paused === "0";
+      await api("/api/accounts/pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accountKey: key, paused }),
+      });
+      showToast(`${key} ${paused ? "paused" : "resumed"}`);
+      loadAccountsAndAllowlist();
+    });
+    tbody.appendChild(tr);
+  });
+
+  const allow = await api("/api/dev/allowlist");
+  $("allowlistSnippet").textContent = allow.snippet;
+}
+
+// Sign-in details: the account's email and password, to sign in to the app with it (the accounts are the
+// founder's real accounts, used daily). Shown in a dialog, never logged.
+async function showSignIn(accountKey) {
+  try {
+    const res = await api("/api/accounts/signin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountKey }),
+    });
+    $("signinAccount").textContent = res.accountKey;
+    $("signinEmail").value = res.email;
+    $("signinPassword").value = res.password;
+    $("signinDialog").showModal();
+  } catch (e) {
+    showToast(e.message, true);
+  }
+}
+
+// Set password: Firebase and the vault change together, so the app and Seed Studio keep agreeing. The password is typed
+// into hidden fields of a dialog (never a prompt box, which shows it in plain text) and cleared when the dialog closes.
+function setPassword(accountKey) {
+  $("passwordAccount").textContent = accountKey;
+  $("passwordNew").value = "";
+  $("passwordRepeat").value = "";
+  $("passwordDialog").dataset.account = accountKey;
+  $("passwordDialog").showModal();
+  $("passwordNew").focus();
+}
+
+$("passwordForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const accountKey = $("passwordDialog").dataset.account;
+  const pw = $("passwordNew").value;
+  if (pw.length < 8) {
+    showToast("Use at least 8 characters (the app's rule).", true);
+    return;
+  }
+  if (pw !== $("passwordRepeat").value) {
+    showToast("The two passwords don't match.", true);
+    return;
+  }
+  try {
+    await api("/api/accounts/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountKey, password: pw }),
+    });
+    $("passwordDialog").close();
+    showToast(`Password of ${accountKey} changed in Firebase and Seed Studio`);
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+$("btnPasswordCancel").addEventListener("click", () => $("passwordDialog").close());
+$("passwordDialog").addEventListener("close", () => {
+  $("passwordNew").value = "";
+  $("passwordRepeat").value = "";
+});
+
+for (const [btn, field] of [["btnCopySigninEmail", "signinEmail"], ["btnCopySigninPassword", "signinPassword"]]) {
+  $(btn).addEventListener("click", async () => {
+    await navigator.clipboard.writeText($(field).value);
+    showToast("Copied");
+  });
+}
+$("btnCloseSignin").addEventListener("click", () => {
+  $("signinPassword").value = "";
+  $("signinDialog").close();
+});
+
+$("btnCopyAllowlist").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("allowlistSnippet").textContent);
+  showToast("Dev allowlist snippet copied to clipboard");
+});
+
+$("btnRefreshAccounts").addEventListener("click", loadAccountsAndAllowlist);
+
+// Environment switching & settings modal
+$("envSelect").addEventListener("change", async () => {
+  await api("/api/env", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ activeEnv: $("envSelect").value }),
+  });
+  await refreshState();
+  showToast("Switched environment to " + $("envSelect").value.toUpperCase());
+});
+
+$("btnConfirmProd").addEventListener("click", async () => {
+  try {
+    await api("/api/prod/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ projectId: $("prodConfirmInput").value }),
+    });
+    $("prodConfirmInput").value = "";
+    await refreshState();
+    showToast("Production writes unlocked for this session");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+$("btnEnvSettings").addEventListener("click", () => {
+  const env = state.data.activeEnv;
+  const p = state.data.profiles[env];
+  $("modalEnvName").textContent = env.toUpperCase();
+  $("cfgApiUrl").value = p.apiUrl || "";
+  $("cfgProjectId").value = p.projectId || "";
+  $("cfgWebApiKey").value = p.webApiKey || "";
+  $("cfgAppCheckId").value = p.appCheckAppId || "";
+  $("cfgAppCheckDebug").value = p.appCheckDebugToken || "";
+  $("cfgAuthEmu").value = p.authEmulatorUrl || "";
+  $("cfgClientHeader").value = p.clientHeader || "web/1";
+  $("cfgPaceMs").value = p.paceMillis ?? 300;
+  $("envModal").classList.remove("hidden");
+});
+
+$("btnCloseModal").addEventListener("click", () => $("envModal").classList.add("hidden"));
+
+$("btnSaveEnvCfg").addEventListener("click", async () => {
+  const env = state.data.activeEnv;
+  try {
+    await api("/api/env", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        activeEnv: env,
+        profile: {
+          name: env,
+          apiUrl: $("cfgApiUrl").value.trim(),
+          projectId: $("cfgProjectId").value.trim(),
+          webApiKey: $("cfgWebApiKey").value.trim(),
+          appCheckAppId: $("cfgAppCheckId").value.trim(),
+          appCheckDebugToken: $("cfgAppCheckDebug").value.trim(),
+          authEmulatorUrl: $("cfgAuthEmu").value.trim(),
+          clientHeader: $("cfgClientHeader").value.trim() || "web/1",
+          paceMillis: parseInt($("cfgPaceMs").value, 10) || 200,
+        },
+      }),
+    });
+    $("envModal").classList.add("hidden");
+    await refreshState();
+    showToast("Saved settings for " + env.toUpperCase());
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+// Excel upload & sync
+$("excelFileInput").addEventListener("change", async (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("mediaRootDir", $("excelMediaRoot").value.trim());
+  try {
+    const res = await api("/api/excel/upload", { method: "POST", body: fd });
+    $("excelSummary").classList.remove("hidden");
+    $("excelCounts").innerHTML = Object.entries(res.counts)
+      .map(([k, v]) => `<span><strong>${esc(k)}:</strong> ${esc(v)}</span>`).join("");
+    const issuesEl = $("excelIssues");
+    if (!res.issues || res.issues.length === 0) {
+      issuesEl.innerHTML = `<div class="issue-item" style="border-left:3px solid #22c55e;">Validation passed with 0 errors.</div>`;
+    } else {
+      issuesEl.innerHTML = res.issues.map((i) =>
+        `<div class="issue-item issue-${esc(i.severity)}"><strong>[${esc(i.sheet)} row ${esc(i.rowNum)}]</strong> ${esc(i.field)}: ${esc(i.message)}</div>`
+      ).join("");
+    }
+    showToast("Excel parsed & validated");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+function formatEvents(events) {
+  return (events || [])
+    .map((e) => `[${e.timestamp}] [${(e.status || "").toUpperCase()}] ${e.sheet || ""}/${e.key || ""}: ${e.message}`)
+    .join("\n");
+}
+
+// Polls the background sync until it finishes. The sync itself keeps running if the tab closes.
+async function followSync(dryRun) {
+  const log = $("syncLog");
+  log.classList.remove("hidden");
+  $("btnSyncCancel").classList.remove("hidden");
+  let next = 0;
+  try {
+    for (;;) {
+      const st = await api(`/api/excel/sync/status?since=${next}`);
+      if (st.events && st.events.length) {
+        log.textContent += (log.textContent.endsWith("\n") || !log.textContent ? "" : "\n") + formatEvents(st.events);
+        log.scrollTop = log.scrollHeight;
+      }
+      next = st.next || next;
+      if (!st.running) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await refreshState();
+    showToast(dryRun ? "Dry run complete" : "Sync complete — you can now Export Synced Excel");
+  } catch (e) {
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+  } finally {
+    $("btnSyncCancel").classList.add("hidden");
+  }
+}
+
+async function runSync(dryRun) {
+  const log = $("syncLog");
+  log.classList.remove("hidden");
+  log.textContent = dryRun ? "Running dry-run preview...\n" : "Syncing selected tabs...\n";
+  try {
+    await api("/api/excel/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accounts: $("chkAccounts").checked,
+        communities: $("chkCommunities").checked,
+        lists: $("chkLists").checked,
+        posts: $("chkPosts").checked,
+        articles: $("chkArticles").checked,
+        interactions: $("chkInteractions").checked,
+        overwriteProfiles: $("chkOverwriteProfiles").checked,
+        mediaRootDir: $("excelMediaRoot").value.trim(),
+        dryRun,
+      }),
+    });
+  } catch (e) {
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+    return;
+  }
+  await followSync(dryRun);
+}
+
+$("btnSyncCancel").addEventListener("click", async () => {
+  try {
+    await api("/api/excel/sync/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    showToast("Cancelling sync after the current row…");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+// A sync or reset started before this tab was opened (or before a reload) is picked up again.
+(async () => {
+  try {
+    const st = await api("/api/excel/sync/status");
+    if (st.running && st.kind === "reset") {
+      $("resetLog").textContent = "Reset in progress...\n";
+      await followReset();
+    } else if (st.running) {
+      $("syncLog").textContent = "Sync in progress...\n";
+      await followSync(st.dryRun);
+    }
+  } catch (_) { /* no job yet */ }
+})();
+
+// Polls the background reset until it finishes. The reset itself keeps running if the tab closes.
+async function followReset() {
+  const log = $("resetLog");
+  log.classList.remove("hidden");
+  let next = 0;
+  let failed = 0;
+  try {
+    for (;;) {
+      const st = await api(`/api/excel/sync/status?since=${next}`);
+      if (st.events && st.events.length) {
+        failed += st.events.filter((e) => e.status === "error").length;
+        log.textContent += (log.textContent.endsWith("\n") || !log.textContent ? "" : "\n") + formatEvents(st.events);
+        log.scrollTop = log.scrollHeight;
+      }
+      next = st.next || next;
+      if (!st.running) break;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await refreshState();
+    loadAccountsAndAllowlist();
+    showToast(failed ? "Reset finished with errors; see the log" : "Environment reset");
+  } catch (e) {
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+  }
+}
+
+$("btnReset").addEventListener("click", async () => {
+  const log = $("resetLog");
+  try {
+    const pv = await api("/api/reset/preview");
+    if (!pv.allowed) {
+      showToast(pv.reason || "This environment cannot be reset from Seed Studio.", true);
+      return;
+    }
+    const s = pv.stats || {};
+    const typed = prompt(
+      `This deletes ${s.accounts || 0} account(s) in ${pv.env} with all their posts, articles, lists and communities, ` +
+      `and cancels ${pv.queuePending || 0} pending queue item(s). It cannot be undone.\n\nType "${pv.env}" to confirm.`);
+    if (typed === null) return;
+    log.classList.remove("hidden");
+    log.textContent = "Resetting...\n";
+    await api("/api/reset", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ confirm: typed.trim() }),
+    });
+    await followReset();
+  } catch (e) {
+    log.classList.remove("hidden");
+    log.textContent += "\nERROR: " + e.message;
+    showToast(e.message, true);
+  }
+});
+
+$("btnDryRun").addEventListener("click", () => runSync(true));
+$("btnSyncRun").addEventListener("click", () => runSync(false));
+
+// Quick Composer: Post + Media/Video
+$("postText").addEventListener("input", () => {
+  $("postCharCount").textContent = `(${[...$("postText").value].length} / 280)`;
+});
+
+$("postTypeSelect").addEventListener("change", () => {
+  const t = $("postTypeSelect").value;
+  $("pollFields").classList.toggle("hidden", t !== "poll");
+  $("parentField").classList.toggle("hidden", t !== "reply" && t !== "quote");
+});
+
+function renderAttachedMedia() {
+  const el = $("attachedMediaList");
+  el.innerHTML = "";
+  state.attachedMedia.forEach((m, idx) => {
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.innerHTML = `${esc(m.filename)} (<code>${esc(m.mediaId.slice(0, 8))}…</code>) <button type="button">&times;</button>`;
+    chip.querySelector("button").addEventListener("click", () => {
+      state.attachedMedia.splice(idx, 1);
+      renderAttachedMedia();
+    });
+    el.appendChild(chip);
+  });
+}
+
+$("btnUploadPostMedia").addEventListener("click", async () => {
+  const accountKey = $("postAccountSelect").value;
+  const files = $("postMediaInput").files;
+  if (!accountKey) return showToast("Select a persona first", true);
+  if (!files || files.length === 0) return showToast("Choose at least one photo, GIF, or MP4 video", true);
+  for (const file of files) {
+    const fd = new FormData();
+    fd.append("accountKey", accountKey);
+    fd.append("purpose", "POST");
+    fd.append("file", file);
+    try {
+      showToast(`Uploading ${file.name}...`);
+      const res = await api("/api/media/upload", { method: "POST", body: fd });
+      state.attachedMedia.push(res);
+      renderAttachedMedia();
+      showToast(`Uploaded ${file.name} (READY)`);
+    } catch (e) {
+      showToast(`Upload ${file.name} failed: ${e.message}`, true);
+    }
+  }
+  $("postMediaInput").value = "";
+});
+
+$("btnPublishPost").addEventListener("click", async () => {
+  const accountKey = $("postAccountSelect").value;
+  if (!accountKey) return showToast("Select a persona first", true);
+  const postType = $("postTypeSelect").value;
+  const sched = $("postScheduleAt").value;
+  try {
+    const res = await api("/api/compose/post", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accountKey,
+        communityKey: $("postCommunitySelect").value,
+        postType,
+        text: $("postText").value,
+        mediaIds: state.attachedMedia.map((m) => m.mediaId),
+        pollChoices: $("pollChoices").value.split("|").map((s) => s.trim()).filter(Boolean),
+        pollDurationMins: parseInt($("pollDuration").value, 10) || 1440,
+        parentPostId: $("parentPostId").value.trim(),
+        scheduledAt: sched ? new Date(sched).toISOString() : "",
+        mode: sched ? "auto_schedule" : "now",
+      }),
+    });
+    $("postText").value = "";
+    $("postCharCount").textContent = "(0 / 280)";
+    state.attachedMedia = [];
+    renderAttachedMedia();
+    await refreshState();
+    showToast(`Post ${res.status}: ${res.postId || res.scheduledId || res.message}`);
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+// Quick Composer: Articles
+$("btnUploadCover").addEventListener("click", async () => {
+  const accountKey = $("artAccountSelect").value;
+  const file = $("artCoverInput").files[0];
+  if (!accountKey || !file) return showToast("Select persona and cover image first", true);
+  const fd = new FormData();
+  fd.append("accountKey", accountKey);
+  fd.append("purpose", "POST");
+  fd.append("file", file);
+  try {
+    showToast("Uploading cover image...");
+    const res = await api("/api/media/upload", { method: "POST", body: fd });
+    state.coverMedia = res;
+    $("artCoverChip").innerHTML = `<span class="chip">${esc(res.filename)} (<code>${esc(res.mediaId.slice(0, 8))}…</code>)</span>`;
+    showToast("Cover uploaded (READY)");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+$("artInlineImgInput").addEventListener("change", async (ev) => {
+  const accountKey = $("artAccountSelect").value;
+  const file = ev.target.files[0];
+  if (!accountKey || !file) return showToast("Select author persona first", true);
+  const fd = new FormData();
+  fd.append("accountKey", accountKey);
+  fd.append("purpose", "POST");
+  fd.append("file", file);
+  try {
+    showToast(`Uploading inline image ${file.name}...`);
+    const res = await api("/api/media/upload", { method: "POST", body: fd });
+    const ta = $("artBody");
+    ta.value += `\n\n![${file.name}](${res.mediaId})\n`;
+    showToast("Inline image uploaded & inserted into Markdown");
+  } catch (e) {
+    showToast(e.message, true);
+  }
+  ev.target.value = "";
+});
+
+$("btnPublishArticle").addEventListener("click", async () => {
+  const accountKey = $("artAccountSelect").value;
+  if (!accountKey) return showToast("Select author persona first", true);
+  const sched = $("artScheduleAt").value;
+  try {
+    const res = await api("/api/compose/article", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accountKey,
+        title: $("artTitle").value.trim(),
+        coverMediaId: state.coverMedia?.mediaId || "",
+        bodyMarkdown: $("artBody").value,
+        caption: $("artCaption").value.trim(),
+        scheduledAt: sched ? new Date(sched).toISOString() : "",
+      }),
+    });
+    $("artTitle").value = "";
+    $("artBody").value = "";
+    $("artCaption").value = "";
+    state.coverMedia = null;
+    $("artCoverChip").innerHTML = "";
+    await refreshState();
+    showToast(`Article ${res.status}: ${res.articleId || res.message}`);
+  } catch (e) {
+    showToast(e.message, true);
+  }
+});
+
+// Drip Queue
+async function loadQueue() {
+  const res = await api("/api/queue");
+  $("btnToggleQueue").textContent = res.paused ? "Resume Worker" : "Pause Worker";
+  const tbody = $("queueTbody");
+  tbody.innerHTML = "";
+  (res.items || []).forEach((it) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><code>${new Date(it.dueAt).toISOString().slice(0, 16).replace("T", " ")}</code></td>
+      <td>${esc(it.kind)}</td>
+      <td><code>${esc(it.accountKey)}</code></td>
+      <td>${esc(it.summary)}</td>
+      <td>${esc(it.status)}</td>
+      <td>${it.lastError ? `<span style="color:#fca5a5">${esc(it.lastError)}</span>` : esc(it.resultId || "—")}</td>
+      <td>
+        ${it.status === "pending" ? `<button class="btn btn-sm btn-primary" data-act="run" data-id="${esc(it.id)}">Run Now</button> <button class="btn btn-sm btn-ghost" data-act="cancel" data-id="${esc(it.id)}">Cancel</button>` : ""}
+        ${it.status === "failed" ? `<button class="btn btn-sm btn-secondary" data-act="retry" data-id="${esc(it.id)}">Retry</button>` : ""}
+      </td>
+    `;
+    tr.querySelectorAll("button").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const act = b.dataset.act;
+        try {
+          await api(`/api/queue/${act}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: b.dataset.id }),
+          });
+          showToast(`Queue item ${act} succeeded`);
+          loadQueue();
+          refreshState();
+        } catch (e) {
+          showToast(e.message, true);
+          loadQueue();
+        }
+      });
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+$("btnToggleQueue").addEventListener("click", async () => {
+  const paused = !state.data.queuePaused;
+  await api("/api/queue/toggle", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ paused }),
+  });
+  await refreshState();
+  await loadQueue();
+  showToast(paused ? "Drip worker paused" : "Drip worker resumed");
+});
+
+$("btnRefreshQueue").addEventListener("click", loadQueue);
+
+refreshState();

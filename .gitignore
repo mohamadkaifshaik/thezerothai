@@ -52,5 +52,10 @@ app/web/mls/
 crypto/target/
 app/rust/target/
 
-# Local `go build ./cmd/opsctl` output
+# Local `go build ./cmd/opsctl` and `./cmd/seedstudio` output + local vault/queue
 /backend/opsctl
+/backend/seedstudio
+/backend/cmd/seedstudio/seedstudio
+/backend/seedstudio.exe
+.seedstudio/
+

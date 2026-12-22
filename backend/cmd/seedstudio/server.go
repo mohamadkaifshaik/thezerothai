@@ -1,0 +1,604 @@
+package main
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+
+	mediav1 "github.com/dzeroth/dzeroth/backend/gen/dzeroth/media/v1"
+)
+
+//go:embed web/*
+var webAssets embed.FS
+
+// Server hosts the local-only Admin Dashboard API and embedded web UI.
+type Server struct {
+	vault  *Vault
+	auth   *AuthManager
+	queue  *DripQueue
+	runner *Runner
+
+	mu            sync.RWMutex
+	prodConfirmed string // project ID typed by founder to unlock prod writes
+	lastExcelRaw  []byte
+	lastWorkbook  *Workbook
+	lastIssues    []ValidationIssue
+	job           *syncJob // the latest Excel sync, running or finished
+}
+
+func NewServer(vault *Vault, auth *AuthManager, queue *DripQueue, runner *Runner) *Server {
+	return &Server{
+		vault:  vault,
+		auth:   auth,
+		queue:  queue,
+		runner: runner,
+	}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /api/state", s.handleState)
+	mux.HandleFunc("POST /api/env", s.handleSetEnv)
+	mux.HandleFunc("POST /api/prod/confirm", s.handleConfirmProd)
+	mux.HandleFunc("GET /api/dev/allowlist", s.handleDevAllowlist)
+
+	mux.HandleFunc("GET /api/template", s.handleDownloadTemplate)
+	mux.HandleFunc("POST /api/excel/upload", s.handleExcelUpload)
+	mux.HandleFunc("POST /api/excel/sync", s.handleExcelSync)
+	mux.HandleFunc("GET /api/excel/sync/status", s.handleSyncStatus)
+	mux.HandleFunc("POST /api/excel/sync/cancel", s.handleSyncCancel)
+	mux.HandleFunc("GET /api/excel/export", s.handleExcelExport)
+
+	// Dev/emulator reset: delete every account Seed Studio created there (never prod).
+	mux.HandleFunc("GET /api/reset/preview", s.handleResetPreview)
+	mux.HandleFunc("POST /api/reset", s.handleReset)
+
+	mux.HandleFunc("GET /api/accounts", s.handleListAccounts)
+	mux.HandleFunc("POST /api/accounts/pause", s.handlePauseAccount)
+	// Daily use in the app: an account's sign-in details, and its password set in Firebase and the vault together.
+	mux.HandleFunc("POST /api/accounts/signin", s.handleSignInDetails)
+	mux.HandleFunc("POST /api/accounts/password", s.handleSetPassword)
+
+	// Direct daily publishing (Quick Composer): media/video/cover upload + post + article.
+	mux.HandleFunc("POST /api/media/upload", s.handleQuickMediaUpload)
+	mux.HandleFunc("POST /api/compose/post", s.handleQuickPost)
+	mux.HandleFunc("POST /api/compose/article", s.handleQuickArticle)
+
+	// Drip queue management.
+	mux.HandleFunc("GET /api/queue", s.handleListQueue)
+	mux.HandleFunc("POST /api/queue/toggle", s.handleToggleQueue)
+	mux.HandleFunc("POST /api/queue/run", s.handleRunQueueItem)
+	mux.HandleFunc("POST /api/queue/retry", s.handleRetryQueueItem)
+	mux.HandleFunc("POST /api/queue/cancel", s.handleCancelQueueItem)
+
+	sub, _ := fs.Sub(webAssets, "web")
+	mux.Handle("/", http.FileServer(http.FS(sub)))
+	return localOnly(mux)
+}
+
+// localOnly guards the dashboard against other websites open in the founder's browser. Binding to 127.0.0.1
+// is not enough on its own: a page can send cross-site POSTs to localhost (CSRF), and DNS rebinding lets a
+// page read and write the API under its own host name. So every request must name a loopback host, and
+// state-changing requests must come from the dashboard itself (Go's CrossOriginProtection checks
+// Sec-Fetch-Site / Origin).
+func localOnly(next http.Handler) http.Handler {
+	protected := http.NewCrossOriginProtection().Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopbackHost(r.Host) {
+			http.Error(w, "seedstudio only answers requests to localhost or 127.0.0.1", http.StatusForbidden)
+			return
+		}
+		protected.ServeHTTP(w, r)
+	})
+}
+
+// isLoopbackHost reports whether a request's Host header (with or without a port) names this machine.
+func isLoopbackHost(hostport string) bool {
+	host := hostport
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+// requireWriteUnlocked is the prod lock of a write to the active environment. It returns the profile it checked, so the
+// handler writes with exactly that one even if the environment is switched while it runs.
+func (s *Server) requireWriteUnlocked(w http.ResponseWriter) (EnvProfile, bool) {
+	prof := s.vault.ActiveProfile()
+	return prof, s.requireWriteUnlockedFor(w, prof)
+}
+
+// requireWriteUnlockedFor is the prod lock of a write to prof, whichever environment is active: a prod profile is
+// writable only once the founder typed its project ID in this session. Otherwise it writes the 403 and returns false.
+func (s *Server) requireWriteUnlockedFor(w http.ResponseWriter, prof EnvProfile) bool {
+	if prof.Name != EnvProd {
+		return true
+	}
+	if !s.prodUnlocked(prof) {
+		writeJSON(w, http.StatusForbidden, map[string]any{
+			"error": fmt.Sprintf("Production writes are locked. Confirm project ID %q in the Environment bar first.", prof.ProjectID),
+		})
+		return false
+	}
+	return true
+}
+
+// prodUnlocked reports whether prod writes to prof are unlocked: the confirmed project ID is prof's (and not empty).
+func (s *Server) prodUnlocked(prof EnvProfile) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return prof.ProjectID != "" && s.prodConfirmed == prof.ProjectID
+}
+
+func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
+	active, profiles, mediaRoot := s.vault.Profiles()
+	paused, items := s.queue.Snapshot(active)
+	prodOK := s.prodUnlocked(profiles[EnvProd])
+	s.mu.RLock()
+	hasWB := s.lastWorkbook != nil
+	s.mu.RUnlock()
+
+	pendingCount := 0
+	for _, it := range items {
+		if it.Status == "pending" {
+			pendingCount++
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"activeEnv":     active,
+		"profiles":      profiles,
+		"mediaRootDir":  mediaRoot,
+		"prodUnlocked":  prodOK,
+		"stats":         s.vault.Stats(active),
+		"communities":   s.vault.CommunitiesMap(active),
+		"queuePaused":   paused,
+		"queuePending":  pendingCount,
+		"workbookReady": hasWB,
+	})
+}
+
+func (s *Server) handleSetEnv(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ActiveEnv    EnvName     `json:"activeEnv"`
+		Profile      *EnvProfile `json:"profile"`
+		MediaRootDir string      `json:"mediaRootDir"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := s.vault.SetEnv(body.ActiveEnv, body.Profile, body.MediaRootDir); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	// Reset prod unlock whenever switching environments.
+	if body.ActiveEnv != "" && body.ActiveEnv != EnvProd {
+		s.mu.Lock()
+		s.prodConfirmed = ""
+		s.mu.Unlock()
+	}
+	s.handleState(w, r)
+}
+
+func (s *Server) handleConfirmProd(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ProjectID string `json:"projectId"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	_, profiles, _ := s.vault.Profiles()
+	expected := profiles[EnvProd].ProjectID
+	if strings.TrimSpace(body.ProjectID) != expected || expected == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": fmt.Sprintf("Project ID mismatch (expected %q)", expected)})
+		return
+	}
+	s.mu.Lock()
+	s.prodConfirmed = expected
+	s.mu.Unlock()
+	writeJSON(w, http.StatusOK, map[string]any{"prodUnlocked": true})
+}
+
+func (s *Server) handleDevAllowlist(w http.ResponseWriter, r *http.Request) {
+	env := EnvName(r.URL.Query().Get("env"))
+	if env == "" {
+		env = s.vault.ActiveEnv()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"env":     env,
+		"snippet": s.vault.DevAllowlistSnippet(env),
+	})
+}
+
+func (s *Server) handleDownloadTemplate(w http.ResponseWriter, r *http.Request) {
+	data, err := GenerateTemplateWorkbook()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", `attachment; filename="dzeroth-seed-template.xlsx"`)
+	_, _ = w.Write(data)
+}
+
+func (s *Server) handleExcelUpload(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 33<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // G120: body capped by MaxBytesReader above
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid multipart form: " + err.Error()})
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "missing file field"})
+		return
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(file)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	wb, err := ParseWorkbook(bytes.NewReader(raw))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	mediaRoot := strings.TrimSpace(r.FormValue("mediaRootDir"))
+	if mediaRoot == "" {
+		_, _, mediaRoot = s.vault.Profiles()
+	}
+	issues := ValidateWorkbook(wb, mediaRoot)
+
+	s.mu.Lock()
+	s.lastExcelRaw = raw
+	s.lastWorkbook = wb
+	s.lastIssues = issues
+	s.mu.Unlock()
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"counts": map[string]int{
+			"accounts":     len(wb.Accounts),
+			"communities":  len(wb.Communities),
+			"lists":        len(wb.Lists),
+			"posts":        len(wb.Posts),
+			"articles":     len(wb.Articles),
+			"interactions": len(wb.Interactions),
+		},
+		"issues": issues,
+	})
+}
+
+func (s *Server) handleExcelSync(w http.ResponseWriter, r *http.Request) {
+	var opts SyncOptions
+	if err := json.NewDecoder(r.Body).Decode(&opts); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	prof := s.vault.ActiveProfile()
+	if !opts.DryRun && !s.requireWriteUnlockedFor(w, prof) {
+		return
+	}
+	s.mu.RLock()
+	wb := s.lastWorkbook
+	raw := s.lastExcelRaw
+	issues := s.lastIssues
+	s.mu.RUnlock()
+	if wb == nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "Upload an Excel (.xlsx) workbook first."})
+		return
+	}
+	// A real sync never runs a workbook that failed validation: a bad row would be half-applied to the environment.
+	// Dry runs still go through so the founder can preview the rest.
+	if n := countErrors(issues); n > 0 && !opts.DryRun {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":  fmt.Sprintf("The workbook has %d validation error(s). Fix them in Excel and upload it again before syncing.", n),
+			"issues": issues,
+		})
+		return
+	}
+
+	// The sync runs in the background (a big workbook with media can take many minutes); the dashboard polls
+	// /api/excel/sync/status for its events.
+	job, err := s.startSyncJob(prof, wb, raw, opts)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusAccepted, job.snapshot(0))
+}
+
+func (s *Server) handleExcelExport(w http.ResponseWriter, r *http.Request) {
+	s.mu.RLock()
+	raw := s.lastExcelRaw
+	s.mu.RUnlock()
+	if len(raw) == 0 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "No uploaded workbook to export."})
+		return
+	}
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="dzeroth-seed-%s-synced.xlsx"`, s.vault.ActiveEnv()))
+	_, _ = w.Write(raw)
+}
+
+func (s *Server) handleListAccounts(w http.ResponseWriter, r *http.Request) {
+	active := s.vault.ActiveEnv()
+	writeJSON(w, http.StatusOK, map[string]any{
+		"env":      active,
+		"accounts": s.vault.ListAccounts(active),
+	})
+}
+
+func (s *Server) handlePauseAccount(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		AccountKey string `json:"accountKey"`
+		Paused     bool   `json:"paused"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := s.vault.SetAccountPaused(s.vault.ActiveEnv(), body.AccountKey, body.Paused); err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// handleQuickMediaUpload lets the user drag-and-drop any photo, GIF, or MP4 video right in the dashboard
+// for the chosen persona and immediately get back a READY Dzeroth media_id.
+func (s *Server) handleQuickMediaUpload(w http.ResponseWriter, r *http.Request) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 101<<20)
+	if err := r.ParseMultipartForm(100 << 20); err != nil { //nolint:gosec // G120: body capped by MaxBytesReader above
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "upload parse error: " + err.Error()})
+		return
+	}
+	accountKey := strings.TrimSpace(r.FormValue("accountKey"))
+	if accountKey == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "accountKey is required"})
+		return
+	}
+	purpose := mediav1.MediaPurpose_MEDIA_PURPOSE_POST
+	switch strings.ToUpper(strings.TrimSpace(r.FormValue("purpose"))) {
+	case "AVATAR":
+		purpose = mediav1.MediaPurpose_MEDIA_PURPOSE_AVATAR
+	case "COMMUNITY_AVATAR":
+		purpose = mediav1.MediaPurpose_MEDIA_PURPOSE_COMMUNITY_AVATAR
+	}
+	file, hdr, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "file is required"})
+		return
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(file)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+
+	pc, err := s.auth.ClientFor(r.Context(), prof, accountKey)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	idem := deterministicIdempotencyKey(prof.Name, "quick_media", fmt.Sprintf("%s|%s|%d", accountKey, hdr.Filename, time.Now().UnixNano()))
+	mediaID, err := UploadMediaBytes(r.Context(), pc, purpose, hdr.Filename, raw, idem)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"mediaId":  mediaID,
+		"filename": hdr.Filename,
+	})
+}
+
+func (s *Server) handleQuickPost(w http.ResponseWriter, r *http.Request) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		AccountKey       string   `json:"accountKey"`
+		CommunityKey     string   `json:"communityKey"`
+		PostType         string   `json:"postType"`
+		Text             string   `json:"text"`
+		MediaIDs         []string `json:"mediaIds"`
+		AltTexts         []string `json:"altTexts"`
+		PollChoices      []string `json:"pollChoices"`
+		PollDurationMins int32    `json:"pollDurationMins"`
+		ParentPostID     string   `json:"parentPostId"`
+		ScheduledAt      string   `json:"scheduledAt"`
+		Mode             string   `json:"mode"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	row := PostRow{
+		RowID:            fmt.Sprintf("quick_%d", time.Now().UnixNano()),
+		AccountKey:       body.AccountKey,
+		CommunityKey:     body.CommunityKey,
+		PostType:         body.PostType,
+		Text:             body.Text,
+		AltTexts:         body.AltTexts,
+		PollChoices:      body.PollChoices,
+		PollDurationMins: body.PollDurationMins,
+		ParentRowID:      body.ParentPostID,
+		ScheduledAt:      body.ScheduledAt,
+		Mode:             body.Mode,
+		MediaIDs:         body.MediaIDs,
+	}
+	if row.PostType == "" {
+		row.PostType = "text"
+	}
+
+	// A scheduled post goes through syncPost (native SchedulePost or the drip queue) with or without media; the
+	// already-uploaded media IDs travel on the row.
+	if body.ScheduledAt != "" && body.Mode != "now" {
+		status, msg, err := s.runner.syncPost(r.Context(), prof, &row, "")
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg, "postId": row.PostID, "scheduledId": row.ScheduledID})
+		return
+	}
+
+	postID, err := s.runner.publishPostNow(r.Context(), prof, &row, "", nil)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "published", "postId": postID})
+}
+
+func (s *Server) handleQuickArticle(w http.ResponseWriter, r *http.Request) {
+	prof, ok := s.requireWriteUnlocked(w)
+	if !ok {
+		return
+	}
+	var body struct {
+		AccountKey   string `json:"accountKey"`
+		Title        string `json:"title"`
+		CoverMediaID string `json:"coverMediaId"`
+		BodyMarkdown string `json:"bodyMarkdown"`
+		Caption      string `json:"caption"`
+		ScheduledAt  string `json:"scheduledAt"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	row := ArticleRow{
+		RowID:        fmt.Sprintf("quick_art_%d", time.Now().UnixNano()),
+		AccountKey:   body.AccountKey,
+		Title:        body.Title,
+		BodyMarkdown: body.BodyMarkdown,
+		Caption:      body.Caption,
+		ScheduledAt:  body.ScheduledAt,
+		CoverMediaID: body.CoverMediaID,
+	}
+	if body.ScheduledAt != "" {
+		status, msg, err := s.runner.syncArticle(r.Context(), prof, &row, "")
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"status": status, "message": msg})
+		return
+	}
+	artID, postID, err := s.runner.publishArticleNow(r.Context(), prof, &row, "", "")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "published", "articleId": artID, "postId": postID})
+}
+
+func (s *Server) handleListQueue(w http.ResponseWriter, r *http.Request) {
+	paused, items := s.queue.Snapshot(s.vault.ActiveEnv())
+	writeJSON(w, http.StatusOK, map[string]any{"paused": paused, "items": items})
+}
+
+func (s *Server) handleToggleQueue(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Paused bool `json:"paused"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := s.queue.SetPaused(body.Paused); err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"paused": body.Paused})
+}
+
+func (s *Server) handleRunQueueItem(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	// The item runs against its own environment (ExecuteQueueItem), not the active one, so that is the lock to check:
+	// a prod item stays locked even while dev is active.
+	queued, found := s.queue.Item(body.ID)
+	if !found {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": fmt.Sprintf("queue item %q not found", body.ID)})
+		return
+	}
+	_, profiles, _ := s.vault.Profiles()
+	if !s.requireWriteUnlockedFor(w, profiles[queued.Env]) {
+		return
+	}
+	item, err := s.queue.RunNow(r.Context(), body.ID)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "item": item})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"item": item})
+}
+
+func (s *Server) handleRetryQueueItem(w http.ResponseWriter, r *http.Request) {
+	applyToQueueItem(w, r, s.queue.Retry)
+}
+
+func (s *Server) handleCancelQueueItem(w http.ResponseWriter, r *http.Request) {
+	applyToQueueItem(w, r, s.queue.Cancel)
+}
+
+// applyToQueueItem decodes {"id": ...} and applies fn to that queue item.
+func applyToQueueItem(w http.ResponseWriter, r *http.Request, fn func(id string) error) {
+	var body struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if err := fn(body.ID); err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+// countErrors counts the issues of severity "error" (warnings do not block a sync).
+func countErrors(issues []ValidationIssue) int {
+	n := 0
+	for _, i := range issues {
+		if i.Severity == "error" {
+			n++
+		}
+	}
+	return n
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
