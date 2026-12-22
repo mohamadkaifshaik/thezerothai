@@ -25,6 +25,7 @@ import org.json.JSONObject
  *   - cancelConversation(conversationId)
  *   - takePendingActions() -> List<Map<String, Any>>
  *   - takeOpenedConversation() -> String? (the conversation of a tapped message notification, once)
+ *   - messagePreviewsOf() -> String?, setMessagePreviewsOf(alias?) (whose notifications show the message text)
  *   - cancelSocial() (clears posted activity notifications: they were seen on another device)
  */
 class MessageNotificationChannel(
@@ -71,6 +72,15 @@ class MessageNotificationChannel(
             "takeOpenedConversation" -> {
                 result.success(takeOpenedConversation())
             }
+            "messagePreviewsOf" -> {
+                result.success(previewPrefs(context).getString(KEY_PREVIEWS_OF, null))
+            }
+            "setMessagePreviewsOf" -> {
+                val alias = call.arguments as? String
+                val edit = previewPrefs(context).edit()
+                if (alias.isNullOrEmpty()) edit.remove(KEY_PREVIEWS_OF) else edit.putString(KEY_PREVIEWS_OF, alias)
+                if (edit.commit()) result.success(null) else result.error("not_saved", "not saved", null)
+            }
             "cancelSocial" -> {
                 cancelSocial(context)
                 result.success(null)
@@ -90,6 +100,8 @@ class MessageNotificationChannel(
         const val KEY_REPLY_TEXT = "key_reply_text"
         const val EXTRA_CONVERSATION_ID = "conversationId"
         private const val PREFS_NAME = "dzeroth_notif_actions"
+        private const val PREVIEW_PREFS_NAME = "dzeroth_notif_previews"
+        private const val KEY_PREVIEWS_OF = "previews_of"
         private const val KEY_ACTIONS_JSON = "pending_actions"
         private const val MAX_STACKED_MESSAGES = 6
 
@@ -131,6 +143,9 @@ class MessageNotificationChannel(
                 }
             }
         }
+
+        private fun previewPrefs(context: Context) =
+            context.getSharedPreferences(PREVIEW_PREFS_NAME, Context.MODE_PRIVATE)
 
         fun notificationIdFor(conversationId: String): Int =
             conversationId.hashCode() and 0x7fffffff
@@ -238,6 +253,15 @@ class MessageNotificationChannel(
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setStyle(style)
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                // A lock screen set to hide sensitive content shows this one instead: no name, no text.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(context, MESSAGES_CHANNEL_ID)
+                        .setSmallIcon(R.mipmap.ic_launcher)
+                        .setContentTitle("New message")
+                        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                        .build(),
+                )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setGroup(MESSAGES_GROUP_KEY)

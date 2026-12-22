@@ -105,6 +105,7 @@ import '../features/search/presentation/bloc/trends_cubit.dart';
 import '../features/messages/presentation/bloc/messages_badge_cubit.dart';
 import '../features/moderation/data/moderation_admin_repository.dart';
 import '../features/moderation/data/moderation_repository.dart';
+import '../features/notifications/data/message_preview_setting.dart';
 import '../features/notifications/data/hidden_actors.dart';
 import '../features/notifications/data/notifications_repository.dart';
 import '../features/notifications/data/push_messaging.dart' show PushMessage;
@@ -197,6 +198,7 @@ class AppWidget extends StatefulWidget {
     this.telemetryForget = const TelemetryDeviceForget.none(),
     this.vaultSession,
     this.encryptionDevice,
+    this.messagePreviews,
     this.encryptedMessaging,
     this.groupChats,
     this.chatImages,
@@ -221,6 +223,9 @@ class AppWidget extends StatefulWidget {
   /// the access is `hidden` and the app is today's app.
   final VaultSession? vaultSession;
   final EncryptionDevice? encryptionDevice;
+
+  /// "Show message text" in notifications (Android); null elsewhere in tests.
+  final MessagePreviewSetting? messagePreviews;
   final EncryptedMessaging? encryptedMessaging;
 
   /// Group chats (flag `groups`); null in tests that never open them.
@@ -1401,6 +1406,8 @@ class _AppWidgetState extends State<AppWidget> with WidgetsBindingObserver {
         // "no encrypted messaging here" (a platform with no vault, tests).
         if (widget.vaultSession case final vault?)
           RepositoryProvider<VaultSession>.value(value: vault),
+        if (widget.messagePreviews case final previews?)
+          RepositoryProvider<MessagePreviewSetting>.value(value: previews),
         if (widget.encryptionDevice case final device?)
           RepositoryProvider<EncryptionDevice>.value(value: device),
         RepositoryProvider<EncryptedMessaging?>.value(

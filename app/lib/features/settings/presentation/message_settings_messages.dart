@@ -18,6 +18,14 @@ const kReadReceiptsSubtitle =
     "When off, you won't send or see read receipts. They only show when you "
     'both have them on.';
 
+/// "Show message text" in notifications (Android).
+const kMessagePreviewsTitle = 'Show message text in notifications';
+const kMessagePreviewsSubtitle =
+    'This phone opens the message itself: the text is not sent through the '
+    'notification service. Disappearing messages and groups never show theirs.';
+const kMessagePreviewsFailed =
+    "Couldn't change this setting. Please try again.";
+
 /// The Message settings page while its values load.
 const kMessageSettingsLoading = 'Loading message settings';
 

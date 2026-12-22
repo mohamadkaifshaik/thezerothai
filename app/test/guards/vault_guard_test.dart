@@ -37,6 +37,16 @@ const Map<String, Set<String>> _extraImports = {
     'open/vault_open.dart', // openVault, wipeVaultFileForAlias
     'owner/vault_owner.dart', // createVaultOwner
   },
+  // Reads one pushed message in an isolate where no session runs. Only
+  // openVaultReadOnly and an existing key: see 'the background reader' below.
+  'lib/app/background_push.dart': {
+    'cipher/vault_cipher.dart', // openVaultCipher(create: false), vaultKeyAlias
+    'open/vault_open.dart', // openVaultReadOnly
+  },
+  // Names the account that asked for message text by its alias, not its uid.
+  'lib/features/notifications/data/message_preview_setting.dart': {
+    'cipher/vault_cipher.dart', // vaultKeyAlias
+  },
 };
 
 /// The nine implementation files that must stay inside lib/core/vault/.
@@ -379,6 +389,19 @@ bool _isGenerated(String path) => isGeneratedPath(path);
 Map<String, String> _handWrittenLib() => handWrittenLib();
 
 void main() {
+  test('the background reader opens the vault read only, with a key that is '
+      'there already', () {
+    final source = File('lib/app/background_push.dart').readAsStringSync();
+    expect('openVaultReadOnly('.allMatches(source), hasLength(1));
+    expect(source, isNot(contains(RegExp(r'\bopenVault\('))));
+    expect('openVaultCipher('.allMatches(source), hasLength(1));
+    expect(
+      source,
+      contains('openVaultCipher(uid: uid, engine: _engine, create: false)'),
+    );
+    expect(source, isNot(contains(RegExp('wipe|deleteVaultKey|runWrite'))));
+  });
+
   group('import boundary', () {
     test('outside lib/core/vault the vault is reached only through the '
         'session, SecureVault, status and KeyedMutex', () {

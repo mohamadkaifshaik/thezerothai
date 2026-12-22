@@ -28,6 +28,10 @@ const kFeatureE2eeDm = 'e2ee_dm';
 /// Server feature flag: pinned, archived and muted chats (`ChatSettings`).
 const kFeatureInboxOrganize = 'inbox_organize';
 
+/// Server feature flag: the "Show message text" setting for Android
+/// notifications (`MessagePreviewSetting`).
+const kFeatureAndroidPushPreview = 'android_push_preview';
+
 /// Server feature flag: this device deletes private key packages nobody can use
 /// any more (`DeviceKeysService`). Effective only with [kFeatureE2eeDm].
 const kFeatureKeyPrune = 'key_prune';

@@ -14,6 +14,8 @@ import com.dzeroth.enginehook.EngineHookPlugin
  *  - The app's notification method channel on every Flutter engine (audit P0-1). The FCM background isolate runs on
  *    its own engine, where MainActivity.configureFlutterEngine never runs: before this, a data-only direct-message push
  *    woke the isolate, `dzeroth/local_notifications` was missing there and the notification was silently dropped.
+ *  - The vault key channel on every engine too: the background isolate opens the vault, to read only, when the person
+ *    asked for the text of a message in its notification.
  */
 class DzerothApplication : Application() {
     override fun onCreate() {
@@ -21,7 +23,11 @@ class DzerothApplication : Application() {
         createNotificationChannels()
         EngineHookPlugin.setHook { context, messenger ->
             val notifications = MessageNotificationChannel(context, messenger)
-            EngineHookPlugin.Attachment { notifications.dispose() }
+            val vaultKey = VaultKeyChannel(context, messenger)
+            EngineHookPlugin.Attachment {
+                notifications.dispose()
+                vaultKey.dispose()
+            }
         }
     }
 

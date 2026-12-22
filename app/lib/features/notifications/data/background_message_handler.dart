@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../messages/domain/conversation_id.dart';
@@ -23,40 +21,9 @@ class DecryptedPushPreview {
   final int? timestampMs;
 }
 
-/// Top-level FCM background message handler registered via
-/// `FirebaseMessaging.onBackgroundMessage`.
-///
-/// On Android, `TypeMessage` pushes arrive data-only (`Notification == null`)
-/// so this isolate wakes to resolve sender/preview from the local vault and
-/// post a native `MessagingStyle` notification with per-chat stacking,
-/// Mark-as-Read, and Inline-Reply actions. Silent `message_sync` and
-/// `message_read` nudges never display a banner.
-/// Optional background vault preview resolver registered by the app shell
-/// (acquires OS-level [VaultFileLock] with bounded timeout before reading or
-/// advancing MLS state so foreground and background isolates never race).
-///
-/// It is asked for the pushed message itself ([messageId], 32 hex) and must
-/// answer that message's text or null: never an older message's.
-Future<DecryptedPushPreview?> Function(String conversationId, String messageId)?
-backgroundPushPreviewResolver;
-
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  try {
-    if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp();
-    }
-  } catch (_) {
-    // Firebase may already be initialized or unavailable in test/emulator runs.
-  }
-  await handleBackgroundMessageData(
-    message.data,
-    notifier: const MethodChannelLocalMessageNotifier(),
-    decryptPreview: backgroundPushPreviewResolver,
-  );
-}
-
-/// Pure, testable core of [firebaseMessagingBackgroundHandler].
+/// What a push that arrives in the background does (`onBackgroundPush` in
+/// lib/app/ calls it from the isolate Android starts for it). A direct-message
+/// push is data-only on Android, so that this can show the message itself.
 ///
 /// - A `badge_sync` (the inbox was seen on another device) clears this
 ///   device's posted activity notifications.
