@@ -672,7 +672,7 @@ void main() {
         pb.MessageContent.fromBuffer([
           ...pb.MessageContent(text: 'caption').writeToBuffer(),
           0x48,
-          8,
+          63,
         ]),
       );
       expect((await port.previews([_c1]))[_c1]!.text, kMessageNeedsUpdateText);

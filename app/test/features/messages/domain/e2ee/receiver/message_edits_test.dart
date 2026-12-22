@@ -277,14 +277,14 @@ void main() {
       0x48,
       type,
     ]);
-    await arrive('control', 1, typed(64));
-    await arrive('content', 2, typed(8));
+    await arrive('control', 1, typed(120));
+    await arrive('content', 2, typed(63));
     expect((await row('control')).content, isNull);
     expect(
       (await row('control')).controlKind,
       StoredMessageControlKind.unknown,
     );
-    expect((await row('content')).content, typed(8).writeToBuffer());
+    expect((await row('content')).content, typed(63).writeToBuffer());
     expect((await row('content')).expiresAtMicros, 62 * _second);
     expect((await vault.messages('c1')).map((m) => m.messageId), ['content']);
   });
