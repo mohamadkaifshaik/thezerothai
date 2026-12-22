@@ -12,7 +12,7 @@ import '../../../../support/fixtures/thread_test_support.dart';
 import '../../../../support/rigs/messaging_flow_rig.dart';
 
 void main() {
-  final t0 = DateTime.utc(2000);
+  final t0 = DateTime.now().toUtc();
   DateTime at(int n) => t0.add(Duration(minutes: n));
 
   group('NewestCount', () {

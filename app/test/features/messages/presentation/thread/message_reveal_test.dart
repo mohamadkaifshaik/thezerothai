@@ -103,6 +103,21 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('the tint waits for a slow way there', (tester) async {
+    await pump(tester);
+    RevealResult? result;
+    unawaited(to(95).then((r) => result = r));
+    for (var i = 0; i < 40 && result == null; i++) {
+      await tester.pump(const Duration(milliseconds: 700));
+    }
+    expect(result, RevealResult.shown);
+    expect(find.text('95'), findsOneWidget);
+    expect(jump.tinted, '95');
+    await tester.pump(const Duration(seconds: 2));
+    expect(jump.tinted, isNull);
+    jump.dispose();
+  });
+
   testWidgets('a second jump drops the first', (tester) async {
     await pump(tester);
     final hold = Completer<void>();
@@ -116,6 +131,20 @@ void main() {
     expect(jump.tinted, '40');
     jump.dispose();
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('a second jump that gets nowhere takes the tint of the first '
+      'along', (tester) async {
+    await pump(tester);
+    RevealResult? first;
+    unawaited(to(90).then((r) => first = r));
+    await tester.pump();
+    expect(jump.tinted, '90');
+    expect(await to(5000, pages: 0), RevealResult.notReached);
+    await frames(tester);
+    expect(first, RevealResult.dropped);
+    expect(jump.tinted, isNull);
+    jump.dispose();
   });
 
   testWidgets('closed while it pages: dropped, and nothing is told', (

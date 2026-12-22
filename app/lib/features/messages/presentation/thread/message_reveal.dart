@@ -33,7 +33,7 @@ class MessageReveal extends ChangeNotifier {
 
   final ScrollController _scroll;
 
-  /// How long the message stays tinted.
+  /// How long the message stays tinted once it is on the screen.
   final Duration _tint;
 
   /// How long the last stretch, to the middle of the screen, takes.
@@ -61,6 +61,8 @@ class MessageReveal extends ChangeNotifier {
   }) async {
     final turn = ++_turn;
     bool over() => _disposed || turn != _turn;
+    // A jump this one drops on its way would leave its tint behind.
+    if (_tinted != null && !(_end?.isActive ?? false)) _untint();
     for (var i = 0; i < pages && !held() && more(); i++) {
       await loadOlder();
       if (over()) return RevealResult.dropped;
@@ -70,7 +72,11 @@ class MessageReveal extends ChangeNotifier {
     // Step toward the older end until the keyed row is built, then centre it.
     for (var step = 0; step < 60; step++) {
       await WidgetsBinding.instance.endOfFrame;
-      if (over() || !_scroll.hasClients) return RevealResult.dropped;
+      if (over()) return RevealResult.dropped;
+      if (!_scroll.hasClients) {
+        _untint();
+        return RevealResult.dropped;
+      }
       final target = targetKey.currentContext;
       if (target != null && target.mounted) {
         await Scrollable.ensureVisible(
@@ -89,16 +95,20 @@ class MessageReveal extends ChangeNotifier {
         ),
       );
     }
-    return over() ? RevealResult.dropped : RevealResult.shown;
+    if (over()) return RevealResult.dropped;
+    _end = Timer(_tint, _untint);
+    return RevealResult.shown;
   }
 
+  /// Tints [id] until it is there and [_tint] is over: the row is found by it.
   void _show(String id) {
     _end?.cancel();
-    _end = Timer(_tint, () {
-      _tinted = null;
-      notifyListeners();
-    });
     _tinted = id;
+    notifyListeners();
+  }
+
+  void _untint() {
+    _tinted = null;
     notifyListeners();
   }
 
