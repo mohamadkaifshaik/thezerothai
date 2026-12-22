@@ -211,6 +211,7 @@ class GroupThread {
     this.sinceToken = '',
     this.queue = const GroupQueue(),
     this.stored = false,
+    this.behind = false,
     this.source,
   });
 
@@ -223,6 +224,9 @@ class GroupThread {
   /// Drawn from this device's storage; the server has not been asked yet.
   final bool stored;
 
+  /// The last sync left something for the next one.
+  final bool behind;
+
   /// What [GroupChats.refresh] continues from; null for a thread it cannot
   /// keep up to date by itself.
   final GroupThreadSource? source;
@@ -230,6 +234,7 @@ class GroupThread {
   /// Nothing is left behind: a refresh only has to look for news.
   bool get settled =>
       !stored &&
+      !behind &&
       retryAfter == null &&
       (!encrypted || (joined && repair == null)) &&
       !items.any((i) => i.kind == GroupItemKind.waiting);
@@ -281,6 +286,7 @@ class GroupThread {
     sinceToken: sinceToken,
     queue: queue ?? this.queue,
     stored: stored,
+    behind: behind,
     source: source,
   );
 
@@ -610,6 +616,7 @@ class GroupChats {
     var joined = true;
     GroupRepair? repair;
     Duration? retryAfter;
+    var behind = false;
     final first = await _repo.listMessages(
       pb.ListGroupMessagesRequest(groupId: groupId, pageSize: 50),
     );
@@ -622,6 +629,7 @@ class GroupChats {
       joined = report.joined;
       repair = report.repair;
       retryAfter = report.retryAfter;
+      behind = !report.complete;
       group = report.group ?? group;
       _remember(group);
       if (joined) {
@@ -643,6 +651,7 @@ class GroupChats {
       retryAfter: retryAfter,
       nextPageToken: first.nextPageToken,
       sinceToken: first.sinceToken,
+      behind: behind,
       source: source,
     );
   }
@@ -772,15 +781,22 @@ class GroupChats {
     var groupFresh = false;
     GroupRepair? repair;
     Duration? retryAfter;
+    var behind = false;
     if (crypto != null) {
       final report =
           (settled
-              ? await crypto.openListed(groupId, known: group, rows: news)
+              ? await crypto.openListed(
+                  groupId,
+                  known: group,
+                  rows: news,
+                  sinceToken: delta.sinceToken,
+                )
               : null) ??
           await _sync(crypto, groupId);
       joined = report.joined;
       repair = report.repair;
       retryAfter = report.retryAfter;
+      behind = !report.complete;
       final synced = report.group;
       if (synced != null) {
         group = _remember(synced);
@@ -844,6 +860,7 @@ class GroupChats {
       sinceToken: delta.sinceToken.isEmpty
           ? current.sinceToken
           : delta.sinceToken,
+      behind: behind,
       source: source,
     );
   }

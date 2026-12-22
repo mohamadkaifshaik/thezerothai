@@ -794,6 +794,33 @@ class GroupCrypto {
     throw const GroupCryptoException(GroupCryptoFailure.busy);
   }
 
+  /// The newest messages back to one that is stored, oldest first, and the
+  /// since token after them.
+  Future<(List<pb.GroupMessage>, String)> _listBack(String groupId) async {
+    final rows = <pb.GroupMessage>[];
+    var since = '';
+    var before = '';
+    for (var page = 0; page < kGroupMessagePagesMax; page++) {
+      final resp = await _api.listMessages(
+        pb.ListGroupMessagesRequest(
+          groupId: groupId,
+          pageToken: before,
+          pageSize: 50,
+        ),
+      );
+      if (page == 0) since = resp.sinceToken;
+      rows.addAll(resp.messages);
+      before = resp.nextPageToken;
+      if (before.isEmpty) break;
+      var known = false;
+      for (final m in resp.messages) {
+        known = known || await _store.hasMessage(groupId, m.id);
+      }
+      if (known) break;
+    }
+    return (rows.reversed.toList(), since);
+  }
+
   /// Everything an encrypt needs: caught up, the devices of people who left
   /// removed, no device that belongs to nobody. Answers the group; null when
   /// it moved on meanwhile (try again).
@@ -829,12 +856,14 @@ class GroupCrypto {
   /// change of the group, a sender it does not know, or anything this device
   /// is still behind on. [known]: the group as last read.
   ///
-  /// The group's since token stays: the next [sync] lists these rows again and
-  /// finds them stored.
+  /// [rows] is everything that changed since a moment this device had read
+  /// everything up to, and [sinceToken] the token after them: once all of them
+  /// are read, the next [sync] continues from there.
   Future<GroupSyncReport?> openListed(
     String groupId, {
     required pb.Group known,
     required List<pb.GroupMessage> rows,
+    required String sinceToken,
   }) => _locks.run(groupId, () async {
     final local = await _store.group(groupId);
     if (local == null ||
@@ -864,6 +893,12 @@ class GroupCrypto {
     }
     final opened = await _openEpoch(groupId, known, waiting);
     if (opened.lost) return null;
+    if (waiting.isEmpty && sinceToken.isNotEmpty) {
+      await _store.write(() async {
+        final fresh = await _local(groupId);
+        await _store.putGroup(fresh.copyWith(sinceToken: sinceToken));
+      });
+    }
     return GroupSyncReport(
       joined: true,
       epoch: local.epoch,
@@ -908,13 +943,26 @@ class GroupCrypto {
     var token = local.sinceToken;
     var nextToken = token;
     for (var page = 0; page < kGroupMessagePagesMax; page++) {
-      final resp = await _api.listMessages(
-        pb.ListGroupMessagesRequest(
-          groupId: groupId,
-          sinceToken: token,
-          pageSize: 50,
-        ),
-      );
+      final pb.ListGroupMessagesResponse resp;
+      try {
+        resp = await _api.listMessages(
+          pb.ListGroupMessagesRequest(
+            groupId: groupId,
+            sinceToken: token,
+            pageSize: 50,
+          ),
+        );
+      } on ValidationException {
+        if (token.isEmpty) rethrow;
+        // The server takes a token for 30 days: back from the newest message
+        // to one this device has.
+        final (rows, next) = await _listBack(groupId);
+        fetched
+          ..clear()
+          ..addAll(rows);
+        nextToken = next;
+        break;
+      }
       final rows = token.isEmpty ? resp.messages.reversed : resp.messages;
       fetched.addAll(rows);
       nextToken = resp.sinceToken;

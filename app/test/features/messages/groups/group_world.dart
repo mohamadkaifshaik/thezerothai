@@ -748,6 +748,12 @@ class FakeGroupServer {
   /// No request gets through.
   bool offline = false;
 
+  /// Thrown at the next lists of messages, one each.
+  final List<AppException> refuseLists = [];
+
+  /// Since tokens are no longer taken (they expire).
+  bool refuseSince = false;
+
   /// What every request takes, and how many arrived.
   Duration latency = Duration.zero;
   int requests = 0;
@@ -1009,6 +1015,11 @@ class FakeGroupServer {
 
   pb.ListGroupMessagesResponse list(String uid, pb.ListGroupMessagesRequest r) {
     final g = groups[r.groupId]!;
+    if (refuseLists.isNotEmpty) throw refuseLists.removeAt(0);
+    if (r.sinceToken.isNotEmpty && refuseSince) {
+      throw const ValidationException('expired', field: 'since_token');
+    }
+    if (!g.members.contains(uid)) throw const NotFoundException('group');
     final since = r.sinceToken.isEmpty ? 0 : int.parse(r.sinceToken);
     final rows = [
       for (final m in g.messages)

@@ -50,6 +50,10 @@ class _Line extends GroupsRepository {
   /// Every send that left the device: its key and its bytes.
   final List<(String, List<int>)> sent = [];
 
+  /// The reads made.
+  int lists = 0;
+  int groups = 0;
+
   void _up() {
     if (down) throw const NetworkException('airplane mode');
   }
@@ -69,6 +73,7 @@ class _Line extends GroupsRepository {
   @override
   Future<pb.Group> getGroup(String groupId) async {
     _up();
+    groups++;
     return super.getGroup(groupId);
   }
 
@@ -77,6 +82,7 @@ class _Line extends GroupsRepository {
     pb.ListGroupMessagesRequest request,
   ) async {
     _up();
+    lists++;
     return super.listMessages(request);
   }
 }
@@ -370,7 +376,7 @@ void _scenario() {
     await b1.device.shutdown();
     await b1.device.launch();
     line = _Groups(w, b1.device, outbox: true)..repository.down = true;
-    final offline = await line.chats.open(gid);
+    final offline = (await line.chats.openStored(gid))!;
     expect(offline.group.name, 'Smoke');
     expect(offline.items, isNotEmpty);
     expect(offline.queue.messages.map((m) => m.text), [
@@ -419,4 +425,36 @@ void _scenario() {
     expect(b1.device.reported, isEmpty);
     line.chats.clearSession();
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test(
+    'with no push: an open group is drawn from the vault, and one-call polls '
+    'bring what the others write',
+    () async {
+      final line = _Groups(w, c1.device);
+      await line.chats.open(gid);
+      var thread = (await line.chats.openStored(gid))!;
+      expect(thread.items, isNotEmpty);
+      thread = (await line.chats.refresh(thread))!;
+      expect(thread.settled, isTrue);
+
+      line.repository.lists = 0;
+      expect(await line.chats.refresh(thread), same(thread), reason: 'quiet');
+      expect(line.repository.lists, 1);
+
+      for (var i = 0; i < 3; i++) {
+        final text = 'poll $i $_run';
+        await a1.chats.send((await a1.chats.open(gid)).group, text);
+        line.repository
+          ..lists = 0
+          ..groups = 0;
+        thread = (await line.chats.refresh(thread))!;
+        expect(thread.items.last.text, text);
+        expect(thread.items.last.unverified, isFalse);
+        expect((line.repository.lists, line.repository.groups), (1, 0));
+      }
+      expect(c1.device.reported, isEmpty);
+      line.chats.clearSession();
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }

@@ -11,12 +11,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/vault/secure_vault.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging_impl.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
-import 'package:dzeroth/features/messages/groups/data/groups_repository.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
@@ -35,6 +33,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as ts;
 
+import '../features/messages/groups/fake_group_reads.dart';
 import '../features/messages/groups/group_world.dart';
 import '../support/fakes/fake_encryption_device.dart';
 import '../support/rigs/e2ee_pipeline_harness.dart';
@@ -386,44 +385,6 @@ Future<void> _oneToOne(
   await h.dispose();
 }
 
-/// The group reads of one member, a page at a time as the server answers.
-class _Repo implements GroupsRepository {
-  _Repo(this.server, this.uid);
-
-  final FakeGroupServer server;
-  final String uid;
-
-  @override
-  Future<pb.ListGroupMessagesResponse> listMessages(
-    pb.ListGroupMessagesRequest request,
-  ) async {
-    await server.arrive();
-    final all = server.list(uid, request);
-    if (request.sinceToken.isNotEmpty) return all;
-    final from = request.pageToken.isEmpty ? 0 : int.parse(request.pageToken);
-    final to = (from + 50).clamp(0, all.messages.length);
-    return pb.ListGroupMessagesResponse(
-      messages: all.messages.sublist(from, to),
-      sinceToken: all.sinceToken,
-      nextPageToken: to < all.messages.length ? '$to' : '',
-      group: server.groupFor(request.groupId, uid),
-    );
-  }
-
-  @override
-  Future<pb.Group> getGroup(String groupId) async {
-    await server.arrive();
-    return server.groupFor(groupId, uid);
-  }
-
-  @override
-  Future<void> markRead(String groupId) => server.arrive();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw const NetworkException('not part of the benchmark');
-}
-
 Future<void> _group(WidgetTester tester, int n, {required bool count}) async {
   final server = FakeGroupServer();
   final world = GroupWorld(server, vault: true);
@@ -446,7 +407,7 @@ Future<void> _group(WidgetTester tester, int n, {required bool count}) async {
   ]);
   await world.crypto('a1').sync(gid);
   final chats = GroupChats(
-    repository: _Repo(server, 'alice'),
+    repository: FakeGroupReads(server, 'alice'),
     crypto: world.crypto('a1'),
     canEncrypt: () => true,
     encryptionRequired: () => true,
