@@ -452,6 +452,8 @@ class MessagingFlowRig {
     EncryptedMessaging? encrypted,
     EncryptionDevice? device,
     bool settle = true,
+    // Shown alone in place of the app's routes (a screen given its own clock).
+    Widget? page,
   }) async {
     final auth = _auth = _MockAuthBloc();
     final onboarding = _MockOnboardingBloc();
@@ -472,6 +474,11 @@ class MessagingFlowRig {
       messagingGate: messagingRepository.gate,
     );
     appRouter.router.go(location);
+    final router = page == null
+        ? appRouter.router
+        : GoRouter(
+            routes: [GoRoute(path: '/', builder: (_, _) => page)],
+          );
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
@@ -522,7 +529,7 @@ class MessagingFlowRig {
             onDispose: () => hoistedSession?.dispose(),
             child: MaterialApp.router(
               theme: buildAppTheme(brightness: brightness),
-              routerConfig: appRouter.router,
+              routerConfig: router,
               builder: (context, child) => Directionality(
                 textDirection: textDirection,
                 child: MediaQuery(

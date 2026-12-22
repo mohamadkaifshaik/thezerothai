@@ -558,9 +558,9 @@ extension _ThreadViewBuilders on _ThreadViewState {
 
   /// [bubble] of message [id], tinted while it is the search target.
   Widget _highlighted(String id, Widget bubble) {
-    if (id != _highlightId) return bubble;
+    if (id != _jump.tinted) return bubble;
     return KeyedSubtree(
-      key: _highlightKey,
+      key: _jump.targetKey,
       child: DecoratedBox(
         key: ValueKey('search-highlight-$id'),
         decoration: BoxDecoration(

@@ -1,0 +1,354 @@
+import 'package:dzeroth/core/theme/app_theme.dart';
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/message_replies.dart';
+import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
+import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
+import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
+import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
+
+import '../../support/fakes/fake_encrypted_messaging.dart';
+import '../../support/fakes/fake_encryption_device.dart';
+import '../../support/fixtures/thread_test_support.dart';
+import '../../support/helpers/screen_golden.dart';
+import '../../support/rigs/messaging_flow_rig.dart';
+import 'groups/fake_group_chats.dart';
+
+// How a one-to-one chat and a group look (messages plan P1.1b): the same
+// scripted chat on both screens. See `screen_golden.dart` for where the
+// pictures are compared and how to renew them.
+
+String _id(int n) => n.toRadixString(16).padLeft(32, '0');
+
+/// Today at 14:00, so that no picture depends on the day it is made.
+final DateTime _now = () {
+  final today = DateTime.now();
+  return DateTime(today.year, today.month, today.day, 14);
+}();
+DateTime _yesterday(int hour, int minute) =>
+    DateTime(_now.year, _now.month, _now.day - 1, hour, minute);
+DateTime _today(int hour, int minute) =>
+    DateTime(_now.year, _now.month, _now.day, hour, minute);
+
+const _long =
+    'The new place by the river. They hold the table for fifteen minutes, so '
+    'tell me if you are late';
+const _thumb = [ReactionSummary(emoji: '👍', count: 1, mine: true)];
+
+typedef _Look = ({
+  String name,
+  Size size,
+  Brightness brightness,
+  TextDirection direction,
+  double text,
+});
+
+const List<_Look> _looks = [
+  (
+    name: 'phone_light',
+    // Tall enough for the whole chat, its first day and note included.
+    size: Size(390, 1280),
+    brightness: Brightness.light,
+    direction: TextDirection.ltr,
+    text: 1,
+  ),
+  (
+    name: 'phone_dark',
+    size: Size(390, 844),
+    brightness: Brightness.dark,
+    direction: TextDirection.ltr,
+    text: 1,
+  ),
+  (
+    name: 'phone_rtl',
+    size: Size(390, 844),
+    brightness: Brightness.light,
+    direction: TextDirection.rtl,
+    text: 1,
+  ),
+  (
+    name: 'phone_text_200',
+    size: Size(390, 844),
+    brightness: Brightness.light,
+    direction: TextDirection.ltr,
+    text: 2,
+  ),
+  (
+    name: 'tablet_dark',
+    size: Size(700, 900),
+    brightness: Brightness.dark,
+    direction: TextDirection.ltr,
+    text: 1,
+  ),
+  (
+    name: 'desktop_light',
+    size: Size(1300, 1200),
+    brightness: Brightness.light,
+    direction: TextDirection.ltr,
+    text: 1,
+  ),
+];
+
+EncryptedThread _oneToOne() {
+  DecryptedMessage m(
+    int n,
+    DateTime at,
+    String text, {
+    bool mine = false,
+    ReplyQuote? quote,
+    bool edited = false,
+    List<ReactionSummary> reactions = const [],
+    EncryptedMessageState state = EncryptedMessageState.visible,
+    SendProgress progress = SendProgress.delivered,
+    SendProblem problem = SendProblem.none,
+    String? id,
+  }) => DecryptedMessage(
+    id: id ?? _id(n),
+    at: at.toUtc(),
+    mine: mine,
+    text: text,
+    state: state,
+    deliveryState: 2,
+    editedAt: edited ? at.toUtc() : null,
+    reactions: reactions,
+    progress: progress,
+    problem: problem,
+    replyToMessageId: quote?.messageId ?? '',
+    quote: quote,
+  );
+  return EncryptedThread(
+    conversationId: kThreadId,
+    security: const ConversationSecurity(
+      state: ConversationEncryptionState.ready,
+    ),
+    entries: [
+      m(
+        11,
+        _today(13, 40),
+        'Not this one',
+        mine: true,
+        id: 'local-2',
+        progress: SendProgress.notSent,
+        problem: SendProblem.retryable,
+      ),
+      m(
+        10,
+        _today(13, 39),
+        'On my way',
+        mine: true,
+        id: 'local-1',
+        progress: SendProgress.waiting,
+      ),
+      m(
+        9,
+        _today(13, 30),
+        'That was the wrong link',
+        quote: ReplyQuote(messageId: _id(90), kind: ReplyQuoteKind.gone),
+      ),
+      m(
+        8,
+        _today(13, 2),
+        'Perfect',
+        mine: true,
+        edited: true,
+        quote: ReplyQuote(
+          messageId: _id(3),
+          kind: ReplyQuoteKind.text,
+          text: _long,
+        ),
+      ),
+      m(6, _today(13, 0), '', state: EncryptedMessageState.removed),
+      SystemLineEntry(
+        id: 'line-1',
+        at: _today(12, 0).toUtc(),
+        kind: SystemLineKind.disappearingTimerChanged,
+        side: LineSide.mine,
+      ),
+      m(4, _yesterday(18, 21), 'I booked it for four', reactions: _thumb),
+      m(3, _yesterday(18, 20), _long),
+      m(2, _yesterday(18, 5), 'Are you coming on Friday?', mine: true),
+      m(1, _yesterday(18, 4), 'Hey'),
+    ],
+  );
+}
+
+GroupThread _group() {
+  GroupThreadItem m(
+    int n,
+    DateTime at,
+    String text, {
+    String from = 'u-sam',
+    String replyTo = '',
+    bool edited = false,
+    List<ReactionSummary> reactions = const [],
+    GroupItemKind kind = GroupItemKind.text,
+    int? timer,
+  }) => GroupThreadItem(
+    message: pb.GroupMessage(
+      id: _id(n),
+      groupId: kGroupId,
+      senderId: from,
+      fromSelf: from == kOwnId,
+      createdAt: Timestamp.fromDateTime(at.toUtc()),
+      event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+      encrypted: true,
+    ),
+    kind: kind,
+    text: text,
+    replyToMessageId: replyTo,
+    edited: edited,
+    reactions: reactions,
+    timerSeconds: timer,
+  );
+  return GroupThread(
+    group: aGroup(encrypted: true, name: 'Friday dinner'),
+    items: [
+      m(1, _yesterday(18, 4), 'Hey', from: 'u-ada'),
+      m(2, _yesterday(18, 5), 'Are you coming on Friday?', from: kOwnId),
+      m(3, _yesterday(18, 20), _long),
+      m(4, _yesterday(18, 21), 'I booked it for four', reactions: _thumb),
+      m(
+        5,
+        _today(12, 0),
+        '',
+        from: kOwnId,
+        kind: GroupItemKind.system,
+        timer: 604800,
+      ),
+      m(6, _today(13, 0), '', kind: GroupItemKind.unsent),
+      m(
+        8,
+        _today(13, 2),
+        'Perfect',
+        from: kOwnId,
+        edited: true,
+        replyTo: _id(3),
+      ),
+      m(
+        9,
+        _today(13, 30),
+        'That was the wrong link',
+        from: 'u-ada',
+        replyTo: _id(90),
+      ),
+    ],
+    queue: GroupQueue(
+      messages: [
+        GroupOutgoing(
+          localId: 'local-1',
+          text: 'On my way',
+          at: _today(13, 39).toUtc(),
+          progress: SendProgress.waiting,
+        ),
+        GroupOutgoing(
+          localId: 'local-2',
+          text: 'Not this one',
+          at: _today(13, 40).toUtc(),
+          progress: SendProgress.notSent,
+          problem: SendProblem.retryable,
+        ),
+      ],
+    ),
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    await loadScreenFonts();
+    WidgetsApp.debugAllowBannerOverride = false;
+  });
+  tearDownAll(() => WidgetsApp.debugAllowBannerOverride = true);
+
+  Future<void> pumpOneToOne(WidgetTester tester, _Look look) async {
+    final port = FakeEncryptedMessaging();
+    addTearDown(port.dispose);
+    port.setThread(ThreadRef.conversation(kThreadId), _oneToOne());
+    final server = MessagingFlowRig.serverWithConversation();
+    server.conversations[kThreadId]!.encryption =
+        ConversationEncryption.CONVERSATION_ENCRYPTION_MLS;
+    server.messages[kThreadId] = [];
+    final rig = MessagingFlowRig(
+      server: server,
+      flags: {
+        'messaging',
+        'graph',
+        'reports',
+        kFeatureE2eeDm,
+        kFeatureDmReplies,
+      },
+    );
+    await rig.pump(
+      tester,
+      size: look.size,
+      brightness: look.brightness,
+      textDirection: look.direction,
+      textScale: look.text,
+      encrypted: port,
+      device: FakeEncryptionDevice(),
+      page: ThreadScreen(
+        conversationId: kThreadId,
+        composerBuilder: (_, _) => const MessageComposer(),
+        now: _now,
+      ),
+    );
+  }
+
+  Future<void> pumpGroup(WidgetTester tester, _Look look) async {
+    final chats = FakeGroupChats()..thread = _group();
+    final cubit = GroupThreadCubit(chats, kGroupId);
+    addTearDown(cubit.close);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = look.size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(brightness: look.brightness),
+        builder: (context, child) => Directionality(
+          textDirection: look.direction,
+          child: MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(look.text)),
+            child: child!,
+          ),
+        ),
+        home: BlocProvider.value(
+          value: cubit..load(),
+          child: GroupThreadScreen(
+            ownUserId: kOwnId,
+            onOpenInfo: () {},
+            onBack: () {},
+            now: () => _now,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final (chat, pump) in [
+    ('one_to_one', pumpOneToOne),
+    ('group', pumpGroup),
+  ]) {
+    for (final look in _looks) {
+      testWidgets('$chat, ${look.name}', (tester) async {
+        await pump(tester, look);
+        expect(tester.takeException(), isNull);
+        await expectScreenGolden(tester, '${chat}_${look.name}');
+      });
+    }
+
+    testWidgets('$chat, the menu of an own message', (tester) async {
+      await pump(tester, _looks.first);
+      await tester.longPress(find.byKey(ValueKey('bubble-${_id(8)}')));
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_menu');
+    });
+  }
+}

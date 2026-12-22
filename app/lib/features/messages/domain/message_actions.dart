@@ -1,0 +1,94 @@
+import 'message_controls.dart' show kMessageEditWindow;
+
+/// What the menu of one message can offer.
+enum MessageAction { reply, copy, edit, deleteForEveryone, deleteForMe, report }
+
+/// The chat a message is in, as far as its menu cares.
+enum MessageChat {
+  /// One-to-one, not end-to-end encrypted.
+  plain,
+
+  /// One-to-one, end-to-end encrypted.
+  encrypted,
+
+  /// A group that is not end-to-end encrypted.
+  plainGroup,
+
+  /// An end-to-end encrypted group.
+  encryptedGroup;
+
+  bool get isGroup => this == plainGroup || this == encryptedGroup;
+  bool get isEncrypted => this == encrypted || this == encryptedGroup;
+}
+
+/// What a screen knows about one message when its menu opens. The rules on top
+/// of it are [messageActions] and [canReactTo], the same for both screens.
+class MessageFacts {
+  const MessageFacts({
+    required this.chat,
+    required this.mine,
+    required this.shown,
+    required this.age,
+    this.hasText = true,
+    this.known = true,
+    this.stored = true,
+    this.writable = true,
+    this.canReply = false,
+    this.canReport = false,
+  });
+
+  final MessageChat chat;
+  final bool mine;
+
+  /// Its content is here and the server has it: not deleted, not unreadable,
+  /// not still on its way.
+  final bool shown;
+
+  /// Since it was sent; null when that is not known.
+  final Duration? age;
+
+  /// It has text, which a photo may not.
+  final bool hasText;
+
+  /// Of a type this version of the app can write.
+  final bool known;
+
+  /// There is something on this device or the server to hide.
+  final bool stored;
+
+  /// The person can write to the chat, on this device, now.
+  final bool writable;
+
+  /// A reply can be started ([shown] and [writable] are not enough: a request,
+  /// a flag).
+  final bool canReply;
+
+  /// Someone else's message, with reports on.
+  final bool canReport;
+}
+
+/// What the menu of a message offers, in this order.
+List<MessageAction> messageActions(MessageFacts m) {
+  final own = m.mine && m.shown;
+  final age = m.age;
+  return [
+    if (m.canReply) MessageAction.reply,
+    // Not in an encrypted one-to-one chat: decrypted text is not put on the
+    // clipboard there without a security read.
+    if (m.shown && m.hasText && m.chat != MessageChat.encrypted)
+      MessageAction.copy,
+    if (own &&
+        m.known &&
+        (m.writable || m.chat.isGroup) &&
+        age != null &&
+        age < kMessageEditWindow)
+      MessageAction.edit,
+    if (own && (m.writable || m.chat != MessageChat.encrypted))
+      MessageAction.deleteForEveryone,
+    if (m.stored && !m.chat.isGroup) MessageAction.deleteForMe,
+    if (m.canReport) MessageAction.report,
+  ];
+}
+
+/// Whether the person can react to a message now.
+bool canReactTo(MessageFacts m) => m.chat.isEncrypted && m.shown && m.writable;

@@ -1,8 +1,5 @@
 part of 'thread_screen.dart';
 
-/// What the long-press menu of one message offers.
-enum _MessageAction { reply, copy, edit, unsend, hide, report }
-
 /// The message controls of a thread (edit, delete for everyone, delete for
 /// me, copy) and the disappearing-messages timer: the menus, the dialogs and
 /// the calls into [ThreadCubit] (plaintext) or the encrypted port.
@@ -16,7 +13,7 @@ extension _ThreadMessageActions on _ThreadViewState {
   /// caller's current reaction); picking an emoji answers that `String`.
   Future<Object?> _chooseAction(
     Rect anchor,
-    List<_MessageAction> actions, {
+    List<MessageAction> actions, {
     bool react = false,
     String? reacted,
   }) async {
@@ -32,28 +29,28 @@ extension _ThreadMessageActions on _ThreadViewState {
           PopupMenuItem(
             value: a,
             child: switch (a) {
-              _MessageAction.reply => const AppMenuItemRow(
+              MessageAction.reply => const AppMenuItemRow(
                 icon: Icons.reply,
                 label: kReplyLabel,
               ),
-              _MessageAction.copy => const AppMenuItemRow(
+              MessageAction.copy => const AppMenuItemRow(
                 icon: Icons.copy_outlined,
                 label: kMessageCopyLabel,
               ),
-              _MessageAction.edit => const AppMenuItemRow(
+              MessageAction.edit => const AppMenuItemRow(
                 icon: Icons.edit_outlined,
                 label: kMessageEditLabel,
               ),
-              _MessageAction.unsend => const AppMenuItemRow(
+              MessageAction.deleteForEveryone => const AppMenuItemRow(
                 icon: Icons.delete_sweep_outlined,
                 label: kMessageDeleteForEveryoneLabel,
                 destructive: true,
               ),
-              _MessageAction.hide => const AppMenuItemRow(
+              MessageAction.deleteForMe => const AppMenuItemRow(
                 icon: Icons.delete_outline,
                 label: kMessageDeleteForMeLabel,
               ),
-              _MessageAction.report => const AppMenuItemRow(
+              MessageAction.report => const AppMenuItemRow(
                 icon: Icons.flag_outlined,
                 label: kReportMessageLabel,
               ),
@@ -64,22 +61,24 @@ extension _ThreadMessageActions on _ThreadViewState {
     return mounted ? choice : null;
   }
 
-  /// The actions a plaintext [message] offers the caller now.
-  List<_MessageAction> _plainActions(
+  /// What decides the menu of a plaintext [message].
+  MessageFacts _plainFacts(
     ThreadState state,
     pb.Message message, {
     required bool canReport,
-  }) {
-    final visible = message.state == MessageState.MESSAGE_STATE_VISIBLE;
-    final writable = state.conversation?.canReply ?? false;
-    return [
-      if (visible && message.text.isNotEmpty) _MessageAction.copy,
-      if (writable && canEditPlainMessage(message, _now)) _MessageAction.edit,
-      if (canUnsendPlainMessage(message)) _MessageAction.unsend,
-      _MessageAction.hide,
-      if (canReport) _MessageAction.report,
-    ];
-  }
+  }) => MessageFacts(
+    chat: MessageChat.plain,
+    mine: message.fromSelf,
+    shown: message.state == MessageState.MESSAGE_STATE_VISIBLE,
+    hasText: message.text.isNotEmpty,
+    // Only plaintext the server still has can be edited there.
+    known: !message.textRemoved && message.ciphertext.isEmpty,
+    age: message.hasCreatedAt()
+        ? _now.difference(message.createdAt.toDateTime())
+        : null,
+    writable: state.conversation?.canReply ?? false,
+    canReport: canReport,
+  );
 
   /// The long-press menu of a plaintext message, then what was chosen.
   Future<void> _plainMessageMenu(
@@ -92,25 +91,25 @@ extension _ThreadMessageActions on _ThreadViewState {
   }) async {
     final choice = await _chooseAction(
       anchor,
-      _plainActions(state, message, canReport: canReport),
+      messageActions(_plainFacts(state, message, canReport: canReport)),
     );
-    if (choice is! _MessageAction || !mounted) return;
+    if (choice is! MessageAction || !mounted) return;
     switch (choice) {
-      case _MessageAction.reply:
+      case MessageAction.reply:
         break; // Never offered: a plaintext message can't say it is one.
-      case _MessageAction.copy:
+      case MessageAction.copy:
         await _copyText(message.text);
-      case _MessageAction.edit:
+      case MessageAction.edit:
         final text = await _askEditedText(message.text, encrypted: false);
         if (text == null || !mounted) return;
         _tellFailure(await cubit.editMessage(message, text));
-      case _MessageAction.unsend:
+      case MessageAction.deleteForEveryone:
         if (!await _confirmUnsend()) return;
         _tellFailure(await cubit.unsendMessage(message));
-      case _MessageAction.hide:
+      case MessageAction.deleteForMe:
         if (!await _confirmHide()) return;
         await cubit.hideMessageForMe(message);
-      case _MessageAction.report:
+      case MessageAction.report:
         await reportPeerMessage(
           context,
           conversationId: cubit.conversationId,
@@ -120,34 +119,28 @@ extension _ThreadMessageActions on _ThreadViewState {
     }
   }
 
-  /// The actions a decrypted [message] offers the caller now.
-  List<_MessageAction> _encryptedActions(
+  /// What decides the menu of a decrypted [message].
+  MessageFacts _encryptedFacts(
     ThreadState state,
     DecryptedMessage message, {
-    required bool canReport,
+    bool canReport = false,
   }) {
-    final delivered =
-        message.state == EncryptedMessageState.visible &&
-        isConversationId(message.id) &&
-        message.progress == SendProgress.delivered;
-    final writable = state.conversation?.canReply ?? false;
-    final port = _encryptedPort;
-    // No "Copy text" on an encrypted message: decrypted text is not put on
-    // the clipboard without a security read.
-    return [
-      if (_canReply(state, message)) _MessageAction.reply,
-      if (port != null &&
-          writable &&
-          delivered &&
-          message.mine &&
-          !message.needsUpdate &&
-          _now.difference(message.at) < kMessageEditWindow)
-        _MessageAction.edit,
-      if (port != null && writable && delivered && message.mine)
-        _MessageAction.unsend,
-      if (port != null && isConversationId(message.id)) _MessageAction.hide,
-      if (canReport) _MessageAction.report,
-    ];
+    final port = _encryptedPort != null;
+    return MessageFacts(
+      chat: MessageChat.encrypted,
+      mine: message.mine,
+      shown:
+          message.state == EncryptedMessageState.visible &&
+          isConversationId(message.id) &&
+          message.progress == SendProgress.delivered,
+      hasText: message.text.isNotEmpty,
+      known: !message.needsUpdate,
+      stored: port && isConversationId(message.id),
+      age: _now.difference(message.at),
+      writable: port && (state.conversation?.canReply ?? false),
+      canReply: _canReply(state, message),
+      canReport: canReport,
+    );
   }
 
   /// The encrypted image of [message] in this conversation, or null.
@@ -166,14 +159,9 @@ extension _ThreadMessageActions on _ThreadViewState {
     );
   }
 
-  /// Whether the caller can react to [message] now: a stored visible
-  /// message of a chat they can write to, with the port there.
+  /// Whether the caller can react to [message] now.
   bool _canReact(ThreadState state, DecryptedMessage message) =>
-      _encryptedPort != null &&
-      (state.conversation?.canReply ?? false) &&
-      message.state == EncryptedMessageState.visible &&
-      isConversationId(message.id) &&
-      message.progress == SendProgress.delivered;
+      canReactTo(_encryptedFacts(state, message));
 
   /// Whether a reply to [message] can be started now: the flag is on, the
   /// composer is there and can send, and both sides have the message.
@@ -220,11 +208,11 @@ extension _ThreadMessageActions on _ThreadViewState {
     required bool canReport,
   }) async {
     final port = _encryptedPort;
-    final canReact = _canReact(state, message);
+    final facts = _encryptedFacts(state, message, canReport: canReport);
     final choice = await _chooseAction(
       anchor,
-      _encryptedActions(state, message, canReport: canReport),
-      react: canReact,
+      messageActions(facts),
+      react: canReactTo(facts),
       reacted: ownReaction(message.reactions),
     );
     if (!mounted) return;
@@ -233,23 +221,23 @@ extension _ThreadMessageActions on _ThreadViewState {
       await _toggleReaction(id, message, choice);
       return;
     }
-    if (choice is! _MessageAction) return;
+    if (choice is! MessageAction) return;
     switch (choice) {
-      case _MessageAction.reply:
+      case MessageAction.reply:
         _startReply(message);
-      case _MessageAction.copy:
+      case MessageAction.copy:
         await _copyText(message.text);
-      case _MessageAction.edit:
+      case MessageAction.edit:
         final text = await _askEditedText(message.text, encrypted: true);
         if (text == null || !mounted || port == null) return;
         _tellPortResult(await port.editMessage(id, message.id, text));
-      case _MessageAction.unsend:
+      case MessageAction.deleteForEveryone:
         if (!await _confirmUnsend() || port == null) return;
         _tellPortResult(await port.deleteForEveryone(id, message.id));
-      case _MessageAction.hide:
+      case MessageAction.deleteForMe:
         if (!await _confirmHide() || port == null) return;
         await port.deleteForMe(id, message.id);
-      case _MessageAction.report:
+      case MessageAction.report:
         await reportEncryptedMessage(
           context,
           conversationId: id,

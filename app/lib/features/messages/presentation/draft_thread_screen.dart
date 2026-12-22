@@ -27,11 +27,11 @@ import '../domain/messaging_feature_flag.dart';
 import 'bloc/message_composer_cubit.dart';
 import 'e2ee/encrypted_thread_items.dart';
 import 'e2ee/encryption_access_builder.dart';
-import 'e2ee/encryption_copy.dart'
-    show kRequiredDraftNoteText, unsentDiscardText;
+import 'e2ee/encryption_copy.dart' show kRequiredDraftNoteText;
 import 'e2ee/encryption_status.dart';
 import 'e2ee/screen_encrypted_port.dart';
 import 'e2ee/widgets/thread_status_banner.dart';
+import 'thread/unsent_actions.dart';
 import 'thread_items.dart' show EncryptedMessageItem;
 import 'widgets/message_bubble.dart';
 import 'widgets/not_encrypted_note.dart';
@@ -367,41 +367,26 @@ class _DraftViewState extends State<_DraftView> {
     );
   }
 
-  /// One discard per row at a time: a double tap asks once.
-  final Set<String> _discarding = {};
+  final UnsentActions _unsent = UnsentActions();
 
   /// "Discard" under an own row that is not delivered (the first message of
-  /// a new conversation included: the port's init discard decides). The line
-  /// of the answer, when it has one; `held` is "may still be delivered".
+  /// a new conversation included: the port's init discard decides).
   Future<void> _discardRow(String localId) async {
     final composer = context.read<MessageComposerCubit>();
-    if (!composer.hasPort || !_discarding.add(localId)) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final answer = await composer.discardUnsent(localId);
-      final line = answer == null ? null : unsentDiscardText(answer);
-      if (line != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(line)));
-      }
-    } finally {
-      _discarding.remove(localId);
-    }
-  }
-
-  /// One call per row at a time: a double tap retries once.
-  final Set<String> _retrying = {};
-
-  void _retryRow(String localId) {
-    if (!_retrying.add(localId)) return;
-    unawaited(
-      context
-          .read<MessageComposerCubit>()
-          .retry(localId)
-          .whenComplete(() => _retrying.remove(localId)),
+    if (!composer.hasPort) return;
+    await _unsent.discard(
+      context,
+      localId,
+      () => composer.discardUnsent(localId),
     );
   }
+
+  void _retryRow(String localId) => unawaited(
+    _unsent.retry(
+      localId,
+      () => context.read<MessageComposerCubit>().retry(localId),
+    ),
+  );
 }
 
 /// "Messages are not end-to-end encrypted." above the composer of a draft,

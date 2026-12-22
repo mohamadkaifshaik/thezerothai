@@ -1,6 +1,3 @@
-import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
-
 /// How long after sending a plaintext message its sender may edit it (the
 /// server's MESSAGES_EDIT_WINDOW, `EditMessage`). An encrypted edit has the
 /// same window on this device.
@@ -43,18 +40,3 @@ String messageTimerLabel(int ttlSeconds) => switch (ttlSeconds) {
 String messageTimerSummary(int ttlSeconds) => ttlSeconds <= 0
     ? 'Disappearing messages are off'
     : 'New messages disappear after ${messageTimerLabel(ttlSeconds)}';
-
-/// Whether the caller may still edit [message] at [now]: their own visible
-/// plaintext message with its text on the server, within [kMessageEditWindow].
-bool canEditPlainMessage(pb.Message message, DateTime now) =>
-    message.fromSelf &&
-    message.state == MessageState.MESSAGE_STATE_VISIBLE &&
-    !message.textRemoved &&
-    message.ciphertext.isEmpty &&
-    message.hasCreatedAt() &&
-    now.difference(message.createdAt.toDateTime()) < kMessageEditWindow;
-
-/// Whether the caller may delete [message] for everyone: their own visible
-/// message (no time limit, as the server).
-bool canUnsendPlainMessage(pb.Message message) =>
-    message.fromSelf && message.state == MessageState.MESSAGE_STATE_VISIBLE;

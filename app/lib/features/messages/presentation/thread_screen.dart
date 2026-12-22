@@ -37,7 +37,6 @@ import '../../../shared/widgets/primitives/layout/app_main_column.dart';
 import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
-import '../../../shared/widgets/post/card/post_card.dart' show launchPostLink;
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
@@ -53,6 +52,7 @@ import '../../posts/presentation/composer/composer_screen.dart'
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
+import '../domain/message_actions.dart';
 import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_replies.dart';
@@ -103,6 +103,10 @@ import 'widgets/request_banner.dart';
 import 'widgets/thread_info_sheet.dart';
 import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
+import 'thread/message_reveal.dart';
+import 'thread/open_message_link.dart';
+import 'thread/thread_visibility.dart';
+import 'thread/unsent_actions.dart';
 import 'thread_replies.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
@@ -430,84 +434,51 @@ class _ThreadView extends StatefulWidget {
   State<_ThreadView> createState() => _ThreadViewState();
 }
 
-class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
+class _ThreadViewState extends State<_ThreadView>
+    with WidgetsBindingObserver, ThreadVisibility {
   final ScrollController _controller = ScrollController();
   bool _blocking = false;
   late DateTime _now = widget.now ?? DateTime.now();
-  bool _appVisible = true;
-  bool _routeVisible = true;
   RelationshipCubit? _relationship;
 
-  /// The message a search result pointed at, tinted until [_highlightTimer].
-  String? _highlightId;
-  final GlobalKey _highlightKey = GlobalKey(debugLabel: 'search-highlight');
-  Timer? _highlightTimer;
   StreamSubscription<ThreadState>? _readyWait;
-  bool _revealing = false;
 
-  /// Scrolls to [id] and highlights it. Pages back while the thread does not
-  /// hold it (bounded); a message older than the 200 this device keeps for the
-  /// chat cannot be reached, which is said ([notReached]), not hidden.
+  /// The jump to a search hit or to a quote's original.
+  late final MessageReveal _jump = MessageReveal(
+    scroll: _controller,
+    tint: const Duration(seconds: 4),
+    travel: Duration.zero,
+  )..addListener(() => setState(() {}));
+
+  /// Goes to [id] and tints it. Pages back while the thread does not hold it
+  /// (bounded); a message older than the 200 this device keeps for the chat
+  /// cannot be reached, which is said ([notReached]), not hidden.
   Future<void> _reveal(
     String id, {
     String notReached =
         'That message is older than this device keeps for the chat.',
   }) async {
-    if (_revealing || !mounted) return;
-    _revealing = true;
-    try {
-      final cubit = context.read<ThreadCubit>();
+    if (!mounted) return;
+    final cubit = context.read<ThreadCubit>();
+    final result = await _jump.to(
+      id,
       // An encrypted thread holds its rows as port entries, under the same
-      // message id the vault search reports (plan 5b Task 14, carried item
-      // 5); without this the reveal paged back 12 times and said the message
-      // was too old.
-      bool held() => cubit.state.encrypted
+      // message id the vault search reports (plan 5b Task 14, carried item 5);
+      // without this the reveal paged back 12 times and said the message was
+      // too old.
+      held: () => cubit.state.encrypted
           ? cubit.state.entries.any((e) => e.id == id)
-          : cubit.state.messages.any((m) => m.id == id);
-      bool more() => cubit.state.encrypted
+          : cubit.state.messages.any((m) => m.id == id),
+      more: () => cubit.state.encrypted
           ? cubit.state.encryptedHasMore
-          : cubit.state.hasMore;
-      for (var i = 0; i < 12 && !held() && more(); i++) {
-        await cubit.loadMore();
-        if (!mounted) return;
-      }
-      if (!held()) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notReached)));
-        return;
-      }
-      setState(() => _highlightId = id);
-      _highlightTimer?.cancel();
-      _highlightTimer = Timer(const Duration(seconds: 4), () {
-        if (mounted) setState(() => _highlightId = null);
-      });
-      // The list is lazy and reversed: step toward the older end until the
-      // keyed row is built, then centre it.
-      for (var step = 0; step < 60; step++) {
-        await WidgetsBinding.instance.endOfFrame;
-        if (!mounted || !_controller.hasClients) return;
-        final target = _highlightKey.currentContext;
-        if (target != null && target.mounted) {
-          await Scrollable.ensureVisible(
-            target,
-            alignment: 0.5,
-            duration: Duration.zero,
-          );
-          return;
-        }
-        final position = _controller.position;
-        if (position.pixels >= position.maxScrollExtent) return;
-        _controller.jumpTo(
-          (position.pixels + position.viewportDimension * 0.8).clamp(
-            0.0,
-            position.maxScrollExtent,
-          ),
-        );
-      }
-    } finally {
-      _revealing = false;
-    }
+          : cubit.state.hasMore,
+      loadOlder: cubit.loadMore,
+      pages: 12,
+    );
+    if (result != RevealResult.notReached || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(notReached)));
   }
 
   /// The in-chat search: this conversation only (sheet on a phone, dialog on
@@ -644,7 +615,6 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onScroll);
     // A vault that becomes usable (or stops being) re-runs the cubit's rules.
     _vaultStatus = context.read<EncryptionDevice?>()?.vaultStatus
@@ -666,12 +636,8 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Covered by another page (the peer's profile): not visible, no polling.
-    _routeVisible = TickerMode.valuesOf(context).enabled;
-    _syncVisible();
-  }
+  void onVisible(bool visible) =>
+      context.read<ThreadCubit>().setVisible(visible);
 
   ValueListenable<VaultStatus>? _vaultStatus;
 
@@ -682,10 +648,9 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   @override
   void dispose() {
     _vaultStatus?.removeListener(_onVaultChanged);
-    _highlightTimer?.cancel();
+    _jump.dispose();
     unawaited(_readyWait?.cancel());
     _sideColumn.dispose();
-    WidgetsBinding.instance.removeObserver(this);
     unawaited(_relationship?.close());
     _controller
       ..removeListener(_onScroll)
@@ -695,27 +660,11 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // `inactive` is a system sheet or an unfocused desktop window: still on
-    // screen. Hidden (tab hidden on the web, app in the background) is not.
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _appVisible = true;
-        if (mounted && widget.now == null) _now = DateTime.now();
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.detached:
-        _appVisible = false;
-      case AppLifecycleState.inactive:
-        break;
+    if (state == AppLifecycleState.resumed && widget.now == null) {
+      _now = DateTime.now();
     }
-    if (mounted) {
-      setState(() {});
-      _syncVisible();
-    }
-  }
-
-  void _syncVisible() {
-    context.read<ThreadCubit>().setVisible(_appVisible && _routeVisible);
+    setState(() {});
+    super.didChangeAppLifecycleState(state);
   }
 
   void _onScroll() {
@@ -752,12 +701,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
       handler(uri);
       return;
     }
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await launchPostLink(uri)) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
+    await openMessageLink(context, uri);
   }
 
   /// "Not sent. Tap to retry" on a retryable row of an encrypted thread. The
@@ -765,38 +709,22 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   void _retryEncrypted(String localId) {
     final composer = context.read<MessageComposerCubit>();
     if (!composer.hasPort) return;
-    // One call per row at a time: a double tap retries once.
-    if (!_retrying.add(localId)) return;
     // The composer's retry calls `retrySend` and reports a failure as a fixed
     // StateError.
-    unawaited(
-      composer.retry(localId).whenComplete(() => _retrying.remove(localId)),
-    );
+    unawaited(_unsent.retry(localId, () => composer.retry(localId)));
   }
 
-  final Set<String> _retrying = {};
+  final UnsentActions _unsent = UnsentActions();
 
-  /// One discard per row at a time: a double tap asks once.
-  final Set<String> _discarding = {};
-
-  /// "Discard" under an own row that is not delivered: the port's answer, and
-  /// its line when the answer needs one (`held` is "may still be delivered",
-  /// never "discarded"; the thread shows `discarded` and `delivered` itself).
+  /// "Discard" under an own row that is not delivered.
   Future<void> _discardEncrypted(String localId) async {
     final composer = context.read<MessageComposerCubit>();
-    if (!composer.hasPort || !_discarding.add(localId)) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final answer = await composer.discardUnsent(localId);
-      final line = answer == null ? null : unsentDiscardText(answer);
-      if (line != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(line)));
-      }
-    } finally {
-      _discarding.remove(localId);
-    }
+    if (!composer.hasPort) return;
+    await _unsent.discard(
+      context,
+      localId,
+      () => composer.discardUnsent(localId),
+    );
   }
 
   /// One delete per unreadable row at a time (the handle is only compared,

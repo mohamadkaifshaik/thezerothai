@@ -9,19 +9,22 @@ import '../../../../core/feature_flags/feature_flags.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/shell/shell_side_column.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
-import '../../../../shared/widgets/post/card/post_card_link_preview.dart'
-    show launchPostLink;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
     show kMessageNeedsUpdateText, kMessageTimerCopied;
+import '../../domain/message_actions.dart';
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
-import '../../presentation/e2ee/encryption_copy.dart' show unsentDiscardText;
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
+import '../../presentation/thread/chat_photo_sender.dart';
+import '../../presentation/thread/message_reveal.dart';
+import '../../presentation/thread/open_message_link.dart';
+import '../../presentation/thread/thread_visibility.dart';
+import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
 import '../../presentation/widgets/chat_image.dart';
 import '../../presentation/widgets/message_bubble.dart';
@@ -38,10 +41,6 @@ import 'group_cubits.dart';
 import 'group_feed_items.dart';
 import 'group_sender_colors.dart';
 import 'group_side_boxes.dart';
-
-/// The edit window of a group message (the server's, for plaintext groups;
-/// kept for encrypted ones too so both behave alike).
-const Duration kGroupEditWindow = Duration(minutes: 15);
 
 /// The avatar beside the last bubble of an incoming run.
 const double kGroupFeedAvatar = 28;
@@ -91,7 +90,7 @@ class GroupThreadScreen extends StatefulWidget {
 }
 
 class _GroupThreadScreenState extends State<GroupThreadScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, ThreadVisibility {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   final _composerFocus = FocusNode(debugLabel: 'group composer');
@@ -101,11 +100,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   GroupThreadItem? _replyTo;
   GroupThreadItem? _editing;
 
-  /// A photo is being prepared and uploaded.
-  bool _photoBusy = false;
-
-  /// Why the last photo did not go (above the field until the next try).
-  String? _photoError;
+  late final ChatPhotoSender _photo = ChatPhotoSender()
+    ..addListener(() => setState(() {}));
 
   /// Where the unread divider goes, fixed when the thread first arrives so
   /// marking it read (and later refreshes) does not move or hide it.
@@ -119,15 +115,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   int _newWhileAway = 0;
   bool _away = false;
 
-  /// The message a reply quote pointed at, tinted briefly.
-  String? _highlightId;
-  final GlobalKey _highlightKey = GlobalKey(debugLabel: 'group-highlight');
-  Timer? _highlightTimer;
+  /// The jump to a quote's original.
+  late final MessageReveal _jump = MessageReveal(
+    scroll: _scroll,
+    tint: const Duration(seconds: 2),
+    travel: const Duration(milliseconds: 200),
+  )..addListener(() => setState(() {}));
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     _cubit = context.read<GroupThreadCubit>();
     _showDraft();
@@ -164,30 +161,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Covered by another page (the group's info): not on screen.
-    _routeVisible = TickerMode.valuesOf(context).enabled;
-    _syncVisible();
     _lendSideColumn(context.read<GroupThreadCubit>());
   }
 
-  bool _appVisible = true;
-  bool _routeVisible = true;
-
-  void _syncVisible() => _cubit.setVisible(_appVisible && _routeVisible);
-
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // `inactive` is a system sheet or an unfocused desktop window: still on
-    // screen.
-    if (state == AppLifecycleState.inactive) return;
-    _appVisible = state == AppLifecycleState.resumed;
-    _syncVisible();
-  }
+  void onVisible(bool visible) => _cubit.setVisible(visible);
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _highlightTimer?.cancel();
+    _jump.dispose();
+    _photo.dispose();
     _sideColumn.dispose();
     _scroll.dispose();
     _composerFocus.dispose();
@@ -247,49 +230,19 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     );
   }
 
-  /// Scrolls to [id] (a reply's original) and tints it: loads older pages
-  /// until it is held, then steps the lazy, reversed list toward the older
-  /// end until the row is built.
+  /// Goes to [id] (a reply's original) and tints it.
   Future<void> _reveal(GroupThreadCubit cubit, String id) async {
-    bool held() => cubit.state.thread?.items.any((i) => i.id == id) ?? false;
-    for (var i = 0; i < 10 && !held(); i++) {
-      final token = cubit.state.thread?.nextPageToken ?? '';
-      if (token.isEmpty) break;
-      await cubit.loadOlder();
-      if (!mounted) return;
-    }
-    if (!held()) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text(kGroupReplyOriginalGone)));
-      return;
-    }
-    setState(() => _highlightId = id);
-    _highlightTimer?.cancel();
-    _highlightTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _highlightId = null);
-    });
-    for (var step = 0; step < 60; step++) {
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || !_scroll.hasClients) return;
-      final target = _highlightKey.currentContext;
-      if (target != null && target.mounted) {
-        await Scrollable.ensureVisible(
-          target,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 200),
-        );
-        return;
-      }
-      final position = _scroll.position;
-      if (position.pixels >= position.maxScrollExtent) return;
-      _scroll.jumpTo(
-        (position.pixels + position.viewportDimension * 0.8).clamp(
-          0.0,
-          position.maxScrollExtent,
-        ),
-      );
-    }
+    final result = await _jump.to(
+      id,
+      held: () => cubit.state.thread?.items.any((i) => i.id == id) ?? false,
+      more: () => (cubit.state.thread?.nextPageToken ?? '').isNotEmpty,
+      loadOlder: cubit.loadOlder,
+      pages: 10,
+    );
+    if (result != RevealResult.notReached || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(kGroupReplyOriginalGone)));
   }
 
   Future<void> _submit(GroupThreadCubit cubit) async {
@@ -320,17 +273,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   /// text as its caption (encrypted groups only).
   Future<void> _sendPhoto(GroupThreadCubit cubit) async {
     final thread = cubit.state.thread;
-    if (thread == null || !thread.encrypted || _photoBusy) return;
-    setState(() {
-      _photoBusy = true;
-      _photoError = null;
-    });
-    try {
-      final media = await pickAndUploadChatImage(
-        context,
-        ChatScope.group(thread.group.id),
-      );
-      if (media == null || !mounted) return;
+    if (thread == null || !thread.encrypted) return;
+    await _photo.pick(context, ChatScope.group(thread.group.id), (media) async {
       final draft = analyzeMessageDraft(_controller.text, encrypted: true);
       final caption = draft.canPost ? photoCaptionOf(draft.text) : '';
       final ok = await cubit.sendPhoto(
@@ -338,20 +282,35 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         caption: caption,
         replyTo: _replyTo?.id ?? '',
       );
-      if (ok && mounted) {
-        setState(() {
-          if (caption.isNotEmpty) _controller.clear();
-          _replyTo = null;
-        });
-        _jumpToNewest();
-      }
-    } on ChatImageException catch (e) {
-      if (mounted) setState(() => _photoError = e.message);
-    } on Object {
-      if (mounted) setState(() => _photoError = ChatImageCopy.failed);
-    } finally {
-      if (mounted) setState(() => _photoBusy = false);
-    }
+      if (!ok || !mounted) return;
+      setState(() {
+        if (caption.isNotEmpty) _controller.clear();
+        _replyTo = null;
+      });
+      _jumpToNewest();
+    });
+  }
+
+  /// What decides the menu of [item].
+  MessageFacts _facts(GroupThread? thread, GroupThreadItem item) {
+    final shown = item.kind == GroupItemKind.text;
+    final writable = thread != null && _canSend(thread);
+    return MessageFacts(
+      chat: thread?.encrypted ?? false
+          ? MessageChat.encryptedGroup
+          : MessageChat.plainGroup,
+      mine: item.mine,
+      shown: shown,
+      age: widget.now().difference(item.message.createdAt.toDateTime()),
+      writable: writable,
+      canReply: shown && writable,
+      // Another member's message while reports are on (the server checks the
+      // rest: membership, joined before it was sent, not unsent).
+      canReport:
+          shown &&
+          !item.mine &&
+          (context.read<ModerationRepository?>()?.enabled ?? false),
+    );
   }
 
   Future<void> _actions(
@@ -360,76 +319,67 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     GroupThreadItem item,
   ) async {
     unawaited(HapticFeedback.selectionClick());
-    final isText = item.kind == GroupItemKind.text;
     final thread = cubit.state.thread;
-    final canReply = thread != null && _canSend(thread);
-    final canChange = item.mine && isText;
-    final inWindow =
-        widget.now().difference(item.message.createdAt.toDateTime()) <
-        kGroupEditWindow;
-    // Another member's message while reports are on (the server checks the
-    // rest: membership, joined before it was sent, not unsent).
-    final canReport =
-        isText &&
-        !item.mine &&
-        (context.read<ModerationRepository?>()?.enabled ?? false);
-    final choice = await showAppSheet<String>(
+    final facts = _facts(thread, item);
+    final actions = messageActions(facts);
+    final choice = await showAppSheet<Object>(
       context: context,
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (isText && canReply && thread.encrypted)
+            if (canReactTo(facts))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: ReactionQuickBar(
                   selected: ownReaction(item.reactions),
-                  onPick: (emoji) => Navigator.pop(context, 'react:$emoji'),
+                  onPick: (emoji) => Navigator.pop(context, emoji),
                 ),
               ),
-            if (isText && canReply)
-              ListTile(
-                leading: const Icon(Icons.reply),
-                title: const Text('Reply'),
-                onTap: () => Navigator.pop(context, 'reply'),
-              ),
-            if (isText)
-              ListTile(
-                leading: const Icon(Icons.copy_outlined),
-                title: const Text('Copy'),
-                onTap: () => Navigator.pop(context, 'copy'),
-              ),
-            if (canChange && inWindow)
-              ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Edit'),
-                onTap: () => Navigator.pop(context, 'edit'),
-              ),
-            if (canChange)
-              ListTile(
-                leading: const Icon(Icons.undo),
-                title: const Text('Unsend'),
-                subtitle: const Text('Removes it for everyone'),
-                onTap: () => Navigator.pop(context, 'unsend'),
-              ),
-            if (canReport)
-              ListTile(
-                key: const ValueKey('group-message-report'),
-                leading: const Icon(Icons.flag_outlined),
-                title: const Text('Report message'),
-                onTap: () => Navigator.pop(context, 'report'),
-              ),
+            for (final action in actions)
+              switch (action) {
+                MessageAction.reply => ListTile(
+                  leading: const Icon(Icons.reply),
+                  title: const Text('Reply'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.copy => ListTile(
+                  leading: const Icon(Icons.copy_outlined),
+                  title: const Text('Copy'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.edit => ListTile(
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Edit'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.deleteForEveryone => ListTile(
+                  leading: const Icon(Icons.undo),
+                  title: const Text('Unsend'),
+                  subtitle: const Text('Removes it for everyone'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                MessageAction.report => ListTile(
+                  key: const ValueKey('group-message-report'),
+                  leading: const Icon(Icons.flag_outlined),
+                  title: const Text('Report message'),
+                  onTap: () => Navigator.pop(context, action),
+                ),
+                // Not offered in a group yet.
+                MessageAction.deleteForMe => const SizedBox.shrink(),
+              },
           ],
         ),
       ),
     );
     if (!mounted) return;
-    if (choice != null && choice.startsWith('react:')) {
-      await _toggleReaction(cubit, item, choice.substring(6));
+    if (choice is String) {
+      await _toggleReaction(cubit, item, choice);
       return;
     }
+    if (choice is! MessageAction) return;
     switch (choice) {
-      case 'report':
+      case MessageAction.report:
         final group = thread?.group;
         if (group == null) return;
         final encrypted = thread!.encrypted;
@@ -449,15 +399,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           encrypted: encrypted,
           disclosure: disclosure,
         );
-      case 'reply':
+      case MessageAction.reply:
         _startReply(item);
-      case 'copy':
+      case MessageAction.copy:
         await Clipboard.setData(ClipboardData(text: item.text));
         if (!mounted) return;
         ScaffoldMessenger.of(this.context)
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
-      case 'edit':
+      case MessageAction.edit:
         setState(() {
           _editing = item;
           _replyTo = null;
@@ -466,7 +416,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
             selection: TextSelection.collapsed(offset: item.text.length),
           );
         });
-      case 'unsend':
+      case MessageAction.deleteForMe:
+        break;
+      case MessageAction.deleteForEveryone:
         final confirmed = await showAppAlertConfirm(
           this.context,
           title: kGroupUnsendTitle,
@@ -522,14 +474,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     );
   }
 
-  Future<void> _openLink(Uri uri) async {
-    final messenger = ScaffoldMessenger.of(context);
-    if (!await launchPostLink(uri)) {
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text("Couldn't open link.")));
-    }
-  }
+  Future<void> _openLink(Uri uri) => openMessageLink(context, uri);
 
   @override
   Widget build(BuildContext context) {
@@ -714,10 +659,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                   watchChatImages(context) != null
                               ? () => unawaited(_sendPhoto(cubit))
                               : null,
-                          attachBusy: _photoBusy,
+                          attachBusy: _photo.busy,
                           header: [
-                            if (_photoError != null)
-                              MessageInputErrorLine(text: _photoError!),
+                            if (_photo.error case final photoError?)
+                              MessageInputErrorLine(text: photoError),
                             if (_editing != null)
                               ComposerBanner(
                                 title: 'Editing message',
@@ -789,9 +734,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           onReply: canReply ? () => _startReply(row.item) : null,
           child: _bubble(context, cubit, thread, row, byId),
         );
-        if (row.item.id != _highlightId) return bubble;
+        if (row.item.id != _jump.tinted) return bubble;
         return KeyedSubtree(
-          key: _highlightKey,
+          key: _jump.targetKey,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             color: context.appColors.accentText.withValues(alpha: 0.12),
@@ -850,29 +795,15 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       progress: message.progress,
       problem: message.problem,
       sendError: message.error,
-      onRetry: (id) => unawaited(cubit.retryQueued(id)),
-      onDiscard: (id) => unawaited(_discard(cubit, id)),
+      onRetry: (id) =>
+          unawaited(_unsent.retry(id, () => cubit.retryQueued(id))),
+      onDiscard: (id) => unawaited(
+        _unsent.discard(context, id, () => cubit.discardQueued(id)),
+      ),
     );
   }
 
-  /// One discard per message at a time: a double tap asks once.
-  final Set<String> _discarding = {};
-
-  Future<void> _discard(GroupThreadCubit cubit, String localId) async {
-    if (!_discarding.add(localId)) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      final answer = await cubit.discardQueued(localId);
-      final line = answer == null ? null : unsentDiscardText(answer);
-      if (line != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(line)));
-      }
-    } finally {
-      _discarding.remove(localId);
-    }
-  }
+  final UnsentActions _unsent = UnsentActions();
 
   BubbleQuote? _quote(
     BuildContext context,
