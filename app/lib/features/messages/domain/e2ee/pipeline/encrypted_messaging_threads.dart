@@ -251,7 +251,18 @@ class _Thread {
   Future<EncryptedThread> _read(PipelineParts parts, String id) async {
     final impl = _impl;
     final vault = parts.vault;
-    final rows = await vault.messages(id, limit: window + 1, cache: _rows);
+    // Reactions (audit PR 3.2): the conversation's reaction rows, newest
+    // [kReactionRowsRead] (sealed content opened only for these). Read beside
+    // the window, not after it: nothing is drawn before both are here.
+    final [rows, reactionRows] = await Future.wait([
+      vault.messages(id, limit: window + 1, cache: _rows),
+      vault.messages(
+        id,
+        limit: kReactionRowsRead,
+        onlyControlKind: StoredMessageControlKind.reaction,
+        cache: _rows,
+      ),
+    ]);
     final hasMore = rows.length > window;
     final page = hasMore ? rows.sublist(0, window) : rows;
     final cleared = (await vault.conversation(id))?.sync.clearedAtMicros;
@@ -268,14 +279,6 @@ class _Thread {
     final lines =
         security.state != ConversationEncryptionState.pendingRequest &&
         !security.sentRequest;
-    // Reactions (audit PR 3.2): the conversation's reaction rows, newest
-    // [kReactionRowsRead] (sealed content opened only for these).
-    final reactionRows = await vault.messages(
-      id,
-      limit: kReactionRowsRead,
-      onlyControlKind: StoredMessageControlKind.reaction,
-      cache: _rows,
-    );
     final reactions = reactionsOfStored(reactionRows);
     final shown = {
       for (final r in rows) r.messageId,
