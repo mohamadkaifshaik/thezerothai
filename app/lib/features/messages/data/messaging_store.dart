@@ -27,6 +27,7 @@ class ConversationsSnapshot {
     this.sinceToken = '',
     this.olderPageToken = '',
     this.requestCount,
+    this.archivedCount = 0,
   });
 
   final List<pb.Conversation> conversations;
@@ -35,6 +36,9 @@ class ConversationsSnapshot {
 
   /// Last known pending message-request count (INBOX only; null = unknown).
   final int? requestCount;
+
+  /// Archived conversations, as last heard (INBOX only).
+  final int archivedCount;
 
   bool get hasMore => olderPageToken.isNotEmpty;
 }
@@ -142,6 +146,9 @@ pb.Conversation mergeThreadHeader(
   if (!merged.hasUpdatedAt() && cached.hasUpdatedAt()) {
     merged.updatedAt = cached.updatedAt;
   }
+  if (!merged.hasSettings() && cached.hasSettings()) {
+    merged.settings = cached.settings;
+  }
   return merged;
 }
 
@@ -153,8 +160,11 @@ String messageSortKey(pb.Message m) {
   return '${micros.toString().padLeft(20, '0')}|${m.id}';
 }
 
-String _folderStateKey(Folder folder) =>
-    folder == Folder.FOLDER_REQUESTS ? 'requests' : 'inbox';
+String _folderStateKey(Folder folder) => switch (folder) {
+  Folder.FOLDER_REQUESTS => 'requests',
+  Folder.FOLDER_ARCHIVED => 'archived',
+  _ => 'inbox',
+};
 
 String _threadStateKey(String conversationId) => 'thread:$conversationId';
 
@@ -181,10 +191,16 @@ class MessagingStore {
 
   // --- conversations -------------------------------------------------------
 
+  /// The rows of [folder], newest first. An archived conversation is an INBOX
+  /// row with `settings.archived`: the archive is those rows, and the inbox
+  /// still has them (the encryption work reads every chat there); the list
+  /// leaves them out.
   Future<ConversationsSnapshot> readConversations(Folder folder) async {
+    final archive = folder == Folder.FOLDER_ARCHIVED;
+    final stored = archive ? Folder.FOLDER_INBOX : folder;
     final rows =
         await (_db.select(_db.conversationEntries)
-              ..where((t) => t.folder.equals(folder.value))
+              ..where((t) => t.folder.equals(stored.value))
               ..orderBy([(t) => OrderingTerm.desc(t.sortKey)]))
             .get();
     final items = <pb.Conversation>[];
@@ -193,6 +209,7 @@ class MessagingStore {
     for (final row in rows) {
       try {
         final c = pb.Conversation.fromBuffer(row.payload);
+        if (archive && !c.settings.archived) continue;
         items.add(everEncrypted.contains(c.id) ? _asEncrypted(c) : c);
       } catch (_) {
         undecodable.add(row.conversationId);
@@ -209,6 +226,11 @@ class MessagingStore {
       sinceToken: state?.sinceToken ?? '',
       olderPageToken: state?.olderPageToken ?? '',
       requestCount: folder == Folder.FOLDER_INBOX ? state?.requestCount : null,
+      archivedCount: folder == Folder.FOLDER_INBOX
+          ? (await _state(_folderStateKey(Folder.FOLDER_ARCHIVED)))
+                    ?.requestCount ??
+                0
+          : 0,
     );
   }
 
@@ -496,6 +518,37 @@ class MessagingStore {
     });
   }
 
+  /// How many conversations the server says are archived.
+  Future<void> setArchivedCount(int count, {required int session}) => _tx(
+    session,
+    () => _saveState(
+      _folderStateKey(Folder.FOLDER_ARCHIVED),
+      requestCount: math.max(0, count),
+    ),
+  );
+
+  /// Stores the caller's own [settings] of the cached conversation [id], and
+  /// counts it in or out of the archive.
+  Future<void> setChatSettings(
+    String id,
+    pb.ChatSettings settings, {
+    required int session,
+  }) {
+    return _tx(session, () async {
+      final c = await conversation(id);
+      if (c == null) return;
+      if (c.settings.archived != settings.archived) {
+        final key = _folderStateKey(Folder.FOLDER_ARCHIVED);
+        final count = (await _state(key))?.requestCount ?? 0;
+        await _saveState(
+          key,
+          requestCount: math.max(0, count + (settings.archived ? 1 : -1)),
+        );
+      }
+      await _putConversation(c.deepCopy()..settings = settings);
+    });
+  }
+
   /// Moves [id] to the inbox as ACCEPTED (after AcceptMessageRequest).
   Future<void> markConversationAccepted(String id, {required int session}) {
     return _tx(session, () async {
@@ -764,7 +817,17 @@ class MessagingStore {
         await _keepCachedText(conversationId, [message]),
       );
       if (conversation != null && conversation.id.isNotEmpty) {
-        await _putConversation(conversation);
+        // A send answer carries no settings; sending brings the chat back from
+        // the archive.
+        final cached = conversation.hasSettings()
+            ? null
+            : await this.conversation(conversation.id);
+        await _putConversation(
+          cached != null && cached.hasSettings()
+              ? (conversation.deepCopy()
+                  ..settings = (cached.settings.deepCopy()..archived = false))
+              : conversation,
+        );
       }
       await _trim(conversationId);
     });

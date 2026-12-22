@@ -288,6 +288,9 @@ func (s *service) listMessages(ctx context.Context, uid string, in messagesInput
 		resp.Conversation = threadConversation(in.convID, conv, uid, peer, prof, live, blocked, snap, own)
 		if first {
 			resp.Conversation.UnreadCount, resp.Conversation.Silent = entry.UnreadCount, entry.Silent
+			if s.organizes(uid) {
+				resp.Conversation.Settings = entrySettings(entry, s.d.Now())
+			}
 			if live && peer != DeletedUID {
 				resp.Conversation.PeerReadAt = s.peerReadAt(ctx, conv, in.convID, peer, callerReceipts, prof.ReadReceipts, snap)
 			}

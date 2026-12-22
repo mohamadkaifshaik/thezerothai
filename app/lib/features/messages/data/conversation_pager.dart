@@ -106,6 +106,7 @@ class _ConversationPager {
       requestCountGeneration: generation,
       encryptedIds: marks,
     );
+    await _noteArchived(folder, page, session);
     _repository._report(reported, session);
     if (moved && _current(session)) _repository._notifyConversationsChanged();
     final snapshot = await _snapshot(folder, session);
@@ -113,6 +114,16 @@ class _ConversationPager {
       snapshot,
       requestCount: requestCount == null ? null : snapshot.requestCount,
     );
+  }
+
+  /// The archive's size comes with the INBOX.
+  Future<void> _noteArchived(
+    Folder folder,
+    pb.ListConversationsResponse page,
+    int session,
+  ) async {
+    if (folder != Folder.FOLDER_INBOX) return;
+    await _store.setArchivedCount(page.archivedCount.toInt(), session: session);
   }
 
   /// Whether an INBOX answer moves a cached row to another state (the
@@ -143,21 +154,18 @@ class _ConversationPager {
     if (!_current(session)) {
       return ConversationsResult(await _snapshot(folder, session));
     }
-    final known = await _repository._knownRows(page.conversations);
+    // The pinned ones that are further down come with the first page.
+    final items = [...page.conversations, ...page.pinned];
+    final known = await _repository._knownRows(items);
     if (!_current(session)) {
       return ConversationsResult(await _snapshot(folder, session));
     }
-    final moved = _requestStateMoved(folder, page.conversations, known);
+    final moved = _requestStateMoved(folder, items, known);
     final reported = <String>{};
     final marks = <String>{};
     await _store.applyConversationsColdOpen(
       folder,
-      items: _repository._stickyConversations(
-        page.conversations,
-        known,
-        reported,
-        marks,
-      ),
+      items: _repository._stickyConversations(items, known, reported, marks),
       sinceToken: page.sinceToken,
       nextPageToken: page.nextPageToken,
       session: session,
@@ -166,6 +174,7 @@ class _ConversationPager {
           : null,
       encryptedIds: marks,
     );
+    await _noteArchived(folder, page, session);
     _repository._report(reported, session);
     final snapshot = await _keepPagingConversations(
       folder,

@@ -340,6 +340,9 @@ const (
 	// MessagingServiceSetMessageTimerProcedure is the fully-qualified name of the MessagingService's
 	// SetMessageTimer RPC.
 	MessagingServiceSetMessageTimerProcedure = "/dzeroth.messaging.v1.MessagingService/SetMessageTimer"
+	// MessagingServiceUpdateChatSettingsProcedure is the fully-qualified name of the MessagingService's
+	// UpdateChatSettings RPC.
+	MessagingServiceUpdateChatSettingsProcedure = "/dzeroth.messaging.v1.MessagingService/UpdateChatSettings"
 	// MessagingServiceCreateGroupProcedure is the fully-qualified name of the MessagingService's
 	// CreateGroup RPC.
 	MessagingServiceCreateGroupProcedure = "/dzeroth.messaging.v1.MessagingService/CreateGroup"
@@ -817,6 +820,22 @@ type MessagingServiceClient interface {
 	// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
 	// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
 	SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error)
+	// Pins, archives or mutes one of the caller's chats: a conversation in their inbox, or a group they are in. The
+	// caller's own setting: the other people never see it, and nothing is sent to them. It reaches the caller's other
+	// devices with their next list refresh. Each field left unset is kept.
+	//   - pinned: the chat is listed first. At most 5 pinned chats, conversations and groups together, else
+	//     FAILED_PRECONDITION + LIMIT_REACHED "pinned_chats". Pinning takes a chat out of the archive.
+	//   - archived: the chat leaves the inbox for the archive and is unpinned. It comes back when a message is sent or
+	//     received in it, except that a message received in a muted chat leaves it there.
+	//   - mute: messages arrive without an alert, the unread count still grows. Counted from the server's clock.
+	//
+	// Flags: "messaging" (and "groups" for a group) not globally off, then "inbox_organize" (FEATURE_INBOX_ORGANIZE,
+	// default off) on for the caller. While it is off nothing below is answered, and a timed mute does not hold back
+	// alerts; what was set is kept.
+	// Exactly one of conversation_id and group_id (VALIDATION "conversation_id"). NOT_FOUND for a chat the caller is not
+	// in, a conversation they deleted and a message request they have not accepted. Cost: at most 4 reads, 2 writes; a
+	// setting already at its value writes nothing. Rate limit: "messages_mutation_daily".
+	UpdateChatSettings(context.Context, *connect.Request[v1.UpdateChatSettingsRequest]) (*connect.Response[v1.UpdateChatSettingsResponse], error)
 	// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
 	// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
 	// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
@@ -1023,6 +1042,12 @@ func NewMessagingServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(messagingServiceMethods.ByName("SetMessageTimer")),
 			connect.WithClientOptions(opts...),
 		),
+		updateChatSettings: connect.NewClient[v1.UpdateChatSettingsRequest, v1.UpdateChatSettingsResponse](
+			httpClient,
+			baseURL+MessagingServiceUpdateChatSettingsProcedure,
+			connect.WithSchema(messagingServiceMethods.ByName("UpdateChatSettings")),
+			connect.WithClientOptions(opts...),
+		),
 		createGroup: connect.NewClient[v1.CreateGroupRequest, v1.CreateGroupResponse](
 			httpClient,
 			baseURL+MessagingServiceCreateGroupProcedure,
@@ -1178,6 +1203,7 @@ type messagingServiceClient struct {
 	createRealtimeTicket    *connect.Client[v1.CreateRealtimeTicketRequest, v1.CreateRealtimeTicketResponse]
 	editMessage             *connect.Client[v1.EditMessageRequest, v1.EditMessageResponse]
 	setMessageTimer         *connect.Client[v1.SetMessageTimerRequest, v1.SetMessageTimerResponse]
+	updateChatSettings      *connect.Client[v1.UpdateChatSettingsRequest, v1.UpdateChatSettingsResponse]
 	createGroup             *connect.Client[v1.CreateGroupRequest, v1.CreateGroupResponse]
 	getGroup                *connect.Client[v1.GetGroupRequest, v1.GetGroupResponse]
 	listGroups              *connect.Client[v1.ListGroupsRequest, v1.ListGroupsResponse]
@@ -1289,6 +1315,11 @@ func (c *messagingServiceClient) EditMessage(ctx context.Context, req *connect.R
 // SetMessageTimer calls dzeroth.messaging.v1.MessagingService.SetMessageTimer.
 func (c *messagingServiceClient) SetMessageTimer(ctx context.Context, req *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error) {
 	return c.setMessageTimer.CallUnary(ctx, req)
+}
+
+// UpdateChatSettings calls dzeroth.messaging.v1.MessagingService.UpdateChatSettings.
+func (c *messagingServiceClient) UpdateChatSettings(ctx context.Context, req *connect.Request[v1.UpdateChatSettingsRequest]) (*connect.Response[v1.UpdateChatSettingsResponse], error) {
+	return c.updateChatSettings.CallUnary(ctx, req)
 }
 
 // CreateGroup calls dzeroth.messaging.v1.MessagingService.CreateGroup.
@@ -1809,6 +1840,22 @@ type MessagingServiceHandler interface {
 	// new value as Conversation.message_ttl_seconds on the next first page of ListMessages (the 60 s instance copy).
 	// Cost: 1 read, at most 1 write. Rate limit as EditMessage.
 	SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error)
+	// Pins, archives or mutes one of the caller's chats: a conversation in their inbox, or a group they are in. The
+	// caller's own setting: the other people never see it, and nothing is sent to them. It reaches the caller's other
+	// devices with their next list refresh. Each field left unset is kept.
+	//   - pinned: the chat is listed first. At most 5 pinned chats, conversations and groups together, else
+	//     FAILED_PRECONDITION + LIMIT_REACHED "pinned_chats". Pinning takes a chat out of the archive.
+	//   - archived: the chat leaves the inbox for the archive and is unpinned. It comes back when a message is sent or
+	//     received in it, except that a message received in a muted chat leaves it there.
+	//   - mute: messages arrive without an alert, the unread count still grows. Counted from the server's clock.
+	//
+	// Flags: "messaging" (and "groups" for a group) not globally off, then "inbox_organize" (FEATURE_INBOX_ORGANIZE,
+	// default off) on for the caller. While it is off nothing below is answered, and a timed mute does not hold back
+	// alerts; what was set is kept.
+	// Exactly one of conversation_id and group_id (VALIDATION "conversation_id"). NOT_FOUND for a chat the caller is not
+	// in, a conversation they deleted and a message request they have not accepted. Cost: at most 4 reads, 2 writes; a
+	// setting already at its value writes nothing. Rate limit: "messages_mutation_daily".
+	UpdateChatSettings(context.Context, *connect.Request[v1.UpdateChatSettingsRequest]) (*connect.Response[v1.UpdateChatSettingsResponse], error)
 	// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
 	// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and
 	// idempotency_key, so a retry returns the same group. Rate limit: "messages_mutation_daily".
@@ -2011,6 +2058,12 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 		connect.WithSchema(messagingServiceMethods.ByName("SetMessageTimer")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messagingServiceUpdateChatSettingsHandler := connect.NewUnaryHandler(
+		MessagingServiceUpdateChatSettingsProcedure,
+		svc.UpdateChatSettings,
+		connect.WithSchema(messagingServiceMethods.ByName("UpdateChatSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	messagingServiceCreateGroupHandler := connect.NewUnaryHandler(
 		MessagingServiceCreateGroupProcedure,
 		svc.CreateGroup,
@@ -2181,6 +2234,8 @@ func NewMessagingServiceHandler(svc MessagingServiceHandler, opts ...connect.Han
 			messagingServiceEditMessageHandler.ServeHTTP(w, r)
 		case MessagingServiceSetMessageTimerProcedure:
 			messagingServiceSetMessageTimerHandler.ServeHTTP(w, r)
+		case MessagingServiceUpdateChatSettingsProcedure:
+			messagingServiceUpdateChatSettingsHandler.ServeHTTP(w, r)
 		case MessagingServiceCreateGroupProcedure:
 			messagingServiceCreateGroupHandler.ServeHTTP(w, r)
 		case MessagingServiceGetGroupProcedure:
@@ -2302,6 +2357,10 @@ func (UnimplementedMessagingServiceHandler) EditMessage(context.Context, *connec
 
 func (UnimplementedMessagingServiceHandler) SetMessageTimer(context.Context, *connect.Request[v1.SetMessageTimerRequest]) (*connect.Response[v1.SetMessageTimerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.SetMessageTimer is not implemented"))
+}
+
+func (UnimplementedMessagingServiceHandler) UpdateChatSettings(context.Context, *connect.Request[v1.UpdateChatSettingsRequest]) (*connect.Response[v1.UpdateChatSettingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("dzeroth.messaging.v1.MessagingService.UpdateChatSettings is not implemented"))
 }
 
 func (UnimplementedMessagingServiceHandler) CreateGroup(context.Context, *connect.Request[v1.CreateGroupRequest]) (*connect.Response[v1.CreateGroupResponse], error) {

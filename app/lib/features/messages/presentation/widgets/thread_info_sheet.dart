@@ -9,6 +9,7 @@ import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_side_sheet.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../e2ee/encryption_copy.dart';
+import 'chat_row_actions.dart' show ChatAction;
 
 /// The name of the chat info sheet, and the tooltip of the button opening
 /// it (the same as the phone and desktop menu's).
@@ -17,7 +18,15 @@ const kConversationInfoLabel = 'Conversation info';
 /// What the chat info sheet asks the thread to do. The sheet pops it; the
 /// thread runs the same flow as its menu (`Block`, `Report`, `Delete`) from
 /// its own context once the sheet has closed.
-enum ThreadInfoAction { viewProfile, encryption, timer, block, report, delete }
+enum ThreadInfoAction {
+  viewProfile,
+  encryption,
+  timer,
+  mute,
+  block,
+  report,
+  delete,
+}
 
 /// The chat info side sheet of a conversation: it replaces the thread's info
 /// menu at 600-1199dp on the tablet layout, and on a desktop split page too
@@ -30,8 +39,7 @@ enum ThreadInfoAction { viewProfile, encryption, timer, block, report, delete }
 ///   not already blocked), Report (`reports` on; disabled without a report
 ///   flow or a user id) and Delete conversation.
 ///
-/// Mute (new-features F32), the shared plan (F4) and live location (its own
-/// future flag) have no client data yet; their slots collapse with no gap.
+/// The shared plan (F4) and live location (its own future flag) have no client data yet; their slots collapse with no gap.
 class ThreadInfoSheet extends StatelessWidget {
   const ThreadInfoSheet({
     super.key,
@@ -41,6 +49,7 @@ class ThreadInfoSheet extends StatelessWidget {
     required this.canReport,
     this.showEncryption = false,
     this.showTimer = false,
+    this.mute,
   });
 
   final common.AuthorSnapshot peer;
@@ -55,6 +64,9 @@ class ThreadInfoSheet extends StatelessWidget {
   /// The Disappearing messages row (a chat the caller can write to).
   final bool showTimer;
 
+  /// The Mute or Unmute row; null leaves it out.
+  final ChatAction? mute;
+
   /// Opens the sheet from [context] and resolves to the chosen action, or
   /// null when it was closed.
   static Future<ThreadInfoAction?> show(
@@ -65,6 +77,7 @@ class ThreadInfoSheet extends StatelessWidget {
     required bool canReport,
     bool showEncryption = false,
     bool showTimer = false,
+    ChatAction? mute,
   }) => showAppSideSheet<ThreadInfoAction>(
     context: context,
     semanticLabel: kConversationInfoLabel,
@@ -75,6 +88,7 @@ class ThreadInfoSheet extends StatelessWidget {
       canReport: canReport,
       showEncryption: showEncryption,
       showTimer: showTimer,
+      mute: mute,
     ),
   );
 
@@ -105,6 +119,12 @@ class ThreadInfoSheet extends StatelessWidget {
             icon: Icons.timer_outlined,
             label: kMessageTimerTitle,
             onTap: () => choose(ThreadInfoAction.timer),
+          ),
+        if (mute case final mute?)
+          ThreadInfoActionRow(
+            icon: mute.icon,
+            label: mute.label,
+            onTap: () => choose(ThreadInfoAction.mute),
           ),
         if (canBlock)
           ThreadInfoActionRow(

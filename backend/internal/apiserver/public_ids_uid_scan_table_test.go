@@ -661,6 +661,9 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.EditMessageRequest{IdempotencyKey: uidScanKey("dmedit"), ConversationId: w.ConvA, MessageId: "0123456789abcdef0123456789abcdef", Text: "edited"}
 			}},
+		messagingv1connect.MessagingServiceUpdateChatSettingsProcedure: {Phase: uidScanWrite, Want: "any", Why: "inbox_organize is off on the emulator chain (FEATURE_DISABLED); either answer is scanned", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+			return &messagingv1.UpdateChatSettingsRequest{IdempotencyKey: uidScanKey("chatset"), ConversationId: w.ConvA, Pinned: proto.Bool(true)}
+		}},
 		messagingv1connect.MessagingServiceSetMessageTimerProcedure: {Phase: uidScanWrite, Want: "ok", Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			return &messagingv1.SetMessageTimerRequest{IdempotencyKey: uidScanKey("dmtimer"), ConversationId: w.ConvA, TtlSeconds: 0}
 		}},

@@ -56,6 +56,7 @@ class _InfoMenu extends StatelessWidget {
   const _InfoMenu({
     required this.showEncryption,
     required this.showTimer,
+    required this.mute,
     required this.enabled,
     required this.canBlock,
     required this.peerHandle,
@@ -66,6 +67,7 @@ class _InfoMenu extends StatelessWidget {
 
   final bool showEncryption;
   final bool showTimer;
+  final ChatAction? mute;
   final bool enabled;
   final bool canBlock;
   final String peerHandle;
@@ -101,6 +103,11 @@ class _InfoMenu extends StatelessWidget {
               icon: Icons.timer_outlined,
               label: kMessageTimerTitle,
             ),
+          ),
+        if (mute case final mute?)
+          PopupMenuItem(
+            value: _MenuAction.mute,
+            child: AppMenuItemRow(icon: mute.icon, label: mute.label),
           ),
         if (canBlock)
           PopupMenuItem(
@@ -141,11 +148,13 @@ class _InfoSheetButton extends StatelessWidget {
     required this.canReport,
     required this.showEncryption,
     required this.showTimer,
+    required this.mute,
     required this.onSelected,
   });
 
   final bool showEncryption;
   final bool showTimer;
+  final ChatAction? mute;
   final bool enabled;
   final common.AuthorSnapshot peer;
   final bool canBlock;
@@ -162,12 +171,14 @@ class _InfoSheetButton extends StatelessWidget {
       canReport: canReport,
       showEncryption: showEncryption,
       showTimer: showTimer,
+      mute: mute,
     );
     if (choice == null || !context.mounted) return;
     onSelected(switch (choice) {
       ThreadInfoAction.viewProfile => _MenuAction.viewProfile,
       ThreadInfoAction.encryption => _MenuAction.encryption,
       ThreadInfoAction.timer => _MenuAction.timer,
+      ThreadInfoAction.mute => _MenuAction.mute,
       ThreadInfoAction.block => _MenuAction.block,
       ThreadInfoAction.report => _MenuAction.report,
       ThreadInfoAction.delete => _MenuAction.delete,

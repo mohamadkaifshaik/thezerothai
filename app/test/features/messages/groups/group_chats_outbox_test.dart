@@ -38,6 +38,7 @@ class _Repo implements GroupsRepository {
   Future<pb.ListGroupsResponse> listGroups({
     String pageToken = '',
     int pageSize = 0,
+    bool archivedOnly = false,
   }) async => _online(
     () => pb.ListGroupsResponse(
       groups: [for (final id in server.groups.keys) server.groupFor(id, uid)],

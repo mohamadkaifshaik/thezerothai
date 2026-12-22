@@ -42,11 +42,13 @@ extension _ThreadViewBuilders on _ThreadViewState {
                   canReport: widget.onReport != null && peer.userId.isNotEmpty,
                   showEncryption: _showEncryptionEntry(state),
                   showTimer: _showTimerEntry(cubit, state),
+                  mute: _muteEntry(state, organized: _organized),
                   onSelected: (action) => _onMenu(action, cubit, conversation),
                 )
               : _InfoMenu(
                   showEncryption: _showEncryptionEntry(state),
                   showTimer: _showTimerEntry(cubit, state),
+                  mute: _muteEntry(state, organized: _organized),
                   enabled: !state.deleting && !state.accepting && !_blocking,
                   canBlock:
                       graphEnabled &&

@@ -440,6 +440,10 @@ type Config struct {
 	// ListMyKeyPackages serves and the app deletes the ones the directory has not listed for 45 days. Coupled to
 	// FEATURE_E2EE_DM. FEATURE_KEY_PRUNE[_ALLOWLIST|_PERCENT]; default off.
 	FeatureKeyPrune flags.Spec
+	// FeatureInboxOrganize is the flag (wire name `inbox_organize`) of pinned, archived and muted chats: on for a user,
+	// UpdateChatSettings works for them and their lists carry ChatSettings. Effective only with FEATURE_MESSAGING.
+	// FEATURE_INBOX_ORGANIZE[_ALLOWLIST|_PERCENT]; default off.
+	FeatureInboxOrganize flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1569,6 +1573,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureInboxOrganize, err := flags.LoadSpec("INBOX_ORGANIZE", "inbox_organize", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1780,6 +1788,7 @@ func Load() (Config, error) {
 		FeatureGroupsOutbox:          featureGroupsOutbox,
 		FeatureDMReplies:             featureDMReplies,
 		FeatureKeyPrune:              featureKeyPrune,
+		FeatureInboxOrganize:         featureInboxOrganize,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

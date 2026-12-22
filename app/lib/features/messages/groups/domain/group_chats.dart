@@ -18,6 +18,7 @@ import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
         UnsentDiscard,
         validReactionEmoji;
 import '../../domain/e2ee/sender/message_content_codec.dart';
+import '../../domain/chat_settings.dart';
 import '../../domain/message_disclosure.dart';
 import '../data/groups_repository.dart';
 import 'group_crypto.dart';
@@ -536,8 +537,42 @@ class GroupChats {
     if (_encryptionRequired()) throw GroupCryptoException(failure);
   }
 
-  Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
-      _repo.listGroups(pageToken: pageToken);
+  Future<pb.ListGroupsResponse> listGroups({
+    String pageToken = '',
+    bool archivedOnly = false,
+  }) => _repo.listGroups(pageToken: pageToken, archivedOnly: archivedOnly);
+
+  final _settingsChanged =
+      StreamController<(String groupId, pb.ChatSettings settings)>.broadcast();
+
+  /// A group's own settings for this person changed here
+  /// ([updateChatSettings]): every list that shows the group follows.
+  Stream<(String groupId, pb.ChatSettings settings)> get settingsChanged =>
+      _settingsChanged.stream;
+
+  /// Pins, archives or mutes [group] for the caller alone (`inbox_organize`).
+  /// Shown at once; a refusal puts it back and is rethrown.
+  Future<pb.ChatSettings> updateChatSettings(
+    pb.Group group,
+    ChatSettingsChange change,
+  ) async {
+    void show(pb.ChatSettings settings) {
+      _settingsChanged.add((group.id, settings));
+    }
+
+    final before = group.settings;
+    show(change.applied(before));
+    try {
+      final settings = await _repo.updateChatSettings(
+        change.request(idempotencyKey: await _newKey(), groupId: group.id),
+      );
+      show(settings);
+      return settings;
+    } on Object {
+      show(before);
+      rethrow;
+    }
+  }
 
   /// The encrypted groups this device has opened, the newest activity first:
   /// for an inbox started without a network.

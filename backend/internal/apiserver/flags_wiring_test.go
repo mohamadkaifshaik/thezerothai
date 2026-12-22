@@ -842,3 +842,26 @@ func TestFeatureRegistry_KeyPruneNeedsE2EE(t *testing.T) {
 		})
 	}
 }
+
+// inbox_organize is effective only where messaging is, and never where nobody set it.
+func TestFeatureRegistry_InboxOrganizeNeedsMessaging(t *testing.T) {
+	for _, tc := range []struct {
+		messaging, organize string
+		want                bool
+	}{{"on", "", false}, {"on", "on", true}, {"off", "on", false}} {
+		t.Run(fmt.Sprintf("messaging=%s organize=%q", tc.messaging, tc.organize), func(t *testing.T) {
+			for env, mode := range map[string]string{"FEATURE_MESSAGING": tc.messaging, "FEATURE_INBOX_ORGANIZE": tc.organize} {
+				t.Setenv(env, mode)
+				t.Setenv(env+"_ALLOWLIST", "")
+				t.Setenv(env+"_PERCENT", "")
+			}
+			cfg, err := config.Load()
+			if err != nil {
+				t.Fatalf("config.Load: %v", err)
+			}
+			if got := featureRegistry(cfg).Enabled("uid-a", messaging.InboxOrganizeFlagName); got != tc.want {
+				t.Errorf("enabled %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

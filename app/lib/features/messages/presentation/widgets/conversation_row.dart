@@ -8,6 +8,7 @@ import '../../../profile/presentation/bloc/user_summary_cubit.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
     show ConversationPreview, PreviewKind;
 import '../e2ee/encryption_copy.dart';
+import 'chat_row_actions.dart';
 import 'inbox_chat_row.dart';
 
 /// Text shown for a last message that has no text (tombstones).
@@ -106,8 +107,11 @@ class ConversationRow extends StatelessWidget {
     this.phoneInbox = false,
     this.preview,
     this.knownEncrypted = false,
+    this.menu,
   });
 
+  /// With `inbox_organize`: what the person set for this chat, and its menu.
+  final ChatRowMenu? menu;
   final pb.Conversation conversation;
   final bool phoneInbox;
 
@@ -163,7 +167,9 @@ class ConversationRow extends StatelessWidget {
         knownEncrypted: knownEncrypted,
       ),
       unreadCount: conversation.unreadCount.toInt(),
-      muted: conversation.silent,
+      muted: conversation.silent || (menu?.muted ?? false),
+      pinned: menu?.settings.pinned ?? false,
+      menu: menu,
       selected: selected,
       phoneInbox: phoneInbox,
       onTap: onTap,

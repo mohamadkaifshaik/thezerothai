@@ -1,6 +1,7 @@
 import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
+import 'widgets/chat_row_actions.dart';
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
@@ -42,13 +43,14 @@ import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
+import '../domain/chat_settings.dart';
 import '../domain/message_actions.dart';
 import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_replies.dart';
 import '../domain/message_search.dart';
 import '../domain/messaging_feature_flag.dart'
-    show e2eeRequiredNow, e2eeRequiredOf;
+    show e2eeRequiredNow, e2eeRequiredOf, kFeatureInboxOrganize;
 import '../domain/messaging_feature_gate.dart';
 import '../domain/thread_poller.dart';
 import '../domain/thread_push_coverage.dart';
@@ -350,7 +352,7 @@ class ThreadScreen extends StatelessWidget {
   }
 }
 
-enum _MenuAction { viewProfile, encryption, timer, block, report, delete }
+enum _MenuAction { viewProfile, encryption, timer, mute, block, report, delete }
 
 /// How the thread names the peer in its copy: the display name, else the
 /// `@handle`, else '' (the copy's own fallback applies).
@@ -376,6 +378,18 @@ bool _showTimerEntry(ThreadCubit cubit, ThreadState state) {
   if (conversation == null || !conversation.canReply) return false;
   if (state.encrypted || cubit.isMls) return cubit.port != null;
   return true;
+}
+
+/// The Mute (or Unmute) entry: null while `inbox_organize` is off, and for a
+/// request that is not accepted yet.
+ChatAction? _muteEntry(ThreadState state, {required bool organized}) {
+  final conversation = state.conversation;
+  if (!organized || conversation == null || isReceivedRequest(conversation)) {
+    return null;
+  }
+  return chatMuted(conversation.settings, DateTime.now())
+      ? ChatAction.unmute
+      : ChatAction.mute;
 }
 
 /// Hands the thread cubit the read port when the screen's access opens up
@@ -520,6 +534,9 @@ class _ThreadViewState extends State<_ThreadView>
   /// menu's actions), inside the shell from 1200 dp.
   final _sideColumn = ShellSideColumnLease();
 
+  /// `inbox_organize`, as the last build read it.
+  bool _organized = false;
+
   void _lendSideColumn(
     ThreadCubit cubit, {
     required bool graphEnabled,
@@ -578,6 +595,12 @@ class _ThreadViewState extends State<_ThreadView>
                   icon: Icons.timer_outlined,
                   label: kMessageTimerTitle,
                   onTap: enabled ? () => run(_MenuAction.timer) : null,
+                ),
+              if (_muteEntry(state, organized: _organized) case final mute?)
+                ThreadSideAction(
+                  icon: mute.icon,
+                  label: mute.label,
+                  onTap: enabled ? () => run(_MenuAction.mute) : null,
                 ),
               if (graphEnabled && peer.userId.isNotEmpty && !state.peerBlocked)
                 ThreadSideAction(
@@ -809,6 +832,29 @@ class _ThreadViewState extends State<_ThreadView>
         );
       case _MenuAction.timer:
         await _chooseMessageTimer(cubit, cubit.state);
+      case _MenuAction.mute:
+        final settings = cubit.state.conversation?.settings;
+        if (settings == null) return;
+        final action = chatMuted(settings, DateTime.now())
+            ? ChatAction.unmute
+            : ChatAction.mute;
+        final change = await chatChangeOf(context, action);
+        if (change == null || !mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        final error = await cubit.updateChatSettings(change);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                error != null
+                    ? messagingErrorMessage(error)
+                    : action == ChatAction.mute
+                    ? 'Chat muted'
+                    : 'Chat unmuted',
+              ),
+            ),
+          );
       case _MenuAction.block:
         await _block(cubit, conversation.peer);
       case _MenuAction.report:
@@ -936,6 +982,7 @@ class _ThreadViewState extends State<_ThreadView>
     final cubit = context.read<ThreadCubit>();
     // Read here: `select` is only allowed in `build`, not in a builder.
     final graphEnabled = isFeatureEnabled(context, kFeatureGraph);
+    _organized = isFeatureEnabled(context, kFeatureInboxOrganize);
     final reportsEnabled = isFeatureEnabled(context, kFeatureReports);
     _searchEnabled = _flag(context, kFeatureMessageSearch);
     _repliesEnabled = _flag(context, kFeatureDmReplies);

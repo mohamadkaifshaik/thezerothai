@@ -27,6 +27,14 @@ type Repo interface {
 	CountRequests(ctx context.Context, uid string) (int64, error)
 	// CountUnreadConversations is count() on the caller's dmInbox where unreadCount > 0, Limit unreadConversationsCap.
 	CountUnreadConversations(ctx context.Context, uid string) (int64, error)
+	// ListPinned, CountPinned and CountArchived read the caller's dmInbox by pinnedAt or archivedAt, bounded by
+	// MaxPinnedChats and maxArchivedCount (chat_settings.go).
+	ListPinned(ctx context.Context, uid string) ([]EntryRow, error)
+	CountPinned(ctx context.Context, uid string) (int64, error)
+	CountArchived(ctx context.Context, uid string) (int64, error)
+	// UpdateChatSettings changes the caller's own settings of a conversation in their inbox, and answers their entry as it
+	// is afterwards; ErrNotFound without one, errPinnedLimit for a pin past the limit.
+	UpdateChatSettings(ctx context.Context, uid, convID string, c ChatSettingsChange, at time.Time) (EntryDoc, error)
 	// ListMessages reads one page of a conversation's messages.
 	ListMessages(ctx context.Context, convID string, q MessageQuery) ([]MessageRow, error)
 	// MarkRead sets unreadCount = 0 and lastReadAt on the caller's own entry, in dmInbox else dmRequests, with an Exists
@@ -223,6 +231,8 @@ type EntryRow struct {
 type ListQuery struct {
 	Limit         int
 	Before, After *cursor.Cursor
+	// Archived: only the archived entries, by archivedAt (After is then nil).
+	Archived bool
 }
 
 // SendParams is everything the send transaction needs; the service has already validated, checked blocks and flags.
@@ -285,6 +295,8 @@ type SendResult struct {
 	// Silent: the recipient muted the caller (the delivery has no unread increment, no push); Mutual: both follow each
 	// other. Both come from the graph document read in the transaction, never from a cache.
 	Silent, Mutual bool
+	// Muted: the recipient muted the conversation at this moment (UpdateChatSettings): unread as usual, no push.
+	Muted bool
 	// RecipientInRequests: the recipient's entry for this message is in dmRequests (a request), else dmInbox.
 	RecipientInRequests bool
 	// Msg is the stored message (the replayed one on a replay); Conv the conversation after the send, best effort.

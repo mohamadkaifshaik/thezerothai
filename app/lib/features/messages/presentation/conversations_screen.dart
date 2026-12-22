@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -17,6 +18,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/vault/vault_status.dart' show VaultStatus;
 import '../../../core/widgets/shell/app_top_bar.dart';
 import '../../../core/widgets/scroll/scroll_constants.dart';
+import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../shared/widgets/primitives/layout/app_back_header.dart';
@@ -30,11 +32,13 @@ import '../data/messaging_repository.dart';
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../domain/e2ee/device/encryption_access.dart';
 import '../domain/e2ee/device/encryption_device.dart';
+import '../domain/chat_settings.dart';
 import '../domain/message_search.dart';
 import '../domain/messaging_feature_flag.dart';
 import '../domain/messaging_feature_gate.dart';
 import '../groups/domain/group_chats.dart';
 import '../groups/groups_feature_flag.dart';
+import '../groups/presentation/group_copy.dart' show groupErrorMessage;
 import '../groups/presentation/group_cubits.dart';
 import '../groups/presentation/group_inbox_row.dart';
 import 'inbox_items.dart';
@@ -46,6 +50,7 @@ import 'e2ee/encryption_status.dart';
 import 'e2ee/encryption_status_banner.dart';
 import 'messaging_error_messages.dart';
 import 'messages_list_detail.dart';
+import 'widgets/chat_row_actions.dart';
 import 'widgets/conversation_row.dart';
 import 'widgets/message_search_panel.dart';
 import 'widgets/messaging_access_builder.dart';
@@ -70,11 +75,13 @@ void _openAndroidPlayListing() {
   );
 }
 
-/// `/messages` and `/messages/requests`: the inbox.
+/// `/messages`, `/messages/requests` and `/messages/archived`: the inbox.
 ///
-/// One screen, two folders: [Folder.FOLDER_INBOX] (title "Messages", the
-/// "New message" action and the "Message requests" card) and
-/// [Folder.FOLDER_REQUESTS] (a back header, the received requests).
+/// One screen, three folders: [Folder.FOLDER_INBOX] (title "Messages", the
+/// "New message" action, the "Message requests" card and the "Archived" row),
+/// [Folder.FOLDER_REQUESTS] (a back header, the received requests) and
+/// [Folder.FOLDER_ARCHIVED] (a back header, the archived chats and groups;
+/// flag `inbox_organize`).
 ///
 /// The cached list renders at once; one `since` refresh follows on open and
 /// another on resume (throttled to 60 s). There is no timer. A foreground
@@ -193,7 +200,9 @@ class ConversationsScreen extends StatelessWidget {
 /// - [onOpenConversation] opens a row; null draws the rows without a tap.
 /// - [onOpenRequests] opens the Requests folder from the inbox's "Message
 ///   requests (N)" row; default `push('/messages/requests')`.
-/// - [onBack] is the Requests folder's back; default pop, or `go('/messages')`
+/// - [onOpenArchive] opens the archive from the inbox's "Archived" row;
+///   default `push('/messages/archived')`.
+/// - [onBack] is the back of the Requests folder and the archive; default pop, or `go('/messages')`
 ///   with nothing to pop.
 /// - [storage] keeps the scroll offset across remounts (the split page's
 ///   list pane, one bucket per folder).
@@ -206,6 +215,7 @@ class ConversationsList extends StatefulWidget {
     required this.canCompose,
     this.selectedId,
     this.onOpenRequests,
+    this.onOpenArchive,
     this.onBack,
     this.storage,
     this.selectedGroupId,
@@ -222,6 +232,7 @@ class ConversationsList extends StatefulWidget {
   /// The conversation open beside the list (band B), highlighted.
   final String? selectedId;
   final VoidCallback? onOpenRequests;
+  final VoidCallback? onOpenArchive;
   final VoidCallback? onBack;
   final PageStorageBucket? storage;
 
@@ -247,8 +258,8 @@ class _ConversationsViewState extends State<ConversationsList>
   final _peopleSearch = TextEditingController();
   InboxFilter _filter = InboxFilter.all;
 
-  /// The inbox's groups (flag `groups`, INBOX only), merged into the one
-  /// list with the conversations. Null when groups are off.
+  /// The groups of the inbox or the archive (flag `groups`), merged into the
+  /// one list with the conversations. Null when groups are off.
   GroupListCubit? _groups;
 
   /// Whether this screen is covered by a route above it (its tickers are off).
@@ -259,6 +270,7 @@ class _ConversationsViewState extends State<ConversationsList>
   bool _pushWhileCovered = false;
 
   bool get _isInbox => widget.folder == Folder.FOLDER_INBOX;
+  bool get _isArchive => widget.folder == Folder.FOLDER_ARCHIVED;
 
   @override
   void initState() {
@@ -280,18 +292,23 @@ class _ConversationsViewState extends State<ConversationsList>
   /// Starts (or drops) the inbox's groups as the `groups` flag says. Called
   /// from build: the flag is read with `select`.
   void _syncGroups(BuildContext context) {
-    final on = _isInbox && _groupsOn(context);
+    final on = widget.folder != Folder.FOLDER_REQUESTS && _groupsOn(context);
     if (on && _groups == null) {
-      _groups = GroupListCubit(context.read<GroupChats>())..load();
+      _groups = GroupListCubit(
+        context.read<GroupChats>(),
+        archivedOnly: _isArchive,
+      )..load();
     } else if (!on && _groups != null) {
       unawaited(_groups!.close());
       _groups = null;
     }
   }
 
-  bool _groupsOn(BuildContext context) {
+  bool _groupsOn(BuildContext context) => _on(context, kFeatureGroups);
+
+  bool _on(BuildContext context, String feature) {
     try {
-      return isFeatureEnabled(context, kFeatureGroups);
+      return isFeatureEnabled(context, feature);
     } on ProviderNotFoundException {
       return false;
     }
@@ -372,7 +389,8 @@ class _ConversationsViewState extends State<ConversationsList>
   /// no scroll to page on, so page now. Both cubits ignore the call while a
   /// page is loading, after a failed page, or with nothing more.
   void _fillViewport() {
-    if (!mounted || !_isInbox || !_controller.hasClients) return;
+    if (!mounted || widget.folder == Folder.FOLDER_REQUESTS) return;
+    if (!_controller.hasClients) return;
     final position = _controller.position;
     if (!position.hasContentDimensions || position.maxScrollExtent > 0) return;
     final cubit = context.read<ConversationsCubit>();
@@ -385,6 +403,47 @@ class _ConversationsViewState extends State<ConversationsList>
   Future<void> _refresh(ConversationsCubit cubit) async {
     final groups = _groups;
     await Future.wait([cubit.refresh(), if (groups != null) groups.load()]);
+  }
+
+  /// One chat pinned, archived or muted. The list follows at once; what the
+  /// server refuses is put back and said.
+  Future<void> _change(InboxItem item, ChatSettingsChange change) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final cubit = context.read<ConversationsCubit>();
+    final chats = _groups == null ? null : context.read<GroupChats>();
+    Future<String?> apply(ChatSettingsChange change) async {
+      switch (item) {
+        case ConversationInboxItem(:final conversation):
+          final error = await cubit.updateChatSettings(conversation.id, change);
+          return error == null ? null : messagingErrorMessage(error);
+        case GroupInboxItem(:final group):
+          try {
+            await chats!.updateChatSettings(group, change);
+            return null;
+          } on Object catch (error) {
+            return groupErrorMessage(error);
+          }
+      }
+    }
+
+    final archived = change.archived;
+    if (archived != null) {
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(archived ? 'Chat archived' : 'Chat moved to the inbox'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () =>
+                unawaited(apply(ChatSettingsChange(archived: !archived))),
+          ),
+        ),
+      );
+    }
+    final error = await apply(change);
+    if (error == null) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(content: Text(error)));
   }
 
   void _back() {
@@ -402,14 +461,8 @@ class _ConversationsViewState extends State<ConversationsList>
 
   /// Whether the search action is offered: flag on, Inbox only. A missing
   /// flag source (a screen test without onboarding) means off.
-  bool _searchOn(BuildContext context) {
-    if (!_isInbox) return false;
-    try {
-      return isFeatureEnabled(context, kFeatureMessageSearch);
-    } on ProviderNotFoundException {
-      return false;
-    }
-  }
+  bool _searchOn(BuildContext context) =>
+      _isInbox && _on(context, kFeatureMessageSearch);
 
   void _openHit(MessageSearchHit hit) {
     final id = hit.conversation.id;
@@ -533,7 +586,9 @@ class _ConversationsViewState extends State<ConversationsList>
                                   inset,
                                   SliverToBoxAdapter(
                                     child: AppBackHeader(
-                                      title: 'Message requests',
+                                      title: _isArchive
+                                          ? kArchivedChatsTitle
+                                          : 'Message requests',
                                       onBack: _back,
                                     ),
                                   ),
@@ -598,6 +653,22 @@ class _ConversationsViewState extends State<ConversationsList>
                                     ),
                                   ),
                                 ),
+                              if (_isInbox &&
+                                  _on(context, kFeatureInboxOrganize))
+                                _inset(
+                                  inset,
+                                  SliverToBoxAdapter(
+                                    child: _ArchivedRow(
+                                      phoneInbox: phoneInbox,
+                                      count: _archivedCount(state, groupState),
+                                      onTap:
+                                          widget.onOpenArchive ??
+                                          () => context.push(
+                                            AppRouter.messageArchivedPath,
+                                          ),
+                                    ),
+                                  ),
+                                ),
                               ..._body(
                                 context,
                                 cubit,
@@ -637,6 +708,20 @@ class _ConversationsViewState extends State<ConversationsList>
     sliver: AppMainColumnBleed(bleed: inset, child: sliver),
   );
 
+  /// Archived chats and groups: the server's counts, never fewer than the ones
+  /// loaded.
+  int _archivedCount(ConversationsState state, GroupListState groups) =>
+      math.max(
+        state.archivedCount,
+        state.conversations.where((c) => c.settings.archived).length,
+      ) +
+      (_groups == null
+          ? 0
+          : math.max(
+              groups.archivedCount,
+              groups.groups.where((g) => g.settings.archived).length,
+            ));
+
   List<Widget> _body(
     BuildContext context,
     ConversationsCubit cubit,
@@ -650,12 +735,26 @@ class _ConversationsViewState extends State<ConversationsList>
     final filtering =
         _isInbox && (_filter != InboxFilter.all || query.isNotEmpty);
     final groupsOn = _groups != null;
-    final hasGroups = groupsOn && groups.groups.isNotEmpty;
+    final organized =
+        widget.folder != Folder.FOLDER_REQUESTS &&
+        _on(context, kFeatureInboxOrganize);
+    // What is in the other list (the archive, or the inbox) is not here.
+    bool here(pb.ChatSettings s) => !organized || s.archived == _isArchive;
+    final hasChats = state.conversations.any((c) => here(c.settings));
+    final hasGroups = groupsOn && groups.groups.any((g) => here(g.settings));
+    // The loaded pages may hold only archived chats: the next one is fetched.
+    final paging =
+        organized &&
+        ((state.hasMore && !state.loadMoreFailed) ||
+            (groupsOn && groups.hasMore && groups.error == null));
     final showFilteredRows =
         filtering &&
         state.status == ConversationsStatus.ready &&
         !state.refreshing;
-    if (!state.hasConversations && !hasGroups && !showFilteredRows) {
+    if (paging && !hasChats && !hasGroups) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _fillViewport());
+    }
+    if (!hasChats && !hasGroups && !showFilteredRows) {
       final Widget child;
       if (state.status == ConversationsStatus.error && state.error != null) {
         child = AppEmptyView(
@@ -670,6 +769,7 @@ class _ConversationsViewState extends State<ConversationsList>
         );
       } else if (state.status == ConversationsStatus.loading ||
           state.refreshing ||
+          paging ||
           (groupsOn && groups.loading)) {
         child = const UserListSkeleton(semanticsLabel: 'Loading conversations');
       } else if (_isInbox) {
@@ -704,6 +804,14 @@ class _ConversationsViewState extends State<ConversationsList>
             ],
           ),
         );
+      } else if (_isArchive) {
+        child = const AppEmptyView(
+          icon: Icons.archive_outlined,
+          title: 'No archived chats',
+          subtitle:
+              'Chats you archive wait here. A new message brings one back to '
+              'the inbox, unless you muted it.',
+        );
       } else {
         child = const AppEmptyView(
           icon: Icons.mark_email_unread_outlined,
@@ -718,14 +826,14 @@ class _ConversationsViewState extends State<ConversationsList>
     }
     // Only with groups on: alone, the chat list holds nothing back, so a
     // short inbox costs no extra page.
-    if (groupsOn &&
-        (state.hasMore || groups.hasMore) &&
+    if ((groupsOn || organized) &&
+        (state.hasMore || (groupsOn && groups.hasMore)) &&
         !loadingMoreAny(state, groups)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _fillViewport());
     }
     // One list, one row widget: chats and groups merged by last activity
     // (pinned first); the pills and the search narrow it in place.
-    final items = _isInbox
+    final items = widget.folder != Folder.FOLDER_REQUESTS
         ? mergeInbox(
             conversations: state.conversations,
             conversationsHaveMore: state.hasMore,
@@ -733,6 +841,8 @@ class _ConversationsViewState extends State<ConversationsList>
             groupsHaveMore: groupsOn && groups.hasMore,
             filter: _filter,
             query: query,
+            organized: organized,
+            archive: _isArchive,
           )
         : [for (final c in state.conversations) ConversationInboxItem(c)];
     final loadingMore = loadingMoreAny(state, groups);
@@ -789,7 +899,11 @@ class _ConversationsViewState extends State<ConversationsList>
         inset,
         SliverSemantics(
           role: SemanticsRole.list,
-          label: _isInbox ? 'Conversations' : 'Message requests',
+          label: switch (widget.folder) {
+            Folder.FOLDER_REQUESTS => 'Message requests',
+            Folder.FOLDER_ARCHIVED => kArchivedChatsTitle,
+            _ => 'Conversations',
+          },
           sliver: SliverList.builder(
             itemCount: items.length,
             findChildIndexCallback: (key) {
@@ -799,7 +913,7 @@ class _ConversationsViewState extends State<ConversationsList>
             },
             itemBuilder: (context, index) {
               final item = items[index];
-              final Widget row = switch (item) {
+              Widget rowOf(ChatRowMenu? menu) => switch (item) {
                 ConversationInboxItem(:final conversation) => ConversationRow(
                   conversation: conversation,
                   now: _now,
@@ -811,6 +925,7 @@ class _ConversationsViewState extends State<ConversationsList>
                   knownEncrypted:
                       showPreviews &&
                       state.knownEncrypted.contains(conversation.id),
+                  menu: menu,
                   onTap: open == null ? null : () => open(conversation.id),
                 ),
                 GroupInboxItem(:final group) => GroupInboxRow(
@@ -823,13 +938,26 @@ class _ConversationsViewState extends State<ConversationsList>
                   nameOf: nameOf,
                   phoneInbox: phoneInbox,
                   selected: group.id == widget.selectedGroupId,
+                  menu: menu,
                   onTap: () => openGroup(group.id),
                 ),
               };
               return Semantics(
                 key: ValueKey(item.key),
                 role: SemanticsRole.listItem,
-                child: row,
+                child: !organized
+                    ? rowOf(null)
+                    : OrganizedChatRow(
+                        key: ValueKey('organized-${item.key}'),
+                        settings: switch (item) {
+                          ConversationInboxItem(:final conversation) =>
+                            conversation.settings,
+                          GroupInboxItem(:final group) => group.settings,
+                        },
+                        now: _now,
+                        onChange: (change) => unawaited(_change(item, change)),
+                        builder: (context, menu) => rowOf(menu),
+                      ),
               );
             },
           ),
@@ -940,6 +1068,72 @@ class _InboxEncryptionBanner extends StatelessWidget {
           access == EncryptionAccess.manage;
     },
   );
+}
+
+/// The archive's name, on its row in the inbox and as its title.
+const kArchivedChatsTitle = 'Archived';
+
+/// The "Archived" row above the inbox: nothing while nothing is archived.
+class _ArchivedRow extends StatelessWidget {
+  const _ArchivedRow({
+    required this.count,
+    required this.onTap,
+    required this.phoneInbox,
+  });
+
+  final int count;
+  final VoidCallback onTap;
+  final bool phoneInbox;
+
+  @override
+  Widget build(BuildContext context) {
+    if (count == 0) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final gutter = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile
+        ? AppMessagesLayout.phoneGutter
+        : AppMessagesLayout.wideGutter;
+    return Semantics(
+      button: true,
+      label: '$kArchivedChatsTitle ($count)',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppSpacing.minTapTarget),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: phoneInbox ? 16 : gutter),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: phoneInbox ? 52 : AppMessagesLayout.avatar,
+                  child: Icon(
+                    Icons.archive_outlined,
+                    size: AppIconSize.md,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                SizedBox(width: phoneInbox ? 14 : AppMessagesLayout.rowGap),
+                Expanded(
+                  child: Text(
+                    kArchivedChatsTitle,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+                Text(
+                  '$count',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The "Message requests" card above the inbox (dzeroth-mobile Conversations):

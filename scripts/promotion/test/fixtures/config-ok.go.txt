@@ -42,6 +42,7 @@
 	featureGroupsOutbox, err := flags.LoadSpec("GROUPS_OUTBOX", "groups_outbox", flags.Off)
 	featureDMReplies, err := flags.LoadSpec("DM_REPLIES", "dm_replies", flags.Off)
 	featureKeyPrune, err := flags.LoadSpec("KEY_PRUNE", "key_prune", flags.Off)
+	featureInboxOrganize, err := flags.LoadSpec("INBOX_ORGANIZE", "inbox_organize", flags.Off)
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	featureDeviceHold, err := flags.LoadSpec("DEVICE_HOLD", "device_hold", flags.Off)
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)

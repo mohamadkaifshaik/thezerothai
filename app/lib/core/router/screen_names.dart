@@ -60,6 +60,7 @@ const Map<String, String> kScreenNames = {
   '/plans/:id/edit': 'plan_edit',
   '/messages': 'messages',
   '/messages/requests': 'message_requests',
+  '/messages/archived': 'message_archived',
   '/messages/new': 'message_new',
   '/messages/new/draft': 'message_new',
   '/messages/:id': 'message_thread',

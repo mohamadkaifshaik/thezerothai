@@ -704,6 +704,22 @@ service MessagingService {
   // Cost: 1 read, at most 1 write. Rate limit as EditMessage.
   rpc SetMessageTimer(SetMessageTimerRequest) returns (SetMessageTimerResponse);
 
+  // Pins, archives or mutes one of the caller's chats: a conversation in their inbox, or a group they are in. The
+  // caller's own setting: the other people never see it, and nothing is sent to them. It reaches the caller's other
+  // devices with their next list refresh. Each field left unset is kept.
+  // - pinned: the chat is listed first. At most 5 pinned chats, conversations and groups together, else
+  //   FAILED_PRECONDITION + LIMIT_REACHED "pinned_chats". Pinning takes a chat out of the archive.
+  // - archived: the chat leaves the inbox for the archive and is unpinned. It comes back when a message is sent or
+  //   received in it, except that a message received in a muted chat leaves it there.
+  // - mute: messages arrive without an alert, the unread count still grows. Counted from the server's clock.
+  // Flags: "messaging" (and "groups" for a group) not globally off, then "inbox_organize" (FEATURE_INBOX_ORGANIZE,
+  // default off) on for the caller. While it is off nothing below is answered, and a timed mute does not hold back
+  // alerts; what was set is kept.
+  // Exactly one of conversation_id and group_id (VALIDATION "conversation_id"). NOT_FOUND for a chat the caller is not
+  // in, a conversation they deleted and a message request they have not accepted. Cost: at most 4 reads, 2 writes; a
+  // setting already at its value writes nothing. Rate limit: "messages_mutation_daily".
+  rpc UpdateChatSettings(UpdateChatSettingsRequest) returns (UpdateChatSettingsResponse);
+
   // ---- Group chats (plaintext, FEATURE_GROUPS) ----
   // A group is a plaintext conversation of 2 to GROUP_MAX_MEMBERS (32) people, stored apart from the 1:1 conversations:
   // groups/{groupId} and its messages/{msgId} subcollection. The server holds the text (no end-to-end encryption yet).
@@ -863,13 +879,35 @@ enum ConversationState {
   CONVERSATION_STATE_ACCEPTED = 2;
 }
 
-// Where the caller's entry for a conversation lives. Additive (an archived folder would be a new value).
+// Where the caller's entry for a conversation lives. Additive.
 enum Folder {
   FOLDER_UNSPECIFIED = 0;
   // Accepted conversations, and requests the caller sent.
   FOLDER_INBOX = 1;
   // Message requests the caller received and has not accepted.
   FOLDER_REQUESTS = 2;
+  // The conversations the caller archived (UpdateChatSettings). Only a ListConversations request names it: an archived
+  // conversation is still an INBOX one, marked settings.archived.
+  FOLDER_ARCHIVED = 3;
+}
+
+// The caller's own settings of a chat (UpdateChatSettings). Unset on a row = not reported ("inbox_organize" is off for
+// the caller, or the answer does not carry it): keep what is cached.
+message ChatSettings {
+  bool pinned = 1;
+  bool archived = 2;
+  // Muted by the caller. With muted_until set it ends by itself then; without it, only when the caller ends it.
+  bool muted = 3;
+  google.protobuf.Timestamp muted_until = 4;
+}
+
+enum ChatMute {
+  // Keep the setting.
+  CHAT_MUTE_UNSPECIFIED = 0;
+  CHAT_MUTE_OFF = 1;
+  CHAT_MUTE_8_HOURS = 2;
+  CHAT_MUTE_1_WEEK = 3;
+  CHAT_MUTE_ALWAYS = 4;
 }
 
 // Whether a conversation is end-to-end encrypted. One-way: NONE becomes MLS once and never returns (file comment).
@@ -943,6 +981,8 @@ message Conversation {
   // encryption is set (a SendMessage response, a ListMessages first or older page); always 0 for an encrypted
   // conversation, whose timer lives inside the encryption.
   int64 message_ttl_seconds = 15;
+  // On every ListConversations row and a ListMessages first page.
+  ChatSettings settings = 16;
 }
 
 // The last message of a conversation as shown in the list.
@@ -1251,7 +1291,9 @@ message CheckPostShareResponse {
 }
 
 message ListConversationsRequest {
-  // INBOX or REQUESTS.
+  // INBOX, REQUESTS or ARCHIVED. ARCHIVED needs "inbox_organize" (FEATURE_DISABLED otherwise), is ordered by when each
+  // conversation was archived, latest first, and has no since_token: open it with a first page. An INBOX page holds
+  // archived conversations too, marked settings.archived.
   Folder folder = 1;
   // 0 => 20; max 50 (clamped).
   int32 page_size = 2;
@@ -1269,6 +1311,10 @@ message ListConversationsResponse {
   // Pending message requests ("Message requests (N)"): set on every INBOX first page and since refresh; 0 on an older
   // page and on REQUESTS. Authoritative on an INBOX response, including 0.
   int64 request_count = 4;
+  // An INBOX first page: the caller's pinned conversations that are not on this page.
+  repeated Conversation pinned = 5;
+  // Archived conversations, at most 100: set where request_count is, while "inbox_organize" is on for the caller.
+  int64 archived_count = 6;
 }
 
 message ListMessagesRequest {
@@ -1618,6 +1664,7 @@ message Group {
   bool info_admins_only = 18;
   // The caller muted the group: its messages arrive without a push; the unread count still grows.
   bool caller_muted = 19;
+  ChatSettings settings = 20;
 }
 
 message GroupMessage {
@@ -1685,12 +1732,19 @@ message ListGroupsRequest {
   // 0 => 20; max 50 (clamped).
   int32 page_size = 1;
   string page_token = 2;
+  // Only the groups the caller archived, all of them (at most 100, no page token). Needs "inbox_organize"
+  // (FEATURE_DISABLED otherwise). Without it a page holds archived groups too, marked settings.archived.
+  bool archived_only = 3;
 }
 
 message ListGroupsResponse {
   repeated Group groups = 1;
   // "" => no more.
   string next_page_token = 2;
+  // A first page: the caller's pinned groups that are not on this page.
+  repeated Group pinned = 3;
+  // A first page: archived groups, at most 100, while "inbox_organize" is on for the caller.
+  int64 archived_count = 4;
 }
 
 message RenameGroupRequest {
@@ -1701,6 +1755,19 @@ message RenameGroupRequest {
 
 message RenameGroupResponse {
   Group group = 1;
+}
+
+message UpdateChatSettingsRequest {
+  string idempotency_key = 1;
+  string conversation_id = 2;
+  string group_id = 3;
+  optional bool pinned = 4;
+  optional bool archived = 5;
+  ChatMute mute = 6;
+}
+
+message UpdateChatSettingsResponse {
+  ChatSettings settings = 1;
 }
 
 message UpdateGroupSettingsRequest {

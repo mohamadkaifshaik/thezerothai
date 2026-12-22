@@ -125,6 +125,8 @@ type Service interface {
 	RejoinGroup(ctx context.Context, uid string, req *messagingv1.RejoinGroupRequest) (*messagingv1.RejoinGroupResponse, error)
 	ResetGroupEncryption(ctx context.Context, uid string, req *messagingv1.ResetGroupEncryptionRequest) (*messagingv1.ResetGroupEncryptionResponse, error)
 	UpdateGroupSettings(ctx context.Context, uid string, req *messagingv1.UpdateGroupSettingsRequest) (*messagingv1.UpdateGroupSettingsResponse, error)
+	// UpdateChatSettings pins, archives or mutes one of the caller's chats (chat_settings.go): also "inbox_organize" on.
+	UpdateChatSettings(ctx context.Context, uid string, req *messagingv1.UpdateChatSettingsRequest) (*messagingv1.UpdateChatSettingsResponse, error)
 	CreateChatMediaUpload(ctx context.Context, uid string, req *messagingv1.CreateChatMediaUploadRequest) (*messagingv1.CreateChatMediaUploadResponse, error)
 	GetChatMediaDownload(ctx context.Context, uid string, req *messagingv1.GetChatMediaDownloadRequest) (*messagingv1.GetChatMediaDownloadResponse, error)
 }

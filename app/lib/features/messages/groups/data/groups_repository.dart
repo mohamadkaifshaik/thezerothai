@@ -34,10 +34,21 @@ class GroupsRepository implements GroupApi {
   Future<pb.ListGroupsResponse> listGroups({
     String pageToken = '',
     int pageSize = 30,
+    bool archivedOnly = false,
   }) => _call(
     () => _api.messaging.listGroups(
-      pb.ListGroupsRequest(pageToken: pageToken, pageSize: pageSize),
+      pb.ListGroupsRequest(
+        pageToken: pageToken,
+        pageSize: pageSize,
+        archivedOnly: archivedOnly,
+      ),
     ),
+  );
+
+  Future<pb.ChatSettings> updateChatSettings(
+    pb.UpdateChatSettingsRequest request,
+  ) => _call(
+    () async => (await _api.messaging.updateChatSettings(request)).settings,
   );
 
   @override

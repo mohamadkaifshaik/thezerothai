@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -38,6 +39,7 @@ const (
 	fieldDroppedBlockedBy = "dropped_blocked_by"
 	folderLabelInbox      = "inbox"
 	folderLabelRequests   = "requests"
+	folderLabelArchived   = "archived"
 )
 
 // Token bindings: a token opens only for the uid, the folder and the token kind it was issued for.
@@ -64,8 +66,8 @@ func clampPageSize(n int32) int {
 
 // ListConversations implements Service.ListConversations ("On read", D7).
 //
-// Flag: not globally off (a caller dropped from the allowlist can still read). Validation, in this order and before any
-// read: folder INBOX or REQUESTS (VALIDATION "folder"), page_token and since_token not both (VALIDATION "page_token"),
+// Flag: not globally off (a caller dropped from the allowlist can still read); ARCHIVED also needs "inbox_organize" on for
+// the caller. Validation, in this order and before any read: folder INBOX, REQUESTS or ARCHIVED (VALIDATION "folder"), page_token and since_token not both (VALIDATION "page_token"),
 // then the token itself (sealed, bound to the uid, the folder and the token kind, 30 days; a foreign, tampered or expired
 // token is VALIDATION "page_token" or "since_token", before any read).
 //
@@ -90,6 +92,12 @@ func (s *service) ListConversations(ctx context.Context, uid string, req *messag
 		return nil, err
 	}
 	logger.SetRequestField(ctx, fieldFolder, in.label)
+	if in.archived {
+		if err := s.guardClassFlag(ctx, uid, perCaller, InboxOrganizeFlagName); err != nil {
+			return nil, err
+		}
+	}
+	in.organized = s.organizes(uid)
 	if s.d.Repo == nil || s.d.Social == nil || s.d.Profiles == nil || len(s.d.CursorKey) == 0 {
 		return nil, errors.New("messaging: list is not configured")
 	}
@@ -101,6 +109,10 @@ type listInput struct {
 	folder, label string
 	limit         int
 	before, since *cursor.Cursor
+	// archived: only the archived entries of dmInbox (FOLDER_ARCHIVED), by archivedAt.
+	archived bool
+	// organized: "inbox_organize" is on for the caller; the rows carry their settings.
+	organized bool
 	// withCount: INBOX and not an older page (no page_token): a first page or a since refresh, the responses that carry
 	// request_count.
 	withCount bool
@@ -113,8 +125,13 @@ func (s *service) validateList(uid string, req *messagingv1.ListConversationsReq
 		in.folder, in.label = dmInboxCollection, folderLabelInbox
 	case messagingv1.Folder_FOLDER_REQUESTS:
 		in.folder, in.label = dmRequestsCollection, folderLabelRequests
+	case messagingv1.Folder_FOLDER_ARCHIVED:
+		in.folder, in.label, in.archived = dmInboxCollection, folderLabelArchived, true
 	default:
-		return in, apierr.Validation("folder", "folder must be INBOX or REQUESTS")
+		return in, apierr.Validation("folder", "folder must be INBOX, REQUESTS or ARCHIVED")
+	}
+	if in.archived && req.GetSinceToken() != "" {
+		return in, apierr.Validation("since_token", "the archive has no since_token")
 	}
 	if req.GetPageToken() != "" && req.GetSinceToken() != "" {
 		return in, apierr.Validation("page_token", "send either page_token or since_token, not both")
@@ -129,14 +146,22 @@ func (s *service) validateList(uid string, req *messagingv1.ListConversationsReq
 		}
 		in.since = &c
 	case req.GetPageToken() != "":
-		c, err := cursor.DecodeAtTTL(s.d.CursorKey, pageBinding(uid, in.folder), req.GetPageToken(), now, s.tokenTTL())
+		c, err := cursor.DecodeAtTTL(s.d.CursorKey, pageBinding(uid, in.tokenFolder()), req.GetPageToken(), now, s.tokenTTL())
 		if err != nil {
 			return in, apierr.Validation("page_token", "invalid or expired page_token")
 		}
 		in.before = &c
 	}
-	in.withCount = in.folder == dmInboxCollection && in.before == nil
+	in.withCount = in.folder == dmInboxCollection && in.before == nil && !in.archived
 	return in, nil
+}
+
+// tokenFolder is what a page token is bound to besides the uid.
+func (in listInput) tokenFolder() string {
+	if in.archived {
+		return in.folder + "-" + folderLabelArchived
+	}
+	return in.folder
 }
 
 func (s *service) tokenTTL() time.Duration {
@@ -148,15 +173,27 @@ func (s *service) tokenTTL() time.Duration {
 
 func (s *service) listConversations(ctx context.Context, uid string, in listInput) (*messagingv1.ListConversationsResponse, error) {
 	var (
-		rows  []EntryRow
-		count int64
+		rows, pinned    []EntryRow
+		count, archived int64
 	)
 	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(2)
+	g.SetLimit(4)
 	g.Go(s.recovered(ctx, func() (err error) {
-		rows, err = s.d.Repo.ListEntries(gctx, uid, in.folder, ListQuery{Limit: in.limit, Before: in.before, After: in.since})
+		rows, err = s.d.Repo.ListEntries(gctx, uid, in.folder, ListQuery{Limit: in.limit, Before: in.before, After: in.since, Archived: in.archived})
 		return err
 	}))
+	if in.organized && in.withCount {
+		g.Go(s.recovered(ctx, func() (err error) {
+			archived, err = s.d.Repo.CountArchived(gctx, uid)
+			return err
+		}))
+		if in.since == nil {
+			g.Go(s.recovered(ctx, func() (err error) {
+				pinned, err = s.d.Repo.ListPinned(gctx, uid)
+				return err
+			}))
+		}
+	}
 	if in.withCount {
 		g.Go(s.recovered(ctx, func() (err error) {
 			count, err = s.d.Repo.CountRequests(gctx, uid)
@@ -169,14 +206,17 @@ func (s *service) listConversations(ctx context.Context, uid string, in listInpu
 
 	// The caller's graph, the peers' liveness and (rarely) the conversations of erased-peer rows are read only when there is
 	// something to show (an empty refresh stays at the one query read).
+	pinned = slices.DeleteFunc(pinned, func(p EntryRow) bool {
+		return slices.ContainsFunc(rows, func(r EntryRow) bool { return r.ID == p.ID })
+	})
 	var rs rowSources
 	if len(rows) > 0 {
 		var err error
-		if rs, err = s.rowSources(ctx, uid, in.folder, rows); err != nil {
+		if rs, err = s.rowSources(ctx, uid, in.folder, slices.Concat(rows, pinned)); err != nil {
 			return nil, s.listErr(ctx, uid, err)
 		}
 	}
-	rs.now = s.d.Now()
+	rs.now, rs.organized = s.d.Now(), in.organized
 	snap := rs.snap
 	var dropped droppedCounts
 	shown := make([]*messagingv1.Conversation, 0, len(rows))
@@ -205,14 +245,21 @@ func (s *service) listConversations(ctx context.Context, uid string, in listInpu
 	logger.SetRequestField(ctx, fieldDroppedBlockedBy, dropped.blockedBy)
 
 	now := s.d.Now()
-	resp := &messagingv1.ListConversationsResponse{Conversations: shown, RequestCount: count}
+	resp := &messagingv1.ListConversationsResponse{Conversations: shown, RequestCount: count, ArchivedCount: archived}
+	for _, r := range pinned {
+		resp.Pinned = append(resp.Pinned, conversationOf(r, in.folder, rs))
+	}
 	// Both tokens come from the scanned rows (what the query returned), never from the filtered ones, so a hidden
 	// request still moves the position.
 	if in.since == nil && len(rows) == in.limit {
 		last := rows[len(rows)-1]
-		resp.NextPageToken = cursor.EncodeAt(s.d.CursorKey, pageBinding(uid, in.folder), cursor.Cursor{CreatedAt: last.LastMessageAt, DocID: last.ID}, now)
+		at := last.LastMessageAt
+		if in.archived {
+			at = last.ArchivedAt
+		}
+		resp.NextPageToken = cursor.EncodeAt(s.d.CursorKey, pageBinding(uid, in.tokenFolder()), cursor.Cursor{CreatedAt: at, DocID: last.ID}, now)
 	}
-	if in.before == nil { // a first page or a refresh; an older page keeps the client's token
+	if in.before == nil && !in.archived { // a first page or a refresh; an older page keeps the client's token
 		resp.SinceToken = s.sinceToken(uid, in, rows, now)
 	}
 	return resp, nil
@@ -305,6 +352,8 @@ type rowSources struct {
 	erasedRequests map[string]bool
 	// now is the read time: a last message past its disappearing time previews as disappearedSnippet.
 	now time.Time
+	// organized: rows carry the caller's ChatSettings.
+	organized bool
 }
 
 // rowSources reads, in parallel, what conversationOf needs for a non-empty page, the same facts the thread header
@@ -417,6 +466,9 @@ func conversationOf(r EntryRow, folder string, rs rowSources) *messagingv1.Conve
 		Folder: messagingv1.Folder_FOLDER_INBOX, LastMessage: previewOfAt(r, rs.now),
 		UnreadCount: r.UnreadCount, CanReply: reply, Silent: r.Silent,
 		UpdatedAt: timestamppb.New(r.LastMessageAt),
+	}
+	if rs.organized && folder == dmInboxCollection {
+		c.Settings = entrySettings(r.EntryDoc, rs.now)
 	}
 	if folder == dmRequestsCollection {
 		c.State, c.Folder = messagingv1.ConversationState_CONVERSATION_STATE_REQUEST, messagingv1.Folder_FOLDER_REQUESTS

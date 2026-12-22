@@ -16,10 +16,10 @@ import 'dart:core' as $core;
 import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
-    as $1;
+    as $0;
 
 import '../../beacons/v1/beacons.pbenum.dart' as $3;
-import '../../common/v1/common.pb.dart' as $0;
+import '../../common/v1/common.pb.dart' as $1;
 import '../../posts/v1/posts.pb.dart' as $2;
 import 'messaging.pbenum.dart';
 
@@ -27,23 +27,124 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'messaging.pbenum.dart';
 
+/// The caller's own settings of a chat (UpdateChatSettings). Unset on a row = not reported ("inbox_organize" is off for
+/// the caller, or the answer does not carry it): keep what is cached.
+class ChatSettings extends $pb.GeneratedMessage {
+  factory ChatSettings({
+    $core.bool? pinned,
+    $core.bool? archived,
+    $core.bool? muted,
+    $0.Timestamp? mutedUntil,
+  }) {
+    final result = ChatSettings._();
+    if (pinned != null) result.pinned = pinned;
+    if (archived != null) result.archived = archived;
+    if (muted != null) result.muted = muted;
+    if (mutedUntil != null) result.mutedUntil = mutedUntil;
+    return result;
+  }
+
+  ChatSettings._();
+
+  factory ChatSettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatSettings()..mergeFromBuffer(data, registry);
+  factory ChatSettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ChatSettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ChatSettings',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: ChatSettings.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'pinned')
+    ..aOB(2, _omitFieldNames ? '' : 'archived')
+    ..aOB(3, _omitFieldNames ? '' : 'muted')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'mutedUntil',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatSettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ChatSettings copyWith(void Function(ChatSettings) updates) =>
+      super.copyWith((message) => updates(message as ChatSettings))
+          as ChatSettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ChatSettings() / ChatSettings.new instead')
+  static ChatSettings create() => ChatSettings._();
+  static $pb.GeneratedMessage $_createMessage() => ChatSettings._();
+  @$core.override
+  ChatSettings createEmptyInstance() => ChatSettings._();
+  @$core.pragma('dart2js:noInline')
+  static ChatSettings getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ChatSettings>(
+          ChatSettings.$_createMessage);
+  static ChatSettings? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get pinned => $_getBF(0);
+  @$pb.TagNumber(1)
+  set pinned($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPinned() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPinned() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get archived => $_getBF(1);
+  @$pb.TagNumber(2)
+  set archived($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasArchived() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearArchived() => $_clearField(2);
+
+  /// Muted by the caller. With muted_until set it ends by itself then; without it, only when the caller ends it.
+  @$pb.TagNumber(3)
+  $core.bool get muted => $_getBF(2);
+  @$pb.TagNumber(3)
+  set muted($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMuted() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMuted() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get mutedUntil => $_getN(3);
+  @$pb.TagNumber(4)
+  set mutedUntil($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMutedUntil() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMutedUntil() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureMutedUntil() => $_ensure(3);
+}
+
 class Conversation extends $pb.GeneratedMessage {
   factory Conversation({
     $core.String? id,
     ConversationKind? kind,
-    $0.AuthorSnapshot? peer,
+    $1.AuthorSnapshot? peer,
     ConversationState? state,
     Folder? folder,
     MessagePreview? lastMessage,
     $fixnum.Int64? unreadCount,
     $core.bool? canReply,
     $core.bool? silent,
-    $1.Timestamp? updatedAt,
-    $1.Timestamp? peerReadAt,
+    $0.Timestamp? updatedAt,
+    $0.Timestamp? peerReadAt,
     ConversationEncryption? encryption,
     $fixnum.Int64? mlsGeneration,
     $fixnum.Int64? mlsEpoch,
     $fixnum.Int64? messageTtlSeconds,
+    ChatSettings? settings,
   }) {
     final result = Conversation._();
     if (id != null) result.id = id;
@@ -61,6 +162,7 @@ class Conversation extends $pb.GeneratedMessage {
     if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
     if (mlsEpoch != null) result.mlsEpoch = mlsEpoch;
     if (messageTtlSeconds != null) result.messageTtlSeconds = messageTtlSeconds;
+    if (settings != null) result.settings = settings;
     return result;
   }
 
@@ -81,8 +183,8 @@ class Conversation extends $pb.GeneratedMessage {
     ..aOS(1, _omitFieldNames ? '' : 'id')
     ..aE<ConversationKind>(2, _omitFieldNames ? '' : 'kind',
         enumValues: ConversationKind.values)
-    ..aOM<$0.AuthorSnapshot>(3, _omitFieldNames ? '' : 'peer',
-        subBuilder: $0.AuthorSnapshot.$_createMessage)
+    ..aOM<$1.AuthorSnapshot>(3, _omitFieldNames ? '' : 'peer',
+        subBuilder: $1.AuthorSnapshot.$_createMessage)
     ..aE<ConversationState>(4, _omitFieldNames ? '' : 'state',
         enumValues: ConversationState.values)
     ..aE<Folder>(5, _omitFieldNames ? '' : 'folder', enumValues: Folder.values)
@@ -91,10 +193,10 @@ class Conversation extends $pb.GeneratedMessage {
     ..aInt64(7, _omitFieldNames ? '' : 'unreadCount')
     ..aOB(8, _omitFieldNames ? '' : 'canReply')
     ..aOB(9, _omitFieldNames ? '' : 'silent')
-    ..aOM<$1.Timestamp>(10, _omitFieldNames ? '' : 'updatedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
-    ..aOM<$1.Timestamp>(11, _omitFieldNames ? '' : 'peerReadAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(11, _omitFieldNames ? '' : 'peerReadAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aE<ConversationEncryption>(12, _omitFieldNames ? '' : 'encryption',
         enumValues: ConversationEncryption.values)
     ..a<$fixnum.Int64>(
@@ -104,6 +206,8 @@ class Conversation extends $pb.GeneratedMessage {
         14, _omitFieldNames ? '' : 'mlsEpoch', $pb.PbFieldType.OU6,
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..aInt64(15, _omitFieldNames ? '' : 'messageTtlSeconds')
+    ..aOM<ChatSettings>(16, _omitFieldNames ? '' : 'settings',
+        subBuilder: ChatSettings.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -151,15 +255,15 @@ class Conversation extends $pb.GeneratedMessage {
   /// live from the identity directory (60 s) in ListMessages, except that a peer who blocked the caller is the entry's
   /// frozen snapshot there. A peer who deleted the account reads "Deleted account".
   @$pb.TagNumber(3)
-  $0.AuthorSnapshot get peer => $_getN(2);
+  $1.AuthorSnapshot get peer => $_getN(2);
   @$pb.TagNumber(3)
-  set peer($0.AuthorSnapshot value) => $_setField(3, value);
+  set peer($1.AuthorSnapshot value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasPeer() => $_has(2);
   @$pb.TagNumber(3)
   void clearPeer() => $_clearField(3);
   @$pb.TagNumber(3)
-  $0.AuthorSnapshot ensurePeer() => $_ensure(2);
+  $1.AuthorSnapshot ensurePeer() => $_ensure(2);
 
   /// ListConversations: from the caller's entry. A REQUESTS row is REQUEST; an INBOX row is REQUEST for a request the caller sent
   /// that the peer has not accepted yet, else ACCEPTED. SendMessage and ListMessages: from the
@@ -231,15 +335,15 @@ class Conversation extends $pb.GeneratedMessage {
 
   /// Last activity on the caller's entry; the ListConversations sort key.
   @$pb.TagNumber(10)
-  $1.Timestamp get updatedAt => $_getN(9);
+  $0.Timestamp get updatedAt => $_getN(9);
   @$pb.TagNumber(10)
-  set updatedAt($1.Timestamp value) => $_setField(10, value);
+  set updatedAt($0.Timestamp value) => $_setField(10, value);
   @$pb.TagNumber(10)
   $core.bool hasUpdatedAt() => $_has(9);
   @$pb.TagNumber(10)
   void clearUpdatedAt() => $_clearField(10);
   @$pb.TagNumber(10)
-  $1.Timestamp ensureUpdatedAt() => $_ensure(9);
+  $0.Timestamp ensureUpdatedAt() => $_ensure(9);
 
   /// When the peer last marked this conversation read, if both of you have read receipts on (F3); unset otherwise.
   /// Messages with created_at at or before it are seen. ListMessages first page only (one extra read of the peer's own
@@ -248,15 +352,15 @@ class Conversation extends $pb.GeneratedMessage {
   /// setting off (reciprocal: your own off hides it at once on the serving instance, the peer's within the 60 s profile
   /// cache), when the peer never read with receipts on, when either side blocks the other, and when the peer is gone.
   @$pb.TagNumber(11)
-  $1.Timestamp get peerReadAt => $_getN(10);
+  $0.Timestamp get peerReadAt => $_getN(10);
   @$pb.TagNumber(11)
-  set peerReadAt($1.Timestamp value) => $_setField(11, value);
+  set peerReadAt($0.Timestamp value) => $_setField(11, value);
   @$pb.TagNumber(11)
   $core.bool hasPeerReadAt() => $_has(10);
   @$pb.TagNumber(11)
   void clearPeerReadAt() => $_clearField(11);
   @$pb.TagNumber(11)
-  $1.Timestamp ensurePeerReadAt() => $_ensure(10);
+  $0.Timestamp ensurePeerReadAt() => $_ensure(10);
 
   /// NONE for a plaintext conversation, MLS for an encrypted one: on every SendMessage response (a plaintext send
   /// included) and on a ListMessages first or older page (from the conversation; ListMessages through the 60 s instance
@@ -302,6 +406,18 @@ class Conversation extends $pb.GeneratedMessage {
   $core.bool hasMessageTtlSeconds() => $_has(14);
   @$pb.TagNumber(15)
   void clearMessageTtlSeconds() => $_clearField(15);
+
+  /// On every ListConversations row and a ListMessages first page.
+  @$pb.TagNumber(16)
+  ChatSettings get settings => $_getN(15);
+  @$pb.TagNumber(16)
+  set settings(ChatSettings value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasSettings() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearSettings() => $_clearField(16);
+  @$pb.TagNumber(16)
+  ChatSettings ensureSettings() => $_ensure(15);
 }
 
 /// The last message of a conversation as shown in the list.
@@ -310,7 +426,7 @@ class MessagePreview extends $pb.GeneratedMessage {
     $core.String? snippet,
     $core.bool? fromSelf,
     MessageState? state,
-    $1.Timestamp? createdAt,
+    $0.Timestamp? createdAt,
     $core.bool? sharedPost,
     $core.bool? encrypted,
   }) {
@@ -342,8 +458,8 @@ class MessagePreview extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'fromSelf')
     ..aE<MessageState>(3, _omitFieldNames ? '' : 'state',
         enumValues: MessageState.values)
-    ..aOM<$1.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aOB(5, _omitFieldNames ? '' : 'sharedPost')
     ..aOB(6, _omitFieldNames ? '' : 'encrypted')
     ..hasRequiredFields = false;
@@ -400,15 +516,15 @@ class MessagePreview extends $pb.GeneratedMessage {
   void clearState() => $_clearField(3);
 
   @$pb.TagNumber(4)
-  $1.Timestamp get createdAt => $_getN(3);
+  $0.Timestamp get createdAt => $_getN(3);
   @$pb.TagNumber(4)
-  set createdAt($1.Timestamp value) => $_setField(4, value);
+  set createdAt($0.Timestamp value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasCreatedAt() => $_has(3);
   @$pb.TagNumber(4)
   void clearCreatedAt() => $_clearField(4);
   @$pb.TagNumber(4)
-  $1.Timestamp ensureCreatedAt() => $_ensure(3);
+  $0.Timestamp ensureCreatedAt() => $_ensure(3);
 
   /// True when the message shares a post. The snippet is then the sender's text (the caption or the post URL), never
   /// the post's own text: the preview is frozen on the entry and must not outlive a delete, a takedown or a protect.
@@ -442,7 +558,7 @@ class Message extends $pb.GeneratedMessage {
     $core.bool? fromSelf,
     $core.String? text,
     MessageState? state,
-    $1.Timestamp? createdAt,
+    $0.Timestamp? createdAt,
     $2.EmbeddedPost? sharedPost,
     $core.List<$core.int>? ciphertext,
     $fixnum.Int64? mlsGeneration,
@@ -450,8 +566,8 @@ class Message extends $pb.GeneratedMessage {
     $core.List<$core.int>? reportCommitment,
     $core.bool? ciphertextRemoved,
     $core.bool? textRemoved,
-    $1.Timestamp? editedAt,
-    $1.Timestamp? expiresAt,
+    $0.Timestamp? editedAt,
+    $0.Timestamp? expiresAt,
     $core.bool? unsent,
   }) {
     final result = Message._();
@@ -494,8 +610,8 @@ class Message extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'text')
     ..aE<MessageState>(5, _omitFieldNames ? '' : 'state',
         enumValues: MessageState.values)
-    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<$2.EmbeddedPost>(8, _omitFieldNames ? '' : 'sharedPost',
         subBuilder: $2.EmbeddedPost.$_createMessage)
     ..a<$core.List<$core.int>>(
@@ -510,10 +626,10 @@ class Message extends $pb.GeneratedMessage {
         12, _omitFieldNames ? '' : 'reportCommitment', $pb.PbFieldType.OY)
     ..aOB(13, _omitFieldNames ? '' : 'ciphertextRemoved')
     ..aOB(14, _omitFieldNames ? '' : 'textRemoved')
-    ..aOM<$1.Timestamp>(15, _omitFieldNames ? '' : 'editedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
-    ..aOM<$1.Timestamp>(16, _omitFieldNames ? '' : 'expiresAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(15, _omitFieldNames ? '' : 'editedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(16, _omitFieldNames ? '' : 'expiresAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aOB(17, _omitFieldNames ? '' : 'unsent')
     ..hasRequiredFields = false;
 
@@ -588,15 +704,15 @@ class Message extends $pb.GeneratedMessage {
 
   /// Server time of the send; the sort key (newest first).
   @$pb.TagNumber(6)
-  $1.Timestamp get createdAt => $_getN(5);
+  $0.Timestamp get createdAt => $_getN(5);
   @$pb.TagNumber(6)
-  set createdAt($1.Timestamp value) => $_setField(6, value);
+  set createdAt($0.Timestamp value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasCreatedAt() => $_has(5);
   @$pb.TagNumber(6)
   void clearCreatedAt() => $_clearField(6);
   @$pb.TagNumber(6)
-  $1.Timestamp ensureCreatedAt() => $_ensure(5);
+  $0.Timestamp ensureCreatedAt() => $_ensure(5);
 
   /// The post this message shares (SendMessageRequest.shared_post_id), decided for the reader of THIS response, live
   /// (never a copy frozen at send time). When the reader may see the post by the GetPost rules every field is its
@@ -692,29 +808,29 @@ class Message extends $pb.GeneratedMessage {
   /// When the sender last edited this plaintext message (EditMessage); unset when never edited. Render "Edited".
   /// Encrypted edits travel inside the encryption (MessageContent.edit) and never set it.
   @$pb.TagNumber(15)
-  $1.Timestamp get editedAt => $_getN(13);
+  $0.Timestamp get editedAt => $_getN(13);
   @$pb.TagNumber(15)
-  set editedAt($1.Timestamp value) => $_setField(15, value);
+  set editedAt($0.Timestamp value) => $_setField(15, value);
   @$pb.TagNumber(15)
   $core.bool hasEditedAt() => $_has(13);
   @$pb.TagNumber(15)
   void clearEditedAt() => $_clearField(15);
   @$pb.TagNumber(15)
-  $1.Timestamp ensureEditedAt() => $_ensure(13);
+  $0.Timestamp ensureEditedAt() => $_ensure(13);
 
   /// When this plaintext message disappears (the conversation's timer when it was sent; SetMessageTimer); unset when it
   /// never does. A client hides the message once this time has passed, even from a cached copy. ListMessages no longer
   /// returns it after that time.
   @$pb.TagNumber(16)
-  $1.Timestamp get expiresAt => $_getN(14);
+  $0.Timestamp get expiresAt => $_getN(14);
   @$pb.TagNumber(16)
-  set expiresAt($1.Timestamp value) => $_setField(16, value);
+  set expiresAt($0.Timestamp value) => $_setField(16, value);
   @$pb.TagNumber(16)
   $core.bool hasExpiresAt() => $_has(14);
   @$pb.TagNumber(16)
   void clearExpiresAt() => $_clearField(16);
   @$pb.TagNumber(16)
-  $1.Timestamp ensureExpiresAt() => $_ensure(14);
+  $0.Timestamp ensureExpiresAt() => $_ensure(14);
 
   /// True when the sender deleted this message for everyone (TombstoneOwnMessage), as opposed to a moderator takedown;
   /// state is then REMOVED. Render "This message was deleted" ("You deleted this message" when from_self).
@@ -2644,7 +2760,9 @@ class ListConversationsRequest extends $pb.GeneratedMessage {
           ListConversationsRequest.$_createMessage);
   static ListConversationsRequest? _defaultInstance;
 
-  /// INBOX or REQUESTS.
+  /// INBOX, REQUESTS or ARCHIVED. ARCHIVED needs "inbox_organize" (FEATURE_DISABLED otherwise), is ordered by when each
+  /// conversation was archived, latest first, and has no since_token: open it with a first page. An INBOX page holds
+  /// archived conversations too, marked settings.archived.
   @$pb.TagNumber(1)
   Folder get folder => $_getN(0);
   @$pb.TagNumber(1)
@@ -2689,12 +2807,16 @@ class ListConversationsResponse extends $pb.GeneratedMessage {
     $core.String? nextPageToken,
     $core.String? sinceToken,
     $fixnum.Int64? requestCount,
+    $core.Iterable<Conversation>? pinned,
+    $fixnum.Int64? archivedCount,
   }) {
     final result = ListConversationsResponse._();
     if (conversations != null) result.conversations.addAll(conversations);
     if (nextPageToken != null) result.nextPageToken = nextPageToken;
     if (sinceToken != null) result.sinceToken = sinceToken;
     if (requestCount != null) result.requestCount = requestCount;
+    if (pinned != null) result.pinned.addAll(pinned);
+    if (archivedCount != null) result.archivedCount = archivedCount;
     return result;
   }
 
@@ -2717,6 +2839,9 @@ class ListConversationsResponse extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
     ..aOS(3, _omitFieldNames ? '' : 'sinceToken')
     ..aInt64(4, _omitFieldNames ? '' : 'requestCount')
+    ..pPM<Conversation>(5, _omitFieldNames ? '' : 'pinned',
+        subBuilder: Conversation.$_createMessage)
+    ..aInt64(6, _omitFieldNames ? '' : 'archivedCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2779,6 +2904,20 @@ class ListConversationsResponse extends $pb.GeneratedMessage {
   $core.bool hasRequestCount() => $_has(3);
   @$pb.TagNumber(4)
   void clearRequestCount() => $_clearField(4);
+
+  /// An INBOX first page: the caller's pinned conversations that are not on this page.
+  @$pb.TagNumber(5)
+  $pb.PbList<Conversation> get pinned => $_getList(4);
+
+  /// Archived conversations, at most 100: set where request_count is, while "inbox_organize" is on for the caller.
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get archivedCount => $_getI64(5);
+  @$pb.TagNumber(6)
+  set archivedCount($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasArchivedCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearArchivedCount() => $_clearField(6);
 }
 
 class ListMessagesRequest extends $pb.GeneratedMessage {
@@ -3423,7 +3562,7 @@ class ListMessageSuggestionsRequest extends $pb.GeneratedMessage {
 
 class MessageSuggestion extends $pb.GeneratedMessage {
   factory MessageSuggestion({
-    $0.AuthorSnapshot? user,
+    $1.AuthorSnapshot? user,
     MessageSuggestionReason? reason,
     $3.BeaconActivity? planActivity,
     $core.String? communityId,
@@ -3452,8 +3591,8 @@ class MessageSuggestion extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
       createEmptyInstance: MessageSuggestion.$_createMessage)
-    ..aOM<$0.AuthorSnapshot>(1, _omitFieldNames ? '' : 'user',
-        subBuilder: $0.AuthorSnapshot.$_createMessage)
+    ..aOM<$1.AuthorSnapshot>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: $1.AuthorSnapshot.$_createMessage)
     ..aE<MessageSuggestionReason>(2, _omitFieldNames ? '' : 'reason',
         enumValues: MessageSuggestionReason.values)
     ..aE<$3.BeaconActivity>(3, _omitFieldNames ? '' : 'planActivity',
@@ -3486,15 +3625,15 @@ class MessageSuggestion extends $pb.GeneratedMessage {
 
   /// Live row from identity (up to 60 s stale); is_private is set as on other live rows.
   @$pb.TagNumber(1)
-  $0.AuthorSnapshot get user => $_getN(0);
+  $1.AuthorSnapshot get user => $_getN(0);
   @$pb.TagNumber(1)
-  set user($0.AuthorSnapshot value) => $_setField(1, value);
+  set user($1.AuthorSnapshot value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasUser() => $_has(0);
   @$pb.TagNumber(1)
   void clearUser() => $_clearField(1);
   @$pb.TagNumber(1)
-  $0.AuthorSnapshot ensureUser() => $_ensure(0);
+  $1.AuthorSnapshot ensureUser() => $_ensure(0);
 
   @$pb.TagNumber(2)
   MessageSuggestionReason get reason => $_getN(1);
@@ -3841,7 +3980,7 @@ class ConversationCommit extends $pb.GeneratedMessage {
     $fixnum.Int64? mlsEpoch,
     $core.List<$core.int>? commit,
     $core.bool? fromSelf,
-    $1.Timestamp? createdAt,
+    $0.Timestamp? createdAt,
   }) {
     final result = ConversationCommit._();
     if (mlsGeneration != null) result.mlsGeneration = mlsGeneration;
@@ -3875,8 +4014,8 @@ class ConversationCommit extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'commit', $pb.PbFieldType.OY)
     ..aOB(4, _omitFieldNames ? '' : 'fromSelf')
-    ..aOM<$1.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3947,15 +4086,15 @@ class ConversationCommit extends $pb.GeneratedMessage {
 
   /// Server time the commit was stored.
   @$pb.TagNumber(5)
-  $1.Timestamp get createdAt => $_getN(4);
+  $0.Timestamp get createdAt => $_getN(4);
   @$pb.TagNumber(5)
-  set createdAt($1.Timestamp value) => $_setField(5, value);
+  set createdAt($0.Timestamp value) => $_setField(5, value);
   @$pb.TagNumber(5)
   $core.bool hasCreatedAt() => $_has(4);
   @$pb.TagNumber(5)
   void clearCreatedAt() => $_clearField(5);
   @$pb.TagNumber(5)
-  $1.Timestamp ensureCreatedAt() => $_ensure(4);
+  $0.Timestamp ensureCreatedAt() => $_ensure(4);
 }
 
 class ListConversationCommitsRequest extends $pb.GeneratedMessage {
@@ -4303,7 +4442,7 @@ class ListEpochMessagesResponse extends $pb.GeneratedMessage {
   factory ListEpochMessagesResponse({
     $core.Iterable<Message>? messages,
     $core.String? nextPageToken,
-    $1.Timestamp? clearedAt,
+    $0.Timestamp? clearedAt,
     EpochMessageOrder? order,
     $core.String? resumePageToken,
     $core.bool? resumeSettled,
@@ -4335,8 +4474,8 @@ class ListEpochMessagesResponse extends $pb.GeneratedMessage {
     ..pPM<Message>(1, _omitFieldNames ? '' : 'messages',
         subBuilder: Message.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
-    ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'clearedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'clearedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aE<EpochMessageOrder>(4, _omitFieldNames ? '' : 'order',
         enumValues: EpochMessageOrder.values)
     ..aOS(5, _omitFieldNames ? '' : 'resumePageToken')
@@ -4388,15 +4527,15 @@ class ListEpochMessagesResponse extends $pb.GeneratedMessage {
   /// with created_at at or before it is returned for completeness only: never show or store it (ListMessages hides the
   /// same messages). From the conversation's 60 s instance copy, like ListMessages' own filter.
   @$pb.TagNumber(3)
-  $1.Timestamp get clearedAt => $_getN(2);
+  $0.Timestamp get clearedAt => $_getN(2);
   @$pb.TagNumber(3)
-  set clearedAt($1.Timestamp value) => $_setField(3, value);
+  set clearedAt($0.Timestamp value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasClearedAt() => $_has(2);
   @$pb.TagNumber(3)
   void clearClearedAt() => $_clearField(3);
   @$pb.TagNumber(3)
-  $1.Timestamp ensureClearedAt() => $_ensure(2);
+  $0.Timestamp ensureClearedAt() => $_ensure(2);
 
   /// CREATED_AT only when it was asked for AND served in that order. Unset means unordered: the page is not a
   /// completeness answer and must not be processed as ordered (an older server, or one whose index is not ready).
@@ -4679,7 +4818,7 @@ class Welcome extends $pb.GeneratedMessage {
     $fixnum.Int64? mlsGeneration,
     $fixnum.Int64? mlsEpoch,
     $core.List<$core.int>? welcome,
-    $1.Timestamp? createdAt,
+    $0.Timestamp? createdAt,
   }) {
     final result = Welcome._();
     if (id != null) result.id = id;
@@ -4715,8 +4854,8 @@ class Welcome extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'welcome', $pb.PbFieldType.OY)
-    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4793,15 +4932,15 @@ class Welcome extends $pb.GeneratedMessage {
   /// Server time the welcome was stored. It is kept at least 30 days after it and may be deleted at any time after
   /// that (deletion is not immediate).
   @$pb.TagNumber(6)
-  $1.Timestamp get createdAt => $_getN(5);
+  $0.Timestamp get createdAt => $_getN(5);
   @$pb.TagNumber(6)
-  set createdAt($1.Timestamp value) => $_setField(6, value);
+  set createdAt($0.Timestamp value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasCreatedAt() => $_has(5);
   @$pb.TagNumber(6)
   void clearCreatedAt() => $_clearField(6);
   @$pb.TagNumber(6)
-  $1.Timestamp ensureCreatedAt() => $_ensure(5);
+  $0.Timestamp ensureCreatedAt() => $_ensure(5);
 }
 
 class ListWelcomesRequest extends $pb.GeneratedMessage {
@@ -5167,9 +5306,9 @@ class GroupMlsChange extends $pb.GeneratedMessage {
 
 class GroupMember extends $pb.GeneratedMessage {
   factory GroupMember({
-    $0.AuthorSnapshot? user,
+    $1.AuthorSnapshot? user,
     $core.bool? admin,
-    $1.Timestamp? joinedAt,
+    $0.Timestamp? joinedAt,
     $core.Iterable<$core.String>? deviceIds,
     $core.Iterable<$core.String>? rejoinDeviceIds,
   }) {
@@ -5196,11 +5335,11 @@ class GroupMember extends $pb.GeneratedMessage {
       package: const $pb.PackageName(
           _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
       createEmptyInstance: GroupMember.$_createMessage)
-    ..aOM<$0.AuthorSnapshot>(1, _omitFieldNames ? '' : 'user',
-        subBuilder: $0.AuthorSnapshot.$_createMessage)
+    ..aOM<$1.AuthorSnapshot>(1, _omitFieldNames ? '' : 'user',
+        subBuilder: $1.AuthorSnapshot.$_createMessage)
     ..aOB(2, _omitFieldNames ? '' : 'admin')
-    ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'joinedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(3, _omitFieldNames ? '' : 'joinedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..pPS(4, _omitFieldNames ? '' : 'deviceIds')
     ..pPS(5, _omitFieldNames ? '' : 'rejoinDeviceIds')
     ..hasRequiredFields = false;
@@ -5229,15 +5368,15 @@ class GroupMember extends $pb.GeneratedMessage {
 
   /// Live profile (60 s). A member who deleted the account reads "Deleted account" with no user id.
   @$pb.TagNumber(1)
-  $0.AuthorSnapshot get user => $_getN(0);
+  $1.AuthorSnapshot get user => $_getN(0);
   @$pb.TagNumber(1)
-  set user($0.AuthorSnapshot value) => $_setField(1, value);
+  set user($1.AuthorSnapshot value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasUser() => $_has(0);
   @$pb.TagNumber(1)
   void clearUser() => $_clearField(1);
   @$pb.TagNumber(1)
-  $0.AuthorSnapshot ensureUser() => $_ensure(0);
+  $1.AuthorSnapshot ensureUser() => $_ensure(0);
 
   @$pb.TagNumber(2)
   $core.bool get admin => $_getBF(1);
@@ -5249,15 +5388,15 @@ class GroupMember extends $pb.GeneratedMessage {
   void clearAdmin() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $1.Timestamp get joinedAt => $_getN(2);
+  $0.Timestamp get joinedAt => $_getN(2);
   @$pb.TagNumber(3)
-  set joinedAt($1.Timestamp value) => $_setField(3, value);
+  set joinedAt($0.Timestamp value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasJoinedAt() => $_has(2);
   @$pb.TagNumber(3)
   void clearJoinedAt() => $_clearField(3);
   @$pb.TagNumber(3)
-  $1.Timestamp ensureJoinedAt() => $_ensure(2);
+  $0.Timestamp ensureJoinedAt() => $_ensure(2);
 
   /// MLS only: the member's devices that are in the group's MLS tree as the server recorded them (welcomed by an add
   /// or the init, or the sender of a commit). Clients check the tree against these: a tree device that belongs to no
@@ -5282,10 +5421,10 @@ class Group extends $pb.GeneratedMessage {
     $core.bool? callerIsAdmin,
     $core.String? lastSnippet,
     $core.String? lastSenderId,
-    $1.Timestamp? lastMessageAt,
+    $0.Timestamp? lastMessageAt,
     $fixnum.Int64? unreadCount,
-    $1.Timestamp? createdAt,
-    $1.Timestamp? updatedAt,
+    $0.Timestamp? createdAt,
+    $0.Timestamp? updatedAt,
     GroupEventKind? lastEvent,
     GroupEncryption? encryption,
     $fixnum.Int64? mlsGeneration,
@@ -5294,6 +5433,7 @@ class Group extends $pb.GeneratedMessage {
     $core.String? description,
     $core.bool? infoAdminsOnly,
     $core.bool? callerMuted,
+    ChatSettings? settings,
   }) {
     final result = Group._();
     if (id != null) result.id = id;
@@ -5316,6 +5456,7 @@ class Group extends $pb.GeneratedMessage {
     if (description != null) result.description = description;
     if (infoAdminsOnly != null) result.infoAdminsOnly = infoAdminsOnly;
     if (callerMuted != null) result.callerMuted = callerMuted;
+    if (settings != null) result.settings = settings;
     return result;
   }
 
@@ -5341,13 +5482,13 @@ class Group extends $pb.GeneratedMessage {
     ..aOB(5, _omitFieldNames ? '' : 'callerIsAdmin')
     ..aOS(6, _omitFieldNames ? '' : 'lastSnippet')
     ..aOS(7, _omitFieldNames ? '' : 'lastSenderId')
-    ..aOM<$1.Timestamp>(8, _omitFieldNames ? '' : 'lastMessageAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(8, _omitFieldNames ? '' : 'lastMessageAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aInt64(9, _omitFieldNames ? '' : 'unreadCount')
-    ..aOM<$1.Timestamp>(10, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
-    ..aOM<$1.Timestamp>(11, _omitFieldNames ? '' : 'updatedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(11, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aE<GroupEventKind>(12, _omitFieldNames ? '' : 'lastEvent',
         enumValues: GroupEventKind.values)
     ..aE<GroupEncryption>(13, _omitFieldNames ? '' : 'encryption',
@@ -5362,6 +5503,8 @@ class Group extends $pb.GeneratedMessage {
     ..aOS(17, _omitFieldNames ? '' : 'description')
     ..aOB(18, _omitFieldNames ? '' : 'infoAdminsOnly')
     ..aOB(19, _omitFieldNames ? '' : 'callerMuted')
+    ..aOM<ChatSettings>(20, _omitFieldNames ? '' : 'settings',
+        subBuilder: ChatSettings.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -5446,15 +5589,15 @@ class Group extends $pb.GeneratedMessage {
   void clearLastSenderId() => $_clearField(7);
 
   @$pb.TagNumber(8)
-  $1.Timestamp get lastMessageAt => $_getN(7);
+  $0.Timestamp get lastMessageAt => $_getN(7);
   @$pb.TagNumber(8)
-  set lastMessageAt($1.Timestamp value) => $_setField(8, value);
+  set lastMessageAt($0.Timestamp value) => $_setField(8, value);
   @$pb.TagNumber(8)
   $core.bool hasLastMessageAt() => $_has(7);
   @$pb.TagNumber(8)
   void clearLastMessageAt() => $_clearField(8);
   @$pb.TagNumber(8)
-  $1.Timestamp ensureLastMessageAt() => $_ensure(7);
+  $0.Timestamp ensureLastMessageAt() => $_ensure(7);
 
   @$pb.TagNumber(9)
   $fixnum.Int64 get unreadCount => $_getI64(8);
@@ -5466,27 +5609,27 @@ class Group extends $pb.GeneratedMessage {
   void clearUnreadCount() => $_clearField(9);
 
   @$pb.TagNumber(10)
-  $1.Timestamp get createdAt => $_getN(9);
+  $0.Timestamp get createdAt => $_getN(9);
   @$pb.TagNumber(10)
-  set createdAt($1.Timestamp value) => $_setField(10, value);
+  set createdAt($0.Timestamp value) => $_setField(10, value);
   @$pb.TagNumber(10)
   $core.bool hasCreatedAt() => $_has(9);
   @$pb.TagNumber(10)
   void clearCreatedAt() => $_clearField(10);
   @$pb.TagNumber(10)
-  $1.Timestamp ensureCreatedAt() => $_ensure(9);
+  $0.Timestamp ensureCreatedAt() => $_ensure(9);
 
   /// Last change of the group itself or its last message; ListGroups sort key.
   @$pb.TagNumber(11)
-  $1.Timestamp get updatedAt => $_getN(10);
+  $0.Timestamp get updatedAt => $_getN(10);
   @$pb.TagNumber(11)
-  set updatedAt($1.Timestamp value) => $_setField(11, value);
+  set updatedAt($0.Timestamp value) => $_setField(11, value);
   @$pb.TagNumber(11)
   $core.bool hasUpdatedAt() => $_has(10);
   @$pb.TagNumber(11)
   void clearUpdatedAt() => $_clearField(11);
   @$pb.TagNumber(11)
-  $1.Timestamp ensureUpdatedAt() => $_ensure(10);
+  $0.Timestamp ensureUpdatedAt() => $_ensure(10);
 
   @$pb.TagNumber(12)
   GroupEventKind get lastEvent => $_getN(11);
@@ -5559,6 +5702,17 @@ class Group extends $pb.GeneratedMessage {
   $core.bool hasCallerMuted() => $_has(18);
   @$pb.TagNumber(19)
   void clearCallerMuted() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  ChatSettings get settings => $_getN(19);
+  @$pb.TagNumber(20)
+  set settings(ChatSettings value) => $_setField(20, value);
+  @$pb.TagNumber(20)
+  $core.bool hasSettings() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearSettings() => $_clearField(20);
+  @$pb.TagNumber(20)
+  ChatSettings ensureSettings() => $_ensure(19);
 }
 
 class GroupMessage extends $pb.GeneratedMessage {
@@ -5568,13 +5722,13 @@ class GroupMessage extends $pb.GeneratedMessage {
     $core.String? senderId,
     $core.bool? fromSelf,
     $core.String? text,
-    $1.Timestamp? createdAt,
-    $1.Timestamp? editedAt,
+    $0.Timestamp? createdAt,
+    $0.Timestamp? editedAt,
     $core.bool? unsent,
     GroupEventKind? event,
     $core.Iterable<$core.String>? targetUserIds,
     $core.String? eventText,
-    $1.Timestamp? updatedAt,
+    $0.Timestamp? updatedAt,
     $core.List<$core.int>? ciphertext,
     $fixnum.Int64? mlsGeneration,
     $fixnum.Int64? mlsEpoch,
@@ -5627,17 +5781,17 @@ class GroupMessage extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'senderId')
     ..aOB(4, _omitFieldNames ? '' : 'fromSelf')
     ..aOS(5, _omitFieldNames ? '' : 'text')
-    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
-    ..aOM<$1.Timestamp>(7, _omitFieldNames ? '' : 'editedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(7, _omitFieldNames ? '' : 'editedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aOB(8, _omitFieldNames ? '' : 'unsent')
     ..aE<GroupEventKind>(9, _omitFieldNames ? '' : 'event',
         enumValues: GroupEventKind.values)
     ..pPS(10, _omitFieldNames ? '' : 'targetUserIds')
     ..aOS(11, _omitFieldNames ? '' : 'eventText')
-    ..aOM<$1.Timestamp>(12, _omitFieldNames ? '' : 'updatedAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(12, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..a<$core.List<$core.int>>(
         13, _omitFieldNames ? '' : 'ciphertext', $pb.PbFieldType.OY)
     ..a<$fixnum.Int64>(
@@ -5725,27 +5879,27 @@ class GroupMessage extends $pb.GeneratedMessage {
   void clearText() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $1.Timestamp get createdAt => $_getN(5);
+  $0.Timestamp get createdAt => $_getN(5);
   @$pb.TagNumber(6)
-  set createdAt($1.Timestamp value) => $_setField(6, value);
+  set createdAt($0.Timestamp value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasCreatedAt() => $_has(5);
   @$pb.TagNumber(6)
   void clearCreatedAt() => $_clearField(6);
   @$pb.TagNumber(6)
-  $1.Timestamp ensureCreatedAt() => $_ensure(5);
+  $0.Timestamp ensureCreatedAt() => $_ensure(5);
 
   /// Set once the sender edited it.
   @$pb.TagNumber(7)
-  $1.Timestamp get editedAt => $_getN(6);
+  $0.Timestamp get editedAt => $_getN(6);
   @$pb.TagNumber(7)
-  set editedAt($1.Timestamp value) => $_setField(7, value);
+  set editedAt($0.Timestamp value) => $_setField(7, value);
   @$pb.TagNumber(7)
   $core.bool hasEditedAt() => $_has(6);
   @$pb.TagNumber(7)
   void clearEditedAt() => $_clearField(7);
   @$pb.TagNumber(7)
-  $1.Timestamp ensureEditedAt() => $_ensure(6);
+  $0.Timestamp ensureEditedAt() => $_ensure(6);
 
   /// True once the sender unsent it.
   @$pb.TagNumber(8)
@@ -5782,15 +5936,15 @@ class GroupMessage extends $pb.GeneratedMessage {
 
   /// Last change (send, edit, unsend): the since order.
   @$pb.TagNumber(12)
-  $1.Timestamp get updatedAt => $_getN(11);
+  $0.Timestamp get updatedAt => $_getN(11);
   @$pb.TagNumber(12)
-  set updatedAt($1.Timestamp value) => $_setField(12, value);
+  set updatedAt($0.Timestamp value) => $_setField(12, value);
   @$pb.TagNumber(12)
   $core.bool hasUpdatedAt() => $_has(11);
   @$pb.TagNumber(12)
   void clearUpdatedAt() => $_clearField(12);
   @$pb.TagNumber(12)
-  $1.Timestamp ensureUpdatedAt() => $_ensure(11);
+  $0.Timestamp ensureUpdatedAt() => $_ensure(11);
 
   /// Encrypted groups: the MLS application message (empty once unsent or expired), the pair it was built in and the
   /// sender's report commitment.
@@ -6152,10 +6306,12 @@ class ListGroupsRequest extends $pb.GeneratedMessage {
   factory ListGroupsRequest({
     $core.int? pageSize,
     $core.String? pageToken,
+    $core.bool? archivedOnly,
   }) {
     final result = ListGroupsRequest._();
     if (pageSize != null) result.pageSize = pageSize;
     if (pageToken != null) result.pageToken = pageToken;
+    if (archivedOnly != null) result.archivedOnly = archivedOnly;
     return result;
   }
 
@@ -6175,6 +6331,7 @@ class ListGroupsRequest extends $pb.GeneratedMessage {
       createEmptyInstance: ListGroupsRequest.$_createMessage)
     ..aI(1, _omitFieldNames ? '' : 'pageSize')
     ..aOS(2, _omitFieldNames ? '' : 'pageToken')
+    ..aOB(3, _omitFieldNames ? '' : 'archivedOnly')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6217,16 +6374,31 @@ class ListGroupsRequest extends $pb.GeneratedMessage {
   $core.bool hasPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearPageToken() => $_clearField(2);
+
+  /// Only the groups the caller archived, all of them (at most 100, no page token). Needs "inbox_organize"
+  /// (FEATURE_DISABLED otherwise). Without it a page holds archived groups too, marked settings.archived.
+  @$pb.TagNumber(3)
+  $core.bool get archivedOnly => $_getBF(2);
+  @$pb.TagNumber(3)
+  set archivedOnly($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasArchivedOnly() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearArchivedOnly() => $_clearField(3);
 }
 
 class ListGroupsResponse extends $pb.GeneratedMessage {
   factory ListGroupsResponse({
     $core.Iterable<Group>? groups,
     $core.String? nextPageToken,
+    $core.Iterable<Group>? pinned,
+    $fixnum.Int64? archivedCount,
   }) {
     final result = ListGroupsResponse._();
     if (groups != null) result.groups.addAll(groups);
     if (nextPageToken != null) result.nextPageToken = nextPageToken;
+    if (pinned != null) result.pinned.addAll(pinned);
+    if (archivedCount != null) result.archivedCount = archivedCount;
     return result;
   }
 
@@ -6247,6 +6419,9 @@ class ListGroupsResponse extends $pb.GeneratedMessage {
     ..pPM<Group>(1, _omitFieldNames ? '' : 'groups',
         subBuilder: Group.$_createMessage)
     ..aOS(2, _omitFieldNames ? '' : 'nextPageToken')
+    ..pPM<Group>(3, _omitFieldNames ? '' : 'pinned',
+        subBuilder: Group.$_createMessage)
+    ..aInt64(4, _omitFieldNames ? '' : 'archivedCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6283,6 +6458,20 @@ class ListGroupsResponse extends $pb.GeneratedMessage {
   $core.bool hasNextPageToken() => $_has(1);
   @$pb.TagNumber(2)
   void clearNextPageToken() => $_clearField(2);
+
+  /// A first page: the caller's pinned groups that are not on this page.
+  @$pb.TagNumber(3)
+  $pb.PbList<Group> get pinned => $_getList(2);
+
+  /// A first page: archived groups, at most 100, while "inbox_organize" is on for the caller.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get archivedCount => $_getI64(3);
+  @$pb.TagNumber(4)
+  set archivedCount($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasArchivedCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearArchivedCount() => $_clearField(4);
 }
 
 class RenameGroupRequest extends $pb.GeneratedMessage {
@@ -6427,6 +6616,195 @@ class RenameGroupResponse extends $pb.GeneratedMessage {
   void clearGroup() => $_clearField(1);
   @$pb.TagNumber(1)
   Group ensureGroup() => $_ensure(0);
+}
+
+class UpdateChatSettingsRequest extends $pb.GeneratedMessage {
+  factory UpdateChatSettingsRequest({
+    $core.String? idempotencyKey,
+    $core.String? conversationId,
+    $core.String? groupId,
+    $core.bool? pinned,
+    $core.bool? archived,
+    ChatMute? mute,
+  }) {
+    final result = UpdateChatSettingsRequest._();
+    if (idempotencyKey != null) result.idempotencyKey = idempotencyKey;
+    if (conversationId != null) result.conversationId = conversationId;
+    if (groupId != null) result.groupId = groupId;
+    if (pinned != null) result.pinned = pinned;
+    if (archived != null) result.archived = archived;
+    if (mute != null) result.mute = mute;
+    return result;
+  }
+
+  UpdateChatSettingsRequest._();
+
+  factory UpdateChatSettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateChatSettingsRequest()..mergeFromBuffer(data, registry);
+  factory UpdateChatSettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateChatSettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateChatSettingsRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: UpdateChatSettingsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'idempotencyKey')
+    ..aOS(2, _omitFieldNames ? '' : 'conversationId')
+    ..aOS(3, _omitFieldNames ? '' : 'groupId')
+    ..aOB(4, _omitFieldNames ? '' : 'pinned')
+    ..aOB(5, _omitFieldNames ? '' : 'archived')
+    ..aE<ChatMute>(6, _omitFieldNames ? '' : 'mute',
+        enumValues: ChatMute.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateChatSettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateChatSettingsRequest copyWith(
+          void Function(UpdateChatSettingsRequest) updates) =>
+      super.copyWith((message) => updates(message as UpdateChatSettingsRequest))
+          as UpdateChatSettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateChatSettingsRequest() / UpdateChatSettingsRequest.new instead')
+  static UpdateChatSettingsRequest create() => UpdateChatSettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateChatSettingsRequest._();
+  @$core.override
+  UpdateChatSettingsRequest createEmptyInstance() =>
+      UpdateChatSettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateChatSettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateChatSettingsRequest>(
+          UpdateChatSettingsRequest.$_createMessage);
+  static UpdateChatSettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get idempotencyKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set idempotencyKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasIdempotencyKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearIdempotencyKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get conversationId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set conversationId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasConversationId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearConversationId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get groupId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set groupId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasGroupId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearGroupId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get pinned => $_getBF(3);
+  @$pb.TagNumber(4)
+  set pinned($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPinned() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPinned() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get archived => $_getBF(4);
+  @$pb.TagNumber(5)
+  set archived($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasArchived() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearArchived() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  ChatMute get mute => $_getN(5);
+  @$pb.TagNumber(6)
+  set mute(ChatMute value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMute() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMute() => $_clearField(6);
+}
+
+class UpdateChatSettingsResponse extends $pb.GeneratedMessage {
+  factory UpdateChatSettingsResponse({
+    ChatSettings? settings,
+  }) {
+    final result = UpdateChatSettingsResponse._();
+    if (settings != null) result.settings = settings;
+    return result;
+  }
+
+  UpdateChatSettingsResponse._();
+
+  factory UpdateChatSettingsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateChatSettingsResponse()..mergeFromBuffer(data, registry);
+  factory UpdateChatSettingsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      UpdateChatSettingsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'UpdateChatSettingsResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: UpdateChatSettingsResponse.$_createMessage)
+    ..aOM<ChatSettings>(1, _omitFieldNames ? '' : 'settings',
+        subBuilder: ChatSettings.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateChatSettingsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  UpdateChatSettingsResponse copyWith(
+          void Function(UpdateChatSettingsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as UpdateChatSettingsResponse))
+          as UpdateChatSettingsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use UpdateChatSettingsResponse() / UpdateChatSettingsResponse.new instead')
+  static UpdateChatSettingsResponse create() => UpdateChatSettingsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      UpdateChatSettingsResponse._();
+  @$core.override
+  UpdateChatSettingsResponse createEmptyInstance() =>
+      UpdateChatSettingsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static UpdateChatSettingsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<UpdateChatSettingsResponse>(
+          UpdateChatSettingsResponse.$_createMessage);
+  static UpdateChatSettingsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  ChatSettings get settings => $_getN(0);
+  @$pb.TagNumber(1)
+  set settings(ChatSettings value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSettings() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSettings() => $_clearField(1);
+  @$pb.TagNumber(1)
+  ChatSettings ensureSettings() => $_ensure(0);
 }
 
 class UpdateGroupSettingsRequest extends $pb.GeneratedMessage {
@@ -6724,7 +7102,7 @@ class CreateChatMediaUploadResponse extends $pb.GeneratedMessage {
     $core.String? objectId,
     $core.String? uploadUrl,
     $core.Iterable<$core.MapEntry<$core.String, $core.String>>? uploadHeaders,
-    $1.Timestamp? deleteAfter,
+    $0.Timestamp? deleteAfter,
   }) {
     final result = CreateChatMediaUploadResponse._();
     if (objectId != null) result.objectId = objectId;
@@ -6755,8 +7133,8 @@ class CreateChatMediaUploadResponse extends $pb.GeneratedMessage {
         keyFieldType: $pb.PbFieldType.OS,
         valueFieldType: $pb.PbFieldType.OS,
         packageName: const $pb.PackageName('dzeroth.messaging.v1'))
-    ..aOM<$1.Timestamp>(4, _omitFieldNames ? '' : 'deleteAfter',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'deleteAfter',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6812,15 +7190,15 @@ class CreateChatMediaUploadResponse extends $pb.GeneratedMessage {
 
   /// When the object is deleted (upload time + 30 days, at the latest a day after: bucket lifecycle).
   @$pb.TagNumber(4)
-  $1.Timestamp get deleteAfter => $_getN(3);
+  $0.Timestamp get deleteAfter => $_getN(3);
   @$pb.TagNumber(4)
-  set deleteAfter($1.Timestamp value) => $_setField(4, value);
+  set deleteAfter($0.Timestamp value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasDeleteAfter() => $_has(3);
   @$pb.TagNumber(4)
   void clearDeleteAfter() => $_clearField(4);
   @$pb.TagNumber(4)
-  $1.Timestamp ensureDeleteAfter() => $_ensure(3);
+  $0.Timestamp ensureDeleteAfter() => $_ensure(3);
 }
 
 class GetChatMediaDownloadRequest extends $pb.GeneratedMessage {
@@ -8552,7 +8930,7 @@ class GroupCommit extends $pb.GeneratedMessage {
     $fixnum.Int64? mlsEpoch,
     $core.List<$core.int>? commit,
     $core.String? senderId,
-    $1.Timestamp? createdAt,
+    $0.Timestamp? createdAt,
     $core.String? senderDeviceId,
   }) {
     final result = GroupCommit._();
@@ -8588,8 +8966,8 @@ class GroupCommit extends $pb.GeneratedMessage {
     ..a<$core.List<$core.int>>(
         3, _omitFieldNames ? '' : 'commit', $pb.PbFieldType.OY)
     ..aOS(4, _omitFieldNames ? '' : 'senderId')
-    ..aOM<$1.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(5, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..aOS(6, _omitFieldNames ? '' : 'senderDeviceId')
     ..hasRequiredFields = false;
 
@@ -8654,15 +9032,15 @@ class GroupCommit extends $pb.GeneratedMessage {
   void clearSenderId() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $1.Timestamp get createdAt => $_getN(4);
+  $0.Timestamp get createdAt => $_getN(4);
   @$pb.TagNumber(5)
-  set createdAt($1.Timestamp value) => $_setField(5, value);
+  set createdAt($0.Timestamp value) => $_setField(5, value);
   @$pb.TagNumber(5)
   $core.bool hasCreatedAt() => $_has(4);
   @$pb.TagNumber(5)
   void clearCreatedAt() => $_clearField(5);
   @$pb.TagNumber(5)
-  $1.Timestamp ensureCreatedAt() => $_ensure(4);
+  $0.Timestamp ensureCreatedAt() => $_ensure(4);
 
   /// The sender's encryption device that built the commit (GroupMlsChange.sender_device_id, checked against the sender's
   /// registered devices), so a commit that cannot be applied names the device it came from. "" for a commit stored before
@@ -8842,7 +9220,7 @@ class GroupWelcome extends $pb.GeneratedMessage {
     $fixnum.Int64? mlsGeneration,
     $fixnum.Int64? mlsEpoch,
     $core.List<$core.int>? welcome,
-    $1.Timestamp? createdAt,
+    $0.Timestamp? createdAt,
   }) {
     final result = GroupWelcome._();
     if (id != null) result.id = id;
@@ -8878,8 +9256,8 @@ class GroupWelcome extends $pb.GeneratedMessage {
         defaultOrMaker: $fixnum.Int64.ZERO)
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'welcome', $pb.PbFieldType.OY)
-    ..aOM<$1.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
-        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$0.Timestamp>(6, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -8952,15 +9330,15 @@ class GroupWelcome extends $pb.GeneratedMessage {
   void clearWelcome() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $1.Timestamp get createdAt => $_getN(5);
+  $0.Timestamp get createdAt => $_getN(5);
   @$pb.TagNumber(6)
-  set createdAt($1.Timestamp value) => $_setField(6, value);
+  set createdAt($0.Timestamp value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasCreatedAt() => $_has(5);
   @$pb.TagNumber(6)
   void clearCreatedAt() => $_clearField(6);
   @$pb.TagNumber(6)
-  $1.Timestamp ensureCreatedAt() => $_ensure(5);
+  $0.Timestamp ensureCreatedAt() => $_ensure(5);
 }
 
 class ListGroupWelcomesRequest extends $pb.GeneratedMessage {
@@ -10047,6 +10425,25 @@ class MessagingServiceApi {
           $pb.ClientContext? ctx, SetMessageTimerRequest request) =>
       _client.invoke<SetMessageTimerResponse>(ctx, 'MessagingService',
           'SetMessageTimer', request, SetMessageTimerResponse());
+
+  /// Pins, archives or mutes one of the caller's chats: a conversation in their inbox, or a group they are in. The
+  /// caller's own setting: the other people never see it, and nothing is sent to them. It reaches the caller's other
+  /// devices with their next list refresh. Each field left unset is kept.
+  /// - pinned: the chat is listed first. At most 5 pinned chats, conversations and groups together, else
+  ///   FAILED_PRECONDITION + LIMIT_REACHED "pinned_chats". Pinning takes a chat out of the archive.
+  /// - archived: the chat leaves the inbox for the archive and is unpinned. It comes back when a message is sent or
+  ///   received in it, except that a message received in a muted chat leaves it there.
+  /// - mute: messages arrive without an alert, the unread count still grows. Counted from the server's clock.
+  /// Flags: "messaging" (and "groups" for a group) not globally off, then "inbox_organize" (FEATURE_INBOX_ORGANIZE,
+  /// default off) on for the caller. While it is off nothing below is answered, and a timed mute does not hold back
+  /// alerts; what was set is kept.
+  /// Exactly one of conversation_id and group_id (VALIDATION "conversation_id"). NOT_FOUND for a chat the caller is not
+  /// in, a conversation they deleted and a message request they have not accepted. Cost: at most 4 reads, 2 writes; a
+  /// setting already at its value writes nothing. Rate limit: "messages_mutation_daily".
+  $async.Future<UpdateChatSettingsResponse> updateChatSettings(
+          $pb.ClientContext? ctx, UpdateChatSettingsRequest request) =>
+      _client.invoke<UpdateChatSettingsResponse>(ctx, 'MessagingService',
+          'UpdateChatSettings', request, UpdateChatSettingsResponse());
 
   /// Creates a group with the caller (admin) and 1-31 other people (member_ids, deduplicated, never the caller).
   /// name: 1-64 code points after NFC and trimming (VALIDATION "name"). The group id is derived from the caller and

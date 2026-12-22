@@ -53,6 +53,10 @@ DateTime _timeOf(InboxItem item) => item.time ?? _epoch;
 /// [InboxFilter.groups] keeps groups, [InboxFilter.unread] keeps rows with
 /// unread messages, [query] matches a group's name or a peer's name or
 /// @handle (case-insensitive).
+///
+/// [organized] (`inbox_organize`) honours each chat's `settings`: pinned rows
+/// come first, and archived ones show only with [archive], or when a [query]
+/// looks for them.
 List<InboxItem> mergeInbox({
   required List<pb.Conversation> conversations,
   required bool conversationsHaveMore,
@@ -60,31 +64,47 @@ List<InboxItem> mergeInbox({
   required bool groupsHaveMore,
   InboxFilter filter = InboxFilter.all,
   String query = '',
-  Set<String> pinnedConversations = const {},
-  Set<String> pinnedGroups = const {},
+  bool organized = false,
+  bool archive = false,
 }) {
+  final q = query.trim().toLowerCase();
+  // The archive's own list, the inbox without it, or, for a name searched in
+  // the inbox, both.
+  bool here(pb.ChatSettings settings) =>
+      !organized || settings.archived == archive || (!archive && q.isNotEmpty);
   final chats = [
     for (final c in conversations)
-      ConversationInboxItem(c, pinned: pinnedConversations.contains(c.id)),
+      if (here(c.settings))
+        ConversationInboxItem(c, pinned: organized && c.settings.pinned),
   ];
   final groupItems = [
     for (final g in groups)
-      GroupInboxItem(g, pinned: pinnedGroups.contains(g.id)),
+      if (here(g.settings))
+        GroupInboxItem(g, pinned: organized && g.settings.pinned),
   ];
+  // A pinned row may come from further down than the loaded pages, so it says
+  // nothing about how far they reach.
+  DateTime? oldest(Iterable<InboxItem> items) {
+    DateTime? out;
+    for (final item in items) {
+      final at = _timeOf(item);
+      if (!item.pinned && (out == null || at.isBefore(out))) out = at;
+    }
+    return out;
+  }
+
   // The groups filter shows no conversation, so their paging holds nothing.
-  final chatHorizon =
-      conversationsHaveMore && filter != InboxFilter.groups && chats.isNotEmpty
-      ? chats.map(_timeOf).reduce((a, b) => a.isBefore(b) ? a : b)
+  final chatHorizon = conversationsHaveMore && filter != InboxFilter.groups
+      ? oldest(chats)
       : null;
-  final groupHorizon = groupsHaveMore && groupItems.isNotEmpty
-      ? groupItems.map(_timeOf).reduce((a, b) => a.isBefore(b) ? a : b)
-      : null;
+  final groupHorizon = groupsHaveMore ? oldest(groupItems) : null;
   // A source with more pages and nothing loaded yet holds everything back.
   final holdAllGroups =
-      conversationsHaveMore && filter != InboxFilter.groups && chats.isEmpty;
-  final holdAllChats = groupsHaveMore && groupItems.isEmpty;
+      conversationsHaveMore &&
+      filter != InboxFilter.groups &&
+      chatHorizon == null;
+  final holdAllChats = groupsHaveMore && groupHorizon == null;
 
-  final q = query.trim().toLowerCase();
   bool keep(InboxItem item) {
     switch (item) {
       case ConversationInboxItem(:final conversation):
@@ -106,17 +126,17 @@ List<InboxItem> mergeInbox({
 
   final out = <InboxItem>[
     for (final c in chats)
-      if (!holdAllChats &&
-          (c.pinned ||
-              groupHorizon == null ||
-              !_timeOf(c).isBefore(groupHorizon)) &&
+      if ((c.pinned ||
+              (!holdAllChats &&
+                  (groupHorizon == null ||
+                      !_timeOf(c).isBefore(groupHorizon)))) &&
           keep(c))
         c,
     for (final g in groupItems)
-      if (!holdAllGroups &&
-          (g.pinned ||
-              chatHorizon == null ||
-              !_timeOf(g).isBefore(chatHorizon)) &&
+      if ((g.pinned ||
+              (!holdAllGroups &&
+                  (chatHorizon == null ||
+                      !_timeOf(g).isBefore(chatHorizon)))) &&
           keep(g))
         g,
   ];

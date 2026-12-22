@@ -1,9 +1,11 @@
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/format/relative_time.dart';
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
+import 'chat_row_actions.dart';
 import 'inbox_controls.dart' show InboxCountBadge;
 
 /// The unread count pill: electric teal (`AppPalette.teal`, #12B8A6) with
@@ -44,6 +46,7 @@ class InboxChatRow extends StatelessWidget {
     this.spokenParts = const [],
     this.selected = false,
     this.phoneInbox = false,
+    this.menu,
     this.onTap,
   });
 
@@ -71,6 +74,10 @@ class InboxChatRow extends StatelessWidget {
   /// The phone inbox's look (pearl surface, heavier names); identical for
   /// both row types.
   final bool phoneInbox;
+
+  /// The row's menu ([OrganizedChatRow]): its actions for a screen reader and
+  /// the button of a mouse.
+  final ChatRowMenu? menu;
   final VoidCallback? onTap;
 
   /// The unread pill.
@@ -257,6 +264,10 @@ class InboxChatRow extends StatelessWidget {
                             ink: kInboxUnreadInk,
                           ),
                         ],
+                        if (menu?.more != null) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          menu!.more!,
+                        ],
                       ],
                     ),
                   ],
@@ -273,6 +284,12 @@ class InboxChatRow extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
+      customSemanticsActions: {
+        for (final MapEntry(:key, :value)
+            in menu?.semantics.entries ??
+                const <MapEntry<String, VoidCallback>>[])
+          CustomSemanticsAction(label: key): value,
+      },
       child: selected
           ? Material(color: context.appColors.selectedRow, child: row)
           : row,

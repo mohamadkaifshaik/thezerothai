@@ -94,6 +94,9 @@ func (s *service) ListGroups(ctx context.Context, uid string, req *messagingv1.L
 	if err := s.groupReadGate(ctx, uid, kindListGroups); err != nil {
 		return nil, err
 	}
+	if req.GetArchivedOnly() {
+		return s.listArchivedGroups(ctx, uid)
+	}
 	size := clampPage(req.GetPageSize(), groupPageDefault, groupPageMax)
 	now := s.d.Now()
 	var after *cursor.Cursor
@@ -109,12 +112,13 @@ func (s *service) ListGroups(ctx context.Context, uid string, req *messagingv1.L
 		return nil, s.failure(ctx, opGroupRead, uid, "", err)
 	}
 	resp := &messagingv1.ListGroupsResponse{}
-	for _, r := range rows {
-		g, err := s.groupProto(ctx, uid, r.ID, r.GroupDoc, false)
-		if err != nil {
-			return nil, err
+	if resp.Groups, err = s.groupProtos(ctx, uid, rows); err != nil {
+		return nil, err
+	}
+	if after == nil && s.organizes(uid) {
+		if err := s.addOrganizedGroups(ctx, uid, rows, resp); err != nil {
+			return nil, s.failure(ctx, opGroupRead, uid, "", err)
 		}
-		resp.Groups = append(resp.Groups, g)
 	}
 	if len(rows) == size {
 		last := rows[len(rows)-1]
@@ -122,6 +126,48 @@ func (s *service) ListGroups(ctx context.Context, uid string, req *messagingv1.L
 	}
 	logger.SetRequestField(ctx, fieldResults, len(rows))
 	return resp, nil
+}
+
+// groupProtos is rows as the list shows them, without members.
+func (s *service) groupProtos(ctx context.Context, uid string, rows []GroupRow) ([]*messagingv1.Group, error) {
+	var out []*messagingv1.Group
+	for _, r := range rows {
+		g, err := s.groupProto(ctx, uid, r.ID, r.GroupDoc, false)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
+// listArchivedGroups is ListGroups with archived_only.
+func (s *service) listArchivedGroups(ctx context.Context, uid string) (*messagingv1.ListGroupsResponse, error) {
+	if err := s.guardClassFlag(ctx, uid, perCaller, InboxOrganizeFlagName); err != nil {
+		return nil, err
+	}
+	rows, err := s.d.Groups.ListOrganizedGroups(ctx, uid, groupsArchived, maxArchivedGroups)
+	if err != nil {
+		return nil, s.failure(ctx, opGroupRead, uid, "", err)
+	}
+	groups, err := s.groupProtos(ctx, uid, rows)
+	return &messagingv1.ListGroupsResponse{Groups: groups}, err
+}
+
+// addOrganizedGroups adds to a first page the pinned groups that are not on it and the archived count.
+func (s *service) addOrganizedGroups(ctx context.Context, uid string, page []GroupRow, resp *messagingv1.ListGroupsResponse) error {
+	pinned, err := s.d.Groups.ListOrganizedGroups(ctx, uid, groupsPinned, MaxPinnedChats)
+	if err != nil {
+		return err
+	}
+	pinned = slices.DeleteFunc(pinned, func(r GroupRow) bool {
+		return slices.ContainsFunc(page, func(p GroupRow) bool { return p.ID == r.ID })
+	})
+	if resp.Pinned, err = s.groupProtos(ctx, uid, pinned); err != nil {
+		return err
+	}
+	resp.ArchivedCount, err = s.d.Groups.CountArchivedGroups(ctx, uid)
+	return err
 }
 
 // ListGroupMessages implements the RPC: a page newest first, or the changes after a since token oldest first; only
@@ -239,7 +285,10 @@ func (s *service) groupProto(ctx context.Context, uid, gid string, g GroupDoc, w
 		Id: gid, Name: g.Name, MemberCount: memberCount(g.Members), CallerIsAdmin: g.isAdmin(uid),
 		LastSnippet: g.Last.Snippet, LastEvent: groupEventOf(g.Last.Event), UnreadCount: g.Unread[uid],
 		CreatedAt: timestamppb.New(g.CreatedAt), UpdatedAt: timestamppb.New(g.UpdatedAt),
-		Description: g.Description, InfoAdminsOnly: g.InfoAdminsOnly, CallerMuted: slices.Contains(g.Muted, uid),
+		Description: g.Description, InfoAdminsOnly: g.InfoAdminsOnly, CallerMuted: g.mutedFor(uid, s.d.Now(), s.organizes(uid)),
+	}
+	if s.organizes(uid) {
+		out.Settings = groupSettings(g, uid, s.d.Now())
 	}
 	if g.Last.SenderID != DeletedUID {
 		out.LastSenderId = g.Last.SenderID

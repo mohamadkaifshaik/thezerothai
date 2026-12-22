@@ -20,6 +20,7 @@ import 'package:dzeroth/features/messages/data/messaging_repository.dart';
 import 'package:dzeroth/features/messages/data/messaging_store.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/device/encryption_device.dart';
+import 'package:dzeroth/features/messages/domain/chat_settings.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/conversations_session.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
@@ -97,6 +98,7 @@ class FakeMessagingServer {
   /// The conversation of every `ListMessages`, in order.
   final List<String> listedThreads = [];
   final List<pb.SendMessageRequest> sends = [];
+  final List<pb.UpdateChatSettingsRequest> settingChanges = [];
   final List<graph.BlockRequest> blocks = [];
   final List<moderation.ReportContentRequest> reports = [];
 
@@ -134,14 +136,25 @@ class FakeMessagingServer {
       final request = input as pb.ListConversationsRequest;
       listFolders.add(request.folder);
       final rows =
-          conversations.values.where((c) => c.folder == request.folder).toList()
+          conversations.values
+              .where(
+                (c) => request.folder == Folder.FOLDER_ARCHIVED
+                    ? c.settings.archived
+                    : c.folder == request.folder,
+              )
+              .toList()
             ..sort(
               (a, b) =>
                   b.updatedAt.toDateTime().compareTo(a.updatedAt.toDateTime()),
             );
       return pb.ListConversationsResponse(
         conversations: rows,
-        sinceToken: 'since-${request.folder.value}',
+        sinceToken: request.folder == Folder.FOLDER_ARCHIVED
+            ? ''
+            : 'since-${request.folder.value}',
+        archivedCount: Int64(
+          conversations.values.where((c) => c.settings.archived).length,
+        ),
         requestCount: Int64(
           conversations.values
               .where((c) => c.folder == Folder.FOLDER_REQUESTS)
@@ -200,6 +213,22 @@ class FakeMessagingServer {
       final request = input as pb.MarkConversationReadRequest;
       conversations[request.conversationId]?.unreadCount = Int64.ZERO;
       return pb.MarkConversationReadResponse();
+    }
+    if (procedure == '/${MessagingService.name}/UpdateChatSettings') {
+      final request = input as pb.UpdateChatSettingsRequest;
+      settingChanges.add(request);
+      final c = conversations[request.conversationId]!;
+      c.settings = ChatSettingsChange(
+        pinned: request.hasPinned() ? request.pinned : null,
+        archived: request.hasArchived() ? request.archived : null,
+        mute: request.hasMute() ? request.mute : null,
+      ).applied(c.settings);
+      if (request.mute == ChatMute.CHAT_MUTE_8_HOURS) {
+        c.settings.mutedUntil = ts.Timestamp.fromDateTime(
+          DateTime.now().toUtc().add(const Duration(hours: 8)),
+        );
+      }
+      return pb.UpdateChatSettingsResponse(settings: c.settings);
     }
     if (procedure == '/${MessagingService.name}/AcceptMessageRequest') {
       final request = input as pb.AcceptMessageRequestRequest;
