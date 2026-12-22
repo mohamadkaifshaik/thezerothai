@@ -19,6 +19,7 @@ class MainActivity : FlutterFragmentActivity() {
     private var videoTranscoderChannel: VideoTranscoderChannel? = null
     private var galleryChannel: MethodChannel? = null
     private var pipChannel: PipChannel? = null
+    private var clipboardChannel: ClipboardChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +40,8 @@ class MainActivity : FlutterFragmentActivity() {
             this,
             flutterEngine.dartExecutor.binaryMessenger,
         )
+        clipboardChannel?.dispose()
+        clipboardChannel = ClipboardChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         pipChannel?.dispose()
         pipChannel = PipChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         galleryChannel = MethodChannel(
@@ -103,6 +106,8 @@ class MainActivity : FlutterFragmentActivity() {
         galleryChannel = null
         pipChannel?.dispose()
         pipChannel = null
+        clipboardChannel?.dispose()
+        clipboardChannel = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

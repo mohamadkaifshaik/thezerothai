@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _reply = MessageAction.reply;
 const _copy = MessageAction.copy;
 const _edit = MessageAction.edit;
+const _select = MessageAction.select;
 const _everyone = MessageAction.deleteForEveryone;
 const _me = MessageAction.deleteForMe;
 const _report = MessageAction.report;
@@ -45,18 +46,18 @@ void main() {
   void offers(MessageFacts facts, List<MessageAction> actions) =>
       expect(messageActions(facts), actions, reason: facts.chat.name);
 
-  test('an own message, just sent', () {
-    offers(facts(plain), [_copy, _edit, _everyone, _me]);
-    offers(facts(encrypted), [_reply, _edit, _everyone, _me]);
-    offers(facts(plainGroup), [_reply, _copy, _edit, _everyone]);
-    offers(facts(encryptedGroup), [_reply, _copy, _edit, _everyone]);
+  test('an own message, just sent: the same everywhere but for a reply', () {
+    offers(facts(plain), [_copy, _edit, _select, _everyone, _me]);
+    for (final chat in [encrypted, plainGroup, encryptedGroup]) {
+      offers(facts(chat), [_reply, _copy, _edit, _select, _everyone, _me]);
+    }
   });
 
   test("another person's message", () {
-    offers(facts(plain, mine: false), [_copy, _me, _report]);
-    offers(facts(encrypted, mine: false), [_reply, _me, _report]);
-    offers(facts(plainGroup, mine: false), [_reply, _copy, _report]);
-    offers(facts(encryptedGroup, mine: false), [_reply, _copy, _report]);
+    offers(facts(plain, mine: false), [_copy, _select, _me, _report]);
+    for (final chat in [encrypted, plainGroup, encryptedGroup]) {
+      offers(facts(chat, mine: false), [_reply, _copy, _select, _me, _report]);
+    }
   });
 
   test('editing ends 15 minutes after it was sent, everywhere', () {
@@ -72,26 +73,31 @@ void main() {
   });
 
   test('a chat the person cannot write to', () {
-    offers(facts(plain, writable: false), [_copy, _everyone, _me]);
-    offers(facts(encrypted, writable: false), [_me]);
-    offers(facts(plainGroup, writable: false), [_copy, _everyone]);
-    offers(facts(encryptedGroup, writable: false), [_copy, _everyone]);
+    offers(facts(encrypted, writable: false), [_copy, _select, _me]);
+    for (final chat in [plain, plainGroup, encryptedGroup]) {
+      offers(facts(chat, writable: false), [_copy, _select, _everyone, _me]);
+    }
   });
 
   test('a deleted message, or one still on its way', () {
     for (final mine in [true, false]) {
-      offers(facts(plain, mine: mine, shown: false), [_me]);
-      offers(facts(encrypted, mine: mine, shown: false), [_me]);
-      offers(facts(encrypted, mine: mine, shown: false, stored: false), []);
-      offers(facts(plainGroup, mine: mine, shown: false), []);
-      offers(facts(encryptedGroup, mine: mine, shown: false), []);
+      for (final chat in MessageChat.values) {
+        offers(facts(chat, mine: mine, shown: false), [_select, _me]);
+        offers(facts(chat, mine: mine, shown: false, stored: false), []);
+      }
     }
   });
 
   test('a photo without words has nothing to copy; a message of a newer app '
       'is not edited', () {
-    offers(facts(plain, hasText: false), [_edit, _everyone, _me]);
-    offers(facts(encrypted, known: false), [_reply, _everyone, _me]);
+    offers(facts(plain, hasText: false), [_edit, _select, _everyone, _me]);
+    offers(facts(encrypted, known: false), [
+      _reply,
+      _copy,
+      _select,
+      _everyone,
+      _me,
+    ]);
   });
 
   test('a reaction: encrypted chats, a message that is there, where the person '

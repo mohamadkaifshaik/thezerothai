@@ -476,6 +476,13 @@ List<ReactionSummary> withOwnReaction(
 bool groupCanEditInfo(pb.Group group) =>
     !group.infoAdminsOnly || group.callerIsAdmin;
 
+/// The messages deleted for this person only, by chat, on this device
+/// (`MessagingRepository`).
+abstract interface class HiddenMessages {
+  Future<Set<String>> of(String chatId);
+  Future<void> add(String chatId, String messageId);
+}
+
 /// The group chats feature as the screens use it: plaintext groups through
 /// [GroupsRepository], encrypted ones through [GroupCrypto] as well. A new
 /// group is encrypted whenever this device can encrypt ([canEncrypt]).
@@ -493,10 +500,12 @@ class GroupChats {
     required bool Function() encryptionRequired,
     required Future<String> Function() newKey,
     bool Function()? outboxOn,
+    HiddenMessages? hidden,
     Future<Set<String>> Function(Set<String> userIds, {required bool ask})?
     notBlocked,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
   }) : _outboxOn = outboxOn ?? _off,
+       _hidden = hidden,
        _notBlocked = notBlocked,
        _onUnexpectedError = onUnexpectedError,
        _repo = repository,
@@ -506,6 +515,9 @@ class GroupChats {
        _newKey = newKey;
 
   final GroupsRepository _repo;
+
+  /// Where "Delete for me" is kept: message ids only.
+  final HiddenMessages? _hidden;
   final GroupCrypto? _crypto;
   final bool Function() _canEncrypt;
   final bool Function() _encryptionRequired;
@@ -1320,6 +1332,20 @@ class GroupChats {
     groupId: group.id,
     messageId: messageId,
   );
+
+  /// Messages of [groupId] deleted for this person only, on this device.
+  Future<Set<String>> hiddenMessages(String groupId) async =>
+      await _hidden?.of(groupId) ?? const {};
+
+  /// "Delete for me": hidden on this device for good, also when a refresh
+  /// brings it back, and the text an encrypted group's message has here is
+  /// wiped. No server call.
+  Future<void> deleteForMe(pb.Group group, String messageId) async {
+    await _hidden?.add(group.id, messageId);
+    if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      await _crypto?.deleteForMe(group.id, messageId);
+    }
+  }
 
   Future<void> markRead(String groupId) => _repo.markRead(groupId);
 

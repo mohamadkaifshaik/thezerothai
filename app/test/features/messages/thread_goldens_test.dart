@@ -358,6 +358,20 @@ void main() {
       await expectScreenGolden(tester, '${chat}_menu');
     });
 
+    testWidgets('$chat, two selected', (tester) async {
+      await pump(tester, _looks.first);
+      await tester.longPress(find.byKey(ValueKey('bubble-${_id(8)}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(messageActionKey(MessageAction.select)));
+      await tester.pumpAndSettle();
+      await tester.tapAt(
+        tester.getCenter(find.byKey(ValueKey('bubble-${_id(7)}'))),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, '${chat}_selected');
+    });
+
     testWidgets('$chat, editing', (tester) async {
       final look = _looks[1];
       await pump(tester, look);

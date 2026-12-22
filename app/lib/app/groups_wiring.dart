@@ -61,6 +61,7 @@ GroupChats buildGroupChats({
   void Function(Object error, StackTrace stack)? onUnexpectedError,
   void Function()? onExpiringStored,
   Stream<bool>? onlineChanges,
+  HiddenMessages? hidden,
 }) {
   const uuid = Uuid();
   Future<String> newKey() async => uuid.v4();
@@ -104,6 +105,7 @@ GroupChats buildGroupChats({
         onboardingBloc.state.enabledFeatures.contains(kFeatureE2eeDm),
     encryptionRequired: encryptionRequired ?? e2eeRequiredOf(onboardingBloc),
     newKey: newKey,
+    hidden: hidden,
     notBlocked: (ids, {required ask}) => knownNotBlocked(graph, ids, ask: ask),
     outboxOn: () =>
         onboardingBloc.state.enabledFeatures.contains(kFeatureGroupsOutbox),

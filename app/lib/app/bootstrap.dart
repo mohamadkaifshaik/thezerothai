@@ -903,6 +903,7 @@ Future<Widget> bootstrap(
     ),
     onUnexpectedError: reportUnexpectedError,
     onExpiringStored: () => e2eePipeline?.sweepExpiredSoon(),
+    hidden: messagingRepository.hiddenInGroups,
     onlineChanges: networkTypeService.onlineChanges,
   );
 

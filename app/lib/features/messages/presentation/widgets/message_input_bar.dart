@@ -83,6 +83,25 @@ bool get messageEnterSends =>
       TargetPlatform.fuchsia => false,
     };
 
+/// The up arrow in an empty composer below it: [editLast] starts an edit of the
+/// person's newest message that can still be edited, and answers whether there
+/// was one.
+class EditLastScope extends InheritedWidget {
+  const EditLastScope({
+    super.key,
+    required this.editLast,
+    required super.child,
+  });
+
+  final bool Function() editLast;
+
+  static bool Function()? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<EditLastScope>()?.editLast;
+
+  @override
+  bool updateShouldNotify(EditLastScope oldWidget) => false;
+}
+
 /// The message field and Send button under every conversation, one-to-one
 /// and group alike: the white pill, the round Send button, the counter and
 /// problem hint near the limit, and the keyboard rules.
@@ -90,7 +109,7 @@ bool get messageEnterSends =>
 /// - Enter sends and Shift+Enter adds a line on the web and desktop
 ///   ([messageEnterSends]); Ctrl+Enter or Cmd+Enter sends everywhere; an
 ///   Enter that confirms an IME composition is left alone. Escape is
-///   [onEscape].
+///   [onEscape]. The up arrow in an empty field is [EditLastScope].
 /// - [onSubmit] null turns Send (and the Enter shortcut) off.
 /// - [header] goes above the field (error and notice lines).
 ///
@@ -185,11 +204,22 @@ class _MessageInputBarState extends State<MessageInputBar> {
       if (event is KeyDownEvent) escape();
       return KeyEventResult.handled;
     }
+    final keyboard = HardwareKeyboard.instance;
+    if (key == LogicalKeyboardKey.arrowUp &&
+        event is KeyDownEvent &&
+        widget.controller.text.isEmpty &&
+        !keyboard.isAltPressed &&
+        !keyboard.isShiftPressed &&
+        !keyboard.isControlPressed &&
+        !keyboard.isMetaPressed) {
+      return EditLastScope.of(context)?.call() ?? false
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     if (key != LogicalKeyboardKey.enter &&
         key != LogicalKeyboardKey.numpadEnter) {
       return KeyEventResult.ignored;
     }
-    final keyboard = HardwareKeyboard.instance;
     // Ctrl+Enter (Windows, Linux) or Cmd+Enter (macOS) sends on every
     // platform, whatever plain Enter does there; with Send off it sends
     // nothing.

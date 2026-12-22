@@ -402,6 +402,10 @@ abstract interface class GroupStateStore {
   Future<GroupStoredMessage?> message(String groupId, String messageId);
   Future<void> putMessage(GroupStoredMessage message);
 
+  /// Wipes this device's copy of a message, for this person only: the feed
+  /// leaves it out ([GroupStoredMessage.expired]). Nothing without a copy.
+  Future<void> deleteForMe(String groupId, String messageId);
+
   /// [cache] (here and below): what the reader opened before is not opened
   /// again while it is unchanged.
   Future<List<GroupStoredMessage>> messages(

@@ -290,10 +290,10 @@ extension _ThreadViewBuilders on _ThreadViewState {
         }
         final item = items[index - outgoing.length];
         return switch (item) {
-          MessageItem() => RevealedMessage(
-            jump: _jump,
-            id: item.message.id,
-            child: MessageBubble(
+          MessageItem() => _selectable(
+            item.message.id,
+            selectable: !placeholders,
+            MessageBubble(
               message: item.message,
               peerName: peerName,
               now: _now,
@@ -474,12 +474,26 @@ extension _ThreadViewBuilders on _ThreadViewState {
     Widget Function(VoidCallback? reply) bubble,
   ) {
     final reply = _canReply(state, message) ? () => _startReply(message) : null;
-    return RevealedMessage(
-      jump: _jump,
-      id: message.id,
-      child: SwipeToReply(onReply: reply, child: bubble(reply)),
+    return _selectable(
+      message.id,
+      selectable: messageActions(_encryptedFacts(state, message))
+          .contains(MessageAction.select),
+      SwipeToReply(onReply: reply, child: bubble(reply)),
     );
   }
+
+  /// A message that a jump can go to and that can be selected.
+  Widget _selectable(String id, Widget child, {required bool selectable}) =>
+      RevealedMessage(
+        jump: _jump,
+        id: id,
+        child: SelectableMessage(
+          selection: _selection,
+          id: id,
+          selectable: selectable,
+          child: child,
+        ),
+      );
 
   Widget _olderFooter(ThreadCubit cubit, ThreadState state) {
     if (state.loadingMore) {
@@ -664,7 +678,10 @@ extension _ThreadViewBuilders on _ThreadViewState {
     final composerBuilder = widget.composerBuilder;
     final composer = composerBuilder == null
         ? const SizedBox.shrink()
-        : composerBuilder(context, conversation);
+        : EditLastScope(
+            editLast: () => _editLast(cubit),
+            child: composerBuilder(context, conversation),
+          );
     // The status banner sits directly above the composer of every thread
     // while a vault on this device blocks messaging (a thread whose messaging
     // is read-only draws its own line instead and needs none).

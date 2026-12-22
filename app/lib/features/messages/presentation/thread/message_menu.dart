@@ -126,6 +126,10 @@ class _ActionRow extends StatelessWidget {
       icon: Icons.edit_outlined,
       label: kMessageEditLabel,
     ),
+    MessageAction.select => const AppMenuItemRow(
+      icon: Icons.check_circle_outline,
+      label: 'Select',
+    ),
     MessageAction.deleteForEveryone => const AppMenuItemRow(
       icon: Icons.delete_sweep_outlined,
       label: kMessageDeleteForEveryoneLabel,
@@ -141,6 +145,17 @@ class _ActionRow extends StatelessWidget {
     ),
   };
 }
+
+/// Asks before a message is deleted on this device only.
+Future<bool> confirmDeleteForMe(BuildContext context) => showAppAlertConfirm(
+  context,
+  title: 'Delete for you?',
+  message:
+      'This message will be removed from this device. Others in the chat '
+      'still see it.',
+  confirmLabel: 'Delete',
+  destructive: true,
+);
 
 /// Asks before a message is deleted for everyone in the chat.
 Future<bool> confirmDeleteForEveryone(BuildContext context) =>

@@ -1640,6 +1640,10 @@ class GroupCrypto {
   Future<GroupStoredMessage?> stored(String groupId, String messageId) =>
       _store.message(groupId, messageId);
 
+  /// Wipes this device's copy of [messageId], for this person only.
+  Future<void> deleteForMe(String groupId, String messageId) =>
+      _store.write(() => _store.deleteForMe(groupId, messageId));
+
   /// The decrypted messages of [groupId] on this device, newest first.
   Future<List<GroupStoredMessage>> messages(
     String groupId, {

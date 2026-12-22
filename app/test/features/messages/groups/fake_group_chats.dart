@@ -164,6 +164,16 @@ class FakeGroupChats implements GroupChats {
     );
   });
 
+  /// Group messages deleted for this person only.
+  final Set<String> hidden = {};
+
+  @override
+  Future<Set<String>> hiddenMessages(String groupId) async => {...hidden};
+
+  @override
+  Future<void> deleteForMe(pb.Group group, String messageId) =>
+      _do('deleteForMe $messageId', () => hidden.add(messageId));
+
   /// What [openStored] answers.
   GroupThread? storedThread;
 

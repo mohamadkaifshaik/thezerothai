@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +19,6 @@ import '../../domain/message_controls.dart'
         kMessageEditTooLateText,
         kMessageEditWindow,
         kMessageNeedsUpdateText,
-        kMessageTimerCopied,
         kMessageUnsentOwnText,
         kMessageUnsentPeerText,
         kSaveEditLabel;
@@ -32,7 +30,9 @@ import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
+import '../../presentation/thread/copy_message.dart';
 import '../../presentation/thread/message_menu.dart';
+import '../../presentation/thread/message_selection.dart';
 import '../../presentation/thread/message_reveal.dart';
 import '../../presentation/thread/newest_button.dart';
 import '../../presentation/thread/open_message_link.dart';
@@ -176,6 +176,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   @override
   void dispose() {
     _jump.dispose();
+    _selection.dispose();
     _newest.dispose();
     _photo.dispose();
     _sideColumn.dispose();
@@ -365,27 +366,82 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       case MessageAction.reply:
         _startReply(item);
       case MessageAction.copy:
-        await Clipboard.setData(ClipboardData(text: item.text));
-        if (!mounted) return;
-        ScaffoldMessenger.of(this.context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
+        await copyMessageText(
+          this.context,
+          item.text,
+          private: thread?.encrypted ?? false,
+        );
       case MessageAction.edit:
-        setState(() {
-          _editing = item;
-          _replyTo = null;
-          _controller.value = TextEditingValue(
-            text: item.text,
-            selection: TextSelection.collapsed(offset: item.text.length),
-          );
-        });
-        _composerFocus.requestFocus();
+        _startEdit(item);
+      case MessageAction.select:
+        _selection.toggle(item.id);
       case MessageAction.deleteForMe:
-        break;
+        if (!await confirmDeleteForMe(this.context) || !mounted) return;
+        await cubit.deleteForMe(item.id);
       case MessageAction.deleteForEveryone:
         final confirmed = await confirmDeleteForEveryone(this.context);
         if (confirmed && mounted) await cubit.unsend(item.id);
     }
+  }
+
+  void _startEdit(GroupThreadItem item) {
+    setState(() {
+      _editing = item;
+      _replyTo = null;
+      _controller.value = TextEditingValue(
+        text: item.text,
+        selection: TextSelection.collapsed(offset: item.text.length),
+      );
+    });
+    _composerFocus.requestFocus();
+  }
+
+  /// The messages selected to copy or delete.
+  final MessageSelection _selection = MessageSelection();
+
+  /// What the screen shows: without the ones deleted for this person.
+  static List<GroupThreadItem> _shown(GroupThreadState state) {
+    final items = state.thread?.shown ?? const [];
+    return state.hidden.isEmpty
+        ? items
+        : [
+            for (final i in items)
+              if (!state.hidden.contains(i.id)) i,
+          ];
+  }
+
+  /// The up arrow in the empty composer: edits the person's newest message
+  /// while it can still be edited.
+  bool _editLast() {
+    if (_editing != null || _selection.active) return false;
+    final last = _shown(_cubit.state).where((i) => i.mine).lastOrNull;
+    if (last == null ||
+        !messageActions(_facts(_cubit.state.thread, last))
+            .contains(MessageAction.edit)) {
+      return false;
+    }
+    _startEdit(last);
+    return true;
+  }
+
+  SelectedMessage? _selected(String id) {
+    final thread = _cubit.state.thread;
+    final item = _shown(_cubit.state).where((i) => i.id == id).firstOrNull;
+    if (thread == null || item == null) return null;
+    return SelectedMessage(
+      facts: _facts(thread, item),
+      text: item.text,
+      author: item.mine
+          ? 'You'
+          : groupNameOf(
+              thread.group,
+              item.message.senderId,
+              ownUserId: widget.ownUserId,
+            ),
+      at: item.message.createdAt.toDateTime(),
+      deleteForEveryone: () => _cubit.unsend(id),
+      deleteForMe: () => _cubit.deleteForMe(id),
+    );
   }
 
   /// Sets the caller's reaction on [item] to [emoji], or takes it back when
@@ -444,10 +500,14 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           a.loading != b.loading ||
           a.error != b.error ||
           a.loadingOlder != b.loadingOlder ||
+          a.hidden != b.hidden ||
           a.sending != b.sending,
       listener: (context, state) {
         final thread = state.thread;
-        if (thread != null) _onThread(thread);
+        if (thread != null) {
+          _onThread(thread);
+          _selection.keep((id) => _selected(id) != null);
+        }
         if (state.notice == null) return;
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(state.notice!)));
@@ -462,10 +522,14 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
             child: AppMainColumn(
               child: Column(
                 children: [
-                  _GroupHeader(
-                    thread: thread,
-                    onBack: widget.onBack,
-                    onOpenInfo: widget.onOpenInfo,
+                  MessageSelectionBar(
+                    selection: _selection,
+                    find: _selected,
+                    header: _GroupHeader(
+                      thread: thread,
+                      onBack: widget.onBack,
+                      onOpenInfo: widget.onOpenInfo,
+                    ),
                   ),
                   Expanded(
                     child: Builder(
@@ -490,7 +554,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                             thread.encrypted &&
                             (!thread.joined ||
                                 !(thread.trust?.trusted ?? true));
-                        final shown = thread.shown;
+                        final shown = _shown(state);
                         final rows = buildGroupFeed(
                           shown,
                           queue: thread.queue,
@@ -548,73 +612,76 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                   value.text,
                                   encrypted: thread.encrypted,
                                 );
-                                return MessageInputBar(
-                                  controller: _controller,
-                                  focusNode: _composerFocus,
-                                  draft: draft,
-                                  enabled: !blocked,
-                                  busy: state.sending,
-                                  onChanged: (_) => cubit.noteInput(),
-                                  onSubmit:
-                                      blocked ||
-                                          state.sending ||
-                                          !draft.canPost ||
-                                          (_editing != null &&
-                                              draft.text ==
-                                                  _unchanged(_editing!))
-                                      ? null
-                                      : () => _submit(cubit),
-                                  onEscape: _editing != null
-                                      ? () => setState(_endEdit)
-                                      : _replyTo != null
-                                      ? () => setState(() => _replyTo = null)
-                                      : null,
-                                  hintText: thread.repair != null
-                                      ? kGroupRepairHint
-                                      : thread.encrypted
-                                      ? 'Encrypted message'
-                                      : 'Message',
-                                  sendTooltip: _editing != null
-                                      ? kSaveEditLabel
-                                      : null,
-                                  sendIcon: _editing != null
-                                      ? Icons.check
-                                      : null,
-                                  onAttach:
-                                      thread.encrypted &&
-                                          !blocked &&
-                                          !state.sending &&
-                                          _editing == null &&
-                                          watchChatImages(context) != null
-                                      ? () => unawaited(_sendPhoto(cubit))
-                                      : null,
-                                  attachBusy: _photo.busy,
-                                  header: [
-                                    if (_photo.error case final photoError?)
-                                      MessageInputErrorLine(text: photoError),
-                                    if (_editing != null)
-                                      ComposerBanner(
-                                        title: kEditingMessageTitle,
-                                        text: _editing!.text,
-                                        color: context.appColors.accentText,
-                                        onClose: () => setState(_endEdit),
-                                      )
-                                    else if (_replyTo != null)
-                                      ComposerBanner(
-                                        title: _replyTo!.mine
-                                            ? 'Replying to yourself'
-                                            : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
-                                        text: groupItemSnippet(_replyTo!),
-                                        color: _replyTo!.mine
-                                            ? context.appColors.accentText
-                                            : groupSenderColor(
-                                                context,
-                                                _replyTo!.message.senderId,
-                                              ),
-                                        onClose: () =>
-                                            setState(() => _replyTo = null),
-                                      ),
-                                  ],
+                                return EditLastScope(
+                                  editLast: _editLast,
+                                  child: MessageInputBar(
+                                    controller: _controller,
+                                    focusNode: _composerFocus,
+                                    draft: draft,
+                                    enabled: !blocked,
+                                    busy: state.sending,
+                                    onChanged: (_) => cubit.noteInput(),
+                                    onSubmit:
+                                        blocked ||
+                                            state.sending ||
+                                            !draft.canPost ||
+                                            (_editing != null &&
+                                                draft.text ==
+                                                    _unchanged(_editing!))
+                                        ? null
+                                        : () => _submit(cubit),
+                                    onEscape: _editing != null
+                                        ? () => setState(_endEdit)
+                                        : _replyTo != null
+                                        ? () => setState(() => _replyTo = null)
+                                        : null,
+                                    hintText: thread.repair != null
+                                        ? kGroupRepairHint
+                                        : thread.encrypted
+                                        ? 'Encrypted message'
+                                        : 'Message',
+                                    sendTooltip: _editing != null
+                                        ? kSaveEditLabel
+                                        : null,
+                                    sendIcon: _editing != null
+                                        ? Icons.check
+                                        : null,
+                                    onAttach:
+                                        thread.encrypted &&
+                                            !blocked &&
+                                            !state.sending &&
+                                            _editing == null &&
+                                            watchChatImages(context) != null
+                                        ? () => unawaited(_sendPhoto(cubit))
+                                        : null,
+                                    attachBusy: _photo.busy,
+                                    header: [
+                                      if (_photo.error case final photoError?)
+                                        MessageInputErrorLine(text: photoError),
+                                      if (_editing != null)
+                                        ComposerBanner(
+                                          title: kEditingMessageTitle,
+                                          text: _editing!.text,
+                                          color: context.appColors.accentText,
+                                          onClose: () => setState(_endEdit),
+                                        )
+                                      else if (_replyTo != null)
+                                        ComposerBanner(
+                                          title: _replyTo!.mine
+                                              ? 'Replying to yourself'
+                                              : 'Replying to ${groupNameOf(thread.group, _replyTo!.message.senderId, ownUserId: widget.ownUserId)}',
+                                          text: groupItemSnippet(_replyTo!),
+                                          color: _replyTo!.mine
+                                              ? context.appColors.accentText
+                                              : groupSenderColor(
+                                                  context,
+                                                  _replyTo!.message.senderId,
+                                                ),
+                                          onClose: () =>
+                                              setState(() => _replyTo = null),
+                                        ),
+                                    ],
+                                  ),
                                 );
                               },
                             ),
@@ -671,7 +738,17 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           onReply: canReply ? () => _startReply(row.item) : null,
           child: _bubble(context, cubit, thread, row, byId),
         );
-        return RevealedMessage(jump: _jump, id: row.item.id, child: bubble);
+        return RevealedMessage(
+          jump: _jump,
+          id: row.item.id,
+          child: SelectableMessage(
+            selection: _selection,
+            id: row.item.id,
+            selectable: messageActions(_facts(thread, row.item))
+                .contains(MessageAction.select),
+            child: bubble,
+          ),
+        );
     }
   }
 
@@ -743,8 +820,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     Map<String, GroupThreadItem> byId,
   ) {
     if (replyId.isEmpty) return null;
-    final original = byId[replyId] ?? thread.originals[replyId];
-    if (original == null && !thread.originals.containsKey(replyId)) {
+    final hidden = _cubit.state.hidden.contains(replyId);
+    final original = hidden ? null : byId[replyId] ?? thread.originals[replyId];
+    if (original == null && !hidden && !thread.originals.containsKey(replyId)) {
       return const BubbleQuote(
         author: kGroupReplyEarlier,
         text: kGroupReplyNotLoaded,

@@ -439,6 +439,23 @@ class MemoryGroupStore implements GroupStateStore {
       _messages[groupId]?[messageId];
 
   @override
+  Future<void> deleteForMe(String groupId, String messageId) async {
+    final m = _messages[groupId]?[messageId];
+    if (m == null) return;
+    _messages[groupId]![messageId] = GroupStoredMessage(
+      groupId: groupId,
+      messageId: messageId,
+      createdAtMicros: m.createdAtMicros,
+      mine: m.mine,
+      epoch: m.epoch,
+      generation: m.generation,
+      state: GroupMessageLocalState.removed,
+      senderDeviceId: m.senderDeviceId,
+      expired: true,
+    );
+  }
+
+  @override
   Future<void> putMessage(GroupStoredMessage message) async =>
       (_messages[message.groupId] ??= {})[message.messageId] = message;
 

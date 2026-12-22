@@ -159,4 +159,15 @@ void main() {
     }
     expect((await store.newestTimer('g'))!.messageId, 't2');
   });
+
+  test('delete for me wipes the text here and leaves the row out of the '
+      'feed; a message that is not here changes nothing', () async {
+    await message();
+    await store.write(() => store.deleteForMe('g', 'other'));
+    expect((await store.message('g', 'm'))!.content, isNotNull);
+    await store.write(() => store.deleteForMe('g', 'm'));
+    final row = (await store.message('g', 'm'))!;
+    expect((row.content, row.originalContent, row.expired), (null, null, true));
+    expect(await store.messages('g'), isEmpty);
+  });
 }
