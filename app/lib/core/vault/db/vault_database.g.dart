@@ -2937,6 +2937,76 @@ class $VaultMessagesTable extends VaultMessages
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _targetMessageIdMeta = const VerificationMeta(
+    'targetMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> targetMessageId = GeneratedColumn<String>(
+    'target_message_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _controlSenderMeta = const VerificationMeta(
+    'controlSender',
+  );
+  @override
+  late final GeneratedColumn<String> controlSender = GeneratedColumn<String>(
+    'control_sender',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _controlStateMeta = const VerificationMeta(
+    'controlState',
+  );
+  @override
+  late final GeneratedColumn<int> controlState = GeneratedColumn<int>(
+    'control_state',
+    aliasedName,
+    false,
+    check: () => ComparableExpr(controlState).isBetweenValues(0, 2),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _pendingUntilMeta = const VerificationMeta(
+    'pendingUntil',
+  );
+  @override
+  late final GeneratedColumn<int> pendingUntil = GeneratedColumn<int>(
+    'pending_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _editSlotMeta = const VerificationMeta(
+    'editSlot',
+  );
+  @override
+  late final GeneratedColumn<int> editSlot = GeneratedColumn<int>(
+    'edit_slot',
+    aliasedName,
+    true,
+    check: () => ComparableExpr(editSlot).isBetweenValues(1, 5),
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _originalContentMeta = const VerificationMeta(
+    'originalContent',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> originalContent =
+      GeneratedColumn<Uint8List>(
+        'original_content',
+        aliasedName,
+        true,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     conversationId,
@@ -2958,6 +3028,12 @@ class $VaultMessagesTable extends VaultMessages
     deliveredAt,
     seenAt,
     controlKind,
+    targetMessageId,
+    controlSender,
+    controlState,
+    pendingUntil,
+    editSlot,
+    originalContent,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3117,6 +3193,57 @@ class $VaultMessagesTable extends VaultMessages
         ),
       );
     }
+    if (data.containsKey('target_message_id')) {
+      context.handle(
+        _targetMessageIdMeta,
+        targetMessageId.isAcceptableOrUnknown(
+          data['target_message_id']!,
+          _targetMessageIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('control_sender')) {
+      context.handle(
+        _controlSenderMeta,
+        controlSender.isAcceptableOrUnknown(
+          data['control_sender']!,
+          _controlSenderMeta,
+        ),
+      );
+    }
+    if (data.containsKey('control_state')) {
+      context.handle(
+        _controlStateMeta,
+        controlState.isAcceptableOrUnknown(
+          data['control_state']!,
+          _controlStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pending_until')) {
+      context.handle(
+        _pendingUntilMeta,
+        pendingUntil.isAcceptableOrUnknown(
+          data['pending_until']!,
+          _pendingUntilMeta,
+        ),
+      );
+    }
+    if (data.containsKey('edit_slot')) {
+      context.handle(
+        _editSlotMeta,
+        editSlot.isAcceptableOrUnknown(data['edit_slot']!, _editSlotMeta),
+      );
+    }
+    if (data.containsKey('original_content')) {
+      context.handle(
+        _originalContentMeta,
+        originalContent.isAcceptableOrUnknown(
+          data['original_content']!,
+          _originalContentMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3202,6 +3329,30 @@ class $VaultMessagesTable extends VaultMessages
         DriftSqlType.int,
         data['${effectivePrefix}control_kind'],
       )!,
+      targetMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_message_id'],
+      ),
+      controlSender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}control_sender'],
+      ),
+      controlState: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}control_state'],
+      )!,
+      pendingUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pending_until'],
+      ),
+      editSlot: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}edit_slot'],
+      ),
+      originalContent: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}original_content'],
+      ),
     );
   }
 
@@ -3267,6 +3418,26 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
   /// message kind (delete, edit, receipt, ttlUpdate, reaction) stored for
   /// idempotency/dedup and excluded from visible thread pagination.
   final int controlKind;
+
+  /// Clear (version 4): the message a control row is about, or NULL.
+  final String? targetMessageId;
+
+  /// Clear (version 4): lower-case hex of the control's authenticated sender
+  /// device id (as `vault_members.device_id`), or NULL.
+  final String? controlSender;
+
+  /// Clear (version 4): 0 = done, 1 = waiting for its target, 2 = dropped.
+  final int controlState;
+
+  /// Clear (version 4): when a waiting control is dropped (microseconds).
+  final int? pendingUntil;
+
+  /// Clear (version 4): 1 to 5 for an applied edit, else NULL.
+  final int? editSlot;
+
+  /// Sealed (version 4): the content as first received, set by the first
+  /// edit; NULL while never edited.
+  final Uint8List? originalContent;
   const VaultMessageRow({
     required this.conversationId,
     required this.messageId,
@@ -3287,6 +3458,12 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     this.deliveredAt,
     this.seenAt,
     required this.controlKind,
+    this.targetMessageId,
+    this.controlSender,
+    required this.controlState,
+    this.pendingUntil,
+    this.editSlot,
+    this.originalContent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3324,6 +3501,22 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       map['seen_at'] = Variable<int>(seenAt);
     }
     map['control_kind'] = Variable<int>(controlKind);
+    if (!nullToAbsent || targetMessageId != null) {
+      map['target_message_id'] = Variable<String>(targetMessageId);
+    }
+    if (!nullToAbsent || controlSender != null) {
+      map['control_sender'] = Variable<String>(controlSender);
+    }
+    map['control_state'] = Variable<int>(controlState);
+    if (!nullToAbsent || pendingUntil != null) {
+      map['pending_until'] = Variable<int>(pendingUntil);
+    }
+    if (!nullToAbsent || editSlot != null) {
+      map['edit_slot'] = Variable<int>(editSlot);
+    }
+    if (!nullToAbsent || originalContent != null) {
+      map['original_content'] = Variable<Uint8List>(originalContent);
+    }
     return map;
   }
 
@@ -3360,6 +3553,22 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           ? const Value.absent()
           : Value(seenAt),
       controlKind: Value(controlKind),
+      targetMessageId: targetMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetMessageId),
+      controlSender: controlSender == null && nullToAbsent
+          ? const Value.absent()
+          : Value(controlSender),
+      controlState: Value(controlState),
+      pendingUntil: pendingUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingUntil),
+      editSlot: editSlot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(editSlot),
+      originalContent: originalContent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(originalContent),
     );
   }
 
@@ -3388,6 +3597,12 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
       seenAt: serializer.fromJson<int?>(json['seenAt']),
       controlKind: serializer.fromJson<int>(json['controlKind']),
+      targetMessageId: serializer.fromJson<String?>(json['targetMessageId']),
+      controlSender: serializer.fromJson<String?>(json['controlSender']),
+      controlState: serializer.fromJson<int>(json['controlState']),
+      pendingUntil: serializer.fromJson<int?>(json['pendingUntil']),
+      editSlot: serializer.fromJson<int?>(json['editSlot']),
+      originalContent: serializer.fromJson<Uint8List?>(json['originalContent']),
     );
   }
   @override
@@ -3413,6 +3628,12 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       'deliveredAt': serializer.toJson<int?>(deliveredAt),
       'seenAt': serializer.toJson<int?>(seenAt),
       'controlKind': serializer.toJson<int>(controlKind),
+      'targetMessageId': serializer.toJson<String?>(targetMessageId),
+      'controlSender': serializer.toJson<String?>(controlSender),
+      'controlState': serializer.toJson<int>(controlState),
+      'pendingUntil': serializer.toJson<int?>(pendingUntil),
+      'editSlot': serializer.toJson<int?>(editSlot),
+      'originalContent': serializer.toJson<Uint8List?>(originalContent),
     };
   }
 
@@ -3436,6 +3657,12 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     Value<int?> deliveredAt = const Value.absent(),
     Value<int?> seenAt = const Value.absent(),
     int? controlKind,
+    Value<String?> targetMessageId = const Value.absent(),
+    Value<String?> controlSender = const Value.absent(),
+    int? controlState,
+    Value<int?> pendingUntil = const Value.absent(),
+    Value<int?> editSlot = const Value.absent(),
+    Value<Uint8List?> originalContent = const Value.absent(),
   }) => VaultMessageRow(
     conversationId: conversationId ?? this.conversationId,
     messageId: messageId ?? this.messageId,
@@ -3458,6 +3685,18 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
     seenAt: seenAt.present ? seenAt.value : this.seenAt,
     controlKind: controlKind ?? this.controlKind,
+    targetMessageId: targetMessageId.present
+        ? targetMessageId.value
+        : this.targetMessageId,
+    controlSender: controlSender.present
+        ? controlSender.value
+        : this.controlSender,
+    controlState: controlState ?? this.controlState,
+    pendingUntil: pendingUntil.present ? pendingUntil.value : this.pendingUntil,
+    editSlot: editSlot.present ? editSlot.value : this.editSlot,
+    originalContent: originalContent.present
+        ? originalContent.value
+        : this.originalContent,
   );
   VaultMessageRow copyWithCompanion(VaultMessagesCompanion data) {
     return VaultMessageRow(
@@ -3496,6 +3735,22 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
       controlKind: data.controlKind.present
           ? data.controlKind.value
           : this.controlKind,
+      targetMessageId: data.targetMessageId.present
+          ? data.targetMessageId.value
+          : this.targetMessageId,
+      controlSender: data.controlSender.present
+          ? data.controlSender.value
+          : this.controlSender,
+      controlState: data.controlState.present
+          ? data.controlState.value
+          : this.controlState,
+      pendingUntil: data.pendingUntil.present
+          ? data.pendingUntil.value
+          : this.pendingUntil,
+      editSlot: data.editSlot.present ? data.editSlot.value : this.editSlot,
+      originalContent: data.originalContent.present
+          ? data.originalContent.value
+          : this.originalContent,
     );
   }
 
@@ -3520,13 +3775,19 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           ..write('deliveryState: $deliveryState, ')
           ..write('deliveredAt: $deliveredAt, ')
           ..write('seenAt: $seenAt, ')
-          ..write('controlKind: $controlKind')
+          ..write('controlKind: $controlKind, ')
+          ..write('targetMessageId: $targetMessageId, ')
+          ..write('controlSender: $controlSender, ')
+          ..write('controlState: $controlState, ')
+          ..write('pendingUntil: $pendingUntil, ')
+          ..write('editSlot: $editSlot, ')
+          ..write('originalContent: $originalContent')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     conversationId,
     messageId,
     sortKey,
@@ -3546,7 +3807,13 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
     deliveredAt,
     seenAt,
     controlKind,
-  );
+    targetMessageId,
+    controlSender,
+    controlState,
+    pendingUntil,
+    editSlot,
+    $driftBlobEquality.hash(originalContent),
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3572,7 +3839,16 @@ class VaultMessageRow extends DataClass implements Insertable<VaultMessageRow> {
           other.deliveryState == this.deliveryState &&
           other.deliveredAt == this.deliveredAt &&
           other.seenAt == this.seenAt &&
-          other.controlKind == this.controlKind);
+          other.controlKind == this.controlKind &&
+          other.targetMessageId == this.targetMessageId &&
+          other.controlSender == this.controlSender &&
+          other.controlState == this.controlState &&
+          other.pendingUntil == this.pendingUntil &&
+          other.editSlot == this.editSlot &&
+          $driftBlobEquality.equals(
+            other.originalContent,
+            this.originalContent,
+          ));
 }
 
 class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
@@ -3595,6 +3871,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
   final Value<int?> deliveredAt;
   final Value<int?> seenAt;
   final Value<int> controlKind;
+  final Value<String?> targetMessageId;
+  final Value<String?> controlSender;
+  final Value<int> controlState;
+  final Value<int?> pendingUntil;
+  final Value<int?> editSlot;
+  final Value<Uint8List?> originalContent;
   final Value<int> rowid;
   const VaultMessagesCompanion({
     this.conversationId = const Value.absent(),
@@ -3616,6 +3898,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     this.deliveredAt = const Value.absent(),
     this.seenAt = const Value.absent(),
     this.controlKind = const Value.absent(),
+    this.targetMessageId = const Value.absent(),
+    this.controlSender = const Value.absent(),
+    this.controlState = const Value.absent(),
+    this.pendingUntil = const Value.absent(),
+    this.editSlot = const Value.absent(),
+    this.originalContent = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   VaultMessagesCompanion.insert({
@@ -3638,6 +3926,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     this.deliveredAt = const Value.absent(),
     this.seenAt = const Value.absent(),
     this.controlKind = const Value.absent(),
+    this.targetMessageId = const Value.absent(),
+    this.controlSender = const Value.absent(),
+    this.controlState = const Value.absent(),
+    this.pendingUntil = const Value.absent(),
+    this.editSlot = const Value.absent(),
+    this.originalContent = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : conversationId = Value(conversationId),
        messageId = Value(messageId),
@@ -3666,6 +3960,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     Expression<int>? deliveredAt,
     Expression<int>? seenAt,
     Expression<int>? controlKind,
+    Expression<String>? targetMessageId,
+    Expression<String>? controlSender,
+    Expression<int>? controlState,
+    Expression<int>? pendingUntil,
+    Expression<int>? editSlot,
+    Expression<Uint8List>? originalContent,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3688,6 +3988,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
       if (deliveredAt != null) 'delivered_at': deliveredAt,
       if (seenAt != null) 'seen_at': seenAt,
       if (controlKind != null) 'control_kind': controlKind,
+      if (targetMessageId != null) 'target_message_id': targetMessageId,
+      if (controlSender != null) 'control_sender': controlSender,
+      if (controlState != null) 'control_state': controlState,
+      if (pendingUntil != null) 'pending_until': pendingUntil,
+      if (editSlot != null) 'edit_slot': editSlot,
+      if (originalContent != null) 'original_content': originalContent,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3712,6 +4018,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     Value<int?>? deliveredAt,
     Value<int?>? seenAt,
     Value<int>? controlKind,
+    Value<String?>? targetMessageId,
+    Value<String?>? controlSender,
+    Value<int>? controlState,
+    Value<int?>? pendingUntil,
+    Value<int?>? editSlot,
+    Value<Uint8List?>? originalContent,
     Value<int>? rowid,
   }) {
     return VaultMessagesCompanion(
@@ -3734,6 +4046,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
       deliveredAt: deliveredAt ?? this.deliveredAt,
       seenAt: seenAt ?? this.seenAt,
       controlKind: controlKind ?? this.controlKind,
+      targetMessageId: targetMessageId ?? this.targetMessageId,
+      controlSender: controlSender ?? this.controlSender,
+      controlState: controlState ?? this.controlState,
+      pendingUntil: pendingUntil ?? this.pendingUntil,
+      editSlot: editSlot ?? this.editSlot,
+      originalContent: originalContent ?? this.originalContent,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3798,6 +4116,24 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
     if (controlKind.present) {
       map['control_kind'] = Variable<int>(controlKind.value);
     }
+    if (targetMessageId.present) {
+      map['target_message_id'] = Variable<String>(targetMessageId.value);
+    }
+    if (controlSender.present) {
+      map['control_sender'] = Variable<String>(controlSender.value);
+    }
+    if (controlState.present) {
+      map['control_state'] = Variable<int>(controlState.value);
+    }
+    if (pendingUntil.present) {
+      map['pending_until'] = Variable<int>(pendingUntil.value);
+    }
+    if (editSlot.present) {
+      map['edit_slot'] = Variable<int>(editSlot.value);
+    }
+    if (originalContent.present) {
+      map['original_content'] = Variable<Uint8List>(originalContent.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3826,6 +4162,12 @@ class VaultMessagesCompanion extends UpdateCompanion<VaultMessageRow> {
           ..write('deliveredAt: $deliveredAt, ')
           ..write('seenAt: $seenAt, ')
           ..write('controlKind: $controlKind, ')
+          ..write('targetMessageId: $targetMessageId, ')
+          ..write('controlSender: $controlSender, ')
+          ..write('controlState: $controlState, ')
+          ..write('pendingUntil: $pendingUntil, ')
+          ..write('editSlot: $editSlot, ')
+          ..write('originalContent: $originalContent, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4997,6 +5339,22 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     'vault_messages_by_expires',
     'CREATE INDEX vault_messages_by_expires ON vault_messages (expires_at)',
   );
+  late final Index vaultMessagesByTarget = Index(
+    'vault_messages_by_target',
+    'CREATE INDEX IF NOT EXISTS vault_messages_by_target ON vault_messages (conversation_id, target_message_id) WHERE target_message_id IS NOT NULL',
+  );
+  late final Index vaultMessagesEditSlot = Index(
+    'vault_messages_edit_slot',
+    'CREATE UNIQUE INDEX IF NOT EXISTS vault_messages_edit_slot ON vault_messages (conversation_id, target_message_id, edit_slot) WHERE edit_slot IS NOT NULL',
+  );
+  late final Index vaultMessagesPending = Index(
+    'vault_messages_pending',
+    'CREATE INDEX IF NOT EXISTS vault_messages_pending ON vault_messages (conversation_id, control_sender, sort_key) WHERE control_state = 1',
+  );
+  late final Index vaultMessagesPendingUntil = Index(
+    'vault_messages_pending_until',
+    'CREATE INDEX IF NOT EXISTS vault_messages_pending_until ON vault_messages (pending_until) WHERE pending_until IS NOT NULL',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5014,6 +5372,10 @@ abstract class _$VaultDatabase extends GeneratedDatabase {
     vaultSettings,
     vaultMessagesBySort,
     vaultMessagesByExpires,
+    vaultMessagesByTarget,
+    vaultMessagesEditSlot,
+    vaultMessagesPending,
+    vaultMessagesPendingUntil,
   ];
 }
 
@@ -6562,6 +6924,12 @@ typedef $$VaultMessagesTableCreateCompanionBuilder =
       Value<int?> deliveredAt,
       Value<int?> seenAt,
       Value<int> controlKind,
+      Value<String?> targetMessageId,
+      Value<String?> controlSender,
+      Value<int> controlState,
+      Value<int?> pendingUntil,
+      Value<int?> editSlot,
+      Value<Uint8List?> originalContent,
       Value<int> rowid,
     });
 typedef $$VaultMessagesTableUpdateCompanionBuilder =
@@ -6585,6 +6953,12 @@ typedef $$VaultMessagesTableUpdateCompanionBuilder =
       Value<int?> deliveredAt,
       Value<int?> seenAt,
       Value<int> controlKind,
+      Value<String?> targetMessageId,
+      Value<String?> controlSender,
+      Value<int> controlState,
+      Value<int?> pendingUntil,
+      Value<int?> editSlot,
+      Value<Uint8List?> originalContent,
       Value<int> rowid,
     });
 
@@ -6689,6 +7063,36 @@ class $$VaultMessagesTableFilterComposer
 
   ColumnFilters<int> get controlKind => $composableBuilder(
     column: $table.controlKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetMessageId => $composableBuilder(
+    column: $table.targetMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get controlSender => $composableBuilder(
+    column: $table.controlSender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get controlState => $composableBuilder(
+    column: $table.controlState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pendingUntil => $composableBuilder(
+    column: $table.pendingUntil,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get editSlot => $composableBuilder(
+    column: $table.editSlot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get originalContent => $composableBuilder(
+    column: $table.originalContent,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6796,6 +7200,36 @@ class $$VaultMessagesTableOrderingComposer
     column: $table.controlKind,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get targetMessageId => $composableBuilder(
+    column: $table.targetMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get controlSender => $composableBuilder(
+    column: $table.controlSender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get controlState => $composableBuilder(
+    column: $table.controlState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pendingUntil => $composableBuilder(
+    column: $table.pendingUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get editSlot => $composableBuilder(
+    column: $table.editSlot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get originalContent => $composableBuilder(
+    column: $table.originalContent,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$VaultMessagesTableAnnotationComposer
@@ -6879,6 +7313,34 @@ class $$VaultMessagesTableAnnotationComposer
     column: $table.controlKind,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get targetMessageId => $composableBuilder(
+    column: $table.targetMessageId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get controlSender => $composableBuilder(
+    column: $table.controlSender,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get controlState => $composableBuilder(
+    column: $table.controlState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get pendingUntil => $composableBuilder(
+    column: $table.pendingUntil,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get editSlot =>
+      $composableBuilder(column: $table.editSlot, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get originalContent => $composableBuilder(
+    column: $table.originalContent,
+    builder: (column) => column,
+  );
 }
 
 class $$VaultMessagesTableTableManager
@@ -6937,6 +7399,12 @@ class $$VaultMessagesTableTableManager
                 Value<int?> deliveredAt = const Value.absent(),
                 Value<int?> seenAt = const Value.absent(),
                 Value<int> controlKind = const Value.absent(),
+                Value<String?> targetMessageId = const Value.absent(),
+                Value<String?> controlSender = const Value.absent(),
+                Value<int> controlState = const Value.absent(),
+                Value<int?> pendingUntil = const Value.absent(),
+                Value<int?> editSlot = const Value.absent(),
+                Value<Uint8List?> originalContent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VaultMessagesCompanion(
                 conversationId: conversationId,
@@ -6958,6 +7426,12 @@ class $$VaultMessagesTableTableManager
                 deliveredAt: deliveredAt,
                 seenAt: seenAt,
                 controlKind: controlKind,
+                targetMessageId: targetMessageId,
+                controlSender: controlSender,
+                controlState: controlState,
+                pendingUntil: pendingUntil,
+                editSlot: editSlot,
+                originalContent: originalContent,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6981,6 +7455,12 @@ class $$VaultMessagesTableTableManager
                 Value<int?> deliveredAt = const Value.absent(),
                 Value<int?> seenAt = const Value.absent(),
                 Value<int> controlKind = const Value.absent(),
+                Value<String?> targetMessageId = const Value.absent(),
+                Value<String?> controlSender = const Value.absent(),
+                Value<int> controlState = const Value.absent(),
+                Value<int?> pendingUntil = const Value.absent(),
+                Value<int?> editSlot = const Value.absent(),
+                Value<Uint8List?> originalContent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => VaultMessagesCompanion.insert(
                 conversationId: conversationId,
@@ -7002,6 +7482,12 @@ class $$VaultMessagesTableTableManager
                 deliveredAt: deliveredAt,
                 seenAt: seenAt,
                 controlKind: controlKind,
+                targetMessageId: targetMessageId,
+                controlSender: controlSender,
+                controlState: controlState,
+                pendingUntil: pendingUntil,
+                editSlot: editSlot,
+                originalContent: originalContent,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -391,6 +391,10 @@ class _DriftVaultTx implements VaultTx {
     final sealedContent = content == null
         ? null
         : await _vault._seal(_tMessages, 'content', key, content);
+    final original = visible ? m.originalContent : null;
+    final sealedOriginal = original == null
+        ? null
+        : await _vault._seal(_tMessages, 'original_content', key, original);
     final sender = m.senderDeviceId;
     final sealedSender = sender == null
         ? null
@@ -419,8 +423,173 @@ class _DriftVaultTx implements VaultTx {
             deliveredAt: Value(m.deliveredAtMicros),
             seenAt: Value(m.seenAtMicros),
             controlKind: Value(m.controlKind),
+            targetMessageId: Value(m.targetMessageId),
+            controlSender: Value(m.controlSender),
+            controlState: Value(m.controlState),
+            pendingUntil: Value(m.pendingUntilMicros),
+            editSlot: Value(m.editSlot),
+            // Null keeps the stored original: callers that copy a row do not
+            // carry it.
+            originalContent: visible && original == null
+                ? const Value.absent()
+                : Value(sealedOriginal),
           ),
         );
+    if (!visible) await _wipeEditsOf(m.conversationId, m.messageId);
+  }
+
+  /// The text of every edit of [messageId], waiting ones included.
+  Future<void> _wipeEditsOf(String conversationId, String messageId) =>
+      _db.customUpdate(
+        'UPDATE vault_messages SET $_kWipedControl, '
+        'control_state = CASE control_state WHEN 1 THEN 2 '
+        'ELSE control_state END '
+        'WHERE conversation_id = ? AND target_message_id = ? '
+        'AND control_kind = ${StoredMessageControlKind.edit}',
+        variables: [
+          Variable.withString(conversationId),
+          Variable.withString(messageId),
+        ],
+        updates: {_db.vaultMessages},
+      );
+
+  /// What a control row loses when its content goes.
+  static const String _kWipedControl =
+      "content = NULL, original_content = NULL, state = 'removed', "
+      "check_state = 'ok', expires_at = NULL, pending_until = NULL";
+
+  @override
+  Future<void> markControl(
+    String conversationId,
+    String messageId, {
+    required String targetMessageId,
+    String? controlSender,
+    int controlState = StoredControlState.done,
+    int? pendingUntilMicros,
+    int? editSlot,
+    int? expiresAtMicros,
+  }) async {
+    _check();
+    if ((controlState == StoredControlState.waiting) !=
+        (pendingUntilMicros != null)) {
+      throw ArgumentError('A waiting control, and only one, has an end.');
+    }
+    await (_db.update(_db.vaultMessages)..where(
+          (t) =>
+              t.conversationId.equals(conversationId) &
+              t.messageId.equals(messageId),
+        ))
+        .write(
+          VaultMessagesCompanion(
+            targetMessageId: Value(targetMessageId),
+            controlSender: controlSender == null
+                ? const Value.absent()
+                : Value(controlSender),
+            controlState: Value(controlState),
+            pendingUntil: Value(pendingUntilMicros),
+            editSlot: Value(editSlot),
+            expiresAt: Value(expiresAtMicros),
+          ),
+        );
+  }
+
+  @override
+  Future<void> wipeControl(
+    String conversationId,
+    String messageId, {
+    int controlState = StoredControlState.done,
+  }) async {
+    _check();
+    await _db.customUpdate(
+      'UPDATE vault_messages SET $_kWipedControl, edit_slot = NULL, '
+      'control_state = ? WHERE conversation_id = ? AND message_id = ? '
+      'AND control_kind <> 0',
+      variables: [
+        Variable.withInt(controlState),
+        Variable.withString(conversationId),
+        Variable.withString(messageId),
+      ],
+      updates: {_db.vaultMessages},
+    );
+  }
+
+  @override
+  Future<void> capWaiting(
+    String conversationId,
+    String sender, {
+    required int perSender,
+    required int perConversation,
+  }) async {
+    _check();
+    Future<void> dropOldest(String who, int count) async {
+      final rows = await _db
+          .customSelect(
+            'SELECT message_id FROM vault_messages WHERE conversation_id = ? '
+            'AND control_state = 1 AND control_sender = ? '
+            'ORDER BY sort_key LIMIT ?',
+            variables: [
+              Variable.withString(conversationId),
+              Variable.withString(who),
+              Variable.withInt(count),
+            ],
+            readsFrom: {_db.vaultMessages},
+          )
+          .get();
+      for (final r in rows) {
+        await wipeControl(
+          conversationId,
+          r.read<String>('message_id'),
+          controlState: StoredControlState.dropped,
+        );
+      }
+    }
+
+    // Per sender, most waiting first, then the longest waiting.
+    Future<List<(String, int)>> counts() async => [
+      for (final r
+          in await _db
+              .customSelect(
+                'SELECT control_sender, COUNT(*) AS n FROM vault_messages '
+                'WHERE conversation_id = ? AND control_state = 1 '
+                'GROUP BY control_sender ORDER BY n DESC, MIN(sort_key)',
+                variables: [Variable.withString(conversationId)],
+                readsFrom: {_db.vaultMessages},
+              )
+              .get())
+        (r.read<String>('control_sender'), r.read<int>('n')),
+    ];
+
+    for (final (who, n) in await counts()) {
+      if (who == sender && n > perSender) await dropOldest(who, n - perSender);
+    }
+    while (true) {
+      final now = await counts();
+      final total = now.fold(0, (sum, c) => sum + c.$2);
+      if (total <= perConversation) return;
+      await dropOldest(now.first.$1, 1);
+    }
+  }
+
+  @override
+  Future<int> wipeLeftoverEdits() async {
+    _check();
+    final originals = await _db.customUpdate(
+      'UPDATE vault_messages SET original_content = NULL '
+      "WHERE original_content IS NOT NULL AND state <> 'visible'",
+      updates: {_db.vaultMessages},
+    );
+    final edits = await _db.customUpdate(
+      'UPDATE vault_messages SET $_kWipedControl '
+      'WHERE target_message_id IS NOT NULL AND content IS NOT NULL '
+      'AND control_kind = ${StoredMessageControlKind.edit} '
+      'AND control_state <> 1 AND NOT EXISTS ('
+      'SELECT 1 FROM vault_messages AS t '
+      'WHERE t.conversation_id = vault_messages.conversation_id '
+      'AND t.message_id = vault_messages.target_message_id '
+      "AND t.state = 'visible')",
+      updates: {_db.vaultMessages},
+    );
+    return originals + edits;
   }
 
   @override
@@ -443,11 +612,13 @@ class _DriftVaultTx implements VaultTx {
           VaultMessagesCompanion(
             state: Value(state),
             content: const Value(null),
+            originalContent: const Value(null),
             // A check other than ok belongs to a visible message only.
             checkState: const Value(StoredMessageCheck.ok),
             expiresAt: const Value(null),
           ),
         );
+    await _wipeEditsOf(conversationId, messageId);
   }
 
   @override
@@ -466,10 +637,12 @@ class _DriftVaultTx implements VaultTx {
             deletedForMe: Value(1),
             state: Value(StoredMessageState.removed),
             content: Value(null),
+            originalContent: Value(null),
             checkState: Value(StoredMessageCheck.ok),
             expiresAt: Value(null),
           ),
         );
+    await _wipeEditsOf(conversationId, messageId);
   }
 
   @override
@@ -485,10 +658,12 @@ class _DriftVaultTx implements VaultTx {
             deletedForMe: Value(1),
             state: Value(StoredMessageState.removed),
             content: Value(null),
+            originalContent: Value(null),
             checkState: Value(StoredMessageCheck.ok),
             expiresAt: Value(null),
           ),
         );
+    await _wipeEditsOf(conversationId, messageId);
   }
 
   @override
@@ -606,6 +781,8 @@ class _DriftVaultTx implements VaultTx {
       );
     }
     await query.go();
+    // An edit sent after the bound whose message was before it.
+    if (upToCreatedAtMicros != null) await wipeLeftoverEdits();
   }
 
   @override
@@ -723,6 +900,18 @@ class _DriftVaultTx implements VaultTx {
           ..retain(live.toSet())
           ..hold(key, until, delay);
     await putSetting(OutboxRetryHolds.settingKey, holds.encode());
+  }
+
+  @override
+  Future<void> deleteSettings(String prefix) async {
+    _check();
+    if (prefix.isEmpty) throw ArgumentError.value(prefix, 'prefix', 'empty');
+    await _db.customUpdate(
+      'DELETE FROM vault_settings WHERE substr(setting_key, 1, ?) = ?',
+      variables: [Variable.withInt(prefix.length), Variable.withString(prefix)],
+      updates: {_db.vaultSettings},
+      updateKind: UpdateKind.delete,
+    );
   }
 
   @override
