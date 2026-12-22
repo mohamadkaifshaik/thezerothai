@@ -55,6 +55,7 @@ import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
 import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
+import '../domain/message_replies.dart';
 import '../domain/message_search.dart';
 import '../domain/message_text_rules.dart';
 import '../domain/messaging_feature_flag.dart'
@@ -63,6 +64,7 @@ import '../domain/messaging_feature_gate.dart';
 import '../domain/thread_poller.dart';
 import '../domain/thread_push_coverage.dart';
 import '../../../core/vault/vault_status.dart';
+import '../domain/e2ee/conversation/thread_view.dart' show quoteOfEntry;
 import '../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../domain/e2ee/device/encryption_access.dart';
 import '../domain/e2ee/device/encryption_device.dart';
@@ -99,7 +101,9 @@ import 'widgets/messaging_access_builder.dart';
 import 'widgets/outgoing_bubble.dart';
 import 'widgets/request_banner.dart';
 import 'widgets/thread_info_sheet.dart';
+import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
+import 'thread_replies.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../../shared/widgets/primitives/overlays/app_dialog.dart';
 
@@ -269,6 +273,8 @@ class ThreadScreen extends StatelessWidget {
                 encryptionRequired: e2eeRequiredOf(onboarding),
                 // Longer messages (audit PR 3.5) while the chat is encrypted.
                 encryptedChat: () => thread.state.encrypted || thread.isMls,
+                replyable: (id) =>
+                    replyTarget(thread.state.entries, id) != null,
                 repository: context.read<MessagingRepository>(),
                 conversationId: conversationId,
                 outbox: context.read<MessagingRepository>().outbox,
@@ -353,7 +359,7 @@ enum _MenuAction { viewProfile, encryption, timer, block, report, delete }
 
 /// How the thread names the peer in its copy: the display name, else the
 /// `@handle`, else '' (the copy's own fallback applies).
-String _peerLabel(common.AuthorSnapshot? peer) {
+String peerLabel(common.AuthorSnapshot? peer) {
   if (peer == null) return '';
   if (peer.displayName.isNotEmpty) return peer.displayName;
   return peer.handle.isEmpty ? '' : '@${peer.handle}';
@@ -441,8 +447,12 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
 
   /// Scrolls to [id] and highlights it. Pages back while the thread does not
   /// hold it (bounded); a message older than the 200 this device keeps for the
-  /// chat cannot be reached, which is said, not hidden.
-  Future<void> _reveal(String id) async {
+  /// chat cannot be reached, which is said ([notReached]), not hidden.
+  Future<void> _reveal(
+    String id, {
+    String notReached =
+        'That message is older than this device keeps for the chat.',
+  }) async {
     if (_revealing || !mounted) return;
     _revealing = true;
     try {
@@ -464,13 +474,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
       if (!held()) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text(
-                'That message is older than this device keeps for the chat.',
-              ),
-            ),
-          );
+          ..showSnackBar(SnackBar(content: Text(notReached)));
         return;
       }
       setState(() => _highlightId = id);
@@ -879,7 +883,7 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
           showConversationEncryption(
             context,
             conversationId: cubit.conversationId,
-            peerName: _peerLabel(conversation.peer),
+            peerName: peerLabel(conversation.peer),
             initialSecurity: cubit.state.security,
             securityChanges: cubit.stream.map((s) => s.security),
             initialEntries: cubit.state.entries,
@@ -950,9 +954,13 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   /// encrypted yet then says `kRequiredNoteText`.
   bool _encryptionRequired = false;
 
-  bool _searchFlag(BuildContext context) {
+  /// The `dm_replies` flag, read in [build] too: whether a reply can be
+  /// started here.
+  bool _repliesEnabled = false;
+
+  static bool _flag(BuildContext context, String feature) {
     try {
-      return isFeatureEnabled(context, kFeatureMessageSearch);
+      return isFeatureEnabled(context, feature);
     } on ProviderNotFoundException {
       return false;
     }
@@ -1008,7 +1016,8 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     // Read here: `select` is only allowed in `build`, not in a builder.
     final graphEnabled = isFeatureEnabled(context, kFeatureGraph);
     final reportsEnabled = isFeatureEnabled(context, kFeatureReports);
-    _searchEnabled = _searchFlag(context);
+    _searchEnabled = _flag(context, kFeatureMessageSearch);
+    _repliesEnabled = _flag(context, kFeatureDmReplies);
     _encryptionRequired = context.select(
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );

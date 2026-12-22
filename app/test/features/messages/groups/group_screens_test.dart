@@ -20,6 +20,7 @@ import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_input_bar.dart';
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -649,6 +650,31 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
       expect(find.text('Replying to Ada'), findsOneWidget);
+    });
+
+    testWidgets('a mouse, and R on a focused message, start a reply; Escape '
+        'leaves it', (tester) async {
+      await pumpThread(
+        tester,
+        GroupThread(group: aGroup(), items: [textItem('m1', 'hi')]),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('hi')));
+      await tester.pump();
+      await tester.tap(find.byKey(MessageBubble.replyKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Replying to Ada'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Replying to Ada'), findsNothing);
+
+      Focus.of(tester.element(find.text('hi'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.pumpAndSettle();
+      expect(find.text('Replying to Ada'), findsOneWidget);
+      await mouse.removePointer();
     });
 
     testWidgets('a short swipe does not reply', (tester) async {

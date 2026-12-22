@@ -89,7 +89,8 @@ bool get messageEnterSends =>
 ///
 /// - Enter sends and Shift+Enter adds a line on the web and desktop
 ///   ([messageEnterSends]); Ctrl+Enter or Cmd+Enter sends everywhere; an
-///   Enter that confirms an IME composition is left alone.
+///   Enter that confirms an IME composition is left alone. Escape is
+///   [onEscape].
 /// - [onSubmit] null turns Send (and the Enter shortcut) off.
 /// - [header] goes above the field (error and notice lines).
 ///
@@ -109,6 +110,7 @@ class MessageInputBar extends StatefulWidget {
     this.sendIcon,
     this.header = const [],
     this.focusNode,
+    this.onEscape,
     this.onAttach,
     this.attachBusy = false,
   });
@@ -147,6 +149,10 @@ class MessageInputBar extends StatefulWidget {
   /// field); else the bar's own.
   final FocusNode? focusNode;
 
+  /// Escape in the field leaves what the composer is in (a reply, an edit);
+  /// null leaves the key to the page.
+  final VoidCallback? onEscape;
+
   /// Sends a photo (an encrypted chat with photos on); null hides the button.
   final VoidCallback? onAttach;
 
@@ -170,6 +176,15 @@ class _MessageInputBarState extends State<MessageInputBar> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final key = event.logicalKey;
+    final escape = widget.onEscape;
+    if (key == LogicalKeyboardKey.escape && escape != null) {
+      final composing = widget.controller.value.composing;
+      if (composing.isValid && !composing.isCollapsed) {
+        return KeyEventResult.ignored; // The IME's own.
+      }
+      if (event is KeyDownEvent) escape();
+      return KeyEventResult.handled;
+    }
     if (key != LogicalKeyboardKey.enter &&
         key != LogicalKeyboardKey.numpadEnter) {
       return KeyEventResult.ignored;

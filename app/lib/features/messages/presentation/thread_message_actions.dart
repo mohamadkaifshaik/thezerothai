@@ -1,7 +1,7 @@
 part of 'thread_screen.dart';
 
 /// What the long-press menu of one message offers.
-enum _MessageAction { copy, edit, unsend, hide, report }
+enum _MessageAction { reply, copy, edit, unsend, hide, report }
 
 /// The message controls of a thread (edit, delete for everyone, delete for
 /// me, copy) and the disappearing-messages timer: the menus, the dialogs and
@@ -32,6 +32,10 @@ extension _ThreadMessageActions on _ThreadViewState {
           PopupMenuItem(
             value: a,
             child: switch (a) {
+              _MessageAction.reply => const AppMenuItemRow(
+                icon: Icons.reply,
+                label: kReplyLabel,
+              ),
               _MessageAction.copy => const AppMenuItemRow(
                 icon: Icons.copy_outlined,
                 label: kMessageCopyLabel,
@@ -92,6 +96,8 @@ extension _ThreadMessageActions on _ThreadViewState {
     );
     if (choice is! _MessageAction || !mounted) return;
     switch (choice) {
+      case _MessageAction.reply:
+        break; // Never offered: a plaintext message can't say it is one.
       case _MessageAction.copy:
         await _copyText(message.text);
       case _MessageAction.edit:
@@ -129,6 +135,7 @@ extension _ThreadMessageActions on _ThreadViewState {
     // No "Copy text" on an encrypted message: decrypted text is not put on
     // the clipboard without a security read.
     return [
+      if (_canReply(state, message)) _MessageAction.reply,
       if (port != null &&
           writable &&
           delivered &&
@@ -167,6 +174,24 @@ extension _ThreadMessageActions on _ThreadViewState {
       message.state == EncryptedMessageState.visible &&
       isConversationId(message.id) &&
       message.progress == SendProgress.delivered;
+
+  /// Whether a reply to [message] can be started now: the flag is on, the
+  /// composer is there and can send, and both sides have the message.
+  bool _canReply(ThreadState state, DecryptedMessage message) {
+    final conversation = state.conversation;
+    return _repliesEnabled &&
+        _encryptedPort != null &&
+        widget.composerBuilder != null &&
+        conversation != null &&
+        conversation.canReply &&
+        !state.readOnly &&
+        !isReceivedRequest(conversation) &&
+        (state.security?.canSend ?? false) &&
+        canReplyTo(message);
+  }
+
+  void _startReply(DecryptedMessage message) =>
+      context.read<MessageComposerCubit>().startReply(message.id);
 
   /// Sets the caller's reaction on [message] to [emoji], or takes it back
   /// when it already is [emoji].
@@ -210,6 +235,8 @@ extension _ThreadMessageActions on _ThreadViewState {
     }
     if (choice is! _MessageAction) return;
     switch (choice) {
+      case _MessageAction.reply:
+        _startReply(message);
       case _MessageAction.copy:
         await _copyText(message.text);
       case _MessageAction.edit:

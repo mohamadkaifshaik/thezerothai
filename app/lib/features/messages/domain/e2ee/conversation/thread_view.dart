@@ -197,20 +197,18 @@ ReplyQuote quoteOf(
   if (e.state != EncryptedMessageState.visible || e.check != MessageCheck.ok) {
     return gone;
   }
-  if (e.sharedPostId.isNotEmpty) {
-    return ReplyQuote(
-      messageId: messageId,
-      kind: ReplyQuoteKind.sharedPost,
-      mine: e.mine,
-    );
-  }
-  return ReplyQuote(
-    messageId: messageId,
-    kind: ReplyQuoteKind.text,
-    mine: e.mine,
-    text: snippetOf(e),
-  );
+  return quoteOfEntry(e);
 }
+
+/// What a reply to [e], a readable message, shows of it.
+ReplyQuote quoteOfEntry(DecryptedMessage e) => e.sharedPostId.isNotEmpty
+    ? ReplyQuote(messageId: e.id, kind: ReplyQuoteKind.sharedPost, mine: e.mine)
+    : ReplyQuote(
+        messageId: e.id,
+        kind: ReplyQuoteKind.text,
+        mine: e.mine,
+        text: snippetOf(e),
+      );
 
 /// The reactions of a conversation from its reaction control rows (any
 /// order), per target message id. Each side (the caller's devices, the

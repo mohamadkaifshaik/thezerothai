@@ -4,6 +4,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../bloc/message_composer_cubit.dart';
 import 'message_bubble.dart'
     show
+        BubbleQuote,
+        BubbleQuoteBlock,
         kBubbleMaxWidthFraction,
         messageBubbleDecoration,
         messageBubbleForeground,
@@ -29,6 +31,7 @@ class OutgoingBubble extends StatelessWidget {
     required this.message,
     required this.onRetry,
     this.topGap = AppSpacing.xs,
+    this.quote,
   });
 
   final OutgoingMessage message;
@@ -38,6 +41,9 @@ class OutgoingBubble extends StatelessWidget {
 
   /// The gap above (larger at the start of a group of own messages).
   final double topGap;
+
+  /// The message this one replies to.
+  final BubbleQuote? quote;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +58,14 @@ class OutgoingBubble extends StatelessWidget {
       tombstone: false,
       shape: shape,
     );
+    final quote = this.quote;
+    final text = Text(
+      message.text,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        color: messageBubbleForeground(context, own: true),
+        fontWeight: FontWeight.w600,
+      ),
+    );
     final bubble = Opacity(
       opacity: failed ? 1 : 0.6,
       child: DecoratedBox(
@@ -63,13 +77,22 @@ class OutgoingBubble extends StatelessWidget {
             horizontal: AppMessagesLayout.bubblePaddingH,
             vertical: AppMessagesLayout.bubblePaddingV,
           ),
-          child: Text(
-            message.text,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: messageBubbleForeground(context, own: true),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          child: quote == null
+              ? text
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BubbleQuoteBlock(
+                      quote: quote,
+                      own: true,
+                      foreground: messageBubbleForeground(context, own: true),
+                      onTap: null,
+                    ),
+                    const SizedBox(height: 6),
+                    text,
+                  ],
+                ),
         ),
       ),
     );

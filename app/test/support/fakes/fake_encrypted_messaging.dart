@@ -153,6 +153,9 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   /// The image of each send that carried one, by local id.
   final Map<String, pb.MessageMedia> sentMedia = {};
 
+  /// Runs at each `loadOlder` (a test sets the longer thread there).
+  void Function()? onLoadOlder;
+
   /// What each send that was a reply replies to, by local id.
   final Map<String, String> sentReplies = {};
   final List<String> removedDevices = [];
@@ -373,6 +376,7 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
   @override
   Future<void> loadOlder(ThreadRef ref) async {
     calls.add('loadOlder');
+    onLoadOlder?.call();
     _throwIfFailing();
   }
 
