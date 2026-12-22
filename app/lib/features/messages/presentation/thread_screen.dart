@@ -104,6 +104,7 @@ import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
 import 'thread/message_reveal.dart';
 import 'thread/open_message_link.dart';
+import 'thread/thread_visibility.dart';
 import 'thread/unsent_actions.dart';
 import 'thread_replies.dart';
 import '../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
@@ -432,12 +433,11 @@ class _ThreadView extends StatefulWidget {
   State<_ThreadView> createState() => _ThreadViewState();
 }
 
-class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
+class _ThreadViewState extends State<_ThreadView>
+    with WidgetsBindingObserver, ThreadVisibility {
   final ScrollController _controller = ScrollController();
   bool _blocking = false;
   late DateTime _now = widget.now ?? DateTime.now();
-  bool _appVisible = true;
-  bool _routeVisible = true;
   RelationshipCubit? _relationship;
 
   StreamSubscription<ThreadState>? _readyWait;
@@ -614,7 +614,6 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_onScroll);
     // A vault that becomes usable (or stops being) re-runs the cubit's rules.
     _vaultStatus = context.read<EncryptionDevice?>()?.vaultStatus
@@ -636,12 +635,8 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Covered by another page (the peer's profile): not visible, no polling.
-    _routeVisible = TickerMode.valuesOf(context).enabled;
-    _syncVisible();
-  }
+  void onVisible(bool visible) =>
+      context.read<ThreadCubit>().setVisible(visible);
 
   ValueListenable<VaultStatus>? _vaultStatus;
 
@@ -655,7 +650,6 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
     _jump.dispose();
     unawaited(_readyWait?.cancel());
     _sideColumn.dispose();
-    WidgetsBinding.instance.removeObserver(this);
     unawaited(_relationship?.close());
     _controller
       ..removeListener(_onScroll)
@@ -665,27 +659,11 @@ class _ThreadViewState extends State<_ThreadView> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // `inactive` is a system sheet or an unfocused desktop window: still on
-    // screen. Hidden (tab hidden on the web, app in the background) is not.
-    switch (state) {
-      case AppLifecycleState.resumed:
-        _appVisible = true;
-        if (mounted && widget.now == null) _now = DateTime.now();
-      case AppLifecycleState.hidden:
-      case AppLifecycleState.paused:
-      case AppLifecycleState.detached:
-        _appVisible = false;
-      case AppLifecycleState.inactive:
-        break;
+    if (state == AppLifecycleState.resumed && widget.now == null) {
+      _now = DateTime.now();
     }
-    if (mounted) {
-      setState(() {});
-      _syncVisible();
-    }
-  }
-
-  void _syncVisible() {
-    context.read<ThreadCubit>().setVisible(_appVisible && _routeVisible);
+    setState(() {});
+    super.didChangeAppLifecycleState(state);
   }
 
   void _onScroll() {

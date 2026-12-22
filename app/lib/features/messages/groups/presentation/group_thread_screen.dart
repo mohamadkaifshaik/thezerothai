@@ -19,8 +19,10 @@ import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
+import '../../presentation/thread/chat_photo_sender.dart';
 import '../../presentation/thread/message_reveal.dart';
 import '../../presentation/thread/open_message_link.dart';
+import '../../presentation/thread/thread_visibility.dart';
 import '../../presentation/thread/unsent_actions.dart';
 import '../../presentation/widgets/composer_banner.dart';
 import '../../presentation/widgets/chat_image.dart';
@@ -91,7 +93,7 @@ class GroupThreadScreen extends StatefulWidget {
 }
 
 class _GroupThreadScreenState extends State<GroupThreadScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, ThreadVisibility {
   final _controller = TextEditingController();
   final _scroll = ScrollController();
   final _composerFocus = FocusNode(debugLabel: 'group composer');
@@ -101,11 +103,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   GroupThreadItem? _replyTo;
   GroupThreadItem? _editing;
 
-  /// A photo is being prepared and uploaded.
-  bool _photoBusy = false;
-
-  /// Why the last photo did not go (above the field until the next try).
-  String? _photoError;
+  late final ChatPhotoSender _photo = ChatPhotoSender()
+    ..addListener(() => setState(() {}));
 
   /// Where the unread divider goes, fixed when the thread first arrives so
   /// marking it read (and later refreshes) does not move or hide it.
@@ -129,7 +128,6 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     _cubit = context.read<GroupThreadCubit>();
     _showDraft();
@@ -166,30 +164,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Covered by another page (the group's info): not on screen.
-    _routeVisible = TickerMode.valuesOf(context).enabled;
-    _syncVisible();
     _lendSideColumn(context.read<GroupThreadCubit>());
   }
 
-  bool _appVisible = true;
-  bool _routeVisible = true;
-
-  void _syncVisible() => _cubit.setVisible(_appVisible && _routeVisible);
-
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // `inactive` is a system sheet or an unfocused desktop window: still on
-    // screen.
-    if (state == AppLifecycleState.inactive) return;
-    _appVisible = state == AppLifecycleState.resumed;
-    _syncVisible();
-  }
+  void onVisible(bool visible) => _cubit.setVisible(visible);
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _jump.dispose();
+    _photo.dispose();
     _sideColumn.dispose();
     _scroll.dispose();
     _composerFocus.dispose();
@@ -292,17 +276,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
   /// text as its caption (encrypted groups only).
   Future<void> _sendPhoto(GroupThreadCubit cubit) async {
     final thread = cubit.state.thread;
-    if (thread == null || !thread.encrypted || _photoBusy) return;
-    setState(() {
-      _photoBusy = true;
-      _photoError = null;
-    });
-    try {
-      final media = await pickAndUploadChatImage(
-        context,
-        ChatScope.group(thread.group.id),
-      );
-      if (media == null || !mounted) return;
+    if (thread == null || !thread.encrypted) return;
+    await _photo.pick(context, ChatScope.group(thread.group.id), (media) async {
       final draft = analyzeMessageDraft(_controller.text, encrypted: true);
       final caption = draft.canPost ? photoCaptionOf(draft.text) : '';
       final ok = await cubit.sendPhoto(
@@ -310,20 +285,13 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         caption: caption,
         replyTo: _replyTo?.id ?? '',
       );
-      if (ok && mounted) {
-        setState(() {
-          if (caption.isNotEmpty) _controller.clear();
-          _replyTo = null;
-        });
-        _jumpToNewest();
-      }
-    } on ChatImageException catch (e) {
-      if (mounted) setState(() => _photoError = e.message);
-    } on Object {
-      if (mounted) setState(() => _photoError = ChatImageCopy.failed);
-    } finally {
-      if (mounted) setState(() => _photoBusy = false);
-    }
+      if (!ok || !mounted) return;
+      setState(() {
+        if (caption.isNotEmpty) _controller.clear();
+        _replyTo = null;
+      });
+      _jumpToNewest();
+    });
   }
 
   Future<void> _actions(
@@ -679,10 +647,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                   watchChatImages(context) != null
                               ? () => unawaited(_sendPhoto(cubit))
                               : null,
-                          attachBusy: _photoBusy,
+                          attachBusy: _photo.busy,
                           header: [
-                            if (_photoError != null)
-                              MessageInputErrorLine(text: _photoError!),
+                            if (_photo.error case final photoError?)
+                              MessageInputErrorLine(text: photoError),
                             if (_editing != null)
                               ComposerBanner(
                                 title: 'Editing message',

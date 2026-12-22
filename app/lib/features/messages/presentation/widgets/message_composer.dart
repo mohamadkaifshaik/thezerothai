@@ -12,6 +12,7 @@ import '../e2ee/encryption_error_messages.dart';
 import '../bloc/message_composer_cubit.dart';
 import '../bloc/thread_cubit.dart';
 import '../messaging_error_messages.dart';
+import '../thread/chat_photo_sender.dart';
 import '../thread_replies.dart';
 import '../thread_screen.dart'
     show ThreadReadOnlyLine, kMessagingReadOnlyText, peerLabel;
@@ -56,35 +57,16 @@ class MessageComposer extends StatefulWidget {
 class _MessageComposerState extends State<MessageComposer> {
   late final TextEditingController _controller;
 
-  /// A photo is being prepared and uploaded.
-  bool _photoBusy = false;
-
   final _focus = FocusNode(debugLabel: 'message composer');
 
-  /// Why the last photo did not go (shown above the field until the next).
-  String? _photoError;
+  late final ChatPhotoSender _photo = ChatPhotoSender()
+    ..addListener(() => setState(() {}));
 
   Future<void> _sendPhoto() async {
     final cubit = context.read<MessageComposerCubit>();
     final id = cubit.conversationId;
-    if (id == null || !cubit.canSendPhoto || _photoBusy) return;
-    setState(() {
-      _photoBusy = true;
-      _photoError = null;
-    });
-    try {
-      final media = await pickAndUploadChatImage(
-        context,
-        ChatScope.conversation(id),
-      );
-      if (media != null && mounted) await cubit.sendPhoto(media);
-    } on ChatImageException catch (e) {
-      if (mounted) setState(() => _photoError = e.message);
-    } on Object {
-      if (mounted) setState(() => _photoError = ChatImageCopy.failed);
-    } finally {
-      if (mounted) setState(() => _photoBusy = false);
-    }
+    if (id == null || !cubit.canSendPhoto) return;
+    await _photo.pick(context, ChatScope.conversation(id), cubit.sendPhoto);
   }
 
   @override
@@ -98,6 +80,7 @@ class _MessageComposerState extends State<MessageComposer> {
 
   @override
   void dispose() {
+    _photo.dispose();
     _focus.dispose();
     _controller.dispose();
     super.dispose();
@@ -158,7 +141,7 @@ class _MessageComposerState extends State<MessageComposer> {
           final photos = encrypted && watchChatImages(context) != null;
           return MessageInputBar(
             onAttach: photos && cubit.canSendPhoto ? _sendPhoto : null,
-            attachBusy: _photoBusy,
+            attachBusy: _photo.busy,
             controller: _controller,
             focusNode: _focus,
             onEscape: replying == null ? null : cubit.cancelReply,
@@ -175,8 +158,8 @@ class _MessageComposerState extends State<MessageComposer> {
                 )
               else if (error != null)
                 MessageInputErrorLine(text: messagingErrorMessage(error))
-              else if (_photoError != null)
-                MessageInputErrorLine(text: _photoError!)
+              else if (_photo.error case final photoError?)
+                MessageInputErrorLine(text: photoError)
               else if (state.refusedProblem != SendProblem.none)
                 _RefusalLine(
                   problem: state.refusedProblem,
