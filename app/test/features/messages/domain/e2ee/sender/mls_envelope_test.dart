@@ -21,8 +21,16 @@ void main() {
       ]);
     }
 
+    /// The first number from [from] that no type has yet.
+    int unused(int from) {
+      while (pb.MessageContentType.valueOf(from) != null) {
+        from++;
+      }
+      return from;
+    }
+
     test('below 64 is content to show', () {
-      for (final type in [8, 63]) {
+      for (final type in [unused(1), 63]) {
         final c = typed(type, text: 'caption');
         expect(unknownEnvelopeType(c), type);
         expect(isControlEnvelope(c), isFalse);
@@ -33,7 +41,7 @@ void main() {
     });
 
     test('64 and above is a control', () {
-      for (final type in [64, 200]) {
+      for (final type in [unused(64), 200]) {
         final c = typed(type);
         expect(isControlEnvelope(c), isTrue);
         expect(controlKindForEnvelope(c), StoredMessageControlKind.unknown);
