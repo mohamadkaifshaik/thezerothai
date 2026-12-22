@@ -95,7 +95,7 @@ extension _ThreadMessageActions on _ThreadViewState {
       case _MessageAction.copy:
         await _copyText(message.text);
       case _MessageAction.edit:
-        final text = await _askEditedText(message.text);
+        final text = await _askEditedText(message.text, encrypted: false);
         if (text == null || !mounted) return;
         _tellFailure(await cubit.editMessage(message, text));
       case _MessageAction.unsend:
@@ -212,7 +212,7 @@ extension _ThreadMessageActions on _ThreadViewState {
       case _MessageAction.copy:
         await _copyText(message.text);
       case _MessageAction.edit:
-        final text = await _askEditedText(message.text);
+        final text = await _askEditedText(message.text, encrypted: true);
         if (text == null || !mounted || port == null) return;
         _tellPortResult(await port.editMessage(id, message.id, text));
       case _MessageAction.unsend:
@@ -239,12 +239,17 @@ extension _ThreadMessageActions on _ThreadViewState {
   }
 
   /// The edit dialog: the text prefilled; the new text (trimmed, not empty,
-  /// changed), or null when cancelled.
-  Future<String?> _askEditedText(String current) async {
+  /// changed, within the limits of a new message in the same chat), or null
+  /// when cancelled.
+  Future<String?> _askEditedText(
+    String current, {
+    required bool encrypted,
+  }) async {
     final text = await showAppDialog<String>(
       context: context,
       maxWidth: AppSize.alertDialogMax,
-      builder: (dialogContext) => _EditMessageDialog(current: current),
+      builder: (dialogContext) =>
+          _EditMessageDialog(current: current, encrypted: encrypted),
     );
     return mounted ? text : null;
   }
@@ -328,10 +333,17 @@ extension _ThreadMessageActions on _ThreadViewState {
 
 /// The edit dialog. It owns its text controller, so the controller lives as
 /// long as the dialog (also through its closing animation).
+///
+/// The text follows the composer's rules ([analyzeMessageDraft]): too long is
+/// said by the counter and turns Save off. It is never cut to fit, so a long
+/// encrypted message keeps every character.
 class _EditMessageDialog extends StatefulWidget {
-  const _EditMessageDialog({required this.current});
+  const _EditMessageDialog({required this.current, required this.encrypted});
 
   final String current;
+
+  /// Whether the longer limits of an encrypted chat apply.
+  final bool encrypted;
 
   @override
   State<_EditMessageDialog> createState() => _EditMessageDialogState();
@@ -348,18 +360,67 @@ class _EditMessageDialogState extends State<_EditMessageDialog> {
     super.dispose();
   }
 
+  PostDraft _analyze(String raw) =>
+      analyzeMessageDraft(raw, encrypted: widget.encrypted);
+
   @override
   Widget build(BuildContext context) {
     return AppDialog(
       title: 'Edit message',
-      body: TextField(
-        key: const ValueKey('message-edit-field'),
-        controller: _controller,
-        autofocus: true,
-        minLines: 1,
-        maxLines: 6,
-        maxLength: 280,
-        decoration: const InputDecoration(border: OutlineInputBorder()),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('message-edit-field'),
+            controller: _controller,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 6,
+            inputFormatters: [
+              LengthLimitingTextInputFormatter(kComposerInputCap),
+            ],
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _controller,
+            builder: (context, value, _) {
+              final draft = _analyze(value.text);
+              // Over the encrypted byte cap with characters left (Hindi takes
+              // three bytes each): the counter would read as room to spare.
+              final overBytes =
+                  draft.problem == PostDraftProblem.tooLong &&
+                  draft.remaining >= 0;
+              if (overBytes) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.sm),
+                  child: Text(
+                    kMessageEditTooLong,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: Theme.of(context).colorScheme.error),
+                  ),
+                );
+              }
+              if (!messageCounterShown(draft)) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.sm),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    DraftProblemHint(
+                      problem: draft.problem,
+                      noun: 'Messages',
+                      maxLines: widget.encrypted
+                          ? kMaxEncryptedMessageLines
+                          : kMaxPostLines,
+                    ),
+                    CharacterCounter(remaining: draft.remaining),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
       ),
       actions: [
         TextButton(
@@ -369,8 +430,9 @@ class _EditMessageDialogState extends State<_EditMessageDialog> {
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: _controller,
           builder: (context, value, _) {
-            final next = value.text.trim();
-            final ok = next.isNotEmpty && next != widget.current.trim();
+            final draft = _analyze(value.text);
+            final next = draft.text;
+            final ok = draft.canPost && next != _analyze(widget.current).text;
             return TextButton(
               key: const ValueKey('message-edit-save'),
               onPressed: ok ? () => Navigator.of(context).pop(next) : null,

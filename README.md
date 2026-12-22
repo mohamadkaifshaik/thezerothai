@@ -36,7 +36,7 @@ under `backend/internal/`), one proto package (`proto/dzeroth/<pkg>/v1`) and, on
 | Social graph | Follow, request to follow a private account, block, mute | `graph` | `graph` |
 | Timeline | Read the home feed, a profile's feed, a list's feed | `timeline` (no storage of its own: feeds are built on read) | `timeline`, `home` |
 | Engagement | Like, repost, bookmark, vote, share | `engagement` | `engagement` |
-| Direct messages | 1:1 conversations, plaintext or end-to-end encrypted (MLS), realtime delivery | `messaging`, `keys`, `realtime` | `messages`, `keys` |
+| Direct messages | 1:1 conversations, plaintext or end-to-end encrypted (MLS), and encrypted group chats behind a flag; delivery by push and polling (the realtime socket is off and no client uses it) | `messaging`, `keys`, `realtime` | `messages`, `keys` |
 | Communities and lists | Join interest communities; curate lists and pin them as Home tabs | `communities`, `lists` | `communities`, `lists` |
 | Articles | Long-form articles read separately from timeline previews | `articles` | `articles` |
 | Plans (beacons) | Time-boxed invitations with request-to-join, tied to a chosen area | `beacons`, `location` | `beacons`, `location` |

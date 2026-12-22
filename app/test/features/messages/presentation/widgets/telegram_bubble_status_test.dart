@@ -84,4 +84,91 @@ void main() {
       expect(find.textContaining('Seen '), findsOneWidget);
     },
   );
+
+  group('marks on a bubble that is not the last of its run', () {
+    Widget entry({
+      bool mine = true,
+      bool edited = false,
+      bool expires = false,
+      SendProgress progress = SendProgress.delivered,
+    }) => wrap(
+      MessageBubble.encrypted(
+        entry: DecryptedMessage(
+          id: 'm1',
+          at: now,
+          mine: mine,
+          text: 'hello',
+          progress: progress,
+          editedAt: edited ? now : null,
+          expiresAt: expires ? now.add(const Duration(minutes: 5)) : null,
+        ),
+        peerName: 'Bob',
+        now: now,
+        firstOfGroup: true,
+        lastOfGroup: false,
+        onOpenLink: (_) {},
+      ),
+    );
+
+    for (final mine in [true, false]) {
+      testWidgets('edited and disappearing show, without the time or ticks '
+          '(${mine ? 'own' : 'peer'})', (tester) async {
+        await tester.pumpWidget(entry(mine: mine, edited: true, expires: true));
+        expect(find.byKey(MessageBubble.editedKey), findsOneWidget);
+        expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+        expect(find.byKey(MessageBubble.timeKey), findsNothing);
+        expect(find.byIcon(Icons.check), findsNothing);
+        expect(find.byIcon(Icons.done_all), findsNothing);
+      });
+    }
+
+    testWidgets('each mark shows by itself', (tester) async {
+      await tester.pumpWidget(entry(edited: true));
+      expect(find.byKey(MessageBubble.editedKey), findsOneWidget);
+      expect(find.byIcon(Icons.timer_outlined), findsNothing);
+
+      await tester.pumpWidget(entry(expires: true));
+      expect(find.byKey(MessageBubble.editedKey), findsNothing);
+      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+    });
+
+    testWidgets('a plain bubble adds no line', (tester) async {
+      double height() => tester
+          .getSize(
+            find
+                .ancestor(
+                  of: find.byKey(const ValueKey('bubble-m1')),
+                  matching: find.byType(Column),
+                )
+                .first,
+          )
+          .height;
+      final bubble = find.byKey(const ValueKey('bubble-m1'));
+      await tester.pumpWidget(entry());
+      expect(height(), tester.getSize(bubble).height);
+      await tester.pumpWidget(entry(edited: true));
+      expect(height(), greaterThan(tester.getSize(bubble).height));
+    });
+
+    testWidgets('a group message shows "Edited" too', (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          MessageBubble.group(
+            id: 'g1',
+            own: false,
+            text: 'hello',
+            at: now,
+            peerName: 'Bob',
+            now: now,
+            firstOfGroup: true,
+            lastOfGroup: false,
+            onOpenLink: (_) {},
+            edited: true,
+          ),
+        ),
+      );
+      expect(find.byKey(MessageBubble.editedKey), findsOneWidget);
+      expect(find.byKey(MessageBubble.timeKey), findsNothing);
+    });
+  });
 }

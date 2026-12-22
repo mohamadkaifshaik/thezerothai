@@ -175,21 +175,30 @@ class _ChatImageViewState extends State<ChatImageView> {
     if (_loading) return;
     _loading = true;
     if (mounted && _error != null) setState(() => _error = null);
+    final media = widget.media;
+    Uint8List? bytes;
+    String? error;
     try {
-      final bytes = await images.open(widget.scope, widget.media);
-      if (mounted) setState(() => _bytes = bytes);
+      bytes = await images.open(widget.scope, media);
     } on ChatImageException catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = e.message == 'This photo has expired.'
-              ? ChatImageCopy.expired
-              : ChatImageCopy.damaged,
-        );
-      }
+      error = e.message == 'This photo has expired.'
+          ? ChatImageCopy.expired
+          : ChatImageCopy.damaged;
     } on Object {
-      if (mounted) setState(() => _error = ChatImageCopy.damaged);
+      error = ChatImageCopy.damaged;
     }
+    // The view may show another photo by now (didUpdateWidget): its own load
+    // owns the state.
+    if (!mounted || widget.media.objectId != media.objectId) return;
+    setState(() {
+      _loading = false; // a tap can load again after a failure
+      _bytes = bytes;
+      _error = error;
+    });
   }
+
+  /// Whether a tap loads the photo again (an expired one is gone for good).
+  bool get _canRetry => _error != null && _error != ChatImageCopy.expired;
 
   void _openFull() {
     final bytes = _bytes;
@@ -257,16 +266,14 @@ class _ChatImageViewState extends State<ChatImageView> {
     return Semantics(
       image: true,
       label: ChatImageCopy.label,
-      button: bytes != null,
+      button: bytes != null || _canRetry,
       child: MouseRegion(
         // A pointer shows it can be tapped (web and desktop).
-        cursor: bytes != null ? SystemMouseCursors.click : MouseCursor.defer,
+        cursor: bytes != null || _canRetry
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
         child: GestureDetector(
-          onTap: bytes != null
-              ? _openFull
-              : (_error != null && _error != ChatImageCopy.expired
-                    ? _load
-                    : null),
+          onTap: bytes != null ? _openFull : (_canRetry ? _load : null),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(width: box.width, height: box.height, child: child),

@@ -382,7 +382,7 @@ class MessageBubble extends StatelessWidget {
   /// Key of the status line under an own row that is not delivered.
   static const statusKey = ValueKey('message-status');
 
-  /// Key of the "Edited" mark beside the time.
+  /// Key of the "Edited" mark (beside the time on the last bubble of a run).
   static const editedKey = ValueKey('message-edited');
 
   /// Key of a reply quote's tap target.
@@ -562,6 +562,7 @@ class MessageBubble extends StatelessWidget {
           : column;
     }
 
+    final showTime = seenAt != null || (lastOfGroup && clock.isNotEmpty);
     final lead = own ? null : leading;
     final body = Align(
       alignment: own
@@ -629,8 +630,10 @@ class MessageBubble extends StatelessWidget {
                     variant: AppButtonVariant.text,
                     onPressed: () => onDiscard!(discardId),
                   ),
+                // The time once per run; the marks on every bubble they are
+                // true of.
                 if (status.isEmpty &&
-                    (seenAt != null || (lastOfGroup && clock.isNotEmpty)))
+                    (showTime || data.edited || data.isDisappearing))
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     // The peer's time is already in the bubble's label.
@@ -648,7 +651,8 @@ class MessageBubble extends StatelessWidget {
                                 color: colors.onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(width: 4),
+                            if (showTime || data.isDisappearing)
+                              const SizedBox(width: 4),
                           ],
                           if (data.isDisappearing) ...[
                             Icon(
@@ -656,19 +660,20 @@ class MessageBubble extends StatelessWidget {
                               size: 12,
                               color: colors.onSurfaceVariant,
                             ),
-                            const SizedBox(width: 3),
+                            if (showTime) const SizedBox(width: 3),
                           ],
-                          Text(
-                            seenAt == null
-                                ? clock
-                                : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
-                            key: timeKey,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              color: colors.onSurfaceVariant,
+                          if (showTime)
+                            Text(
+                              seenAt == null
+                                  ? clock
+                                  : 'Seen ${formatScheduledClock(seenAt!, use24Hour: use24Hour)}',
+                              key: timeKey,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 11,
+                                color: colors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                          if (own && !tombstone) ...[
+                          if (showTime && own && !tombstone) ...[
                             const SizedBox(width: 3),
                             Icon(
                               data.isSending
@@ -1086,7 +1091,7 @@ class _BubbleData {
   final bool isSending;
   final bool isDisappearing;
 
-  /// Drawn as "Edited" beside the time.
+  /// Drawn as "Edited" under the bubble.
   final bool edited;
 
   bool get hasCard => shared != null || idCard;

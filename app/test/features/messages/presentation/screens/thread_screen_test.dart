@@ -2231,6 +2231,36 @@ void main() {
       expect(find.text(kMessageEditedLabel), findsOneWidget);
     });
 
+    testWidgets('a plaintext edit still stops at 280 characters, without '
+        'cutting the text', (tester) async {
+      await openControls(tester);
+      await tester.longPress(bubble(own.id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kMessageEditLabel));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('message-edit-field'));
+      VoidCallback? save() => tester
+          .widget<TextButton>(find.byKey(const ValueKey('message-edit-save')))
+          .onPressed;
+
+      await tester.enterText(field, 'a' * 281);
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, 'a' * 281);
+      expect(save(), isNull);
+      expect(find.text('-1'), findsOneWidget);
+
+      await tester.enterText(field, 'a' * 280);
+      await tester.pump();
+      expect(save(), isNotNull);
+
+      await tester.enterText(field, '   ');
+      await tester.pump();
+      expect(save(), isNull);
+      await tester.enterText(field, ' my text ');
+      await tester.pump();
+      expect(save(), isNull, reason: 'the text did not change');
+    });
+
     testWidgets('a refused edit (the window passed) says so', (tester) async {
       await openControls(tester);
       when(

@@ -4,6 +4,7 @@ import 'package:dzeroth/core/router/app_router.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
 import 'package:dzeroth/core/vault/vault_status.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_copy.dart';
 import 'package:dzeroth/features/messages/presentation/e2ee/encryption_status.dart';
@@ -170,6 +171,97 @@ void main() {
     // The cached plaintext rows are older than the first entry: they sit
     // above the separator, nothing else of the server's text is read.
     expect(find.text(kNotEncryptedAboveText), findsOneWidget);
+  });
+
+  group('editing an own encrypted message', () {
+    const id = '0000000000000000000000000000000a';
+    const field = ValueKey('message-edit-field');
+    const save = ValueKey('message-edit-save');
+
+    Future<FakeEncryptedMessaging> openEdit(
+      WidgetTester tester,
+      String text,
+    ) async {
+      final t = await open(tester, entries: [entry(id, text, mine: true)]);
+      await tester.longPress(bubble(id));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kMessageEditLabel));
+      await tester.pumpAndSettle();
+      return t.port;
+    }
+
+    bool canSave(WidgetTester tester) =>
+        tester.widget<TextButton>(find.byKey(save)).onPressed != null;
+
+    testWidgets('a message over 280 characters keeps all its text', (
+      tester,
+    ) async {
+      final long = List.filled(40, 'twenty-five characters ok').join(' ');
+      expect(long.length, greaterThan(1000));
+      final port = await openEdit(tester, long);
+
+      await tester.enterText(find.byKey(field), '$long!');
+      await tester.pump();
+      await tester.tap(find.byKey(save));
+      await tester.pumpAndSettle();
+
+      expect(port.controlCalls, [('edit', kThreadId, id, '$long!')]);
+    });
+
+    testWidgets('past 4,000 characters nothing is cut, Save is off and the '
+        'counter says by how much', (tester) async {
+      final port = await openEdit(tester, 'short');
+
+      await tester.enterText(find.byKey(field), 'a' * 4001);
+      await tester.pump();
+
+      expect(
+        tester.widget<TextField>(find.byKey(field)).controller!.text,
+        hasLength(4001),
+      );
+      expect(canSave(tester), isFalse);
+      expect(find.text('-1'), findsOneWidget);
+
+      expect(port.controlCalls, isEmpty);
+    });
+
+    testWidgets('over the size cap with characters left says so', (
+      tester,
+    ) async {
+      await openEdit(tester, 'short');
+
+      // 3 bytes each: 1,300 fit in 3,900 bytes, 1,301 do not.
+      await tester.enterText(find.byKey(field), 'क' * 1300);
+      await tester.pump();
+      expect(canSave(tester), isTrue);
+      expect(find.text(kMessageEditTooLong), findsNothing);
+
+      await tester.enterText(find.byKey(field), 'क' * 1301);
+      await tester.pump();
+      expect(canSave(tester), isFalse);
+      expect(find.text(kMessageEditTooLong), findsOneWidget);
+    });
+
+    testWidgets('over 100 lines says the encrypted limit, not 10', (
+      tester,
+    ) async {
+      await openEdit(tester, 'short');
+
+      await tester.enterText(
+        find.byKey(field),
+        List.filled(11, 'a').join('\n'),
+      );
+      await tester.pump();
+      expect(canSave(tester), isTrue);
+
+      await tester.enterText(
+        find.byKey(field),
+        List.filled(101, 'a').join('\n'),
+      );
+      await tester.pump();
+      expect(canSave(tester), isFalse);
+      expect(find.text('Messages can have at most 100 lines.'), findsOneWidget);
+    });
   });
 
   // Plan 5b Task 14 (carried item 5): a vault search hit is opened by message

@@ -8,7 +8,11 @@ import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, HapticFeedback;
+    show
+        Clipboard,
+        ClipboardData,
+        HapticFeedback,
+        LengthLimitingTextInputFormatter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -33,6 +37,7 @@ import '../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../shared/widgets/primitives/feedback/app_notice_banner.dart';
 import '../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../shared/widgets/post/card/post_card.dart' show launchPostLink;
+import '../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../shared/widgets/user/verified_badge.dart';
 import '../../moderation/domain/reports_feature_flag.dart';
 import '../../graph/data/graph_repository.dart';
@@ -42,12 +47,17 @@ import '../../graph/presentation/graph_error_messages.dart';
 import '../../notifications/domain/notifications_feature_flag.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
+import '../../posts/domain/post_text_rules.dart';
+import '../../posts/presentation/composer/composer_screen.dart'
+    show kComposerInputCap;
+import '../../posts/presentation/drafts/draft_problem_hint.dart';
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
 import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_search.dart';
+import '../domain/message_text_rules.dart';
 import '../domain/messaging_feature_flag.dart'
     show e2eeRequiredNow, e2eeRequiredOf;
 import '../domain/messaging_feature_gate.dart';
@@ -81,6 +91,7 @@ import 'report_conversation.dart';
 import 'thread_items.dart';
 import 'widgets/chat_image.dart';
 import 'widgets/message_bubble.dart';
+import 'widgets/message_input_bar.dart' show messageCounterShown;
 import '../domain/chat_images.dart';
 import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
