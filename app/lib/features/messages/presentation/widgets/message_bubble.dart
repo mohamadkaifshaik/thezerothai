@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
@@ -394,14 +396,14 @@ class MessageBubble extends StatelessWidget {
   final bool linksEnabled;
 
   /// Opens the "Report message" menu at [anchor] (null = not reportable).
-  final void Function(Rect anchor)? onReport;
+  final void Function(MessageMenuAnchor anchor)? onReport;
 
   /// Opens the message's options menu at [anchor] (edit, delete for
   /// everyone, delete for me) on a long press or a secondary click, with a
   /// "Message options" action for assistive technology. Used only when
   /// [onReport] is not (a reportable bubble's report menu carries the same
   /// options). Null = no options.
-  final void Function(Rect anchor)? onActions;
+  final void Function(MessageMenuAnchor anchor)? onActions;
 
   /// When the peer read up to this message (the caller's newest read message,
   /// with read receipts on both sides): "Seen 8:02 PM" under the bubble.
@@ -419,8 +421,10 @@ class MessageBubble extends StatelessWidget {
   /// Key of a reply quote's tap target.
   static const quoteKey = ValueKey('message-quote');
 
-  /// Key of the reply button beside a bubble under the mouse.
+  /// Keys of the buttons beside a bubble under the mouse.
+  static const reactKey = ValueKey('message-hover-react');
   static const replyKey = ValueKey('message-hover-reply');
+  static const moreKey = ValueKey('message-hover-more');
 
   @override
   Widget build(BuildContext context) {
@@ -632,12 +636,12 @@ class MessageBubble extends StatelessWidget {
                       const CustomSemanticsAction(
                         label: kReportMessageLabel,
                       ): () =>
-                          report(_globalRect(context)),
+                          report(MessageMenuAnchor(_globalRect(context))),
                     if (actions != null)
                       const CustomSemanticsAction(
                         label: kMessageOptionsLabel,
                       ): () =>
-                          actions(_globalRect(context)),
+                          actions(MessageMenuAnchor(_globalRect(context))),
                   },
                   child: core,
                 ),
@@ -730,11 +734,15 @@ class MessageBubble extends StatelessWidget {
               ],
             ),
           );
-          final reply = onReply;
-          // Too narrow for a button beside the widest bubble: no mouse there.
-          return reply == null || constraints.maxWidth < 270 + _HoverReply.width
-              ? message
-              : _HoverReply(own: own, onReply: reply, child: message);
+          return _HoverActions.wrap(
+            own: own,
+            room: constraints.maxWidth - 270,
+            onReact: tombstone ? null : onToggleReaction,
+            reacted: ownReaction(reactions),
+            onReply: onReply,
+            onMore: report ?? actions,
+            child: message,
+          );
         },
       ),
     );
@@ -828,61 +836,150 @@ Widget _withHeader(
   );
 }
 
-/// [child] (a bubble and its time), with a reply button beside it while a mouse
-/// is over the two. The button is on the side toward the middle of the thread
-/// and never taller than a bubble, so nothing moves when it comes. Not for
-/// touch, the keyboard or assistive technology: they have their own ways.
-class _HoverReply extends StatefulWidget {
-  const _HoverReply({
+/// Where the menu of a message opens, and whether a finger asked for it.
+class MessageMenuAnchor {
+  const MessageMenuAnchor(this.rect, {this.touch = true});
+
+  /// The press point (empty) or what the menu hangs from.
+  final Rect rect;
+
+  /// False for a mouse and the keyboard.
+  final bool touch;
+}
+
+/// [child] (a bubble and its time), with "react", "reply" and "more" beside it
+/// while a mouse is over the row of them. They are on the side toward the
+/// middle of the thread and never taller than a bubble, so nothing moves when
+/// they come. Not for touch, the keyboard or assistive technology: they have
+/// their own ways.
+class _HoverActions extends StatefulWidget {
+  const _HoverActions({
     required this.own,
+    required this.onReact,
+    required this.reacted,
     required this.onReply,
+    required this.onMore,
     required this.child,
   });
 
-  static const double width = AppSpacing.minTapTarget;
+  /// [child] with the buttons that fit in [room] beside the widest bubble: all
+  /// of them, else the reply alone, else just [child] (no mouse is that
+  /// narrow).
+  static Widget wrap({
+    required bool own,
+    required double room,
+    required ValueChanged<String>? onReact,
+    required String? reacted,
+    required VoidCallback? onReply,
+    required void Function(MessageMenuAnchor anchor)? onMore,
+    required Widget child,
+  }) {
+    final all = [onReact, onReply, onMore].nonNulls.length;
+    if (all == 0 || room < _width) return child;
+    final fits = room >= all * _width;
+    if (!fits && onReply == null) return child;
+    return _HoverActions(
+      own: own,
+      onReact: fits ? onReact : null,
+      reacted: reacted,
+      onReply: onReply,
+      onMore: fits ? onMore : null,
+      child: child,
+    );
+  }
+
+  static const double _width = AppSpacing.minTapTarget;
   static const double _height = 36;
 
   final bool own;
-  final VoidCallback onReply;
+  final ValueChanged<String>? onReact;
+  final String? reacted;
+  final VoidCallback? onReply;
+  final void Function(MessageMenuAnchor anchor)? onMore;
   final Widget child;
 
   @override
-  State<_HoverReply> createState() => _HoverReplyState();
+  State<_HoverActions> createState() => _HoverActionsState();
 }
 
-class _HoverReplyState extends State<_HoverReply> {
+class _HoverActionsState extends State<_HoverActions> {
   bool _over = false;
 
   void _set(bool over) {
     if (over != _over) setState(() => _over = over);
   }
 
+  Future<void> _react(Rect anchor) async {
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final emoji = await showMenu<Object>(
+      context: context,
+      position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
+      constraints: kReactionMenuConstraints,
+      items: [ReactionMenuEntry(selected: widget.reacted)],
+    );
+    if (emoji is String && mounted) widget.onReact?.call(emoji);
+  }
+
+  Widget _button(
+    Key key,
+    IconData icon,
+    String label,
+    void Function(Rect anchor) onTap,
+  ) => Builder(
+    builder: (context) => Tooltip(
+      message: label,
+      child: InkResponse(
+        key: key,
+        radius: _HoverActions._height / 2,
+        onTap: () => onTap(_globalRect(context)),
+        child: SizedBox(
+          width: _HoverActions._width,
+          height: _HoverActions._height,
+          child: Icon(
+            icon,
+            size: 20,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final button = SizedBox(
-      width: _HoverReply.width,
-      height: _HoverReply._height,
+    final onReply = widget.onReply;
+    final onMore = widget.onMore;
+    final buttons = [
+      if (widget.onReact != null)
+        _button(
+          MessageBubble.reactKey,
+          Icons.add_reaction_outlined,
+          kReactLabel,
+          (anchor) => unawaited(_react(anchor)),
+        ),
+      if (onReply != null)
+        _button(
+          MessageBubble.replyKey,
+          Icons.reply,
+          kReplyLabel,
+          (_) => onReply(),
+        ),
+      if (onMore != null)
+        _button(
+          MessageBubble.moreKey,
+          Icons.more_horiz,
+          kMessageOptionsLabel,
+          (anchor) => onMore(MessageMenuAnchor(anchor, touch: false)),
+        ),
+    ];
+    final side = SizedBox(
+      width: buttons.length * _HoverActions._width,
+      height: _HoverActions._height,
       child: !_over
           ? null
           : ExcludeSemantics(
-              child: ExcludeFocus(
-                child: Tooltip(
-                  message: kReplyLabel,
-                  child: InkResponse(
-                    key: MessageBubble.replyKey,
-                    radius: _HoverReply._height / 2,
-                    onTap: widget.onReply,
-                    child: Center(
-                      child: Icon(
-                        Icons.reply,
-                        size: 20,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              child: ExcludeFocus(child: Row(children: buttons)),
             ),
     );
     return MouseRegion(
@@ -892,9 +989,9 @@ class _HoverReplyState extends State<_HoverReply> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.own) button,
+          if (widget.own) side,
           Flexible(child: widget.child),
-          if (!widget.own) button,
+          if (!widget.own) side,
         ],
       ),
     );
@@ -1267,7 +1364,7 @@ class _ReportableBubble extends StatefulWidget {
     required this.child,
   });
 
-  final void Function(Rect anchor) onReport;
+  final void Function(MessageMenuAnchor anchor) onReport;
   final VoidCallback? onReply;
   final BorderRadiusGeometry shape;
   final Widget child;
@@ -1290,6 +1387,9 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
 
   bool _focused = false;
 
+  /// Whether the press that is on is a finger's.
+  bool _touch = true;
+
   @override
   Widget build(BuildContext context) {
     final report = widget.onReport;
@@ -1306,15 +1406,20 @@ class _ReportableBubbleState extends State<_ReportableBubble> {
           ),
           _ReportIntent: CallbackAction<_ReportIntent>(
             onInvoke: (_) {
-              report(_globalRect(context));
+              report(MessageMenuAnchor(_globalRect(context), touch: false));
               return null;
             },
           ),
         },
         onShowFocusHighlight: (value) => setState(() => _focused = value),
         child: GestureDetector(
-          onLongPressStart: (d) => report(d.globalPosition & Size.zero),
-          onSecondaryTapUp: (d) => report(d.globalPosition & Size.zero),
+          onLongPressDown: (d) => _touch = d.kind != PointerDeviceKind.mouse,
+          onLongPressStart: (d) => report(
+            MessageMenuAnchor(d.globalPosition & Size.zero, touch: _touch),
+          ),
+          onSecondaryTapUp: (d) => report(
+            MessageMenuAnchor(d.globalPosition & Size.zero, touch: false),
+          ),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(

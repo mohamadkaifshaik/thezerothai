@@ -7,10 +7,16 @@ import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
 /// The quick reactions of a message menu, in order.
 const kQuickReactions = <String>['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
+/// The button that opens the quick reactions.
+const kReactLabel = 'React';
+
 /// The menu entry's semantics label prefix ("React with 👍").
 const kReactWithLabel = 'React with';
 
-/// A row of [kQuickReactions] (44 dp targets); the caller's current one is
+/// Wide enough for the quick reactions in a popup menu.
+const kReactionMenuConstraints = BoxConstraints(minWidth: 112, maxWidth: 336);
+
+/// A row of [kQuickReactions] (48 dp targets); the caller's current one is
 /// tinted, and picking it again takes it back.
 class ReactionQuickBar extends StatelessWidget {
   const ReactionQuickBar({super.key, required this.onPick, this.selected});
@@ -37,10 +43,10 @@ class ReactionQuickBar extends StatelessWidget {
             excludeSemantics: true,
             child: InkResponse(
               onTap: () => onPick(emoji),
-              radius: 22,
+              radius: AppSpacing.minTapTarget / 2,
               child: Container(
-                width: 44,
-                height: 44,
+                width: AppSpacing.minTapTarget,
+                height: AppSpacing.minTapTarget,
                 alignment: Alignment.center,
                 decoration: emoji == selected
                     ? BoxDecoration(
@@ -65,7 +71,7 @@ class ReactionMenuEntry extends PopupMenuEntry<Object> {
   final String? selected;
 
   @override
-  double get height => 52;
+  double get height => AppSpacing.minTapTarget + 8;
 
   @override
   bool represents(Object? value) => false;

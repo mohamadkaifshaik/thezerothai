@@ -103,6 +103,7 @@ import 'widgets/request_banner.dart';
 import 'widgets/thread_info_sheet.dart';
 import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
+import 'thread/message_menu.dart';
 import 'thread/message_reveal.dart';
 import 'thread/open_message_link.dart';
 import 'thread/thread_visibility.dart';

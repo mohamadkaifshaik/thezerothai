@@ -450,7 +450,11 @@ extension _ThreadViewBuilders on _ThreadViewState {
                                       ),
                                     )
                                   : null,
-                              onActions: conversation != null
+                              onActions:
+                                  conversation != null &&
+                                      messageActions(
+                                        _encryptedFacts(state, item.message),
+                                      ).isNotEmpty
                                   ? (anchor) => unawaited(
                                       _encryptedMenu(
                                         anchor,

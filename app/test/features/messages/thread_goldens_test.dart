@@ -6,9 +6,11 @@ import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import 'package:dzeroth/gen/dzeroth/messaging/v1/messaging.pbenum.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -349,6 +351,19 @@ void main() {
       await tester.longPress(find.byKey(ValueKey('bubble-${_id(8)}')));
       await tester.pumpAndSettle();
       await expectScreenGolden(tester, '${chat}_menu');
+    });
+
+    testWidgets('$chat, under a mouse', (tester) async {
+      await pump(tester, _looks.last);
+      final bubble = find.byKey(ValueKey('bubble-${_id(9)}'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(bubble));
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_hover');
+      await tester.tap(find.byKey(MessageBubble.moreKey));
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_menu_mouse');
     });
   }
 }

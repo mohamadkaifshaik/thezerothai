@@ -6,61 +6,6 @@ part of 'thread_screen.dart';
 extension _ThreadMessageActions on _ThreadViewState {
   EncryptedMessaging? get _encryptedPort => context.read<ThreadCubit>().port;
 
-  /// Shows the menu at [anchor] with [actions] (in that order) and answers
-  /// the chosen one, or null (dismissed, or the screen went away).
-  ///
-  /// With [react] the menu opens with [ReactionQuickBar] ([reacted] is the
-  /// caller's current reaction); picking an emoji answers that `String`.
-  Future<Object?> _chooseAction(
-    Rect anchor,
-    List<MessageAction> actions, {
-    bool react = false,
-    String? reacted,
-  }) async {
-    if (actions.isEmpty && !react) return null;
-    final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
-    final choice = await showMenu<Object>(
-      context: context,
-      position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
-      items: [
-        if (react) ReactionMenuEntry(selected: reacted),
-        for (final a in actions)
-          PopupMenuItem(
-            value: a,
-            child: switch (a) {
-              MessageAction.reply => const AppMenuItemRow(
-                icon: Icons.reply,
-                label: kReplyLabel,
-              ),
-              MessageAction.copy => const AppMenuItemRow(
-                icon: Icons.copy_outlined,
-                label: kMessageCopyLabel,
-              ),
-              MessageAction.edit => const AppMenuItemRow(
-                icon: Icons.edit_outlined,
-                label: kMessageEditLabel,
-              ),
-              MessageAction.deleteForEveryone => const AppMenuItemRow(
-                icon: Icons.delete_sweep_outlined,
-                label: kMessageDeleteForEveryoneLabel,
-                destructive: true,
-              ),
-              MessageAction.deleteForMe => const AppMenuItemRow(
-                icon: Icons.delete_outline,
-                label: kMessageDeleteForMeLabel,
-              ),
-              MessageAction.report => const AppMenuItemRow(
-                icon: Icons.flag_outlined,
-                label: kReportMessageLabel,
-              ),
-            },
-          ),
-      ],
-    );
-    return mounted ? choice : null;
-  }
-
   /// What decides the menu of a plaintext [message].
   MessageFacts _plainFacts(
     ThreadState state,
@@ -82,16 +27,19 @@ extension _ThreadMessageActions on _ThreadViewState {
 
   /// The long-press menu of a plaintext message, then what was chosen.
   Future<void> _plainMessageMenu(
-    Rect anchor,
+    MessageMenuAnchor anchor,
     ThreadCubit cubit,
     ThreadState state,
     pb.Conversation conversation,
     pb.Message message, {
     required bool canReport,
   }) async {
-    final choice = await _chooseAction(
-      anchor,
-      messageActions(_plainFacts(state, message, canReport: canReport)),
+    final choice = await showMessageMenu(
+      context,
+      anchor: anchor,
+      actions: messageActions(
+        _plainFacts(state, message, canReport: canReport),
+      ),
     );
     if (choice is! MessageAction || !mounted) return;
     switch (choice) {
@@ -200,7 +148,7 @@ extension _ThreadMessageActions on _ThreadViewState {
   /// The long-press menu of a decrypted message, then what was chosen. The
   /// report payload is read only after "Report message" is chosen.
   Future<void> _encryptedMenu(
-    Rect anchor,
+    MessageMenuAnchor anchor,
     ThreadCubit cubit,
     ThreadState state,
     pb.Conversation conversation,
@@ -209,9 +157,10 @@ extension _ThreadMessageActions on _ThreadViewState {
   }) async {
     final port = _encryptedPort;
     final facts = _encryptedFacts(state, message, canReport: canReport);
-    final choice = await _chooseAction(
-      anchor,
-      messageActions(facts),
+    final choice = await showMessageMenu(
+      context,
+      anchor: anchor,
+      actions: messageActions(facts),
       react: canReactTo(facts),
       reacted: ownReaction(message.reactions),
     );
@@ -270,18 +219,8 @@ extension _ThreadMessageActions on _ThreadViewState {
     return mounted ? text : null;
   }
 
-  Future<bool> _confirmUnsend() async {
-    final ok = await showAppAlertConfirm(
-      context,
-      title: 'Delete for everyone?',
-      message:
-          'This message will be deleted for everyone in this chat. They may '
-          'have seen it already.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    return ok && mounted;
-  }
+  Future<bool> _confirmUnsend() async =>
+      await confirmDeleteForEveryone(context) && mounted;
 
   Future<bool> _confirmHide() async {
     final ok = await showAppAlertConfirm(

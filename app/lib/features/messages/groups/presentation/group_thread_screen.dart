@@ -12,15 +12,19 @@ import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../shared/widgets/primitives/display/app_avatar.dart';
 import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
-import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_controls.dart'
-    show kMessageNeedsUpdateText, kMessageTimerCopied;
+    show
+        kMessageNeedsUpdateText,
+        kMessageTimerCopied,
+        kMessageUnsentOwnText,
+        kMessageUnsentPeerText;
 import '../../domain/message_actions.dart';
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
 import '../../domain/chat_images.dart';
 import '../../presentation/e2ee/widgets/unreadable_unsent_row.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
+import '../../presentation/thread/message_menu.dart';
 import '../../presentation/thread/message_reveal.dart';
 import '../../presentation/thread/open_message_link.dart';
 import '../../presentation/thread/thread_visibility.dart';
@@ -301,6 +305,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           : MessageChat.plainGroup,
       mine: item.mine,
       shown: shown,
+      hasText: item.text.trim().isNotEmpty,
       age: widget.now().difference(item.message.createdAt.toDateTime()),
       writable: writable,
       canReply: shown && writable,
@@ -315,62 +320,18 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
 
   Future<void> _actions(
     BuildContext context,
+    MessageMenuAnchor anchor,
     GroupThreadCubit cubit,
     GroupThreadItem item,
   ) async {
-    unawaited(HapticFeedback.selectionClick());
     final thread = cubit.state.thread;
     final facts = _facts(thread, item);
-    final actions = messageActions(facts);
-    final choice = await showAppSheet<Object>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (canReactTo(facts))
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: ReactionQuickBar(
-                  selected: ownReaction(item.reactions),
-                  onPick: (emoji) => Navigator.pop(context, emoji),
-                ),
-              ),
-            for (final action in actions)
-              switch (action) {
-                MessageAction.reply => ListTile(
-                  leading: const Icon(Icons.reply),
-                  title: const Text('Reply'),
-                  onTap: () => Navigator.pop(context, action),
-                ),
-                MessageAction.copy => ListTile(
-                  leading: const Icon(Icons.copy_outlined),
-                  title: const Text('Copy'),
-                  onTap: () => Navigator.pop(context, action),
-                ),
-                MessageAction.edit => ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit'),
-                  onTap: () => Navigator.pop(context, action),
-                ),
-                MessageAction.deleteForEveryone => ListTile(
-                  leading: const Icon(Icons.undo),
-                  title: const Text('Unsend'),
-                  subtitle: const Text('Removes it for everyone'),
-                  onTap: () => Navigator.pop(context, action),
-                ),
-                MessageAction.report => ListTile(
-                  key: const ValueKey('group-message-report'),
-                  leading: const Icon(Icons.flag_outlined),
-                  title: const Text('Report message'),
-                  onTap: () => Navigator.pop(context, action),
-                ),
-                // Not offered in a group yet.
-                MessageAction.deleteForMe => const SizedBox.shrink(),
-              },
-          ],
-        ),
-      ),
+    final choice = await showMessageMenu(
+      context,
+      anchor: anchor,
+      actions: messageActions(facts),
+      react: canReactTo(facts),
+      reacted: ownReaction(item.reactions),
     );
     if (!mounted) return;
     if (choice is String) {
@@ -419,13 +380,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       case MessageAction.deleteForMe:
         break;
       case MessageAction.deleteForEveryone:
-        final confirmed = await showAppAlertConfirm(
-          this.context,
-          title: kGroupUnsendTitle,
-          message: kGroupUnsendBody,
-          confirmLabel: 'Unsend',
-          destructive: true,
-        );
+        final confirmed = await confirmDeleteForEveryone(this.context);
         if (confirmed && mounted) await cubit.unsend(item.id);
     }
   }
@@ -847,7 +802,11 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     final text = switch (item.kind) {
       GroupItemKind.text => item.text,
       GroupItemKind.unsent =>
-        item.message.removed ? kGroupMessageRemoved : kGroupMessageUnsent,
+        item.message.removed
+            ? kGroupMessageRemoved
+            : item.mine
+            ? kMessageUnsentOwnText
+            : kMessageUnsentPeerText,
       GroupItemKind.unreadable => kGroupMessageUnreadable,
       GroupItemKind.needsUpdate => kMessageNeedsUpdateText,
       GroupItemKind.waiting => kGroupMessageWaiting,
@@ -891,9 +850,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       onToggleReaction: thread.encrypted && !placeholder && _canSend(thread)
           ? (emoji) => unawaited(_toggleReaction(cubit, item, emoji))
           : null,
-      onActions: placeholder && !item.mine
+      onActions: messageActions(_facts(thread, item)).isEmpty
           ? null
-          : (_) => unawaited(_actions(context, cubit, item)),
+          : (anchor) => unawaited(_actions(context, anchor, cubit, item)),
       leading: item.mine
           ? null
           : row.lastOfRun

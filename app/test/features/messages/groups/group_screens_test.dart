@@ -1,4 +1,5 @@
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
@@ -464,7 +465,7 @@ void main() {
       expect(send().onPressed, isNull);
     });
 
-    testWidgets('own message: edit within 15 minutes, unsend after', (
+    testWidgets('own message: edit within 15 minutes, delete after', (
       tester,
     ) async {
       final sent = DateTime.now().subtract(const Duration(hours: 1));
@@ -479,7 +480,7 @@ void main() {
       await tester.longPress(find.text('typo'));
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsOneWidget);
-      expect(find.text('Unsend'), findsOneWidget);
+      expect(find.text(kMessageDeleteForEveryoneLabel), findsOneWidget);
       await tester.tap(find.text('Edit'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'fixed');
@@ -490,7 +491,7 @@ void main() {
       expect(chats.calls, contains('edit m1 fixed'));
     });
 
-    testWidgets('past the window only Unsend is offered for own messages', (
+    testWidgets('past the window only deleting is offered for own messages', (
       tester,
     ) async {
       final sent = DateTime.now().subtract(const Duration(hours: 1));
@@ -505,12 +506,12 @@ void main() {
       await tester.longPress(find.text('old'));
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsNothing);
-      await tester.tap(find.text('Unsend'));
+      await tester.tap(find.text(kMessageDeleteForEveryoneLabel));
       await tester.pumpAndSettle();
-      // Unsend asks first: nothing is sent until confirmed.
-      expect(find.text(kGroupUnsendTitle), findsOneWidget);
+      // It asks first: nothing is sent until confirmed.
+      expect(find.text('Delete for everyone?'), findsOneWidget);
       expect(chats.calls, isNot(contains('unsend m1')));
-      await tester.tap(find.text('Unsend').last);
+      await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('unsend m1'));
     });
@@ -523,9 +524,9 @@ void main() {
       await tester.longPress(find.text('hi'));
       await tester.pumpAndSettle();
       expect(find.text('Reply'), findsOneWidget);
-      expect(find.text('Copy'), findsOneWidget);
+      expect(find.text(kMessageCopyLabel), findsOneWidget);
       expect(find.text('Edit'), findsNothing);
-      expect(find.text('Unsend'), findsNothing);
+      expect(find.text(kMessageDeleteForEveryoneLabel), findsNothing);
     });
 
     testWidgets('an own deleted message offers nothing', (tester) async {
