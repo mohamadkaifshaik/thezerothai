@@ -28,6 +28,10 @@ import (
 // string in GetMe.enabled_features.
 const FlagName = "messaging"
 
+// RepliesFlagName is the wire name of FEATURE_DM_REPLIES: whether the app offers a reply in an encrypted one-to-one chat.
+// No RPC checks it: what a message replies to is inside its ciphertext, so the server cannot see it.
+const RepliesFlagName = "dm_replies"
+
 // E2EERequiredFlag is the wire name of FEATURE_E2EE_REQUIRED (P6 §1.1): effective for the sender or the recipient, every
 // plaintext SendMessage is refused with ENCRYPTION_REQUIRED, into a conversation that is not encrypted yet included
 // (service_send.go). The composition root couples it to messaging only, never to e2ee_dm, so it fails closed: with
