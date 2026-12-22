@@ -75,7 +75,11 @@ class OwnDeviceAlertItem extends ThreadItem {
 /// only to hand it back unchanged; its list key is the position, never the
 /// handle, and it has no `toString`.
 class UnreadableUnsentItem extends ThreadItem {
-  const UnreadableUnsentItem(this.position, this.handle);
+  const UnreadableUnsentItem(
+    this.position,
+    this.handle, {
+    this.setAside = false,
+  });
 
   /// The place among the thread's unreadable rows (0 is the newest drawn).
   final int position;
@@ -83,6 +87,9 @@ class UnreadableUnsentItem extends ThreadItem {
   /// Passed back unchanged to `deleteUnreadableUnsent`; never shown, logged,
   /// keyed on or routed.
   final String handle;
+
+  /// It will never be sent, and nothing waits for it.
+  final bool setAside;
 
   @override
   String get key => 'unreadable-$position';

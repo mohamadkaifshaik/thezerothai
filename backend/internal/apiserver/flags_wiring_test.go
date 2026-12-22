@@ -1,6 +1,7 @@
 package apiserver
 
 import (
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -767,25 +768,29 @@ func TestFeatureRegistry_IncludesPhase1TrustFlags(t *testing.T) {
 	}
 }
 
-// groups_reset is effective only where groups (and so messaging) is: the app offers an admin the reset by this name in
-// GetMe, and offering it to someone the group RPCs refuse would be a button that never works. Unset, it is off.
-func TestFeatureRegistry_GroupsResetNeedsGroups(t *testing.T) {
-	for _, tc := range []struct {
-		messaging, groups, reset string
-		want                     bool
-	}{{"on", "on", "", false}, {"on", "on", "on", true}, {"on", "off", "on", false}, {"off", "on", "on", false}} {
-		for env, mode := range map[string]string{"FEATURE_MESSAGING": tc.messaging, "FEATURE_GROUPS": tc.groups, "FEATURE_GROUPS_RESET": tc.reset} {
-			t.Setenv(env, mode)
-			t.Setenv(env+"_ALLOWLIST", "")
-			t.Setenv(env+"_PERCENT", "")
-		}
-		cfg, err := config.Load()
-		if err != nil {
-			t.Fatalf("config.Load: %v", err)
-		}
-		reg := featureRegistry(cfg)
-		if got := reg.Enabled("uid-a", messaging.GroupsResetFlagName); got != tc.want || slices.Contains(reg.EnabledFeatures("uid-a"), messaging.GroupsResetFlagName) != tc.want {
-			t.Errorf("messaging %q, groups %q, reset %q: enabled %v, want %v (GetMe alike)", tc.messaging, tc.groups, tc.reset, got, tc.want)
+// groups_reset and groups_outbox are effective only where groups (and so messaging) is: GetMe names them to the app, which
+// offers an admin the reset and queues a group's messages by them. Unset, they are off.
+func TestFeatureRegistry_GroupsFlagsNeedGroups(t *testing.T) {
+	for env, name := range map[string]string{"FEATURE_GROUPS_RESET": messaging.GroupsResetFlagName, "FEATURE_GROUPS_OUTBOX": messaging.GroupsOutboxFlagName} {
+		for _, tc := range []struct {
+			messaging, groups, own string
+			want                   bool
+		}{{"on", "on", "", false}, {"on", "on", "on", true}, {"on", "off", "on", false}, {"off", "on", "on", false}} {
+			t.Run(fmt.Sprintf("%s=%q messaging=%s groups=%s", name, tc.own, tc.messaging, tc.groups), func(t *testing.T) {
+				for env, mode := range map[string]string{"FEATURE_MESSAGING": tc.messaging, "FEATURE_GROUPS": tc.groups, env: tc.own} {
+					t.Setenv(env, mode)
+					t.Setenv(env+"_ALLOWLIST", "")
+					t.Setenv(env+"_PERCENT", "")
+				}
+				cfg, err := config.Load()
+				if err != nil {
+					t.Fatalf("config.Load: %v", err)
+				}
+				reg := featureRegistry(cfg)
+				if got := reg.Enabled("uid-a", name); got != tc.want || slices.Contains(reg.EnabledFeatures("uid-a"), name) != tc.want {
+					t.Errorf("enabled %v, want %v (GetMe alike)", got, tc.want)
+				}
+			})
 		}
 	}
 }

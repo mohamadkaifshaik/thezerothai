@@ -173,14 +173,30 @@ abstract interface class SecureVault {
   /// [OutboxRead.unreadableKeys] and the row is left in place. A cipher that
   /// cannot run throws [VaultKeyException] (nothing is reported unreadable
   /// because of an outage).
+  ///
+  /// Of all: the one-to-one items only, as [groupConversationIds]. A group
+  /// chat's rows are read by its own id ([outboxGroupChats]).
   Future<OutboxRead> outbox({String? conversationId});
+
+  /// The group chats (ids starting [kVaultGroupChatPrefix]) with an outbox
+  /// row, ascending. Reads no sealed column.
+  Future<List<String>> outboxGroupChats();
+
+  /// Whether the vault key opens this vault's own sentinel right now: what
+  /// tells a damaged row from a vault that cannot be read. False when the key
+  /// does not open it; a cipher that cannot run throws [VaultKeyException].
+  Future<bool> checkKey();
 
   /// A value stored with [VaultTx.putSetting], or null.
   Future<Uint8List?> setting(String key);
 
+  /// Every setting whose key starts with [prefix] (not empty), by key. One
+  /// that does not open is left out, and stays where it is.
+  Future<Map<String, Uint8List>> settings(String prefix);
+
   /// The check an encrypted send makes after its outbox row was committed
   /// and before any network call (addendum R7): true only when this vault
-  /// holds the outbox row [idempotencyKey] at stage `encrypted`. Read-only;
+  /// holds the outbox row [idempotencyKey] at an encrypted stage. Read-only;
   /// reads no sealed column.
   ///
   /// STATED LIMIT (R7 allows it): this is NOT the web persistence barrier.

@@ -100,16 +100,19 @@ extension _Controls on EncryptedMessagingImpl {
   /// through the sender's queue. Never for a request the person has not
   /// accepted (no read or delivered signal to a stranger), nor while the
   /// pipeline is stopped.
-  Future<void> _sendReceipt(
+  /// Whether the receipt needs no other try: its row is in the queue, or it is
+  /// one that is never sent. False keeps it for later ([ReceiptCoordinator]).
+  Future<bool> _sendReceipt(
     String conversationId,
     pb.MessageReceiptKind kind,
     List<String> messageIds,
     int watermarkUnixMs,
   ) async {
     final parts = _pipeline.parts;
-    if (parts == null || !isConversationId(conversationId)) return;
+    if (parts == null) return false;
+    if (!isConversationId(conversationId)) return true;
     try {
-      if (await parts.unacceptedIncoming(conversationId)) return;
+      if (await parts.unacceptedIncoming(conversationId)) return true;
       await _enqueueControl(
         parts,
         conversationId,
@@ -120,10 +123,11 @@ extension _Controls on EncryptedMessagingImpl {
           watermarkUnixMs: watermarkUnixMs,
         ),
       );
+      return true;
     } on Object catch (e, s) {
-      if (EncryptedMessagingImpl._isBug(e)) {
-        _pipeline.reportPortError('port.sendReceipt', s);
-      }
+      final bug = EncryptedMessagingImpl._isBug(e);
+      if (bug) _pipeline.reportPortError('port.sendReceipt', s);
+      return bug; // it would fail the same way every time
     }
   }
 

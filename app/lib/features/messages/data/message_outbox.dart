@@ -53,6 +53,45 @@ class OutgoingMessage {
   );
 }
 
+/// What of one composer is worth keeping across an app restart: the draft
+/// text with the key it was last sent under, and the rows that did not go
+/// out, each `(id, text)`.
+@immutable
+class StoredComposer {
+  const StoredComposer({this.draft = '', this.key, this.rows = const []});
+
+  /// Null for a value of another shape.
+  static StoredComposer? fromJson(Map<String, Object?> m) {
+    final draft = m['d'];
+    final key = m['k'];
+    final rows = m['r'];
+    if (draft is! String || key is! String? || rows is! List<Object?>?) {
+      return null;
+    }
+    return StoredComposer(
+      draft: draft,
+      key: key,
+      rows: [
+        for (final r in rows ?? const <Object?>[])
+          if (r case [final String id, final String text]) (id, text),
+      ],
+    );
+  }
+
+  final String draft;
+  final String? key;
+  final List<(String, String)> rows;
+
+  Map<String, Object?> toJson() => {
+    'd': draft,
+    if (key != null) 'k': key,
+    if (rows.isNotEmpty)
+      'r': [
+        for (final (id, text) in rows) [id, text],
+      ],
+  };
+}
+
 class _Box {
   String draft = '';
 
@@ -71,10 +110,83 @@ class _Box {
 /// back keeps the draft and the "Not sent" rows, and a resend from the new
 /// screen carries the same key (a commit whose response was lost can never
 /// become a second message). It lives on the `MessagingRepository` and is
-/// emptied by `clearSession()` (sign-out and account switch). Never persisted
-/// and never logged.
+/// emptied by `clearSession()` (sign-out and account switch). Never logged.
+/// `DraftKeeper` keeps it in the vault, where there is one; without a
+/// vault it stays in memory.
 class MessageOutbox {
   final Map<String, _Box> _boxes = {};
+
+  /// Called with the scope whose [stored] value may have changed.
+  void Function(String scope)? onSaved;
+
+  /// Called by [clear] and by [dropDraftThreads].
+  void Function()? onCleared;
+  void Function()? onDraftThreadsDropped;
+
+  /// Counts the calls of [restore] that brought something back: an open
+  /// composer reads its draft again.
+  final ValueNotifier<int> restored = ValueNotifier(0);
+
+  /// Scopes written in this session: [restore] leaves them alone.
+  final Set<String> _written = {};
+
+  static bool isDraftScope(String scope) => scope.startsWith(_draftPrefix);
+
+  /// What to keep of [scope], or null for nothing. A send whose outcome is
+  /// not known yet is kept as the draft it was (or, with something else in
+  /// the field, as a row): whoever comes back decides, and the same text goes
+  /// out under the same key.
+  StoredComposer? stored(String scope) {
+    final box = _boxes[scope];
+    if (box == null) return null;
+    var draft = box.draft;
+    final rows = [...box.rows];
+    if (draft.isEmpty &&
+        rows.isNotEmpty &&
+        rows.last.status == OutgoingStatus.sending) {
+      draft = rows.removeLast().text;
+    }
+    if (draft.isEmpty && rows.isEmpty) return null;
+    return StoredComposer(
+      draft: draft,
+      key: box.keys[draft],
+      rows: [for (final m in rows) (m.localId, m.text)],
+    );
+  }
+
+  /// Puts back what a [StoredComposer] of an earlier launch holds, for every
+  /// scope this session has not written yet.
+  void restore(Map<String, StoredComposer> all) {
+    var any = false;
+    for (final MapEntry(key: scope, value: s) in all.entries) {
+      if (_written.contains(scope)) continue;
+      final box = _box(scope)
+        ..draft = s.draft
+        ..rows = [
+          for (final (id, text) in s.rows)
+            OutgoingMessage(
+              localId: id,
+              text: text,
+              status: OutgoingStatus.failed,
+            ),
+        ];
+      for (final (id, text) in s.rows) {
+        box.keys[text] = id;
+      }
+      if (s.key case final key?) box.keys[s.draft] = key;
+      if (box.isEmpty) {
+        _prune(scope);
+      } else {
+        any = true;
+      }
+    }
+    if (any) restored.value++;
+  }
+
+  void _changed(String scope) {
+    _written.add(scope);
+    onSaved?.call(scope);
+  }
 
   /// The scope of a thread that does not exist yet (first message to a person).
   static String draftScope(String recipientUserId) =>
@@ -107,13 +219,17 @@ class MessageOutbox {
     required String draft,
     required List<OutgoingMessage> rows,
   }) {
-    final box = _box(scope)
+    final box = _box(scope);
+    final kept = [
+      for (final m in rows)
+        if (m.status != OutgoingStatus.sent) m,
+    ];
+    final same = box.draft == draft && listEquals(box.rows, kept);
+    box
       ..draft = draft
-      ..rows = [
-        for (final m in rows)
-          if (m.status != OutgoingStatus.sent) m,
-      ];
+      ..rows = kept;
     if (box.isEmpty) _prune(scope);
+    if (!same) _changed(scope);
   }
 
   String? peekKey(String scope, String text) => _boxes[scope]?.keys[text];
@@ -146,6 +262,7 @@ class MessageOutbox {
         if (m.localId != localId) m,
     ];
     _prune(scope);
+    _changed(scope);
   }
 
   void markFailed(String scope, String localId, AppException error) {
@@ -158,10 +275,14 @@ class MessageOutbox {
         else
           m,
     ];
+    _changed(scope);
   }
 
   /// Forgets [scope] (the draft thread turned into a real conversation).
-  void drop(String scope) => _boxes.remove(scope);
+  void drop(String scope) {
+    _boxes.remove(scope);
+    _changed(scope);
+  }
 
   /// Drops the boxes of threads that do not exist yet: their scope names the
   /// recipient's user id ([draftScope]), which is the wrong kind once
@@ -173,6 +294,7 @@ class MessageOutbox {
         if (scope.startsWith(_draftPrefix)) scope,
     ];
     scopes.forEach(_boxes.remove);
+    onDraftThreadsDropped?.call();
     return scopes.length;
   }
 
@@ -180,6 +302,8 @@ class MessageOutbox {
   void clear() {
     _generation++;
     _boxes.clear();
+    _written.clear();
+    onCleared?.call();
   }
 
   int _generation = 0;
@@ -202,6 +326,9 @@ class OutboxLease {
   final int _generation;
 
   bool get _live => _outbox._generation == _generation;
+
+  /// [MessageOutbox.restored].
+  Listenable get restored => _outbox.restored;
 
   String draftOf(String scope) => _live ? _outbox.draftOf(scope) : '';
 

@@ -2369,6 +2369,118 @@ void main() {
     });
   });
 
+  group('the app is killed (P0.4)', () {
+    /// The messages the server holds, by the bytes that went out: a kept
+    /// answer or a lost one counts, a second try of the same key does not.
+    Set<String> storedKeys() => {for (final s in rig.server.sends) s.key};
+
+    test('before each write of three sends: nothing lost, nothing twice, and a '
+        'key never goes out with other bytes', () async {
+      await setUpJoined();
+      await rig.receiver.pullLive(_c1);
+      var writes = 0;
+      Future<int> sendAll(int round, int? killAt) async {
+        writes = 0;
+        var dead = false;
+        rig.device.onWriteAsked = () {
+          if (writes++ == killAt) {
+            dead = true;
+            // Nothing leaves a dead app either.
+            rig.server.onCall = (_) async =>
+                throw const NetworkException('dead');
+          }
+          if (dead) rig.device.failNextWriteAsked = true;
+        };
+        var written = 0;
+        for (var i = 1; i <= 3; i++) {
+          try {
+            await rig.sender.enqueue(
+              localId: 'k$round-$i',
+              conversationId: _c1,
+              text: 'round $round text $i',
+            );
+            written++;
+          } on Object {
+            break;
+          }
+        }
+        await rig.sender.settled(_c1);
+        rig.device.onWriteAsked = null;
+        rig.device.failNextWriteAsked = false;
+        rig.server.onCall = null;
+        return written;
+      }
+
+      await sendAll(0, null);
+      final steps = writes;
+      expect(steps, greaterThanOrEqualTo(9), reason: 'three for each');
+      for (var at = 0; at < steps; at++) {
+        final round = at + 1;
+        final written = await sendAll(round, at);
+        await rig.restart();
+        await drain();
+        expect(await outbox(), isEmpty, reason: 'write $at');
+        final texts = [
+          for (final m in await stored())
+            if (textOf(m.content!) case final t
+                when t.startsWith('round $round '))
+              t,
+        ];
+        expect(
+          texts.toSet(),
+          {for (var i = 1; i <= written; i++) 'round $round text $i'},
+          reason: 'write $at',
+        );
+        expect(texts, hasLength(written), reason: 'write $at: once each');
+      }
+      final byKey = <String, RigSend>{};
+      for (final s in rig.server.sends) {
+        expect(
+          byKey.putIfAbsent(s.key, () => s).same(s),
+          isTrue,
+          reason: 'other bytes under a used key',
+        );
+      }
+      expect(storedKeys(), hasLength((await stored()).length));
+      rig.unexpected.clear();
+    });
+
+    test('the vault locks while the answer is on its way: the same bytes '
+        'again, and one message', () async {
+      await setUpJoined();
+      await rig.receiver.pullLive(_c1);
+      // From the send on, no write is made any more.
+      rig.server.beforeSend = (_) async {
+        rig.device.onWriteAsked = () => rig.device.failNextWriteAsked = true;
+      };
+      await send('l1', 'hello');
+      rig.server.beforeSend = null;
+      rig.device.onWriteAsked = null;
+      rig.device.failNextWriteAsked = false;
+      expect((await outbox()).single.stage, OutboxStage.encrypted);
+      expect(await stored(), isEmpty);
+      await rig.restart();
+      await drain();
+      expect(await outbox(), isEmpty);
+      expect((await stored()).map((m) => textOf(m.content!)), ['hello']);
+      final sends = rig.server.sends;
+      expect(sends, hasLength(2));
+      expect(sends.last.same(sends.first), isTrue);
+      rig.unexpected.clear();
+    });
+
+    test('with the vault locked nothing is written, and the caller is '
+        'told', () async {
+      await setUpJoined();
+      rig.device.cipher.unavailable = true;
+      await expectLater(send('l1'), throwsA(anything));
+      rig.device.cipher.unavailable = false;
+      expect(await outbox(), isEmpty);
+      expect(rig.server.sends, isEmpty);
+      rig.unexpected.clear();
+    });
+  });
+
   group('an unreadable outbox row', () {
     test('stops the drain as unavailable, is reported once, and nothing is '
         'sent past it', () async {
@@ -2394,6 +2506,112 @@ void main() {
       ];
       rig.unexpected.clear();
       expect(reports, ['send.outbox.unreadable']);
+    });
+
+    /// Five plain rows of which the third no longer opens.
+    Future<void> oneOfFive() async {
+      await setUpJoined();
+      await rig.receiver.pullLive(_c1);
+      rig.removedElsewhere = true;
+      for (var i = 1; i <= 5; i++) {
+        await send('l$i', 'text $i');
+      }
+      rig.removedElsewhere = false;
+      final third = (await outbox()).firstWhere((r) => r.localId == 'l3');
+      await rig.device.db.customStatement(
+        "UPDATE vault_outbox SET content = x'0102030405' "
+        'WHERE idempotency_key = ?',
+        [third.idempotencyKey],
+      );
+    }
+
+    /// The app starts again, a little later.
+    Future<void> relaunch() async {
+      rig.clock.advance(const Duration(seconds: 1));
+      await rig.restart();
+    }
+
+    Future<List<bool>> aside() async => [
+      for (final r in await rig.sender.unreadableRows(_c1)) r.aside,
+    ];
+
+    test('one of five: held in this launch, set aside in the next, and the '
+        'other four go out in order', () async {
+      await oneOfFive();
+      for (var i = 0; i < 3; i++) {
+        await drain();
+      }
+      expect(rig.server.sends, isEmpty, reason: 'one launch is not enough');
+      expect(await aside(), [false]);
+
+      await relaunch();
+      final order = <String>[];
+      rig.server.beforeSend = (_) async =>
+          order.add((await outbox()).first.localId);
+      await drain();
+      rig.server.beforeSend = null;
+      expect(order, ['l1', 'l2', 'l4', 'l5']);
+      expect(
+        {for (final m in await stored()) textOf(m.content!)},
+        {'text 1', 'text 2', 'text 4', 'text 5'},
+      );
+      expect(await outbox(), isEmpty);
+      expect(await aside(), [true], reason: 'kept, for the user to delete');
+
+      // Later sends are not held by it, in this launch or the next.
+      await send('l6', 'text 6');
+      await relaunch();
+      await send('l7', 'text 7');
+      expect(rig.server.sends, hasLength(6));
+
+      final key = (await rig.sender.unreadableRows(_c1)).single.key;
+      expect(await rig.sender.deleteUnreadable(_c1, key), isTrue);
+      expect(await rig.sender.unreadableRows(_c1), isEmpty);
+      rig.unexpected.clear();
+    });
+
+    test('a vault that is locked or lost its key counts nothing', () async {
+      await oneOfFive();
+      // The key store does not answer: the read itself fails.
+      rig.device.cipher.unavailable = true;
+      await drain();
+      rig.device.cipher.unavailable = false;
+      await relaunch();
+      // Every row fails under another key, and so does the vault's own check.
+      rig.device.cipher.switchToWrongKey();
+      await drain();
+      await relaunch();
+      // Back to normal: this is the first failure that counts.
+      await drain();
+      expect(await aside(), [false]);
+      expect(rig.server.sends, isEmpty);
+      expect((await outbox()).map((r) => r.localId), ['l1', 'l2', 'l4', 'l5']);
+
+      await relaunch();
+      await drain();
+      expect(await aside(), [true]);
+      expect(rig.server.sends, hasLength(4));
+      rig.unexpected.clear();
+    });
+
+    test('a row that turns out to have gone out is not called unsent', () async {
+      await setUpJoined();
+      // Stored by the server, its answer lost; then the row is damaged and the
+      // echo comes back.
+      const kept = (error: NetworkException('timed out'), stored: true);
+      rig.server.sendScript.addAll([kept, kept]);
+      await send('l1', 'it arrived');
+      await rig.device.db.customStatement(
+        "UPDATE vault_outbox SET content = x'0102030405'",
+      );
+      await rig.receiver.pullLive(_c1);
+      expect(await rig.sender.unreadableRows(_c1), isEmpty);
+      final row = (await rig.device.vault.messages(_c1)).single;
+      expect((row.mine, row.state), (true, StoredMessageState.undecryptable));
+      await send('l2', 'next');
+      expect(await outbox(), isEmpty);
+      expect(rig.server.sends.last.key, isNot(rig.server.sends.first.key));
+      rig.unexpected.clear();
     });
   });
 

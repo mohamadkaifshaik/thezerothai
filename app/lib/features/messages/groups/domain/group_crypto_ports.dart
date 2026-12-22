@@ -249,6 +249,61 @@ class GroupPendingSend {
   final bool control;
 }
 
+/// A message this device has written and the server has not answered, in the
+/// order it goes out. It is stored before anything is sent, so it survives
+/// the app being closed at any moment.
+class GroupOutboxRow {
+  const GroupOutboxRow({
+    required this.key,
+    required this.localId,
+    required this.content,
+    required this.createdAtMicros,
+    this.generation = 0,
+    this.epoch = 0,
+    this.ciphertext,
+    this.reportCommitment,
+    this.attempts = 0,
+    this.lastError,
+  });
+
+  /// The idempotency key of its send once [encrypted]: the same key goes with
+  /// the same bytes, every time. A row not encrypted yet has a key of its own
+  /// that is never sent.
+  final String key;
+
+  /// Its id on this device, the same for its whole life.
+  final String localId;
+
+  /// The serialized `MessageContent`.
+  final Uint8List content;
+  final int createdAtMicros;
+
+  /// The pair [ciphertext] was made in.
+  final int generation;
+  final int epoch;
+  final Uint8List? ciphertext;
+  final Uint8List? reportCommitment;
+  final int attempts;
+
+  /// Why the server refused it (`sendErrorName`). Nothing goes past it until
+  /// the user sends it again or deletes it.
+  final String? lastError;
+
+  bool get encrypted => ciphertext != null;
+}
+
+/// The outbox of one group: the rows that open, oldest first, and the keys of
+/// those that do not (`aside`: set aside, nothing waits for it).
+class GroupOutboxRead {
+  const GroupOutboxRead(this.rows, [this.unreadable = const []]);
+
+  final List<GroupOutboxRow> rows;
+  final List<({String key, bool aside})> unreadable;
+
+  /// A row that does not open still holds the ones behind it.
+  bool get held => unreadable.any((r) => !r.aside);
+}
+
 /// A reset this device sent and has not seen answered (kept so a retry sends
 /// the same bytes, and a lost answer is recognised in the commit list).
 class GroupPendingReset {
@@ -387,4 +442,32 @@ abstract interface class GroupStateStore {
   Future<List<GroupPendingSend>> pendingSends(String groupId);
   Future<void> putPendingSend(String groupId, GroupPendingSend send);
   Future<void> deletePendingSend(String groupId, String idempotencyKey);
+
+  /// The rows waiting to go out. Reads only.
+  Future<GroupOutboxRead> outbox(String groupId);
+
+  /// Counts the rows of [groupId] that do not open, before a drain
+  /// (`OutboxQuarantine`). It writes: never call it inside [write].
+  Future<void> reviewOutbox(String groupId);
+
+  /// The groups with a row in the outbox.
+  Future<List<String>> outboxGroups();
+  Future<void> putOutbox(String groupId, GroupOutboxRow row);
+  Future<void> deleteOutbox(String key);
+
+  /// Every row of [groupId], the ones that do not open included.
+  Future<void> clearOutbox(String groupId);
+
+  /// Whether the encrypted row [key] is in the storage a crash cannot undo:
+  /// asked before its bytes leave the device.
+  Future<bool> confirmStored(String key);
+
+  /// The server's own retry time for the row [key], and what is left of it.
+  Future<void> holdOutbox(String key, DateTime until, Duration delay);
+  Future<Duration?> outboxHold(String key, DateTime now);
+
+  /// The groups as last read from the server, for when it cannot be reached.
+  Future<Map<String, pb.Group>> snapshots();
+  Future<void> putSnapshot(pb.Group group);
+  Future<void> deleteSnapshot(String groupId);
 }

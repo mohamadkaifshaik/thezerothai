@@ -56,11 +56,24 @@ extension _Rows on EncryptedSender {
     return deleted;
   }
 
-  /// The body of [EncryptedSender.unreadableKeys].
-  Future<List<String>> _unreadableKeys(String conversationId) async {
+  /// The body of [EncryptedSender.unreadableRows].
+  Future<List<({String key, bool aside})>> _unreadableRows(
+    String conversationId,
+    String? peerRef,
+  ) async {
     final vault = _session.vault;
     if (vault == null) throw StateError('The vault is not ready.');
-    return (await vault.outbox(conversationId: conversationId)).unreadableKeys;
+    final keys = [
+      for (final r in (await vault.outbox()).unreadable)
+        if (r.conversationId == conversationId ||
+            (r.conversationId == null &&
+                peerRef != null &&
+                r.recipientUserId == peerRef))
+          r.key,
+    ];
+    if (keys.isEmpty) return const [];
+    final aside = await _quarantine.setAside(vault);
+    return [for (final key in keys) (key: key, aside: aside.contains(key))];
   }
 
   /// The body of [EncryptedSender.deleteUnreadable].
@@ -74,9 +87,18 @@ extension _Rows on EncryptedSender {
         var done = false;
         await _session.runWrite((v) async {
           op.check(v);
-          final read = await v.outbox(conversationId: id);
-          if (!read.unreadableKeys.contains(key)) return;
-          await v.transaction((tx) => tx.deleteOutbox(key));
+          final read = await v.outbox();
+          if (!read.unreadable.any(
+            (r) =>
+                r.key == key &&
+                (r.conversationId == null || r.conversationId == id),
+          )) {
+            return;
+          }
+          await v.transaction((tx) async {
+            await tx.deleteOutbox(key);
+            await OutboxQuarantine.forgetIn(v, tx, key);
+          });
           done = true;
         });
         return done;

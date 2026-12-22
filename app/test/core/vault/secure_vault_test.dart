@@ -210,6 +210,148 @@ void main() {
     },
   );
 
+  group('group outbox rows (P0.4)', () {
+    const chat = '${kVaultGroupChatPrefix}0123456789abcdef0123456789abcdef';
+    OutboxItem row(
+      String key, {
+      String? conversation = chat,
+      String stage = OutboxStage.groupPlain,
+      Uint8List? init,
+    }) {
+      final sealed = OutboxStage.isEncrypted(stage);
+      return OutboxItem(
+        idempotencyKey: key,
+        localId: 'l-$key',
+        expectedMessageId: 'm-$key',
+        conversationId: conversation,
+        generation: sealed ? 1 : 0,
+        epoch: sealed ? 2 : 0,
+        ciphertext: Uint8List(sealed ? 8 : 0),
+        reportCommitment: Uint8List(sealed ? 32 : 0),
+        content: Uint8List(4),
+        createdAtMicros: 5,
+        stage: stage,
+        init: init,
+      );
+    }
+
+    test('are read by their own chat only, listed, held and '
+        'confirmed', () async {
+      final vault = await open(fileDb(newPath()), FakeVaultCipher());
+      addTearDown(vault.close);
+      final now = DateTime.now();
+      await vault.transaction((tx) async {
+        await tx.putOutbox(row('g1'));
+        await tx.putOutbox(row('g2', stage: OutboxStage.groupEncrypted));
+        await tx.putOutbox(_outbox('one-to-one', failed: false));
+        await tx.holdOutbox(
+          'g2',
+          now.add(const Duration(minutes: 1)),
+          const Duration(minutes: 1),
+        );
+      });
+      expect((await vault.outbox()).items.map((r) => r.idempotencyKey), [
+        'one-to-one',
+      ]);
+      final mine = await vault.outbox(conversationId: chat);
+      expect(mine.items.map((r) => (r.idempotencyKey, r.stage)), [
+        ('g1', 'group-plain'),
+        ('g2', 'group-encrypted'),
+      ]);
+      expect(await vault.outboxGroupChats(), [chat]);
+      expect(await vault.confirmStored('g1'), isFalse, reason: 'not to send');
+      expect(await vault.confirmStored('g2'), isTrue);
+      expect(
+        OutboxRetryHolds.decode(
+          await vault.setting(OutboxRetryHolds.settingKey),
+        ).remaining('g2', now),
+        const Duration(minutes: 1),
+      );
+    });
+
+    test('never carry the other kind\'s stage, nor an init', () async {
+      final vault = await open(fileDb(newPath()), FakeVaultCipher());
+      addTearDown(vault.close);
+      for (final bad in [
+        row('a', stage: OutboxStage.plain),
+        row('b', stage: OutboxStage.encrypted),
+        row('c', conversation: '0123456789abcdef0123456789abcdef'),
+        row('d', stage: OutboxStage.groupEncrypted, init: Uint8List(3)),
+      ]) {
+        await expectLater(
+          vault.transaction((tx) => tx.putOutbox(bad)),
+          throwsArgumentError,
+          reason: bad.idempotencyKey,
+        );
+      }
+    });
+
+    test('a row that does not open says what is in clear about it, and a '
+        'newer app\'s stage is told from damage', () async {
+      final db = fileDb(newPath());
+      final vault = await open(db, FakeVaultCipher());
+      addTearDown(vault.close);
+      await vault.transaction((tx) async {
+        await tx.putOutbox(row('damaged'));
+        await tx.putOutbox(row('newer'));
+      });
+      await db.customStatement(
+        "UPDATE vault_outbox SET content = x'00' "
+        "WHERE idempotency_key = 'damaged'",
+      );
+      await db.customStatement(
+        "UPDATE vault_outbox SET stage = 'later' "
+        "WHERE idempotency_key = 'newer'",
+      );
+      final read = await vault.outbox(conversationId: chat);
+      expect(read.items, isEmpty);
+      expect(
+        read.unreadable.map(
+          (r) => (r.key, r.conversationId, r.expectedMessageId, r.newer),
+        ),
+        [
+          ('damaged', chat, 'm-damaged', false),
+          ('newer', chat, 'm-newer', true),
+        ],
+      );
+    });
+  });
+
+  test(
+    'checkKey: whether the key opens this vault, whatever its rows',
+    () async {
+      final cipher = FakeVaultCipher();
+      final db = fileDb(newPath());
+      final vault = await open(db, cipher);
+      addTearDown(vault.close);
+      expect(await vault.checkKey(), isTrue);
+      cipher.unavailable = true;
+      await expectLater(vault.checkKey(), throwsA(isA<VaultKeyException>()));
+      cipher.unavailable = false;
+      cipher.switchToWrongKey();
+      expect(await vault.checkKey(), isFalse);
+    },
+  );
+
+  test('settings(prefix): every value under it, without the damaged ones; a '
+      'prefix is not a pattern', () async {
+    final db = fileDb(newPath());
+    final vault = await open(db, FakeVaultCipher());
+    addTearDown(vault.close);
+    await vault.transaction((tx) async {
+      for (final key in ['a_b.1', 'a_b.2', 'a_b.3', 'axb.1']) {
+        await tx.putSetting(key, _b(key));
+      }
+    });
+    await db.customStatement(
+      "UPDATE vault_settings SET value = x'00' WHERE setting_key = 'a_b.2'",
+    );
+    final read = await vault.settings('a_b.');
+    expect(read.keys.toSet(), {'a_b.1', 'a_b.3'});
+    expect(read['a_b.1'], _b('a_b.1'));
+    await expectLater(vault.settings(''), throwsArgumentError);
+  });
+
   test('close() closes the cipher and does not destroy it', () async {
     final cipher = FakeVaultCipher();
     final vault = await open(fileDb(newPath()), cipher);

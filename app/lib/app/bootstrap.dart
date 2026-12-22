@@ -753,6 +753,11 @@ Future<Widget> bootstrap(
       onUnexpectedError: reportUnexpectedError,
     ),
   );
+  keepDraftsInVault(
+    vaultSession,
+    messagingRepository.outbox,
+    onUnexpectedError: reportUnexpectedError,
+  );
   final moderationRepository = ModerationRepository(
     apiClient: apiClient,
     gate: reportsGate,
@@ -874,6 +879,7 @@ Future<Widget> bootstrap(
     ),
     onUnexpectedError: reportUnexpectedError,
     onExpiringStored: () => e2eePipeline?.sweepExpiredSoon(),
+    onlineChanges: networkTypeService.onlineChanges,
   );
 
   // Encrypted chat images (flag `chat_media`, messaging phase 3.7): only

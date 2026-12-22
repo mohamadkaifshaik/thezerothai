@@ -56,6 +56,7 @@ class ThreadState {
     this.security,
     this.encryptedHasMore = false,
     this.unreadableUnsent = const [],
+    this.setAsideUnsent = const {},
     this.resetting = false,
     this.resetError,
     this.mls = false,
@@ -82,6 +83,9 @@ class ThreadState {
   /// keyed on or routed: passed back unchanged to
   /// `deleteUnreadableUnsent`. Empty unless [encrypted].
   final List<String> unreadableUnsent;
+
+  /// Those of them that hold nothing up (`EncryptedThread.setAsideUnsent`).
+  final Set<String> setAsideUnsent;
 
   /// `resetConversation` is in flight.
   final bool resetting;
@@ -165,6 +169,7 @@ class ThreadState {
     ConversationSecurity? security,
     bool? encryptedHasMore,
     List<String>? unreadableUnsent,
+    Set<String>? setAsideUnsent,
     bool? resetting,
     Object? resetError = _keep,
     bool? mls,
@@ -191,6 +196,7 @@ class ThreadState {
       security: security ?? this.security,
       encryptedHasMore: encryptedHasMore ?? this.encryptedHasMore,
       unreadableUnsent: unreadableUnsent ?? this.unreadableUnsent,
+      setAsideUnsent: setAsideUnsent ?? this.setAsideUnsent,
       resetting: resetting ?? this.resetting,
       resetError: identical(resetError, _keep) ? this.resetError : resetError,
       mls: mls ?? this.mls,
@@ -420,6 +426,7 @@ class ThreadCubit extends Cubit<ThreadState> {
         security: thread.security,
         encryptedHasMore: thread.hasMore,
         unreadableUnsent: thread.unreadableUnsent,
+        setAsideUnsent: thread.setAsideUnsent,
       ),
     );
     _noteEncryptedRead();

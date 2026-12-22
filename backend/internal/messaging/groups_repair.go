@@ -21,6 +21,10 @@ import (
 // ResetGroupEncryption alone. Everything else here works without it.
 const GroupsResetFlagName = "groups_reset"
 
+// GroupsOutboxFlagName is the wire name of FEATURE_GROUPS_OUTBOX: whether the app stores a message to an encrypted group
+// before it sends it. No RPC checks it: a queued message arrives as any other SendGroupMessage does.
+const GroupsOutboxFlagName = "groups_outbox"
+
 const kindResetGroup = "reset_group_encryption"
 
 // The log lines. Ids are keyed hashes as everywhere in this package's logs; `opsctl messages loghash GROUP_ID`

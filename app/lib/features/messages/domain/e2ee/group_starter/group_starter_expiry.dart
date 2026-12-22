@@ -49,6 +49,7 @@ extension _Expiry on GroupStarter {
         priority: priority,
       );
       if (settled != InitSettle.settled) return none;
+      await _dropStoredInit(op, id);
       _onChanged(id);
       return const _Next(_NextKind.drain);
     }
@@ -76,6 +77,37 @@ extension _Expiry on GroupStarter {
     // and the next resume tries again, where a discard first would leave
     // "known, no group" with nothing to retry it.
     return _Next(_NextKind.rebuild, localId: row.localId);
+  }
+
+  /// The init row of [id] that does not open: the server holds its message
+  /// (its commit is the first stored one, and the two are stored together),
+  /// so the row has nothing left to do and must not hold the ones behind it.
+  /// While the server's answer was not known it held them: an init row is
+  /// never set aside.
+  Future<void> _dropStoredInit(_Op op, String id) async {
+    try {
+      await _session.runWrite((v) async {
+        op.check(v);
+        final peerRef = _known.peerOf(id);
+        final done = [
+          for (final r in (await v.outbox()).unreadable)
+            if (r.hasInit &&
+                (r.conversationId == id ||
+                    (r.conversationId == null &&
+                        peerRef != null &&
+                        r.recipientUserId == peerRef)))
+              r.key,
+        ];
+        await v.transaction((tx) async {
+          for (final key in done) {
+            await tx.deleteOutbox(key);
+          }
+        });
+      });
+    } on Object catch (e, s) {
+      // It stays, and the user can delete it.
+      _reportIfBug(e, s, 'start.dropStoredInit');
+    }
   }
 
   /// Whether the server's first stored commit is this device's init

@@ -669,6 +669,18 @@ extension _Failures on MessageReceiver {
     return null;
   }
 
+  /// The outbox row of [id] that expects [mid] and does not open, or null.
+  Future<String?> _damagedRowOf(SecureVault v, String id, String mid) async {
+    if (!await v.hasOutboxExpecting(mid)) return null;
+    for (final r in (await v.outbox()).unreadable) {
+      if (r.expectedMessageId == mid &&
+          (r.conversationId == null || r.conversationId == id)) {
+        return r.key;
+      }
+    }
+    return null;
+  }
+
   /// One deferred item, with the lock held, in ONE `runWrite`: read fresh
   /// (gone: nothing), then the checks IN THIS ORDER (§7.4): (1) a stored
   /// row in any state; (2) a tombstone seen this run; (3) `cleared_at`;

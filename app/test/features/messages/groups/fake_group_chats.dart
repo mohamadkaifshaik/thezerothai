@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart'
+    show UnsentDiscard;
 import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
@@ -127,6 +130,12 @@ class FakeGroupChats implements GroupChats {
         );
       });
 
+  /// What [storedGroups] answers.
+  List<pb.Group> stored = const [];
+
+  @override
+  Future<List<pb.Group>> storedGroups() async => stored;
+
   @override
   String? knownName(String userId) => names[userId];
 
@@ -156,8 +165,47 @@ class FakeGroupChats implements GroupChats {
   Future<GroupPage> older(pb.Group group, String pageToken) =>
       _do('older $pageToken', () => olderPages[pageToken]!);
 
+  /// What a send, an edit, a reaction and a timer change answer: whether they
+  /// were only stored to go out.
+  bool queues = false;
+
+  /// What [queue] answers; [outbox] tells a thread to read it.
+  GroupQueue waiting = const GroupQueue();
+  final StreamController<GroupOutboxEvent> outbox =
+      StreamController.broadcast();
+
   @override
-  Future<void> send(
+  Stream<GroupOutboxEvent> get outboxEvents => outbox.stream;
+
+  @override
+  Future<GroupQueue> queue(String groupId) async => waiting;
+
+  @override
+  Future<GroupThreadItem?> itemOf(pb.GroupMessage sent) async =>
+      GroupThreadItem(message: sent, kind: GroupItemKind.text, text: sent.text);
+
+  @override
+  Future<void> retryQueued(String groupId, String localId) =>
+      _do('retry $localId', () {});
+
+  UnsentDiscard discard = UnsentDiscard.discarded;
+
+  @override
+  Future<UnsentDiscard> discardQueued(String groupId, String localId) =>
+      _do('discard $localId', () => discard);
+
+  @override
+  Future<bool> deleteUnreadable(String groupId, String handle) =>
+      _do('deleteUnreadable $handle', () => true);
+
+  @override
+  Future<void> drain(String groupId) => _do('drain $groupId', () {});
+
+  @override
+  Future<void> drainAll() => _do('drainAll', () {});
+
+  @override
+  Future<bool> send(
     pb.Group group,
     String text, {
     String replyTo = '',
@@ -165,24 +213,24 @@ class FakeGroupChats implements GroupChats {
   }) => _do(
     'send${media == null ? '' : ' photo:${media.objectId}'} $text'
     '${replyTo.isEmpty ? '' : ' reply:$replyTo'}',
-    () {},
+    () => queues,
   );
 
   @override
-  Future<void> edit(pb.Group group, String messageId, String text) =>
-      _do('edit $messageId $text', () {});
+  Future<bool> edit(pb.Group group, String messageId, String text) =>
+      _do('edit $messageId $text', () => queues);
 
   @override
   Future<void> unsend(pb.Group group, String messageId) =>
       _do('unsend $messageId', () {});
 
   @override
-  Future<void> react(
+  Future<bool> react(
     pb.Group group,
     String messageId,
     String emoji, {
     bool remove = false,
-  }) => _do('react $messageId ${remove ? '-' : emoji}', () {});
+  }) => _do('react $messageId ${remove ? '-' : emoji}', () => queues);
 
   @override
   Future<void> markRead(String groupId) => _do('read $groupId', () {});
@@ -252,8 +300,11 @@ class FakeGroupChats implements GroupChats {
   Future<int> disappearingTimer(pb.Group group) async => timer;
 
   @override
-  Future<void> setDisappearingTimer(pb.Group group, int ttlSeconds) =>
-      _do('timer $ttlSeconds', () => timer = ttlSeconds);
+  Future<bool> setDisappearingTimer(pb.Group group, int ttlSeconds) =>
+      _do('timer $ttlSeconds', () {
+        timer = ttlSeconds;
+        return queues;
+      });
 
   @override
   Future<void> resetEncryption(pb.Group group) =>

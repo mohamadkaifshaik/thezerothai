@@ -19,6 +19,7 @@ import '../conversation/conversation_locks.dart';
 import '../pipeline/e2ee_types.dart';
 import 'message_content_codec.dart';
 import 'mls_envelope.dart';
+import 'outbox_quarantine.dart';
 import '../receiver/message_receiver.dart';
 import '../receiver/mls_control_processor.dart';
 import '../pipeline/pipeline_support.dart';
@@ -119,8 +120,11 @@ class EncryptedSender {
     acceptForReplyLocked,
     required bool Function() removedElsewhere,
     void Function(Duration delay, void Function() run)? schedule,
+    OutboxQuarantine? quarantine,
     void Function(Object error, StackTrace stack)? onUnexpectedError,
-  }) : _crypto = crypto,
+  }) : _quarantine =
+           quarantine ?? OutboxQuarantine(session: session, now: now),
+       _crypto = crypto,
        _receiver = receiver,
        _session = session,
        _engine = engine,
@@ -134,6 +138,7 @@ class EncryptedSender {
        _schedule = schedule ?? ((delay, run) => Timer(delay, run)),
        _onUnexpectedError = onUnexpectedError;
 
+  final OutboxQuarantine _quarantine;
   final ConversationCrypto _crypto;
   final MessageReceiver _receiver;
   final VaultSession _session;
@@ -386,8 +391,29 @@ class EncryptedSender {
   /// rows that no longer open (the drain stops at them, so the
   /// conversation's sends wait until each is deleted with
   /// [deleteUnreadable]). Reads only; throws as [outgoing] does.
-  Future<List<String>> unreadableKeys(String conversationId) =>
-      _unreadableKeys(conversationId);
+  ///
+  /// `aside`: whether it was set aside ([OutboxQuarantine]), so that nothing
+  /// waits for it any more.
+  ///
+  /// [peerRef]: the reference the conversation's peer is known by, for a first
+  /// message that is addressed by it.
+  Future<List<({String key, bool aside})>> unreadableRows(
+    String conversationId, {
+    String? peerRef,
+  }) => _unreadableRows(conversationId, peerRef);
+
+  /// Whether a row of [read] ([id]'s outbox, just read) does not open and
+  /// still holds the ones behind it: it may only be unreadable now, or it
+  /// carries the start of the group ([OutboxQuarantine]).
+  Future<bool> heldByUnreadable(
+    SecureVault vault,
+    String id,
+    OutboxRead read,
+  ) async {
+    if (read.unreadable.isEmpty) return false;
+    final gone = await _quarantine.review(vault, id, read.unreadable);
+    return read.unreadable.any((r) => !gone.contains(r.key));
+  }
 
   /// Gate item 18 (port additions): deletes the outbox row [key] of
   /// [conversationId] only while it is still one that does not open,
@@ -509,16 +535,16 @@ class EncryptedSender {
     final op = await _start();
     if (op == null) return _stop(id, SendBlock.unavailable);
     final read = await op.vault.outbox(conversationId: id);
-    if (read.unreadableKeys.isNotEmpty) {
-      // A row that no longer opens: its stage, init and error are not
-      // known (only its place in the order is), so nothing of the
-      // conversation is encrypted or sent past it. Decision: stop, not
-      // skip, because skipping could send a later message ahead of an
-      // earlier one the user still expects to go out. Known cost: the
-      // conversation's sends stay blocked until the row is deleted by
-      // key, which Task 13b must offer (a gate before the flag goes on).
+    if (read.unreadable.isNotEmpty) {
+      // A row that no longer opens: nothing of the conversation is
+      // encrypted or sent past it, because it may only be unreadable now and
+      // the user still expects it to go out first. Once it is certain that
+      // it never will ([OutboxQuarantine]) it is set aside, the thread says
+      // so, and the rows behind it go. Until then the user can delete it.
       _reportOnce('send.outbox.unreadable');
-      return _stop(id, SendBlock.unavailable);
+      if (await heldByUnreadable(op.vault, id, read)) {
+        return _stop(id, SendBlock.unavailable);
+      }
     }
     final rows = read.items;
 

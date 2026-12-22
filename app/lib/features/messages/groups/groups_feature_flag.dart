@@ -8,6 +8,11 @@ const kFeatureGroups = 'groups';
 /// follows a reset someone else made whatever this says.
 const kFeatureGroupsReset = 'groups_reset';
 
+/// The flag of the group outbox (`FEATURE_GROUPS_OUTBOX`): whether a message to
+/// an encrypted group is stored on the device before it is sent, and shows at
+/// once. Off, what was stored while it was on still goes out.
+const kFeatureGroupsOutbox = 'groups_outbox';
+
 /// The most people in one group, the creator included (the server's
 /// `MaxGroupMembers`).
 const kMaxGroupMembers = 32;

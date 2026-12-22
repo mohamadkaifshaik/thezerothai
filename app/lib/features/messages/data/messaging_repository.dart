@@ -1176,6 +1176,7 @@ class MessagingRepository {
     // holds the conversation as encrypted. Only sign-out clears it.
     if (_store.session != session) return;
     _folderRevision++;
+    outbox.drop(conversationId);
     await _store.removeConversation(conversationId);
     if (wasRequest) await _store.adjustRequestCount(-1, session: session);
     _notifyConversationsChanged();

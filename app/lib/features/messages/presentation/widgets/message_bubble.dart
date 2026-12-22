@@ -14,6 +14,7 @@ import '../../../../shared/widgets/post/card/embedded_post_card.dart';
 import '../../../../shared/widgets/primitives/overlays/browser_context_menu_guard.dart';
 import '../../../../shared/widgets/user/verified_badge.dart';
 import '../../../posts/domain/post_text_parser.dart';
+import '../../../../core/network/app_exception.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
 import '../../domain/message_controls.dart';
 import '../e2ee/encrypted_thread_items.dart';
@@ -260,6 +261,9 @@ class MessageBubble extends StatelessWidget {
   /// this one replies to; tapping it calls [onOpenQuote]. [placeholder] draws
   /// [text] as a tombstone (unsent, unreadable, decrypting). [warning] is a
   /// line in the error colour under the bubble (an unverified sender).
+  /// An own message that is not delivered ([progress], [problem],
+  /// [sendError]) says so as an encrypted one does, with [onRetry] and
+  /// [onDiscard] called with [id].
   /// [leading] sits beside an incoming bubble (the sender's avatar on the
   /// last bubble of a run, else a spacer of the same width).
   MessageBubble.group({
@@ -286,6 +290,11 @@ class MessageBubble extends StatelessWidget {
     this.reactions = const [],
     this.onToggleReaction,
     this.photo,
+    SendProgress progress = SendProgress.delivered,
+    SendProblem problem = SendProblem.none,
+    AppException? sendError,
+    this.onRetry,
+    this.onDiscard,
   }) : _data = _BubbleData(
          id: id,
          own: own,
@@ -294,13 +303,25 @@ class MessageBubble extends StatelessWidget {
          at: at,
          reportable: false,
          edited: edited && !placeholder,
+         status: sendStatusText(progress, problem, sendError),
+         dimmed:
+             progress == SendProgress.sending ||
+             progress == SendProgress.waiting,
+         failed: progress == SendProgress.notSent,
+         retryId:
+             progress == SendProgress.notSent &&
+                 problem == SendProblem.retryable
+             ? id
+             : null,
+         discardId: progress == SendProgress.delivered ? null : id,
+         isSending:
+             progress == SendProgress.sending ||
+             progress == SendProgress.waiting,
        ),
        linksEnabled = true,
        onReport = null,
        seenAt = null,
-       onOpenPost = null,
-       onRetry = null,
-       onDiscard = null;
+       onOpenPost = null;
 
   /// Group feed: the sender's name over the bubble's content.
   final String? senderLabel;

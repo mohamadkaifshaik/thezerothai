@@ -1,10 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:dzeroth/core/crypto/crypto_types.dart';
+import 'package:dzeroth/core/crypto/mls_derivations.dart'
+    show expectedGroupMessageId;
 import 'package:dzeroth/core/crypto/mls_pair.dart';
 import 'package:dzeroth/core/network/app_exception.dart';
+import 'package:dzeroth/core/vault/db/vault_database.dart';
 import 'package:dzeroth/core/vault/vault_session.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_content_codec.dart';
 import 'package:dzeroth/features/messages/groups/data/vault_group_state_store.dart';
@@ -41,6 +47,7 @@ class GroupWorld {
 
   final bool vault;
   final List<VaultSession> _sessions = [];
+  final Map<String, VaultDatabase> databases = {};
 
   final FakeGroupServer server;
   final FakeGroupKeys keys = FakeGroupKeys();
@@ -65,14 +72,23 @@ class GroupWorld {
     );
     final idBytes = Uint8List.fromList(utf8.encode(id));
     if (vault) {
-      final (session, _) = await openVaultSession(uid: name);
+      final db = databases[name] = VaultDatabase.forTesting(
+        NativeDatabase(File('${_dir.path}/$name.sqlite')),
+      );
+      final (session, _) = await openVaultSession(
+        uid: user,
+        db: db,
+        launchId: '$name-0',
+        now: () => clock,
+      );
       _sessions.add(session);
+      _sessionOf[name] = session;
       await session.runWrite(
         (v) => v.transaction((tx) => tx.putDevice(idBytes, pkgs.deviceState)),
       );
-      _stores[name] = FlakyVaultStore(session);
+      _stores[name] = FlakyVaultStore(session, kill(name));
     } else {
-      _stores[name] = MemoryGroupStore(idBytes, pkgs.deviceState);
+      _stores[name] = MemoryGroupStore(idBytes, pkgs.deviceState, kill(name));
     }
     _owner[name] = user;
     server.deviceOwner[id] = user;
@@ -112,17 +128,54 @@ class GroupWorld {
     for (final s in _sessions) {
       await s.close();
     }
+    if (vault) await _dir.delete(recursive: true);
+  }
+
+  /// The vault session of [name]'s current launch.
+  VaultSession session(String name) => _sessionOf[name]!;
+  final Map<String, VaultSession> _sessionOf = {};
+  late final Directory _dir = Directory.systemTemp.createTempSync('groups');
+  int _launches = 0;
+
+  /// Closes [name]'s vault, and [reopenVault] opens the same file again in a
+  /// new launch of the app.
+  Future<void> closeVault(String name) => _sessionOf[name]!.close();
+
+  Future<void> reopenVault(String name) async {
+    await closeVault(name);
+    restart(name);
+    clock = clock.add(const Duration(seconds: 1));
+    final db = databases[name] = VaultDatabase.forTesting(
+      NativeDatabase(File('${_dir.path}/$name.sqlite')),
+    );
+    final (session, _) = await openVaultSession(
+      uid: _owner[name]!,
+      db: db,
+      launchId: '$name-${++_launches}',
+      now: () => clock,
+    );
+    _sessionOf[name] = session;
+    _sessions.add(session);
+    _stores[name] = FlakyVaultStore(session, kill(name));
   }
 
   /// Drops [name]'s crypto, as an app restart would; the local store stays.
-  void restart(String name) => _cryptos.remove(name);
+  void restart(String name) {
+    _cryptos.remove(name);
+    kill(name)
+      ..dead = false
+      ..after = null;
+  }
+
+  final Map<String, KillSwitch> _kills = {};
+  KillSwitch kill(String name) => _kills.putIfAbsent(name, KillSwitch.new);
 
   GroupCrypto crypto(String name) => _cryptos.putIfAbsent(
     name,
     () => GroupCrypto(
       store: _stores[name]!,
       engine: () => engine(name),
-      api: _Api(server, _owner[name]!),
+      api: _Api(server, _owner[name]!, kill(name)),
       keys: keys,
       ownUserId: () => _owner[name]!,
       newKey: () async => (_keyN++).toRadixString(16).padLeft(32, '0'),
@@ -139,7 +192,7 @@ class GroupWorld {
   var listCalls = 0;
 
   Future<List<String>> texts(String name, String gid) async => [
-    for (final m in await _stores[name]!.messages(gid))
+    for (final m in await _stores[name]!.messages(gid, limit: 500))
       if (m.state == GroupMessageLocalState.visible)
         decodeMessageContentLenient(m.content!).text,
   ];
@@ -148,7 +201,13 @@ class GroupWorld {
 /// The vault store, failing to write a message when told to (the app dying
 /// between two writes, or a full disk).
 class FlakyVaultStore extends VaultGroupStateStore {
-  FlakyVaultStore(super.session);
+  FlakyVaultStore(super.session, this.kill);
+
+  final KillSwitch kill;
+
+  @override
+  Future<T> write<T>(Future<T> Function() body) =>
+      kill.around(() => super.write(body));
 
   int failPutMessage = 0;
 
@@ -279,7 +338,10 @@ class FakeGroupKeys implements GroupKeyClaims {
 }
 
 class MemoryGroupStore implements GroupStateStore {
-  MemoryGroupStore(this._id, this._state);
+  MemoryGroupStore(this._id, this._state, [KillSwitch? kill])
+    : _kill = kill ?? KillSwitch();
+
+  final KillSwitch _kill;
 
   final Uint8List _id;
   Uint8List _state;
@@ -289,15 +351,21 @@ class MemoryGroupStore implements GroupStateStore {
   var _inWrite = false;
 
   @override
-  Future<T> write<T>(Future<T> Function() body) async {
-    if (_inWrite) throw StateError('nested write');
+  Future<T> write<T>(Future<T> Function() body) => _kill.around(() async {
+    // One at a time, as the vault's; a write inside a write is a mistake.
+    if (Zone.current[_txKey] != null) throw StateError('nested write');
+    while (_inWrite) {
+      await Future<void>.delayed(Duration.zero);
+    }
     _inWrite = true;
     try {
-      return await body();
+      return await runZoned(body, zoneValues: {_txKey: true});
     } finally {
       _inWrite = false;
     }
-  }
+  });
+
+  final Object _txKey = Object();
 
   @override
   Future<GroupDevice?> device() async => GroupDevice(id: _id, state: _state);
@@ -502,6 +570,68 @@ class MemoryGroupStore implements GroupStateStore {
       (s) => s.idempotencyKey == idempotencyKey,
     );
   }
+
+  final Map<String, List<GroupOutboxRow>> _outbox = {};
+  final Map<String, (DateTime, Duration)> _holds = {};
+  final Map<String, pb.Group> _snapshots = {};
+
+  @override
+  Future<GroupOutboxRead> outbox(String groupId) async => GroupOutboxRead(
+    [...?_outbox[groupId]]
+      ..sort((a, b) => a.createdAtMicros.compareTo(b.createdAtMicros)),
+  );
+
+  @override
+  Future<void> reviewOutbox(String groupId) async {}
+
+  @override
+  Future<List<String>> outboxGroups() async => [
+    for (final e in _outbox.entries)
+      if (e.value.isNotEmpty) e.key,
+  ];
+
+  @override
+  Future<void> putOutbox(String groupId, GroupOutboxRow row) async {
+    if (!_inWrite) throw StateError('outside write()');
+    (_outbox[groupId] ??= [])
+      ..removeWhere((r) => r.key == row.key)
+      ..add(row);
+  }
+
+  @override
+  Future<void> deleteOutbox(String key) async {
+    if (!_inWrite) throw StateError('outside write()');
+    for (final rows in _outbox.values) {
+      rows.removeWhere((r) => r.key == key);
+    }
+    _holds.remove(key);
+  }
+
+  @override
+  Future<void> clearOutbox(String groupId) async => _outbox.remove(groupId);
+
+  @override
+  Future<bool> confirmStored(String key) async =>
+      _outbox.values.any((rows) => rows.any((r) => r.key == key));
+
+  @override
+  Future<void> holdOutbox(String key, DateTime until, Duration delay) async =>
+      _holds[key] = (until, delay);
+
+  @override
+  Future<Duration?> outboxHold(String key, DateTime now) async =>
+      _holds[key]?.$1.difference(now);
+
+  @override
+  Future<Map<String, pb.Group>> snapshots() async => {..._snapshots};
+
+  @override
+  Future<void> putSnapshot(pb.Group group) async =>
+      _snapshots[group.id] = group;
+
+  @override
+  Future<void> deleteSnapshot(String groupId) async =>
+      _snapshots.remove(groupId);
 }
 
 // ------------------------------------------------------------------ server
@@ -551,7 +681,40 @@ class FakeGroup {
   final List<FakeGroupMsg> messages = [];
 }
 
+/// Ends an app at a chosen step: a step is the moment before or after a call
+/// to the server or a write to the device's storage. From then on nothing it
+/// does has an effect, until [GroupWorld.restart].
+class KillSwitch {
+  /// How many steps are left; null: it lives.
+  int? after;
+  bool dead = false;
+
+  /// Steps taken so far.
+  int steps = 0;
+
+  void _step() {
+    if (dead) throw StateError('killed');
+    steps++;
+    final left = after;
+    if (left == null) return;
+    if (left == 0) {
+      dead = true;
+      throw StateError('killed');
+    }
+    after = left - 1;
+  }
+
+  Future<T> around<T>(Future<T> Function() call) async {
+    _step();
+    final answer = await call();
+    _step();
+    return answer;
+  }
+}
+
 class FakeGroupServer {
+  /// No request gets through.
+  bool offline = false;
   final delays = <Duration>[];
   final ackKeys = <String>[];
   AppException? ackError;
@@ -678,6 +841,7 @@ class FakeGroupServer {
         mlsGeneration: m.req.mlsGeneration,
         mlsEpoch: m.req.mlsEpoch,
         controlMessage: m.req.controlMessage,
+        event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
       );
 
   void unsend(String gid, String id) {
@@ -745,8 +909,19 @@ class FakeGroupServer {
     return groupFor(g.id, uid);
   }
 
+  /// Runs once, after a send was stored and before its answer arrives.
+  Future<void> Function()? onSent;
+
+  /// Every send that reached the server, answered or not.
+  final List<pb.SendGroupMessageRequest> sends = [];
+
+  /// Thrown at the next sends, one each, before the server looks at them.
+  final List<AppException> refuseSends = [];
+
   pb.GroupMessage send(String uid, pb.SendGroupMessageRequest r) {
     final g = groups[r.groupId]!;
+    sends.add(r);
+    if (refuseSends.isNotEmpty) throw refuseSends.removeAt(0);
     if (_replays[r.idempotencyKey] case final FakeGroupMsg m) {
       return _maybeLose(_msgFor(g, m, uid));
     }
@@ -755,7 +930,8 @@ class FakeGroupServer {
         g.pending.isNotEmpty) {
       _stale(g);
     }
-    final m = FakeGroupMsg(_id(), uid, _clock++, r)..changedAt = ++_change;
+    final id = expectedGroupMessageId(uid, g.id, r.idempotencyKey);
+    final m = FakeGroupMsg(id, uid, _clock++, r)..changedAt = ++_change;
     g.messages.add(m);
     _replays[r.idempotencyKey] = m;
     return _maybeLose(_msgFor(g, m, uid));
@@ -909,47 +1085,63 @@ class FakeGroupServer {
 }
 
 class _Api implements GroupApi {
-  _Api(this.s, this.uid);
+  _Api(this.s, this.uid, this.kill);
 
   final FakeGroupServer s;
   final String uid;
+  final KillSwitch kill;
+
+  Future<T> _run<T>(FutureOr<T> Function() call) => kill.around(() async {
+    if (s.offline) throw const NetworkException('offline');
+    return call();
+  });
 
   @override
-  Future<pb.Group> createGroup(pb.CreateGroupRequest request) async =>
-      s.create(uid, request);
+  Future<pb.Group> createGroup(pb.CreateGroupRequest request) =>
+      _run(() => s.create(uid, request));
 
   @override
-  Future<pb.Group> getGroup(String groupId) async => s.groupFor(groupId, uid);
+  Future<pb.Group> getGroup(String groupId) =>
+      _run(() => s.groupFor(groupId, uid));
 
   @override
-  Future<pb.Group> addMembers(pb.AddGroupMembersRequest request) async =>
-      s.add(uid, request);
+  Future<pb.Group> addMembers(pb.AddGroupMembersRequest request) =>
+      _run(() => s.add(uid, request));
 
   @override
-  Future<pb.Group> removeMember(pb.RemoveGroupMemberRequest request) async =>
-      s.remove(uid, request);
+  Future<pb.Group> removeMember(pb.RemoveGroupMemberRequest request) =>
+      _run(() => s.remove(uid, request));
 
   @override
-  Future<pb.GroupMessage> send(pb.SendGroupMessageRequest request) async =>
-      s.send(uid, request);
+  Future<pb.GroupMessage> send(pb.SendGroupMessageRequest request) =>
+      _run(() async {
+        final answer = s.send(uid, request);
+        final hook = s.onSent;
+        s.onSent = null;
+        await hook?.call();
+        return answer;
+      });
 
   @override
   Future<pb.ListGroupMessagesResponse> listMessages(
     pb.ListGroupMessagesRequest request,
-  ) async => s.list(uid, request);
+  ) => _run(() => s.list(uid, request));
 
   @override
-  Future<pb.CommitGroupResponse> commit(pb.CommitGroupRequest request) async =>
-      s.commit(uid, request);
+  Future<pb.CommitGroupResponse> commit(pb.CommitGroupRequest request) =>
+      _run(() => s.commit(uid, request));
 
   @override
   Future<pb.ListGroupCommitsResponse> listCommits(
     pb.ListGroupCommitsRequest request,
-  ) async => s.commits(request);
+  ) => _run(() => s.commits(request));
 
   @override
-  Future<pb.ListGroupWelcomesResponse> listWelcomes(String deviceId) async =>
-      pb.ListGroupWelcomesResponse(welcomes: s.welcomes[deviceId] ?? const []);
+  Future<pb.ListGroupWelcomesResponse> listWelcomes(String deviceId) => _run(
+    () => pb.ListGroupWelcomesResponse(
+      welcomes: s.welcomes[deviceId] ?? const [],
+    ),
+  );
 
   @override
   Future<void> ackWelcomes(pb.AckGroupWelcomesRequest request) async {
@@ -961,8 +1153,8 @@ class _Api implements GroupApi {
   }
 
   @override
-  Future<pb.Group> rejoin(pb.RejoinGroupRequest request) async =>
-      s.rejoin(uid, request);
+  Future<pb.Group> rejoin(pb.RejoinGroupRequest request) =>
+      _run(() => s.rejoin(uid, request));
 
   @override
   Future<pb.Group> resetEncryption(

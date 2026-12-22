@@ -1612,6 +1612,16 @@ class _RigVault implements SecureVault {
   }
 
   @override
+  Future<Map<String, Uint8List>> settings(String prefix) =>
+      _inner.settings(prefix);
+
+  @override
+  Future<List<String>> outboxGroupChats() => _inner.outboxGroupChats();
+
+  @override
+  Future<bool> checkKey() => _inner.checkKey();
+
+  @override
   Future<void> wipe() => _inner.wipe();
   @override
   Future<void> close() => _inner.close();

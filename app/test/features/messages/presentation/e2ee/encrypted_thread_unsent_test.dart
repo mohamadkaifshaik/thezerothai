@@ -47,6 +47,7 @@ void main() {
     WidgetTester tester, {
     List<ThreadEntry> entries = const [],
     List<String> unreadable = const [],
+    Set<String> setAside = const {},
     Size size = const Size(390, 844),
   }) async {
     final server = MessagingFlowRig.serverWithConversation();
@@ -61,6 +62,7 @@ void main() {
         entries: entries,
         security: _ready,
         unreadableUnsent: unreadable,
+        setAsideUnsent: setAside,
       ),
     );
     final device = FakeEncryptionDevice();
@@ -185,6 +187,27 @@ void main() {
           .whereType<Key>()
           .map((k) => k.toString());
       expect(keys.where((k) => k.contains('secret-h')), isEmpty);
+    });
+
+    testWidgets('one that was set aside says that it could not be sent, with '
+        'the same Delete', (tester) async {
+      final o = await open(tester, unreadable: ['h1', 'h2'], setAside: {'h2'});
+      expect(find.text(kUnsentUnreadableText), findsOneWidget);
+      expect(
+        find.text("One message couldn't be sent from this device."),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text(kUnsentSetAsideText),
+            matching: find.byType(UnreadableUnsentRow),
+          ),
+          matching: find.text(kUnsentUnreadableDeleteAction),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(o.port.deletedUnreadable, [(kThreadId, 'h2')]);
     });
 
     testWidgets('Delete passes the handle back unchanged and the row goes', (

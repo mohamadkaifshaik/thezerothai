@@ -27,6 +27,12 @@ class _Work implements SyncWork {
       if (id == null || item.init != null) continue;
       if (item.stage == OutboxStage.encrypted) ids.add(id);
     }
+    // A row that does not open is counted once per launch, by its drain
+    // ([OutboxQuarantine]), and what waited behind it goes out.
+    for (final row in read.unreadable) {
+      final id = row.conversationId;
+      if (id != null) ids.add(id);
+    }
     return ids.toList();
   }
 

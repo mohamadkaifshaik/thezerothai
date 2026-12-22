@@ -354,6 +354,11 @@ const kUnsentUnreadableText =
     "This message couldn't be read on this device, so it won't be sent. "
     'Delete it?';
 
+/// The same once it is certain that it never opens again and the messages
+/// behind it went out (`EncryptedThread.setAsideUnsent`), in a one-to-one chat
+/// and in a group. Owner's words, 2026-12-22.
+const kUnsentSetAsideText = "One message couldn't be sent from this device.";
+
 /// The action under an own message that has not been delivered (the port's
 /// `discardUnsent`). Owner-approved 2026-11-30 (#1121).
 const kUnsentDiscardAction = 'Discard';

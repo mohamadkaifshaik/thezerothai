@@ -13,6 +13,8 @@ import '../fakes/fake_vault_world.dart';
 Future<(VaultSession, VaultDatabase)> openVaultSession({
   String uid = 'alice-uid',
   VaultDatabase? db,
+  String launchId = 'launch',
+  DateTime Function() now = DateTime.now,
 }) async {
   final database = db ?? VaultDatabase.forTesting(NativeDatabase.memory());
   final session = VaultSession(
@@ -30,7 +32,8 @@ Future<(VaultSession, VaultDatabase)> openVaultSession({
     createOwner: createVaultOwner,
     markers: FakeVaultWorld().markers,
     supported: true,
-    launchId: 'launch',
+    launchId: launchId,
+    now: now,
   );
   await session.onSignedIn(uid, flag: E2eeFlag.on);
   if (session.vault == null) throw StateError('${session.status.value}');

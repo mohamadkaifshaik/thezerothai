@@ -1,13 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    show Timestamp;
+
 import '../../../../core/network/app_exception.dart';
 import '../../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../domain/e2ee/conversation/thread_view.dart'
     show kPhotoPreviewLabel, kPhotoPreviewMark, summarizeReactions;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart'
-    show ReactionSummary, validReactionEmoji;
+    show
+        ReactionSummary,
+        SendProblem,
+        SendProgress,
+        UnsentDiscard,
+        validReactionEmoji;
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import '../../domain/message_disclosure.dart';
 import '../data/groups_repository.dart';
@@ -79,18 +87,29 @@ class GroupThreadItem {
 
   /// This item with [reactions] instead (none on a placeholder).
   GroupThreadItem withReactions(List<ReactionSummary> reactions) =>
-      GroupThreadItem(
-        message: message,
-        kind: kind,
-        text: text,
-        edited: edited,
-        unverified: unverified,
-        replyToMessageId: replyToMessageId,
-        reactions: kind == GroupItemKind.text ? reactions : const [],
-        timerSeconds: timerSeconds,
-        expiresAt: expiresAt,
-        media: media,
-      );
+      _with(reactions: reactions);
+
+  /// This item as an edit still in the outbox leaves it.
+  GroupThreadItem withEdit(String text) => _with(text: text, edited: true);
+
+  GroupThreadItem _with({
+    List<ReactionSummary>? reactions,
+    String? text,
+    bool? edited,
+  }) => GroupThreadItem(
+    message: message,
+    kind: kind,
+    text: text ?? this.text,
+    edited: edited ?? this.edited,
+    unverified: unverified,
+    replyToMessageId: replyToMessageId,
+    reactions: kind == GroupItemKind.text
+        ? reactions ?? this.reactions
+        : const [],
+    timerSeconds: timerSeconds,
+    expiresAt: expiresAt,
+    media: media,
+  );
 }
 
 /// The reactions of a group from its reaction rows (any order), per target
@@ -189,10 +208,21 @@ class GroupThread {
     this.retryAfter,
     this.nextPageToken = '',
     this.sinceToken = '',
+    this.queue = const GroupQueue(),
   });
 
   final pb.Group group;
   final List<GroupThreadItem> items;
+
+  /// What this device wrote and the server does not have yet.
+  final GroupQueue queue;
+
+  /// [items] as the user left them: with the edits and reactions that are
+  /// still in the [queue].
+  List<GroupThreadItem> get shown =>
+      queue.edits.isEmpty && queue.reactions.isEmpty
+      ? items
+      : [for (final i in items) queue.over(i)];
 
   /// Passed back to [GroupChats.refresh]: only what changed after it.
   final String sinceToken;
@@ -222,6 +252,7 @@ class GroupThread {
     pb.Group? group,
     List<GroupThreadItem>? items,
     String? nextPageToken,
+    GroupQueue? queue,
   }) => GroupThread(
     group: group ?? this.group,
     items: items ?? this.items,
@@ -231,7 +262,25 @@ class GroupThread {
     retryAfter: retryAfter,
     nextPageToken: nextPageToken ?? this.nextPageToken,
     sinceToken: sinceToken,
+    queue: queue ?? this.queue,
   );
+
+  /// This thread with [queue] instead, and [sent], messages that just left
+  /// it, among the items.
+  GroupThread withQueue(
+    GroupQueue queue, {
+    Iterable<GroupThreadItem> sent = const [],
+  }) {
+    final have = {for (final i in items) i.id};
+    final add = [
+      for (final i in sent)
+        if (have.add(i.id)) i,
+    ];
+    return _with(
+      queue: queue,
+      items: add.isEmpty ? null : ([...items, ...add]..sort(compareGroupItems)),
+    );
+  }
 
   /// This thread with [items] instead ([nextPageToken]: and that older page).
   GroupThread withItems(List<GroupThreadItem> items, {String? nextPageToken}) =>
@@ -240,6 +289,76 @@ class GroupThread {
   /// This thread with [group] replaced (a settings change answers the group).
   GroupThread withGroup(pb.Group group) => _with(group: group);
 }
+
+/// A message of this device that the server does not have yet.
+class GroupOutgoing {
+  const GroupOutgoing({
+    required this.localId,
+    required this.text,
+    required this.at,
+    required this.progress,
+    this.problem = SendProblem.none,
+    this.error,
+    this.media,
+    this.replyToMessageId = '',
+  });
+
+  final String localId;
+  final String text;
+  final DateTime at;
+
+  /// As a one-to-one message says it: sending, waiting or not sent.
+  final SendProgress progress;
+  final SendProblem problem;
+  final AppException? error;
+  final pb.MessageMedia? media;
+  final String replyToMessageId;
+}
+
+/// The outbox of one group as its thread shows it.
+class GroupQueue {
+  const GroupQueue({
+    this.messages = const [],
+    this.edits = const {},
+    this.reactions = const {},
+    this.unreadable = const [],
+  });
+
+  /// Oldest first.
+  final List<GroupOutgoing> messages;
+
+  /// The new text of a sent message, by its id.
+  final Map<String, String> edits;
+
+  /// The caller's new reaction to a message, by its id; "" takes it back.
+  final Map<String, String> reactions;
+
+  /// Messages that do not open on this device any more, by an opaque handle.
+  /// `aside`: it will never go out, and nothing waits for it.
+  final List<({String handle, bool aside})> unreadable;
+
+  GroupThreadItem over(GroupThreadItem item) {
+    var out = item;
+    if (edits[item.id] case final text? when item.kind == GroupItemKind.text) {
+      out = out.withEdit(text);
+    }
+    if (reactions[item.id] case final emoji?) {
+      out = out.withReactions(withOwnReaction(item.reactions, emoji));
+    }
+    return out;
+  }
+}
+
+/// [all] with the caller's reaction being [emoji] ("": none).
+List<ReactionSummary> withOwnReaction(
+  List<ReactionSummary> all,
+  String emoji,
+) => summarizeReactions([
+  for (final r in all)
+    for (var i = r.mine ? 1 : 0; i < r.count; i++)
+      (emoji: r.emoji, mine: false),
+  if (emoji.isNotEmpty) (emoji: emoji, mine: true),
+]);
 
 /// Whether the caller may rename [group] or change its description: any
 /// member, admins only while `info_admins_only` is on (the server's rule).
@@ -262,7 +381,11 @@ class GroupChats {
     required bool Function() canEncrypt,
     required bool Function() encryptionRequired,
     required Future<String> Function() newKey,
-  }) : _repo = repository,
+    bool Function()? outboxOn,
+    void Function(Object error, StackTrace stack)? onUnexpectedError,
+  }) : _outboxOn = outboxOn ?? _off,
+       _onUnexpectedError = onUnexpectedError,
+       _repo = repository,
        _crypto = crypto,
        _canEncrypt = canEncrypt,
        _encryptionRequired = encryptionRequired,
@@ -273,6 +396,13 @@ class GroupChats {
   final bool Function() _canEncrypt;
   final bool Function() _encryptionRequired;
   final Future<String> Function() _newKey;
+
+  /// The flag `groups_outbox`: whether a message to an encrypted group is
+  /// stored before it is sent. Off, what is still stored goes out all the
+  /// same, and new messages go behind it until it is empty.
+  final bool Function() _outboxOn;
+  static bool _off() => false;
+  final void Function(Object error, StackTrace stack)? _onUnexpectedError;
 
   /// Whether a group created now would be end-to-end encrypted.
   bool get createsEncrypted => _crypto != null && _canEncrypt();
@@ -288,6 +418,16 @@ class GroupChats {
 
   Future<pb.ListGroupsResponse> listGroups({String pageToken = ''}) =>
       _repo.listGroups(pageToken: pageToken);
+
+  /// The encrypted groups this device has opened, the newest activity first:
+  /// for an inbox started without a network, so that a group with a waiting
+  /// message can be reached. Empty with the outbox off.
+  Future<List<pb.Group>> storedGroups() async =>
+      (await _snapshots()).values.toList()..sort(
+        (a, b) => b.lastMessageAt.toDateTime().compareTo(
+          a.lastMessageAt.toDateTime(),
+        ),
+      );
 
   Future<pb.Group> getGroup(String groupId) async =>
       _remember(await _repo.getGroup(groupId));
@@ -307,6 +447,13 @@ class GroupChats {
     _syncRunning.clear();
     _syncQueued.clear();
     _names.clear();
+    for (final t in _drainTimers.values) {
+      t.cancel();
+    }
+    _drainTimers.clear();
+    _drainTries.clear();
+    _handleOf.clear();
+    _keyOf.clear();
     _crypto?.clearSession();
   }
 
@@ -372,6 +519,16 @@ class GroupChats {
   /// Opens [groupId]: syncs an encrypted group first, then reads the newest
   /// page and joins it with this device's decrypted copies.
   Future<GroupThread> open(String groupId) async {
+    try {
+      return await _open(groupId);
+    } on NetworkException {
+      final local = await _openStored(groupId);
+      if (local == null) rethrow;
+      return local;
+    }
+  }
+
+  Future<GroupThread> _open(String groupId) async {
     final crypto = _crypto;
     var joined = true;
     GroupRepair? repair;
@@ -418,8 +575,10 @@ class GroupChats {
       if (item != null) items.add(item);
     }
     final reactions = await _reactions(group, encrypted);
+    if (encrypted) await _keepSnapshot(group);
     return GroupThread(
       items: _withReactions(items, reactions),
+      queue: encrypted ? await _queueAndDrain(groupId) : const GroupQueue(),
       group: group,
       trust: trust,
       joined: !encrypted || joined,
@@ -504,6 +663,7 @@ class GroupChats {
     return GroupThread(
       group: group,
       items: items,
+      queue: encrypted ? await _queueAndDrain(groupId) : const GroupQueue(),
       trust: trust,
       joined: !encrypted || joined,
       repair: repair,
@@ -538,20 +698,37 @@ class GroupChats {
   /// Reacts to [messageId] in an encrypted [group] with [emoji], or takes
   /// the caller's reaction back with [remove]. Plaintext groups have no
   /// reactions.
-  Future<void> react(
+  ///
+  /// This, [send], [edit] and [setDisappearingTimer] answer true when the
+  /// message was stored to go out ([outboxEvents] tells the rest), false when
+  /// the server has it.
+  Future<bool> react(
     pb.Group group,
     String messageId,
     String emoji, {
     bool remove = false,
   }) async {
-    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return;
-    if (!remove && !validReactionEmoji(emoji)) return;
+    if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) return false;
+    if (!remove && !validReactionEmoji(emoji)) return false;
+    if (await _queues(group.id)) {
+      return _queue(
+        group.id,
+        (crypto, id) => crypto.queueReaction(
+          group.id,
+          id,
+          messageId,
+          emoji,
+          remove: remove,
+        ),
+      );
+    }
     await _requireCrypto().sendReaction(
       group.id,
       messageId,
       emoji,
       remove: remove,
     );
+    return false;
   }
 
   /// One sync of [groupId] at a time; a call while one runs waits for it and
@@ -684,20 +861,32 @@ class GroupChats {
   }
 
   /// Sends [text] to [group] (encrypted when the group is).
-  Future<void> send(
+  Future<bool> send(
     pb.Group group,
     String text, {
     String replyTo = '',
     pb.MessageMedia? media,
   }) async {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      if (await _queues(group.id)) {
+        return _queue(
+          group.id,
+          (crypto, id) => crypto.queueText(
+            group.id,
+            id,
+            text,
+            replyTo: replyTo,
+            media: media,
+          ),
+        );
+      }
       final crypto = _requireCrypto();
       await crypto.sendText(group.id, text, replyTo: replyTo, media: media);
       // After a send, as one-to-one chats: the leaf renewal when due.
       unawaited(
         crypto.selfUpdateIfDue(group.id).then((_) {}, onError: (Object _) {}),
       );
-      return;
+      return false;
     }
     // A photo goes only inside an encrypted message.
     if (media != null) throw ArgumentError('A photo needs an encrypted group.');
@@ -707,12 +896,19 @@ class GroupChats {
       groupId: group.id,
       text: text,
     );
+    return false;
   }
 
-  Future<void> edit(pb.Group group, String messageId, String text) async {
+  Future<bool> edit(pb.Group group, String messageId, String text) async {
     if (group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      if (await _queues(group.id)) {
+        return _queue(
+          group.id,
+          (crypto, id) => crypto.queueEdit(group.id, id, messageId, text),
+        );
+      }
       await _requireCrypto().sendEdit(group.id, messageId, text);
-      return;
+      return false;
     }
     _refusePlaintext(GroupCryptoFailure.encryptionRequired);
     await _repo.editPlain(
@@ -721,6 +917,7 @@ class GroupChats {
       messageId: messageId,
       text: text,
     );
+    return false;
   }
 
   Future<void> unsend(pb.Group group, String messageId) async => _repo.unsend(
@@ -767,16 +964,296 @@ class GroupChats {
   /// groups; 0 for a plaintext one).
   Future<int> disappearingTimer(pb.Group group) async =>
       group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS
-      ? await _requireCrypto().disappearingTimer(group.id)
+      ? await _requireCrypto().timerWithQueued(group.id)
       : 0;
 
   /// Sets the timer for everyone (encrypted groups only: the timer travels
   /// inside the encryption).
-  Future<void> setDisappearingTimer(pb.Group group, int ttlSeconds) async {
+  Future<bool> setDisappearingTimer(pb.Group group, int ttlSeconds) async {
     if (group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) {
       throw const GroupCryptoException(GroupCryptoFailure.unavailable);
     }
+    if (await _queues(group.id)) {
+      return _queue(
+        group.id,
+        (crypto, id) => crypto.queueTimer(group.id, id, ttlSeconds),
+      );
+    }
     await _requireCrypto().setDisappearingTimer(group.id, ttlSeconds);
+    return false;
+  }
+
+  // ---------------------------------------------------------------- outbox
+
+  Future<bool> _queues(String groupId) async {
+    final crypto = _requireCrypto();
+    if (_outboxOn()) return true;
+    try {
+      return (await crypto.outbox(groupId)).rows.isNotEmpty;
+    } on Object {
+      return false; // no vault: the send itself says so
+    }
+  }
+
+  Future<bool> _queue(
+    String groupId,
+    Future<void> Function(GroupCrypto crypto, String localId) store,
+  ) async {
+    try {
+      await store(_requireCrypto(), await _newKey());
+    } on StateError {
+      throw const GroupCryptoException(GroupCryptoFailure.unavailable);
+    }
+    _drainTries.remove(groupId);
+    unawaited(drain(groupId));
+    return true;
+  }
+
+  /// Every change of an outbox ([queue] reads it).
+  Stream<GroupOutboxEvent> get outboxEvents =>
+      _crypto?.outboxEvents ?? const Stream.empty();
+
+  /// What waits in [groupId]. Empty when the vault cannot be read.
+  Future<GroupQueue> queue(String groupId) async {
+    final crypto = _crypto;
+    if (crypto == null) return const GroupQueue();
+    final GroupOutboxRead read;
+    try {
+      read = await crypto.outbox(groupId);
+    } on Object {
+      return const GroupQueue();
+    }
+    final messages = <GroupOutgoing>[];
+    final edits = <String, String>{};
+    final reactions = <String, String>{};
+    final draining = crypto.isDraining(groupId);
+    var held = read.held;
+    for (final r in read.rows) {
+      final d = decodeMessageContentLenient(r.content);
+      if (d.edit case final edit?) {
+        edits[edit.targetMessageId] = edit.newText;
+      } else if (d.reaction case final reaction?) {
+        reactions[reaction.targetMessageId] = reaction.remove
+            ? ''
+            : reaction.emoji;
+      } else if (groupTimerChangeOf(r.content) == null) {
+        final failed = r.lastError != null;
+        // Gone or not a member: there is nobody left to send it to.
+        final final_ = r.lastError == 'NotFoundException';
+        messages.add(
+          GroupOutgoing(
+            localId: r.localId,
+            text: d.text,
+            media: d.media,
+            replyToMessageId: d.replyToMessageId,
+            at: DateTime.fromMicrosecondsSinceEpoch(
+              r.createdAtMicros,
+              isUtc: true,
+            ),
+            progress: failed
+                ? SendProgress.notSent
+                : draining && !held
+                ? SendProgress.sending
+                : SendProgress.waiting,
+            problem: !failed
+                ? SendProblem.none
+                : final_
+                ? SendProblem.refused
+                : SendProblem.retryable,
+            error: crypto.sendErrorOf(r.localId),
+          ),
+        );
+        held = held || failed;
+      }
+    }
+    return GroupQueue(
+      messages: messages,
+      edits: edits,
+      reactions: reactions,
+      unreadable: [
+        for (final r in read.unreadable)
+          (handle: _handle(r.key), aside: r.aside),
+      ],
+    );
+  }
+
+  /// A row's key is what the server knows it by: screens hold a handle.
+  final Map<String, String> _handleOf = {};
+  final Map<String, String> _keyOf = {};
+  String _handle(String key) => _handleOf.putIfAbsent(key, () {
+    final handle = 'unreadable-${_handleOf.length}';
+    _keyOf[handle] = key;
+    return handle;
+  });
+
+  /// [sent] as a row of the thread, or null when the feed leaves it out.
+  Future<GroupThreadItem?> itemOf(pb.GroupMessage sent) =>
+      _item(sent.groupId, sent, true);
+
+  Future<void> retryQueued(String groupId, String localId) async {
+    await _requireCrypto().retryQueued(groupId, localId);
+    _drainTries.remove(groupId);
+    unawaited(drain(groupId));
+  }
+
+  Future<UnsentDiscard> discardQueued(String groupId, String localId) async {
+    final done = await _requireCrypto().discardQueued(groupId, localId);
+    // What it held goes out.
+    if (done == UnsentDiscard.discarded) unawaited(drain(groupId));
+    return done;
+  }
+
+  Future<bool> deleteUnreadable(String groupId, String handle) async {
+    final key = _keyOf[handle];
+    if (key == null) return false;
+    final done = await _requireCrypto().deleteUnreadableQueued(groupId, key);
+    if (done) unawaited(drain(groupId));
+    return done;
+  }
+
+  final Map<String, Timer> _drainTimers = {};
+  final Map<String, int> _drainTries = {};
+
+  /// Sends what waits in every group: the vault opened, the network or the
+  /// app came back.
+  Future<void> drainAll() async {
+    final crypto = _crypto;
+    if (crypto == null) return;
+    _drainTries.clear();
+    final List<String> groups;
+    try {
+      groups = await crypto.outboxGroups();
+    } on Object {
+      return; // the vault is not open: its next open calls this again
+    }
+    for (final id in groups) {
+      await drain(id);
+    }
+  }
+
+  /// Sends what waits in [groupId], and again later while something is left
+  /// that may still go: when the server said so, else after 30 s and then
+  /// twice as long each time, up to 16 minutes. Never throws.
+  Future<void> drain(String groupId) async {
+    final crypto = _crypto;
+    if (crypto == null) return;
+    if (crypto.isDraining(groupId)) {
+      // It takes the newest rows along, and its caller sees to the rest.
+      await crypto.drain(groupId).then((_) {}, onError: (Object _) {});
+      return;
+    }
+    _drainTimers.remove(groupId)?.cancel();
+    final session = _session;
+    Duration? wait;
+    try {
+      final done = await crypto.drain(groupId);
+      if (session != _session) return;
+      if (done.sent > 0) {
+        _drainTries.remove(groupId);
+        // After a send, as one-to-one chats: the leaf renewal when due.
+        unawaited(
+          crypto.selfUpdateIfDue(groupId).then((_) {}, onError: (Object _) {}),
+        );
+      }
+      wait = done.retryAfter;
+    } on StateError {
+      return; // the vault closed: its next open drains
+    } on Object catch (e, s) {
+      if (session != _session) return;
+      _onUnexpectedError?.call(StateError('groupOutbox'), s);
+      wait = kGroupOutboxRetry;
+    }
+    if (wait == null) {
+      _drainTries.remove(groupId);
+      return;
+    }
+    var tries = 0;
+    if (wait == kGroupOutboxRetry) {
+      tries = _drainTries[groupId] ?? 0;
+      _drainTries[groupId] = tries < 5 ? tries + 1 : tries;
+    }
+    _drainTimers.remove(groupId)?.cancel();
+    _drainTimers[groupId] = Timer(
+      wait * (1 << tries),
+      () => unawaited(drain(groupId)),
+    );
+  }
+
+  /// [queue], and a drain when something waits that no drain or timer has in
+  /// hand (a group joined again, a vault that was closed).
+  Future<GroupQueue> _queueAndDrain(String groupId) async {
+    final now = await queue(groupId);
+    if ((now.messages.isNotEmpty ||
+            now.edits.isNotEmpty ||
+            now.reactions.isNotEmpty) &&
+        !(_crypto?.isDraining(groupId) ?? true) &&
+        !_drainTimers.containsKey(groupId)) {
+      unawaited(drain(groupId));
+    }
+    return now;
+  }
+
+  // ------------------------------------------------- without the network
+
+  Future<Map<String, pb.Group>> _snapshots() async {
+    final crypto = _crypto;
+    if (crypto == null || !_outboxOn()) return const {};
+    try {
+      return await crypto.snapshots();
+    } on Object {
+      return const {};
+    }
+  }
+
+  Future<void> _keepSnapshot(pb.Group group) async {
+    if (!_outboxOn()) return;
+    try {
+      await _crypto?.keepSnapshot(group);
+    } on Object {
+      // The next open keeps it.
+    }
+  }
+
+  /// [groupId] from this device's storage alone: what it can read, who is in
+  /// the group as last seen, and what waits. Null when it was never opened
+  /// here. [refresh] cannot continue from it, so the thread is opened again.
+  Future<GroupThread?> _openStored(String groupId) async {
+    final crypto = _crypto;
+    final group = (await _snapshots())[groupId];
+    if (crypto == null || group == null) return null;
+    _remember(group);
+    final owner = <String, String>{
+      for (final m in group.members)
+        for (final d in m.deviceIds) d: m.user.userId,
+    };
+    final items = <GroupThreadItem>[];
+    for (final m in (await crypto.messages(groupId)).reversed) {
+      final item = await _item(
+        groupId,
+        pb.GroupMessage(
+          id: m.messageId,
+          groupId: groupId,
+          fromSelf: m.mine,
+          senderId: m.senderDeviceId == null
+              ? null
+              : owner[utf8.decode(m.senderDeviceId!, allowMalformed: true)],
+          createdAt: Timestamp.fromDateTime(
+            DateTime.fromMicrosecondsSinceEpoch(m.createdAtMicros, isUtc: true),
+          ),
+          event: GroupEventKind.GROUP_EVENT_KIND_TEXT,
+          encrypted: true,
+        ),
+        true,
+      );
+      if (item != null) items.add(item);
+    }
+    return GroupThread(
+      group: group,
+      items: _withReactions(items, await _reactions(group, true)),
+      queue: await _queueAndDrain(groupId),
+      joined: await crypto.isJoined(groupId),
+      retryAfter: kGroupOutboxRetry,
+    );
   }
 
   /// Starts the encryption of [group] again with new keys (admins, flag
@@ -894,6 +1371,7 @@ class GroupChats {
       await crypto.joinFromWelcomes();
       if (session != _session || !await crypto.isJoined(groupId)) return;
       if (session == _session) await _sync(crypto, groupId);
+      if (session == _session) await _queueAndDrain(groupId);
     } on GroupCryptoException {
       // Not joined or not ready: the next open tries again.
     } on AppException {

@@ -37,3 +37,13 @@ resource.type="cloud_run_revision" jsonPayload.message="messaging_group_bad_comm
 ## The reset
 
 `ResetGroupEncryption` is behind `FEATURE_GROUPS_RESET` (default off, needs `FEATURE_GROUPS`). It starts the next generation with new keys; everyone sees who did it. Turn the flag on only when every app build in use follows a new generation (messaging P0.3 or later, enforced with the messaging client floor): an older build stays stuck in a group that was reset. Turning it off later is safe: groups already reset keep working, and devices still ask to be added again.
+
+## The outbox
+
+With `FEATURE_GROUPS_OUTBOX` (default off, needs `FEATURE_GROUPS`) the app stores a message to an encrypted group in its vault before it sends it. The message shows at once, survives the app being closed, and goes out in order when the network is back. Edits, reactions and timer changes go the same way. The server checks no flag on `SendGroupMessage`: it only tells the app, in `GetMe`.
+
+- One message has one idempotency key and one ciphertext for every try. After `STALE_EPOCH` the app encrypts it again under a new key; the server answers a stored key before it looks at the epoch, so the old key cannot have been stored.
+- A refused message holds the ones behind it until its sender sends it again or discards it.
+- A message that no longer opens on the device holds the others until the next launch of the app. Then, if the vault's own key check passes, it is set aside: "One message couldn't be sent from this device", with Delete.
+
+Turning the flag off is safe at any time: what is queued still goes out, and messages written meanwhile go behind it. **Before you ship an older app build**, turn the flag off and give devices time to come online. A build from before P0.4 leaves queued group messages where they are (it neither sends nor deletes them), and they go out after the next update.
