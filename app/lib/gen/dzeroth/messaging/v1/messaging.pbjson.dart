@@ -649,6 +649,7 @@ const MessageAttachment$json = {
     {'1': 'file_name', '3': 3, '4': 1, '5': 9, '10': 'fileName'},
     {'1': 'duration_ms', '3': 4, '4': 1, '5': 13, '10': 'durationMs'},
     {'1': 'waveform', '3': 5, '4': 1, '5': 12, '10': 'waveform'},
+    {'1': 'poster_bytes', '3': 6, '4': 1, '5': 13, '10': 'posterBytes'},
   ],
 };
 
@@ -658,7 +659,7 @@ final $typed_data.Uint8List messageAttachmentDescriptor = $convert.base64Decode(
     'EuTWVzc2FnZUF0dGFjaG1lbnRLaW5kUgRraW5kEjgKBW1lZGlhGAIgASgLMiIuZHplcm90aC5t'
     'ZXNzYWdpbmcudjEuTWVzc2FnZU1lZGlhUgVtZWRpYRIbCglmaWxlX25hbWUYAyABKAlSCGZpbG'
     'VOYW1lEh8KC2R1cmF0aW9uX21zGAQgASgNUgpkdXJhdGlvbk1zEhoKCHdhdmVmb3JtGAUgASgM'
-    'Ugh3YXZlZm9ybQ==');
+    'Ugh3YXZlZm9ybRIhCgxwb3N0ZXJfYnl0ZXMYBiABKA1SC3Bvc3RlckJ5dGVz');
 
 @$core.Deprecated('Use messageReceiptDescriptor instead')
 const MessageReceipt$json = {

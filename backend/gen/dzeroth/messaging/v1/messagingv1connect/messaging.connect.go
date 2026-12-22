@@ -905,7 +905,8 @@ type MessagingServiceClient interface {
 	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
 	// limit: "messages_mutation_daily".
 	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
-	// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+	// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604, with FEATURE_CHAT_FILES up to 26215100,
+	// with FEATURE_CHAT_VIDEO up to 100665984, and 1000 MiB of those larger ones a day ("chat_files_daily") (VALIDATION "size_bytes"), content_md5 the
 	// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
 	// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
 	// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".
@@ -1925,7 +1926,8 @@ type MessagingServiceHandler interface {
 	// only (NOT_FOUND otherwise); PERMISSION_DENIED for a field the caller may not change (nothing is written). Rate
 	// limit: "messages_mutation_daily".
 	UpdateGroupSettings(context.Context, *connect.Request[v1.UpdateGroupSettingsRequest]) (*connect.Response[v1.UpdateGroupSettingsResponse], error)
-	// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+	// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604, with FEATURE_CHAT_FILES up to 26215100,
+	// with FEATURE_CHAT_VIDEO up to 100665984, and 1000 MiB of those larger ones a day ("chat_files_daily") (VALIDATION "size_bytes"), content_md5 the
 	// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
 	// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
 	// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".

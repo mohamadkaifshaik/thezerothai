@@ -6,12 +6,14 @@ import '../../../../shared/widgets/primitives/layout/app_menu_item_row.dart';
 import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../../onboarding/presentation/bloc/onboarding_bloc.dart';
 import '../../domain/chat_files.dart';
+import '../../domain/chat_videos.dart';
 import '../widgets/chat_image.dart' show watchChatImages;
 import 'media_send_rows.dart' show maybeMediaSends;
 
 /// What the button beside the message field can add.
 enum ChatAttachChoice {
   photos(Icons.photo_outlined, 'Photos'),
+  video(Icons.videocam_outlined, 'Video'),
   file(Icons.insert_drive_file_outlined, 'File');
 
   const ChatAttachChoice(this.icon, this.label);
@@ -34,17 +36,35 @@ ChatFilePicker? maybeFilePicker(BuildContext context) {
   }
 }
 
+/// The picker of videos above [context], or null when there is none.
+ChatVideoPicker? maybeVideoPicker(BuildContext context) {
+  try {
+    return RepositoryProvider.of<ChatVideoPicker>(context, listen: false);
+  } on ProviderNotFoundException {
+    return null;
+  } on FlutterError {
+    // flutter_bloc reports a missing repository as a FlutterError.
+    return null;
+  }
+}
+
 /// What can be added to an encrypted chat here (watched: it follows the flags).
 List<ChatAttachChoice> watchAttachChoices(BuildContext context) {
   if (watchChatImages(context) == null) return const [];
-  final files =
-      maybeMediaSends(context) != null &&
-      maybeFilePicker(context) != null &&
-      context.select(
-        (OnboardingBloc? b) =>
-            b?.state.enabledFeatures.contains(kFeatureChatFiles) ?? false,
-      );
-  return [ChatAttachChoice.photos, if (files) ChatAttachChoice.file];
+  if (maybeMediaSends(context) == null) return const [ChatAttachChoice.photos];
+  // Read before the platform is asked: the flags are watched either way.
+  final (video, file) = context.select((OnboardingBloc? b) {
+    final on = b?.state.enabledFeatures;
+    return (
+      on?.contains(kFeatureChatVideo) ?? false,
+      on?.contains(kFeatureChatFiles) ?? false,
+    );
+  });
+  return [
+    ChatAttachChoice.photos,
+    if (video && maybeVideoPicker(context) != null) ChatAttachChoice.video,
+    if (file && maybeFilePicker(context) != null) ChatAttachChoice.file,
+  ];
 }
 
 /// Asks which of [choices]; the only one is not asked for.

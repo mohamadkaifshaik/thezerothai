@@ -41,8 +41,8 @@ class MethodChannelVideoTranscoder implements VideoTranscoder {
       'startMs': edit.start.inMilliseconds,
       'lengthMs': maxLengthMs,
       'muted': edit.muted,
-      'maxDimension': 1920,
-      'videoBitrate': videoBitrateFor(edit.length),
+      'maxDimension': edit.maxEdge,
+      'videoBitrate': edit.bitrate,
       'audioBitrate': 128000,
       'maxFps': 30,
       'overlays': [

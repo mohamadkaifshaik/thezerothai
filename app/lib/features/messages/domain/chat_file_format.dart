@@ -21,6 +21,9 @@ const int _overhead = 28;
 /// The largest file, before it is sealed.
 const int kMaxChatFileBytes = 25 << 20;
 
+/// The largest video, its still included, before it is sealed.
+const int kMaxChatVideoBytes = 96 << 20;
+
 /// How many parts a file of [bytes] has.
 int chatFileParts(int bytes) => math.max(1, _up(bytes, kChatFilePart));
 

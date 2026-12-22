@@ -1277,6 +1277,34 @@ variable "feature_chat_files_percent" {
   }
 }
 
+variable "feature_chat_video" {
+  description = "FEATURE_CHAT_VIDEO rollout mode for videos in encrypted chats, up to 5 minutes (the server allows uploads up to 96 MiB with it; coupled to messaging and chat_media): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_chat_video)
+    error_message = "feature_chat_video must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_chat_video_allowlist" {
+  description = "FEATURE_CHAT_VIDEO_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_chat_video_percent" {
+  description = "FEATURE_CHAT_VIDEO_PERCENT: 0-100, only meaningful when feature_chat_video = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_chat_video_percent >= 0 && var.feature_chat_video_percent <= 100 && floor(var.feature_chat_video_percent) == var.feature_chat_video_percent
+    error_message = "feature_chat_video_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_groups_outbox" {
   description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
   type        = string

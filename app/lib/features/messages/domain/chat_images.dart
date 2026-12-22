@@ -158,9 +158,10 @@ class ChatImages {
   Future<SealedChatFile> sealParts(
     String mime,
     int length,
-    Future<Uint8List> Function(int from, int to) read,
-  ) async {
-    if (length <= 0 || length > kMaxChatFileBytes) {
+    Future<Uint8List> Function(int from, int to) read, {
+    int maxBytes = kMaxChatFileBytes,
+  }) async {
+    if (length <= 0 || length > maxBytes) {
       throw const ChatImageException('This is too large to send.');
     }
     final engine = _engine();
@@ -248,6 +249,9 @@ class ChatImages {
 
   /// The opened image of [media] when it is in memory now.
   Uint8List? cached(pb.MessageMedia media) => _cache[media.objectId];
+
+  /// What was [remember]ed under [id], while it is in memory.
+  Uint8List? cachedBytes(String id) => _cache[id];
 
   Future<Uint8List> _load(
     ChatScope scope,

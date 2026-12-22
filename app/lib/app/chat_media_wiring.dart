@@ -13,8 +13,10 @@ import '../features/messages/data/vault_chat_media_store.dart';
 import '../features/messages/domain/chat_files.dart';
 import '../features/messages/domain/chat_images.dart';
 import '../features/messages/domain/chat_media_sends.dart';
+import '../features/messages/domain/chat_videos.dart';
 import '../features/messages/data/files/device_chat_file_picker.dart';
 import '../features/messages/data/files/device_chat_file_saver.dart';
+import '../features/messages/data/video/chat_video_stage.dart';
 import '../features/messages/data/voice/device_voice_player.dart';
 import '../features/messages/data/voice/device_voice_recorder.dart';
 import '../features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
@@ -33,6 +35,7 @@ typedef ChatMedia = ({
   VoicePlayer player,
   ChatFilePicker filePicker,
   ChatFileSaver fileSaver,
+  ChatVideoStage videoStage,
 });
 
 /// Builds the chat photos (flag `chat_media`) for the app's lifetime, where
@@ -94,6 +97,7 @@ ChatMedia buildChatMedia({
     player: player,
     filePicker: const DeviceChatFilePicker(),
     fileSaver: deviceChatFileSaver(),
+    videoStage: deviceChatVideoStage(),
   );
 }
 

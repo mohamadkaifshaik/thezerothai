@@ -30,12 +30,19 @@ const ChatMediaFlagName = "chat_media"
 // part, up to MaxChatFileBytes. The app offers files with it.
 const ChatFilesFlagName = "chat_files"
 
+// ChatVideoFlagName is the wire name of FEATURE_CHAT_VIDEO (checked after ChatMediaFlagName): uploads up to
+// MaxChatVideoBytes. The app offers videos with it.
+const ChatVideoFlagName = "chat_video"
+
 const (
 	// MaxChatMediaBytes is the largest ciphertext of one part: the engine seals at most 1 MiB, plus its 28-byte nonce and
 	// tag. A photo and a voice message are one part.
 	MaxChatMediaBytes = 1<<20 + 28
 	// MaxChatFileBytes is the largest ciphertext of a file (FEATURE_CHAT_FILES): 25 parts.
 	MaxChatFileBytes = 25 * MaxChatMediaBytes
+	// MaxChatVideoBytes is the largest ciphertext of a video (FEATURE_CHAT_VIDEO): 96 parts, the clip limit of posts. The
+	// server cannot tell a video from a file: the size alone decides which flag it needs.
+	MaxChatVideoBytes = 96 * MaxChatMediaBytes
 	// ChatFileMiBPerDay is how much one caller may upload in objects over MaxChatMediaBytes a day (IST), in memory per
 	// instance: storage is what they cost, so it is counted in MiB, begun ones whole.
 	ChatFileMiBPerDay   = 1000
@@ -129,12 +136,18 @@ func (s *service) CreateChatMediaUpload(ctx context.Context, uid string, req *me
 		return nil, invalidKey()
 	}
 	size := req.GetSizeBytes()
-	if size < 1 || size > MaxChatFileBytes {
-		return nil, apierr.Validation("size_bytes", "size_bytes must be 1-26215100")
+	if size < 1 || size > MaxChatVideoBytes {
+		return nil, apierr.Validation("size_bytes", "size_bytes must be 1-100665984")
 	}
 	if size > MaxChatMediaBytes {
-		if err := s.guardClassFlag(ctx, uid, perCaller, ChatFilesFlagName); err != nil {
-			return nil, err
+		// A caller with chat_video may send anything up to its limit; one with chat_files up to that of a file.
+		if err := s.guardClassFlag(ctx, uid, perCaller, ChatVideoFlagName); err != nil {
+			if size > MaxChatFileBytes {
+				return nil, err
+			}
+			if err := s.guardClassFlag(ctx, uid, perCaller, ChatFilesFlagName); err != nil {
+				return nil, err
+			}
 		}
 	}
 	md5, err := base64.StdEncoding.DecodeString(req.GetContentMd5())

@@ -221,6 +221,7 @@ class _MessageComposerState extends State<MessageComposer> {
             sendIcon: edit == null ? null : Icons.check,
             hintText: encrypted ? 'Encrypted message' : 'Message',
             header: [
+              if (_photo.preparing) PreparingVideoLine(onCancel: _photo.cancel),
               if (edit != null && edit.problem.isNotEmpty)
                 MessageInputErrorLine(text: edit.problem)
               else if (state.degraded)

@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/primitives/buttons/app_pill_button.dart';
 import '../../../../shared/widgets/primitives/inputs/character_counter.dart';
 import '../../../posts/domain/post_text_rules.dart';
 import '../../../posts/presentation/composer/composer_screen.dart'
     show kComposerInputCap;
 import '../../../posts/presentation/drafts/draft_problem_hint.dart';
 import '../../domain/message_text_rules.dart';
+import '../thread/chat_photo_sender.dart' show ChatFileCopy;
 import '../thread/voice_composer.dart';
 import 'voice_message.dart' show maybeVoicePlayer;
 
@@ -321,7 +323,7 @@ class _MessageInputBarState extends State<MessageInputBar> {
                             key: MessageInputBar.attachKey,
                             tooltip: widget.attachPhotosOnly
                                 ? 'Send a photo'
-                                : 'Send photos or a file',
+                                : 'Send photos, a video or a file',
                             onPressed: widget.attachBusy
                                 ? null
                                 : widget.onAttach,
@@ -430,6 +432,40 @@ class _MessageInputBarState extends State<MessageInputBar> {
       ),
     );
   }
+}
+
+/// Above the field while a video is made ready: what takes so long, and a way
+/// out.
+class PreparingVideoLine extends StatelessWidget {
+  const PreparingVideoLine({super.key, required this.onCancel});
+
+  final VoidCallback onCancel;
+
+  static const cancelKey = ValueKey('preparing-video-cancel');
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: AppSpacing.md),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              ChatFileCopy.preparing,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ),
+        AppPillButton(
+          key: cancelKey,
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          onPressed: onCancel,
+        ),
+      ],
+    ),
+  );
 }
 
 /// A line above the field in the error colour, announced when it appears.

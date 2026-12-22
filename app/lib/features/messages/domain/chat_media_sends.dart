@@ -6,9 +6,10 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../media/domain/processed_image.dart';
-import 'chat_file_format.dart' show safeFileName;
+import 'chat_file_format.dart' show kMaxChatVideoBytes, safeFileName;
 import 'chat_images.dart';
 import 'chat_media_store.dart';
+import 'chat_videos.dart';
 import 'e2ee/pipeline/encrypted_messaging.dart' show SendProblem;
 import 'e2ee/sender/message_attachment.dart';
 import 'voice_messages.dart';
@@ -247,6 +248,38 @@ class ChatMediaSends {
         kind: kFileAttachment,
         media: sealed.media,
         fileName: safeFileName(name),
+      ),
+      null,
+      caption: caption,
+      replyTo: replyTo,
+    );
+  }
+
+  /// [add] for a video.
+  Future<void> addVideo(
+    ChatScope scope,
+    PreparedChatVideo video, {
+    String caption = '',
+    String replyTo = '',
+  }) async {
+    final sealed = await _images.sealParts(
+      'video/mp4',
+      video.length,
+      video.read,
+      maxBytes: kMaxChatVideoBytes,
+    );
+    sealed.media
+      ..width = video.width
+      ..height = video.height
+      ..blurhash = video.blurhash;
+    await _add(
+      scope,
+      sealed,
+      pb.MessageAttachment(
+        kind: kVideoAttachment,
+        media: sealed.media,
+        durationMs: video.duration.inMilliseconds,
+        posterBytes: video.poster.length,
       ),
       null,
       caption: caption,

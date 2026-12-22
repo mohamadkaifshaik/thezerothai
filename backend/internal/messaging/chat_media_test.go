@@ -108,7 +108,7 @@ func TestChatMedia_Refusals(t *testing.T) {
 
 	enc := r.createEnc(t, bob).GetId()
 	big := uploadReq(enc)
-	big.SizeBytes = MaxChatFileBytes + 1
+	big.SizeBytes = MaxChatVideoBytes + 1
 	_, err = r.svc.CreateChatMediaUpload(verifiedCtx(), alice, big)
 	wantAPICode(t, err, connect.CodeInvalidArgument)
 
@@ -181,6 +181,20 @@ func TestChatMedia_Files(t *testing.T) {
 		flags.Spec{Name: keys.FlagName, Mode: flags.On}, flags.Spec{Name: ChatMediaFlagName, Mode: flags.On}, flags.Spec{Name: ChatFilesFlagName, Mode: flags.On})
 	if _, err := r.svc.CreateChatMediaUpload(verifiedCtx(), alice, file(MaxChatFileBytes)); err != nil || store.maxBytes != MaxChatFileBytes {
 		t.Fatalf("largest file: %v, max %d", err, store.maxBytes)
+	}
+	// More than a file needs chat_video, which also covers what a file may be.
+	_, err = r.svc.CreateChatMediaUpload(verifiedCtx(), alice, file(MaxChatFileBytes+1))
+	wantAPICode(t, err, connect.CodeFailedPrecondition)
+	video := newGroupRig(t, flags.Spec{Name: FlagName, Mode: flags.On}, flags.Spec{Name: GroupsFlagName, Mode: flags.On},
+		flags.Spec{Name: keys.FlagName, Mode: flags.On}, flags.Spec{Name: ChatMediaFlagName, Mode: flags.On}, flags.Spec{Name: ChatVideoFlagName, Mode: flags.On})
+	video.svc.d.ChatMedia = &fakeChatMedia{}
+	vid := video.createEnc(t, bob).GetId()
+	for _, size := range []int64{MaxChatMediaBytes + 1, MaxChatVideoBytes} {
+		req := file(size)
+		req.GroupId = vid
+		if _, err := video.svc.CreateChatMediaUpload(verifiedCtx(), alice, req); err != nil {
+			t.Errorf("chat_video, %d bytes: %v", size, err)
+		}
 	}
 	// 26 of 1000 MiB are spent; a refused chat spends nothing.
 	outside := file(MaxChatFileBytes)

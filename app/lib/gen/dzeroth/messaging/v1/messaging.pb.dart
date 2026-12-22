@@ -1119,6 +1119,7 @@ class MessageAttachment extends $pb.GeneratedMessage {
     $core.String? fileName,
     $core.int? durationMs,
     $core.List<$core.int>? waveform,
+    $core.int? posterBytes,
   }) {
     final result = MessageAttachment._();
     if (kind != null) result.kind = kind;
@@ -1126,6 +1127,7 @@ class MessageAttachment extends $pb.GeneratedMessage {
     if (fileName != null) result.fileName = fileName;
     if (durationMs != null) result.durationMs = durationMs;
     if (waveform != null) result.waveform = waveform;
+    if (posterBytes != null) result.posterBytes = posterBytes;
     return result;
   }
 
@@ -1151,6 +1153,8 @@ class MessageAttachment extends $pb.GeneratedMessage {
     ..aI(4, _omitFieldNames ? '' : 'durationMs', fieldType: $pb.PbFieldType.OU3)
     ..a<$core.List<$core.int>>(
         5, _omitFieldNames ? '' : 'waveform', $pb.PbFieldType.OY)
+    ..aI(6, _omitFieldNames ? '' : 'posterBytes',
+        fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1225,6 +1229,16 @@ class MessageAttachment extends $pb.GeneratedMessage {
   $core.bool hasWaveform() => $_has(4);
   @$pb.TagNumber(5)
   void clearWaveform() => $_clearField(5);
+
+  /// How many bytes at the start of the file are a JPEG still of the video; the video follows them (VIDEO).
+  @$pb.TagNumber(6)
+  $core.int get posterBytes => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set posterBytes($core.int value) => $_setUnsignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPosterBytes() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPosterBytes() => $_clearField(6);
 }
 
 class MessageReceipt extends $pb.GeneratedMessage {
@@ -10715,7 +10729,8 @@ class MessagingServiceApi {
       _client.invoke<UpdateGroupSettingsResponse>(ctx, 'MessagingService',
           'UpdateGroupSettings', request, UpdateGroupSettingsResponse());
 
-  /// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604 (VALIDATION "size_bytes"), content_md5 the
+  /// A one-time V4 signed PUT URL for one ciphertext: size_bytes 1-1048604, with FEATURE_CHAT_FILES up to 26215100,
+  /// with FEATURE_CHAT_VIDEO up to 100665984, and 1000 MiB of those larger ones a day ("chat_files_daily") (VALIDATION "size_bytes"), content_md5 the
   /// base64 MD5 of exactly those bytes (VALIDATION "content_md5"); the URL is valid 15 minutes, create-only, bound to the
   /// size range and the MD5, and the headers must be sent as given. The object id is derived from the caller and
   /// idempotency_key, so a retry answers the same object. Rate limit: "messages_mutation_daily".

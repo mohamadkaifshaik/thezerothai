@@ -1773,7 +1773,9 @@ type MessageAttachment struct {
 	// How long it plays, in milliseconds (VOICE, VIDEO).
 	DurationMs uint32 `protobuf:"varint,4,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	// How loud it is over its length: at most 64 bars of 0-255 (VOICE).
-	Waveform      []byte `protobuf:"bytes,5,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	Waveform []byte `protobuf:"bytes,5,opt,name=waveform,proto3" json:"waveform,omitempty"`
+	// How many bytes at the start of the file are a JPEG still of the video; the video follows them (VIDEO).
+	PosterBytes   uint32 `protobuf:"varint,6,opt,name=poster_bytes,json=posterBytes,proto3" json:"poster_bytes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1841,6 +1843,13 @@ func (x *MessageAttachment) GetWaveform() []byte {
 		return x.Waveform
 	}
 	return nil
+}
+
+func (x *MessageAttachment) GetPosterBytes() uint32 {
+	if x != nil {
+		return x.PosterBytes
+	}
+	return 0
 }
 
 type MessageReceipt struct {
@@ -8239,14 +8248,15 @@ const file_dzeroth_messaging_v1_messaging_proto_rawDesc = "" +
 	"\n" +
 	"ttl_update\x18\r \x01(\v2&.dzeroth.messaging.v1.MessageTtlUpdateR\tttlUpdate\x128\n" +
 	"\x05media\x18\x0e \x01(\v2\".dzeroth.messaging.v1.MessageMediaR\x05media\x12I\n" +
-	"\vattachments\x18\x11 \x03(\v2'.dzeroth.messaging.v1.MessageAttachmentR\vattachments\"\xe8\x01\n" +
+	"\vattachments\x18\x11 \x03(\v2'.dzeroth.messaging.v1.MessageAttachmentR\vattachments\"\x8b\x02\n" +
 	"\x11MessageAttachment\x12?\n" +
 	"\x04kind\x18\x01 \x01(\x0e2+.dzeroth.messaging.v1.MessageAttachmentKindR\x04kind\x128\n" +
 	"\x05media\x18\x02 \x01(\v2\".dzeroth.messaging.v1.MessageMediaR\x05media\x12\x1b\n" +
 	"\tfile_name\x18\x03 \x01(\tR\bfileName\x12\x1f\n" +
 	"\vduration_ms\x18\x04 \x01(\rR\n" +
 	"durationMs\x12\x1a\n" +
-	"\bwaveform\x18\x05 \x01(\fR\bwaveform\"\x9b\x01\n" +
+	"\bwaveform\x18\x05 \x01(\fR\bwaveform\x12!\n" +
+	"\fposter_bytes\x18\x06 \x01(\rR\vposterBytes\"\x9b\x01\n" +
 	"\x0eMessageReceipt\x12<\n" +
 	"\x04kind\x18\x01 \x01(\x0e2(.dzeroth.messaging.v1.MessageReceiptKindR\x04kind\x12\x1f\n" +
 	"\vmessage_ids\x18\x02 \x03(\tR\n" +

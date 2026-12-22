@@ -11,6 +11,7 @@ typedef AttachmentKind = pb.MessageAttachmentKind;
 const kImageAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_IMAGE;
 const kVoiceAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_VOICE;
 const kFileAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_FILE;
+const kVideoAttachment = AttachmentKind.MESSAGE_ATTACHMENT_KIND_VIDEO;
 
 /// Content types an encrypted chat image may carry.
 const kChatMediaMimeTypes = {'image/jpeg', 'image/png', 'image/webp'};
@@ -28,6 +29,10 @@ const kVoiceWaveformBars = 48;
 /// The most bars taken from another app.
 const kMaxVoiceWaveformBars = 64;
 
+/// The longest video, and the largest still in front of it.
+const kMaxVideoDuration = Duration(minutes: 5);
+const kMaxVideoPosterBytes = 256 * 1024;
+
 /// The largest edge a chat image may declare.
 const kChatMediaMaxEdge = 8192;
 
@@ -39,6 +44,9 @@ const kChatMediaMaxEdge = 8192;
 bool validMessageMedia(pb.MessageMedia m) =>
     kChatMediaMimeTypes.contains(m.mimeType) &&
     _validFile(m, kSealedChatFilePart) &&
+    _validPicture(m);
+
+bool _validPicture(pb.MessageMedia m) =>
     m.width <= kChatMediaMaxEdge &&
     m.height <= kChatMediaMaxEdge &&
     m.blurhash.length <= 64;
@@ -57,6 +65,15 @@ bool validAttachment(pb.MessageAttachment a) => switch (a.kind) {
     _mimeShape.hasMatch(a.media.mimeType) &&
         _validFile(a.media, sealedChatFileSize(kMaxChatFileBytes)) &&
         a.fileName.isNotEmpty,
+  kVideoAttachment =>
+    a.media.mimeType == 'video/mp4' &&
+        _validFile(a.media, sealedChatFileSize(kMaxChatVideoBytes)) &&
+        a.durationMs > 0 &&
+        a.durationMs <= 2 * kMaxVideoDuration.inMilliseconds &&
+        a.posterBytes > 0 &&
+        a.posterBytes <= kMaxVideoPosterBytes &&
+        a.posterBytes < chatFileSizeOf(a.media.sizeBytes.toInt()) &&
+        _validPicture(a.media),
   _ => false,
 };
 
@@ -131,6 +148,10 @@ String attachmentLine(pb.MessageAttachment? attachment, String text) {
       'Voice message (${clockOf(Duration(milliseconds: attachment.durationMs))})',
     ),
     kFileAttachment => ('📎', safeFileName(attachment.fileName)),
+    kVideoAttachment => (
+      '🎬',
+      'Video (${clockOf(Duration(milliseconds: attachment.durationMs))})',
+    ),
     _ => ('📷', 'Photo'),
   };
   return '$mark ${caption.isEmpty ? label : caption}';

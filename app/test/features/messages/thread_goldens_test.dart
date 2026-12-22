@@ -7,6 +7,7 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/features/messages/domain/chat_files.dart';
 import 'package:dzeroth/features/messages/domain/chat_images.dart';
 import 'package:dzeroth/features/messages/domain/chat_media_sends.dart';
+import 'package:dzeroth/features/messages/domain/chat_videos.dart';
 import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messaging.dart';
 import 'package:dzeroth/features/messages/domain/message_actions.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
@@ -316,7 +317,12 @@ void main() {
     'reports',
     kFeatureE2eeDm,
     kFeatureDmReplies,
-    if (voice) ...[kFeatureChatMedia, kFeatureChatVoice, kFeatureChatFiles],
+    if (voice) ...[
+      kFeatureChatMedia,
+      kFeatureChatVoice,
+      kFeatureChatFiles,
+      kFeatureChatVideo,
+    ],
   };
 
   Future<void> pumpOneToOne(WidgetTester tester, _Look look) async {
@@ -516,6 +522,42 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${chat}_files');
+    });
+
+    testWidgets('$chat, a video on its way', (tester) async {
+      voice = true;
+      await pump(tester, _looks[1]);
+      final scope = chat == 'group'
+          ? ChatScope.group(kGroupId)
+          : ChatScope.conversation(kThreadId);
+      PreparedChatVideo video(int hue) => PreparedChatVideo(
+        video: Uint8List(1000),
+        poster: testPhoto(hue).fullBytes,
+        width: 1280,
+        height: 960,
+        duration: const Duration(seconds: 72),
+        blurhash: '',
+      );
+      media.api.uploads.addAll([
+        (_) => throw const ChatImageException('no'),
+        (told) {
+          told?.call(0.35);
+          return Completer<void>().future;
+        },
+      ]);
+      await media.sends.addVideo(scope, video(20), caption: 'The river');
+      await tester.pump();
+      await media.sends.addVideo(scope, video(200));
+      await tester.pump();
+      await tester.pump();
+      await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          await precacheImage((e.widget as Image).image, e);
+        }
+      });
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, '${chat}_video');
     });
 
     testWidgets('$chat, editing', (tester) async {

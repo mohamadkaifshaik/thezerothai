@@ -733,6 +733,10 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                         : null,
                                     onSendVoice: () => _sendVoice(cubit),
                                     header: [
+                                      if (_photo.preparing)
+                                        PreparingVideoLine(
+                                          onCancel: _photo.cancel,
+                                        ),
                                       if (_photo.error case final photoError?)
                                         MessageInputErrorLine(text: photoError),
                                       if (_editing != null)
