@@ -325,6 +325,8 @@ class VaultGroupStateStore implements GroupStateStore {
           ? StoredMessageControlKind.reaction
           : m.isTimer
           ? StoredMessageControlKind.ttlUpdate
+          : m.isPin
+          ? StoredMessageControlKind.pin
           : StoredMessageControlKind.none,
       expiresAtMicros: m.state == GroupMessageLocalState.visible
           ? m.expiresAtMicros
@@ -480,6 +482,19 @@ class VaultGroupStateStore implements GroupStateStore {
       limit: limit,
       onlyControlKind: StoredMessageControlKind.reaction,
       cache: cache,
+    ))
+      _fromStored(groupId, m),
+  ];
+
+  @override
+  Future<List<GroupStoredMessage>> pins(
+    String groupId, {
+    int limit = 200,
+  }) async => [
+    for (final m in await _vault.messages(
+      groupVaultId(groupId),
+      limit: limit,
+      onlyControlKind: StoredMessageControlKind.pin,
     ))
       _fromStored(groupId, m),
   ];
@@ -803,6 +818,7 @@ class VaultGroupStateStore implements GroupStateStore {
         editedAtMicros: m.editedAtMicros,
         originalContent: m.originalContent,
         isReaction: m.controlKind == StoredMessageControlKind.reaction,
+        isPin: m.controlKind == StoredMessageControlKind.pin,
         isTimer: m.controlKind == StoredMessageControlKind.ttlUpdate,
         expiresAtMicros: m.expiresAtMicros,
         expired: m.deletedForMe,

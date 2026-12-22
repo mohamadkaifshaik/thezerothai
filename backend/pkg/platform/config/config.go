@@ -460,6 +460,12 @@ type Config struct {
 	// CreateChatMediaUpload signs objects of up to 96 parts. Effective only with FEATURE_MESSAGING and
 	// FEATURE_CHAT_MEDIA. FEATURE_CHAT_VIDEO[_ALLOWLIST|_PERCENT]; default off.
 	FeatureChatVideo flags.Spec
+	// FeatureMessageForward is the flag (wire name `message_forward`) of forwarding in encrypted chats: the app offers
+	// it. The server sees only new messages. FEATURE_MESSAGE_FORWARD[_ALLOWLIST|_PERCENT]; default off.
+	FeatureMessageForward flags.Spec
+	// FeatureMessagePin is the flag (wire name `message_pin`) of pinning messages in encrypted chats: the app offers
+	// it. The server sees only control messages. FEATURE_MESSAGE_PIN[_ALLOWLIST|_PERCENT]; default off.
+	FeatureMessagePin flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1609,6 +1615,14 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureMessageForward, err := flags.LoadSpec("MESSAGE_FORWARD", "message_forward", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
+	featureMessagePin, err := flags.LoadSpec("MESSAGE_PIN", "message_pin", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1825,6 +1839,8 @@ func Load() (Config, error) {
 		FeatureChatVoice:             featureChatVoice,
 		FeatureChatFiles:             featureChatFiles,
 		FeatureChatVideo:             featureChatVideo,
+		FeatureMessageForward:        featureMessageForward,
+		FeatureMessagePin:            featureMessagePin,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

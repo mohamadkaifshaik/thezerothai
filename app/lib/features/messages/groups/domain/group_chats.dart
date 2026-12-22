@@ -22,6 +22,7 @@ import '../../domain/e2ee/search/message_index.dart';
 import '../../domain/e2ee/sender/message_content_codec.dart';
 import '../../domain/chat_settings.dart';
 import '../../domain/message_disclosure.dart';
+import '../../domain/message_pins.dart';
 import '../data/groups_repository.dart';
 import 'group_crypto.dart';
 import 'group_crypto_ports.dart';
@@ -61,6 +62,7 @@ class GroupThreadItem {
     this.timerSeconds,
     this.expiresAt,
     this.attachment,
+    this.forwarded = false,
   });
 
   final pb.GroupMessage message;
@@ -85,6 +87,9 @@ class GroupThreadItem {
 
   /// An encrypted image (phase 3.7), its key included; null for none.
   final pb.MessageAttachment? attachment;
+
+  /// It came from another chat; which one, and who wrote it, is not known.
+  final bool forwarded;
 
   String get id => message.id;
   bool get mine => message.fromSelf;
@@ -113,6 +118,7 @@ class GroupThreadItem {
     timerSeconds: timerSeconds,
     expiresAt: expiresAt,
     attachment: attachment,
+    forwarded: forwarded,
   );
 }
 
@@ -432,6 +438,7 @@ class GroupOutgoing {
     this.problem = SendProblem.none,
     this.error,
     this.attachment,
+    this.forwarded = false,
     this.replyToMessageId = '',
   });
 
@@ -444,6 +451,9 @@ class GroupOutgoing {
   final SendProblem problem;
   final AppException? error;
   final pb.MessageAttachment? attachment;
+
+  /// It came from another chat; which one, and who wrote it, is not known.
+  final bool forwarded;
   final String replyToMessageId;
 }
 
@@ -661,12 +671,7 @@ class GroupChats {
     }
 
     try {
-      return await index.find(
-        groups.keys,
-        needle,
-        limit: limit,
-        hitOf: hitOf,
-      );
+      return await index.find(groups.keys, needle, limit: limit, hitOf: hitOf);
     } on Object catch (e, s) {
       // Never the error itself: it may carry the query or a text.
       if (e is Error && e is! StateError) {
@@ -1111,6 +1116,92 @@ class GroupChats {
     return false;
   }
 
+  /// The pinned messages of the encrypted [group] that this device can still
+  /// show, the one pinned last first, at most [kMaxPinsShown]. While only
+  /// admins may change the group's info, only what admins pinned counts. Never
+  /// throws.
+  Future<List<PinnedMessage>> pinned(pb.Group group) async {
+    final crypto = _crypto;
+    if (crypto == null ||
+        group.encryption != GroupEncryption.GROUP_ENCRYPTION_MLS) {
+      return const [];
+    }
+    try {
+      final changes = await crypto.pins(group.id);
+      if (changes.isEmpty) return const [];
+      final admins = {
+        for (final m in group.members)
+          if (m.admin) ...m.deviceIds,
+      };
+      final ids = pinnedAfter([
+        for (final c in changes)
+          if (!group.infoAdminsOnly ||
+              (c.mine
+                  ? group.callerIsAdmin
+                  : admins.contains(
+                      utf8.decode(
+                        c.senderDeviceId ?? const [],
+                        allowMalformed: true,
+                      ),
+                    )))
+            (atMicros: c.createdAtMicros, id: c.messageId, content: c.content),
+      ]);
+      if (ids.isEmpty) return const [];
+      final rows = await crypto.feedRows(group.id, ids);
+      final now = DateTime.now();
+      final items = [
+        for (final id in ids)
+          if (rows[id] case final row?)
+            if (_item(_ofStored(group, row), row) case final item?
+                when item.kind == GroupItemKind.text &&
+                    !(item.expiresAt?.isBefore(now) ?? false))
+              item,
+      ];
+      // As with quotes: another person's words only while they are a member
+      // the user is known not to have blocked.
+      final authors = {
+        for (final i in items)
+          if (!i.mine && i.message.senderId.isNotEmpty) i.message.senderId,
+      };
+      final ok = authors.isEmpty
+          ? const <String>{}
+          : await _notBlocked?.call(authors, ask: true) ?? const <String>{};
+      return [
+        for (final i
+            in items
+                .where((i) => i.mine || ok.contains(i.message.senderId))
+                .take(kMaxPinsShown))
+          PinnedMessage(
+            messageId: i.id,
+            line: attachmentLine(i.attachment, i.text.split('\n').first),
+          ),
+      ];
+    } on Object {
+      return const []; // no vault
+    }
+  }
+
+  /// Whether the caller may pin in [group].
+  static bool mayPin(pb.Group group) =>
+      group.encryption == GroupEncryption.GROUP_ENCRYPTION_MLS &&
+      (!group.infoAdminsOnly || group.callerIsAdmin);
+
+  /// Pins [messageId] for everyone in the encrypted [group], or unpins it.
+  /// Through the outbox, whatever its flag says.
+  Future<bool> pin(pb.Group group, String messageId, {required bool pinned}) =>
+      _queue(
+        group.id,
+        (crypto, id) =>
+            crypto.queuePin(group.id, id, messageId, pinned: pinned),
+      );
+
+  /// Sends the text of a message of another chat to the encrypted group
+  /// [groupId], marked as forwarded. Always through the outbox.
+  Future<void> forwardText(String groupId, String text) => _queue(
+    groupId,
+    (crypto, id) => crypto.queueText(groupId, id, text, forwarded: true),
+  );
+
   /// One sync of [groupId] at a time; a call while one runs waits for it and
   /// then runs one more (shared by every caller that came meanwhile), so a
   /// push's sync and an open screen's refresh do not each pull the same
@@ -1329,6 +1420,7 @@ class GroupChats {
           unverified: stored.check != 'ok',
           replyToMessageId: d.replyToMessageId,
           attachment: d.attachment,
+          forwarded: d.forwarded,
           expiresAt: stored.expiresAtMicros == null
               ? null
               : DateTime.fromMicrosecondsSinceEpoch(
@@ -1484,6 +1576,7 @@ class GroupChats {
     String groupId,
     String localId,
     pb.MessageAttachment attachment, {
+    bool forwarded = false,
     String caption = '',
     String replyTo = '',
   }) => _queue(
@@ -1494,6 +1587,7 @@ class GroupChats {
       caption,
       replyTo: replyTo,
       attachment: attachment,
+      forwarded: forwarded,
     ),
     localId: localId,
   );
@@ -1540,7 +1634,7 @@ class GroupChats {
         reactions[reaction.targetMessageId] = reaction.remove
             ? ''
             : reaction.emoji;
-      } else if (groupTimerChangeOf(r.content) == null) {
+      } else if (d.pin == null && groupTimerChangeOf(r.content) == null) {
         final failed = r.lastError != null;
         // Gone or not a member: there is nobody left to send it to.
         final final_ = r.lastError == 'NotFoundException';
@@ -1549,6 +1643,7 @@ class GroupChats {
             localId: r.localId,
             text: d.text,
             attachment: d.attachment,
+            forwarded: d.forwarded,
             replyToMessageId: d.replyToMessageId,
             at: DateTime.fromMicrosecondsSinceEpoch(
               r.createdAtMicros,

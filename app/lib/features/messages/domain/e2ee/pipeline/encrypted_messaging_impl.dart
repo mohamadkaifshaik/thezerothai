@@ -12,6 +12,7 @@ import '../../../../../gen/dzeroth/keys/v1/keys.pb.dart' as kpb;
 import '../../../../keys/domain/device_code.dart';
 import '../../conversation_id.dart';
 import '../../message_disclosure.dart';
+import '../../message_pins.dart';
 import '../search/message_index.dart';
 import 'e2ee_pipeline.dart';
 import 'e2ee_types.dart';
@@ -324,6 +325,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     required String text,
     String sharedPostId = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
     String replyToMessageId = '',
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
@@ -335,6 +337,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       text: text,
       sharedPostId: sharedPostId,
       attachment: attachment,
+      forwarded: forwarded,
       replyToMessageId: replyToMessageId,
       reportKey: Uint8List(kReportKeyBytes),
     );
@@ -359,6 +362,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
         text: text,
         sharedPostId: sharedPostId,
         attachment: attachment,
+        forwarded: forwarded,
         replyToMessageId: replyToMessageId,
       );
       // K2 (gate item 29): the recipient's thread continues under the id.
@@ -546,6 +550,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     required String sharedPostId,
     required String replyToMessageId,
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
   }) async {
     final known = parts.known;
     if (!known.isLoadedFor(parts.vault)) await known.load(parts.vault);
@@ -567,6 +572,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
           sharedPostId,
           replyToMessageId,
           attachment,
+          forwarded,
         );
       }
     }
@@ -577,6 +583,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       text: text,
       sharedPostId: sharedPostId,
       attachment: attachment,
+      forwarded: forwarded,
       replyToMessageId: replyToMessageId,
     );
     return _outcomeOf(parts, outcome, conversationId, peer);
@@ -594,6 +601,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
     String sharedPostId,
     String replyToMessageId,
     pb.MessageAttachment? attachment,
+    bool forwarded,
   ) async {
     final encrypted =
         parts.known.contains(conversationId) ||
@@ -608,6 +616,7 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
       text: text,
       sharedPostId: sharedPostId,
       attachment: attachment,
+      forwarded: forwarded,
       replyToMessageId: replyToMessageId,
     );
     return SendOutcome(SendOutcomeKind.queued, conversationId: conversationId);
@@ -950,6 +959,16 @@ class EncryptedMessagingImpl implements EncryptedMessaging {
   }) {
     _checkVault();
     return _search(query, conversationId: conversationId, limit: limit);
+  }
+
+  @override
+  Future<MessageControlResult> pin(
+    String conversationId,
+    String messageId, {
+    required bool pinned,
+  }) {
+    _checkVault();
+    return _pin(conversationId, messageId, pinned: pinned);
   }
 
   @override

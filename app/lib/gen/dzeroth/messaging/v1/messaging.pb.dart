@@ -866,6 +866,8 @@ class MessageContent extends $pb.GeneratedMessage {
     MessageReceipt? receipt,
     MessageTtlUpdate? ttlUpdate,
     MessageMedia? media,
+    $core.bool? forwarded,
+    MessagePin? pin,
     $core.Iterable<MessageAttachment>? attachments,
   }) {
     final result = MessageContent._();
@@ -883,6 +885,8 @@ class MessageContent extends $pb.GeneratedMessage {
     if (receipt != null) result.receipt = receipt;
     if (ttlUpdate != null) result.ttlUpdate = ttlUpdate;
     if (media != null) result.media = media;
+    if (forwarded != null) result.forwarded = forwarded;
+    if (pin != null) result.pin = pin;
     if (attachments != null) result.attachments.addAll(attachments);
     return result;
   }
@@ -924,6 +928,9 @@ class MessageContent extends $pb.GeneratedMessage {
         subBuilder: MessageTtlUpdate.$_createMessage)
     ..aOM<MessageMedia>(14, _omitFieldNames ? '' : 'media',
         subBuilder: MessageMedia.$_createMessage)
+    ..aOB(15, _omitFieldNames ? '' : 'forwarded')
+    ..aOM<MessagePin>(16, _omitFieldNames ? '' : 'pin',
+        subBuilder: MessagePin.$_createMessage)
     ..pPM<MessageAttachment>(17, _omitFieldNames ? '' : 'attachments',
         subBuilder: MessageAttachment.$_createMessage)
     ..hasRequiredFields = false;
@@ -1105,11 +1112,103 @@ class MessageContent extends $pb.GeneratedMessage {
   @$pb.TagNumber(14)
   MessageMedia ensureMedia() => $_ensure(13);
 
-  /// 15 and 16 are kept for forwarding and pins.
+  /// It was forwarded from another chat. Who wrote it first, and where, is not said anywhere.
+  @$pb.TagNumber(15)
+  $core.bool get forwarded => $_getBF(14);
+  @$pb.TagNumber(15)
+  set forwarded($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasForwarded() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearForwarded() => $_clearField(15);
+
+  /// Optional: pins or unpins a message for everyone in the chat (when type == PIN).
+  @$pb.TagNumber(16)
+  MessagePin get pin => $_getN(15);
+  @$pb.TagNumber(16)
+  set pin(MessagePin value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasPin() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearPin() => $_clearField(16);
+  @$pb.TagNumber(16)
+  MessagePin ensurePin() => $_ensure(15);
+
   /// Encrypted attachments of the newer kinds (when type == ATTACHMENTS). One per message today; an app shows the first
   /// it knows. A photo is still sent as MEDIA, which every app can show.
   @$pb.TagNumber(17)
-  $pb.PbList<MessageAttachment> get attachments => $_getList(14);
+  $pb.PbList<MessageAttachment> get attachments => $_getList(16);
+}
+
+/// The newest one about a message wins, by the server's time and then by message id, whatever order they arrive in.
+class MessagePin extends $pb.GeneratedMessage {
+  factory MessagePin({
+    $core.String? targetMessageId,
+    $core.bool? pinned,
+  }) {
+    final result = MessagePin._();
+    if (targetMessageId != null) result.targetMessageId = targetMessageId;
+    if (pinned != null) result.pinned = pinned;
+    return result;
+  }
+
+  MessagePin._();
+
+  factory MessagePin.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessagePin()..mergeFromBuffer(data, registry);
+  factory MessagePin.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MessagePin()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MessagePin',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'dzeroth.messaging.v1'),
+      createEmptyInstance: MessagePin.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'targetMessageId')
+    ..aOB(2, _omitFieldNames ? '' : 'pinned')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessagePin clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MessagePin copyWith(void Function(MessagePin) updates) =>
+      super.copyWith((message) => updates(message as MessagePin)) as MessagePin;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MessagePin() / MessagePin.new instead')
+  static MessagePin create() => MessagePin._();
+  static $pb.GeneratedMessage $_createMessage() => MessagePin._();
+  @$core.override
+  MessagePin createEmptyInstance() => MessagePin._();
+  @$core.pragma('dart2js:noInline')
+  static MessagePin getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MessagePin>(MessagePin.$_createMessage);
+  static MessagePin? _defaultInstance;
+
+  /// Target message id within the same conversation.
+  @$pb.TagNumber(1)
+  $core.String get targetMessageId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set targetMessageId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetMessageId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetMessageId() => $_clearField(1);
+
+  /// False: it is pinned no longer.
+  @$pb.TagNumber(2)
+  $core.bool get pinned => $_getBF(1);
+  @$pb.TagNumber(2)
+  set pinned($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPinned() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPinned() => $_clearField(2);
 }
 
 class MessageAttachment extends $pb.GeneratedMessage {

@@ -120,6 +120,11 @@ extension _ThreadViewBuilders on _ThreadViewState {
             message: conversationsNoticeMessage(state.notice!),
             onRetry: noticeCanRetry(state.notice!) ? cubit.refresh : null,
           ),
+        if (state.encrypted && !noVault)
+          PinnedBar(
+            pinned: state.pinned,
+            onOpen: (id) => unawaited(_reveal(id)),
+          ),
         Expanded(
           child: BlocBuilder<MessageComposerCubit, MessageComposerState>(
             buildWhen: (a, b) => a.outgoing != b.outgoing,

@@ -387,10 +387,12 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
     required String text,
     String sharedPostId = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
     String replyToMessageId = '',
   }) async {
     calls.add('send');
     if (attachment != null) sentAttachments[localId] = attachment;
+    if (forwarded) sentForwarded.add(localId);
     if (replyToMessageId.isNotEmpty) sentReplies[localId] = replyToMessageId;
     if (_isUnsentRow(localId)) {
       throw ArgumentError.value(localId, 'localId', 'is already an unsent row');
@@ -519,6 +521,23 @@ class FakeEncryptedMessaging implements EncryptedMessaging {
 
   /// The timer [disappearingTimer] answers, per conversation.
   final Map<String, int> timers = {};
+
+  /// The local ids of [send] calls that were marked as forwarded.
+  final Set<String> sentForwarded = {};
+
+  /// Every [pin] call: (conversation, message, pinned).
+  final List<(String, String, bool)> pins = [];
+
+  @override
+  Future<MessageControlResult> pin(
+    String conversationId,
+    String messageId, {
+    required bool pinned,
+  }) async {
+    calls.add('pin');
+    pins.add((conversationId, messageId, pinned));
+    return controlResult;
+  }
 
   /// Every [react] call: (conversation, message, emoji or '-' for remove).
   final List<(String, String, String)> reactions = [];

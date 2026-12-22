@@ -1,3 +1,4 @@
+import '../../message_pins.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../../../core/network/app_exception.dart';
@@ -161,6 +162,7 @@ final class DecryptedMessage extends ThreadEntry {
     this.text = '',
     this.sharedPostId = '',
     this.attachment,
+    this.forwarded = false,
     this.progress = SendProgress.delivered,
     this.problem = SendProblem.none,
     this.error,
@@ -194,6 +196,7 @@ final class DecryptedMessage extends ThreadEntry {
     text: text,
     sharedPostId: sharedPostId,
     attachment: attachment,
+    forwarded: forwarded,
     progress: progress,
     problem: problem,
     error: error,
@@ -236,6 +239,9 @@ final class DecryptedMessage extends ThreadEntry {
 
   /// An encrypted image (phase 3.7); null unless visible and check == ok. Its key opens the file.
   final pb.MessageAttachment? attachment;
+
+  /// It came from another chat; which one, and who wrote it, is not known.
+  final bool forwarded;
   final SendProgress progress; // `delivered` for every received message; an own unsent row is not delivered.
   // A message sent on a provisional group (R6) is `sending` until it is confirmed.
   final SendProblem problem; // != none only with progress == notSent
@@ -303,7 +309,11 @@ final class EncryptedThread {
     required this.security,
     this.unreadableUnsent = const [],
     this.setAsideUnsent = const {},
+    this.pinned = const [],
   });
+
+  /// The pinned messages of the conversation that are still here, the last pinned first; at most [kMaxPinsShown].
+  final List<PinnedMessage> pinned;
   final String? conversationId; // null for a draft whose conversation id is not known yet (K2 gives it)
   final List<ThreadEntry> entries; // newest first; own unsent rows included; nothing at or before cleared_at
   final bool hasMore; // older rows exist in the vault
@@ -498,6 +508,14 @@ final class ResetRefusedException implements Exception {
 enum MessageControlResult { done, tooLate, editLimit, unavailable }
 
 abstract interface class EncryptedMessaging {
+  /// Pins the stored visible message [messageId] of [conversationId] for both
+  /// sides, or unpins it. Goes out as an encrypted control.
+  Future<MessageControlResult> pin(
+    String conversationId,
+    String messageId, {
+    required bool pinned,
+  });
+
   /// Reacts to the stored visible message [messageId] of [conversationId]
   /// with [emoji] ([validReactionEmoji]), or takes the caller's reaction back
   /// with [remove]. Goes out as an encrypted control (one reaction per side
@@ -576,6 +594,7 @@ abstract interface class EncryptedMessaging {
     required String text,
     String sharedPostId = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
     String replyToMessageId = '',
   });
 

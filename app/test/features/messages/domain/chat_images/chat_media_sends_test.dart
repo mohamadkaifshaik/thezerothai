@@ -434,4 +434,35 @@ void main() {
       );
     });
   });
+
+  test('a forwarded photo is encrypted again for the other chat: another key, '
+      'another object, the same photo', () async {
+    await sends.add(_chat, _photo(7), caption: 'look');
+    await settle();
+    final first = delivered.single.$3.attachments.single;
+    await sends.forward(
+      _group,
+      first,
+      from: _chat,
+      messageId: 'm1',
+      caption: 'look',
+    );
+    await settle();
+    final (scope, _, content) = delivered.last;
+    final copy = content.attachments.single;
+    expect(scope, _group);
+    expect((content.forwarded, content.text), (true, 'look'));
+    expect(delivered.first.$3.forwarded, isFalse);
+    expect(copy.media.objectId, startsWith('g/grp/'));
+    expect(copy.media.mediaKey, isNot(first.media.mediaKey));
+    expect(
+      api.objects[copy.media.objectId],
+      isNot(api.objects[first.media.objectId]),
+    );
+    expect((copy.media.width, copy.media.height), (40, 30));
+    expect(
+      await images.openPart(_group, copy.media, 0, messageId: 'm2'),
+      _photo(7).fullBytes,
+    );
+  });
 }

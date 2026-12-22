@@ -10,6 +10,9 @@ const int kThreadPage = 50;
 /// How many of a conversation's newest reaction rows a thread read opens.
 const int kReactionRowsRead = 500;
 
+/// How many changes of pins are looked at, the newest.
+const int kPinRowsRead = 200;
+
 const EncryptedThread _emptyThread = EncryptedThread(
   security: ConversationSecurity(state: ConversationEncryptionState.ready),
 );
@@ -338,7 +341,49 @@ class _Thread {
       security: security,
       unreadableUnsent: unreadable.all,
       setAsideUnsent: unreadable.aside,
+      pinned: await _pinned(vault, id, cleared),
     );
+  }
+
+  /// The messages pinned here that can still be read.
+  Future<List<PinnedMessage>> _pinned(
+    SecureVault vault,
+    String id,
+    int? cleared,
+  ) async {
+    final changes = await vault.messages(
+      id,
+      limit: kPinRowsRead,
+      onlyControlKind: StoredMessageControlKind.pin,
+    );
+    if (changes.isEmpty) return const [];
+    final ids = pinnedAfter([
+      for (final c in changes)
+        (atMicros: c.createdAtMicros, id: c.messageId, content: c.content),
+    ]);
+    if (ids.isEmpty) return const [];
+    final now = _impl._pipeline.clockNow().microsecondsSinceEpoch;
+    final rows = {
+      for (final r in await vault.messagesById(id, ids)) r.messageId: r,
+    };
+    final out = <PinnedMessage>[];
+    for (final target in ids) {
+      final r = rows[target];
+      if (r == null ||
+          r.kind != StoredMessageKind.message ||
+          r.controlKind != StoredMessageControlKind.none ||
+          r.state != StoredMessageState.visible ||
+          r.deletedForMe ||
+          (cleared != null && r.createdAtMicros <= cleared) ||
+          (r.expiresAtMicros ?? now + 1) <= now) {
+        continue;
+      }
+      out.add(
+        PinnedMessage(messageId: target, line: snippetOf(entryOfStored(r))),
+      );
+      if (out.length == kMaxPinsShown) break;
+    }
+    return out;
   }
 
   /// Gives each reply among [entries] what it replies to: from [held], and

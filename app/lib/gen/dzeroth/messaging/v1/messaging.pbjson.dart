@@ -132,6 +132,7 @@ const MessageContentType$json = {
     {'1': 'MESSAGE_CONTENT_TYPE_TTL_UPDATE', '2': 6},
     {'1': 'MESSAGE_CONTENT_TYPE_REACTION', '2': 7},
     {'1': 'MESSAGE_CONTENT_TYPE_ATTACHMENTS', '2': 8},
+    {'1': 'MESSAGE_CONTENT_TYPE_PIN', '2': 64},
   ],
 };
 
@@ -142,7 +143,8 @@ final $typed_data.Uint8List messageContentTypeDescriptor = $convert.base64Decode
     'UEVfTUVESUEQAhIfChtNRVNTQUdFX0NPTlRFTlRfVFlQRV9ERUxFVEUQAxIdChlNRVNTQUdFX0'
     'NPTlRFTlRfVFlQRV9FRElUEAQSIAocTUVTU0FHRV9DT05URU5UX1RZUEVfUkVDRUlQVBAFEiMK'
     'H01FU1NBR0VfQ09OVEVOVF9UWVBFX1RUTF9VUERBVEUQBhIhCh1NRVNTQUdFX0NPTlRFTlRfVF'
-    'lQRV9SRUFDVElPThAHEiQKIE1FU1NBR0VfQ09OVEVOVF9UWVBFX0FUVEFDSE1FTlRTEAg=');
+    'lQRV9SRUFDVElPThAHEiQKIE1FU1NBR0VfQ09OVEVOVF9UWVBFX0FUVEFDSE1FTlRTEAgSHAoY'
+    'TUVTU0FHRV9DT05URU5UX1RZUEVfUElOEEA=');
 
 @$core.Deprecated('Use messageAttachmentKindDescriptor instead')
 const MessageAttachmentKind$json = {
@@ -597,6 +599,15 @@ const MessageContent$json = {
       '6': '.dzeroth.messaging.v1.MessageMedia',
       '10': 'media'
     },
+    {'1': 'forwarded', '3': 15, '4': 1, '5': 8, '10': 'forwarded'},
+    {
+      '1': 'pin',
+      '3': 16,
+      '4': 1,
+      '5': 11,
+      '6': '.dzeroth.messaging.v1.MessagePin',
+      '10': 'pin'
+    },
     {
       '1': 'attachments',
       '3': 17,
@@ -622,9 +633,24 @@ final $typed_data.Uint8List messageContentDescriptor = $convert.base64Decode(
     'V4cGlyZXNBdFVuaXhNcxI+CgdyZWNlaXB0GAwgASgLMiQuZHplcm90aC5tZXNzYWdpbmcudjEu'
     'TWVzc2FnZVJlY2VpcHRSB3JlY2VpcHQSRQoKdHRsX3VwZGF0ZRgNIAEoCzImLmR6ZXJvdGgubW'
     'Vzc2FnaW5nLnYxLk1lc3NhZ2VUdGxVcGRhdGVSCXR0bFVwZGF0ZRI4CgVtZWRpYRgOIAEoCzIi'
-    'LmR6ZXJvdGgubWVzc2FnaW5nLnYxLk1lc3NhZ2VNZWRpYVIFbWVkaWESSQoLYXR0YWNobWVudH'
-    'MYESADKAsyJy5kemVyb3RoLm1lc3NhZ2luZy52MS5NZXNzYWdlQXR0YWNobWVudFILYXR0YWNo'
-    'bWVudHM=');
+    'LmR6ZXJvdGgubWVzc2FnaW5nLnYxLk1lc3NhZ2VNZWRpYVIFbWVkaWESHAoJZm9yd2FyZGVkGA'
+    '8gASgIUglmb3J3YXJkZWQSMgoDcGluGBAgASgLMiAuZHplcm90aC5tZXNzYWdpbmcudjEuTWVz'
+    'c2FnZVBpblIDcGluEkkKC2F0dGFjaG1lbnRzGBEgAygLMicuZHplcm90aC5tZXNzYWdpbmcudj'
+    'EuTWVzc2FnZUF0dGFjaG1lbnRSC2F0dGFjaG1lbnRz');
+
+@$core.Deprecated('Use messagePinDescriptor instead')
+const MessagePin$json = {
+  '1': 'MessagePin',
+  '2': [
+    {'1': 'target_message_id', '3': 1, '4': 1, '5': 9, '10': 'targetMessageId'},
+    {'1': 'pinned', '3': 2, '4': 1, '5': 8, '10': 'pinned'},
+  ],
+};
+
+/// Descriptor for `MessagePin`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List messagePinDescriptor = $convert.base64Decode(
+    'CgpNZXNzYWdlUGluEioKEXRhcmdldF9tZXNzYWdlX2lkGAEgASgJUg90YXJnZXRNZXNzYWdlSW'
+    'QSFgoGcGlubmVkGAIgASgIUgZwaW5uZWQ=');
 
 @$core.Deprecated('Use messageAttachmentDescriptor instead')
 const MessageAttachment$json = {

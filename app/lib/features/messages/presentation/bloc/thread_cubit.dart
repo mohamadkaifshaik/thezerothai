@@ -14,6 +14,7 @@ import '../../data/messaging_store.dart';
 import '../../domain/chat_settings.dart';
 import '../../domain/conversation_id.dart';
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../domain/message_pins.dart';
 import '../../domain/thread_poller.dart';
 import '../widgets/request_banner.dart' show isSentRequest;
 
@@ -63,7 +64,11 @@ class ThreadState {
     this.mls = false,
     this.knownPlain = false,
     this.vaultBlocked = false,
+    this.pinned = const [],
   });
+
+  /// The pinned messages (`EncryptedThread.pinned`). Empty unless [encrypted].
+  final List<PinnedMessage> pinned;
 
   final ThreadStatus status;
 
@@ -176,8 +181,10 @@ class ThreadState {
     bool? mls,
     bool? knownPlain,
     bool? vaultBlocked,
+    List<PinnedMessage>? pinned,
   }) {
     return ThreadState(
+      pinned: pinned ?? this.pinned,
       status: status ?? this.status,
       messages: messages ?? this.messages,
       conversation: conversation ?? this.conversation,
@@ -372,7 +379,13 @@ class ThreadCubit extends Cubit<ThreadState> {
     if (port != null &&
         !usable &&
         (state.entries.isNotEmpty || state.unreadableUnsent.isNotEmpty)) {
-      emit(state.copyWith(entries: const [], unreadableUnsent: const []));
+      emit(
+        state.copyWith(
+          entries: const [],
+          unreadableUnsent: const [],
+          pinned: const [],
+        ),
+      );
     }
     if (encrypted && port != null && _watch == null && !_waitForVaultChange) {
       final sub = port
@@ -405,7 +418,13 @@ class ThreadCubit extends Cubit<ThreadState> {
     // The stream ended because the vault changed: nothing of the old vault
     // stays on screen while the new stream (if any) has not answered.
     if (state.entries.isNotEmpty || state.unreadableUnsent.isNotEmpty) {
-      emit(state.copyWith(entries: const [], unreadableUnsent: const []));
+      emit(
+        state.copyWith(
+          entries: const [],
+          unreadableUnsent: const [],
+          pinned: const [],
+        ),
+      );
     }
     final usable = _vaultUsable?.call() ?? true;
     if (_resubscribed || !usable) {
@@ -428,6 +447,7 @@ class ThreadCubit extends Cubit<ThreadState> {
         encryptedHasMore: thread.hasMore,
         unreadableUnsent: thread.unreadableUnsent,
         setAsideUnsent: thread.setAsideUnsent,
+        pinned: thread.pinned,
       ),
     );
     _noteEncryptedRead();

@@ -78,6 +78,7 @@ class MediaSendBubble extends StatelessWidget {
       lastOfGroup: true,
       onOpenLink: onOpenLink,
       quote: quote,
+      forwarded: send.content.forwarded,
       attachment: bubbleAttachment(
         context,
         scope: send.scope,

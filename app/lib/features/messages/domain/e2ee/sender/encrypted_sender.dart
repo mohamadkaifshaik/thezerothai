@@ -245,6 +245,7 @@ class EncryptedSender {
     required String text,
     String sharedPostId = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
     String replyToMessageId = '',
     pb.MessageContent? control,
   }) async {
@@ -287,6 +288,7 @@ class EncryptedSender {
           text: text,
           sharedPostId: sharedPostId,
           attachment: attachment,
+          forwarded: forwarded,
           replyToMessageId: replyToMessageId,
           reportKey: reportKey,
           ttlSeconds: ttl,

@@ -142,6 +142,7 @@ class GroupStoredMessage {
     this.originalContent,
     this.isReaction = false,
     this.isTimer = false,
+    this.isPin = false,
     this.expiresAtMicros,
     this.expired = false,
   });
@@ -172,6 +173,10 @@ class GroupStoredMessage {
   /// A disappearing-messages timer change ([content] holds its
   /// `MessageContent` with `ttl_update`): shown as a line in the feed.
   final bool isTimer;
+
+  /// A message pinned or unpinned ([content] says which): kept apart from the
+  /// feed, read by [GroupStateStore.pins].
+  final bool isPin;
 
   /// When this device deletes the message (the group's timer when it was
   /// sent); null: it stays.
@@ -454,6 +459,9 @@ abstract interface class GroupStateStore {
     int limit = 500,
     MessageRowCache? cache,
   });
+
+  /// The newest [limit] pin rows of [groupId] ([GroupStoredMessage.isPin]).
+  Future<List<GroupStoredMessage>> pins(String groupId, {int limit = 200});
 
   /// The group's disappearing-messages timer on this device, in seconds (0:
   /// off). Set only by an authenticated timer change (audit PR 3.4).

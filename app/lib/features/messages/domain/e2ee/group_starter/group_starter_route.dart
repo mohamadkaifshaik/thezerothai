@@ -75,6 +75,7 @@ extension _Route on GroupStarter {
     required String sharedPostId,
     required String replyToMessageId,
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
   }) async {
     final vault = _session.vault;
     // Review I1. Decision: a vault exists on this device and cannot be
@@ -135,6 +136,7 @@ extension _Route on GroupStarter {
         sharedPostId: sharedPostId,
         replyToMessageId: replyToMessageId,
         attachment: attachment,
+        forwarded: forwarded,
       );
       // Review F1 (c): a new send is an explicit trigger. When the vault
       // shows this device was never a member (its own init was refused or
@@ -195,6 +197,7 @@ extension _Route on GroupStarter {
       sharedPostId: sharedPostId,
       replyToMessageId: replyToMessageId,
       attachment: attachment,
+      forwarded: forwarded,
       reportKey: await _random(kReportKeyBytes),
     );
     final outcome = await _begin(
@@ -206,6 +209,7 @@ extension _Route on GroupStarter {
         sharedPostId: sharedPostId,
         replyToMessageId: replyToMessageId,
         attachment: attachment,
+        forwarded: forwarded,
         recipient: conversationId == null ? peer : null,
         conversationId: conversationId,
       ),
@@ -229,6 +233,7 @@ extension _Route on GroupStarter {
     required String sharedPostId,
     required String replyToMessageId,
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
   }) async {
     if (_session.vault == null || _removedElsewhere() || _engineDown()) {
       return _out(StartResult.unavailable, id);
@@ -241,6 +246,7 @@ extension _Route on GroupStarter {
         sharedPostId: sharedPostId,
         replyToMessageId: replyToMessageId,
         attachment: attachment,
+        forwarded: forwarded,
       );
     } on StateError {
       // The vault closed meanwhile: nothing was saved.
@@ -284,6 +290,7 @@ class _Draft {
     this.sharedPostId = '',
     this.replyToMessageId = '',
     this.attachment,
+    this.forwarded = false,
     this.recipient,
     this.conversationId,
     this.replaces,
@@ -305,6 +312,9 @@ class _Draft {
 
   /// The image of a new draft (with [text], for the sender).
   final pb.MessageAttachment? attachment;
+
+  /// It came from another chat; which one, and who wrote it, is not known.
+  final bool forwarded;
 
   /// The recipient reference exactly as sent, for a draft addressed by
   /// recipient; null for one addressed by [conversationId].

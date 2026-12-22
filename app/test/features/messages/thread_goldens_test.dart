@@ -15,6 +15,9 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_flag.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_cubits.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_thread_screen.dart';
+import 'package:dzeroth/features/messages/domain/message_pins.dart';
+import 'package:dzeroth/features/messages/groups/groups_feature_flag.dart';
+import 'package:dzeroth/features/messages/presentation/thread/forward_messages.dart';
 import 'package:dzeroth/features/messages/presentation/thread/message_menu.dart';
 import 'package:dzeroth/features/messages/presentation/thread_screen.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/message_bubble.dart';
@@ -116,7 +119,12 @@ const List<_Look> _looks = [
   ),
 ];
 
-EncryptedThread _oneToOne() {
+final _pinned = [
+  PinnedMessage(messageId: _id(3), line: _long),
+  PinnedMessage(messageId: _id(4), line: 'I booked it for four'),
+];
+
+EncryptedThread _oneToOne({List<PinnedMessage> pinned = const []}) {
   DecryptedMessage m(
     int n,
     DateTime at,
@@ -140,11 +148,13 @@ EncryptedThread _oneToOne() {
     reactions: reactions,
     progress: progress,
     problem: problem,
+    forwarded: pinned.isNotEmpty && (n == 3 || n == 7),
     replyToMessageId: quote?.messageId ?? '',
     quote: quote,
   );
   return EncryptedThread(
     conversationId: kThreadId,
+    pinned: pinned,
     security: const ConversationSecurity(
       state: ConversationEncryptionState.ready,
     ),
@@ -200,7 +210,7 @@ EncryptedThread _oneToOne() {
   );
 }
 
-GroupThread _group() {
+GroupThread _group({bool forwarded = false}) {
   GroupThreadItem m(
     int n,
     DateTime at,
@@ -227,6 +237,7 @@ GroupThread _group() {
     edited: edited,
     reactions: reactions,
     timerSeconds: timer,
+    forwarded: forwarded && (n == 3 || n == 7),
   );
   return GroupThread(
     group: aGroup(encrypted: true, name: 'Friday dinner'),
@@ -294,11 +305,14 @@ void main() {
   late FakeVoicePlayer player;
   // Photos and voice messages can be sent.
   var voice = false;
+  // Messages are forwarded and pinned.
+  var pins = false;
   setUp(() {
     media = FakeChatMedia(now: () => _today(13, 41));
     mic = FakeVoiceRecorder();
     player = FakeVoicePlayer();
     voice = false;
+    pins = false;
   });
   tearDown(() => media.sends.clearSession());
   List<RepositoryProvider<dynamic>> providers() => [
@@ -317,6 +331,7 @@ void main() {
     'reports',
     kFeatureE2eeDm,
     kFeatureDmReplies,
+    if (pins) ...[kFeatureMessageForward, kFeatureMessagePin, kFeatureGroups],
     if (voice) ...[
       kFeatureChatMedia,
       kFeatureChatVoice,
@@ -328,7 +343,10 @@ void main() {
   Future<void> pumpOneToOne(WidgetTester tester, _Look look) async {
     final port = FakeEncryptedMessaging();
     addTearDown(port.dispose);
-    port.setThread(ThreadRef.conversation(kThreadId), _oneToOne());
+    port.setThread(
+      ThreadRef.conversation(kThreadId),
+      _oneToOne(pinned: pins ? _pinned : const []),
+    );
     final server = MessagingFlowRig.serverWithConversation();
     server.conversations[kThreadId]!.encryption =
         ConversationEncryption.CONVERSATION_ENCRYPTION_MLS;
@@ -352,7 +370,10 @@ void main() {
   }
 
   Future<void> pumpGroup(WidgetTester tester, _Look look) async {
-    final chats = FakeGroupChats()..thread = _group();
+    final chats = FakeGroupChats()
+      ..thread = _group(forwarded: pins)
+      ..stored = [aGroup(encrypted: true, name: 'Friday dinner')]
+      ..pins = pins ? _pinned : const [];
     final cubit = GroupThreadCubit(chats, kGroupId);
     addTearDown(cubit.close);
     tester.view.devicePixelRatio = 1;
@@ -389,6 +410,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('forward to', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 640);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(brightness: Brightness.light),
+        home: Scaffold(
+          body: ForwardPicker(
+            targets: [
+              for (final n in ['Sam Reyes', 'Ada Novak', 'Lin Zhou'])
+                ForwardTarget(scope: ChatScope.conversation(n), name: n),
+              const ForwardTarget(
+                scope: ChatScope.group('g'),
+                name: 'Friday dinner',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Ada Novak'));
+    await tester.pumpAndSettle();
+    await expectScreenGolden(tester, 'forward_picker');
+  });
+
   for (final (chat, pump) in [
     ('one_to_one', pumpOneToOne),
     ('group', pumpGroup),
@@ -420,6 +467,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await expectScreenGolden(tester, '${chat}_selected');
+    });
+
+    testWidgets('$chat, pinned and forwarded', (tester) async {
+      pins = true;
+      await pump(tester, _looks[1]);
+      expect(tester.takeException(), isNull);
+      await expectScreenGolden(tester, '${chat}_pinned');
+      await tester.longPress(find.byKey(ValueKey('bubble-${_id(7)}')));
+      await tester.pumpAndSettle();
+      await expectScreenGolden(tester, '${chat}_pinned_menu');
     });
 
     testWidgets('$chat, photos on their way', (tester) async {

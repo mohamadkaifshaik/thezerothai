@@ -31,6 +31,8 @@ Uint8List encodeMessageContent({
   int ttlSeconds = 0,
   pb.MessageTtlUpdate? ttlUpdate,
   pb.MessageAttachment? attachment,
+  bool forwarded = false,
+  pb.MessagePin? pin,
 }) {
   if (reportKey.length != kReportKeyBytes) {
     throw ArgumentError.value(
@@ -55,6 +57,13 @@ Uint8List encodeMessageContent({
   if (ttlUpdate != null) msg.ttlUpdate = ttlUpdate;
   // Its key travels only in here.
   if (attachment != null) putAttachment(msg, attachment);
+  if (forwarded) msg.forwarded = true;
+  // Apps that do not know pins ignore a control of an unknown type.
+  if (pin != null) {
+    msg
+      ..type = pb.MessageContentType.MESSAGE_CONTENT_TYPE_PIN
+      ..pin = pin;
+  }
   final bytes = msg.writeToBuffer();
   if (bytes.length > kMaxMessageContentBytes) {
     throw ArgumentError.value(
@@ -85,6 +94,13 @@ class DecodedEdit {
   final String newText;
 }
 
+class DecodedPin {
+  const DecodedPin({required this.targetMessageId, required this.pinned});
+
+  final String targetMessageId;
+  final bool pinned;
+}
+
 class DecodedDelete {
   const DecodedDelete({required this.targetMessageId});
 
@@ -102,6 +118,8 @@ class DecodedContent {
     this.edit,
     this.delete,
     this.attachment,
+    this.forwarded = false,
+    this.pin,
     this.unknownType = false,
   });
 
@@ -115,6 +133,8 @@ class DecodedContent {
       edit = null,
       delete = null,
       attachment = null,
+      forwarded = false,
+      pin = null,
       unknownType = false;
 
   final String text;
@@ -128,6 +148,12 @@ class DecodedContent {
 
   /// The photo, voice message, … it carries; null when absent or not valid ([validAttachment]).
   final pb.MessageAttachment? attachment;
+
+  /// It was forwarded from another chat.
+  final bool forwarded;
+
+  /// Pins or unpins a message.
+  final DecodedPin? pin;
 
   /// The content says it is of a type this build does not know: whatever else decoded is not all of it.
   final bool unknownType;
@@ -341,6 +367,24 @@ DecodedDelete? _decodeDelete(Uint8List b) {
   return DecodedDelete(targetMessageId: targetId);
 }
 
+/// The pin inside the serialized `MessageContent` [content], or null.
+DecodedPin? decodePin(List<int> content) =>
+    decodeMessageContentLenient(Uint8List.fromList(content)).pin;
+
+DecodedPin? _decodePin(Uint8List b) {
+  try {
+    final pin = pb.MessagePin.fromBuffer(b);
+    return pin.targetMessageId.isEmpty
+        ? null
+        : DecodedPin(
+            targetMessageId: pin.targetMessageId,
+            pinned: pin.pinned,
+          );
+  } catch (_) {
+    return null;
+  }
+}
+
 /// Never throws (catches every Error and Exception). wireOk false => text and sharedPostId are '' and reportKey null.
 DecodedContent decodeMessageContentLenient(Uint8List bytes) {
   try {
@@ -353,16 +397,20 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
     Uint8List? deleteBytes;
     Uint8List? mediaBytes;
     final attachments = <Uint8List>[];
+    Uint8List? pinBytes;
+    var forwarded = false;
     var unknownType = false;
     var pos = 0;
     while (pos < bytes.length) {
       final (num, type, next) = _readTag(bytes, pos);
       pos = next;
-      if (type == 2 && (num == 14 || num == 17)) {
+      if (type == 2 && (num == 14 || num == 16 || num == 17)) {
         final (start, len) = _readLength(bytes, pos);
         final value = Uint8List.fromList(bytes.sublist(start, start + len));
         if (num == 14) {
           mediaBytes = value;
+        } else if (num == 16) {
+          pinBytes = value;
         } else {
           attachments.add(value);
         }
@@ -387,6 +435,10 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
             deleteBytes = value;
         }
         pos = start + len;
+      } else if (type == 0 && num == 15) {
+        final v = _readVarint(bytes, pos);
+        forwarded = v.lo != 0 || v.hi != 0;
+        pos = v.next;
       } else if (type == 0 && num == 9) {
         final v = _readVarint(bytes, pos);
         unknownType = v.hi != 0 || pb.MessageContentType.valueOf(v.lo) == null;
@@ -409,6 +461,8 @@ DecodedContent decodeMessageContentLenient(Uint8List bytes) {
       edit: editBytes == null ? null : _decodeEdit(editBytes),
       delete: deleteBytes == null ? null : _decodeDelete(deleteBytes),
       attachment: readAttachment(mediaBytes, attachments),
+      forwarded: forwarded,
+      pin: pinBytes == null ? null : _decodePin(pinBytes),
       unknownType: unknownType,
     );
   } catch (_) {

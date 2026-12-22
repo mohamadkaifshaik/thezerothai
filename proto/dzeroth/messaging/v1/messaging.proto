@@ -1101,7 +1101,10 @@ message MessageContent {
   MessageTtlUpdate ttl_update = 13;
   // Optional encrypted media attachment descriptor (when type == MEDIA).
   MessageMedia media = 14;
-  // 15 and 16 are kept for forwarding and pins.
+  // It was forwarded from another chat. Who wrote it first, and where, is not said anywhere.
+  bool forwarded = 15;
+  // Optional: pins or unpins a message for everyone in the chat (when type == PIN).
+  MessagePin pin = 16;
   // Encrypted attachments of the newer kinds (when type == ATTACHMENTS). One per message today; an app shows the first
   // it knows. A photo is still sent as MEDIA, which every app can show.
   repeated MessageAttachment attachments = 17;
@@ -1120,6 +1123,15 @@ enum MessageContentType {
   MESSAGE_CONTENT_TYPE_TTL_UPDATE = 6;
   MESSAGE_CONTENT_TYPE_REACTION = 7;
   MESSAGE_CONTENT_TYPE_ATTACHMENTS = 8;
+  MESSAGE_CONTENT_TYPE_PIN = 64;
+}
+
+// The newest one about a message wins, by the server's time and then by message id, whatever order they arrive in.
+message MessagePin {
+  // Target message id within the same conversation.
+  string target_message_id = 1;
+  // False: it is pinned no longer.
+  bool pinned = 2;
 }
 
 enum MessageAttachmentKind {

@@ -41,6 +41,9 @@ abstract final class StoredMessageControlKind {
 
   /// A control payload of a type this build does not know.
   static const int unknown = 6;
+
+  /// Pins or unpins a message.
+  static const int pin = 7;
 }
 
 /// The edits of one message that apply (`messaging.proto` MessageEdit); the

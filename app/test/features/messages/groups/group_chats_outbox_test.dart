@@ -1,6 +1,7 @@
 import 'package:dzeroth/features/messages/domain/e2ee/sender/message_attachment.dart';
 import 'package:fixnum/fixnum.dart' show Int64;
 
+import 'dart:async' show unawaited;
 import 'dart:typed_data';
 
 import 'package:dzeroth/core/network/app_exception.dart';
@@ -63,10 +64,12 @@ void main() {
   late GroupWorld world;
   late String gid;
   late bool flag;
+  late Set<String> blocked;
   var localIds = 0;
 
   setUp(() async {
     flag = true;
+    blocked = {};
     server = FakeGroupServer();
     world = GroupWorld(server, vault: true);
     await world.addDevice('alice', 'a1');
@@ -85,6 +88,7 @@ void main() {
     encryptionRequired: () => true,
     newKey: () async => 'local-${localIds++}',
     outboxOn: () => flag,
+    notBlocked: (ids, {required ask}) async => ids.difference(blocked),
   );
 
   Future<void> until(Future<bool> Function() done) async {
@@ -337,4 +341,93 @@ void main() {
       await again.close();
     });
   });
+
+  group('pins (messages plan P2.5)', () {
+    test('one pins, all see it; whoever unpins later wins', () async {
+      final alice = chatsOf('a1', 'alice');
+      final bob = chatsOf('b1', 'bob');
+      final id = (await world.crypto('a1').sendText(gid, 'at eight')).id;
+      await atBob();
+      final g = await bob.getGroup(gid);
+      await bob.pin(g, id, pinned: true);
+      expect((await bob.queue(gid)).messages, isEmpty, reason: 'no message');
+      await until(() async => (await bob.pinned(g)).isNotEmpty);
+      await world.crypto('a1').sync(gid);
+      final seen = await alice.pinned(g);
+      expect([for (final p in seen) (p.messageId, p.line)], [(id, 'at eight')]);
+      expect(await atBob(), ['at eight'], reason: 'no line of the thread');
+
+      await alice.pin(g, id, pinned: false);
+      await until(() async => (await alice.pinned(g)).isEmpty);
+      await world.crypto('b1').sync(gid);
+      expect(await bob.pinned(g), isEmpty);
+    });
+
+    test("in a group whose info only admins change, others' pins do not "
+        'count', () async {
+      final alice = chatsOf('a1', 'alice');
+      final bob = chatsOf('b1', 'bob');
+      final id = (await world.crypto('a1').sendText(gid, 'at eight')).id;
+      await atBob();
+      final open = await bob.getGroup(gid);
+      await bob.pin(open, id, pinned: true);
+      await until(() async => (await bob.pinned(open)).isNotEmpty);
+      await world.crypto('a1').sync(gid);
+      final mine = (await alice.getGroup(gid)).deepCopy()
+        ..infoAdminsOnly = true;
+      final his = (await bob.getGroup(gid)).deepCopy()..infoAdminsOnly = true;
+      expect(await alice.pinned(mine), isEmpty);
+      expect(await bob.pinned(his), isEmpty);
+      expect((GroupChats.mayPin(mine), GroupChats.mayPin(his)), (true, false));
+
+      await alice.pin(mine, id, pinned: true);
+      await until(() async => (await alice.pinned(mine)).isNotEmpty);
+      await world.crypto('b1').sync(gid);
+      expect((await bob.pinned(his)).single.messageId, id);
+    });
+
+    test(
+      'nothing a blocked person wrote is shown, whoever pinned it',
+      () async {
+        final alice = chatsOf('a1', 'alice');
+        final his = (await world.crypto('b1').sendText(gid, 'from bob')).id;
+        final mine = (await world.crypto('a1').sendText(gid, 'from me')).id;
+        await world.crypto('a1').sync(gid);
+        final g = await alice.getGroup(gid);
+        await alice.pin(g, his, pinned: true);
+        await alice.pin(g, mine, pinned: true);
+        await until(() async => (await alice.pinned(g)).length == 2);
+        blocked = {'bob'};
+        expect((await alice.pinned(g)).single.messageId, mine);
+      },
+    );
+
+    test('a pinned message deleted for me is not shown to me', () async {
+      final alice = chatsOf('a1', 'alice');
+      final id = (await world.crypto('a1').sendText(gid, 'at eight')).id;
+      final g = await alice.getGroup(gid);
+      await alice.pin(g, id, pinned: true);
+      await until(() async => (await alice.pinned(g)).isNotEmpty);
+      await alice.deleteForMe(g, id);
+      expect(await alice.pinned(g), isEmpty);
+    });
+  });
+
+  test(
+    'a forwarded text goes through the outbox and says it was forwarded',
+    () async {
+      flag = false;
+      final chats = chatsOf('a1', 'alice');
+      server.offline = true;
+      await chats.forwardText(gid, 'news');
+      expect((await chats.queue(gid)).messages.single.forwarded, isTrue);
+      server.offline = false;
+      unawaited(chats.drain(gid));
+      await until(empty);
+      await world.crypto('b1').sync(gid);
+      final thread = await chatsOf('b1', 'bob').open(gid);
+      final item = thread.items.lastWhere((i) => i.text == 'news');
+      expect(item.forwarded, isTrue);
+    },
+  );
 }

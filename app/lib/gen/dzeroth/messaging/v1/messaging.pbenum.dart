@@ -222,6 +222,9 @@ class MessageContentType extends $pb.ProtobufEnum {
   static const MessageContentType MESSAGE_CONTENT_TYPE_ATTACHMENTS =
       MessageContentType._(
           8, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_ATTACHMENTS');
+  static const MessageContentType MESSAGE_CONTENT_TYPE_PIN =
+      MessageContentType._(
+          64, _omitEnumNames ? '' : 'MESSAGE_CONTENT_TYPE_PIN');
 
   static const $core.List<MessageContentType> values = <MessageContentType>[
     MESSAGE_CONTENT_TYPE_UNSPECIFIED,
@@ -233,12 +236,12 @@ class MessageContentType extends $pb.ProtobufEnum {
     MESSAGE_CONTENT_TYPE_TTL_UPDATE,
     MESSAGE_CONTENT_TYPE_REACTION,
     MESSAGE_CONTENT_TYPE_ATTACHMENTS,
+    MESSAGE_CONTENT_TYPE_PIN,
   ];
 
-  static final $core.List<MessageContentType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 8);
-  static MessageContentType? valueOf($core.int value) =>
-      value < 0 || value >= _byValue.length ? null : _byValue[value];
+  static final $core.Map<$core.int, MessageContentType> _byValue =
+      $pb.ProtobufEnum.initByValue(values);
+  static MessageContentType? valueOf($core.int value) => _byValue[value];
 
   const MessageContentType._(super.value, super.name);
 }

@@ -59,10 +59,39 @@ extension _Controls on EncryptedMessagingImpl {
     String messageId,
     String emoji, {
     required bool remove,
-  }) async {
-    if (!remove && !validReactionEmoji(emoji)) {
-      return MessageControlResult.unavailable;
-    }
+  }) async => !remove && !validReactionEmoji(emoji)
+      ? MessageControlResult.unavailable
+      : _aboutShown(
+          conversationId,
+          messageId,
+          MlsEnvelopeBuilder.reaction(
+            targetMessageId: messageId,
+            emoji: remove ? '' : emoji,
+            remove: remove,
+            reportKey: const [],
+          ),
+        );
+
+  Future<MessageControlResult> _pin(
+    String conversationId,
+    String messageId, {
+    required bool pinned,
+  }) => _aboutShown(
+    conversationId,
+    messageId,
+    MlsEnvelopeBuilder.pin(
+      targetMessageId: messageId,
+      pinned: pinned,
+      reportKey: const [],
+    ),
+  );
+
+  /// Queues [control] about [messageId] while that message is here to be seen.
+  Future<MessageControlResult> _aboutShown(
+    String conversationId,
+    String messageId,
+    pb.MessageContent control,
+  ) async {
     final parts = _pipeline.parts;
     if (parts == null ||
         !isConversationId(conversationId) ||
@@ -78,19 +107,12 @@ extension _Controls on EncryptedMessagingImpl {
           row.deletedForMe) {
         return MessageControlResult.unavailable;
       }
-      return await _enqueueControl(
-        parts,
-        conversationId,
-        MlsEnvelopeBuilder.reaction(
-          targetMessageId: messageId,
-          emoji: remove ? '' : emoji,
-          remove: remove,
-          reportKey: const [],
-        ),
-      );
+      return await _enqueueControl(parts, conversationId, control);
     } on Object catch (e, s) {
       if (EncryptedMessagingImpl._isBug(e)) {
-        _pipeline.reportPortError('port.react', s);
+        control.hasPin()
+            ? _pipeline.reportPortError('port.pin', s)
+            : _pipeline.reportPortError('port.react', s);
       }
       return MessageControlResult.unavailable;
     }

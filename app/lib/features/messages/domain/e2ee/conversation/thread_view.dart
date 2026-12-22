@@ -112,6 +112,7 @@ DecryptedMessage entryOfStored(
   var text = '';
   var shared = '';
   pb.MessageAttachment? attachment;
+  var forwarded = false;
   var needsUpdate = false;
   var replyTo = '';
   if (visible && detail == MessageCheckDetail.ok) {
@@ -126,6 +127,7 @@ DecryptedMessage entryOfStored(
       text = decoded.text;
       shared = decoded.sharedPostId;
       attachment = decoded.attachment;
+      forwarded = decoded.forwarded;
       replyTo = _messageIdOrNone(decoded.replyToMessageId);
     }
   }
@@ -139,6 +141,7 @@ DecryptedMessage entryOfStored(
     text: text,
     sharedPostId: shared,
     attachment: attachment,
+    forwarded: forwarded,
     canReport: !row.mine && visible && content != null,
     deliveryState: row.deliveryState,
     deliveredAt: row.deliveredAtMicros == null
@@ -422,6 +425,7 @@ DecryptedMessage entryOfOutgoing(
     text: content.wireOk ? content.text : '',
     sharedPostId: content.wireOk ? content.sharedPostId : '',
     attachment: content.wireOk ? content.attachment : null,
+    forwarded: content.forwarded,
     replyToMessageId: content.wireOk
         ? _messageIdOrNone(content.replyToMessageId)
         : '',

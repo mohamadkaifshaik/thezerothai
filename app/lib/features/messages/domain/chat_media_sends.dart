@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import '../../../core/network/app_exception.dart';
 import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../media/domain/processed_image.dart';
-import 'chat_file_format.dart' show kMaxChatVideoBytes, safeFileName;
+import 'chat_file_format.dart';
 import 'chat_images.dart';
 import 'chat_media_store.dart';
 import 'chat_videos.dart';
@@ -287,6 +287,43 @@ class ChatMediaSends {
     );
   }
 
+  /// Sends what a message of the chat [from] carries to [scope], marked as
+  /// forwarded: loaded, and encrypted again under a new key, so the two chats
+  /// have nothing in common.
+  Future<void> forward(
+    ChatScope scope,
+    pb.MessageAttachment attachment, {
+    required ChatScope from,
+    required String messageId,
+    String caption = '',
+  }) async {
+    final old = attachment.media;
+    final bytes = chatFileSizeOf(old.sizeBytes.toInt());
+    final sealed = await _images.sealParts(
+      old.mimeType,
+      bytes,
+      (start, _) => _images.openPart(
+        from,
+        old,
+        start ~/ kChatFilePart,
+        messageId: messageId,
+      ),
+      maxBytes: kMaxChatVideoBytes,
+    );
+    sealed.media
+      ..width = old.width
+      ..height = old.height
+      ..blurhash = old.blurhash;
+    await _add(
+      scope,
+      sealed,
+      attachment.deepCopy()..media = sealed.media,
+      null,
+      caption: caption,
+      forwarded: true,
+    );
+  }
+
   Future<void> _add(
     ChatScope scope,
     SealedChatFile sealed,
@@ -294,12 +331,14 @@ class ChatMediaSends {
     Uint8List? plain, {
     String caption = '',
     String replyTo = '',
+    bool forwarded = false,
   }) async {
     final session = _session;
     final content = pb.MessageContent(
       text: caption,
       replyToMessageId: replyTo,
       attachments: [attachment],
+      forwarded: forwarded,
     );
     final last = _rows.value.lastOrNull?.at;
     final now = _now();

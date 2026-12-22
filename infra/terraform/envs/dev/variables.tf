@@ -1305,6 +1305,62 @@ variable "feature_chat_video_percent" {
   }
 }
 
+variable "feature_message_forward" {
+  description = "FEATURE_MESSAGE_FORWARD rollout mode for forwarding messages between encrypted chats (the app offers it; a received one says it was forwarded whatever the flag says): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_message_forward)
+    error_message = "feature_message_forward must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_message_forward_allowlist" {
+  description = "FEATURE_MESSAGE_FORWARD_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_message_forward_percent" {
+  description = "FEATURE_MESSAGE_FORWARD_PERCENT: 0-100, only meaningful when feature_message_forward = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_message_forward_percent >= 0 && var.feature_message_forward_percent <= 100 && floor(var.feature_message_forward_percent) == var.feature_message_forward_percent
+    error_message = "feature_message_forward_percent must be an integer 0-100."
+  }
+}
+
+variable "feature_message_pin" {
+  description = "FEATURE_MESSAGE_PIN rollout mode for pinned messages in encrypted chats (the app offers it; what others pinned shows whatever the flag says): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_message_pin)
+    error_message = "feature_message_pin must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_message_pin_allowlist" {
+  description = "FEATURE_MESSAGE_PIN_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_message_pin_percent" {
+  description = "FEATURE_MESSAGE_PIN_PERCENT: 0-100, only meaningful when feature_message_pin = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_message_pin_percent >= 0 && var.feature_message_pin_percent <= 100 && floor(var.feature_message_pin_percent) == var.feature_message_pin_percent
+    error_message = "feature_message_pin_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_groups_outbox" {
   description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
   type        = string

@@ -40,6 +40,14 @@ const PushPreviewFlagName = "android_push_preview"
 // path reads it: a recording is uploaded as any other encrypted file (chat_media).
 const ChatVoiceFlagName = "chat_voice"
 
+// ForwardFlagName is the wire name of FEATURE_MESSAGE_FORWARD: the app offers forwarding between encrypted chats. No
+// server path reads it: a forwarded message is a new one, and that it was forwarded is inside its ciphertext.
+const ForwardFlagName = "message_forward"
+
+// PinFlagName is the wire name of FEATURE_MESSAGE_PIN: the app offers pinning messages in encrypted chats. No server
+// path reads it: a pin is an encrypted control message.
+const PinFlagName = "message_pin"
+
 // E2EERequiredFlag is the wire name of FEATURE_E2EE_REQUIRED (P6 §1.1): effective for the sender or the recipient, every
 // plaintext SendMessage is refused with ENCRYPTION_REQUIRED, into a conversation that is not encrypted yet included
 // (service_send.go). The composition root couples it to messaging only, never to e2ee_dm, so it fails closed: with
