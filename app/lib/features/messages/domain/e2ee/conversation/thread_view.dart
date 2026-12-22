@@ -213,6 +213,19 @@ Map<String, List<ReactionSummary>> reactionsOfStored(
   return out;
 }
 
+/// Whether [a] and [b] show the same.
+bool sameReactions(List<ReactionSummary> a, List<ReactionSummary> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i].emoji != b[i].emoji ||
+        a[i].count != b[i].count ||
+        a[i].mine != b[i].mine) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Counts [reactions] (one per reactor) into summaries: most used first,
 /// then by emoji.
 List<ReactionSummary> summarizeReactions(

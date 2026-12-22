@@ -56,6 +56,37 @@ part 'vault_models.dart';
 ///
 /// After [close] or [wipe], every call throws [StateError]; while [wipe]
 /// runs, every new call does too.
+/// The messages of ONE conversation of ONE vault that a reader has opened, so
+/// that reading its window again decrypts only what is new (P0.5).
+///
+/// A message is reused only while its whole stored row is the same, sealed
+/// bytes included: an edit, a delivery mark or a delete changes the row and it
+/// is opened again. So nothing has to say what changed. It holds decrypted
+/// text: keep it no longer than the text it feeds, and [retain] what is still
+/// shown. Defines no `toString`.
+class MessageRowCache {
+  final Map<String, (VaultMessageRow, StoredMessage)> _rows = {};
+
+  int get length => _rows.length;
+
+  /// Forgets every message but [messageIds].
+  void retain(Set<String> messageIds) =>
+      _rows.removeWhere((id, _) => !messageIds.contains(id));
+
+  void clear() => _rows.clear();
+
+  StoredMessage? _of(VaultMessageRow row) {
+    final hit = _rows[row.messageId];
+    return hit != null && hit.$1 == row ? hit.$2 : null;
+  }
+
+  void _put(VaultMessageRow row, StoredMessage message) {
+    // One that does not open is tried again every time.
+    if (message.state == StoredMessageState.undecryptable) return;
+    _rows[row.messageId] = (row, message);
+  }
+}
+
 abstract interface class SecureVault {
   String get uid;
 
@@ -116,7 +147,10 @@ abstract interface class SecureVault {
   /// that would replace the stored ciphertext and sort key for good.
   /// [onlyControlKind]: only control rows of that [StoredMessageControlKind]
   /// (for example every reaction of a conversation), whatever
-  /// [includeControl] says.
+  /// [includeControl] says. [onlyKind]: only rows of that
+  /// [StoredMessageKind]; the others are not even opened.
+  /// [cache]: messages opened before are taken from it while their stored
+  /// row is unchanged, and the ones opened now are added.
   Future<List<StoredMessage>> messages(
     String conversationId, {
     int limit = 50,
@@ -124,6 +158,18 @@ abstract interface class SecureVault {
     bool includeControl = false,
     bool includeDeletedForMe = false,
     int? onlyControlKind,
+    String? onlyKind,
+    MessageRowCache? cache,
+  });
+
+  /// The stored messages of [conversationId] among [messageIds], in no order.
+  /// [controlKinds]: only rows of these [StoredMessageControlKind]s; the
+  /// others are not opened. [cache]: as for [messages].
+  Future<List<StoredMessage>> messagesById(
+    String conversationId,
+    Iterable<String> messageIds, {
+    Set<int>? controlKinds,
+    MessageRowCache? cache,
   });
 
   /// Returns up to [limit] stored messages whose `expires_at` is <= [nowMicros]

@@ -266,6 +266,8 @@ class _DriftSecureVault implements SecureVault {
     bool includeControl = false,
     bool includeDeletedForMe = false,
     int? onlyControlKind,
+    String? onlyKind,
+    MessageRowCache? cache,
   }) async {
     _checkOpen();
     if (limit < 1) throw ArgumentError.value(limit, 'limit', 'must be >= 1');
@@ -283,13 +285,54 @@ class _DriftSecureVault implements SecureVault {
         if (!includeDeletedForMe) {
           pred = pred & t.deletedForMe.equals(0);
         }
+        if (onlyKind != null) pred = pred & t.kind.equals(onlyKind);
         return pred;
       })
       ..orderBy([(t) => OrderingTerm.desc(t.sortKey)])
       ..limit(limit);
-    final rows = await query.get();
-    return Future.wait(rows.map(_message));
+    return _messages(await query.get(), cache);
   }
+
+  @override
+  Future<List<StoredMessage>> messagesById(
+    String conversationId,
+    Iterable<String> messageIds, {
+    Set<int>? controlKinds,
+    MessageRowCache? cache,
+  }) async {
+    _checkOpen();
+    final ids = {...messageIds}.toList();
+    final out = <StoredMessage>[];
+    for (var from = 0; from < ids.length; from += 500) {
+      final some = ids.skip(from).take(500);
+      final rows =
+          await (_db.select(_db.vaultMessages)..where(
+                (t) =>
+                    t.conversationId.equals(conversationId) &
+                    t.messageId.isIn(some) &
+                    (controlKinds == null
+                        ? const Constant(true)
+                        : t.controlKind.isIn(controlKinds)),
+              ))
+              .get();
+      out.addAll(await _messages(rows, cache));
+    }
+    return out;
+  }
+
+  Future<List<StoredMessage>> _messages(
+    List<VaultMessageRow> rows,
+    MessageRowCache? cache,
+  ) => Future.wait([
+    for (final row in rows)
+      if (cache?._of(row) case final known?)
+        Future.value(known)
+      else
+        _message(row).then((m) {
+          cache?._put(row, m);
+          return m;
+        }),
+  ]);
 
   @override
   Future<List<({String conversationId, String messageId})>> expiredMessages(
