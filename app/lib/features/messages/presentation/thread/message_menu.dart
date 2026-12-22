@@ -13,6 +13,8 @@ import '../../domain/message_replies.dart' show kReplyLabel;
 import '../widgets/message_bubble.dart'
     show MessageMenuAnchor, kReportMessageLabel;
 import '../widgets/message_reactions.dart';
+import 'forward_messages.dart' show kForwardLabel;
+import 'pinned_bar.dart' show kPinLabel, kUnpinLabel;
 
 /// What the menu of one message offers, for a one-to-one chat and a group: a
 /// sheet for a finger, a menu at the pointer for a mouse, the keyboard and
@@ -121,6 +123,18 @@ class _ActionRow extends StatelessWidget {
     MessageAction.copy => const AppMenuItemRow(
       icon: Icons.copy_outlined,
       label: kMessageCopyLabel,
+    ),
+    MessageAction.forward => const AppMenuItemRow(
+      icon: Icons.shortcut,
+      label: kForwardLabel,
+    ),
+    MessageAction.pin => const AppMenuItemRow(
+      icon: Icons.push_pin_outlined,
+      label: kPinLabel,
+    ),
+    MessageAction.unpin => const AppMenuItemRow(
+      icon: Icons.push_pin,
+      label: kUnpinLabel,
     ),
     MessageAction.edit => const AppMenuItemRow(
       icon: Icons.edit_outlined,

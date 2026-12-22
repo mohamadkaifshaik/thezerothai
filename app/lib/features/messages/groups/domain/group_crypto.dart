@@ -652,6 +652,7 @@ class GroupCrypto {
     String text, {
     String replyTo = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
   }) => _locks.run(groupId, () async {
     final reportKey = await _engine().randomBytes(kReportKeyBytes);
     final ttl = await _store.disappearingTtl(groupId);
@@ -661,6 +662,7 @@ class GroupCrypto {
       replyToMessageId: replyTo,
       ttlSeconds: ttl,
       attachment: attachment,
+      forwarded: forwarded,
     );
     return _sendLocked(groupId, content, control: false);
   });
@@ -730,6 +732,9 @@ class GroupCrypto {
     );
     return _sendLocked(groupId, content, control: true);
   });
+
+  /// This device's pin rows of [groupId], newest first.
+  Future<List<GroupStoredMessage>> pins(String groupId) => _store.pins(groupId);
 
   /// This device's reaction rows of [groupId], newest first.
   Future<List<GroupStoredMessage>> reactions(
@@ -1305,8 +1310,11 @@ class GroupCrypto {
       final sender = utf8.decode(senderDeviceId, allowMalformed: true);
       if (!devices.contains(sender)) check = 'unverified';
     }
-    GroupStoredMessage row({bool isReaction = false, bool isTimer = false}) =>
-        GroupStoredMessage(
+    GroupStoredMessage row({
+      bool isReaction = false,
+      bool isTimer = false,
+      bool isPin = false,
+    }) => GroupStoredMessage(
           groupId: groupId,
           messageId: m.id,
           createdAtMicros: createdAt,
@@ -1319,7 +1327,8 @@ class GroupCrypto {
           senderDeviceId: senderDeviceId,
           isReaction: isReaction,
           isTimer: isTimer,
-          expiresAtMicros: isReaction || isTimer
+          isPin: isPin,
+          expiresAtMicros: isReaction || isTimer || isPin
               ? null
               : groupExpiresAtMicros(content, createdAt),
         );
@@ -1339,6 +1348,7 @@ class GroupCrypto {
     final d = decodeMessageContentLenient(content);
     // A row the feed folds into counts (audit PR 3.2).
     if (d.reaction != null) return _store.putMessage(row(isReaction: true));
+    if (d.pin != null) return _store.putMessage(row(isPin: true));
     // A line of the feed, and the group's timer (audit PR 3.4).
     final ttl = groupTimerChangeOf(content);
     if (ttl != null) {

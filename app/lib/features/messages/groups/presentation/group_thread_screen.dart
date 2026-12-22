@@ -33,7 +33,10 @@ import '../../domain/e2ee/sender/message_attachment.dart' show attachmentLine;
 import '../../presentation/thread/attach_menu.dart';
 import '../../presentation/thread/attachment_view.dart';
 import '../../presentation/thread/chat_photo_sender.dart';
+import '../../domain/message_pins.dart' show kFeatureMessagePin;
+import '../../presentation/thread/forward_messages.dart';
 import '../../presentation/thread/media_send_rows.dart';
+import '../../presentation/thread/pinned_bar.dart';
 import '../../presentation/thread/voice_composer.dart';
 import '../../presentation/thread/copy_message.dart';
 import '../../presentation/thread/message_menu.dart';
@@ -375,6 +378,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           shown &&
           !item.mine &&
           (context.read<ModerationRepository?>()?.enabled ?? false),
+      canForward: _forwardEnabled,
+      canPin: _pinEnabled && thread != null && GroupChats.mayPin(thread.group),
+      pinned: _cubit.state.pinned.any((p) => p.messageId == item.id),
     );
   }
 
@@ -428,6 +434,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           item.text,
           private: thread?.encrypted ?? false,
         );
+      case MessageAction.forward:
+        final group = thread?.group;
+        if (group == null) return;
+        await forwardMessages(this.context, [_forwarded(group.id, item)]);
+      case MessageAction.pin || MessageAction.unpin:
+        await cubit.pin(item.id, pinned: choice == MessageAction.pin);
       case MessageAction.edit:
         _startEdit(item);
       case MessageAction.select:
@@ -498,7 +510,28 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       at: item.message.createdAt.toDateTime(),
       deleteForEveryone: () => _cubit.unsend(id),
       deleteForMe: () => _cubit.deleteForMe(id),
+      forward: _forwarded(thread.group.id, item),
     );
+  }
+
+  ForwardedMessage _forwarded(String groupId, GroupThreadItem item) =>
+      ForwardedMessage(
+        text: item.text,
+        attachment: item.attachment,
+        from: ChatScope.group(groupId),
+        messageId: item.id,
+      );
+
+  /// The `message_forward` and `message_pin` flags, read in [build].
+  bool _forwardEnabled = false;
+  bool _pinEnabled = false;
+
+  bool _flag(String feature) {
+    try {
+      return isFeatureEnabled(context, feature);
+    } on ProviderNotFoundException {
+      return false;
+    }
   }
 
   /// Sets the caller's reaction on [item] to [emoji], or takes it back when
@@ -549,6 +582,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
 
   @override
   Widget build(BuildContext context) {
+    _forwardEnabled = _flag(kFeatureMessageForward);
+    _pinEnabled = _flag(kFeatureMessagePin);
     return BlocConsumer<GroupThreadCubit, GroupThreadState>(
       listenWhen: (a, b) =>
           (b.notice != null && a.notice != b.notice) || a.thread != b.thread,
@@ -558,6 +593,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           a.error != b.error ||
           a.loadingOlder != b.loadingOlder ||
           a.hidden != b.hidden ||
+          !identical(a.pinned, b.pinned) ||
           a.sending != b.sending,
       listener: (context, state) {
         final thread = state.thread;
@@ -640,6 +676,16 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                                 thread.joined &&
                                 !(thread.trust?.trusted ?? true))
                               const _Notice(text: kGroupUntrusted),
+                            PinnedBar(
+                              pinned: state.pinned,
+                              onOpen: (id) => unawaited(
+                                _reveal(
+                                  cubit,
+                                  id,
+                                  notReached: kGroupFoundTooFarBack,
+                                ),
+                              ),
+                            ),
                             Expanded(
                               child: MediaSendsBuilder(
                                 scope: thread.encrypted
@@ -901,6 +947,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
         attachment: message.attachment,
         own: true,
       ),
+      forwarded: message.forwarded,
       progress: message.progress,
       problem: message.problem,
       sendError: message.error,
@@ -1007,6 +1054,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
           : null,
       warning: item.unverified ? kGroupMessageUnverified : null,
       reactions: item.reactions,
+      forwarded: item.forwarded,
       attachment: placeholder
           ? null
           : bubbleAttachment(

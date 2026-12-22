@@ -5,6 +5,7 @@ import 'package:dzeroth/features/messages/domain/e2ee/pipeline/encrypted_messagi
     show UnsentDiscard;
 import 'package:dzeroth/features/messages/domain/message_disclosure.dart';
 import 'package:dzeroth/features/messages/domain/chat_settings.dart';
+import 'package:dzeroth/features/messages/domain/message_pins.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/gen/dzeroth/common/v1/common.pb.dart' as common;
@@ -169,6 +170,7 @@ class FakeGroupChats implements GroupChats {
     String groupId,
     String localId,
     pb.MessageAttachment attachment, {
+    bool forwarded = false,
     String caption = '',
     String replyTo = '',
   }) => _do('sendMedia $localId $caption', () {});
@@ -301,6 +303,20 @@ class FakeGroupChats implements GroupChats {
   @override
   Future<void> unsend(pb.Group group, String messageId) =>
       _do('unsend $messageId', () {});
+
+  /// What is pinned, whatever the group.
+  List<PinnedMessage> pins = const [];
+
+  @override
+  Future<List<PinnedMessage>> pinned(pb.Group group) async => pins;
+
+  @override
+  Future<bool> pin(pb.Group group, String messageId, {required bool pinned}) =>
+      _do('${pinned ? 'pin' : 'unpin'} $messageId', () => true);
+
+  @override
+  Future<void> forwardText(String groupId, String text) =>
+      _do('forward $groupId $text', () {});
 
   @override
   Future<bool> react(

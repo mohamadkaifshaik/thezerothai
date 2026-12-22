@@ -4,7 +4,10 @@ import 'message_controls.dart' show kMessageEditWindow;
 enum MessageAction {
   reply,
   copy,
+  forward,
   edit,
+  pin,
+  unpin,
   select,
   deleteForEveryone,
   deleteForMe,
@@ -44,6 +47,9 @@ class MessageFacts {
     this.canEdit = true,
     this.canReply = false,
     this.canReport = false,
+    this.canForward = false,
+    this.canPin = false,
+    this.pinned = false,
   });
 
   final MessageChat chat;
@@ -77,6 +83,16 @@ class MessageFacts {
 
   /// Someone else's message, with reports on.
   final bool canReport;
+
+  /// Messages can be forwarded here (the flag).
+  final bool canForward;
+
+  /// The person may pin messages for this chat (the flag, and in some groups
+  /// admins only).
+  final bool canPin;
+
+  /// It is pinned now.
+  final bool pinned;
 }
 
 /// What the menu of a message offers, in this order.
@@ -88,8 +104,12 @@ List<MessageAction> messageActions(MessageFacts m) {
     // Everywhere (messages plan, decision D3): the person's own choice, of a
     // message they can read. See `copyMessageText`.
     if (m.shown && m.hasText) MessageAction.copy,
+    if (m.canForward && m.chat.isEncrypted && m.shown && m.known)
+      MessageAction.forward,
     if (own && m.known && m.canEdit && age != null && age < kMessageEditWindow)
       MessageAction.edit,
+    if (m.canPin && m.chat.isEncrypted && m.shown && m.writable)
+      m.pinned ? MessageAction.unpin : MessageAction.pin,
     if (m.stored) MessageAction.select,
     if (own && (m.writable || m.chat != MessageChat.encrypted))
       MessageAction.deleteForEveryone,

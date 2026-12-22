@@ -89,6 +89,7 @@ extension GroupOutbox on GroupCrypto {
     String text, {
     String replyTo = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
   }) => _queue(
     groupId,
     localId,
@@ -98,6 +99,7 @@ extension GroupOutbox on GroupCrypto {
       replyToMessageId: replyTo,
       ttlSeconds: _queuedTtl(rows) ?? await _store.disappearingTtl(groupId),
       attachment: attachment,
+      forwarded: forwarded,
     ),
   );
 
@@ -140,6 +142,21 @@ extension GroupOutbox on GroupCrypto {
         emoji: remove ? '' : emoji,
         remove: remove,
       ),
+    ),
+  );
+
+  Future<void> queuePin(
+    String groupId,
+    String localId,
+    String messageId, {
+    required bool pinned,
+  }) => _queue(
+    groupId,
+    localId,
+    (reportKey, _) async => encodeMessageContent(
+      text: '',
+      reportKey: reportKey,
+      pin: pb.MessagePin(targetMessageId: messageId, pinned: pinned),
     ),
   );
 
@@ -393,6 +410,7 @@ extension GroupOutbox on GroupCrypto {
     final d = decodeMessageContentLenient(content);
     return d.edit != null ||
         d.reaction != null ||
+        d.pin != null ||
         groupTimerChangeOf(content) != null;
   }
 

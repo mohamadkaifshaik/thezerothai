@@ -15,6 +15,8 @@ import (
 var messagingFamily = []string{
 	MessagingFlag, "e2ee_dm", "e2ee_required", "claim_live", "dm_share_check", "dm_post_share",
 	"message_search", "read_receipts", "dm_suggestions", "dm_policy", "chat_shared_plans", "groups", "groups_reset", "groups_outbox",
+	"message_pin",
+	"message_forward",
 	"chat_video",
 	"chat_files",
 	"chat_voice",

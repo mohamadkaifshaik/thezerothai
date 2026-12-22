@@ -467,10 +467,19 @@ class MemoryGroupStore implements GroupStateStore {
   }) async {
     final all = [
       for (final m in [...?_messages[groupId]?.values])
-        if (!m.isReaction && !m.isTimer) m,
+        if (!m.isReaction && !m.isTimer && !m.isPin) m,
     ]..sort((a, b) => b.createdAtMicros.compareTo(a.createdAtMicros));
     return all.take(limit).toList();
   }
+
+  @override
+  Future<List<GroupStoredMessage>> pins(
+    String groupId, {
+    int limit = 200,
+  }) async => [
+    for (final m in [...?_messages[groupId]?.values])
+      if (m.isPin) m,
+  ];
 
   @override
   Future<List<GroupStoredMessage>> reactions(
@@ -670,7 +679,7 @@ class MemoryGroupStore implements GroupStateStore {
     MessageRowCache? cache,
   }) async => {
     for (final id in messageIds)
-      if (_messages[groupId]?[id] case final m? when !m.isReaction) id: m,
+      if (_messages[groupId]?[id] case final m? when !m.isReaction && !m.isPin) id: m,
   };
 
   @override

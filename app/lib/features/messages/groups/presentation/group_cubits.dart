@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show Listenable;
+import 'package:flutter/foundation.dart' show Listenable, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/network/app_exception.dart'
@@ -13,6 +13,7 @@ import '../../data/message_outbox.dart' show OutboxLease;
 import '../../domain/e2ee/pipeline/encrypted_messaging.dart' show UnsentDiscard;
 import '../../domain/chat_settings.dart';
 import '../../domain/message_disclosure.dart';
+import '../../domain/message_pins.dart';
 import '../../domain/thread_poller.dart';
 import '../domain/group_chats.dart';
 import '../domain/group_crypto.dart' show GroupOutboxEvent;
@@ -246,7 +247,11 @@ class GroupThreadState {
     this.notice,
     this.loadingOlder = false,
     this.hidden = const {},
+    this.pinned = const [],
   });
+
+  /// The pinned messages of an encrypted group, the last pinned first.
+  final List<PinnedMessage> pinned;
 
   /// Deleted for this person only: [thread] still has them, the screen does
   /// not show them.
@@ -274,7 +279,9 @@ class GroupThreadState {
     bool clearNotice = false,
     bool? loadingOlder,
     Set<String>? hidden,
+    List<PinnedMessage>? pinned,
   }) => GroupThreadState(
+    pinned: pinned ?? this.pinned,
     hidden: hidden ?? this.hidden,
     loading: loading ?? this.loading,
     thread: thread ?? this.thread,
@@ -393,6 +400,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     final next = change.nextState.thread;
     if (!identical(change.currentState.thread, next)) {
       _armExpiry(next);
+      if (next != null) unawaited(_readPins(next.group));
       _retryTimer?.cancel();
       final wait = next?.retryAfter;
       _retryTimer = wait == null || isClosed
@@ -400,6 +408,18 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
           : Timer(wait, () => unawaited(refresh()));
     }
   }
+
+  /// Read again with every new thread: a pin, or the message it is about, may
+  /// have come, changed or gone.
+  Future<void> _readPins(pb.Group group) async {
+    final pinned = await _chats.pinned(group);
+    if (isClosed || listEquals(pinned, state.pinned)) return;
+    emit(state.copyWith(pinned: pinned));
+  }
+
+  /// Pins [messageId] for everyone, or unpins it.
+  Future<bool> pin(String messageId, {required bool pinned}) =>
+      _runQueued((g) => _chats.pin(g, messageId, pinned: pinned));
 
   void _armExpiry(GroupThread? thread) {
     _expiryTimer?.cancel();

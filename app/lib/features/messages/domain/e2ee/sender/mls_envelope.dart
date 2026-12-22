@@ -65,7 +65,8 @@ bool isControlEnvelope(pb.MessageContent content) {
       t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_EDIT ||
       t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_RECEIPT ||
       t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_TTL_UPDATE ||
-      t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION;
+      t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION ||
+      t == pb.MessageContentType.MESSAGE_CONTENT_TYPE_PIN;
 }
 
 /// [isControlEnvelope] of serialized content; false for bytes that do not
@@ -93,6 +94,8 @@ int controlKindForEnvelope(pb.MessageContent content) =>
           StoredMessageControlKind.ttlUpdate,
         pb.MessageContentType.MESSAGE_CONTENT_TYPE_REACTION =>
           StoredMessageControlKind.reaction,
+        pb.MessageContentType.MESSAGE_CONTENT_TYPE_PIN =>
+          StoredMessageControlKind.pin,
         _ => StoredMessageControlKind.none,
       };
 
@@ -179,6 +182,17 @@ abstract final class MlsEnvelopeBuilder {
 
   /// A reaction to [targetMessageId]: [emoji], or [remove] to take this
   /// side's reaction back.
+  static pb.MessageContent pin({
+    required String targetMessageId,
+    required bool pinned,
+    required List<int> reportKey,
+  }) => pb.MessageContent(
+    reportKey: reportKey,
+    schemaVersion: kMlsEnvelopeSchemaVersion,
+    type: pb.MessageContentType.MESSAGE_CONTENT_TYPE_PIN,
+    pin: pb.MessagePin(targetMessageId: targetMessageId, pinned: pinned),
+  );
+
   static pb.MessageContent reaction({
     required String targetMessageId,
     required String emoji,

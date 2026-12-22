@@ -8,6 +8,7 @@ import '../../../../shared/widgets/primitives/overlays/app_sheet.dart';
 import '../../domain/message_actions.dart';
 import '../../domain/message_controls.dart';
 import 'copy_message.dart';
+import 'forward_messages.dart';
 import 'message_menu.dart' show confirmDeleteForEveryone;
 import 'page_keys.dart';
 
@@ -57,6 +58,7 @@ class SelectedMessage {
     required this.at,
     required this.deleteForEveryone,
     required this.deleteForMe,
+    this.forward,
   });
 
   final MessageFacts facts;
@@ -69,6 +71,9 @@ class SelectedMessage {
   /// Each answers whether it was done; the screen says what went wrong.
   final Future<bool> Function() deleteForEveryone;
   final Future<bool> Function() deleteForMe;
+
+  /// What is forwarded of it; null in a chat nothing is forwarded from.
+  final ForwardedMessage? forward;
 
   bool can(MessageAction action) => messageActions(facts).contains(action);
 }
@@ -161,6 +166,7 @@ class MessageSelectionBar extends StatelessWidget {
 
   static const closeKey = ValueKey('selection-close');
   static const copyKey = ValueKey('selection-copy');
+  static const forwardKey = ValueKey('selection-forward');
   static const deleteKey = ValueKey('selection-delete');
 
   /// The selected ones, oldest first.
@@ -181,6 +187,15 @@ class MessageSelectionBar extends StatelessWidget {
           : [for (final m in messages) '${m.author}: ${m.text}'].join('\n'),
       private: messages.any((m) => m.facts.chat.isEncrypted),
     );
+  }
+
+  Future<void> _forward(BuildContext context) async {
+    final messages = [
+      for (final m in _selected())
+        if (m.can(MessageAction.forward)) ?m.forward,
+    ];
+    selection.clear();
+    await forwardMessages(context, messages);
   }
 
   Future<void> _delete(BuildContext context) async {
@@ -254,6 +269,13 @@ class MessageSelectionBar extends StatelessWidget {
                             ? () => unawaited(_copy(context))
                             : null,
                       ),
+                      if (messages.any((m) => m.can(MessageAction.forward)))
+                        IconButton(
+                          key: forwardKey,
+                          tooltip: kForwardLabel,
+                          icon: const Icon(Icons.shortcut),
+                          onPressed: () => unawaited(_forward(context)),
+                        ),
                       IconButton(
                         key: deleteKey,
                         tooltip: 'Delete',

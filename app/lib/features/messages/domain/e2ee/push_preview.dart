@@ -144,6 +144,7 @@ class PushPreviewResolver {
     if (row.mine || content == null) return null;
     final decoded = decodeMessageContentLenient(content);
     if (decoded.reaction != null ||
+        decoded.pin != null ||
         decoded.edit != null ||
         decoded.delete != null) {
       return null;

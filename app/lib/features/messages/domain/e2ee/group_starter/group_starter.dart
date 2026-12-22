@@ -739,6 +739,7 @@ class GroupStarter {
     required String text,
     String sharedPostId = '',
     pb.MessageAttachment? attachment,
+    bool forwarded = false,
     String replyToMessageId = '',
   }) async {
     if (localId.isEmpty) throw ArgumentError('A row needs a local id.');
@@ -774,6 +775,7 @@ class GroupStarter {
         text: text,
         sharedPostId: sharedPostId,
         attachment: attachment,
+        forwarded: forwarded,
         replyToMessageId: replyToMessageId,
       );
     } on ArgumentError {

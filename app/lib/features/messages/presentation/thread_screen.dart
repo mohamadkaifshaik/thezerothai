@@ -85,7 +85,10 @@ import 'widgets/message_bubble.dart';
 import '../domain/chat_images.dart';
 import '../domain/chat_media_sends.dart';
 import 'thread/attachment_view.dart';
+import '../domain/message_pins.dart' show kFeatureMessagePin;
+import 'thread/forward_messages.dart';
 import 'thread/media_send_rows.dart';
+import 'thread/pinned_bar.dart';
 import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
 import 'widgets/message_timer_sheet.dart';
@@ -907,6 +910,10 @@ class _ThreadViewState extends State<_ThreadView>
   /// started here.
   bool _repliesEnabled = false;
 
+  /// The `message_forward` and `message_pin` flags, read the same way.
+  bool _forwardEnabled = false;
+  bool _pinEnabled = false;
+
   /// `messaging` is on for the caller, not only to read: set where the composer
   /// is built.
   bool _messagingFull = false;
@@ -972,6 +979,8 @@ class _ThreadViewState extends State<_ThreadView>
     final reportsEnabled = isFeatureEnabled(context, kFeatureReports);
     _searchEnabled = _flag(context, kFeatureMessageSearch);
     _repliesEnabled = _flag(context, kFeatureDmReplies);
+    _forwardEnabled = _flag(context, kFeatureMessageForward);
+    _pinEnabled = _flag(context, kFeatureMessagePin);
     _encryptionRequired = context.select(
       (OnboardingBloc bloc) => e2eeRequiredNow(bloc),
     );

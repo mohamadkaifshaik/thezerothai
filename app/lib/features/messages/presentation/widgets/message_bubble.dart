@@ -220,6 +220,7 @@ class MessageBubble extends StatelessWidget {
        leading = null,
        reactions = const [],
        onToggleReaction = null,
+       forwarded = false,
        attachment = null;
 
   /// A decrypted message of an encrypted thread. Its side is `entry.mine`
@@ -259,7 +260,8 @@ class MessageBubble extends StatelessWidget {
        senderLabel = null,
        senderColor = null,
        warning = null,
-       leading = null;
+       leading = null,
+       forwarded = entry.forwarded;
 
   /// A message of a group feed. [peerName] is the sender's name (the "name
   /// said" of the label). [senderLabel] (an incoming run's first bubble) is
@@ -302,6 +304,7 @@ class MessageBubble extends StatelessWidget {
     AppException? sendError,
     this.onRetry,
     this.onDiscard,
+    this.forwarded = false,
   }) : _data = _BubbleData(
          id: id,
          own: own,
@@ -329,6 +332,9 @@ class MessageBubble extends StatelessWidget {
        onReport = null,
        seenAt = null,
        onOpenPost = null;
+
+  /// It came from another chat, which the bubble says; from which is not known.
+  final bool forwarded;
 
   /// Group feed: the sender's name over the bubble's content.
   final String? senderLabel;
@@ -497,6 +503,7 @@ class MessageBubble extends StatelessWidget {
           inset: framed,
           senderLabel: senderLabel,
           senderColor: senderColor,
+          forwarded: forwarded && !tombstone,
           quote: quote,
           onOpenQuote: onOpenQuote,
           own: onAccent,
@@ -559,9 +566,10 @@ class MessageBubble extends StatelessWidget {
         ? () => onRetry!(retryId)
         : null;
     final quoted = quote;
+    final said = forwarded && !tombstone ? '$label, forwarded' : label;
     final quotedLabel = quoted == null
-        ? label
-        : '$label, replying to ${quoted.author}: ${quoted.text}';
+        ? said
+        : '$said, replying to ${quoted.author}: ${quoted.text}';
     final semanticsLabel = status.isEmpty
         ? quotedLabel
         : '$quotedLabel. $status';
@@ -782,6 +790,7 @@ class MessageBubble extends StatelessWidget {
 Widget _withHeader(
   BuildContext context, {
   bool inset = false,
+  required bool forwarded,
   required String? senderLabel,
   required Color? senderColor,
   required BubbleQuote? quote,
@@ -790,7 +799,7 @@ Widget _withHeader(
   required Color foreground,
   required Widget child,
 }) {
-  if (senderLabel == null && quote == null) return child;
+  if (senderLabel == null && quote == null && !forwarded) return child;
   final theme = Theme.of(context);
   final accent = own
       ? foreground
@@ -810,6 +819,28 @@ Widget _withHeader(
               color: accent,
               fontWeight: FontWeight.w700,
             ),
+          ),
+        ),
+      if (forwarded)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.shortcut,
+                size: 14,
+                color: foreground.withValues(alpha: 0.75),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                kMessageForwardedLabel,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: foreground.withValues(alpha: 0.75),
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
           ),
         ),
       if (quote != null)
@@ -1088,6 +1119,9 @@ class BubbleQuote {
   /// The message can't be shown any more: there is nothing to go to.
   final bool gone;
 }
+
+/// Over a message that came from another chat.
+const kMessageForwardedLabel = 'Forwarded';
 
 /// What a message carries beside its text, as its bubble shows it.
 class BubbleAttachment {

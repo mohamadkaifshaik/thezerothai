@@ -48,6 +48,8 @@ extension _ThreadMessageActions on _ThreadViewState {
         break; // Never offered: a plaintext message can't say it is one.
       case MessageAction.copy:
         await copyMessageText(context, message.text, private: false);
+      case MessageAction.forward || MessageAction.pin || MessageAction.unpin:
+        break; // Encrypted chats only.
       case MessageAction.edit:
         _editPlain(cubit, message);
       case MessageAction.select:
@@ -90,8 +92,19 @@ extension _ThreadMessageActions on _ThreadViewState {
       canEdit: port && _canWrite(state) && (state.security?.canSend ?? false),
       canReply: _canReply(state, message),
       canReport: canReport,
+      canForward: _forwardEnabled,
+      canPin: _pinEnabled && _canWrite(state),
+      pinned: state.pinned.any((p) => p.messageId == message.id),
     );
   }
+
+  ForwardedMessage _forwarded(String conversationId, DecryptedMessage m) =>
+      ForwardedMessage(
+        text: m.text,
+        attachment: m.attachment,
+        from: ChatScope.conversation(conversationId),
+        messageId: m.id,
+      );
 
   /// The photo or voice message of [message] in this conversation, or null.
   BubbleAttachment? _attachmentOf(
@@ -182,6 +195,17 @@ extension _ThreadMessageActions on _ThreadViewState {
         _startReply(message);
       case MessageAction.copy:
         await copyMessageText(context, message.text, private: true);
+      case MessageAction.forward:
+        await forwardMessages(context, [_forwarded(id, message)]);
+      case MessageAction.pin || MessageAction.unpin:
+        if (port == null) return;
+        _tellPortResult(
+          await port.pin(
+            id,
+            message.id,
+            pinned: choice == MessageAction.pin,
+          ),
+        );
       case MessageAction.edit:
         _editEncrypted(id, message);
       case MessageAction.select:
@@ -281,6 +305,7 @@ extension _ThreadMessageActions on _ThreadViewState {
         },
         deleteForMe: () async =>
             await port?.deleteForMe(cubit.conversationId, id) ?? false,
+        forward: _forwarded(cubit.conversationId, m),
       );
     }
     for (final m in state.messages) {

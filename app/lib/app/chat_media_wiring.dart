@@ -115,6 +115,7 @@ Future<void> deliverChatMedia(
       groupId,
       localId,
       content.attachments.first,
+      forwarded: content.forwarded,
       caption: content.text,
       replyTo: content.replyToMessageId,
     );
@@ -124,6 +125,7 @@ Future<void> deliverChatMedia(
     localId: localId,
     text: content.text,
     attachment: content.attachments.first,
+    forwarded: content.forwarded,
     replyToMessageId: content.replyToMessageId,
   );
   switch (outcome?.kind) {
