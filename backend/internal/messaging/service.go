@@ -93,6 +93,8 @@ type Deps struct {
 	TokenTTL time.Duration
 	// ChatMedia signs the chat-media bucket's URLs (chat_media.go); nil makes those RPCs an internal error.
 	ChatMedia ChatMediaStore
+	// Archives keeps the offers of message archives (archives.go); nil makes those RPCs an internal error.
+	Archives ArchiveRepo
 	// Now is the clock (tests); nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger

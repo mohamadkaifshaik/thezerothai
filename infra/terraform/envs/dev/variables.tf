@@ -1417,6 +1417,34 @@ variable "feature_groups_large_percent" {
   }
 }
 
+variable "feature_history_transfer" {
+  description = "FEATURE_HISTORY_TRANSFER rollout mode for sending the message history to a new device of the same person, encrypted between the two (needs an outside security review before prod): off | allowlist | percent | on. Default off. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
+  type        = string
+  default     = "off"
+
+  validation {
+    condition     = contains(["off", "allowlist", "percent", "on"], var.feature_history_transfer)
+    error_message = "feature_history_transfer must be one of: off, allowlist, percent, on."
+  }
+}
+
+variable "feature_history_transfer_allowlist" {
+  description = "FEATURE_HISTORY_TRANSFER_ALLOWLIST: comma-separated Firebase uids (not a secret). Applies in allowlist and percent modes."
+  type        = string
+  default     = ""
+}
+
+variable "feature_history_transfer_percent" {
+  description = "FEATURE_HISTORY_TRANSFER_PERCENT: 0-100, only meaningful when feature_history_transfer = percent."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.feature_history_transfer_percent >= 0 && var.feature_history_transfer_percent <= 100 && floor(var.feature_history_transfer_percent) == var.feature_history_transfer_percent
+    error_message = "feature_history_transfer_percent must be an integer 0-100."
+  }
+}
+
 variable "feature_groups_outbox" {
   description = "FEATURE_GROUPS_OUTBOX rollout mode for the app's group outbox (an encrypted group's message is stored on the device before it is sent; no RPC checks it, coupled to groups): off | allowlist | percent | on. Default off. Before an app rollback turn it off first: what is queued still goes out. Ceiling in scripts/promotion/flag-ceiling.json: dev on."
   type        = string

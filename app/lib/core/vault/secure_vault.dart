@@ -172,6 +172,9 @@ abstract interface class SecureVault {
     MessageRowCache? cache,
   });
 
+  /// The conversations that have messages, one-to-one and group chats.
+  Future<List<String>> messageConversations();
+
   /// The conversations that have messages the search does not know yet.
   Future<List<String>> conversationsToIndex();
 

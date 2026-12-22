@@ -486,7 +486,7 @@ class ConversationEncryptionPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _line(theme, securityCodeIntro(peerName)),
-            _CodeGrid(
+            SecurityCodeGrid(
               digits: digits,
               figureSize: figure,
               maxWidth: desktop ? AppSize.securityCodeGridMax : double.infinity,
@@ -570,11 +570,13 @@ class _CodeSkeleton extends StatelessWidget {
 
 /// The 12 groups, row by row, 3 columns (2 when 3 do not fit at the text
 /// scale in effect). Plain `Text`, never selectable.
-class _CodeGrid extends StatelessWidget {
-  const _CodeGrid({
+/// The twelve groups of a security code.
+class SecurityCodeGrid extends StatelessWidget {
+  const SecurityCodeGrid({
+    super.key,
     required this.digits,
-    required this.figureSize,
-    required this.maxWidth,
+    this.figureSize = AppTextStyles.securityCodeFigurePhone,
+    this.maxWidth = double.infinity,
   });
 
   final String digits;

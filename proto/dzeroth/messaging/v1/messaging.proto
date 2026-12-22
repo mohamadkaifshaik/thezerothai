@@ -864,6 +864,37 @@ service MessagingService {
   rpc GetChatMediaDownload(GetChatMediaDownloadRequest) returns (GetChatMediaDownloadResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+
+  // ---- Message archives: history for a new device (FEATURE_HISTORY_TRANSFER, "history_transfer"; after messaging) ----
+  // One of the caller's devices packs the messages it holds into files, encrypts them on the device under a fresh key and
+  // uploads them; OfferArchive then tells one other device of the caller about them. The key travels inside an MLS group
+  // of exactly those two devices (welcome and header are its Welcome and its one application message), so the server holds
+  // ciphertext only. It is not trusted to say which device is which: both devices show a code made of their two keys, and
+  // the person compares them before either sends or takes anything.
+  // Both devices must be active (registered, not held, seen lately) devices of the caller at every step, so removing
+  // either one ends the transfer: VALIDATION "sender_device_id" / "target_device_id" for OfferArchive, "device_id" or an
+  // empty list for the others. An archive is gone after 7 days, its files after at most 31.
+
+  // A one-time V4 signed PUT URL for file number `file` (0-63) of the caller's archive archive_id (32 lower-case hex the
+  // app chose at random). size_bytes 1-26215100, content_md5 and the headers as for CreateChatMediaUpload, whose daily
+  // 1000 MiB ("chat_files_daily") it draws on. The same archive and file answers the same object. Rate limit:
+  // "messages_mutation_daily".
+  rpc CreateArchiveUpload(CreateArchiveUploadRequest) returns (CreateArchiveUploadResponse);
+  // Offers an uploaded archive to target_device_id. welcome 1-16384 bytes, header 1-8192 bytes, files 1-64. The same
+  // archive_id again replaces it. At most 5 are kept: the oldest goes. Rate limit: "messages_mutation_daily".
+  rpc OfferArchive(OfferArchiveRequest) returns (OfferArchiveResponse);
+  // The archives offered to one of the caller's devices, newest first. Rate limit: the messaging read bucket.
+  rpc ListArchives(ListArchivesRequest) returns (ListArchivesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // A V4 signed GET URL (15 minutes) for one file of an archive offered to device_id. Unknown => NOT_FOUND. Rate limit:
+  // the messaging read bucket.
+  rpc GetArchiveDownload(GetArchiveDownloadRequest) returns (GetArchiveDownloadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Ends an archive the caller has taken or does not want: the offer, and the key in it, is gone at once, its files too
+  // when they can be. An unknown id is a success. Rate limit: "messages_mutation_daily".
+  rpc DeleteArchive(DeleteArchiveRequest) returns (DeleteArchiveResponse);
 }
 
 // Additive: a group conversation would be a new value (stage ladder).
@@ -1848,6 +1879,105 @@ message GetChatMediaDownloadRequest {
 
 message GetChatMediaDownloadResponse {
   string url = 1;
+}
+
+message CreateArchiveUploadRequest {
+  string archive_id = 1;
+  uint32 file = 2;
+  int64 size_bytes = 3;
+  string content_md5 = 4;
+}
+
+message CreateArchiveUploadResponse {
+  string upload_url = 1;
+  // The exact headers the PUT must carry.
+  map<string, string> upload_headers = 2;
+}
+
+message OfferArchiveRequest {
+  string archive_id = 1;
+  string sender_device_id = 2;
+  string target_device_id = 3;
+  // The MLS Welcome of the two devices' group, for the target device.
+  bytes welcome = 4;
+  // That group's one application message: an ArchiveHeader.
+  bytes header = 5;
+  uint32 files = 6;
+}
+
+message OfferArchiveResponse {}
+
+message ListArchivesRequest {
+  string device_id = 1;
+}
+
+message ListArchivesResponse {
+  repeated Archive archives = 1;
+}
+
+// An archive as the server knows it.
+message Archive {
+  string archive_id = 1;
+  string sender_device_id = 2;
+  bytes welcome = 3;
+  bytes header = 4;
+  uint32 files = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+message GetArchiveDownloadRequest {
+  string archive_id = 1;
+  string device_id = 2;
+  uint32 file = 3;
+}
+
+message GetArchiveDownloadResponse {
+  string url = 1;
+}
+
+message DeleteArchiveRequest {
+  string archive_id = 1;
+}
+
+message DeleteArchiveResponse {}
+
+// ---- Inside the encryption of an archive: written and read by the apps only ----
+
+// The plaintext of OfferArchiveRequest.header.
+message ArchiveHeader {
+  uint32 version = 1;
+  // Must be the archive's own id: a header cannot be moved to another one.
+  string archive_id = 2;
+  // The 32-byte key of every file.
+  bytes key = 3;
+  // The plaintext size of each file, in order.
+  repeated int64 file_sizes = 4;
+  uint32 messages = 5;
+}
+
+// The plaintext of the files, one after the other: each record after its size as a varint.
+message ArchivedMessage {
+  // A one-to-one conversation id, or a group's id with is_group.
+  string conversation_id = 1;
+  bool is_group = 2;
+  string message_id = 3;
+  int64 created_at_micros = 4;
+  bool mine = 5;
+  uint32 generation = 6;
+  int64 epoch = 7;
+  // The serialized MessageContent as it is shown now, and as first received once edited (what a report proves).
+  bytes content = 8;
+  bytes original_content = 9;
+  int64 edited_at_micros = 10;
+  // 0: it does not disappear.
+  int64 expires_at_micros = 11;
+  bytes sender_device_id = 12;
+  // How the sending device had checked it (ok, unverified, ...).
+  string checked_as = 13;
+  // A reaction or a pin; 0 for a message.
+  uint32 control_kind = 14;
+  uint32 delivery_state = 15;
 }
 
 message AddGroupMembersRequest {

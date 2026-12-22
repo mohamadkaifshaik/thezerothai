@@ -147,6 +147,11 @@ type Service interface {
 	UpdateGroupSettings(ctx context.Context, uid string, req *messagingv1.UpdateGroupSettingsRequest) (*messagingv1.UpdateGroupSettingsResponse, error)
 	// UpdateChatSettings pins, archives or mutes one of the caller's chats (chat_settings.go): also "inbox_organize" on.
 	UpdateChatSettings(ctx context.Context, uid string, req *messagingv1.UpdateChatSettingsRequest) (*messagingv1.UpdateChatSettingsResponse, error)
+	CreateArchiveUpload(ctx context.Context, uid string, req *messagingv1.CreateArchiveUploadRequest) (*messagingv1.CreateArchiveUploadResponse, error)
+	OfferArchive(ctx context.Context, uid string, req *messagingv1.OfferArchiveRequest) (*messagingv1.OfferArchiveResponse, error)
+	ListArchives(ctx context.Context, uid string, req *messagingv1.ListArchivesRequest) (*messagingv1.ListArchivesResponse, error)
+	GetArchiveDownload(ctx context.Context, uid string, req *messagingv1.GetArchiveDownloadRequest) (*messagingv1.GetArchiveDownloadResponse, error)
+	DeleteArchive(ctx context.Context, uid string, req *messagingv1.DeleteArchiveRequest) (*messagingv1.DeleteArchiveResponse, error)
 	CreateChatMediaUpload(ctx context.Context, uid string, req *messagingv1.CreateChatMediaUploadRequest) (*messagingv1.CreateChatMediaUploadResponse, error)
 	GetChatMediaDownload(ctx context.Context, uid string, req *messagingv1.GetChatMediaDownloadRequest) (*messagingv1.GetChatMediaDownloadResponse, error)
 }

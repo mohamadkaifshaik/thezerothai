@@ -692,6 +692,31 @@ func uidScanCaseTable() map[string]uidScanCase {
 			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 				return &messagingv1.GetChatMediaDownloadRequest{GroupId: w.Group, ObjectId: "g/" + w.Group + "/00000000000000000000000000000000"}
 			}},
+		messagingv1connect.MessagingServiceCreateArchiveUploadProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "history_transfer is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.CreateArchiveUploadRequest{ArchiveId: "0123456789abcdef0123456789abcdef", SizeBytes: 16, ContentMd5: "1B2M2Y8AsgTpgAmY7PhCfg=="}
+			}},
+		messagingv1connect.MessagingServiceOfferArchiveProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "history_transfer is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.OfferArchiveRequest{ArchiveId: "0123456789abcdef0123456789abcdef", SenderDeviceId: uidScanKeyDevice, TargetDeviceId: uidScanKeyDevice + "2", Welcome: []byte("w"), Header: []byte("h"), Files: 1}
+			}},
+		messagingv1connect.MessagingServiceListArchivesProcedure: {Phase: uidScanRead, Want: "any",
+			Why: "history_transfer is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.ListArchivesRequest{DeviceId: uidScanKeyDevice}
+			}},
+		messagingv1connect.MessagingServiceGetArchiveDownloadProcedure: {Phase: uidScanRead, Want: "any",
+			Why: "history_transfer is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.GetArchiveDownloadRequest{ArchiveId: "0123456789abcdef0123456789abcdef", DeviceId: uidScanKeyDevice}
+			}},
+		messagingv1connect.MessagingServiceDeleteArchiveProcedure: {Phase: uidScanWrite, Want: "any",
+			Why: "history_transfer is off on the emulator chain, so the refusal is scanned",
+			Build: func(w *uidScanWorld, v uidScanView) proto.Message {
+				return &messagingv1.DeleteArchiveRequest{ArchiveId: "0123456789abcdef0123456789abcdef"}
+			}},
 		messagingv1connect.MessagingServiceUpdateGroupSettingsProcedure: {Phase: uidScanWrite, Want: "ok", MustHaveID: true, Build: func(w *uidScanWorld, v uidScanView) proto.Message {
 			d := "Scan group description"
 			return &messagingv1.UpdateGroupSettingsRequest{IdempotencyKey: uidScanKey("grpsettings"), GroupId: w.Group, Description: &d}

@@ -1786,7 +1786,7 @@ resource "google_logging_metric" "messaging_read_rate_limited" { # free log-base
   project     = var.project_id
   name        = "messaging_read_rate_limited"
   description = "Message reads refused by the caller's per-minute read limit (429), by RPC."
-  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"request\" AND jsonPayload.rate_limit=\"user\" AND jsonPayload.rpc=~\"^/dzeroth[.]messaging[.]v1[.]MessagingService/(GetChatMediaDownload|GetGroup|ListConversations|ListGroupMessages|ListGroups|ListMessages)$\""
+  filter      = "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"api\" AND jsonPayload.message=\"request\" AND jsonPayload.rate_limit=\"user\" AND jsonPayload.rpc=~\"^/dzeroth[.]messaging[.]v1[.]MessagingService/(GetArchiveDownload|GetChatMediaDownload|GetGroup|ListArchives|ListConversations|ListGroupMessages|ListGroups|ListMessages)$\""
 
   metric_descriptor {
     metric_kind = "DELTA"

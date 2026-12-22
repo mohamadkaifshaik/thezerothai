@@ -25,6 +25,8 @@ import '../../../shared/widgets/primitives/layout/app_section_header.dart';
 import '../../../shared/widgets/primitives/display/headline_message.dart';
 import '../../../shared/widgets/primitives/layout/settings_group.dart';
 import '../../messages/domain/e2ee/pipeline/encrypted_messaging.dart';
+import '../../messages/domain/history/message_history.dart';
+import '../../messages/presentation/history/message_history_sheet.dart';
 import '../../messages/domain/e2ee/device/encryption_access.dart';
 import '../../messages/presentation/e2ee/connected_encryption_status_card.dart';
 import '../../messages/presentation/e2ee/encryption_access_builder.dart';
@@ -648,6 +650,9 @@ class _DevicesView extends StatelessWidget {
           phone: phone,
           directoryKnown: list.directoryKnown,
         );
+        final history = featureEnabledSnapshot(context, kFeatureHistoryTransfer)
+            ? context.read<MessageHistory?>()
+            : null;
         OwnDeviceRow remoteRow(OwnDevice d) => OwnDeviceRow(
           device: d,
           now: at,
@@ -674,6 +679,18 @@ class _DevicesView extends StatelessWidget {
                   state.approving == null &&
                   !state.confirming
               ? () => _approve(context, cubit, d)
+              : null,
+          onHistory:
+              history != null &&
+                  d.inDirectory &&
+                  !d.inactive &&
+                  !(d.heldUntil?.isAfter(at) ?? false)
+              ? () => showMessageHistory(
+                  context,
+                  history: history,
+                  deviceId: d.ref,
+                  onUnexpectedError: context.read<UnexpectedErrorReporter?>(),
+                )
               : null,
         );
         return Column(

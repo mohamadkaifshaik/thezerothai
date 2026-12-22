@@ -18,6 +18,7 @@ import (
 type fakeChatMedia struct {
 	puts, gets []string
 	maxBytes   int64
+	deleted    []string
 }
 
 func (f *fakeChatMedia) SignedPutURL(_ context.Context, object, contentType, md5b64 string, maxBytes int64, _ time.Duration, _ time.Time) (string, map[string]string, error) {
@@ -29,6 +30,11 @@ func (f *fakeChatMedia) SignedPutURL(_ context.Context, object, contentType, md5
 func (f *fakeChatMedia) SignedMediaURL(_ context.Context, object string, _ time.Duration) (string, error) {
 	f.gets = append(f.gets, object)
 	return "https://get/" + object, nil
+}
+
+func (f *fakeChatMedia) Delete(_ context.Context, object string) error {
+	f.deleted = append(f.deleted, object)
+	return nil
 }
 
 const emptyMD5 = "1B2M2Y8AsgTpgAmY7PhCfg=="

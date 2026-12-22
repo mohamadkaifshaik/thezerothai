@@ -63,6 +63,7 @@ const (
 type ChatMediaStore interface {
 	SignedPutURL(ctx context.Context, object, contentType, md5b64 string, maxBytes int64, ttl time.Duration, now time.Time) (string, map[string]string, error)
 	SignedMediaURL(ctx context.Context, object string, ttl time.Duration) (string, error)
+	Delete(ctx context.Context, object string) error
 }
 
 var errChatMediaNotConfigured = errors.New("messaging: chat media is not configured")

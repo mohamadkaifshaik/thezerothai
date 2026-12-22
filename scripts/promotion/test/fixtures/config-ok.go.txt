@@ -51,6 +51,7 @@
 	featureMessagePin, err := flags.LoadSpec("MESSAGE_PIN", "message_pin", flags.Off)
 	featureTimerChoices, err := flags.LoadSpec("TIMER_CHOICES", "timer_choices", flags.Off)
 	featureGroupsLarge, err := flags.LoadSpec("GROUPS_LARGE", "groups_large", flags.Off)
+	featureHistoryTransfer, err := flags.LoadSpec("HISTORY_TRANSFER", "history_transfer", flags.Off)
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	featureDeviceHold, err := flags.LoadSpec("DEVICE_HOLD", "device_hold", flags.Off)
 	featurePublicIDs, err := flags.LoadSpec("PUBLIC_IDS", "public_ids", flags.Off)
