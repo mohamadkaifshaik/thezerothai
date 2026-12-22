@@ -2,6 +2,10 @@ import 'package:dzeroth/core/network/app_exception.dart';
 import 'package:dzeroth/core/theme/app_theme.dart';
 import 'package:dzeroth/features/messages/domain/message_controls.dart';
 import 'package:dzeroth/features/messages/domain/message_replies.dart';
+import 'package:dzeroth/features/onboarding/presentation/bloc/onboarding_bloc.dart';
+
+import '../../../support/fakes/scheduled_flags.dart';
+
 import 'package:dzeroth/features/messages/groups/domain/group_chats.dart';
 import 'package:dzeroth/features/messages/groups/domain/group_crypto.dart';
 import 'package:dzeroth/features/messages/groups/presentation/group_copy.dart';
@@ -1056,7 +1060,11 @@ void main() {
   });
 
   group('GroupInfoScreen', () {
-    Future<List<String>> pumpInfo(WidgetTester tester, pb.Group g) async {
+    Future<List<String>> pumpInfo(
+      WidgetTester tester,
+      pb.Group g, {
+      Set<String> flags = const {},
+    }) async {
       // A tall phone: the whole info page fits without scrolling.
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
@@ -1067,15 +1075,18 @@ void main() {
       final left = <String>[];
       await tester.pumpWidget(
         MaterialApp(
-          home: BlocProvider.value(
-            value: cubit..load(),
-            child: GroupInfoScreen(
-              ownUserId: kOwnId,
-              onBack: () {},
-              onLeft: () => left.add('left'),
-              pickPeople: (context, {exclude = const {}, max = 31}) async => [
-                'u-new',
-              ],
+          home: BlocProvider<OnboardingBloc>.value(
+            value: onboardingWithFlags(flags),
+            child: BlocProvider.value(
+              value: cubit..load(),
+              child: GroupInfoScreen(
+                ownUserId: kOwnId,
+                onBack: () {},
+                onLeft: () => left.add('left'),
+                pickPeople: (context, {exclude = const {}, max = 31}) async => [
+                  'u-new',
+                ],
+              ),
             ),
           ),
         ),
@@ -1210,10 +1221,27 @@ void main() {
       await tester.tap(find.byKey(GroupInfoScreen.timerKey));
       await tester.pumpAndSettle();
       expect(find.text(kGroupTimerNote), findsOneWidget);
+      expect(find.byKey(const ValueKey('message-timer-3600')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('message-timer-604800')));
       await tester.pumpAndSettle();
       expect(chats.calls, contains('timer 604800'));
       expect(find.text('7 days'), findsOneWidget);
+    });
+
+    testWidgets('an encrypted group is given one hour, with the flag', (
+      tester,
+    ) async {
+      await pumpInfo(
+        tester,
+        aGroup(encrypted: true),
+        flags: {kFeatureTimerChoices},
+      );
+      await tester.tap(find.byKey(GroupInfoScreen.timerKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('message-timer-3600')));
+      await tester.pumpAndSettle();
+      expect(chats.calls, contains('timer 3600'));
+      expect(find.text('1 hour'), findsOneWidget);
     });
 
     testWidgets('a plaintext group has no timer row', (tester) async {

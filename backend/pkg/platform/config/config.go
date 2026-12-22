@@ -466,6 +466,9 @@ type Config struct {
 	// FeatureMessagePin is the flag (wire name `message_pin`) of pinning messages in encrypted chats: the app offers
 	// it. The server sees only control messages. FEATURE_MESSAGE_PIN[_ALLOWLIST|_PERCENT]; default off.
 	FeatureMessagePin flags.Spec
+	// FeatureTimerChoices is the flag (wire name `timer_choices`) of more disappearing-message timers in encrypted chats:
+	// the app offers them. FEATURE_TIMER_CHOICES[_ALLOWLIST|_PERCENT]; default off.
+	FeatureTimerChoices flags.Spec
 	// FeatureChatMedia is the flag (wire name `chat_media`) gating encrypted chat images (CreateChatMediaUpload and
 	// GetChatMediaDownload), checked after FEATURE_MESSAGING. FEATURE_CHAT_MEDIA[_ALLOWLIST|_PERCENT], default off in every
 	// environment. Needs the chat-media bucket (CHAT_MEDIA_BUCKET) first.
@@ -1623,6 +1626,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	featureTimerChoices, err := flags.LoadSpec("TIMER_CHOICES", "timer_choices", flags.Off)
+	if err != nil {
+		return Config{}, err
+	}
 	featureChatMedia, err := flags.LoadSpec("CHAT_MEDIA", "chat_media", flags.Off)
 	if err != nil {
 		return Config{}, err
@@ -1841,6 +1848,7 @@ func Load() (Config, error) {
 		FeatureChatVideo:             featureChatVideo,
 		FeatureMessageForward:        featureMessageForward,
 		FeatureMessagePin:            featureMessagePin,
+		FeatureTimerChoices:          featureTimerChoices,
 		FeatureChatMedia:             featureChatMedia,
 		FeatureDeviceHold:            featureDeviceHold,
 		FeatureKeysSignedWrites:      featureKeysSignedWrites,

@@ -368,6 +368,9 @@ void _tests({required bool vault}) {
     // The timer line is a stored control row, kept out of the texts.
     expect(await world.texts('a1', g.id), ['goes', 'stays']);
     expect(() => a1.setDisappearingTimer(g.id, 5), throwsArgumentError);
+    await a1.setDisappearingTimer(g.id, 3600);
+    await b1.sync(g.id);
+    expect(await b1.disappearingTimer(g.id), 3600);
   });
 
   test('timer helpers clamp and ignore other content', () {
