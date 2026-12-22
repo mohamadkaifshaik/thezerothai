@@ -22,6 +22,7 @@ export PORT
 # - graph on (the follows the scenario starts from; already the local default);
 # - reports on (step 9 reports a decrypted message);
 # - groups, groups_reset and groups_outbox on (the groups smoke test);
+# - dm_replies on (step 4a; no RPC checks it: the flag only tells the app);
 # - device_sign_out off: step 7's REMOTE removal must not cut the account's other sessions, or the removed device
 #   would see SESSION_ENDED instead of finding out that it was removed (the scenario's removed-elsewhere check);
 # - public_ids for an allowlist of the second pair only (users c and d of this run), so step 9a sees the flag on
@@ -34,6 +35,7 @@ export FEATURE_REPORTS=on
 export FEATURE_GROUPS=on
 export FEATURE_GROUPS_RESET=on
 export FEATURE_GROUPS_OUTBOX=on
+export FEATURE_DM_REPLIES=on
 export FEATURE_DEVICE_SIGN_OUT=off
 export FEATURE_PUBLIC_IDS=allowlist
 export FEATURE_PUBLIC_IDS_ALLOWLIST="e2eesmoke-${smoke_run}-c,e2eesmoke-${smoke_run}-d"
