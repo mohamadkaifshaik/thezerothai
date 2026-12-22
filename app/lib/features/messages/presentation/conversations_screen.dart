@@ -3,7 +3,13 @@ import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart'
+    show
+        HardwareKeyboard,
+        KeyDownEvent,
+        KeyEvent,
+        LogicalKeyboardKey,
+        PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -50,6 +56,7 @@ import 'e2ee/encryption_status.dart';
 import 'e2ee/encryption_status_banner.dart';
 import 'messaging_error_messages.dart';
 import 'messages_list_detail.dart';
+import 'thread/page_keys.dart';
 import 'widgets/chat_row_actions.dart';
 import 'widgets/conversation_row.dart';
 import 'widgets/message_search_panel.dart';
@@ -695,9 +702,43 @@ class _ConversationsViewState extends State<ConversationsList>
     // The Requests header's Back reaches the pane's edge (T8f).
     final region = AppBleedHitRegion(allowsScrollView: true, child: view);
     final storage = widget.storage;
-    return storage == null
+    final list = storage == null
         ? region
         : PageStorage(bucket: storage, child: region);
+    return widget.selectedId == null && widget.selectedGroupId == null
+        ? list
+        : PageKeys(onKey: _onKey, child: list);
+  }
+
+  /// The rows as they were last drawn.
+  List<InboxItem> _rows = const [];
+
+  /// Beside an open chat, Alt+Down and Alt+Up open the next and the previous
+  /// one of the list.
+  bool _onKey(KeyEvent event) {
+    final step = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowDown => 1,
+      LogicalKeyboardKey.arrowUp => -1,
+      _ => 0,
+    };
+    if (step == 0 || !HardwareKeyboard.instance.isAltPressed) return false;
+    if (event is! KeyDownEvent) return true;
+    final at = _rows.indexWhere(
+      (i) => switch (i) {
+        ConversationInboxItem(:final conversation) =>
+          conversation.id == widget.selectedId,
+        GroupInboxItem(:final group) => group.id == widget.selectedGroupId,
+      },
+    );
+    final next = at + step;
+    if (at < 0 || next < 0 || next >= _rows.length) return true;
+    switch (_rows[next]) {
+      case ConversationInboxItem(:final conversation):
+        widget.onOpenConversation?.call(conversation.id);
+      case GroupInboxItem(:final group):
+        widget.onOpenGroup?.call(group.id);
+    }
+    return true;
   }
 
   /// [sliver] in the reading column. Its header's divider (the Requests
@@ -845,6 +886,7 @@ class _ConversationsViewState extends State<ConversationsList>
             archive: _isArchive,
           )
         : [for (final c in state.conversations) ConversationInboxItem(c)];
+    _rows = items;
     final loadingMore = loadingMoreAny(state, groups);
     final open = widget.onOpenConversation;
     final openGroup =

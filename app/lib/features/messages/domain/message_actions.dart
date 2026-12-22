@@ -1,7 +1,15 @@
 import 'message_controls.dart' show kMessageEditWindow;
 
 /// What the menu of one message can offer.
-enum MessageAction { reply, copy, edit, deleteForEveryone, deleteForMe, report }
+enum MessageAction {
+  reply,
+  copy,
+  edit,
+  select,
+  deleteForEveryone,
+  deleteForMe,
+  report,
+}
 
 /// The chat a message is in, as far as its menu cares.
 enum MessageChat {
@@ -77,15 +85,15 @@ List<MessageAction> messageActions(MessageFacts m) {
   final age = m.age;
   return [
     if (m.canReply) MessageAction.reply,
-    // Not in an encrypted one-to-one chat: decrypted text is not put on the
-    // clipboard there without a security read.
-    if (m.shown && m.hasText && m.chat != MessageChat.encrypted)
-      MessageAction.copy,
+    // Everywhere (messages plan, decision D3): the person's own choice, of a
+    // message they can read. See `copyMessageText`.
+    if (m.shown && m.hasText) MessageAction.copy,
     if (own && m.known && m.canEdit && age != null && age < kMessageEditWindow)
       MessageAction.edit,
+    if (m.stored) MessageAction.select,
     if (own && (m.writable || m.chat != MessageChat.encrypted))
       MessageAction.deleteForEveryone,
-    if (m.stored && !m.chat.isGroup) MessageAction.deleteForMe,
+    if (m.stored) MessageAction.deleteForMe,
     if (m.canReport) MessageAction.report,
   ];
 }

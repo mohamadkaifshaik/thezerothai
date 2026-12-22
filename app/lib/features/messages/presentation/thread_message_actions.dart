@@ -47,22 +47,16 @@ extension _ThreadMessageActions on _ThreadViewState {
       case MessageAction.reply:
         break; // Never offered: a plaintext message can't say it is one.
       case MessageAction.copy:
-        await _copyText(message.text);
+        await copyMessageText(context, message.text, private: false);
       case MessageAction.edit:
-        context.read<MessageComposerCubit>().startEdit(
-          message.id,
-          message.text,
-          encrypted: false,
-          save: (text) async {
-            final error = await cubit.editMessage(message, text);
-            return error == null ? null : messagingErrorMessage(error);
-          },
-        );
+        _editPlain(cubit, message);
+      case MessageAction.select:
+        _selection.toggle(message.id);
       case MessageAction.deleteForEveryone:
         if (!await _confirmUnsend()) return;
         _tellFailure(await cubit.unsendMessage(message));
       case MessageAction.deleteForMe:
-        if (!await _confirmHide()) return;
+        if (!await confirmDeleteForMe(context) || !mounted) return;
         await cubit.hideMessageForMe(message);
       case MessageAction.report:
         await reportPeerMessage(
@@ -189,21 +183,18 @@ extension _ThreadMessageActions on _ThreadViewState {
       case MessageAction.reply:
         _startReply(message);
       case MessageAction.copy:
-        await _copyText(message.text);
+        await copyMessageText(context, message.text, private: true);
       case MessageAction.edit:
-        if (port == null) return;
-        context.read<MessageComposerCubit>().startEdit(
-          message.id,
-          message.text,
-          encrypted: true,
-          save: (text) async =>
-              _controlProblem(await port.editMessage(id, message.id, text)),
-        );
+        _editEncrypted(id, message);
+      case MessageAction.select:
+        _selection.toggle(message.id);
       case MessageAction.deleteForEveryone:
         if (!await _confirmUnsend() || port == null) return;
         _tellPortResult(await port.deleteForEveryone(id, message.id));
       case MessageAction.deleteForMe:
-        if (!await _confirmHide() || port == null) return;
+        if (!await confirmDeleteForMe(context) || !mounted || port == null) {
+          return;
+        }
         await port.deleteForMe(id, message.id);
       case MessageAction.report:
         await reportEncryptedMessage(
@@ -215,28 +206,108 @@ extension _ThreadMessageActions on _ThreadViewState {
     }
   }
 
-  Future<void> _copyText(String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text(kMessageTimerCopied)));
+  void _editPlain(ThreadCubit cubit, pb.Message message) =>
+      context.read<MessageComposerCubit>().startEdit(
+        message.id,
+        message.text,
+        encrypted: false,
+        save: (text) async {
+          final error = await cubit.editMessage(message, text);
+          return error == null ? null : messagingErrorMessage(error);
+        },
+      );
+
+  void _editEncrypted(String conversationId, DecryptedMessage message) {
+    final port = _encryptedPort;
+    if (port == null) return;
+    context.read<MessageComposerCubit>().startEdit(
+      message.id,
+      message.text,
+      encrypted: true,
+      save: (text) async => _controlProblem(
+        await port.editMessage(conversationId, message.id, text),
+      ),
+    );
+  }
+
+  /// The up arrow in the empty composer: edits the newest message that can
+  /// still be edited, when it is among the last of the chat.
+  bool _editLast(ThreadCubit cubit) {
+    final composer = context.read<MessageComposerCubit>();
+    if (composer.state.edit != null || _selection.active) return false;
+    final state = cubit.state;
+    if (state.encrypted) {
+      for (final m in state.entries.whereType<DecryptedMessage>()) {
+        if (!m.mine) continue;
+        if (!messageActions(_encryptedFacts(state, m))
+            .contains(MessageAction.edit)) {
+          return false;
+        }
+        _editEncrypted(cubit.conversationId, m);
+        return true;
+      }
+      return false;
+    }
+    for (final m in state.messages) {
+      if (!m.fromSelf) continue;
+      if (!messageActions(_plainFacts(state, m, canReport: false))
+          .contains(MessageAction.edit)) {
+        return false;
+      }
+      _editPlain(cubit, m);
+      return true;
+    }
+    return false;
+  }
+
+  /// The message [id] for the selection, or null when the chat does not hold
+  /// it any more.
+  SelectedMessage? _selected(ThreadCubit cubit, String id) {
+    final state = cubit.state;
+    final peer = state.conversation == null
+        ? ''
+        : peerLabel(state.conversation!.peer);
+    final port = _encryptedPort;
+    for (final m in state.entries.whereType<DecryptedMessage>()) {
+      if (m.id != id) continue;
+      return SelectedMessage(
+        facts: _encryptedFacts(state, m),
+        text: m.text,
+        author: m.mine ? 'You' : peer,
+        at: m.at,
+        deleteForEveryone: () async {
+          if (port == null) return false;
+          final result = await port.deleteForEveryone(cubit.conversationId, id);
+          _tellPortResult(result);
+          return result == MessageControlResult.done;
+        },
+        deleteForMe: () async =>
+            await port?.deleteForMe(cubit.conversationId, id) ?? false,
+      );
+    }
+    for (final m in state.messages) {
+      if (m.id != id) continue;
+      return SelectedMessage(
+        facts: _plainFacts(state, m, canReport: false),
+        text: m.text,
+        author: m.fromSelf ? 'You' : peer,
+        at: m.createdAt.toDateTime(),
+        deleteForEveryone: () async {
+          final error = await cubit.unsendMessage(m);
+          _tellFailure(error);
+          return error == null;
+        },
+        deleteForMe: () async {
+          await cubit.hideMessageForMe(m);
+          return true;
+        },
+      );
+    }
+    return null;
   }
 
   Future<bool> _confirmUnsend() async =>
       await confirmDeleteForEveryone(context) && mounted;
-
-  Future<bool> _confirmHide() async {
-    final ok = await showAppAlertConfirm(
-      context,
-      title: 'Delete for you?',
-      message:
-          'This message will be removed from this device. Others in the chat '
-          'still see it.',
-      confirmLabel: 'Delete',
-      destructive: true,
-    );
-    return ok && mounted;
-  }
 
   void _tellFailure(AppException? error) {
     if (error == null || !mounted) return;

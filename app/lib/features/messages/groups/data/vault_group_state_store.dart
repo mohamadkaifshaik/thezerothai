@@ -299,6 +299,10 @@ class VaultGroupStateStore implements GroupStateStore {
   }
 
   @override
+  Future<void> deleteForMe(String groupId, String messageId) =>
+      _tx.deleteMessageForMe(groupVaultId(groupId), messageId);
+
+  @override
   Future<void> putMessage(GroupStoredMessage m) => _tx.putMessage(
     StoredMessage(
       conversationId: groupVaultId(m.groupId),

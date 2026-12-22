@@ -13,6 +13,7 @@ import '../../../gen/dzeroth/messaging/v1/messaging.pb.dart' as pb;
 import '../../../gen/dzeroth/messaging/v1/messaging.pbenum.dart';
 import '../../posts/domain/posts_feature_flag.dart' show kFeaturePosts;
 import '../domain/chat_settings.dart';
+import '../groups/domain/group_chats.dart' show HiddenMessages;
 import '../domain/conversation_id.dart';
 import '../domain/e2ee/pipeline/e2ee_types.dart' show E2eePipelineError;
 import '../domain/messaging_feature_flag.dart';
@@ -1268,6 +1269,10 @@ class MessagingRepository {
     required String messageId,
   }) => _store.hideMessage(conversationId, messageId, session: _store.session);
 
+  /// The same markers for a group's messages (`GroupChats.deleteForMe`): the
+  /// ids of groups and conversations never meet.
+  late final HiddenMessages hiddenInGroups = _HiddenInGroups(_store);
+
   /// Sets the disappearing-messages timer of a plaintext conversation
   /// (`SetMessageTimer`: 0, 86400, 604800 or 7776000 seconds) and caches it on
   /// the conversation header. Returns the timer the server now holds.
@@ -1554,4 +1559,17 @@ class _ThreadRefresh {
   const _ThreadRefresh(this.snapshot, this.newMessages);
   final ThreadSnapshot snapshot;
   final int newMessages;
+}
+
+class _HiddenInGroups implements HiddenMessages {
+  _HiddenInGroups(this._store);
+
+  final MessagingStore _store;
+
+  @override
+  Future<Set<String>> of(String chatId) => _store.hiddenMessages(chatId);
+
+  @override
+  Future<void> add(String chatId, String messageId) =>
+      _store.hideMessage(chatId, messageId, session: _store.session);
 }

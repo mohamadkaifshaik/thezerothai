@@ -245,7 +245,12 @@ class GroupThreadState {
     this.sending = false,
     this.notice,
     this.loadingOlder = false,
+    this.hidden = const {},
   });
+
+  /// Deleted for this person only: [thread] still has them, the screen does
+  /// not show them.
+  final Set<String> hidden;
 
   final bool loading;
   final GroupThread? thread;
@@ -268,7 +273,9 @@ class GroupThreadState {
     String? notice,
     bool clearNotice = false,
     bool? loadingOlder,
+    Set<String>? hidden,
   }) => GroupThreadState(
+    hidden: hidden ?? this.hidden,
     loading: loading ?? this.loading,
     thread: thread ?? this.thread,
     error: error,
@@ -542,14 +549,39 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
   Future<void> load() async {
     if (state.thread == null) {
       final gen = ++_loadGeneration;
+      final hidden = await _hidden();
       final stored = await _stored();
       if (isClosed || gen != _loadGeneration) return;
+      if (hidden.isNotEmpty) emit(state.copyWith(hidden: hidden));
       if (stored != null) {
         emit(state.copyWith(loading: false, thread: stored));
       }
     }
     _poller?.start();
     await _open();
+  }
+
+  Future<Set<String>> _hidden() async {
+    try {
+      return await _chats.hiddenMessages(groupId);
+    } on Object {
+      return const {};
+    }
+  }
+
+  /// "Delete for me" of [messageId]: gone here at once, on this device only.
+  Future<bool> deleteForMe(String messageId) async {
+    final group = state.thread?.group;
+    if (group == null) return false;
+    try {
+      await _chats.deleteForMe(group, messageId);
+      if (isClosed) return true;
+      emit(state.copyWith(hidden: {...state.hidden, messageId}));
+      return true;
+    } on Object catch (e) {
+      if (!isClosed) emit(state.copyWith(notice: groupErrorMessage(e)));
+      return false;
+    }
   }
 
   Future<GroupThread?> _stored() async {

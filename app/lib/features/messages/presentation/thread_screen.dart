@@ -2,13 +2,13 @@ import '../../../core/widgets/shell/shell_side_column.dart';
 import '../../beacons/data/beacons_repository.dart';
 import '../../beacons/domain/beacons_feature_flag.dart';
 import 'widgets/chat_row_actions.dart';
+import 'widgets/message_input_bar.dart' show EditLastScope;
 import 'widgets/thread_side_boxes.dart';
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, HapticFeedback;
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -93,7 +93,9 @@ import 'widgets/request_banner.dart';
 import 'widgets/thread_info_sheet.dart';
 import 'widgets/swipe_to_reply.dart';
 import 'widgets/thread_push_scope.dart';
+import 'thread/copy_message.dart';
 import 'thread/message_menu.dart';
+import 'thread/message_selection.dart';
 import 'thread/message_reveal.dart';
 import 'thread/newest_button.dart';
 import 'thread/open_message_link.dart';
@@ -534,6 +536,9 @@ class _ThreadViewState extends State<_ThreadView>
   /// menu's actions), inside the shell from 1200 dp.
   final _sideColumn = ShellSideColumnLease();
 
+  /// The messages selected to copy or delete.
+  final MessageSelection _selection = MessageSelection();
+
   /// `inbox_organize`, as the last build read it.
   bool _organized = false;
 
@@ -668,6 +673,7 @@ class _ThreadViewState extends State<_ThreadView>
 
   @override
   void dispose() {
+    _selection.dispose();
     _vaultStatus?.removeListener(_onVaultChanged);
     _jump.dispose();
     _newest.dispose();
@@ -1038,6 +1044,7 @@ class _ThreadViewState extends State<_ThreadView>
                 listener: (context, state) {
                   if (widget.now == null) _now = DateTime.now();
                   _countNew(state);
+                  _selection.keep((id) => _selected(cubit, id) != null);
                   WidgetsBinding.instance.addPostFrameCallback(
                     (_) => _maybeFill(),
                   );
@@ -1088,12 +1095,16 @@ class _ThreadViewState extends State<_ThreadView>
                         a.peerBlocked != b.peerBlocked ||
                         a.encrypted != b.encrypted ||
                         a.security?.state != b.security?.state,
-                    builder: (context, state) => _header(
-                      cubit,
-                      state,
-                      graphEnabled,
-                      reportsEnabled,
-                      infoSheet: infoSheet,
+                    builder: (context, state) => MessageSelectionBar(
+                      selection: _selection,
+                      find: (id) => _selected(cubit, id),
+                      header: _header(
+                        cubit,
+                        state,
+                        graphEnabled,
+                        reportsEnabled,
+                        infoSheet: infoSheet,
+                      ),
                     ),
                   ),
                   Expanded(

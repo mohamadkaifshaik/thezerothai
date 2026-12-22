@@ -619,6 +619,8 @@ class MessagingStore {
         .go();
   });
 
+  Future<Set<String>> hiddenMessages(String chatId) => _hiddenIds(chatId);
+
   Future<Set<String>> _hiddenIds(String conversationId) async {
     final prefix = '$kHiddenMessageStatePrefix$conversationId:';
     final rows = await (_db.select(

@@ -481,10 +481,12 @@ List<String> _loggingViolations(String source) {
 
 /// Deliberate copies of the user's own choosing, pinned by file and finding.
 const Map<String, Set<String>> _pinnedCopies = {
-  // Message controls: "Copy text" in the long-press menu of a PLAINTEXT
-  // message (text the server already holds). An encrypted message offers no
-  // copy until a security read says it may (the menu leaves it out).
-  'lib/features/messages/presentation/thread_message_actions.dart': {
+  // "Copy text", of one message or of the selected ones, in every chat: the
+  // owner's decision D3 (messages plan, 2026-12), after encrypted one-to-one
+  // chats had left it out until someone decided. The person picks the message
+  // and the action; Android is told that the text of an encrypted chat is
+  // sensitive. The one place messages reach the clipboard from.
+  'lib/features/messages/presentation/thread/copy_message.dart': {
     'extra sink ... text in ClipboardData(text: text)',
   },
 };
