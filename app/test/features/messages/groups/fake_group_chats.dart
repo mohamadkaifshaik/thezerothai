@@ -154,7 +154,7 @@ class FakeGroupChats implements GroupChats {
       _do('get $groupId', () => thread!.group);
 
   @override
-  Future<GroupThread> open(String groupId) =>
+  Future<GroupThread> open(String groupId, {GroupThread? after}) =>
       _do('open $groupId', () => thread!);
 
   /// What [refresh] answers next (null: reopen).

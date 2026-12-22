@@ -516,7 +516,7 @@ class GroupThreadCubit extends Cubit<GroupThreadState> {
     _lastSync = _now();
     final GroupThread fresh;
     try {
-      fresh = await _chats.open(groupId);
+      fresh = await _chats.open(groupId, after: state.thread);
     } on Object {
       if (isClosed || gen != _loadGeneration) return false;
       rethrow;

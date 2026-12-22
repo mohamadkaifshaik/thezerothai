@@ -238,6 +238,18 @@ void main() {
     await cubit.close();
   });
 
+  test('opening decrypts each row once: for the first look, not again when the '
+      'server answered', () async {
+    await history(20);
+    await chats.open(gid);
+    final before = decrypted();
+    final cubit = open();
+    await cubit.load();
+    expect(cubit.state.thread!.stored, isFalse);
+    expect(decrypted() - before, 40, reason: '20 messages and 20 reactions');
+    await cubit.close();
+  });
+
   test('someone blocked while away: their messages are gone once the server '
       'answered', () async {
     await history(2);

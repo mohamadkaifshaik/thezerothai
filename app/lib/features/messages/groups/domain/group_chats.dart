@@ -318,14 +318,15 @@ class GroupThread {
 /// What an open group thread is read from. It outlives the [GroupThread]s made
 /// from it, and is changed only by [GroupChats.refresh].
 class GroupThreadSource {
-  GroupThreadSource(this.page);
+  GroupThreadSource(this.page, [MessageRowCache? rows])
+    : rows = rows ?? MessageRowCache();
 
   /// The newest page as the server gave it, with every change since merged in,
   /// without message bytes. Its since token is always the last one.
   final pb.ListGroupMessagesResponse page;
 
   /// The rows opened for this thread.
-  final MessageRowCache rows = MessageRowCache();
+  final MessageRowCache rows;
 
   /// The rows of [changed] that are new or not as they were. A since page
   /// repeats the last two seconds, so most polls answer a known row.
@@ -362,15 +363,18 @@ class GroupThreadSource {
     ..clearCiphertext()
     ..clearReportCommitment();
 
-  static GroupThreadSource _of(pb.ListGroupMessagesResponse first) =>
-      GroupThreadSource(
-        pb.ListGroupMessagesResponse(
-          messages: first.messages.map(_bare),
-          nextPageToken: first.nextPageToken,
-          sinceToken: first.sinceToken,
-          group: first.group,
-        ),
-      );
+  static GroupThreadSource _of(
+    pb.ListGroupMessagesResponse first,
+    MessageRowCache? rows,
+  ) => GroupThreadSource(
+    pb.ListGroupMessagesResponse(
+      messages: first.messages.map(_bare),
+      nextPageToken: first.nextPageToken,
+      sinceToken: first.sinceToken,
+      group: first.group,
+    ),
+    rows,
+  );
 }
 
 /// A stored page holds this many rows at most: past it the thread is read
@@ -610,8 +614,9 @@ class GroupChats {
 
   /// Opens [groupId]: syncs an encrypted group first, then reads the newest
   /// page and joins it with this device's decrypted copies. [openStored]
-  /// answers sooner.
-  Future<GroupThread> open(String groupId) async {
+  /// answers sooner; [after]: the thread shown now, whose opened rows are not
+  /// opened again.
+  Future<GroupThread> open(String groupId, {GroupThread? after}) async {
     final crypto = _crypto;
     var joined = true;
     GroupRepair? repair;
@@ -637,7 +642,10 @@ class GroupChats {
         _upkeep(crypto, group, trust);
       }
     }
-    final source = GroupThreadSource._of(first..group = group);
+    final source = GroupThreadSource._of(
+      first..group = group,
+      after?.source?.rows,
+    );
     final items = await _items(groupId, first.messages, encrypted, source.rows);
     final reactions = await _reactions(group, encrypted, source);
     if (encrypted) await _keepPage(source);
