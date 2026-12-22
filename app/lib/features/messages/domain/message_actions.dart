@@ -33,6 +33,7 @@ class MessageFacts {
     this.known = true,
     this.stored = true,
     this.writable = true,
+    this.canEdit = true,
     this.canReply = false,
     this.canReport = false,
   });
@@ -59,6 +60,9 @@ class MessageFacts {
   /// The person can write to the chat, on this device, now.
   final bool writable;
 
+  /// The composer is there and takes text: an edit is written in it.
+  final bool canEdit;
+
   /// A reply can be started ([shown] and [writable] are not enough: a request,
   /// a flag).
   final bool canReply;
@@ -77,11 +81,7 @@ List<MessageAction> messageActions(MessageFacts m) {
     // clipboard there without a security read.
     if (m.shown && m.hasText && m.chat != MessageChat.encrypted)
       MessageAction.copy,
-    if (own &&
-        m.known &&
-        (m.writable || m.chat.isGroup) &&
-        age != null &&
-        age < kMessageEditWindow)
+    if (own && m.known && m.canEdit && age != null && age < kMessageEditWindow)
       MessageAction.edit,
     if (own && (m.writable || m.chat != MessageChat.encrypted))
       MessageAction.deleteForEveryone,

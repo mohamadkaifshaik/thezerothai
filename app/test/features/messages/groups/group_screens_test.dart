@@ -492,6 +492,52 @@ void main() {
       expect(chats.calls, contains('edit m1 fixed'));
     });
 
+    testWidgets(
+      'an edit: the focus, nothing to save unchanged, and once the 15 '
+      'minutes end the text stays with the reason',
+      (tester) async {
+        final sent = DateTime.now().subtract(const Duration(hours: 1));
+        var now = sent.add(const Duration(minutes: 14));
+        chats.thread = GroupThread(
+          group: aGroup(),
+          items: [textItem('m1', 'typo', from: kOwnId, at: sent)],
+        );
+        final cubit = GroupThreadCubit(chats, kGroupId);
+        addTearDown(cubit.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BlocProvider.value(
+              value: cubit..load(),
+              child: GroupThreadScreen(
+                ownUserId: kOwnId,
+                onOpenInfo: () {},
+                onBack: () {},
+                now: () => now,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('typo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(kMessageEditLabel));
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        final send = find.byKey(MessageInputBar.sendKey);
+        expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+        expect(tester.widget<IconButton>(send).onPressed, isNull);
+
+        await tester.enterText(field, 'fixed');
+        await tester.pump();
+        now = sent.add(const Duration(minutes: 15));
+        await tester.tap(send);
+        await tester.pumpAndSettle();
+        expect(chats.calls, isNot(contains('edit m1 fixed')));
+        expect(find.text(kMessageEditTooLateText), findsOneWidget);
+        expect(tester.widget<TextField>(field).controller!.text, 'fixed');
+      },
+    );
+
     testWidgets('past the window only deleting is offered for own messages', (
       tester,
     ) async {

@@ -16,6 +16,7 @@ import 'package:dzeroth/features/messages/domain/messaging_feature_gate.dart'
 import 'package:dzeroth/features/messages/domain/thread_poller.dart';
 import 'package:dzeroth/features/messages/presentation/bloc/thread_cubit.dart';
 import 'package:dzeroth/features/messages/presentation/report_conversation.dart';
+import 'package:dzeroth/features/messages/presentation/widgets/message_composer.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/not_encrypted_note.dart';
 import 'package:dzeroth/features/messages/presentation/widgets/request_banner.dart';
 import 'package:dzeroth/features/moderation/data/moderation_repository.dart';
@@ -2173,7 +2174,7 @@ void main() {
 
     Future<void> openControls(WidgetTester tester) async {
       current = snap([own, peer]);
-      await open(tester);
+      await open(tester, composerBuilder: (_, _) => const MessageComposer());
     }
 
     testWidgets('an own message offers copy, edit, delete for everyone and '
@@ -2223,11 +2224,11 @@ void main() {
       await tester.tap(find.text(kMessageEditLabel));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byKey(const ValueKey('message-edit-field')),
+        find.byKey(MessageComposer.fieldKey),
         'fixed text',
       );
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+      await tester.tap(find.byKey(MessageComposer.sendKey));
       await tester.pumpAndSettle();
 
       expect(find.text('fixed text'), findsOneWidget);
@@ -2241,9 +2242,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(kMessageEditLabel));
       await tester.pumpAndSettle();
-      final field = find.byKey(const ValueKey('message-edit-field'));
+      final field = find.byKey(MessageComposer.fieldKey);
       VoidCallback? save() => tester
-          .widget<TextButton>(find.byKey(const ValueKey('message-edit-save')))
+          .widget<IconButton>(find.byKey(MessageComposer.sendKey))
           .onPressed;
 
       await tester.enterText(field, 'a' * 281);
@@ -2281,18 +2282,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(kMessageEditLabel));
       await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('message-edit-field')),
-        'late',
-      );
+      await tester.enterText(find.byKey(MessageComposer.fieldKey), 'late');
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+      await tester.tap(find.byKey(MessageComposer.sendKey));
       await tester.pumpAndSettle();
 
       expect(
         find.text("This message can't be edited anymore."),
         findsOneWidget,
       );
+      expect(find.text('late'), findsOneWidget);
     });
 
     testWidgets('delete for everyone asks, then shows the tombstone', (

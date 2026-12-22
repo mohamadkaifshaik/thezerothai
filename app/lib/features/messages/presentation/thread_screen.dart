@@ -7,11 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart'
-    show
-        Clipboard,
-        ClipboardData,
-        HapticFeedback,
-        LengthLimitingTextInputFormatter;
+    show Clipboard, ClipboardData, HapticFeedback;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -44,9 +40,6 @@ import '../../graph/presentation/graph_error_messages.dart';
 import '../../notifications/domain/notifications_feature_flag.dart';
 import '../../notifications/presentation/bloc/push_cubit.dart';
 import '../../onboarding/presentation/bloc/onboarding_bloc.dart';
-import '../../posts/domain/post_text_rules.dart';
-import '../../posts/presentation/composer/composer_screen.dart'
-    show kComposerInputCap;
 import '../../profile/presentation/widgets/block_confirmation_dialog.dart';
 import '../data/messaging_repository.dart';
 import '../data/messaging_store.dart' show messageDisappeared;
@@ -55,7 +48,6 @@ import '../domain/message_controls.dart';
 import '../data/timer_thread_poller.dart';
 import '../domain/message_replies.dart';
 import '../domain/message_search.dart';
-import '../domain/message_text_rules.dart';
 import '../domain/messaging_feature_flag.dart'
     show e2eeRequiredNow, e2eeRequiredOf;
 import '../domain/messaging_feature_gate.dart';
@@ -90,7 +82,6 @@ import 'report_conversation.dart';
 import 'thread_items.dart';
 import 'widgets/chat_image.dart';
 import 'widgets/message_bubble.dart';
-import 'widgets/message_input_bar.dart' show MessageDraftHint;
 import '../domain/chat_images.dart';
 import 'widgets/message_reactions.dart';
 import 'widgets/message_search_panel.dart';
@@ -882,6 +873,10 @@ class _ThreadViewState extends State<_ThreadView>
   /// started here.
   bool _repliesEnabled = false;
 
+  /// `messaging` is on for the caller, not only to read: set where the composer
+  /// is built.
+  bool _messagingFull = false;
+
   static bool _flag(BuildContext context, String feature) {
     try {
       return isFeatureEnabled(context, feature);
@@ -979,6 +974,7 @@ class _ThreadViewState extends State<_ThreadView>
     required EncryptionAccess encryption,
     required EncryptionStatusCubit? statusCubit,
   }) {
+    _messagingFull = canAccept;
     return Scaffold(
       body: SafeArea(
         child: AppMainColumn(

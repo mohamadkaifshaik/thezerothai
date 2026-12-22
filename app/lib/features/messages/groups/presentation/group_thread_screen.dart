@@ -14,10 +14,14 @@ import '../../../../shared/widgets/primitives/feedback/app_empty_view.dart';
 import '../../../../shared/widgets/primitives/overlays/app_alert_confirm.dart';
 import '../../domain/message_controls.dart'
     show
+        kEditingMessageTitle,
+        kMessageEditTooLateText,
+        kMessageEditWindow,
         kMessageNeedsUpdateText,
         kMessageTimerCopied,
         kMessageUnsentOwnText,
-        kMessageUnsentPeerText;
+        kMessageUnsentPeerText,
+        kSaveEditLabel;
 import '../../domain/message_actions.dart';
 import '../../domain/message_text_rules.dart';
 import '../../presentation/thread_items.dart' show formatDaySeparator;
@@ -228,21 +232,39 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
     if (!draft.canPost) return;
     final text = draft.text;
     final editing = _editing;
-    final ok = editing != null
-        ? await cubit.edit(editing.id, text)
-        : await cubit.send(text, replyTo: _replyTo?.id ?? '');
+    if (editing != null) {
+      if (text != _unchanged(editing)) {
+        if (_age(editing) >= kMessageEditWindow) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(kMessageEditTooLateText)),
+            );
+          return;
+        }
+        final ok = await cubit.edit(editing.id, text);
+        if (ok && mounted && _editing == editing) setState(_endEdit);
+      }
+      return;
+    }
+    final ok = await cubit.send(text, replyTo: _replyTo?.id ?? '');
     if (ok && mounted) {
       setState(() {
         _replyTo = null;
-        if (editing != null) {
-          _endEdit();
-        } else {
-          _controller.clear();
-        }
+        _controller.clear();
       });
       _jumpToNewest();
     }
   }
+
+  Duration _age(GroupThreadItem item) =>
+      widget.now().difference(item.message.createdAt.toDateTime());
+
+  /// The text of [item] as it would be sent.
+  String _unchanged(GroupThreadItem item) => analyzeMessageDraft(
+    item.text,
+    encrypted: _cubit.state.thread?.encrypted ?? false,
+  ).text;
 
   /// Picks, encrypts and uploads a photo, then sends it with the field's
   /// text as its caption (encrypted groups only).
@@ -277,8 +299,9 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       mine: item.mine,
       shown: shown,
       hasText: item.text.trim().isNotEmpty,
-      age: widget.now().difference(item.message.createdAt.toDateTime()),
+      age: _age(item),
       writable: writable,
+      canEdit: writable,
       canReply: shown && writable,
       // Another member's message while reports are on (the server checks the
       // rest: membership, joined before it was sent, not unsent).
@@ -348,6 +371,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
             selection: TextSelection.collapsed(offset: item.text.length),
           );
         });
+        _composerFocus.requestFocus();
       case MessageAction.deleteForMe:
         break;
       case MessageAction.deleteForEveryone:
@@ -528,7 +552,12 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                           enabled: !blocked,
                           busy: state.sending,
                           onChanged: (_) => cubit.noteInput(),
-                          onSubmit: blocked || state.sending || !draft.canPost
+                          onSubmit:
+                              blocked ||
+                                  state.sending ||
+                                  !draft.canPost ||
+                                  (_editing != null &&
+                                      draft.text == _unchanged(_editing!))
                               ? null
                               : () => _submit(cubit),
                           onEscape: _editing != null
@@ -541,7 +570,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                               : thread.encrypted
                               ? 'Encrypted message'
                               : 'Message',
-                          sendTooltip: _editing != null ? 'Save edit' : null,
+                          sendTooltip: _editing != null ? kSaveEditLabel : null,
                           sendIcon: _editing != null ? Icons.check : null,
                           onAttach:
                               thread.encrypted &&
@@ -557,7 +586,7 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
                               MessageInputErrorLine(text: photoError),
                             if (_editing != null)
                               ComposerBanner(
-                                title: 'Editing message',
+                                title: kEditingMessageTitle,
                                 text: _editing!.text,
                                 color: context.appColors.accentText,
                                 onClose: () => setState(_endEdit),

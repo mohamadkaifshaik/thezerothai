@@ -17,6 +17,7 @@ import '../thread_replies.dart';
 import '../thread_screen.dart'
     show ThreadReadOnlyLine, kMessagingReadOnlyText, peerLabel;
 import '../../domain/chat_images.dart';
+import '../../domain/message_controls.dart';
 import '../../domain/message_replies.dart';
 import '../../../../core/theme/app_theme.dart';
 import 'chat_image.dart';
@@ -69,13 +70,25 @@ class _MessageComposerState extends State<MessageComposer> {
     await _photo.pick(context, ChatScope.conversation(id), cubit.sendPhoto);
   }
 
+  /// The message whose text the field holds, when it is an edit.
+  String? _editing;
+
+  static String _shown(MessageComposerState state) =>
+      state.edit?.typed.text ?? state.draft.text;
+
+  void _show(String text) => _controller.value = TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+
   @override
   void initState() {
     super.initState();
     // Starts from the draft the outbox kept for this thread.
     _controller = TextEditingController(
-      text: context.read<MessageComposerCubit>().state.draft.text,
+      text: _shown(context.read<MessageComposerCubit>().state),
     );
+    _editing = context.read<MessageComposerCubit>().state.edit?.messageId;
   }
 
   @override
@@ -88,6 +101,10 @@ class _MessageComposerState extends State<MessageComposer> {
 
   void _submit() {
     final cubit = context.read<MessageComposerCubit>();
+    if (cubit.state.edit != null) {
+      unawaited(cubit.saveEdit());
+      return;
+    }
     if (!cubit.state.canSend) return;
     final sending = cubit.send();
     // Clear immediately for instant optimistic feedback; if an encrypted send
@@ -118,39 +135,56 @@ class _MessageComposerState extends State<MessageComposer> {
     final cubit = context.read<MessageComposerCubit>();
     return BlocListener<MessageComposerCubit, MessageComposerState>(
       listenWhen: (a, b) =>
-          (b.draft.text.isEmpty && a.draft.text.isNotEmpty) ||
-          (b.draft.text.isNotEmpty &&
-              a.draft.text.isEmpty &&
-              _controller.text.isEmpty),
+          b.edit?.messageId != _editing ||
+          (b.edit == null &&
+              ((b.draft.text.isEmpty && a.draft.text.isNotEmpty) ||
+                  (b.draft.text.isNotEmpty &&
+                      a.draft.text.isEmpty &&
+                      _controller.text.isEmpty))),
       listener: (context, state) {
-        if (state.draft.text.isEmpty) {
+        final editing = state.edit?.messageId;
+        if (editing != _editing) {
+          // An edit begins with the message's text and gives the field back to
+          // the draft.
+          _editing = editing;
+          _show(_shown(state));
+        } else if (state.draft.text.isEmpty) {
           if (_controller.text.isNotEmpty) _controller.clear();
         } else if (_controller.text.isEmpty) {
-          _controller.value = TextEditingValue(
-            text: state.draft.text,
-            selection: TextSelection.collapsed(offset: state.draft.text.length),
-          );
+          _show(state.draft.text);
         }
       },
       child: BlocConsumer<MessageComposerCubit, MessageComposerState>(
-        listenWhen: (a, b) => a.replyTurn != b.replyTurn,
+        listenWhen: (a, b) => a.focusTurn != b.focusTurn,
         listener: (context, _) => _focus.requestFocus(),
         builder: (context, state) {
           final error = state.error;
           final replying = _replying(context, state.replyToMessageId);
           final photos = encrypted && watchChatImages(context) != null;
+          final edit = state.edit;
           return MessageInputBar(
-            onAttach: photos && cubit.canSendPhoto ? _sendPhoto : null,
+            onAttach: photos && edit == null && cubit.canSendPhoto
+                ? _sendPhoto
+                : null,
             attachBusy: _photo.busy,
             controller: _controller,
             focusNode: _focus,
-            onEscape: replying == null ? null : cubit.cancelReply,
-            draft: state.draft,
-            onChanged: cubit.textChanged,
-            onSubmit: state.canSend ? _submit : null,
+            onEscape: edit != null
+                ? cubit.cancelEdit
+                : replying != null
+                ? cubit.cancelReply
+                : null,
+            draft: edit?.typed ?? state.draft,
+            onChanged: edit == null ? cubit.textChanged : cubit.editChanged,
+            onSubmit: (edit?.canSave ?? state.canSend) ? _submit : null,
+            busy: edit?.saving ?? false,
+            sendTooltip: edit == null ? null : kSaveEditLabel,
+            sendIcon: edit == null ? null : Icons.check,
             hintText: encrypted ? 'Encrypted message' : 'Message',
             header: [
-              if (state.degraded)
+              if (edit != null && edit.problem.isNotEmpty)
+                MessageInputErrorLine(text: edit.problem)
+              else if (state.degraded)
                 AppNoticeBanner(
                   message: messagingErrorMessage(
                     const DegradedModeException(''),
@@ -165,7 +199,14 @@ class _MessageComposerState extends State<MessageComposer> {
                   problem: state.refusedProblem,
                   vaultBlocked: state.refusedVaultBlocked,
                 ),
-              if (replying != null)
+              if (edit != null)
+                ComposerBanner(
+                  title: kEditingMessageTitle,
+                  text: edit.original,
+                  color: context.appColors.accentText,
+                  onClose: cubit.cancelEdit,
+                )
+              else if (replying != null)
                 ComposerBanner(
                   title: replying.title,
                   text: replying.text,

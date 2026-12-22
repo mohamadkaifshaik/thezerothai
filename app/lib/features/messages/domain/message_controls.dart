@@ -14,6 +14,13 @@ const kMessageDeleteForMeLabel = 'Delete for me';
 const kMessageOptionsLabel = 'Message options';
 const kMessageEditedLabel = 'Edited';
 
+/// Above the field while it changes a sent message, and its Send button.
+const kEditingMessageTitle = 'Editing message';
+const kSaveEditLabel = 'Save edit';
+
+/// Said when the 15 minutes ended while the new text was being typed.
+const kMessageEditTooLateText = "This message can't be edited anymore.";
+
 /// Shown for content of a type this version of the app does not know.
 const kMessageNeedsUpdateText = 'Update the app to see this message';
 

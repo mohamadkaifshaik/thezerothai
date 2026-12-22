@@ -177,8 +177,8 @@ void main() {
 
   group('editing an own encrypted message', () {
     const id = '0000000000000000000000000000000a';
-    const field = ValueKey('message-edit-field');
-    const save = ValueKey('message-edit-save');
+    const field = MessageComposer.fieldKey;
+    const save = MessageComposer.sendKey;
 
     Future<FakeEncryptedMessaging> openEdit(
       WidgetTester tester,
@@ -193,7 +193,7 @@ void main() {
     }
 
     bool canSave(WidgetTester tester) =>
-        tester.widget<TextButton>(find.byKey(save)).onPressed != null;
+        tester.widget<IconButton>(find.byKey(save)).onPressed != null;
 
     testWidgets('a message over 280 characters keeps all its text', (
       tester,
@@ -276,12 +276,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(kMessageEditLabel));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('message-edit-field')),
-      'v6',
-    );
+    await tester.enterText(find.byKey(MessageComposer.fieldKey), 'v6');
     await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('message-edit-save')));
+    await tester.tap(find.byKey(MessageComposer.sendKey));
     await tester.pumpAndSettle();
     expect(find.text(kMessageEditLimitText), findsOneWidget);
   });
